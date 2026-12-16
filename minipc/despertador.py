@@ -849,7 +849,8 @@ def _unidad(usuario, servicio):
 
 def _dropin():
     # "-" = si falla no importa; "+" = corre como root aunque el servicio tenga User=
-    return "[Service]\nExecStartPre=-+%s %s --soltar\n" % (PYTHON, RUTA_LIB)
+    # SuccessExitStatus=143: al dormirlo, Java sale por SIGTERM; no es una falla (si no, systemd lo marca "failed")
+    return "[Service]\nExecStartPre=-+%s %s --soltar\nSuccessExitStatus=143\n" % (PYTHON, RUTA_LIB)
 
 
 def _ruta_dropin(servicio):
