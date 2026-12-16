@@ -1,0 +1,284 @@
+# Sistema de diseno de BlockHost: "Pizarra y cielo"
+
+Este documento dice como se ve BlockHost y por que. Todo vive como variables CSS
+en `app/web/app.css` (`:root` = tema claro, `body.oscuro` = tema oscuro). Regla de oro:
+**en el CSS no se escriben colores, tamanos, radios ni duraciones sueltos; siempre un token.**
+
+## La idea
+
+- **Pizarra**: los grises tienen un toque azul frio, como la pizarra profunda (deepslate) de
+  Minecraft. Nada de negro puro ni gris neutro sin vida.
+- **Cielo**: el acento es un azul celeste (elegido por el usuario). Es el unico color "de marca".
+  Marca lo activo, lo principal y el foco del teclado.
+- **Minerales**: los colores de estado salen de materiales del juego, apagados para que no griten:
+  esmeralda (bien), oro (aviso), redstone (peligro) y amatista (servidor dormido).
+- Plano, sin vidrio ni burbujas. Las superficies se separan por un paso de color y una sombra suave.
+- Un detalle propio: la marca de la seccion activa en la barra izquierda es un bloque solido de 4px,
+  y el separador de datos del servidor es un cuadradito (un "pixel"), no un punto.
+
+## Paleta
+
+### Neutros y texto
+
+| Token | Oscuro | Claro | Uso |
+|---|---|---|---|
+| `--fondo` | `#11151b` | `#f2f5f8` | fondo de la ventana |
+| `--riel` | `#0d1116` | `#e7ecf1` | barra de iconos izquierda |
+| `--sup` | `#191f27` | `#ffffff` | superficie 1: tarjetas, modales |
+| `--sup2` | `#212833` | `#edf1f5` | superficie 2: cosas dentro de una tarjeta, campos |
+| `--sup3` | `#2b3440` | `#e1e7ee` | superficie 3: hover, pistas de barras |
+| `--sup-alta` | `#36404d` | `#f8fafc` | hover de un control que ya esta en superficie 3 |
+| `--borde` | `#262e39` | `#dbe2ea` | bordes de tarjetas y separadores |
+| `--borde-fuerte` | `#3a4553` | `#c3cdd9` | borde en hover |
+| `--texto` | `#e5ebf2` | `#121921` | texto principal |
+| `--suave` | `#9ba8b7` | `#4f5b6a` | texto secundario, etiquetas |
+| `--tenue` | `#8794a3` | `#636f7e` | texto terciario, placeholder, hora |
+| `--deshabilitado` | `#5d6878` | `#9aa4b1` | solo decoracion (separadores), nunca texto que haya que leer |
+
+### Acento celeste
+
+| Token | Oscuro | Claro | Uso |
+|---|---|---|---|
+| `--acento` | `#4cb4f5` | `#0770b3` | boton principal, activo, enlaces, foco |
+| `--acento-hover` | `#72c5f8` | `#06629c` | boton principal con el raton encima |
+| `--acento-presionado` | `#2f9fe4` | `#055486` | boton principal presionado |
+| `--acento-tenue` | `rgba(76,180,245,.14)` | `#e2effa` | fondo de lo seleccionado, pills, icono de categoria |
+| `--acento-linea` | `rgba(76,180,245,.40)` | `rgba(7,112,179,.32)` | anillo de foco de campos, seleccion de texto |
+| `--sobre-acento` | `#05192a` | `#ffffff` | texto encima del acento |
+
+En claro el celeste se oscurece (`#0770b3`) porque un celeste brillante sobre blanco no se lee
+(no pasa 4.5:1). En oscuro es brillante y el texto encima es casi negro azulado.
+
+### Estados (minerales)
+
+| Token | Oscuro | Claro | Fondo tenue oscuro | Fondo tenue claro |
+|---|---|---|---|---|
+| `--ok` (esmeralda) | `#4cc98f` | `#12774a` | `rgba(76,201,143,.14)` | `#e1f3e9` |
+| `--aviso` (oro) | `#f0b44c` | `#8d5400` | `rgba(240,180,76,.14)` | `#fcf0d9` |
+| `--peligro` (redstone) | `#f36d6d` | `#c62f35` | `rgba(243,109,109,.14)` | `#fce8e8` |
+| `--info` | = acento | = acento | = acento tenue | = acento tenue |
+| `--dormido` (amatista) | `#b39cf7` | `#6c4bd0` | `rgba(179,156,247,.14)` | `#eeeafd` |
+| `--gris-tenue` | | | `rgba(155,168,183,.12)` | `#e9edf2` |
+
+Los fondos tenues (`--ok-tenue`, `--aviso-tenue`, etc.) son para pills y alertas. En claro son
+tintes solidos porque las transparencias de colores oscuros se veian sucias sobre el gris claro.
+Para un boton de peligro relleno (confirmar en un modal) el texto usa `--sobre-peligro`
+(`#1c0a0b` en oscuro, `#ffffff` en claro).
+
+### Contraste (WCAG AA)
+
+Calculado con el script de Python del final de este documento (formula de luminancia relativa de WCAG 2.1).
+Texto normal necesita 4.5:1; iconos y texto grande, 3:1. Todo pasa.
+
+#### Tema oscuro
+
+| Par | Ratio | Minimo |
+|---|---|---|
+| texto #e5ebf2 sobre fondo #11151b | 15.26 | 4.5 |
+| texto #e5ebf2 sobre sup #191f27 | 13.81 | 4.5 |
+| texto #e5ebf2 sobre sup2 #212833 | 12.36 | 4.5 |
+| suave #9ba8b7 sobre fondo #11151b | 7.57 | 4.5 |
+| suave #9ba8b7 sobre sup #191f27 | 6.85 | 4.5 |
+| suave #9ba8b7 sobre sup2 #212833 | 6.13 | 4.5 |
+| tenue #8794a3 sobre fondo #11151b | 5.92 | 4.5 |
+| tenue #8794a3 sobre sup #191f27 | 5.36 | 4.5 |
+| tenue #8794a3 sobre sup2 #212833 | 4.80 | 4.5 |
+| acento #4cb4f5 sobre sup #191f27 | 7.23 | 4.5 |
+| acento sobre su fondo tenue (pill) | 5.60 | 4.5 |
+| ok #4cc98f sobre sup | 7.94 | 4.5 |
+| ok sobre su fondo tenue (pill) | 6.06 | 4.5 |
+| aviso #f0b44c sobre sup | 8.95 | 4.5 |
+| aviso sobre su fondo tenue (pill) | 6.71 | 4.5 |
+| peligro #f36d6d sobre sup | 5.70 | 4.5 |
+| peligro sobre su fondo tenue (pill) | 4.68 | 4.5 |
+| dormido #b39cf7 sobre sup | 7.12 | 4.5 |
+| dormido sobre su fondo tenue (pill) | 5.54 | 4.5 |
+| sobre-acento #05192a sobre acento | 7.76 | 4.5 |
+| sobre-peligro #1c0a0b sobre peligro | 6.58 | 4.5 |
+| acento (icono, foco) sobre fondo | 7.98 | 3 |
+
+#### Tema claro
+
+| Par | Ratio | Minimo |
+|---|---|---|
+| texto #121921 sobre fondo #f2f5f8 | 16.17 | 4.5 |
+| texto #121921 sobre sup #ffffff | 17.70 | 4.5 |
+| texto #121921 sobre sup2 #edf1f5 | 15.59 | 4.5 |
+| suave #4f5b6a sobre fondo #f2f5f8 | 6.32 | 4.5 |
+| suave #4f5b6a sobre sup #ffffff | 6.91 | 4.5 |
+| suave #4f5b6a sobre sup2 #edf1f5 | 6.09 | 4.5 |
+| tenue #636f7e sobre fondo #f2f5f8 | 4.67 | 4.5 |
+| tenue #636f7e sobre sup #ffffff | 5.11 | 4.5 |
+| tenue #636f7e sobre sup2 #edf1f5 | 4.51 | 4.5 |
+| acento #0770b3 sobre sup #ffffff | 5.28 | 4.5 |
+| acento sobre su fondo tenue #e2effa | 4.52 | 4.5 |
+| ok #12774a sobre sup | 5.58 | 4.5 |
+| ok sobre su fondo tenue #e1f3e9 | 4.84 | 4.5 |
+| aviso #8d5400 sobre sup | 6.18 | 4.5 |
+| aviso sobre su fondo tenue #fcf0d9 | 5.47 | 4.5 |
+| peligro #c62f35 sobre sup | 5.44 | 4.5 |
+| peligro sobre su fondo tenue #fce8e8 | 4.62 | 4.5 |
+| dormido #6c4bd0 sobre sup | 5.91 | 4.5 |
+| dormido sobre su fondo tenue #eeeafd | 5.01 | 4.5 |
+| sobre-acento #ffffff sobre acento | 5.28 | 4.5 |
+| sobre-peligro #ffffff sobre peligro | 5.44 | 4.5 |
+| acento (icono, foco) sobre fondo | 4.82 | 3 |
+
+`--deshabilitado` (2.9:1 oscuro, 2.5:1 claro) solo se usa para adornos, nunca para texto.
+Los botones deshabilitados bajan su opacidad a 45%, como pide la norma para controles inactivos.
+
+## Fuentes
+
+| Papel | Familia | Archivo | Por que |
+|---|---|---|---|
+| Interfaz (todo) | **Onest** (variable, 100-900) | `web/fuentes/onest.woff2` | Sans moderna, un poco redondeada y amable pero precisa. Se lee muy bien a 12-14px, tiene numeros tabulares y no es la Inter de siempre: le da a BlockHost voz propia. |
+| Consola, direcciones, registros | **JetBrains Mono** (variable, 100-800) | `web/fuentes/jetbrains-mono.woff2` | Hecha para leer codigo: el 0 lleva barra, la l y el 1 no se confunden. Clave para IPs, puertos y comandos. |
+
+- Ambas con licencia SIL Open Font License 1.1 (`fuentes/LICENCIA-onest.txt`, `fuentes/LICENCIA-jetbrains-mono.txt`).
+- Subconjunto "latin" de Google Fonts (incluye n con tilde, acentos y la raya larga). 34 KB y 40 KB.
+- Se sirven desde el propio programa (`/fuentes/<nombre>.woff2`), sin internet, con `font-display: swap`.
+- Respaldo: `"Segoe UI Variable Text", "Segoe UI", system-ui, "Ubuntu", "Cantarell", sans-serif` y
+  `"Cascadia Mono", "Ubuntu Mono", Consolas, monospace`.
+
+### Escala tipografica
+
+| Token | Tamano | Peso | Uso |
+|---|---|---|---|
+| `--t-12` | 12px | 500-600 | pills, chips, detalles de tarjetas, ayudas (`.peq`) |
+| `--t-13` | 13px | 500 | etiquetas de campos, tablas, botones mini, texto secundario |
+| `--t-14` | 14px | 400 / 600 | texto normal y botones (interlineado 1.5) |
+| `--t-16` | 16px | 600 | titulos de tarjeta y de seccion, categorias de Ajustes |
+| `--t-20` | 20px | 700 | titulo de sub-pantalla de Ajustes, titulo de modal, cifras |
+| `--t-24` | 24px | 700 | titulo de la pagina, valores de las tarjetas de datos, login |
+| `--t-30` | 30px | 700 | nombre del servidor en Inicio (el unico texto grande) |
+
+- Pesos: 400 normal, 500 medio, 600 semi, 700 negrita. Nada mas.
+- Titulos con interlineado 1.25 y letra un poco mas junta (-0.01 a -0.025em) cuanto mas grandes.
+- Numeros (CPU, RAM, jugadores, tamanos, horas, tablas) con `font-variant-numeric: tabular-nums`
+  para que no "bailen" al refrescarse.
+- Nada de MAYUSCULAS en etiquetas.
+
+## Espaciado
+
+Base de 4px: `--e-1` 4, `--e-2` 8, `--e-3` 12, `--e-4` 16, `--e-5` 20, `--e-6` 24, `--e-8` 32, `--e-10` 40.
+
+- Entre bloques de una pagina: 24. Dentro de una tarjeta: 16. Entre controles juntos: 8-12.
+- Relleno de tarjeta 20, de modal 24, de login 32.
+
+## Radios
+
+| Token | Valor | Uso |
+|---|---|---|
+| `--r-chico` | 6px | avatares, etiquetas de direccion, tooltips |
+| `--r-ctl` | 10px | botones, campos, segmentados, orbes |
+| `--r-item` | 12px | cosas dentro de tarjetas: cartas, filas, controles de Ajustes, alertas, toasts |
+| `--r-tarjeta` | 16px | tarjetas, categorias de Ajustes, desplegables |
+| `--r-modal` | 20px | modales y login |
+| `--r-pildora` | 999px | pills, chips, pestanas, interruptores |
+
+Cuanto mas grande y externo el contenedor, mas redondo; asi se nota que esta dentro de que.
+
+## Sombras
+
+| Token | Uso |
+|---|---|
+| `--sombra-1` | reposo de tarjetas y controles sueltos sobre el fondo |
+| `--sombra-2` | hover de lo que se puede tocar (se levanta 2px), barra "Aplicando cambios", login |
+| `--sombra-3` | modales y toasts (flotan sobre todo) |
+| `--foco` | anillo de 3px alrededor de un campo con foco |
+| `--sombra-pieza` | la pieza activa de un segmentado y la perilla del interruptor |
+
+En oscuro las sombras son mas fuertes y con un toque azul muy oscuro; en claro, suaves y azuladas.
+Dentro de una tarjeta las cosas no llevan sombra (solo cambian de color).
+
+## Movimiento
+
+| Token | Valor | Uso |
+|---|---|---|
+| `--rapido` | 120ms | colores de hover, aparicion de modal |
+| `--medio` | 180ms | entrada de pagina, sub-pantallas, interruptor, levantar tarjetas, toasts |
+| `--lento` | 480ms | relleno de barras de progreso |
+| `--ease` | `cubic-bezier(.2,.8,.2,1)` | entrar / responder |
+| `--ease-sale` | `cubic-bezier(.4,0,1,1)` | cerrar / salir |
+
+Solo hay movimiento como respuesta a algo que hiciste (abrir, cambiar, confirmar). Con
+"reducir movimiento" del sistema se apaga todo menos un giro lento de carga.
+
+## Iconos
+
+SVG propios de linea, sin relleno, extremos redondeados. Trazo `--trazo` = 1.8 en todos.
+Tamanos: 18px normal, 22px en la barra izquierda y categorias, 14-16px en pills y chips,
+17px dentro de botones (trazo 2 para que no se vean flacos).
+
+## Capas (como un control sabe su color)
+
+Un boton secundario o un campo toma el color de donde esta, con tres variables:
+`--ctl`, `--ctl-hover`, `--ctl-borde`.
+
+| Donde esta | Oscuro | Claro |
+|---|---|---|
+| sobre el fondo de la pagina | sup2, sin borde | blanco con borde |
+| dentro de una tarjeta, modal, carta suelta | sup2 | sup2 |
+| dentro de algo que ya esta dentro de una tarjeta | sup3 | blanco |
+
+Asi no hacen falta reglas especiales por tema para cada caso.
+
+## Componentes
+
+- **Boton principal** (`.btn`): relleno celeste, texto `--sobre-acento`, alto 36 (mini 32, grande 44),
+  radio 10, peso 600. Hover mas claro (oscuro) o mas oscuro (claro); al presionar se encoge a 97%.
+  `.verde`, `.aqua` y `.morado` son nombres viejos del mismo boton principal.
+- **Boton secundario** (`.btn.gris`): color de la capa, texto normal.
+- **Boton de aviso / peligro** (`.btn.naranja`, `.btn.rojo`): igual que el secundario pero el texto en oro
+  o redstone. Dentro de un modal, el boton rojo de confirmar va relleno de redstone.
+- **Boton ocupado**: el texto se esconde y gira un circulo; deshabilitado = 45% de opacidad.
+- **Campos**: alto 38, radio 10, fondo de la capa; con foco, borde celeste y anillo `--foco`.
+  Etiqueta arriba en 13px `--suave`.
+- **Interruptor**: pildora de 40x22; apagado gris `--pista`, encendido celeste con la perilla del color del texto sobre acento.
+- **Segmentado**: pista hundida (`--pista-seg`) con una pieza activa en relieve (`--seg-activo`).
+- **Pestanas**: pildoras; la activa es una pastilla de superficie con sombra 1.
+- **Pills de estado**: punto + texto en el color del estado sobre su fondo tenue, 12px semi.
+  `ok` (en linea), `aviso`, `critico`, `dormido` (lila). La neutra es gris.
+- **Chips**: 24px, fondo de la capa; los de filtro llevan borde y el activo se pinta de celeste tenue.
+- **Tarjetas** (`.tarjeta`): superficie 1, borde, radio 16, relleno 20, sombra 1. Titulo 16 semi.
+- **Cartas** (`.carta`): radio 12; sueltas sobre la pagina llevan borde y sombra; dentro de una tarjeta
+  son superficie 2 sin borde. Las que se pueden tocar se levantan 2px al pasar el raton.
+  Pendiente de reinicio = borde punteado oro.
+- **Filas** (`.fila`): clave en `--suave` a la izquierda, valor a la derecha con numeros tabulares,
+  separadas por una linea `--borde`. Las filas sueltas en una columna se vuelven cajitas.
+- **Controles de Ajustes** (`.ctl`): alto minimo 56, etiqueta a la izquierda, valor a la derecha,
+  en una rejilla de 2 columnas (1 en ventanas angostas).
+- **Categorias de Ajustes**: 76px de alto, icono de 44 en celeste tenue, titulo 16 y descripcion 13, flecha a la derecha.
+- **Alertas**: fondo tenue del estado, icono del color del estado, titulo semi y detalle 12px.
+- **Modales**: velo oscuro, caja de 480px (820 la ancha), radio 20, relleno 24, sombra 3,
+  titulo 20 negrita con un orbe a la izquierda, botones abajo a la derecha (cancelar primero).
+- **Toasts**: abajo a la derecha, superficie 1, sombra 3, franja izquierda de 4px verde (bien) o roja (mal).
+- **Barra "Aplicando cambios..."**: pildora flotante arriba al centro, superficie 3, giro celeste.
+- **Consola**: fondo mas hundido que la tarjeta (`--consola-fondo`), JetBrains Mono 13px, prompt `/` celeste.
+
+## Reglas para cambiar algo
+
+1. Si necesitas un color o tamano nuevo, primero mira si ya hay un token. Si no, agregalo en los dos temas.
+2. Comprueba el contraste con el script y anota el ratio aqui.
+3. Nada de `<style>`, `style=""` ni `onclick=""` en el HTML (la politica de seguridad lo bloquea).
+4. Nada de vidrio, desenfoques, degradados de adorno ni burbujas.
+
+## Anexo: script para medir contraste
+
+```python
+def lum(h):
+    r, g, b = [int(h.lstrip("#")[i:i+2], 16) / 255 for i in (0, 2, 4)]
+    f = lambda c: c / 12.92 if c <= 0.03928 else ((c + 0.055) / 1.055) ** 2.4
+    return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b)
+
+def mezcla(color, fondo, alfa):   # color con transparencia encima de un fondo
+    c, f = color.lstrip("#"), fondo.lstrip("#")
+    return "#" + "".join("%02x" % round(int(c[i:i+2], 16) * alfa + int(f[i:i+2], 16) * (1 - alfa)) for i in (0, 2, 4))
+
+def contraste(a, b):
+    la, lb = sorted([lum(a), lum(b)], reverse=True)
+    return (la + 0.05) / (lb + 0.05)
+
+print(round(contraste("#e5ebf2", "#11151b"), 2))                        # texto oscuro: 15.26
+print(round(contraste("#f36d6d", mezcla("#f36d6d", "#191f27", .14)), 2))  # pill peligro oscuro: 4.68
+```

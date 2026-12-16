@@ -1,0 +1,27 @@
+# Solo se publica la app. Todo lo demas de esta carpeta es personal y se queda en esta PC.
+/*
+!/.gitignore
+!/LICENSE
+!/README.md
+!/LEEME.txt
+!/app/
+!/minipc/
+!/build/
+!/docs/
+
+/docs/*
+!/docs/DISENO.md
+
+/app/*
+!/app/servidor.py
+!/app/web/
+!/app/icono.ico
+!/app/proyecto.json
+
+/build/*
+!/build/BlockHost.spec
+!/build/empaquetar.py
+
+__pycache__/
+*.pyc
+!/.gitattributes

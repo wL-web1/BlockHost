@@ -1,0 +1,157 @@
+#!/usr/bin/env python3
+"""Memoria (RAM) del servidor de Minecraft.
+
+  memoria.py ver                 RAM de la maquina, lo que usa Java ahora y lo recomendado (JSON)
+  memoria.py poner XMS XMX       (root) cambia -Xms/-Xmx en el servicio minecraft (MB). Guarda copia.
+  memoria.py deshacer            (root) vuelve a la copia anterior
+"""
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+
+SERVICIO = "minecraft"
+
+
+def salir(d):
+    print(json.dumps(d))
+    sys.exit(0)
+
+
+def error(t):
+    salir({"ok": False, "error": t})
+
+
+def mb(texto):
+    """'2G' / '2500M' / '2048m' -> MB"""
+    m = re.fullmatch(r"(\d+)([gGmMkK]?)", texto or "")
+    if not m:
+        return None
+    n, u = int(m.group(1)), m.group(2).lower()
+    return n * 1024 if u == "g" else n // 1024 if u == "k" else n
+
+
+def ram_total():
+    with open("/proc/meminfo") as f:
+        for l in f:
+            if l.startswith("MemTotal:"):
+                return int(l.split()[1]) // 1024
+    return 0
+
+
+def swap_total():
+    with open("/proc/meminfo") as f:
+        for l in f:
+            if l.startswith("SwapTotal:"):
+                return int(l.split()[1]) // 1024
+    return 0
+
+
+def archivos_servicio():
+    """Archivos del servicio (principal + drop-ins) que tienen la linea ExecStart con java."""
+    p = subprocess.run(["systemctl", "show", SERVICIO, "-p", "FragmentPath", "-p", "DropInPaths", "--value"],
+                       capture_output=True, text=True).stdout.split()
+    res = []
+    for f in p:
+        if os.path.isfile(f):
+            with open(f) as h:
+                if re.search(r"^\s*ExecStart=.*java", h.read(), re.M):
+                    res.append(f)
+    return res
+
+
+def linea_java():
+    for f in archivos_servicio():
+        with open(f) as h:
+            for l in h:
+                if re.match(r"\s*ExecStart=.*java", l):
+                    return f, l.strip()
+    return None, None
+
+
+def recomendado(total, otros, swap=0):
+    """Lo que conviene darle a Minecraft: lo que queda tras Linux y los otros programas,
+    menos lo que Java usa fuera del 'heap' (~20%). Redondeado a 256 MB."""
+    sistema = 700 if swap >= 1000 else 900       # con zram/swap el sistema aguanta con menos
+    rec = int((total - sistema - otros) / 1.2) // 256 * 256
+    rec = max(1024, min(rec, 10240))             # mas de 10 GB no ayuda a un servidor pequeno
+    maximo = max(1024, (total - 400 - otros) // 256 * 256)
+    return rec, maximo
+
+
+def otros_java():
+    """Memoria maxima de otros programas Java (ej. ViaProxy para Bedrock)."""
+    total = 0
+    out = subprocess.run(["ps", "-eo", "args"], capture_output=True, text=True).stdout
+    for l in out.splitlines():
+        if "java" in l and "fabric-server-launch" not in l and "server.jar" not in l and "-Xmx" in l:
+            m = re.search(r"-Xmx(\S+)", l)
+            total += (mb(m.group(1)) or 0) + 120
+    return total
+
+
+def ver():
+    f, l = linea_java()
+    total, otros = ram_total(), otros_java()
+    rec, maximo = recomendado(total, otros, swap_total())
+    xmx = re.search(r"-Xmx(\S+)", l or "")
+    xms = re.search(r"-Xms(\S+)", l or "")
+    salir({"ok": True, "total_mb": total, "swap_mb": swap_total(), "otros_mb": otros,
+           "xmx_mb": mb(xmx.group(1)) if xmx else None, "xms_mb": mb(xms.group(1)) if xms else None,
+           "recomendado_mb": rec, "maximo_mb": maximo, "archivo": f,
+           "hay_copia": bool(f and os.path.isfile(f + ".novamc-anterior"))})
+
+
+def poner(xms, xmx):
+    if os.geteuid() != 0:
+        error("Hace falta root.")
+    if not (xms.isdigit() and xmx.isdigit()):
+        error("Valores no validos.")
+    xms, xmx = int(xms), int(xmx)
+    total = ram_total()
+    if not (512 <= xmx <= total - 400 and 256 <= xms <= xmx):
+        error(f"Valores fuera de rango (maximo {total - 400} MB).")
+    f, l = linea_java()
+    if not f:
+        error("No se encontro como arranca Minecraft (servicio 'minecraft' con java).")
+    with open(f) as h:
+        texto = h.read()
+
+    def cambiar(m):
+        linea = m.group(0)
+        linea = re.sub(r"\s-Xmx\S+", "", linea)
+        linea = re.sub(r"\s-Xms\S+", "", linea)
+        return re.sub(r"(java\S*)", rf"\1 -Xms{xms}M -Xmx{xmx}M", linea, count=1)
+
+    nuevo = re.sub(r"^\s*ExecStart=.*java.*$", cambiar, texto, count=1, flags=re.M)
+    shutil.copy2(f, f + ".novamc-anterior")
+    with open(f, "w") as h:
+        h.write(nuevo)
+    subprocess.run(["systemctl", "daemon-reload"], check=False)
+    salir({"ok": True, "mensaje": f"Memoria de Minecraft: minimo {xms} MB, maximo {xmx} MB."})
+
+
+def deshacer():
+    if os.geteuid() != 0:
+        error("Hace falta root.")
+    for f in archivos_servicio() + [f for f in subprocess.run(["systemctl", "show", SERVICIO, "-p", "FragmentPath", "--value"],
+                                                              capture_output=True, text=True).stdout.split()]:
+        if os.path.isfile(f + ".novamc-anterior"):
+            shutil.copy2(f + ".novamc-anterior", f)
+            subprocess.run(["systemctl", "daemon-reload"], check=False)
+            salir({"ok": True, "mensaje": "Se volvio a la memoria anterior."})
+    error("No hay copia anterior.")
+
+
+if __name__ == "__main__":
+    a = sys.argv[1:]
+    if a == ["ver"]:
+        ver()
+    elif len(a) == 3 and a[0] == "poner":
+        poner(a[1], a[2])
+    elif a == ["deshacer"]:
+        deshacer()
+    else:
+        error(__doc__)

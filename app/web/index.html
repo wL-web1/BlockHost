@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>BlockHost</title>
+<link rel="icon" href="/icono.png">
+<link rel="stylesheet" href="/app.css">
+</head>
+<body class="oscuro">
+
+<!-- bienvenida: primera vez que se abre BlockHost -->
+<div class="pantalla-login oculto" id="pantallaBienvenida">
+  <div class="login bienvenida">
+    <div class="login-cab">
+      <img src="/icono.png" alt="" width="56" height="56">
+      <h1>Bienvenido a BlockHost</h1>
+      <p class="muted">Tu servidor de Minecraft, en tu casa.</p>
+    </div>
+    <div class="bv-opciones" id="bvPaso1">
+      <button type="button" class="bv-opcion" id="bvNuevo" data-ico="mas"><span class="bv-txt"><b>Crear un servidor</b><span>Empieza de cero</span></span></button>
+      <button type="button" class="bv-opcion" id="bvTengo" data-ico="servidor"><span class="bv-txt"><b>Ya tengo uno</b><span>Conectate a tu servidor</span></span></button>
+    </div>
+    <div class="bv-opciones oculto" id="bvPaso2">
+      <h2 class="bv-titulo">¿Donde va a estar?</h2>
+      <button type="button" class="bv-opcion" id="bvAqui" data-ico="monitor"><span class="bv-txt"><b>En esta computadora</b><span id="bvAquiTxt"></span></span></button>
+      <button type="button" class="bv-opcion" id="bvOtra" data-ico="red"><span class="bv-txt"><b>En otra computadora</b><span>Una PC de tu casa con Linux</span></span></button>
+      <details class="bv-necesito">
+        <summary>¿Que necesito?</summary>
+        <ul>
+          <li>Una PC con Linux e internet</li>
+          <li>4 GB de RAM o mas</li>
+          <li>Su usuario y contrasena</li>
+        </ul>
+      </details>
+      <button type="button" class="btn gris mini bv-volver" id="bvVolver">Volver</button>
+    </div>
+    <p class="muted peq centro aviso-mojang">No oficial. No asociado con Mojang ni Microsoft.</p>
+  </div>
+</div>
+
+<!-- inicio de sesion -->
+<div class="pantalla-login" id="pantallaLogin">
+  <form class="login" id="formLogin" autocomplete="off">
+    <div class="login-cab">
+      <img src="/icono.png" alt="" width="56" height="56">
+      <h1>BlockHost</h1>
+      <p class="muted" id="loginMsg">Conectate a tu servidor</p>
+    </div>
+    <div class="segmentos oculto" id="modoLogin" role="tablist" aria-label="Donde esta el servidor">
+      <button type="button" class="segmento" role="tab" data-modo="local" id="modoLocal" aria-selected="false">Este equipo</button>
+      <button type="button" class="segmento" role="tab" data-modo="remoto" id="modoRemoto" aria-selected="true">Otro equipo</button>
+    </div>
+    <div id="bloqueLocal" class="oculto">
+      <p class="nota-local" id="notaLocal"></p>
+    </div>
+    <div id="bloqueRemoto" class="columna">
+      <div class="campo">
+        <label for="lHost">IP del servidor</label>
+        <div class="campo-con-boton">
+          <input type="text" id="lHost" required spellcheck="false" placeholder="ej. 192.168.1.50">
+          <button class="btn gris" type="button" id="btnBuscar">Buscar</button>
+        </div>
+        <div class="res-buscar" id="resBuscar" aria-live="polite"></div>
+      </div>
+      <div class="campo"><label for="lUser">Usuario</label><input type="text" id="lUser" required spellcheck="false" placeholder="ej. juan"></div>
+    </div>
+    <div class="campo"><label for="lPw" id="lPwEtq">Contrasena</label><input type="password" id="lPw" required autocomplete="off"></div>
+    <button class="btn grande" type="submit" id="lBtn">Entrar</button>
+    <div class="error" id="lError" role="alert"></div>
+    <div class="pie-login">
+      <button class="btn gris mini" type="button" id="btnPrender">Prender PC</button>
+      <span class="espacio"></span>
+      <button class="btn gris mini btn-solo" type="button" id="btnTemaLogin" title="Cambiar tema" aria-label="Cambiar tema claro / oscuro"></button>
+    </div>
+    <p class="muted peq centro"><button type="button" class="enlace-btn" id="btnBienvenida">¿Primera vez?</button></p>
+    <p class="muted peq centro aviso-mojang">No oficial. No asociado con Mojang ni Microsoft.</p>
+  </form>
+</div>
+
+<div class="app oculto" id="app">
+  <nav class="riel" id="menu" aria-label="Secciones">
+    <img class="riel-logo" src="/icono.png" alt="BlockHost" width="36" height="36">
+    <button type="button" data-pag="instalar" data-ico="descarga" class="oculto" id="menuInstalar" aria-label="Instalar servidor"><span class="tip" aria-hidden="true">Instalar servidor</span></button>
+    <button type="button" data-pag="inicio" data-ico="inicio" class="activo" aria-label="Inicio"><span class="tip" aria-hidden="true">Inicio</span></button>
+    <button type="button" data-pag="jugadores" data-ico="jugadores" aria-label="Jugadores"><span class="tip" aria-hidden="true">Jugadores</span></button>
+    <button type="button" data-pag="contenido" data-ico="cubo" aria-label="Contenido"><span class="tip" aria-hidden="true">Contenido</span></button>
+    <button type="button" data-pag="deshacer" data-ico="guardar" aria-label="Respaldos"><span class="tip" aria-hidden="true">Respaldos</span></button>
+    <button type="button" data-pag="consola" data-ico="consola" aria-label="Consola"><span class="tip" aria-hidden="true">Consola</span></button>
+    <span class="espacio"></span>
+    <button type="button" data-pag="ajustes" data-ico="engranaje" aria-label="Ajustes"><span class="tip" aria-hidden="true">Ajustes</span></button>
+  </nav>
+
+  <div class="principal">
+    <header class="barra-sup">
+      <h1 id="tituloPag">Inicio</h1>
+      <span class="espacio"></span>
+      <button type="button" class="info info-btn" id="infoConexion" title="Cambiar de servidor"></button>
+      <span class="info" id="infoHora"></span>
+      <span id="estadoSrv"></span>
+      <span id="accionSrv"></span>
+    </header>
+
+    <main class="contenido">
+      <section class="pagina" id="pag-instalar"></section>
+      <section class="pagina visible" id="pag-inicio"></section>
+      <section class="pagina" id="pag-jugadores"></section>
+      <section class="pagina" id="pag-contenido">
+        <div class="subpagina" id="pag-mods" role="tabpanel" aria-labelledby="tab-mods"></div>
+        <div class="subpagina" id="pag-texturas" role="tabpanel" aria-labelledby="tab-texturas"></div>
+        <div class="subpagina" id="pag-mundos" role="tabpanel" aria-labelledby="tab-mundos"></div>
+      </section>
+      <section class="pagina" id="pag-deshacer"></section>
+      <section class="pagina" id="pag-consola"></section>
+      <section class="pagina" id="pag-ajustes">
+        <div id="pag-rendimiento"></div>
+        <div id="pag-seguridad"></div>
+      </section>
+    </main>
+  </div>
+</div>
+
+<div class="cubierta oculto" id="cubiertaModal"><div class="modal" id="modal" role="dialog" aria-modal="true"></div></div>
+<div class="avisos" id="avisos" aria-live="polite"></div>
+<script src="/app.js"></script>
+</body>
+</html>

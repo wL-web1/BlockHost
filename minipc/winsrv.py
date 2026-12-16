@@ -1,0 +1,508 @@
+#!/usr/bin/env python3
+"""
+BlockHost en Windows: el servidor de Minecraft corre en esta misma PC como un proceso de Java
+(sin Linux ni systemd). Lo usan el instalador (--windows) y la app.
+
+Carpetas (iguales que en Linux, para que los demas scripts funcionen sin cambios):
+  ~/minecraft-server            el servidor
+  ~/BlockHost/arranque.json     como prenderlo: {"java", "xms", "xmx", "args"}
+  ~/BlockHost/servidor.pid      {"pid", "inicio"} del Java que esta corriendo
+  ~/BlockHost/parado            existe si el usuario lo apago a proposito (no es una caida)
+  ~/BlockHost/caidas.json       horas de las ultimas caidas (freno: 4 en 5 minutos)
+  ~/BlockHost/opciones-windows.json  {"inicio", "no_dormir", "respaldo_diario", "hora_respaldo"}
+  ~/BlockHost/guardian.pid      el vigilante en segundo plano (winsrv.py guardian)
+
+El vigilante (guardian) corre aparte de la ventana de BlockHost: vuelve a prender el servidor si se cae
+(con freno), evita que la PC se duerma mientras hay jugadores y hace el respaldo diario.
+"""
+import json
+import os
+import socket
+import subprocess
+import sys
+import time
+
+HOME = os.path.expanduser("~")
+DIR = os.environ.get("NOVAMC_DIR", os.path.join(HOME, "minecraft-server"))
+NOVA = os.path.join(HOME, "BlockHost")
+ARRANQUE = os.path.join(NOVA, "arranque.json")
+PID_F = os.path.join(NOVA, "servidor.pid")
+PARADO_F = os.path.join(NOVA, "parado")
+CAIDAS_F = os.path.join(NOVA, "caidas.json")
+CONSOLA = os.path.join(DIR, "logs", "blockhost-consola.log")
+OPCIONES_F = os.path.join(NOVA, "opciones-windows.json")
+GUARDIAN_F = os.path.join(NOVA, "guardian.pid")
+OPCIONES_DEF = {"inicio": False, "no_dormir": True, "respaldo_diario": True, "hora_respaldo": "04:00"}
+REGLA_FW = "BlockHost Minecraft"
+RUN_KEY = r"Software\Microsoft\Windows\CurrentVersion\Run"
+# el Java sigue vivo aunque se cierre BlockHost, y no abre ventana negra
+FLAGS = (0x00000008 | 0x00000200 | 0x08000000) if os.name == "nt" else 0     # DETACHED | NEW_PROCESS_GROUP | NO_WINDOW
+FRENO_CAIDAS, FRENO_SEGUNDOS = 4, 300
+
+try:
+    import psutil
+except ImportError:          # el instalador corre sin psutil en algunos casos: se usa la API de Windows
+    psutil = None
+
+
+def _leer_json(ruta, defecto=None):
+    try:
+        with open(ruta, encoding="utf-8") as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return defecto
+
+
+def _guardar_json(ruta, datos):
+    os.makedirs(os.path.dirname(ruta), exist_ok=True)
+    with open(ruta + ".tmp", "w", encoding="utf-8") as f:
+        json.dump(datos, f)
+    os.replace(ruta + ".tmp", ruta)
+
+
+def leer_arranque():
+    a = _leer_json(ARRANQUE)
+    return a if isinstance(a, dict) and a.get("java") and isinstance(a.get("args"), list) else None
+
+
+def _vivo_win(pid):
+    """Sin psutil: OpenProcess + GetExitCodeProcess (259 = sigue corriendo)."""
+    import ctypes
+    k = ctypes.windll.kernel32
+    h = k.OpenProcess(0x1000, False, pid)        # PROCESS_QUERY_LIMITED_INFORMATION
+    if not h:
+        return False
+    try:
+        codigo = ctypes.c_ulong()
+        return bool(k.GetExitCodeProcess(h, ctypes.byref(codigo))) and codigo.value == 259
+    finally:
+        k.CloseHandle(h)
+
+
+def proceso():
+    """El psutil.Process del servidor (o True sin psutil) si esta corriendo; si no, None."""
+    d = _leer_json(PID_F)
+    if not isinstance(d, dict) or not isinstance(d.get("pid"), int):
+        return None
+    pid = d["pid"]
+    if psutil is None:
+        return True if _vivo_win(pid) else None
+    try:
+        p = psutil.Process(pid)
+        # que sea el mismo proceso (Windows reutiliza los numeros) y que sea Java
+        if abs(p.create_time() - float(d.get("inicio") or 0)) > 5 or "java" not in p.name().lower():
+            return None
+        return p if p.is_running() and p.status() != psutil.STATUS_ZOMBIE else None
+    except (psutil.Error, ValueError):
+        return None
+
+
+def puerto_abierto(puerto=None, espera=1.5):
+    if puerto is None:
+        puerto = _puerto_juego()
+    with socket.socket() as s:
+        s.settimeout(espera)
+        return s.connect_ex(("127.0.0.1", puerto)) == 0
+
+
+def _props():
+    try:
+        with open(os.path.join(DIR, "server.properties"), encoding="utf-8", errors="replace") as f:
+            return dict(l.rstrip("\n").split("=", 1) for l in f if "=" in l and not l.startswith("#"))
+    except OSError:
+        return {}
+
+
+def _puerto_juego():
+    try:
+        return int(_props().get("server-port") or 25565)
+    except ValueError:
+        return 25565
+
+
+def prender():
+    """Prende el servidor (si no esta prendido). Devuelve el PID."""
+    p = proceso()
+    if p:
+        return p.pid if p is not True else _leer_json(PID_F, {}).get("pid")
+    a = leer_arranque()
+    if not a:
+        raise RuntimeError("No hay un servidor creado en esta computadora.")
+    if not os.path.isfile(a["java"]):
+        raise RuntimeError("No se encontro Java (" + a["java"] + "). Vuelve a crear el servidor para que se descargue.")
+    try:
+        xmx = int(a.get("xmx") or 2048)
+        xms = int(a.get("xms") or max(512, xmx // 2))
+    except (TypeError, ValueError):
+        xmx, xms = 2048, 1024
+    os.makedirs(os.path.dirname(CONSOLA), exist_ok=True)
+    try:
+        if os.path.getsize(CONSOLA) > 5_000_000:          # que no crezca sin fin
+            os.replace(CONSOLA, CONSOLA + ".anterior")
+    except OSError:
+        pass
+    salida = open(CONSOLA, "ab")
+    salida.write(f"\n===== BlockHost: prendiendo {time.strftime('%Y-%m-%d %H:%M:%S')} =====\n".encode())
+    salida.flush()
+    cmd = [a["java"], f"-Xms{xms}M", f"-Xmx{xmx}M"] + [str(x) for x in a["args"]]
+    hijo = subprocess.Popen(cmd, cwd=DIR, stdin=subprocess.DEVNULL, stdout=salida, stderr=subprocess.STDOUT,
+                            creationflags=FLAGS, close_fds=True)
+    salida.close()
+    inicio = time.time()
+    if psutil is not None:
+        try:
+            inicio = psutil.Process(hijo.pid).create_time()
+        except psutil.Error:
+            pass
+    _guardar_json(PID_F, {"pid": hijo.pid, "inicio": inicio})
+    try:
+        os.remove(PARADO_F)
+    except OSError:
+        pass
+    return hijo.pid
+
+
+def _rcon(cmd):
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import novamc
+    novamc.CONFIG["server_dir"] = DIR
+    return novamc.ejecutar_rcon(cmd)
+
+
+def detener(espera=90, a_proposito=True):
+    """Apaga el servidor guardando el mundo (comando stop). Si no responde, lo cierra a la fuerza."""
+    if a_proposito:
+        with open(PARADO_F, "w") as f:
+            f.write(time.strftime("%Y-%m-%d %H:%M:%S"))
+    p = proceso()
+    if not p:
+        return True
+    try:
+        _rcon("stop")
+    except Exception:
+        pass
+    limite = time.time() + espera
+    while time.time() < limite:
+        if not proceso():
+            return True
+        time.sleep(1)
+    pid = _leer_json(PID_F, {}).get("pid")
+    if psutil is not None and p is not True:
+        try:
+            for h in p.children(recursive=True):
+                h.kill()
+            p.kill()
+        except psutil.Error:
+            pass
+    elif pid:
+        subprocess.run(["taskkill", "/PID", str(pid), "/T", "/F"], capture_output=True, creationflags=0x08000000)
+    time.sleep(1)
+    return not proceso()
+
+
+def caidas_recientes():
+    ahora = time.time()
+    return [t for t in (_leer_json(CAIDAS_F, []) or []) if isinstance(t, (int, float)) and ahora - t < FRENO_SEGUNDOS]
+
+
+def anotar_caida():
+    c = caidas_recientes() + [time.time()]
+    _guardar_json(CAIDAS_F, c)
+    return len(c)
+
+
+def frenado():
+    return len(caidas_recientes()) >= FRENO_CAIDAS
+
+
+def quitar_freno():
+    try:
+        os.remove(CAIDAS_F)
+    except OSError:
+        pass
+
+
+def estado():
+    """Lo mismo que daria systemd: activo, desde cuando, memoria, y si se cayo o lo apagaron."""
+    p = proceso()
+    hay = leer_arranque() is not None
+    r = {"instalado": hay, "activo": bool(p), "pid": None, "activo_s": None, "memoria_mb": None,
+         "parado": os.path.exists(PARADO_F), "frenado": frenado(), "caidas": len(caidas_recientes())}
+    if p and p is not True:
+        try:
+            r.update(pid=p.pid, activo_s=int(time.time() - p.create_time()),
+                     memoria_mb=round(p.memory_info().rss / 1048576, 1))
+        except psutil.Error:
+            pass
+    r["caido"] = hay and not p and not r["parado"] and os.path.exists(PID_F)
+    return r
+
+
+# ------------------------------------------------------------------ opciones de esta computadora
+def opciones():
+    o = dict(OPCIONES_DEF)
+    guardadas = _leer_json(OPCIONES_F, {})
+    if isinstance(guardadas, dict):
+        o.update({k: v for k, v in guardadas.items() if k in OPCIONES_DEF and type(v) is type(OPCIONES_DEF[k])})
+    o["inicio"] = inicio_activado()           # la verdad esta en el registro de Windows
+    return o
+
+
+def guardar_opciones(cambios):
+    o = opciones()
+    for k, v in cambios.items():
+        if k not in OPCIONES_DEF or type(v) is not type(OPCIONES_DEF[k]):
+            raise ValueError("Opcion no valida: " + str(k))
+        if k == "hora_respaldo" and not (len(v) == 5 and v[2] == ":" and v[:2].isdigit() and v[3:].isdigit()
+                                         and int(v[:2]) < 24 and int(v[3:]) < 60):
+            raise ValueError("Hora no valida")
+        o[k] = v
+    if "inicio" in cambios:
+        poner_inicio(o["inicio"])
+    _guardar_json(OPCIONES_F, {k: o[k] for k in OPCIONES_DEF})
+    return opciones()
+
+
+def comando_guardian():
+    """Como se lanza el vigilante: con el .exe (BlockHost.exe --script winsrv.py guardian) o con pythonw."""
+    if getattr(sys, "frozen", False):
+        return [sys.executable, "--script", "winsrv.py", "guardian"]
+    py = sys.executable
+    sinconsola = os.path.join(os.path.dirname(py), "pythonw.exe")
+    return [sinconsola if os.path.isfile(sinconsola) else py, os.path.abspath(__file__), "guardian"]
+
+
+def _linea_comando(partes):
+    return subprocess.list2cmdline(partes)
+
+
+def inicio_activado():
+    if os.name != "nt":
+        return False
+    import winreg
+    try:
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, RUN_KEY) as k:
+            winreg.QueryValueEx(k, "BlockHost")
+            return True
+    except OSError:
+        return False
+
+
+def poner_inicio(activo):
+    """Al iniciar sesion en Windows: prender el servidor y el vigilante (sin abrir ventanas)."""
+    import winreg
+    with winreg.OpenKey(winreg.HKEY_CURRENT_USER, RUN_KEY, 0, winreg.KEY_SET_VALUE) as k:
+        if activo:
+            winreg.SetValueEx(k, "BlockHost", 0, winreg.REG_SZ, _linea_comando(comando_guardian() + ["--prender"]))
+        else:
+            try:
+                winreg.DeleteValue(k, "BlockHost")
+            except OSError:
+                pass
+
+
+# ------------------------------------------------------------------ firewall
+def _puerto_bedrock():
+    """Si hay Geyser (plugin o mod), su puerto UDP; si no, None."""
+    for ruta in (os.path.join(DIR, "plugins", "Geyser-Spigot", "config.yml"), os.path.join(DIR, "config", "Geyser-Fabric", "config.yml"),
+                 os.path.join(DIR, "config", "Geyser-NeoForge", "config.yml")):
+        try:
+            with open(ruta, encoding="utf-8", errors="replace") as f:
+                texto = f.read()
+        except OSError:
+            continue
+        import re
+        m = re.search(r"^bedrock:\s*$.*?^\s+port:\s*(\d+)", texto, re.M | re.S)
+        return int(m.group(1)) if m else 19132
+    return None
+
+
+def reglas_firewall():
+    """Que puertos tienen ya regla de entrada de BlockHost (no necesita permisos de administrador)."""
+    r = subprocess.run(["netsh", "advfirewall", "firewall", "show", "rule", f"name={REGLA_FW}", "verbose"],
+                       capture_output=True, creationflags=0x08000000)
+    texto = r.stdout.decode("utf-8", "replace") + r.stdout.decode("cp850", "replace")
+    puertos = set()
+    import re
+    for m in re.finditer(r"(?:LocalPort|Puerto local)\s*:\s*([\d,]+)", texto, re.I):
+        puertos.update(int(x) for x in m.group(1).split(",") if x.isdigit())
+    return puertos
+
+
+def estado_firewall():
+    juego, bedrock = _puerto_juego(), _puerto_bedrock()
+    tiene = reglas_firewall()
+    faltan = [p for p in (juego, bedrock) if p and p not in tiene]
+    return {"abierto": not faltan, "puertos": [p for p in (juego, bedrock) if p], "faltan": faltan}
+
+
+def abrir_firewall():
+    """Crea las reglas (TCP+UDP del puerto del juego y UDP de Bedrock si hay Geyser). Windows pide permiso una vez."""
+    juego, bedrock = _puerto_juego(), _puerto_bedrock()
+    base = f'netsh advfirewall firewall delete rule name="{REGLA_FW}" >$null; '
+    cmds = [f'netsh advfirewall firewall add rule name="{REGLA_FW}" dir=in action=allow protocol={pr} localport={p} profile=any'
+            for p, pr in ((juego, "TCP"), (juego, "UDP")) + (((bedrock, "UDP"), (bedrock, "TCP")) if bedrock else ())]
+    import base64
+    interno = base64.b64encode((base + "; ".join(cmds)).encode("utf-16-le")).decode()
+    ps = ("Start-Process powershell -Verb RunAs -Wait -WindowStyle Hidden -ArgumentList "
+          "'-NoProfile','-EncodedCommand','" + interno + "'")
+    r = subprocess.run(["powershell", "-NoProfile", "-Command", ps], capture_output=True, creationflags=0x08000000, timeout=180)
+    e = estado_firewall()
+    if not e["abierto"]:
+        detalle = r.stderr.decode("utf-8", "replace").strip()
+        raise RuntimeError("No se abrio el puerto. Hay que tocar \"Si\" cuando Windows pide permiso."
+                           + (" (" + detalle[-150:] + ")" if detalle and "cancel" not in detalle.lower() else ""))
+    return e
+
+
+# ------------------------------------------------------------------ vigilante en segundo plano
+def guardian_vivo():
+    d = _leer_json(GUARDIAN_F)
+    if not isinstance(d, dict) or not isinstance(d.get("pid"), int):
+        return None
+    pid = d["pid"]
+    if psutil is not None:
+        try:
+            p = psutil.Process(pid)
+            if abs(p.create_time() - float(d.get("inicio") or 0)) > 5:
+                return None
+            return pid
+        except (psutil.Error, ValueError):
+            return None
+    return pid if _vivo_win(pid) else None
+
+
+def lanzar_guardian():
+    """Si el vigilante no esta corriendo, lo arranca (separado: sigue aunque se cierre la ventana)."""
+    if guardian_vivo() or not leer_arranque():
+        return False
+    subprocess.Popen(comando_guardian(), cwd=NOVA, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                     stderr=subprocess.DEVNULL, creationflags=FLAGS, close_fds=True)
+    return True
+
+
+def parar_guardian():
+    pid = guardian_vivo()
+    if not pid:
+        return
+    try:
+        if psutil is not None:
+            psutil.Process(pid).kill()
+        else:
+            subprocess.run(["taskkill", "/PID", str(pid), "/F"], capture_output=True, creationflags=0x08000000)
+    except Exception:
+        pass
+    try:
+        os.remove(GUARDIAN_F)
+    except OSError:
+        pass
+
+
+def _mantener_despierta(si):
+    """Le dice a Windows que no se duerma (ES_CONTINUOUS | ES_SYSTEM_REQUIRED) o que ya puede."""
+    if os.name != "nt":
+        return
+    import ctypes
+    ctypes.windll.kernel32.SetThreadExecutionState(0x80000000 | (0x00000001 if si else 0))
+
+
+def jugadores_conectados():
+    try:
+        r = _rcon("list")
+    except Exception:
+        return 0
+    import re
+    m = re.search(r"(\d+)\s*(?:of|de|/)\s*(?:a max of\s*)?\d+", r or "")
+    return int(m.group(1)) if m else 0
+
+
+def vigilar_paso(estado_previo):
+    """Una vuelta del vigilante. Devuelve el estado a guardar para la siguiente vuelta."""
+    e = estado()
+    if e["caido"] and not e["frenado"]:
+        n = anotar_caida()
+        _anotar(f"servidor caido, caida {n} en 5 min")
+        if not frenado():
+            prender()
+    o = opciones()
+    despierta = bool(o["no_dormir"] and e["activo"] and jugadores_conectados() > 0)
+    if despierta != estado_previo.get("despierta"):
+        _mantener_despierta(despierta)
+    hoy = time.strftime("%Y-%m-%d")
+    if (o["respaldo_diario"] and e["instalado"] and time.strftime("%H:%M") >= o["hora_respaldo"]
+            and estado_previo.get("respaldo") != hoy and _ultimo_respaldo_dia() != hoy):
+        estado_previo["respaldo"] = hoy
+        _respaldar()
+    estado_previo["despierta"] = despierta
+    return estado_previo
+
+
+def _ultimo_respaldo_dia():
+    import glob
+    archivos = glob.glob(os.path.join(HOME, "respaldos", "novamc-*.tar.gz"))
+    return time.strftime("%Y-%m-%d", time.localtime(max(map(os.path.getmtime, archivos)))) if archivos else None
+
+
+def _respaldar():
+    if getattr(sys, "frozen", False):
+        cmd = [sys.executable, "--script", "respaldo.py"]
+    else:
+        cmd = [sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), "respaldo.py")]
+    try:
+        r = subprocess.run(cmd, capture_output=True, creationflags=0x08000000, timeout=3600, cwd=HOME)
+        _anotar("respaldo diario -> " + ("ok" if r.returncode == 0 else "error: " + r.stdout.decode("utf-8", "replace")[-200:]))
+    except Exception as ex:
+        _anotar(f"respaldo diario -> error: {ex}")
+
+
+def _anotar(msg):
+    try:
+        with open(os.path.join(NOVA, "guardian.log"), "a", encoding="utf-8") as f:
+            f.write(f"[{time.strftime('%Y-%m-%d %H:%M:%S')}] {msg}\n")
+    except OSError:
+        pass
+
+
+def guardian(prender_al_inicio=False):
+    if guardian_vivo():
+        return
+    inicio = time.time()
+    if psutil is not None:
+        try:
+            inicio = psutil.Process(os.getpid()).create_time()
+        except psutil.Error:
+            pass
+    _guardar_json(GUARDIAN_F, {"pid": os.getpid(), "inicio": inicio})
+    _anotar("vigilante iniciado")
+    if prender_al_inicio and leer_arranque():
+        try:
+            prender()
+        except Exception as ex:
+            _anotar(f"no se pudo prender al iniciar: {ex}")
+    previo = {}
+    while True:
+        if not leer_arranque():          # se borro el servidor: ya no hay nada que vigilar
+            _anotar("no hay servidor; el vigilante se cierra")
+            break
+        try:
+            previo = vigilar_paso(previo)
+        except Exception as ex:
+            _anotar(f"error: {ex}")
+        time.sleep(15)
+    _mantener_despierta(False)
+    try:
+        os.remove(GUARDIAN_F)
+    except OSError:
+        pass
+
+
+if __name__ == "__main__":          # winsrv.py estado|prender|detener|guardian [--prender]
+    orden = sys.argv[1] if len(sys.argv) > 1 else "estado"
+    if orden == "prender":
+        print(prender())
+    elif orden == "detener":
+        print(detener())
+    elif orden == "guardian":
+        guardian("--prender" in sys.argv[2:])
+    else:
+        print(json.dumps(estado(), indent=2))

@@ -1,0 +1,22 @@
+BlockHost - Instrucciones rapidas
+=================================
+
+ABRIR
+  Doble clic en app\BlockHost.exe (puedes crear un acceso directo en el Escritorio).
+  La primera vez elige:
+  - "En esta computadora": el servidor corre en esta misma PC con Windows.
+  - "Conectarme a otro equipo": el servidor esta en otra PC con Linux. Pulsa "Buscar en mi red"
+    (o escribe la IP) y pon el usuario y la contrasena de Linux de esa PC.
+  La contrasena solo vive en memoria mientras el programa esta abierto.
+
+MENU
+  Inicio, Jugadores, Contenido (Mods | Texturas | Mundos), Respaldos, Consola y Ajustes.
+
+ACTUALIZACIONES
+  Cuando sale una version nueva, BlockHost te avisa abajo a la derecha. Toca "Actualizar":
+  se descarga, se cierra y se vuelve a abrir solo. Tus servidores y mundos no se tocan.
+
+AYUDA Y CODIGO
+  https://github.com/wL-web1/BlockHost
+
+BlockHost no es un producto oficial de Minecraft. No esta aprobado ni asociado con Mojang ni Microsoft.

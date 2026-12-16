@@ -1,0 +1,109 @@
+{
+  "nombre": "Mi servidor",
+  "lema": "Servidor de Minecraft manejado con BlockHost.",
+  "resumen": [
+    [
+      "Tipo",
+      "Servidor de Minecraft con Fabric"
+    ],
+    [
+      "Se maneja con",
+      "BlockHost"
+    ]
+  ],
+  "hardware": [
+    [
+      "Equipo",
+      "Computadora con Linux"
+    ],
+    [
+      "Edita esto",
+      "%LOCALAPPDATA%\\BlockHost\\proyecto.json"
+    ]
+  ],
+  "direcciones": [],
+  "arquitectura": [
+    {
+      "capa": "Jugadores",
+      "items": [
+        "Minecraft Java"
+      ]
+    },
+    {
+      "capa": "Internet (opcional)",
+      "items": [
+        "Playit.gg o puertos abiertos"
+      ]
+    },
+    {
+      "capa": "Servidor",
+      "items": [
+        "Linux",
+        "Minecraft + Fabric",
+        "Respaldos diarios"
+      ]
+    },
+    {
+      "capa": "Tu PC",
+      "items": [
+        "BlockHost"
+      ]
+    }
+  ],
+  "servicios": [
+    [
+      "minecraft.service",
+      "Servidor de Minecraft (Fabric)",
+      "Arranca solo"
+    ],
+    [
+      "novamc-respaldo.timer",
+      "Respaldo diario a las 4:00",
+      "Automatico"
+    ]
+  ],
+  "rutas": [
+    [
+      "~/minecraft-server/",
+      "Servidor, mundo, mods y configuracion"
+    ],
+    [
+      "~/respaldos/",
+      "Respaldos del mundo"
+    ],
+    [
+      "~/BlockHost/",
+      "Programas de BlockHost"
+    ]
+  ],
+  "mods": [],
+  "historia": [
+    {
+      "fecha": "Hoy",
+      "titulo": "Servidor creado",
+      "texto": "Instalado con BlockHost."
+    }
+  ],
+  "pendientes": [
+    {
+      "id": "pw",
+      "texto": "Usar una contrasena segura en la computadora del servidor",
+      "hecho": false
+    },
+    {
+      "id": "whitelist",
+      "texto": "Agregar a tus amigos a la lista blanca",
+      "hecho": false
+    },
+    {
+      "id": "internet",
+      "texto": "Configurar Playit para que entren por internet",
+      "hecho": false
+    },
+    {
+      "id": "respaldo_fuera",
+      "texto": "Copiar respaldos a otra computadora o USB",
+      "hecho": false
+    }
+  ]
+}

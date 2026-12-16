@@ -1,0 +1,55 @@
+# BlockHost
+
+Programa en español para crear y manejar un servidor de Minecraft en tu casa, sin saber de comandos.
+
+- **En esta computadora (Windows):** crea el servidor en un par de clics (Vanilla, Paper, Purpur, Fabric, Quilt, Forge o NeoForge). BlockHost descarga Java solo.
+- **En otra computadora con Linux:** se conecta por SSH. Sirve, por ejemplo, para una mini PC que hace de servidor.
+
+## Qué puedes hacer
+
+- Prender, apagar y reiniciar el servidor, y ver quién está jugando
+- Jugadores: lista blanca, operadores, expulsar o banear, modo de juego
+- Contenido: buscar e instalar mods y texturas de Modrinth. Si el servidor no arranca, el cambio se deshace solo
+- Mundos: crear, cambiar, copiar y ajustar las reglas del juego
+- Respaldos diarios del mundo y restaurar con un clic. Antes de cambiar de versión o de tipo de servidor siempre se hace una copia
+- "¿Qué pasó?": explica en español por qué se cayó el servidor y ofrece un botón para arreglarlo
+- Vigilante: si el servidor se cae, lo vuelve a prender, con un freno para no quedar en bucle
+- Windows: prender el servidor al iniciar la PC, evitar que la PC se duerma mientras hay jugadores y abrir el puerto en el Firewall
+- Se actualiza solo cuando sale una versión nueva
+
+## Descargar
+
+Ve a **[Releases](https://github.com/wL-web1/BlockHost/releases/latest)** y baja `BlockHost-windows.zip`. Descomprímelo donde quieras (por ejemplo en el Escritorio) y abre `BlockHost\app\BlockHost.exe`.
+
+Windows puede mostrar el aviso "Windows protegió su PC" porque el programa todavía no está firmado. Toca **Más información → Ejecutar de todas formas**.
+
+## Privacidad y seguridad
+
+- La app solo escucha en tu propia computadora (127.0.0.1) y cada sesión usa un código aleatorio.
+- La contraseña de Linux vive solo en memoria y nunca se guarda en el disco.
+- La llave SSH del servidor se comprueba. Si cambia, BlockHost no se conecta.
+- Las actualizaciones se bajan de este repositorio y se comprueba su huella (sha256) antes de instalarlas.
+
+## Compilar desde el código
+
+```
+pip install pyinstaller paramiko psutil pywebview
+python build/empaquetar.py
+```
+
+El resultado queda en `build/salida/`. Para probar sin compilar: `python app/servidor.py`.
+
+## Estructura
+
+| Carpeta | Qué hay |
+|---|---|
+| `app/servidor.py` | La app: un servidor web local, la sesión SSH o la sesión local, y las acciones |
+| `app/web/` | La interfaz (HTML, CSS y JS, sin librerías) |
+| `minipc/` | Scripts que corren donde está el servidor: estado, respaldos, instalador, mods y mundos, vigilante de Windows |
+| `build/` | Archivos para compilar el `.exe` y armar la descarga |
+
+## Licencia
+
+[GPL-3.0](LICENSE). Puedes usarlo, cambiarlo y compartirlo, pero si publicas una versión modificada también tiene que ser libre y con su código.
+
+BlockHost no es un producto oficial de Minecraft. No está aprobado ni asociado con Mojang ni Microsoft.
