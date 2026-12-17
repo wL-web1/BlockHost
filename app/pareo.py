@@ -128,14 +128,15 @@ class Codigos:
                 return 0
             return max(0, int(self._vence - self._ahora()))
 
-    def fallo(self) -> None:
+    def fallo(self, esperar=True) -> None:
+        """Cuenta un intento fallido. esperar=False: quien llama hace la espera (fuera de su propio lock)."""
         with self._lock:
-            if self._codigo is None:
-                return
-            self._fallos += 1
-            if self._fallos >= MAX_FALLOS:
-                self._codigo = None
-        time.sleep(ESPERA_FALLO_S)   # frena la fuerza bruta
+            if self._codigo is not None:
+                self._fallos += 1
+                if self._fallos >= MAX_FALLOS:
+                    self._codigo = None
+        if esperar:
+            time.sleep(ESPERA_FALLO_S)   # frena la fuerza bruta
 
     def usar(self) -> None:
         with self._lock:

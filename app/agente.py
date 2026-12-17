@@ -6,6 +6,7 @@ No importa `servidor`: `servidor.py --agente` llama a main_agente(sys.modules[__
 """
 import base64
 import binascii
+import io
 import hashlib
 import hmac
 import json
@@ -34,6 +35,7 @@ MAC_OK = re.compile(r"^([0-9a-f]{2}:){5}[0-9a-f]{2}$")
 MAX_CUERPO_PAREO = 8192
 MAX_SESIONES = 64                                # pareos a medio hacer
 VIDA_SESION_S = 120
+MAX_CONEXIONES = 32                              # hilos de conexion a la vez; las demas se cierran
 TOCAR_CADA_S = 300                               # "ultima vez vista" se guarda como mucho cada 5 min
 ACTUALIZAR_CADA_S = 6 * 3600
 PRIMERA_REVISION_S = 600
@@ -86,8 +88,10 @@ class ServidorAgente(ThreadingHTTPServer):
     allow_reuse_address = False           # en Windows SO_REUSEADDR deja que otro programa use el mismo puerto
     daemon_threads = True
 
-    def __init__(self, direccion, manejador, ctx):
+    def __init__(self, direccion, manejador, ctx, anotar=None):
         self._ctx = ctx
+        self._anotar = anotar
+        self._cupo = threading.BoundedSemaphore(MAX_CONEXIONES)
         super().__init__(direccion, manejador)
 
     def server_bind(self):
@@ -102,12 +106,35 @@ class ServidorAgente(ThreadingHTTPServer):
         # el saludo TLS se hace en el hilo de cada conexion (finish_request), no aqui
         return self._ctx.wrap_socket(sock, server_side=True, do_handshake_on_connect=False), direccion
 
+    def process_request(self, request, client_address):
+        if not self._cupo.acquire(blocking=False):        # demasiadas conexiones a la vez: se corta esta
+            self.shutdown_request(request)
+            return
+        try:
+            super().process_request(request, client_address)
+        except Exception:
+            self._cupo.release()
+            raise
+
+    def process_request_thread(self, request, client_address):
+        try:
+            super().process_request_thread(request, client_address)
+        finally:
+            self._cupo.release()
+
     def finish_request(self, request, client_address):
         request.do_handshake()
         super().finish_request(request, client_address)
 
     def handle_error(self, request, client_address):
-        pass                              # conexiones rotas o saludos TLS fallidos: nada que hacer
+        e = sys.exc_info()[1]
+        if isinstance(e, (ssl.SSLError, ConnectionError, TimeoutError)):
+            return                        # conexiones rotas o saludos TLS fallidos: normal en la red
+        if self._anotar:
+            try:
+                self._anotar(f"agente: error con {client_address[0]}: {type(e).__name__}: {str(e)[:150]}")
+            except Exception:
+                pass
 
 
 def _contexto_tls(cert, llave):
@@ -245,6 +272,34 @@ def _clase_manejador(app, estado):
                     estado["visto"].pop(id_pc, None)
                     app.anotar(f"agente: acceso quitado a la PC {id_pc} (por {self._quien})")
                 return self._enviar({"ok": bool(ok)})
+            if ruta == "/api/accion":
+                return self._accion()
+            return super().do_POST()
+
+        def _accion(self):
+            """Las acciones que tocan BlockHost mismo se resuelven aqui; las demas siguen al Manejador de siempre."""
+            try:
+                largo = int(self.headers.get("Content-Length") or 0)
+            except ValueError:
+                largo = -1
+            if largo < 0 or largo > 150000:
+                return self._enviar({"error": "demasiado grande"}, 413)
+            cuerpo = self.rfile.read(largo)
+            try:
+                tipo = json.loads(cuerpo or b"{}").get("tipo")
+            except (ValueError, AttributeError):
+                tipo = None
+            if tipo == "abrir_pagina_blockhost":
+                return self._enviar({"error": "Esto se abre en tu computadora, no en la del servidor."}, 400)
+            if tipo == "actualizar_blockhost":
+                try:
+                    codigo, msg = app.instalar_actualizacion(relanzar=["--agente"])
+                except ValueError as e:
+                    return self._enviar({"error": str(e) or "datos no validos"}, 400)
+                except Exception as e:
+                    return self._enviar({"error": str(e)[:300]}, 500)
+                return self._enviar({"ok": codigo == 0, "mensaje": msg or ("Hecho." if codigo == 0 else "Error")})
+            self.rfile = io.BytesIO(cuerpo)                   # el Manejador de siempre lo vuelve a leer
             return super().do_POST()
 
         def _pareo_inicio(self):
@@ -297,14 +352,16 @@ def _clase_manejador(app, estado):
                     vencido = True
                 else:
                     prueba_s = s["pareo"].confirmar(prueba_c)
-                    if prueba_s is not None:
+                    if prueba_s is None:
+                        cod.fallo(esperar=False)          # se cuenta aqui, contra el codigo de esta sesion
+                    else:
                         cod.usar()
                         cred = estado["pcs"].agregar(s["id_pc"], s["nombre"])
                         estado["conectada"] = s["nombre"]
             if vencido:
                 return self._enviar({"error": "sin_codigo"}, 409)
             if prueba_s is None:
-                cod.fallo()                                   # cuenta el intento y espera 1 s
+                time.sleep(pareo.ESPERA_FALLO_S)              # frena la fuerza bruta (fuera del lock)
                 app.anotar(f"agente: codigo equivocado desde {self.client_address[0]}")
                 return self._enviar({"error": "codigo_incorrecto"}, 403)
             app.anotar(f"agente: PC emparejada: {s['nombre']} ({s['id_pc']})")
@@ -329,7 +386,7 @@ def crear_servidor(app, datos, puerto=PUERTO_TLS, host="0.0.0.0"):
     error = None
     for p in candidatos:
         try:
-            srv = ServidorAgente((host, p), manejador, ctx)
+            srv = ServidorAgente((host, p), manejador, ctx, getattr(app, "anotar", None))
             break
         except OSError as e:
             error = e
@@ -356,6 +413,23 @@ def _otro_agente_vivo(datos, huella):
         return hmac.compare_digest(vista, huella)
     except (OSError, ValueError, TypeError, KeyError):
         return False
+
+
+def _tomar_lock(datos):
+    """Bloqueo del sistema (agente-instancia.lock; agente.lock se reescribe entero y no se puede bloquear): lo tiene un solo agente vivo. -> archivo abierto (no cerrarlo) o None."""
+    f = open(os.path.join(datos, "agente-instancia.lock"), "a+b")
+    try:
+        if sys.platform.startswith("win"):
+            import msvcrt
+            f.seek(0)
+            msvcrt.locking(f.fileno(), msvcrt.LK_NBLCK, 1)
+        else:
+            import fcntl
+            fcntl.flock(f.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+        return f
+    except OSError:
+        f.close()
+        return None
 
 
 def _abrir_sesion(app):
@@ -407,6 +481,9 @@ def main_agente(app):
     _, _, huella = pareo.generar_certificado(datos)
     if _otro_agente_vivo(datos, huella):
         return
+    lock_so = _tomar_lock(datos)
+    if lock_so is None:                   # otro agente esta arrancando o vivo
+        return
     try:
         sesion = _abrir_sesion(app)
     except NotImplementedError as e:
@@ -425,5 +502,5 @@ def main_agente(app):
         threading.Thread(target=app.vigilar_windows, daemon=True).start()
     threading.Thread(target=_actualizar_solo, args=(app,), daemon=True).start()
     app.anotar(f"agente iniciado en el puerto {estado['puerto']}")
-    while True:
+    while True:                           # lock_so queda abierto mientras viva el proceso
         time.sleep(3600)
