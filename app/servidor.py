@@ -13,7 +13,7 @@ en la propia PC del servidor (modo local). Todo se queda en esta computadora:
   * Todas las acciones validan sus datos y quedan anotadas en acciones.log.
 """
 import base64, getpass, hashlib, ipaddress, struct, hmac, json, os, re, secrets, shlex, shutil, socket, subprocess, sys, threading, time
-import urllib.parse, urllib.request
+import http.client, ssl, urllib.parse, urllib.request
 from concurrent.futures import ThreadPoolExecutor, wait
 from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -33,6 +33,8 @@ except ImportError:
     else:
         print("BlockHost: " + _aviso, file=sys.stderr)
     sys.exit(1)
+
+import descubrir, pareo     # no importan servidor (ver agente.py)
 
 
 def _carpeta_base():
@@ -508,6 +510,348 @@ class SesionWindows(_Comun):
         with open(destino + ".nuevo", "wb") as f:
             f.write(datos)
         os.replace(destino + ".nuevo", destino)
+
+
+class HuellaCambiada(Exception):
+    """El certificado de la PC del servidor no es el que se guardo al emparejar (como la llave SSH cambiada)."""
+    def __init__(self, huella):
+        super().__init__("la huella cambio")
+        self.huella = huella
+
+
+CABECERA_AGENTE = "X-BlockHost-Credencial"
+NO_AGENTE = "Esto se hace en la PC del servidor."
+CONOCIDOS = pareo.ServidoresConocidos(os.path.join(DATOS, "servidores-agente.json"))
+
+
+class SesionAgente(_Comun):
+    """Modo agente: la PC del servidor tiene BlockHost en segundo plano y esta app le reenvia las /api/*
+    por TLS (certificado fijado por su huella) con la credencial que dio al emparejar."""
+    modo = "agente"
+
+    def __init__(self, info):
+        self.cli = None
+        self.id, self.nombre = info["id"], info.get("nombre") or ""
+        self.ip, self.puerto = info["ip"], int(info["puerto"])
+        self.huella = str(info["huella"]).replace(":", "").lower()
+        self._credencial = info["credencial"]
+        self.macs = info.get("macs") or []
+        self.host, self.usuario, self._pw = self.ip, "", None
+        self.modo_real = None
+
+    @property
+    def conectado(self):
+        return self._pw is not None
+
+    def _conexion(self, timeout):
+        """Conexion TLS ya comprobada: la huella se compara ANTES de mandar la credencial."""
+        ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+        ctx.check_hostname = False
+        ctx.verify_mode = ssl.CERT_NONE          # el certificado es propio: se comprueba la huella a mano
+        con = http.client.HTTPSConnection(self.ip, self.puerto, context=ctx, timeout=5)
+        try:
+            con.connect()
+            vista = hashlib.sha256(con.sock.getpeercert(binary_form=True)).hexdigest()
+        except (OSError, ValueError) as e:
+            con.close()
+            raise ConnectionError(f"No se pudo conectar con {self.ip}: {e}") from e
+        if not hmac.compare_digest(vista, self.huella):
+            con.close()
+            raise HuellaCambiada(vista)
+        con.sock.settimeout(timeout)
+        return con
+
+    def pedir(self, metodo, ruta, cuerpo=None, timeout=60):
+        """-> (codigo, tipo, cuerpo) tal cual los da el agente."""
+        con = self._conexion(timeout)
+        try:
+            cab = {CABECERA_AGENTE: self._credencial}
+            if metodo == "POST":
+                cab["Content-Type"] = "application/json"
+            con.request(metodo, ruta, body=(cuerpo or b"{}") if metodo == "POST" else None, headers=cab)
+            r = con.getresponse()
+            return r.status, r.getheader("Content-Type") or "application/json; charset=utf-8", r.read()
+        except (OSError, http.client.HTTPException) as e:
+            raise ConnectionError(f"La PC del servidor no contesto: {e}") from e
+        finally:
+            con.close()
+
+    @staticmethod
+    def sin_acceso(codigo, cuerpo):
+        """401 {"error":"sin_acceso"} = le quitaron el acceso a esta PC (sin_sesion es otra cosa)."""
+        if codigo != 401:
+            return False
+        try:
+            return json.loads(cuerpo).get("error") == "sin_acceso"
+        except (ValueError, AttributeError):
+            return False
+
+    def conectar(self):
+        codigo, _, cuerpo = self.pedir("GET", "/api/sesion", timeout=15)
+        if self.sin_acceso(codigo, cuerpo):
+            raise PermissionError("sin_acceso")
+        if codigo != 200:
+            raise ConnectionError(f"La PC del servidor respondio con error {codigo}")
+        try:
+            self.modo_real = json.loads(cuerpo).get("modo")
+        except (ValueError, AttributeError):
+            raise ConnectionError("La PC del servidor dio una respuesta rara")
+        self._pw = ""                            # los chequeos de siempre (SESION._pw is None) pasan
+
+    def cerrar(self):
+        self._pw = None
+
+    def bajar(self, ruta, destino_local):
+        archivo = ruta.rsplit("/", 1)[-1]
+        con = self._conexion(1800)
+        try:
+            con.request("GET", "/api/agente/bajar?archivo=" + urllib.parse.quote(archivo),
+                        headers={CABECERA_AGENTE: self._credencial})
+            r = con.getresponse()
+            if r.status != 200:
+                cuerpo = r.read(4000)
+                if self.sin_acceso(r.status, cuerpo):
+                    self.cerrar()
+                    raise PermissionError("Ya no tienes acceso a esta PC.")
+                try:
+                    error = json.loads(cuerpo).get("error")
+                except (ValueError, AttributeError):
+                    error = None
+                raise RuntimeError(error or f"No se pudo copiar el respaldo (error {r.status}).")
+            with open(destino_local, "wb") as f:
+                shutil.copyfileobj(r, f, 1 << 20)
+        finally:
+            con.close()
+
+    # lo demas lo hace el agente (las rutas se le reenvian); aqui solo responde "no"
+    def sincronizar(self):
+        return []
+
+    def guardar_macs(self):
+        pass
+
+    def ejecutar(self, comando, entrada=None, timeout=60):
+        if self._pw is None:
+            raise PermissionError("No hay sesion")
+        return 1, "", NO_AGENTE
+
+    def json_remoto(self, args):
+        raise RuntimeError(NO_AGENTE)
+
+    def leer_bytes(self, ruta):
+        raise RuntimeError(NO_AGENTE)
+
+    def escribir_bytes(self, ruta, datos, modo=None):
+        raise RuntimeError(NO_AGENTE)
+
+
+def sesion_agente_local():
+    """SesionAgente con el agente de esta misma PC (agente-local.json), sin conectar; None si no esta vivo."""
+    d = _agente_local()
+    if not d:
+        return None
+    return SesionAgente({"id": "local", "nombre": socket.gethostname(), "ip": "127.0.0.1", "puerto": d["puerto"],
+                         "huella": d["huella"], "credencial": d["credencial"]})
+
+
+def elegir_sesion_inicial():
+    """Un solo cerebro: si el agente de esta PC vive, la ventana lo usa a el (nunca abre una sesion propia).
+    -> SesionAgente conectada, o None si no hay agente local."""
+    s = sesion_agente_local()
+    if s is None:
+        return None
+    try:
+        s.conectar()
+    except (HuellaCambiada, ConnectionError, PermissionError) as e:
+        anotar(f"agente de esta PC: no se pudo usar ({e})")
+        return None
+    return s
+
+
+def buscar_agentes():
+    """PCs con BlockHost en la red (descubrimiento UDP), sin el agente de esta misma PC."""
+    propio = cargar(os.path.join(DATOS, "agente.json"), {})
+    propio = propio.get("id") if isinstance(propio, dict) else None
+    return [a for a in descubrir.buscar() if a.get("id") != propio]
+
+
+def _id_pc():
+    """Id fijo de esta PC para que el agente la reconozca (no es secreto)."""
+    if not (isinstance(CONFIG.get("id_pc"), str) and re.fullmatch(r"[0-9a-f]{32}", CONFIG["id_pc"])):
+        CONFIG["id_pc"] = secrets.token_hex(16)
+        guardar(CONFIG_F, CONFIG)
+    return CONFIG["id_pc"]
+
+
+def _emparejar_con(ip, puerto, codigo, id_esperado=None):
+    """SPAKE2 con el agente en ip:puerto, ligado a la huella de ESTA conexion TLS. -> dict de respuesta."""
+    sin_red = {"error": "No se pudo conectar con esa PC. Revisa que las dos esten prendidas y en la misma red."}
+    huella_vista = [None]
+
+    def llamar(ruta, datos):
+        ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+        ctx.check_hostname = False
+        ctx.verify_mode = ssl.CERT_NONE
+        con = http.client.HTTPSConnection(ip, puerto, context=ctx, timeout=10)
+        try:
+            con.connect()
+            vista = hashlib.sha256(con.sock.getpeercert(binary_form=True)).hexdigest()
+            if huella_vista[0] is None:
+                huella_vista[0] = vista
+            elif not hmac.compare_digest(vista, huella_vista[0]):      # otro equipo a mitad del emparejamiento
+                raise HuellaCambiada(vista)
+            con.request("POST", ruta, body=json.dumps(datos).encode("utf-8"), headers={"Content-Type": "application/json"})
+            r = con.getresponse()
+            try:
+                return r.status, json.loads(r.read(20000) or b"{}")
+            except ValueError:
+                return r.status, {}
+        finally:
+            con.close()
+
+    pc = pareo.PareoControlador(codigo)
+    try:
+        st, r = llamar("/pareo/inicio", {"id_pc": _id_pc(), "nombre_pc": socket.gethostname()[:64] or "PC",
+                                         "msg": base64.b64encode(pc.paso1()).decode("ascii")})
+        if st == 409:
+            return {"error": "Esa PC no tiene un codigo abierto o ya vencio. Pide uno nuevo."}
+        if st != 200:
+            return {"error": "Esa PC no quiso emparejarse. Pide un codigo nuevo e intenta otra vez."}
+        prueba_c = pc.paso2(base64.b64decode(r["msg"]), huella_vista[0])
+        st, r = llamar("/pareo/confirmar", {"sesion": r["sesion"], "prueba": base64.b64encode(prueba_c).decode("ascii")})
+    except HuellaCambiada:
+        anotar(f"ALERTA: el certificado de {ip} cambio a mitad del emparejamiento; cancelado")
+        return {"error": "PELIGRO: otro equipo contesto a mitad del emparejamiento. No se conecto.", "huella": True}
+    except (OSError, http.client.HTTPException):
+        return sin_red
+    except (KeyError, TypeError, ValueError):
+        return {"error": "Esa PC dio una respuesta rara. No se conecto."}
+    if st == 403:
+        return {"error": "El codigo no es correcto. Revisa los numeros."}
+    if st == 409:
+        return {"error": "Esa PC no tiene un codigo abierto o ya vencio. Pide uno nuevo."}
+    try:
+        if st != 200 or not pc.verificar(base64.b64decode(r["prueba"])):
+            raise ValueError
+        datos = json.loads(pc.descifrar(base64.b64decode(r["datos"])))
+        id_ag, cred = datos["id"], datos["credencial"]
+        if not (isinstance(id_ag, str) and re.fullmatch(r"[A-Za-z0-9_\-]{1,64}", id_ag) and isinstance(cred, str) and cred):
+            raise ValueError
+    except Exception:
+        anotar(f"ALERTA: no se pudo comprobar la PC {ip} al emparejar; cancelado")
+        return {"error": "No se pudo comprobar que sea la PC correcta. No se conecto."}
+    if id_esperado and id_ag != id_esperado:
+        return {"error": "Contesto otra PC distinta a la elegida. No se conecto."}
+    nombre = "".join(c for c in str(datos.get("nombre") or "") if c.isprintable()).strip()[:64] or ip
+    macs = [m for m in datos.get("macs") or [] if isinstance(m, dict) and MAC_OK.match(str(m.get("mac", "")))]
+    CONOCIDOS.guardar({"id": id_ag, "nombre": nombre, "huella": huella_vista[0], "ip": ip, "puerto": puerto,
+                       "credencial": cred, "macs": macs})
+    anotar(f"emparejada con la PC {nombre} ({ip})")
+    return {"ok": True, "id": id_ag, "nombre": nombre}
+
+
+def emparejar_agente(d):
+    """POST /api/agente/emparejar {"codigo", "id"?, "ip"?, "puerto"?} -> (codigo_http, respuesta)."""
+    codigo = pareo.normalizar_codigo(d.get("codigo")) if isinstance(d.get("codigo"), str) else None
+    if codigo is None:
+        return 400, {"error": "El código son 6 números"}
+    id_ag, ip = d.get("id"), d.get("ip")
+    if id_ag is not None and not isinstance(id_ag, str):
+        return 400, {"error": "Datos no validos"}
+    if ip:
+        puerto = d.get("puerto", descubrir.PUERTO_TLS)
+        if not (isinstance(ip, str) and HOST_OK.match(ip) and isinstance(puerto, int) and 0 < puerto < 65536):
+            return 400, {"error": "Revisa la IP."}
+        return 200, _emparejar_con(ip, puerto, codigo, id_ag)
+    abiertos = [a for a in buscar_agentes() if a.get("codigo_abierto") and (not id_ag or a["id"] == id_ag)]
+    if not abiertos:
+        return 200, {"error": "No encontre ninguna PC con un codigo abierto. Revisa que las dos esten en la misma red."}
+    if len(abiertos) > 1 and not id_ag:
+        return 200, {"elegir": [{"id": a["id"], "nombre": a.get("nombre") or a["ip"]} for a in abiertos]}
+    a = abiertos[0]
+    return 200, _emparejar_con(a["ip"], int(a.get("puerto") or descubrir.PUERTO_TLS), codigo, a["id"])
+
+
+def entrar_agente(id_ag):
+    """POST /api/login {"modo":"agente","id"} -> (codigo_http, respuesta). Si la IP guardada no contesta, se busca por id."""
+    s = sesion_agente_local() if id_ag == "local" else None
+    if s is None:
+        info = CONOCIDOS.obtener(id_ag) if isinstance(id_ag, str) else None
+        if not info:
+            return 400, {"error": "No conozco esa PC. Emparejala otra vez con un codigo."}
+        s = SesionAgente(info)
+    for intento in range(2):
+        try:
+            s.conectar()
+            break
+        except HuellaCambiada:
+            anotar(f"ALERTA: el certificado de la PC {s.nombre} ({s.ip}) cambio; conexion rechazada")
+            return 200, {"error": "PELIGRO: la PC del servidor no es la misma de antes (su huella cambio). Podria ser "
+                                  "otro equipo haciendose pasar por ella. No se conecto.", "huella": True}
+        except PermissionError:
+            return 401, {"error": "sin_acceso"}
+        except ConnectionError:
+            visto = None if intento or s.id == "local" else next((a for a in buscar_agentes() if a.get("id") == s.id), None)
+            if visto and (visto["ip"], int(visto.get("puerto") or 0)) != (s.ip, s.puerto):
+                s.ip, s.host, s.puerto = visto["ip"], visto["ip"], int(visto["puerto"])
+                continue
+            return 200, {"error": "La PC del servidor esta apagada o en otra red.", "dormida": True,
+                         "puede_prender": bool(s.macs)}
+    if s.id != "local":
+        guardado = CONOCIDOS.obtener(s.id) or {}
+        if (guardado.get("ip"), guardado.get("puerto")) != (s.ip, s.puerto):
+            CONOCIDOS.actualizar_ip(s.id, s.ip, s.puerto)
+            anotar(f"la PC {s.nombre} cambio de IP: ahora {s.ip}")
+    SESION.usar(s)
+    anotar(f"sesion iniciada en la PC {s.nombre} ({s.ip}) por codigo")
+    return 200, None
+
+
+def activar_agente(d):
+    """POST /api/agente/activar: esta PC sera el servidor y se controla desde otra."""
+    if SISTEMA == "windows":
+        r = activar_agente_windows()
+        if r.get("ok"):
+            s = elegir_sesion_inicial()          # la ventana pasa a usar el agente (para ver cuando se conecta la otra PC)
+            if s:
+                SESION.usar(s)
+        return r
+    if SISTEMA == "linux":
+        if not d.get("pw"):
+            return {"pide_pw": True}
+        return {"ok": False, "error": "Esto todavia no esta disponible en Linux."}
+    return {"ok": False, "error": "Esto todavia no esta disponible en este sistema."}
+
+
+def _wol(macs, host):
+    """Manda el 'paquete magico' a cada MAC (por broadcast general y al de la red de host). -> cuantos se enviaron."""
+    enviados = 0
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
+        s.setsockopt(socket.SOL_SOCKET, socket.SO_BROADCAST, 1)
+        partes = (host or "").split(".")
+        destinos = ["255.255.255.255"] + ([".".join(partes[:3] + ["255"])] if len(partes) == 4 else [])
+        for m in macs:
+            paquete = b"\xff" * 6 + bytes.fromhex(m["mac"].replace(":", "")) * 16
+            for d in destinos:
+                for puerto in (9, 7):
+                    try:
+                        s.sendto(paquete, (d, puerto))
+                        enviados += 1
+                    except OSError:
+                        pass
+    return enviados
+
+
+def prender_agente(id_ag):
+    info = CONOCIDOS.obtener(id_ag) if isinstance(id_ag, str) else None
+    macs = [m for m in (info or {}).get("macs") or [] if MAC_OK.match(str(m.get("mac", "")))]
+    if not macs:
+        return {"ok": False, "mensaje": "No conozco la direccion de red de esa PC, asi que no se puede prender desde aqui."}
+    enviados = _wol(macs, info.get("ip"))
+    anotar(f"senal de encendido (Wake-on-LAN) enviada a {info.get('nombre')}")
+    solo_wifi = all(m.get("wifi") for m in macs)
+    return {"ok": enviados > 0, "mensaje": "Senal de encendido enviada. Si en 2 minutos no prende, revisa que este enchufada."
+            + (" Ojo: esa PC esta conectada por WiFi, y casi ninguna prende por WiFi." if solo_wifi else "")}
 
 
 def estado_windows():
@@ -1254,7 +1598,7 @@ def vigilar_pendientes():
     while True:
         time.sleep(30)
         try:
-            if SESION._pw is None or OPERACION.locked() or not any(p.get("cuando") == "vacio" for p in _pendientes()):
+            if SESION._pw is None or SESION.modo == "agente" or OPERACION.locked() or not any(p.get("cuando") == "vacio" for p in _pendientes()):
                 continue
             # si la consola no responde (servidor apagado o dormido por el auto-apagado) no se aplica todavia
             m = re.search(r"There are (\d+)", _rcon("list"))
@@ -2279,20 +2623,7 @@ def prender():
     macs = CONFIG.get("macs") or []
     if not macs:
         return False, "Todavia no conozco la direccion de red de la PC del servidor. Entra una vez con el panel mientras esta prendida."
-    enviados = 0
-    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
-        s.setsockopt(socket.SOL_SOCKET, socket.SO_BROADCAST, 1)
-        partes = CONFIG.get("host", "").split(".")
-        destinos = ["255.255.255.255"] + ([".".join(partes[:3] + ["255"])] if len(partes) == 4 else [])
-        for m in macs:
-            paquete = b"\xff" * 6 + bytes.fromhex(m["mac"].replace(":", "")) * 16
-            for d in destinos:
-                for puerto in (9, 7):
-                    try:
-                        s.sendto(paquete, (d, puerto))
-                        enviados += 1
-                    except OSError:
-                        pass
+    enviados = _wol(macs, CONFIG.get("host", ""))
     anotar("senal de encendido (Wake-on-LAN) enviada")
     solo_wifi = all(m.get("wifi") for m in macs)
     return enviados > 0, ("Senal de encendido enviada. Si en 2 minutos no prende, lee la nota de abajo."
@@ -2443,6 +2774,8 @@ DIR_OK = re.compile(r"^[A-Za-z0-9.\-:_@\[\]]{1,100}$")
 def clave_servidor():
     """Cada servidor tiene sus propios datos (nombre, direcciones): esta PC con Windows, esta PC con Linux o una IP."""
     modo = SESION.modo if SESION._pw is not None else CONFIG.get("modo")
+    if modo == "agente":
+        return "agente:" + SESION.id
     return "windows" if modo == "windows" else "local" if modo == "local" else "ip:" + (CONFIG.get("host") or "")
 
 
@@ -2460,7 +2793,10 @@ def proyecto():
     datos = _proyectos()["servidores"].get(clave_servidor()) or {}
     nombre = datos.get("nombre") if isinstance(datos.get("nombre"), str) else ""
     direcciones = [x for x in datos.get("direcciones") or [] if isinstance(x, dict)]
-    ip = ip_local() if CONFIG.get("modo") in ("local", "windows") else CONFIG.get("host")
+    if SESION.modo == "agente" and SESION._pw is not None:
+        ip = ip_local() if SESION.ip == "127.0.0.1" else SESION.ip
+    else:
+        ip = ip_local() if CONFIG.get("modo") in ("local", "windows") else CONFIG.get("host")
     sugeridas = []
     if ip:
         sugeridas = [{"para": "Java (en casa)", "direccion": ip, "puerto": "25565", "nota": "Solo conectado a la misma red"},
@@ -2505,6 +2841,12 @@ ESTATICOS = {"/": ("index.html", "text/html; charset=utf-8"),
 FUENTE_RE = re.compile(r"^/fuentes/([a-z0-9-]+\.woff2)\Z")
 ULTIMO_PING = [time.time()]
 PUERTO = [0]
+# con una SesionAgente, todo lo demas se reenvia a la PC del servidor
+RUTAS_LOCALES = {"/api/ping", "/api/actualizacion", "/api/sesion", "/api/proyecto", "/api/proyecto/guardar", "/api/registro",
+                 "/api/login", "/api/logout", "/api/imagen", "/api/cabeza", "/api/iconos_mods", "/api/agente/buscar",
+                 "/api/agente/emparejar", "/api/agente/prender", "/api/agente/olvidar", "/api/agente/activar",
+                 "/api/agente/estado_local"}
+ACCIONES_LOCALES = ("copiar_respaldo", "actualizar_blockhost", "abrir_pagina_blockhost")
 
 
 class Manejador(BaseHTTPRequestHandler):
@@ -2539,6 +2881,40 @@ class Manejador(BaseHTTPRequestHandler):
 
     def _api_ok(self):
         return self._permitido() and hmac.compare_digest(self.headers.get("X-Token", ""), TOKEN)
+
+    def _ventana(self):
+        """True si la llamada viene de la ventana de esta PC (no de otra PC a traves del agente)."""
+        return type(self)._permitido is Manejador._permitido
+
+    @staticmethod
+    def _reenviable(ruta):
+        return SESION.modo == "agente" and SESION._pw is not None and ruta not in RUTAS_LOCALES
+
+    def _reenviar(self, cuerpo=None):
+        """Pasa la llamada tal cual a la PC del servidor y devuelve su respuesta tal cual."""
+        largo = 1900 if self.path.startswith("/api/accion") else 300      # respaldos e instalaciones tardan
+        try:
+            codigo, tipo, datos = SESION.pedir(self.command, self.path, cuerpo, timeout=largo)
+        except HuellaCambiada:
+            anotar("ALERTA: el certificado de la PC del servidor cambio durante la sesion; se cerro")
+            SESION.cerrar()
+            return self._json({"error": "PELIGRO: la PC del servidor no es la misma de antes (su huella cambio). "
+                                        "No se conecto.", "huella": True}, 502)
+        except ConnectionError:
+            return self._json({"error": "No se pudo hablar con la PC del servidor. Revisa que este prendida y en la misma red."}, 502)
+        if SesionAgente.sin_acceso(codigo, datos):
+            anotar("la PC del servidor quito el acceso a esta PC")
+            SESION.cerrar()
+            return self._json({"error": "sin_acceso"}, 401)
+        self._cabeceras(codigo, tipo, len(datos))
+        self.wfile.write(datos)
+
+    def _info_sesion(self, conectado):
+        agente = None
+        if conectado and SESION.modo == "agente":
+            agente = {"id": SESION.id, "nombre": SESION.nombre, "modo_real": SESION.modo_real}
+        return {"agente": agente, "agente_local": {"activo": _agente_local() is not None},
+                "agentes": [{"id": a.get("id"), "nombre": a.get("nombre")} for a in CONOCIDOS.lista()]}
 
     @staticmethod
     def _despues_de_entrar():
@@ -2598,6 +2974,8 @@ class Manejador(BaseHTTPRequestHandler):
         if not ruta.startswith("/api/") or not self._api_ok():
             return self._json({"error": "prohibido"}, 403)
         ULTIMO_PING[0] = time.time()
+        if self._reenviable(ruta):
+            return self._reenviar()
         try:
             if ruta == "/api/ping":
                 return self._json({"ok": True})
@@ -2609,7 +2987,8 @@ class Manejador(BaseHTTPRequestHandler):
                                    "puede_local": PUEDE_LOCAL, "puede_windows": PUEDE_WINDOWS, "host": CONFIG["host"], "usuario": CONFIG["usuario"],
                                    "usuario_local": USUARIO_LOCAL, "nombre_mensajes": CONFIG["nombre_mensajes"],
                                    "macs": CONFIG.get("macs") or [], "sistema": SISTEMA,
-                                   "ultimo_modo": CONFIG.get("modo") if CONFIG.get("modo") in ("remoto", "local", "windows") else "remoto"})
+                                   "ultimo_modo": CONFIG.get("modo") if CONFIG.get("modo") in ("remoto", "local", "windows") else "remoto",
+                                   **self._info_sesion(conectado)})
             if ruta == "/api/proyecto":
                 return self._json(proyecto())
             if ruta == "/api/registro":
@@ -2666,16 +3045,55 @@ class Manejador(BaseHTTPRequestHandler):
         if largo > (150000 if self.path == "/api/accion" else 20000):
             return self._json({"error": "demasiado grande"}, 413)
         try:
-            d = json.loads(self.rfile.read(largo) or b"{}")
+            crudo = self.rfile.read(largo)
+            d = json.loads(crudo or b"{}")
             if not isinstance(d, dict):
                 raise ValueError
         except ValueError:
             return self._json({"error": "datos no validos"}, 400)
         ULTIMO_PING[0] = time.time()
         ruta = self.path
+        if self._reenviable(ruta.split("?")[0]) and not (ruta == "/api/accion" and d.get("tipo") in ACCIONES_LOCALES):
+            return self._reenviar(crudo or b"{}")
         try:
+            if ruta.startswith("/api/agente/") and ruta in RUTAS_LOCALES and not self._ventana():
+                return self._json({"error": "no encontrado"}, 404)
+            if ruta == "/api/agente/emparejar":
+                codigo, r = emparejar_agente(d)
+                return self._json(r, codigo)
+            if ruta == "/api/agente/buscar":
+                return self._json({"agentes": [{"id": a["id"], "nombre": a.get("nombre"), "ip": a.get("ip"), "puerto": a.get("puerto"),
+                                                "version": a.get("version"), "codigo_abierto": bool(a.get("codigo_abierto")),
+                                                "emparejado": CONOCIDOS.obtener(a["id"]) is not None} for a in buscar_agentes()]})
+            if ruta == "/api/agente/prender":
+                return self._json(prender_agente(d.get("id")))
+            if ruta == "/api/agente/olvidar":
+                id_ag = d.get("id")
+                ok = isinstance(id_ag, str) and CONOCIDOS.quitar(id_ag)
+                if ok:
+                    if SESION.modo == "agente" and SESION.id == id_ag:
+                        SESION.cerrar()
+                    anotar(f"PC olvidada: {id_ag}")
+                return self._json({"ok": bool(ok)})
+            if ruta == "/api/agente/activar":
+                return self._json(activar_agente(d))
+            if ruta == "/api/agente/estado_local":
+                return self._json({"activo": _agente_local() is not None})
             if ruta == "/api/login":
                 modo = d.get("modo") or "remoto"
+                if modo == "agente":
+                    if not self._ventana():
+                        return self._json({"error": "Modo no valido"}, 400)
+                    codigo, r = entrar_agente(d.get("id"))
+                    return self._json(r or self._despues_de_entrar(), codigo)
+                if modo in ("local", "windows") and self._ventana():
+                    s = elegir_sesion_inicial()          # un solo cerebro: si el agente de esta PC vive, se usa el
+                    if s:
+                        SESION.usar(s)
+                        CONFIG["modo"] = modo
+                        guardar(CONFIG_F, CONFIG)
+                        anotar("sesion en esta PC (a traves del agente)")
+                        return self._json(self._despues_de_entrar())
                 if modo == "local":
                     return self._login_local(d)
                 if modo == "windows":
@@ -2716,7 +3134,7 @@ class Manejador(BaseHTTPRequestHandler):
                 ok, msg = prender()
                 return self._json({"ok": ok, "mensaje": msg})
             if ruta == "/api/logout":
-                if SESION.modo == "windows" and not d.get("inactividad"):
+                if (SESION.modo == "windows" or getattr(SESION, "id", None) == "local") and not d.get("inactividad"):
                     CONFIG["modo"] = "remoto"          # salio a proposito: la proxima vez no entra solo a esta PC
                     guardar(CONFIG_F, CONFIG)
                 SESION.cerrar()
@@ -2905,6 +3323,9 @@ def main():
     except Exception:
         pass
     url = f"http://127.0.0.1:{PUERTO[0]}/#t={TOKEN}"
+    inicial = elegir_sesion_inicial()       # un solo cerebro: si el agente de esta PC vive, la ventana lo usa
+    if inicial:
+        SESION.usar(inicial)
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     threading.Thread(target=vigilar_pendientes, daemon=True).start()
     if PUEDE_WINDOWS:

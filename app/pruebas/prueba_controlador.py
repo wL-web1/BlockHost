@@ -1,0 +1,273 @@
+"""Pruebas del controlador (SesionAgente + rutas de servidor.py) contra un agente real en 127.0.0.1.
+
+    cd app && python -m unittest pruebas.prueba_controlador -v
+"""
+import http.client
+import json
+import os
+import re
+import shutil
+import sys
+import tempfile
+import threading
+import types
+import unittest
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from unittest import mock
+
+AQUI = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.dirname(AQUI))
+_TMP_IMPORT = tempfile.mkdtemp()
+os.environ["LOCALAPPDATA"] = _TMP_IMPORT          # servidor calcula DATOS al importarse
+os.environ["USERPROFILE"] = _TMP_IMPORT
+import agente  # noqa: E402
+import pareo  # noqa: E402
+import servidor as S  # noqa: E402
+
+
+class _FalsoManejador(BaseHTTPRequestHandler):
+    """Lo minimo del Manejador del lado del agente: unas pocas /api/*."""
+    def log_message(self, *a):
+        pass
+
+    def _json(self, d, codigo=200):
+        b = json.dumps(d).encode("utf-8")
+        self.send_response(codigo)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Length", str(len(b)))
+        self.end_headers()
+        self.wfile.write(b)
+
+    def _permitido(self):
+        return False
+
+    def _api_ok(self):
+        return False
+
+    def do_GET(self):
+        if not self._permitido() or not self._api_ok():
+            return self._json({"error": "prohibido"}, 403)
+        ruta = self.path.split("?")[0]
+        if ruta == "/api/ping":
+            return self._json({"ok": True, "desde": "agente"})
+        if ruta == "/api/sesion":
+            return self._json({"conectado": True, "modo": "windows"})
+        if ruta == "/api/estado":
+            return self._json({"salud": "OK", "query": self.path.partition("?")[2]})
+        return self._json({"error": "no encontrado"}, 404)
+
+    def do_POST(self):
+        largo = int(self.headers.get("Content-Length") or 0)
+        d = json.loads(self.rfile.read(largo) or b"{}")
+        if self.path == "/api/accion":
+            return self._json({"ok": True, "mensaje": "eco " + str(d.get("tipo"))})
+        return self._json({"error": "no encontrado"}, 404)
+
+
+class PruebaControlador(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp()
+        self.datos_agente = os.path.join(self.tmp, "agente")
+        self.datos_ctl = os.path.join(self.tmp, "ctl")
+        os.makedirs(self.datos_ctl)
+        # el controlador usa su propia carpeta temporal (aunque servidor ya se hubiera importado antes)
+        self.parches = [
+            mock.patch.object(S, "DATOS", self.datos_ctl),
+            mock.patch.object(S, "CONFIG_F", os.path.join(self.datos_ctl, "config.json")),
+            mock.patch.object(S, "LOG_F", os.path.join(self.datos_ctl, "acciones.log")),
+            mock.patch.object(S, "PROYECTO_F", os.path.join(self.datos_ctl, "proyecto.json")),
+            mock.patch.object(S, "AGENTE_LOCAL_F", os.path.join(self.datos_ctl, "agente-local.json")),
+            mock.patch.object(S, "CONOCIDOS", pareo.ServidoresConocidos(os.path.join(self.datos_ctl, "servidores-agente.json"))),
+            mock.patch.dict(S.CONFIG, dict(S.DEFAULT), clear=True),
+        ]
+        for p in self.parches:
+            p.start()
+        S.SESION.usar(S.REMOTA)
+        self._arrancar_agente()
+        self.ctl = ThreadingHTTPServer(("127.0.0.1", 0), S.Manejador)
+        S.PUERTO[0] = self.ctl.server_address[1]
+        threading.Thread(target=self.ctl.serve_forever, daemon=True).start()
+
+    def tearDown(self):
+        S.SESION.usar(S.REMOTA)
+        self.ctl.shutdown()
+        self.ctl.server_close()
+        self._parar_agente()
+        for p in reversed(self.parches):
+            p.stop()
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    # ---------- agente ----------
+    def _arrancar_agente(self):
+        self.app = types.SimpleNamespace(
+            Manejador=_FalsoManejador, DATOS=self.datos_agente, VERSION="9.9.9",
+            RESPALDO_OK=S.RESPALDO_OK, SESION=None, anotar=lambda t: None)
+        self.srv, self.estado = agente.crear_servidor(self.app, self.datos_agente, puerto=0, host="127.0.0.1")
+        self.puerto = self.srv.server_address[1]
+        threading.Thread(target=self.srv.serve_forever, daemon=True).start()
+
+    def _parar_agente(self):
+        self.srv.shutdown()
+        self.srv.server_close()
+
+    # ---------- controlador ----------
+    def _llamar(self, metodo, ruta, cuerpo=None):
+        con = http.client.HTTPConnection("127.0.0.1", S.PUERTO[0], timeout=30)
+        try:
+            cab = {"X-Token": S.TOKEN}
+            if metodo == "POST":
+                cab["Content-Type"] = "application/json"
+            con.request(metodo, ruta, body=None if cuerpo is None else json.dumps(cuerpo).encode("utf-8"), headers=cab)
+            r = con.getresponse()
+            return r.status, json.loads(r.read() or b"{}")
+        finally:
+            con.close()
+
+    def _emparejar(self, codigo=None):
+        codigo = codigo or self.estado["codigos"].nuevo()
+        return self._llamar("POST", "/api/agente/emparejar", {"codigo": codigo, "ip": "127.0.0.1", "puerto": self.puerto})
+
+    def _emparejar_y_entrar(self):
+        st, r = self._emparejar()
+        self.assertEqual(st, 200, r)
+        self.assertTrue(r.get("ok"), r)
+        st, r2 = self._llamar("POST", "/api/login", {"modo": "agente", "id": r["id"]})
+        self.assertEqual(st, 200, r2)
+        self.assertTrue(r2.get("ok"), r2)
+        return r["id"]
+
+    # ---------- pruebas ----------
+    def test_emparejar_por_ip_y_entrar(self):
+        id_ag = self._emparejar_y_entrar()
+        self.assertEqual(id_ag, self.estado["id"])
+        guardado = S.CONOCIDOS.obtener(id_ag)
+        self.assertEqual(guardado["huella"], self.estado["huella"])
+        self.assertEqual(guardado["puerto"], self.puerto)
+        st, r = self._llamar("GET", "/api/ping")            # local, igual que siempre
+        self.assertEqual((st, r), (200, {"ok": True}))
+        st, r = self._llamar("GET", "/api/estado?x=1")      # reenviado al agente, con su query
+        self.assertEqual((st, r), (200, {"salud": "OK", "query": "x=1"}))
+        st, r = self._llamar("POST", "/api/accion", {"tipo": "respaldo_ahora"})
+        self.assertEqual(r, {"ok": True, "mensaje": "eco respaldo_ahora"})
+        st, r = self._llamar("GET", "/api/sesion")
+        self.assertEqual(r["modo"], "agente")
+        self.assertEqual(r["agente"], {"id": id_ag, "nombre": self.estado["nombre"], "modo_real": "windows"})
+        self.assertEqual(r["agente_local"], {"activo": False})
+        self.assertIn({"id": id_ag, "nombre": self.estado["nombre"]}, r["agentes"])
+        self.assertEqual(S.clave_servidor(), "agente:" + id_ag)
+        st, r = self._llamar("POST", "/api/logout", {})      # se cierra aqui, no en el agente
+        self.assertEqual((st, r), (200, {"ok": True}))
+        self.assertIsNone(S.SESION._pw)
+
+    def test_codigo_con_espacios(self):
+        c = self.estado["codigos"].nuevo()
+        st, r = self._emparejar(f"{c[:3]} {c[3:]}")
+        self.assertEqual(st, 200, r)
+        self.assertTrue(r.get("ok"), r)
+        with mock.patch.object(S, "buscar_agentes", side_effect=AssertionError("no debe buscar")), \
+                mock.patch.object(S.SesionAgente, "_conexion", side_effect=AssertionError("no debe conectar")):
+            for malo in ("48291", "48291a", "1234567", 482913):
+                st, r = self._llamar("POST", "/api/agente/emparejar", {"codigo": malo})
+                self.assertEqual((st, r), (400, {"error": "El código son 6 números"}))
+
+    def test_codigo_equivocado(self):
+        self.estado["codigos"].nuevo()
+        with mock.patch.object(pareo, "ESPERA_FALLO_S", 0):
+            st, r = self._emparejar("000000" if self.estado["codigos"].vigente() != "000000" else "111111")
+        self.assertEqual(st, 200)
+        self.assertIn("error", r)
+        self.assertIsNone(S.CONOCIDOS.obtener(self.estado["id"]))
+
+    def test_emparejar_por_busqueda(self):
+        codigo = self.estado["codigos"].nuevo()
+        abierto = {"id": self.estado["id"], "nombre": "PC-SALA", "ip": "127.0.0.1", "puerto": self.puerto,
+                   "version": "9.9.9", "codigo_abierto": True, "macs": []}
+        otro = dict(abierto, id="otro", nombre="PC-OTRA")
+        with mock.patch.object(S, "buscar_agentes", return_value=[abierto, otro]):
+            st, r = self._llamar("POST", "/api/agente/emparejar", {"codigo": codigo})
+            self.assertEqual(r, {"elegir": [{"id": self.estado["id"], "nombre": "PC-SALA"}, {"id": "otro", "nombre": "PC-OTRA"}]})
+            st, r = self._llamar("POST", "/api/agente/emparejar", {"codigo": codigo, "id": self.estado["id"]})
+            self.assertTrue(r.get("ok"), r)
+            st, r = self._llamar("POST", "/api/agente/buscar", {})
+        self.assertEqual(r["agentes"][0], {"id": self.estado["id"], "nombre": "PC-SALA", "ip": "127.0.0.1", "puerto": self.puerto,
+                                           "version": "9.9.9", "codigo_abierto": True, "emparejado": True})
+        self.assertFalse(r["agentes"][1]["emparejado"])
+
+    def test_huella_cambiada(self):
+        id_ag = self._emparejar_y_entrar()
+        S.SESION.usar(S.REMOTA)
+        self._parar_agente()
+        os.remove(os.path.join(self.datos_agente, "agente-cert.pem"))
+        os.remove(os.path.join(self.datos_agente, "agente-llave.pem"))
+        self._arrancar_agente()                                   # mismo id, otro certificado
+        S.CONOCIDOS.actualizar_ip(id_ag, "127.0.0.1", self.puerto)
+        intentos = []
+        validar = self.estado["pcs"].validar
+        self.estado["pcs"].validar = lambda c: intentos.append(c) or validar(c)
+        st, r = self._llamar("POST", "/api/login", {"modo": "agente", "id": id_ag})
+        self.assertTrue(r.get("huella"), r)
+        self.assertTrue(r["error"].startswith("PELIGRO"))
+        self.assertEqual(intentos, [])                            # la credencial nunca salio
+        self.assertIsNone(S.SESION._pw)
+
+    def test_ip_cambiada(self):
+        id_ag = self._emparejar_y_entrar()
+        S.SESION.usar(S.REMOTA)
+        S.CONOCIDOS.actualizar_ip(id_ag, "127.0.0.2", self.puerto)   # ahi no contesta nadie
+        visto = {"id": id_ag, "nombre": "PC-SALA", "ip": "127.0.0.1", "puerto": self.puerto, "codigo_abierto": False}
+        with mock.patch.object(S, "buscar_agentes", return_value=[visto]):
+            st, r = self._llamar("POST", "/api/login", {"modo": "agente", "id": id_ag})
+        self.assertTrue(r.get("ok"), r)
+        self.assertEqual(S.CONOCIDOS.obtener(id_ag)["ip"], "127.0.0.1")
+
+    def test_apagada(self):
+        id_ag = self._emparejar_y_entrar()
+        S.SESION.usar(S.REMOTA)
+        S.CONOCIDOS.actualizar_ip(id_ag, "127.0.0.2", self.puerto)
+        with mock.patch.object(S, "buscar_agentes", return_value=[]):
+            st, r = self._llamar("POST", "/api/login", {"modo": "agente", "id": id_ag})
+        self.assertTrue(r.get("dormida"), r)
+        self.assertIn("puede_prender", r)
+
+    def test_quitado_vuelve_401(self):
+        self._emparejar_y_entrar()
+        self.assertTrue(self.estado["pcs"].quitar(S.CONFIG["id_pc"]))
+        st, r = self._llamar("GET", "/api/estado")
+        self.assertEqual((st, r), (401, {"error": "sin_acceso"}))
+        self.assertIsNone(S.SESION._pw)
+
+    def test_olvidar(self):
+        id_ag = self._emparejar_y_entrar()
+        st, r = self._llamar("POST", "/api/agente/olvidar", {"id": id_ag})
+        self.assertEqual(r, {"ok": True})
+        self.assertIsNone(S.CONOCIDOS.obtener(id_ag))
+        self.assertIsNone(S.SESION._pw)
+
+    def test_un_solo_cerebro(self):
+        shutil.copyfile(os.path.join(self.datos_agente, "agente-local.json"), S.AGENTE_LOCAL_F)
+        s = S.elegir_sesion_inicial()
+        self.assertIsInstance(s, S.SesionAgente)
+        self.assertEqual((s.modo, s.id, s.modo_real, s._pw), ("agente", "local", "windows", ""))
+        s.cerrar()
+        with mock.patch.object(S, "PUEDE_WINDOWS", True):
+            st, r = self._llamar("POST", "/api/login", {"modo": "windows"})
+        self.assertTrue(r.get("ok"), r)
+        self.assertEqual(S.SESION.modo, "agente")                 # nunca una SesionWindows propia
+        st, r = self._llamar("GET", "/api/ping")
+        st, r = self._llamar("GET", "/api/sesion")
+        self.assertEqual(r["agente"]["id"], "local")
+        self.assertEqual(r["agente_local"], {"activo": True})
+
+    def test_sin_agente_local(self):
+        self.assertIsNone(S.elegir_sesion_inicial())
+
+    def test_activar_linux_pide_pw(self):
+        with mock.patch.object(S, "SISTEMA", "linux"):
+            st, r = self._llamar("POST", "/api/agente/activar", {})
+            self.assertEqual(r, {"pide_pw": True})
+            st, r = self._llamar("POST", "/api/agente/activar", {"pw": "x"})
+            self.assertIn("error", r)
+
+
+if __name__ == "__main__":
+    unittest.main()
