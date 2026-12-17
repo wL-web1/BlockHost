@@ -1,0 +1,144 @@
+"""Pruebas de servidor.activar_agente_windows() sin agente real, sin registro ni firewall.
+
+    cd app && python -m unittest pruebas.prueba_activar_agente -v
+"""
+import json
+import os
+import socket
+import sys
+import tempfile
+import unittest
+from unittest import mock
+
+AQUI = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.dirname(AQUI))
+import servidor as S  # noqa: E402
+
+
+class FalsoWin:
+    def __init__(self, firewall_error=None, al_lanzar=None, abiertos=(25590, 25591), abre=True):
+        self.llamadas = []
+        self.abiertos = set(abiertos)
+        self.abre = abre
+        self.firewall_error = firewall_error
+        self.al_lanzar = al_lanzar
+
+    def poner_inicio_agente(self, activo):
+        self.llamadas.append(("inicio", activo))
+
+    def reglas_firewall(self):
+        return set(self.abiertos)
+
+    def abrir_firewall(self):
+        self.llamadas.append(("firewall",))
+        if self.abre:
+            self.abiertos |= {25590, 25591}
+        if self.firewall_error:
+            raise RuntimeError(self.firewall_error)
+
+    def lanzar_agente(self):
+        self.llamadas.append(("lanzar",))
+        if self.al_lanzar:
+            self.al_lanzar()
+
+
+class PruebaActivar(unittest.TestCase):
+    def setUp(self):
+        self.d = tempfile.TemporaryDirectory()
+        self.f = os.path.join(self.d.name, "agente-local.json")
+        self.p = mock.patch.object(S, "AGENTE_LOCAL_F", self.f)
+        self.p.start()
+        self.srv = socket.socket()          # "agente" que solo acepta conexiones
+        self.srv.bind(("127.0.0.1", 0))
+        self.srv.listen(5)
+        self.puerto = self.srv.getsockname()[1]
+
+    def tearDown(self):
+        self.p.stop()
+        self.srv.close()
+        self.d.cleanup()
+
+    def escribir(self):
+        with open(self.f, "w") as fh:
+            json.dump({"puerto": self.puerto, "huella": "ab", "credencial": "c"}, fh)
+
+    def test_agente_ya_corriendo_devuelve_codigo(self):
+        self.escribir()
+        w = FalsoWin()
+        r = S.activar_agente_windows(w=w, pedir=lambda d: "123456", espera_s=1)
+        self.assertEqual(r, {"ok": True, "codigo": "123456", "nombre": socket.gethostname(), "expira_s": 300})
+        self.assertEqual(w.llamadas, [("inicio", True)])        # reglas ya abiertas: sin UAC; no relanza uno que ya vive
+
+    def test_lanza_y_espera_el_archivo(self):
+        w = FalsoWin(al_lanzar=self.escribir)
+        r = S.activar_agente_windows(w=w, pedir=lambda d: "654321", espera_s=5)
+        self.assertTrue(r["ok"])
+        self.assertIn(("lanzar",), w.llamadas)
+
+    def test_sin_respuesta_del_agente_da_error_simple(self):
+        w = FalsoWin()
+        r = S.activar_agente_windows(w=w, pedir=lambda d: "x", espera_s=0.5)
+        self.assertFalse(r["ok"])
+        self.assertIn("agente no arranc", r["error"])
+        self.assertIn(("lanzar",), w.llamadas)
+
+    def test_archivo_viejo_sin_agente_vivo_se_ignora(self):
+        self.srv.close()                    # nadie escucha en ese puerto
+        self.escribir()
+        r = S.activar_agente_windows(w=FalsoWin(), pedir=lambda d: "x", espera_s=0.5)
+        self.assertFalse(r["ok"])
+
+    def test_firewall_rechazado(self):
+        w = FalsoWin(abiertos=(), firewall_error='No se abrio el puerto. Hay que tocar "Si".')
+        r = S.activar_agente_windows(w=w, pedir=lambda d: "x", espera_s=0.5)
+        self.assertFalse(r["ok"])
+        self.assertIn("No se abrio el puerto", r["error"])
+        self.assertNotIn(("lanzar",), w.llamadas)
+
+    def test_abre_firewall_si_faltan_reglas(self):
+        self.escribir()
+        w = FalsoWin(abiertos=())
+        self.assertTrue(S.activar_agente_windows(w=w, pedir=lambda d: "1", espera_s=1)["ok"])
+        self.assertIn(("firewall",), w.llamadas)
+
+    def test_firewall_sigue_cerrado_tras_uac(self):
+        w = FalsoWin(abiertos=(), abre=False)
+        r = S.activar_agente_windows(w=w, pedir=lambda d: "1", espera_s=0.5)
+        self.assertEqual(r, {"ok": False, "error": "Windows no dejo abrir la conexion. Acepta el permiso e intenta otra vez."})
+        self.assertNotIn(("lanzar",), w.llamadas)
+
+    def test_codigo_fallido_no_revienta(self):
+        self.escribir()
+
+        def mal(d):
+            raise RuntimeError("El agente no pudo crear el codigo.")
+        r = S.activar_agente_windows(w=FalsoWin(), pedir=mal, espera_s=1)
+        self.assertEqual(r, {"ok": False, "error": "El agente no pudo crear el codigo."})
+
+
+class PruebaScriptActualizar(unittest.TestCase):
+    def gen(self, **kw):
+        a = dict(pid=42, raiz_nueva="C:/t m/it's/nuevo", base="C:/Mi App/app", raiz="C:/Mi App", exe="C:/Mi App/app/BlockHost.exe")
+        a.update(kw)
+        return S._script_actualizar(**a)
+
+    def test_relanzar_con_comillas(self):
+        s = self.gen(relanzar=["--agente", "a b", "it's"])
+        self.assertIn("Start-Process -FilePath 'C:/Mi App/app/BlockHost.exe' -ArgumentList @('--agente', 'a b', 'it''s')", s)
+        self.assertIn("'C:/t m/it''s/nuevo'", s)
+        self.assertEqual(s.count("Start-Process"), 1)
+
+    def test_sin_relanzar_abre_normal(self):
+        s = self.gen()
+        self.assertTrue(s.rstrip().endswith("Start-Process -FilePath 'C:/Mi App/app/BlockHost.exe'"))
+        self.assertNotIn("--agente", s)
+
+    def test_agente_activo_se_para_y_se_relanza(self):
+        s = self.gen(agente_vivo=True)
+        self.assertIn("Stop-Process", s)
+        self.assertTrue(s.rstrip().endswith("-ArgumentList @('--agente')"))
+        self.assertLess(s.index("Stop-Process"), s.index("robocopy"))
+
+
+if __name__ == "__main__":
+    unittest.main()
