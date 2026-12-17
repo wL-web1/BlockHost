@@ -17,6 +17,8 @@
 !/app/web/
 !/app/icono.ico
 !/app/proyecto.json
+!/app/pareo.py
+!/app/pruebas/
 
 /build/*
 !/build/BlockHost.spec
