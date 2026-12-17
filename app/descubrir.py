@@ -88,6 +88,7 @@ def _ips_propias():
 def _destinos_por_defecto():
     destinos = ["255.255.255.255"]
     for ip in _ips_propias():
+        # Se asume máscara /24 (lo habitual en redes de casa).
         d = ip.rsplit(".", 1)[0] + ".255"
         if d not in destinos:
             destinos.append(d)
@@ -100,33 +101,36 @@ def buscar(espera=1.5, puerto=PUERTO_UDP, destinos=None):
         destinos = _destinos_por_defecto()
     s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
     s.setsockopt(socket.SOL_SOCKET, socket.SO_BROADCAST, 1)
-    s.bind(("", 0))
-    paquete = json.dumps({"blockhost": "buscar", "v": 1}).encode("utf-8")
-    for d in destinos:
-        try:
-            s.sendto(paquete, (d, puerto))
-        except OSError:
-            pass
-    encontrados = {}
-    limite = time.monotonic() + espera
-    while True:
-        resta = limite - time.monotonic()
-        if resta <= 0:
-            break
-        s.settimeout(resta)
-        try:
-            datos, origen = s.recvfrom(_BUFFER)
-        except socket.timeout:
-            break
-        except OSError:
-            continue
-        try:
-            msg = json.loads(datos.decode("utf-8"))
-        except ValueError:
-            continue
-        if (isinstance(msg, dict) and msg.get("blockhost") == "agente"
-                and msg.get("id") and msg["id"] not in encontrados):
-            msg["ip"] = origen[0]
-            encontrados[msg["id"]] = msg
-    s.close()
+    try:
+        s.bind(("", 0))
+        paquete = json.dumps({"blockhost": "buscar", "v": 1}).encode("utf-8")
+        for d in destinos:
+            try:
+                s.sendto(paquete, (d, puerto))
+            except OSError:
+                pass
+        encontrados = {}
+        limite = time.monotonic() + espera
+        while True:
+            resta = limite - time.monotonic()
+            if resta <= 0:
+                break
+            s.settimeout(resta)
+            try:
+                datos, origen = s.recvfrom(_BUFFER)
+            except socket.timeout:
+                break
+            except OSError:
+                continue
+            try:
+                msg = json.loads(datos.decode("utf-8"))
+            except ValueError:
+                continue
+            if (isinstance(msg, dict) and msg.get("blockhost") == "agente"
+                    and isinstance(msg.get("id"), str) and msg["id"]
+                    and msg["id"] not in encontrados):
+                msg["ip"] = origen[0]
+                encontrados[msg["id"]] = msg
+    finally:
+        s.close()
     return list(encontrados.values())

@@ -49,6 +49,14 @@ class PruebaDescubrir(unittest.TestCase):
                              destinos=["127.0.0.1", "127.0.0.1"])
         self.assertEqual(len(r), 1)
 
+    def test_ignora_id_no_texto(self):
+        malo = descubrir.Anunciador(lambda: {"id": ["x"], "nombre": "malo"}, self.p)
+        self.a.parar()
+        self.addCleanup(malo.parar)
+        malo.iniciar()
+        r = descubrir.buscar(espera=0.5, puerto=self.p, destinos=["127.0.0.1"])
+        self.assertEqual(r, [])
+
 
 if __name__ == "__main__":
     unittest.main()
