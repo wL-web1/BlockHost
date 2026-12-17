@@ -24,7 +24,7 @@ class Falso:
 
     def __init__(self, journal="", show="Result=exit-code\nNRestarts=1\n", codigo=204):
         self.journal, self.show, self.codigo = journal, show, codigo
-        self.comandos, self.posts = [], []
+        self.comandos, self.posts, self.headers = [], [], []
         self.t = 1_000_000.0
 
     def correr(self, cmd):
@@ -35,8 +35,9 @@ class Falso:
             return self.show
         return ""
 
-    def http_post(self, url, cuerpo, timeout):
+    def http_post(self, url, cuerpo, timeout, headers=None):
         self.posts.append((url, cuerpo, timeout))
+        self.headers.append(headers)
         return self.codigo
 
     def reloj(self):
@@ -230,6 +231,126 @@ class PruebaCaida(Base):
     def test_uso(self):
         self.assertEqual(self.correr([])[0], 2)
         self.assertEqual(self.correr(["--caida", "nova"])[0], 2)
+
+
+TOKEN = "MTIzNDU2.Gabc12.secreto-del-bot_XYZ"
+CANAL = "1548741636048289852"
+ENV = "/home/nova/discord-smp-bot/.env"
+
+
+class PruebaToken(unittest.TestCase):
+    def test_variantes(self):
+        casos = [
+            ("DISCORD_TOKEN=abc", "abc"),
+            ('export TOKEN="abc"', "abc"),
+            ("BOT_TOKEN = 'abc' ", "abc"),
+            ("# TOKEN=no\nMY_SECRET_TOKEN=abc", "abc"),
+            ("discord_bot_token=abc", "abc"),            # minusculas: contiene TOKEN
+            ("APP_TOKEN=otro\nDISCORD_TOKEN=abc", "abc"),  # nombre exacto gana
+            ("BOT_TOKEN=b\nTOKEN=a", "a"),               # orden de preferencia
+            ("TOKEN=abc # comentario", "abc"),
+            ("GUILD_ID=1\nPREFIX=!", None),
+            ("TOKEN=", None),
+            ("", None),
+        ]
+        for texto, esperado in casos:
+            self.assertEqual(A.extraer_token(texto), esperado, texto)
+
+    def test_canal(self):
+        self.assertEqual(A.validar_canal(CANAL), CANAL)
+        for c in ("123", "1" * 23, "abc548741636048289852", "", None, "15487416360482898 2"):
+            with self.assertRaises(A.ErrorAlerta):
+                A.validar_canal(c)
+
+    def test_ruta_env(self):
+        self.assertEqual(A.validar_bot_env("nova", ENV), ENV)
+        for r in ("discord-smp-bot/.env", "/home/otro/.env", "/home/nova/../root/.env",
+                  "/etc/passwd", "/home/novax/.env", "/home/nova/", "/home/nova/a/../../x"):
+            with self.assertRaises(A.ErrorAlerta):
+                A.validar_bot_env("nova", r)
+
+
+class PruebaBot(Base):
+    def setUp(self):
+        super().setUp()
+        ruta = self.ent.ruta(ENV)
+        os.makedirs(os.path.dirname(ruta), exist_ok=True)
+        with open(ruta, "w", encoding="utf-8") as fh:
+            fh.write("# bot\nexport DISCORD_TOKEN=\"%s\"\nGUILD=1\n" % TOKEN)
+        self.f.codigo = 200
+
+    def test_peticion_bot(self):
+        self.poner_config({"canal_id": CANAL, "bot_env": ENV, "nombre": "NovaMC"})
+        rc, out = self.correr(["--probar", "nova"])
+        self.assertEqual(rc, 0)
+        url, cuerpo, timeout = self.f.posts[0]
+        self.assertEqual(url, "https://discord.com/api/v10/channels/%s/messages" % CANAL)
+        self.assertEqual(cuerpo, {"content": A.MSG_PRUEBA, "allowed_mentions": {"parse": []}})
+        self.assertEqual(timeout, 15)
+        h = self.f.headers[0]
+        self.assertEqual(h["Authorization"], "Bot " + TOKEN)
+        self.assertEqual(h["Content-Type"], "application/json")
+        self.assertEqual(h["User-Agent"], "BlockHost (https://github.com/wL-web1/BlockHost, 1.0)")
+        self.assertNotIn(TOKEN, out)
+
+    def test_modo_bot_gana_y_webhook_respaldo(self):
+        self.poner_config({"canal_id": CANAL, "bot_env": ENV, "discord_webhook": URL})
+        self.assertEqual(A.leer_config("nova", self.ent)["modo"], "bot")
+        self.correr(["--probar", "nova"])
+        self.assertTrue(self.f.posts[0][0].startswith("https://discord.com/api/v10/"))
+        self.poner_config({"canal_id": CANAL, "discord_webhook": URL})  # falta bot_env
+        self.assertEqual(A.leer_config("nova", self.ent)["modo"], "webhook")
+        self.poner_config({"nombre": "x"})
+        with self.assertRaises(A.ErrorAlerta):
+            A.leer_config("nova", self.ent)
+
+    def test_errores_bot(self):
+        self.poner_config({"canal_id": CANAL, "bot_env": ENV})
+        for codigo, texto in ((401, "token invalido"), (403, "no puede escribir"),
+                              (404, "canal no existe"), (204, "codigo 204")):
+            self.f.codigo = codigo
+            rc, out = self.correr(["--probar", "nova"])
+            self.assertEqual(rc, 1)
+            self.assertIn(texto, out)
+            self.assertNotIn(TOKEN, out)
+
+    def test_caida_por_bot(self):
+        self.poner_config({"canal_id": CANAL, "bot_env": ENV, "nombre": "NovaMC"})
+        self.f.journal = "[ERROR]: boom\n"
+        self.assertEqual(self.correr(["--caida", "nova", "minecraft.service"])[0], 0)
+        self.assertIn("[NovaMC] El servidor se cayo", self.f.posts[0][1]["content"])
+
+    def test_sin_token(self):
+        with open(self.ent.ruta(ENV), "w") as fh:
+            fh.write("GUILD=1\n")
+        self.poner_config({"canal_id": CANAL, "bot_env": ENV})
+        rc, out = self.correr(["--probar", "nova"])
+        self.assertEqual(rc, 1)
+        self.assertIn("token", out)
+        self.assertEqual(self.f.posts, [])
+
+    def test_configurar_bot(self):
+        self.poner_config({"discord_webhook": URL, "nombre": "NovaMC"})
+        rc, out = self.correr(["--configurar-bot", "nova", CANAL])
+        self.assertEqual(rc, 0)
+        ruta = self.ent.ruta(A.ruta_config("nova"))
+        with open(ruta, encoding="utf-8") as fh:
+            datos = json.load(fh)
+        self.assertEqual(datos, {"nombre": "NovaMC", "canal_id": CANAL, "bot_env": ENV})
+        if os.name == "posix":
+            self.assertEqual(os.stat(ruta).st_mode & 0o777, 0o600)
+        self.assertNotIn("abc_DEF", out)
+        # BOT_ENV propio y archivo nuevo
+        os.remove(ruta)
+        otro = "/home/nova/bots/smp/.env"
+        self.assertEqual(self.correr(["--configurar-bot", "nova", CANAL, otro])[0], 0)
+        with open(ruta, encoding="utf-8") as fh:
+            datos = json.load(fh)
+        self.assertEqual(datos["bot_env"], otro)
+        self.assertEqual(datos["nombre"], "Minecraft")
+        # validacion
+        self.assertEqual(self.correr(["--configurar-bot", "nova", "12"])[0], 1)
+        self.assertEqual(self.correr(["--configurar-bot", "nova", CANAL, "/etc/x.env"])[0], 1)
 
 
 class PruebaInstalar(Base):

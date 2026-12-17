@@ -7,15 +7,20 @@ apagado) systemd prende blockhost-alerta@UNIDAD.service y este programa manda un
 corto a un webhook de Discord.
 
 Config: /home/USUARIO/BlockHost/alertas.json
-  {"discord_webhook": "https://discord.com/api/webhooks/...", "nombre": "NovaMC"}
+  Modo bot (manda el mensaje tu bot de Discord, gana si estan canal_id y bot_env):
+    {"canal_id": "123...", "bot_env": "/home/USUARIO/discord-smp-bot/.env", "nombre": "NovaMC"}
+  Modo webhook:
+    {"discord_webhook": "https://discord.com/api/webhooks/...", "nombre": "NovaMC"}
 
 Uso:
   alerta_discord.py --caida USUARIO UNIDAD     (root, lo llama systemd por OnFailure)
   alerta_discord.py --probar USUARIO           manda un mensaje de prueba (sale 0 o 1)
   alerta_discord.py --instalar USUARIO UNIDAD  (root) instala la alerta para esa unidad
   alerta_discord.py --desinstalar UNIDAD       (root) la quita
+  alerta_discord.py --configurar-bot USUARIO CANAL_ID [BOT_ENV]
+                                               (como el usuario) escribe alertas.json en modo bot
 
-Solo libreria estandar, Python 3.8+. Nunca imprime la URL del webhook.
+Solo libreria estandar, Python 3.8+. Nunca imprime la URL del webhook ni el token del bot.
 """
 import json
 import os
@@ -42,6 +47,10 @@ RE_USUARIO = re.compile(r"^[a-z_][a-z0-9_-]{0,31}$")
 RE_WEBHOOK = re.compile(
     r"^https://(discord\.com|discordapp\.com|ptb\.discord\.com|canary\.discord\.com)"
     r"/api/webhooks/\d+/[\w-]+$")
+RE_CANAL = re.compile(r"^\d{15,22}$")
+API_DISCORD = "https://discord.com/api/v10"
+UA_BOT = "BlockHost (https://github.com/wL-web1/BlockHost, 1.0)"
+NOMBRES_TOKEN = ("DISCORD_TOKEN", "TOKEN", "BOT_TOKEN", "DISCORD_BOT_TOKEN")
 RE_UNIDAD = re.compile(r"^[A-Za-z0-9_.@-]{1,60}$")
 RE_ERROR = re.compile(r"ERROR|Exception|Caused by|FATAL|OutOfMemory")
 RE_IPV4 = re.compile(r"\b(\d{1,3})\.(\d{1,3})\.\d{1,3}\.\d{1,3}\b")
@@ -65,11 +74,12 @@ def _correr(cmd):
         return ""
 
 
-def _http_post(url, cuerpo, timeout=15):
+def _http_post(url, cuerpo, timeout=15, headers=None):
     """POST JSON. Devuelve el codigo HTTP (0 si no hubo conexion)."""
     datos = json.dumps(cuerpo).encode("utf-8")
-    req = urllib.request.Request(url, data=datos, method="POST", headers={
-        "Content-Type": "application/json", "User-Agent": "BlockHost"})
+    cab = {"Content-Type": "application/json", "User-Agent": "BlockHost"}
+    cab.update(headers or {})
+    req = urllib.request.Request(url, data=datos, method="POST", headers=cab)
     try:
         with urllib.request.urlopen(req, timeout=timeout) as r:
             return r.status
@@ -112,6 +122,59 @@ def validar_webhook(url):
     return url
 
 
+def validar_canal(canal):
+    if not isinstance(canal, str) or not RE_CANAL.match(canal):
+        raise ErrorAlerta("canal_id no valido (son 15 a 22 numeros).")
+    return canal
+
+
+def validar_bot_env(usuario, ruta):
+    validar_usuario(usuario)
+    casa = "/root/" if usuario == "root" else "/home/" + usuario + "/"
+    if (not isinstance(ruta, str) or not ruta.startswith(casa) or ".." in ruta.split("/")
+            or "\0" in ruta or "\n" in ruta or len(ruta) > 300 or ruta.endswith("/")):
+        raise ErrorAlerta("bot_env debe ser una ruta absoluta dentro de " + casa + " (sin '..').")
+    return ruta
+
+
+def extraer_token(texto):
+    """Busca el token del bot en el texto de un .env. Devuelve None si no hay."""
+    valores = {}
+    for linea in texto.splitlines():
+        linea = linea.strip()
+        if not linea or linea.startswith("#") or "=" not in linea:
+            continue
+        if linea.startswith("export "):
+            linea = linea[len("export "):].strip()
+        clave, valor = linea.split("=", 1)
+        clave = clave.strip()
+        valor = valor.strip()
+        if len(valor) >= 2 and valor[0] == valor[-1] and valor[0] in "\"'":
+            valor = valor[1:-1].strip()
+        elif " #" in valor:
+            valor = valor.split(" #", 1)[0].strip()
+        if clave and valor and clave not in valores:
+            valores[clave] = valor
+    for nombre in NOMBRES_TOKEN:
+        if nombre in valores:
+            return valores[nombre]
+    for clave, valor in valores.items():
+        if "TOKEN" in clave.upper():
+            return valor
+    return None
+
+
+def leer_token(ruta_env, ent):
+    try:
+        with open(ent.ruta(ruta_env), encoding="utf-8") as f:
+            token = extraer_token(f.read())
+    except OSError:
+        raise ErrorAlerta("No se pudo leer el .env del bot (bot_env).")
+    if not token or any(c in token for c in "\r\n "):
+        raise ErrorAlerta("No se encontro el token del bot en el .env (una variable con TOKEN).")
+    return token
+
+
 def normalizar_unidad(unidad):
     """Acepta 'minecraft' o 'minecraft.service' y devuelve 'minecraft'."""
     if not isinstance(unidad, str) or not RE_UNIDAD.match(unidad):
@@ -140,12 +203,22 @@ def leer_config(usuario, ent):
         raise ErrorAlerta("No se pudo leer ~/BlockHost/alertas.json (JSON invalido).")
     if not isinstance(datos, dict):
         raise ErrorAlerta("alertas.json debe ser un objeto JSON.")
-    url = validar_webhook((datos.get("discord_webhook") or "").strip())
+    canal = datos.get("canal_id")
+    bot_env = datos.get("bot_env")
+    if canal and bot_env:
+        cfg = {"modo": "bot", "canal_id": validar_canal(str(canal).strip()),
+               "bot_env": validar_bot_env(usuario, str(bot_env).strip())}
+    elif datos.get("discord_webhook"):
+        cfg = {"modo": "webhook",
+               "discord_webhook": validar_webhook(str(datos["discord_webhook"]).strip())}
+    else:
+        raise ErrorAlerta("alertas.json necesita canal_id + bot_env (modo bot) o discord_webhook.")
     nombre = datos.get("nombre") or "Minecraft"
     if not isinstance(nombre, str):
         nombre = "Minecraft"
     nombre = re.sub(r"[\r\n`@]", "", nombre).strip()[:40] or "Minecraft"
-    return {"discord_webhook": url, "nombre": nombre}
+    cfg["nombre"] = nombre
+    return cfg
 
 
 # ------------------------------------------------------------------ mensaje
@@ -229,11 +302,39 @@ def marcar_envio(ent):
         pass
 
 
-def enviar(url, contenido, ent):
+ERRORES_BOT = {
+    401: "token invalido",
+    403: "el bot no puede escribir en ese canal",
+    404: "canal no existe",
+}
+
+
+def enviar_webhook(url, contenido, ent):
     cuerpo = {"content": contenido[:LIMITE_DISCORD], "username": "BlockHost",
               "allowed_mentions": {"parse": []}}
     codigo = ent.http_post(url, cuerpo, 15)
     return 200 <= codigo < 300
+
+
+def enviar_bot(canal_id, token, contenido, ent):
+    url = API_DISCORD + "/channels/" + validar_canal(canal_id) + "/messages"
+    cuerpo = {"content": contenido[:LIMITE_DISCORD], "allowed_mentions": {"parse": []}}
+    cab = {"Authorization": "Bot " + token, "Content-Type": "application/json",
+           "User-Agent": UA_BOT}
+    codigo = ent.http_post(url, cuerpo, 15, cab)
+    if codigo == 200:
+        return True
+    if codigo in ERRORES_BOT:
+        print("Discord: " + ERRORES_BOT[codigo] + ".")
+    else:
+        print("Discord respondio con codigo %d." % codigo if codigo else "Sin conexion con Discord.")
+    return False
+
+
+def enviar(cfg, contenido, ent):
+    if cfg.get("modo") == "bot":
+        return enviar_bot(cfg["canal_id"], leer_token(cfg["bot_env"], ent), contenido, ent)
+    return enviar_webhook(cfg["discord_webhook"], contenido, ent)
 
 
 def cmd_caida(usuario, unidad, ent):
@@ -248,7 +349,7 @@ def cmd_caida(usuario, unidad, ent):
                                             "-p", "Result", "-p", "NRestarts"]))
     hora = time.strftime("%d/%m %H:%M:%S", time.localtime(ent.reloj()))
     msg = construir_mensaje(cfg["nombre"], hora, lineas_error(journal), estado)
-    if enviar(cfg["discord_webhook"], msg, ent):
+    if enviar(cfg, msg, ent):
         marcar_envio(ent)
         print("Alerta enviada a Discord.")
         return 0
@@ -258,11 +359,45 @@ def cmd_caida(usuario, unidad, ent):
 
 def cmd_probar(usuario, ent):
     cfg = leer_config(usuario, ent)
-    if enviar(cfg["discord_webhook"], MSG_PRUEBA, ent):
+    if enviar(cfg, MSG_PRUEBA, ent):
         print("Mensaje de prueba enviado. Mira tu canal de Discord.")
         return 0
-    print("No se pudo enviar el mensaje de prueba (revisa el webhook o la conexion).")
+    print("No se pudo enviar el mensaje de prueba (revisa la config o la conexion).")
     return 1
+
+
+def cmd_configurar_bot(usuario, canal_id, bot_env, ent):
+    validar_usuario(usuario)
+    canal_id = validar_canal(canal_id)
+    if not bot_env:
+        casa = "/root" if usuario == "root" else "/home/" + usuario
+        bot_env = casa + "/discord-smp-bot/.env"
+    bot_env = validar_bot_env(usuario, bot_env)
+    ruta = ent.ruta(ruta_config(usuario))
+    datos = {}
+    try:
+        with open(ruta, encoding="utf-8") as f:
+            viejo = json.load(f)
+        if isinstance(viejo, dict):
+            datos = viejo
+    except (OSError, ValueError):
+        pass
+    datos.pop("discord_webhook", None)
+    datos["canal_id"] = canal_id
+    datos["bot_env"] = bot_env
+    if not isinstance(datos.get("nombre"), str) or not datos.get("nombre"):
+        datos["nombre"] = "Minecraft"
+    os.makedirs(os.path.dirname(ruta), exist_ok=True)
+    tmp = ruta + ".tmp"
+    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as f:
+        json.dump(datos, f, indent=2, ensure_ascii=False)
+        f.write("\n")
+    os.chmod(tmp, 0o600)
+    os.replace(tmp, ruta)
+    print("Listo: alertas.json en modo bot (canal " + canal_id + ").")
+    print("Prueba con: sudo python3 " + RUTA_LIB + " --probar " + usuario)
+    return 0
 
 
 # ------------------------------------------------------------------ instalacion
@@ -358,6 +493,8 @@ def main(argv=None, ent=None):
             return cmd_probar(argv[1], ent)
         if len(argv) == 3 and argv[0] == "--instalar":
             return cmd_instalar(argv[1], argv[2], ent)
+        if argv and argv[0] == "--configurar-bot" and len(argv) in (3, 4):
+            return cmd_configurar_bot(argv[1], argv[2], argv[3] if len(argv) == 4 else None, ent)
         if len(argv) == 2 and argv[0] == "--desinstalar":
             return cmd_desinstalar(argv[1], ent)
     except ErrorAlerta as e:
