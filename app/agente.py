@@ -363,10 +363,20 @@ def _abrir_sesion(app):
         s = app.SesionWindows()
         s.conectar()
         return s
-    clase = getattr(app, "SesionLocalAgente", None)
-    if clase is None:
-        raise NotImplementedError("El agente de BlockHost todavia no funciona en este sistema (solo en Windows).")
-    return clase()
+    return SesionLocalAgente(app)
+
+
+def SesionLocalAgente(app):
+    """Sesion local de Linux para el agente: como SesionLocal, pero root() usa `sudo -n` (sin contrasena).
+    Se arma aqui con app.SesionLocal para no importar servidor (ver restricciones de este modulo)."""
+    class _Sesion(app.SesionLocal):
+        def __init__(self):
+            super().__init__()
+            self._pw = "-"      # ya conectada: el servicio corre como el usuario, sin contrasena
+
+        def root(self, comando, extra=""):
+            return self.ejecutar(f"sudo -n {comando}", entrada=extra)
+    return _Sesion()
 
 
 def _hay_jugadores(app):
