@@ -1,0 +1,506 @@
+"""BlockHost en segundo plano en la PC del servidor ("agente").
+
+Sirve las mismas /api/* de siempre sobre TLS en la red local a las PCs emparejadas
+(cabecera X-BlockHost-Credencial) y empareja PCs nuevas con un codigo de 6 numeros.
+No importa `servidor`: `servidor.py --agente` llama a main_agente(sys.modules[__name__]).
+"""
+import base64
+import binascii
+import io
+import hashlib
+import hmac
+import json
+import os
+import re
+import secrets
+import shutil
+import socket
+import socketserver
+import ssl
+import sys
+import threading
+import time
+import urllib.parse
+import uuid
+from http.server import ThreadingHTTPServer
+
+import pareo
+from descubrir import PUERTO_TLS, Anunciador
+
+CABECERA = "X-BlockHost-Credencial"
+ID_LOCAL = "local"                               # la credencial de la propia PC (agente-local.json)
+PUERTOS_RESERVA = range(25592, 25600)            # si 25590 esta ocupado
+ID_PC_OK = re.compile(r"^[A-Za-z0-9_\-]{1,64}$")
+MAC_OK = re.compile(r"^([0-9a-f]{2}:){5}[0-9a-f]{2}$")
+MAX_CUERPO_PAREO = 8192
+MAX_SESIONES = 64                                # pareos a medio hacer
+VIDA_SESION_S = 120
+MAX_CONEXIONES = 32                              # hilos de conexion a la vez; las demas se cierran
+TOCAR_CADA_S = 300                               # "ultima vez vista" se guarda como mucho cada 5 min
+ACTUALIZAR_CADA_S = 6 * 3600
+PRIMERA_REVISION_S = 600
+
+
+# ---------- datos de esta PC ----------
+def _identidad(datos):
+    """DATOS/agente.json: id fijo (uuid4 hex) y nombre visible (nombre de la PC)."""
+    ruta = os.path.join(datos, "agente.json")
+    d = pareo._leer_json(ruta, {})
+    d = d if isinstance(d, dict) else {}
+    id_ok = isinstance(d.get("id"), str) and re.fullmatch(r"[0-9a-f]{32}", d["id"])
+    nuevo = {"id": d["id"] if id_ok else uuid.uuid4().hex, "nombre": socket.gethostname()}
+    if nuevo != d:
+        pareo._guardar_json(ruta, nuevo)
+    return nuevo
+
+
+def macs_propias():
+    """Direcciones MAC de esta PC (para prenderla con Wake-on-LAN), activas primero."""
+    try:
+        import psutil
+        direcciones, estados = psutil.net_if_addrs(), psutil.net_if_stats()
+    except Exception:
+        return []
+    macs, vistas = [], set()
+    for nombre, lista in direcciones.items():
+        for a in lista:
+            if a.family != psutil.AF_LINK:
+                continue
+            mac = str(a.address).replace("-", ":").lower()
+            if not MAC_OK.match(mac) or mac == "00:00:00:00:00:00" or mac in vistas:
+                continue
+            vistas.add(mac)
+            st = estados.get(nombre)
+            macs.append({"interfaz": nombre[:40], "mac": mac, "activa": bool(st and st.isup),
+                         "wifi": bool(re.search(r"wi-?fi|wlan|wireless|inal", nombre, re.I))})
+    macs.sort(key=lambda m: not m["activa"])
+    return macs[:6]                       # la respuesta de descubrimiento tiene que caber en un paquete chico
+
+
+def info_anuncio(app, estado):
+    """Lo que el agente contesta a las busquedas de la red local."""
+    return {"id": estado["id"], "nombre": estado["nombre"], "puerto": estado["puerto"], "version": app.VERSION,
+            "codigo_abierto": estado["codigos"].vigente() is not None, "macs": macs_propias()}
+
+
+# ---------- servidor TLS ----------
+class ServidorAgente(ThreadingHTTPServer):
+    allow_reuse_address = False           # en Windows SO_REUSEADDR deja que otro programa use el mismo puerto
+    daemon_threads = True
+
+    def __init__(self, direccion, manejador, ctx, anotar=None):
+        self._ctx = ctx
+        self._anotar = anotar
+        self._cupo = threading.BoundedSemaphore(MAX_CONEXIONES)
+        super().__init__(direccion, manejador)
+
+    def server_bind(self):
+        if hasattr(socket, "SO_EXCLUSIVEADDRUSE"):
+            self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+        socketserver.TCPServer.server_bind(self)      # sin getfqdn (puede tardar en Windows)
+        self.server_name, self.server_port = self.server_address[:2]
+
+    def get_request(self):
+        sock, direccion = self.socket.accept()
+        sock.settimeout(30)
+        # el saludo TLS se hace en el hilo de cada conexion (finish_request), no aqui
+        return self._ctx.wrap_socket(sock, server_side=True, do_handshake_on_connect=False), direccion
+
+    def process_request(self, request, client_address):
+        if not self._cupo.acquire(blocking=False):        # demasiadas conexiones a la vez: se corta esta
+            self.shutdown_request(request)
+            return
+        try:
+            super().process_request(request, client_address)
+        except Exception:
+            self._cupo.release()
+            raise
+
+    def process_request_thread(self, request, client_address):
+        try:
+            super().process_request_thread(request, client_address)
+        finally:
+            self._cupo.release()
+
+    def finish_request(self, request, client_address):
+        request.do_handshake()
+        super().finish_request(request, client_address)
+
+    def handle_error(self, request, client_address):
+        e = sys.exc_info()[1]
+        if isinstance(e, (ssl.SSLError, ConnectionError, TimeoutError)):
+            return                        # conexiones rotas o saludos TLS fallidos: normal en la red
+        if self._anotar:
+            try:
+                self._anotar(f"agente: error con {client_address[0]}: {type(e).__name__}: {str(e)[:150]}")
+            except Exception:
+                pass
+
+
+def _contexto_tls(cert, llave):
+    ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+    ctx.minimum_version = ssl.TLSVersion.TLSv1_2
+    ctx.load_cert_chain(cert, llave)
+    return ctx
+
+
+def _b64(b):
+    return base64.b64encode(b).decode("ascii")
+
+
+def _de_b64(t):
+    if not isinstance(t, str) or len(t) > 4096:
+        raise ValueError
+    return base64.b64decode(t, validate=True)
+
+
+def _clase_manejador(app, estado):
+    class ManejadorAgente(app.Manejador):
+        """El Manejador de siempre, pero con la credencial de PC en lugar del token + Host/Origin."""
+        timeout = 60
+        _quien = None                     # id de la PC que llama ("local" = esta PC), o None
+
+        def log_message(self, *a):
+            pass
+
+        def _permitido(self):
+            return True
+
+        def _api_ok(self):
+            return self._quien is not None
+
+        def _enviar(self, datos, codigo=200):
+            b = json.dumps(datos, ensure_ascii=False).encode("utf-8")
+            self.send_response(codigo)
+            self.send_header("Content-Type", "application/json; charset=utf-8")
+            self.send_header("Content-Length", str(len(b)))
+            self.send_header("Cache-Control", "no-store")
+            self.send_header("X-Content-Type-Options", "nosniff")
+            self.end_headers()
+            self.wfile.write(b)
+
+        def _autenticar(self):
+            cred = self.headers.get(CABECERA) or ""
+            if not cred or len(cred) > 200:
+                return None
+            if hmac.compare_digest(cred.encode("utf-8"), estado["credencial_local"].encode("utf-8")):
+                return ID_LOCAL
+            pc = estado["pcs"].validar(cred)
+            if not pc:
+                return None
+            ahora = time.time()
+            if ahora - estado["visto"].get(pc["id"], 0) > TOCAR_CADA_S:
+                estado["visto"][pc["id"]] = ahora
+                estado["pcs"].tocar(pc["id"])
+            return pc["id"]
+
+        def _cuerpo(self, maximo):
+            if not (self.headers.get("Content-Type") or "").startswith("application/json"):
+                raise ValueError
+            largo = int(self.headers.get("Content-Length") or 0)
+            if largo < 0 or largo > maximo:
+                raise ValueError
+            d = json.loads(self.rfile.read(largo) or b"{}")
+            if not isinstance(d, dict):
+                raise ValueError
+            return d
+
+        # ----- GET -----
+        def do_GET(self):
+            ruta = self.path.split("?")[0]
+            if not ruta.startswith("/api/"):
+                return self._enviar({"error": "no encontrado"}, 404)
+            self._quien = self._autenticar()
+            if self._quien is None:
+                return self._enviar({"error": "sin_acceso"}, 401)
+            if ruta == "/api/agente/pcs":
+                return self._enviar({"pcs": estado["pcs"].lista(), "yo": self._quien})
+            if ruta == "/api/agente/codigo_estado":
+                cod = estado["codigos"]
+                return self._enviar({"codigo": cod.vigente(), "expira_s": cod.restante_s(), "conectada": estado["conectada"]})
+            if ruta == "/api/agente/bajar":
+                return self._bajar()
+            return super().do_GET()
+
+        def _bajar(self):
+            q = urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query)
+            archivo = (q.get("archivo") or [""])[0]
+            if not app.RESPALDO_OK.fullmatch(archivo):
+                return self._enviar({"error": "Respaldo no valido"}, 400)
+            ruta_de = getattr(app.SESION, "_ruta", None)
+            if ruta_de is None:
+                return self._enviar({"error": "No disponible en este modo"}, 400)
+            try:
+                f = open(ruta_de(f"respaldos/{archivo}"), "rb")
+            except OSError:
+                return self._enviar({"error": "no encontrado"}, 404)
+            with f:
+                self.send_response(200)
+                self.send_header("Content-Type", "application/octet-stream")
+                self.send_header("Content-Length", str(os.fstat(f.fileno()).st_size))
+                self.send_header("Cache-Control", "no-store")
+                self.end_headers()
+                shutil.copyfileobj(f, self.wfile, 1 << 20)
+
+        # ----- POST -----
+        def do_POST(self):
+            ruta = self.path.split("?")[0]
+            if ruta == "/pareo/inicio":
+                return self._pareo_inicio()
+            if ruta == "/pareo/confirmar":
+                return self._pareo_confirmar()
+            if not ruta.startswith("/api/"):
+                return self._enviar({"error": "no encontrado"}, 404)
+            self._quien = self._autenticar()
+            if self._quien is None:
+                return self._enviar({"error": "sin_acceso"}, 401)
+            if ruta in ("/api/login", "/api/logout"):
+                return self._enviar({"error": "La PC del servidor mantiene su propia sesion."}, 400)
+            if ruta == "/api/agente/codigo":
+                codigo = estado["codigos"].nuevo()
+                estado["conectada"] = None
+                app.anotar(f"agente: codigo para emparejar creado (pedido por {self._quien})")
+                return self._enviar({"codigo": codigo, "expira_s": pareo.VIDA_CODIGO_S})
+            if ruta == "/api/agente/quitar":
+                try:
+                    d = self._cuerpo(2000)
+                except ValueError:
+                    return self._enviar({"error": "datos no validos"}, 400)
+                id_pc = d.get("id")
+                ok = isinstance(id_pc, str) and estado["pcs"].quitar(id_pc)
+                if ok:
+                    estado["visto"].pop(id_pc, None)
+                    app.anotar(f"agente: acceso quitado a la PC {id_pc} (por {self._quien})")
+                return self._enviar({"ok": bool(ok)})
+            if ruta == "/api/accion":
+                return self._accion()
+            return super().do_POST()
+
+        def _accion(self):
+            """Las acciones que tocan BlockHost mismo se resuelven aqui; las demas siguen al Manejador de siempre."""
+            try:
+                largo = int(self.headers.get("Content-Length") or 0)
+            except ValueError:
+                largo = -1
+            if largo < 0 or largo > 150000:
+                return self._enviar({"error": "demasiado grande"}, 413)
+            cuerpo = self.rfile.read(largo)
+            try:
+                tipo = json.loads(cuerpo or b"{}").get("tipo")
+            except (ValueError, AttributeError):
+                tipo = None
+            if tipo == "abrir_pagina_blockhost":
+                return self._enviar({"error": "Esto se abre en tu computadora, no en la del servidor."}, 400)
+            if tipo == "actualizar_blockhost":
+                try:
+                    codigo, msg = app.instalar_actualizacion(relanzar=["--agente"])
+                except ValueError as e:
+                    return self._enviar({"error": str(e) or "datos no validos"}, 400)
+                except Exception as e:
+                    return self._enviar({"error": str(e)[:300]}, 500)
+                return self._enviar({"ok": codigo == 0, "mensaje": msg or ("Hecho." if codigo == 0 else "Error")})
+            self.rfile = io.BytesIO(cuerpo)                   # el Manejador de siempre lo vuelve a leer
+            return super().do_POST()
+
+        def _pareo_inicio(self):
+            try:
+                d = self._cuerpo(MAX_CUERPO_PAREO)
+                id_pc, nombre, msg = d.get("id_pc"), d.get("nombre_pc"), _de_b64(d.get("msg"))
+                if not (isinstance(id_pc, str) and ID_PC_OK.match(id_pc) and id_pc != ID_LOCAL):
+                    raise ValueError
+                if not isinstance(nombre, str):
+                    raise ValueError
+                nombre = "".join(c for c in nombre if c.isprintable()).strip()[:64]
+                if not nombre:
+                    raise ValueError
+            except (ValueError, binascii.Error):
+                return self._enviar({"error": "datos no validos"}, 400)
+            codigo = estado["codigos"].vigente()
+            if codigo is None:
+                return self._enviar({"error": "sin_codigo"}, 409)
+            pa = pareo.PareoAgente(codigo, estado["huella"])
+            try:
+                msg_s = pa.paso1(msg)
+            except Exception:
+                return self._enviar({"error": "datos no validos"}, 400)
+            sesion = secrets.token_urlsafe(16)
+            ahora = time.time()
+            with estado["lock"]:
+                ses = estado["sesiones"]
+                for k in [k for k, v in ses.items() if ahora - v["creada"] > VIDA_SESION_S]:
+                    del ses[k]
+                if len(ses) >= MAX_SESIONES:
+                    return self._enviar({"error": "ocupado"}, 503)
+                ses[sesion] = {"pareo": pa, "codigo": codigo, "id_pc": id_pc, "nombre": nombre, "creada": ahora}
+            return self._enviar({"sesion": sesion, "msg": _b64(msg_s)})
+
+        def _pareo_confirmar(self):
+            try:
+                d = self._cuerpo(MAX_CUERPO_PAREO)
+                sid, prueba_c = d.get("sesion"), _de_b64(d.get("prueba"))
+                if not isinstance(sid, str):
+                    raise ValueError
+            except (ValueError, binascii.Error):
+                return self._enviar({"error": "datos no validos"}, 400)
+            cod = estado["codigos"]
+            vencido, prueba_s, cred = False, None, None
+            with estado["lock"]:
+                s = estado["sesiones"].pop(sid, None)        # cada pareo se confirma una sola vez
+                if s is None or time.time() - s["creada"] > VIDA_SESION_S:
+                    return self._enviar({"error": "sesion_no_valida"}, 400)
+                if cod.vigente() != s["codigo"]:              # el codigo vencio, se uso o se cambio por otro
+                    vencido = True
+                else:
+                    prueba_s = s["pareo"].confirmar(prueba_c)
+                    if prueba_s is None:
+                        cod.fallo(esperar=False)          # se cuenta aqui, contra el codigo de esta sesion
+                    else:
+                        cod.usar()
+                        cred = estado["pcs"].agregar(s["id_pc"], s["nombre"])
+                        estado["conectada"] = s["nombre"]
+            if vencido:
+                return self._enviar({"error": "sin_codigo"}, 409)
+            if prueba_s is None:
+                time.sleep(pareo.ESPERA_FALLO_S)              # frena la fuerza bruta (fuera del lock)
+                app.anotar(f"agente: codigo equivocado desde {self.client_address[0]}")
+                return self._enviar({"error": "codigo_incorrecto"}, 403)
+            app.anotar(f"agente: PC emparejada: {s['nombre']} ({s['id_pc']})")
+            datos = json.dumps({"credencial": cred, "id": estado["id"], "nombre": estado["nombre"],
+                                "macs": macs_propias()}).encode("utf-8")
+            return self._enviar({"prueba": _b64(prueba_s), "datos": _b64(s["pareo"].cifrar(datos))})
+
+    return ManejadorAgente
+
+
+def crear_servidor(app, datos, puerto=PUERTO_TLS, host="0.0.0.0"):
+    """Arma el servidor TLS del agente (sin arrancarlo). -> (servidor, estado)."""
+    os.makedirs(datos, exist_ok=True)
+    cert, llave, huella = pareo.generar_certificado(datos)
+    yo = _identidad(datos)
+    estado = {"codigos": pareo.Codigos(), "pcs": pareo.PCsConAcceso(os.path.join(datos, "agente-pcs.json")),
+              "huella": huella, "id": yo["id"], "nombre": yo["nombre"], "credencial_local": secrets.token_urlsafe(32),
+              "conectada": None, "sesiones": {}, "visto": {}, "lock": threading.Lock()}
+    ctx = _contexto_tls(cert, llave)
+    manejador = _clase_manejador(app, estado)
+    candidatos = [puerto] if puerto == 0 else [puerto] + [p for p in PUERTOS_RESERVA if p != puerto]
+    error = None
+    for p in candidatos:
+        try:
+            srv = ServidorAgente((host, p), manejador, ctx, getattr(app, "anotar", None))
+            break
+        except OSError as e:
+            error = e
+    else:
+        raise error
+    estado["puerto"] = srv.server_address[1]
+    pareo._guardar_json(os.path.join(datos, "agente-local.json"),
+                        {"puerto": estado["puerto"], "huella": huella, "credencial": estado["credencial_local"]})
+    return srv, estado
+
+
+# ---------- arranque ----------
+def _otro_agente_vivo(datos, huella):
+    """True si en el puerto de agente.lock contesta un agente con nuestro mismo certificado."""
+    info = pareo._leer_json(os.path.join(datos, "agente.lock"), None)
+    try:
+        puerto = int(info["puerto"])
+        ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+        ctx.check_hostname = False
+        ctx.verify_mode = ssl.CERT_NONE          # se comprueba la huella a mano
+        with socket.create_connection(("127.0.0.1", puerto), timeout=2) as s:
+            with ctx.wrap_socket(s) as t:
+                vista = hashlib.sha256(t.getpeercert(binary_form=True)).hexdigest()
+        return hmac.compare_digest(vista, huella)
+    except (OSError, ValueError, TypeError, KeyError):
+        return False
+
+
+def _tomar_lock(datos):
+    """Bloqueo del sistema (agente-instancia.lock; agente.lock se reescribe entero y no se puede bloquear): lo tiene un solo agente vivo. -> archivo abierto (no cerrarlo) o None."""
+    f = open(os.path.join(datos, "agente-instancia.lock"), "a+b")
+    try:
+        if sys.platform.startswith("win"):
+            import msvcrt
+            f.seek(0)
+            msvcrt.locking(f.fileno(), msvcrt.LK_NBLCK, 1)
+        else:
+            import fcntl
+            fcntl.flock(f.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+        return f
+    except OSError:
+        f.close()
+        return None
+
+
+def _abrir_sesion(app):
+    if sys.platform.startswith("win"):
+        s = app.SesionWindows()
+        s.conectar()
+        return s
+    clase = getattr(app, "SesionLocalAgente", None)
+    if clase is None:
+        raise NotImplementedError("El agente de BlockHost todavia no funciona en este sistema (solo en Windows).")
+    return clase()
+
+
+def _hay_jugadores(app):
+    """Ante la duda (no se pudo preguntar y el servidor esta prendido) se dice que si."""
+    try:
+        j = app.SESION.json_remoto("--jugadores --json")
+        if isinstance(j, dict) and isinstance(j.get("en_linea"), int):
+            return j["en_linea"] > 0
+    except Exception:
+        pass
+    try:
+        e = app.SESION.json_remoto("--json")
+        return bool(e["servicios"]["minecraft"]["activo"])
+    except Exception:
+        return True
+
+
+def _actualizar_solo(app, primera_s=PRIMERA_REVISION_S, cada_s=ACTUALIZAR_CADA_S):
+    time.sleep(primera_s)
+    while True:
+        try:
+            info = app.buscar_actualizacion(forzar=True)
+            if info.get("hay") and info.get("puede_instalar") and not _hay_jugadores(app):
+                try:
+                    app.instalar_actualizacion(relanzar=["--agente"])
+                except TypeError:
+                    # version sin `relanzar`: se volveria a abrir con ventana; mejor no actualizar sola
+                    app.anotar("agente: esta version no puede actualizarse sola en segundo plano")
+        except Exception as e:
+            app.anotar(f"agente: no se pudo actualizar: {str(e)[:150]}")
+        time.sleep(cada_s)
+
+
+def main_agente(app):
+    """`BlockHost --agente`: sin ventana, sesion local + servidor TLS en la red + descubrimiento."""
+    datos = app.DATOS
+    os.makedirs(datos, exist_ok=True)
+    _, _, huella = pareo.generar_certificado(datos)
+    if _otro_agente_vivo(datos, huella):
+        return
+    lock_so = _tomar_lock(datos)
+    if lock_so is None:                   # otro agente esta arrancando o vivo
+        return
+    try:
+        sesion = _abrir_sesion(app)
+    except NotImplementedError as e:
+        app.anotar(f"agente: {e}")
+        raise
+    app.SESION.usar(sesion)
+    srv, estado = crear_servidor(app, datos)
+    pareo._guardar_json(os.path.join(datos, "agente.lock"), {"puerto": estado["puerto"], "pid": os.getpid()})
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    try:
+        Anunciador(lambda: info_anuncio(app, estado)).iniciar()
+    except OSError as e:
+        app.anotar(f"agente: no se pudo responder busquedas en la red: {e}")
+    threading.Thread(target=app.vigilar_pendientes, daemon=True).start()
+    if sys.platform.startswith("win"):
+        threading.Thread(target=app.vigilar_windows, daemon=True).start()
+    threading.Thread(target=_actualizar_solo, args=(app,), daemon=True).start()
+    app.anotar(f"agente iniciado en el puerto {estado['puerto']}")
+    while True:                           # lock_so queda abierto mientras viva el proceso
+        time.sleep(3600)
