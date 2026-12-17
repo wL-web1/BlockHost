@@ -32,8 +32,12 @@ CAIDAS_F = os.path.join(NOVA, "caidas.json")
 CONSOLA = os.path.join(DIR, "logs", "blockhost-consola.log")
 OPCIONES_F = os.path.join(NOVA, "opciones-windows.json")
 GUARDIAN_F = os.path.join(NOVA, "guardian.pid")
-OPCIONES_DEF = {"inicio": False, "no_dormir": True, "respaldo_diario": True, "hora_respaldo": "04:00"}
+OPCIONES_DEF = {"inicio": False, "no_dormir": True, "respaldo_diario": True, "hora_respaldo": "04:00", "nunca_dormir": False}
 REGLA_FW = "BlockHost Minecraft"
+REGLA_FW_AGENTE = "BlockHost Agente"
+AGENTE_TCP = "25590-25599"          # el agente usa 25590 (o el primero libre hasta 25599)
+AGENTE_UDP = 25591                  # descubrimiento en la red local
+RUN_AGENTE = "BlockHostAgente"
 RUN_KEY = r"Software\Microsoft\Windows\CurrentVersion\Run"
 # el Java sigue vivo aunque se cierre BlockHost, y no abre ventana negra
 FLAGS = (0x00000008 | 0x00000200 | 0x08000000) if os.name == "nt" else 0     # DETACHED | NEW_PROCESS_GROUP | NO_WINDOW
@@ -272,6 +276,16 @@ def comando_guardian():
     return [sinconsola if os.path.isfile(sinconsola) else py, os.path.abspath(__file__), "guardian"]
 
 
+def comando_agente():
+    """Como se lanza el agente (sin ventana): BlockHost.exe --agente, o servidor.py --agente desde el codigo fuente."""
+    if getattr(sys, "frozen", False):
+        return [sys.executable, "--agente"]
+    py = sys.executable
+    sinconsola = os.path.join(os.path.dirname(py), "pythonw.exe")
+    servidor = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "app", "servidor.py")
+    return [sinconsola if os.path.isfile(sinconsola) else py, servidor, "--agente"]
+
+
 def _linea_comando(partes):
     return subprocess.list2cmdline(partes)
 
@@ -301,6 +315,47 @@ def poner_inicio(activo):
                 pass
 
 
+def _run_leer(nombre):
+    import winreg
+    try:
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, RUN_KEY) as k:
+            return winreg.QueryValueEx(k, nombre)[0]
+    except OSError:
+        return None
+
+
+def _run_escribir(nombre, valor):
+    """valor=None borra la entrada."""
+    import winreg
+    with winreg.OpenKey(winreg.HKEY_CURRENT_USER, RUN_KEY, 0, winreg.KEY_SET_VALUE) as k:
+        if valor is None:
+            try:
+                winreg.DeleteValue(k, nombre)
+            except OSError:
+                pass
+        else:
+            winreg.SetValueEx(k, nombre, 0, winreg.REG_SZ, valor)
+
+
+def inicio_agente_activado(leer=None):
+    if leer is None:
+        if os.name != "nt":
+            return False
+        leer = _run_leer
+    return leer(RUN_AGENTE) is not None
+
+
+def poner_inicio_agente(activo, escribir=None):
+    """Al iniciar sesion en Windows: arrancar el agente (BlockHost --agente, sin ventana)."""
+    (escribir or _run_escribir)(RUN_AGENTE, _linea_comando(comando_agente()) if activo else None)
+
+
+def lanzar_agente():
+    """Arranca el agente como proceso separado y sin ventana: sigue vivo aunque se cierre la app."""
+    subprocess.Popen(comando_agente(), cwd=HOME, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                     stderr=subprocess.DEVNULL, creationflags=FLAGS, close_fds=True)
+
+
 # ------------------------------------------------------------------ firewall
 def _puerto_bedrock():
     """Si hay Geyser (plugin o mod), su puerto UDP; si no, None."""
@@ -317,15 +372,25 @@ def _puerto_bedrock():
     return None
 
 
-def reglas_firewall():
-    """Que puertos tienen ya regla de entrada de BlockHost (no necesita permisos de administrador)."""
-    r = subprocess.run(["netsh", "advfirewall", "firewall", "show", "rule", f"name={REGLA_FW}", "verbose"],
-                       capture_output=True, creationflags=0x08000000)
-    texto = r.stdout.decode("utf-8", "replace") + r.stdout.decode("cp850", "replace")
+def _expandir_puertos(texto):
     puertos = set()
+    for x in texto.split(","):
+        a, _, b = x.strip().partition("-")
+        if a.isdigit() and (not b or b.isdigit()):
+            puertos.update(range(int(a), int(b or a) + 1))
+    return puertos
+
+
+def reglas_firewall(nombres=None):
+    """Que puertos tienen ya regla de entrada de BlockHost: las del juego y las del agente (no necesita administrador)."""
     import re
-    for m in re.finditer(r"(?:LocalPort|Puerto local)\s*:\s*([\d,]+)", texto, re.I):
-        puertos.update(int(x) for x in m.group(1).split(",") if x.isdigit())
+    puertos = set()
+    for nombre in (nombres or (REGLA_FW, REGLA_FW_AGENTE)):
+        r = subprocess.run(["netsh", "advfirewall", "firewall", "show", "rule", f"name={nombre}", "verbose"],
+                           capture_output=True, creationflags=0x08000000)
+        texto = r.stdout.decode("utf-8", "replace") + r.stdout.decode("cp850", "replace")
+        for m in re.finditer(r"(?:LocalPort|Puerto local)\s*:\s*([\d,\-]+)", texto, re.I):
+            puertos |= _expandir_puertos(m.group(1))
     return puertos
 
 
@@ -342,6 +407,9 @@ def abrir_firewall():
     base = f'netsh advfirewall firewall delete rule name="{REGLA_FW}" >$null; '
     cmds = [f'netsh advfirewall firewall add rule name="{REGLA_FW}" dir=in action=allow protocol={pr} localport={p} profile=any'
             for p, pr in ((juego, "TCP"), (juego, "UDP")) + (((bedrock, "UDP"), (bedrock, "TCP")) if bedrock else ())]
+    base += f'netsh advfirewall firewall delete rule name="{REGLA_FW_AGENTE}" >$null; '
+    cmds += [f'netsh advfirewall firewall add rule name="{REGLA_FW_AGENTE}" dir=in action=allow protocol={pr} localport={p} profile=private'
+             for p, pr in ((AGENTE_TCP, "TCP"), (AGENTE_UDP, "UDP"))]
     import base64
     interno = base64.b64encode((base + "; ".join(cmds)).encode("utf-16-le")).decode()
     ps = ("Start-Process powershell -Verb RunAs -Wait -WindowStyle Hidden -ArgumentList "
@@ -425,7 +493,7 @@ def vigilar_paso(estado_previo):
         if not frenado():
             prender()
     o = opciones()
-    despierta = bool(o["no_dormir"] and e["activo"] and jugadores_conectados() > 0)
+    despierta = bool(o["nunca_dormir"] or (o["no_dormir"] and e["activo"] and jugadores_conectados() > 0))
     if despierta != estado_previo.get("despierta"):
         _mantener_despierta(despierta)
     hoy = time.strftime("%Y-%m-%d")

@@ -367,6 +367,74 @@ def _winsrv():
     return winsrv
 
 
+AGENTE_LOCAL_F = os.path.join(DATOS, "agente-local.json")
+
+
+def _agente_local():
+    """Datos para hablar con el agente de esta PC ({"puerto","huella","credencial"}) si esta vivo; si no, None."""
+    try:
+        with open(AGENTE_LOCAL_F, encoding="utf-8") as f:
+            d = json.load(f)
+        if not (isinstance(d, dict) and isinstance(d.get("puerto"), int) and d.get("huella") and d.get("credencial")):
+            return None
+        socket.create_connection(("127.0.0.1", d["puerto"]), timeout=1).close()
+        return d
+    except (OSError, ValueError):
+        return None
+
+
+def _pedir_codigo_local(d):
+    """POST /api/agente/codigo al agente por 127.0.0.1, comprobando que el certificado es el suyo (huella)."""
+    import http.client, ssl
+    ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+    ctx.check_hostname = False
+    ctx.verify_mode = ssl.CERT_NONE
+    con = http.client.HTTPSConnection("127.0.0.1", d["puerto"], context=ctx, timeout=10)
+    try:
+        con.connect()
+        huella = hashlib.sha256(con.sock.getpeercert(binary_form=True)).hexdigest()
+        if not hmac.compare_digest(huella, str(d["huella"]).replace(":", "").lower()):
+            raise RuntimeError("El programa que contesto no es el agente de BlockHost.")
+        con.request("POST", "/api/agente/codigo", body=b"{}",
+                    headers={"X-BlockHost-Credencial": d["credencial"], "Content-Type": "application/json"})
+        r = con.getresponse()
+        cuerpo = json.loads(r.read().decode("utf-8") or "{}")
+        if r.status != 200 or not cuerpo.get("codigo"):
+            raise RuntimeError("El agente no pudo crear el codigo.")
+        return str(cuerpo["codigo"])
+    finally:
+        con.close()
+
+
+def activar_agente_windows(w=None, pedir=None, espera_s=15):
+    """Deja el agente listo en esta PC (arranca con Windows, firewall, en marcha) y devuelve un codigo para emparejar otra PC."""
+    try:
+        w = w or _winsrv()
+        w.poner_inicio_agente(True)
+        try:
+            w.abrir_firewall()
+        except RuntimeError as e:
+            return {"ok": False, "error": str(e)}
+        d = _agente_local()
+        if not d:
+            try:
+                os.remove(AGENTE_LOCAL_F)          # datos viejos de un agente que ya no esta
+            except OSError:
+                pass
+            w.lanzar_agente()
+            fin = time.time() + espera_s
+            while not d and time.time() < fin:
+                time.sleep(0.3)
+                d = _agente_local()
+        if not d:
+            return {"ok": False, "error": "El agente no arranco. Prueba otra vez en un momento."}
+        codigo = (pedir or _pedir_codigo_local)(d)
+        return {"ok": True, "codigo": codigo, "nombre": socket.gethostname(), "expira_s": 300}
+    except Exception as e:
+        anotar(f"activar agente: {e}")
+        return {"ok": False, "error": str(e) if isinstance(e, RuntimeError) else "No se pudo activar el acceso desde otras PCs."}
+
+
 class SesionWindows(_Comun):
     """Modo Windows: el servidor corre en esta PC como un proceso de Java. No hay bash ni sudo:
     los scripts de BlockHost se corren directo y lo demas responde 'todavia no disponible'."""
@@ -1863,7 +1931,7 @@ def buscar_actualizacion(forzar=False):
     return info
 
 
-def instalar_actualizacion():
+def instalar_actualizacion(relanzar=None):
     """Baja la version nueva, comprueba su huella (sha256), la prepara y cierra BlockHost para cambiar los archivos."""
     import zipfile
     info = buscar_actualizacion(forzar=True)
@@ -1905,14 +1973,24 @@ def instalar_actualizacion():
     exe = os.path.join(BASE, "BlockHost.exe")
     script = os.path.join(carpeta, "actualizar.ps1")
     q = lambda t: "'" + str(t).replace("'", "''") + "'"
+    lista = lambda partes: "@(" + ", ".join(q(a) for a in partes) + ")"
+    # si el agente sigue vivo (actualizando desde la ventana) tambien usa BlockHost.exe: se cierra y se vuelve a abrir
+    agente_vivo = SISTEMA == "windows" and relanzar is None and _agente_local() is not None
+    parar_agente = (f"Get-CimInstance Win32_Process -Filter \"Name='BlockHost.exe'\" | Where-Object {{ $_.CommandLine -match '--agente' }}"
+                    " | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }\nStart-Sleep -Seconds 1\n") if agente_vivo else ""
+    if relanzar is not None:
+        abrir = f"Start-Process -FilePath {q(exe)} -ArgumentList {lista(relanzar)}\n"
+    else:
+        abrir = f"Start-Process -FilePath {q(exe)}\n"
+        if agente_vivo:
+            abrir += f"Start-Process -FilePath {q(exe)} -ArgumentList @('--agente')\n"
     with open(script, "w", encoding="utf-8-sig") as f:
         f.write(f"""$ErrorActionPreference = 'SilentlyContinue'
 Wait-Process -Id {os.getpid()} -Timeout 60
 Start-Sleep -Seconds 1
-robocopy {q(os.path.join(raiz_nueva, 'app', '_internal'))} {q(os.path.join(BASE, '_internal'))} /MIR /R:10 /W:1 /NFL /NDL /NJH /NJS | Out-Null
+{parar_agente}robocopy {q(os.path.join(raiz_nueva, 'app', '_internal'))} {q(os.path.join(BASE, '_internal'))} /MIR /R:10 /W:1 /NFL /NDL /NJH /NJS | Out-Null
 robocopy {q(raiz_nueva)} {q(RAIZ)} /E /XD _internal /R:10 /W:1 /NFL /NDL /NJH /NJS | Out-Null
-Start-Process -FilePath {q(exe)}
-""")
+{abrir}""")
     anotar(f"actualizando BlockHost {VERSION} -> {info['nueva']}")
     if SISTEMA == "windows":
         try:
@@ -2863,5 +2941,8 @@ def correr_script():
 if __name__ == "__main__":
     if len(sys.argv) > 1 and sys.argv[1] == "--script":
         correr_script()
+    elif len(sys.argv) > 1 and sys.argv[1] == "--agente":
+        import agente
+        agente.main_agente(sys.modules[__name__])
     else:
         main()
