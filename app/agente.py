@@ -24,6 +24,7 @@ import uuid
 from http.server import ThreadingHTTPServer
 
 import pareo
+import raiz_cliente
 from descubrir import PUERTO_TLS, Anunciador
 
 CABECERA = "X-BlockHost-Credencial"
@@ -367,7 +368,7 @@ def _abrir_sesion(app):
 
 
 def SesionLocalAgente(app):
-    """Sesion local de Linux para el agente: como SesionLocal, pero root() usa `sudo -n` (sin contrasena).
+    """Sesion local de Linux para el agente: como SesionLocal, pero root() pasa por el ayudante de root con `sudo -n` (sin contrasena).
     Se arma aqui con app.SesionLocal para no importar servidor (ver restricciones de este modulo)."""
     class _Sesion(app.SesionLocal):
         def __init__(self):
@@ -375,7 +376,16 @@ def SesionLocalAgente(app):
             self._pw = "-"      # ya conectada: el servicio corre como el usuario, sin contrasena
 
         def root(self, comando, extra=""):
-            return self.ejecutar(f"sudo -n {comando}", entrada=extra)
+            ordenes = raiz_cliente.traducir(comando)
+            if not ordenes:
+                return 1, "", raiz_cliente.NO_REMOTO
+            codigo, salida, errores = 0, "", ""
+            for orden in ordenes:
+                c, o, e = self.ejecutar(raiz_cliente.comando_sudo(orden))
+                salida, errores = salida + o, errores + e
+                if c:
+                    return c, salida, errores
+            return codigo, salida, errores
     return _Sesion()
 
 

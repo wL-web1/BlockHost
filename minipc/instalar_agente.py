@@ -21,8 +21,10 @@ RUTA_UNIDAD = "/etc/systemd/system/blockhost-agente.service"
 RUTA_SUDOERS = "/etc/sudoers.d/blockhost-agente"
 PYTHON = "/usr/bin/python3"
 SYSTEMCTL = "/usr/bin/systemctl"
-SERVICIOS = ("minecraft", "playit", "viaproxy")
-ACCIONES = ("start", "stop", "restart", "reset-failed")
+DIR_LIB = "/usr/local/lib/blockhost"
+AYUDANTE = DIR_LIB + "/raiz_agente.py"
+COPIAS = ("raiz_agente.py", "memoria.py", "despertador.py", "restaurar.sh")   # las unicas cosas que corre root
+AQUI = os.path.dirname(os.path.abspath(__file__))
 PUERTOS_TCP = "25590:25599"
 PUERTO_UDP = "25591"
 REDES_LAN = ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16")
@@ -42,6 +44,7 @@ def unidad(usuario, ruta_app):
         f"ExecStart={PYTHON} {ruta_app}/servidor.py --agente\n"
         "Restart=on-failure\n"
         "RestartSec=5\n"
+        "PrivateTmp=yes\n"
         "\n"
         "[Install]\n"
         "WantedBy=multi-user.target\n"
@@ -49,9 +52,8 @@ def unidad(usuario, ruta_app):
 
 
 def sudoers(usuario):
-    cmds = [f"{PYTHON} /home/{usuario}/BlockHost/*.py"]
-    cmds += [f"{SYSTEMCTL} {a} {s}" for a in ACCIONES for s in SERVICIOS]
-    return f"{usuario} ALL=(root) NOPASSWD: " + ", ".join(cmds) + "\n"
+    """Una sola regla: el ayudante de root (de root, que el usuario no puede cambiar) valida todo lo demas."""
+    return f"{usuario} ALL=(root) NOPASSWD: {PYTHON} {AYUDANTE} *\n"
 
 
 def reglas_ufw():
@@ -93,6 +95,16 @@ def _escribir(ruta, texto, modo):
             os.unlink(tmp)
 
 
+RUTA_DESPERTADOR = "/etc/systemd/system/blockhost-despertador.service"
+
+
+def _quitar_copia(raiz, nombre):
+    """Quita una copia de DIR_LIB; la del despertador se queda si su servicio esta instalado (la usa)."""
+    if nombre == "despertador.py" and os.path.exists(_ruta(raiz, RUTA_DESPERTADOR)):
+        return
+    _quitar_archivo(_ruta(raiz, DIR_LIB + "/" + nombre))
+
+
 def _quitar_archivo(ruta):
     try:
         os.chmod(ruta, 0o600)   # en Windows (pruebas) un archivo de solo lectura no se borra
@@ -110,7 +122,33 @@ def _ufw_activo(ejecutar):
     return rc == 0 and salida.lstrip().lower().startswith("status: active")
 
 
-def cmd_instalar(usuario, ruta_app, raiz="", ejecutar=ejecutar_real, validar_sudoers=visudo_real):
+def _copiar_root(origen, destino, modo, raiz):
+    os.makedirs(os.path.dirname(destino), exist_ok=True)
+    with open(origen, "rb") as f:
+        datos = f.read().replace(b"\r\n", b"\n")
+    fd, tmp = tempfile.mkstemp(dir=os.path.dirname(destino), prefix=".bh-")
+    try:
+        with os.fdopen(fd, "wb") as f:
+            f.write(datos)
+        os.chmod(tmp, modo)
+        if not raiz:
+            os.chown(tmp, 0, 0)
+        _quitar_archivo(destino)
+        os.replace(tmp, destino)
+    finally:
+        if os.path.exists(tmp):
+            os.unlink(tmp)
+
+
+def _preparar_dir_lib(raiz):
+    d = _ruta(raiz, DIR_LIB)
+    os.makedirs(d, exist_ok=True)
+    os.chmod(d, 0o755)
+    if not raiz:
+        os.chown(d, 0, 0)
+
+
+def cmd_instalar(usuario, ruta_app, raiz="", ejecutar=ejecutar_real, validar_sudoers=visudo_real, origen=AQUI):
     if not RE_USUARIO.match(usuario or ""):
         return {"ok": False, "error": "Usuario invalido."}
     ruta_app = (ruta_app or "").rstrip("/")
@@ -118,45 +156,87 @@ def cmd_instalar(usuario, ruta_app, raiz="", ejecutar=ejecutar_real, validar_sud
         return {"ok": False, "error": "Ruta de la app invalida."}
     if not raiz and not _es_root():
         return {"ok": False, "error": "Hace falta root."}
-    # sudoers: se valida en un archivo temporal antes de ponerlo donde sudo lo lee
-    destino = _ruta(raiz, RUTA_SUDOERS)
-    os.makedirs(os.path.dirname(destino), exist_ok=True)
-    fd, tmp = tempfile.mkstemp(dir=os.path.dirname(destino), prefix=".bh-")
+    deshacer = []       # para volver atras si algo falla a medias (se corre al reves)
+
+    def fallar(mensaje):
+        for f in reversed(deshacer):
+            try:
+                f()
+            except Exception:
+                pass
+        return {"ok": False, "error": mensaje}
+
     try:
-        with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as f:
-            f.write(sudoers(usuario))
-        bien, salida = validar_sudoers(tmp)
-        if not bien:
-            return {"ok": False, "error": "El permiso de sudo no es valido: " + salida[:200]}
-        os.chmod(tmp, 0o440)
-        _quitar_archivo(destino)    # en Windows (pruebas) no se puede reemplazar un archivo de solo lectura
-        os.replace(tmp, destino)
-    finally:
-        if os.path.exists(tmp):
-            os.unlink(tmp)
-    _escribir(_ruta(raiz, RUTA_UNIDAD), unidad(usuario, ruta_app), 0o644)
-    if not raiz:
+        # 1) el ayudante y lo que corre root, en una carpeta de root
+        existia = os.path.isdir(_ruta(raiz, DIR_LIB))
+        if not existia:
+            deshacer.append(lambda: _rmdir(_ruta(raiz, DIR_LIB)))     # (al reves: va despues de borrar los archivos)
+        _preparar_dir_lib(raiz)
+        for nombre in COPIAS:
+            deshacer.append(lambda n=nombre: _quitar_copia(raiz, n))
+            _copiar_root(os.path.join(origen, nombre), _ruta(raiz, DIR_LIB + "/" + nombre), 0o755, raiz)
+        # 2) sudoers: se valida en un archivo temporal antes de ponerlo donde sudo lo lee
+        destino = _ruta(raiz, RUTA_SUDOERS)
+        os.makedirs(os.path.dirname(destino), exist_ok=True)
+        fd, tmp = tempfile.mkstemp(dir=os.path.dirname(destino), prefix=".bh-")
+        try:
+            with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as f:
+                f.write(sudoers(usuario))
+            bien, salida = validar_sudoers(tmp)
+            if not bien:
+                return fallar("El permiso de sudo no es valido: " + salida[:200])
+            os.chmod(tmp, 0o440)
+            _quitar_archivo(destino)    # en Windows (pruebas) no se puede reemplazar un archivo de solo lectura
+            os.replace(tmp, destino)
+            deshacer.append(lambda: _quitar_archivo(destino))
+        finally:
+            if os.path.exists(tmp):
+                os.unlink(tmp)
+        # 3) unidad
+        _escribir(_ruta(raiz, RUTA_UNIDAD), unidad(usuario, ruta_app), 0o644)
+        deshacer.append(lambda: _quitar_archivo(_ruta(raiz, RUTA_UNIDAD)))
+        if raiz and ejecutar is ejecutar_real:      # prueba con raiz falsa: no tocar systemd ni ufw
+            return {"ok": True, "mensaje": "Agente instalado."}
+        # 4) firewall y servicio
         if _ufw_activo(ejecutar):
             for regla in reglas_ufw():
-                ejecutar("ufw", "allow", *regla)
+                rc, salida = ejecutar("ufw", "allow", *regla)
+                if rc != 0:
+                    return fallar("No se pudo abrir el firewall: " + salida[:200])
+                deshacer.append(lambda r=regla: ejecutar("ufw", "delete", "allow", *r))
         ejecutar(SYSTEMCTL, "daemon-reload")
+        deshacer.append(lambda: ejecutar(SYSTEMCTL, "daemon-reload"))
         rc, salida = ejecutar(SYSTEMCTL, "enable", NOMBRE + ".service")
         if rc != 0:
-            return {"ok": False, "error": "No se pudo habilitar: " + salida[:200]}
+            return fallar("No se pudo habilitar: " + salida[:200])
+        deshacer.append(lambda: ejecutar(SYSTEMCTL, "disable", "--now", NOMBRE + ".service"))
         rc, salida = ejecutar(SYSTEMCTL, "restart", NOMBRE + ".service")
         if rc != 0:
-            return {"ok": False, "error": "No se pudo iniciar: " + salida[:200]}
+            return fallar("No se pudo iniciar: " + salida[:200])
+    except OSError as e:
+        return fallar("No se pudo instalar: " + str(e)[:200])
     return {"ok": True, "mensaje": "Agente instalado."}
+
+
+def _rmdir(ruta):
+    try:
+        os.rmdir(ruta)
+    except OSError:
+        pass
 
 
 def cmd_quitar(raiz="", ejecutar=ejecutar_real):
     if not raiz and not _es_root():
         return {"ok": False, "error": "Hace falta root."}
-    if not raiz:
+    real = not raiz or ejecutar is not ejecutar_real
+    if real:
         ejecutar(SYSTEMCTL, "disable", "--now", NOMBRE + ".service")
     _quitar_archivo(_ruta(raiz, RUTA_UNIDAD))
     _quitar_archivo(_ruta(raiz, RUTA_SUDOERS))
-    if not raiz:
+    for nombre in COPIAS:
+        _quitar_copia(raiz, nombre)
+    _rmdir(_ruta(raiz, DIR_LIB))     # solo si quedo vacia (el despertador puede haber dejado su copia)
+    if real:
         ejecutar(SYSTEMCTL, "daemon-reload")
         if _ufw_activo(ejecutar):
             for regla in reglas_ufw():
