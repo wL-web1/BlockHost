@@ -28,23 +28,28 @@ ESPERA_FALLO_S = 1.0
 
 
 # ---------- permisos / JSON ----------
-def _solo_usuario(ruta):
+def _solo_usuario(ruta) -> bool:
+    """Windows: icacls (en POSIX los archivos ya nacen 0o600). False si no se pudo."""
     try:
         if sys.platform.startswith("win"):
-            subprocess.run(["icacls", ruta, "/inheritance:r", "/grant:r", f"{os.environ.get('USERNAME')}:F"],
-                           capture_output=True, creationflags=0x08000000)
-        else:
-            os.chmod(ruta, 0o600)
+            r = subprocess.run(["icacls", ruta, "/inheritance:r", "/grant:r", f"{os.environ.get('USERNAME')}:F"],
+                               capture_output=True, creationflags=0x08000000)
+            return r.returncode == 0
+        os.chmod(ruta, 0o600)
+        return True
     except Exception:
-        pass
+        return False
 
 
-def _escribir_secreto(ruta, datos: bytes):
+def _escribir_secreto(ruta, datos: bytes) -> bool:
+    """Escritura atomica; True si los permisos de solo-usuario quedaron aplicados."""
     tmp = ruta + ".tmp"
-    with open(tmp, "wb") as f:
+    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "wb") as f:
         f.write(datos)
-    _solo_usuario(tmp)
+    ok = _solo_usuario(tmp)
     os.replace(tmp, ruta)
+    return ok
 
 
 def _leer_json(ruta, defecto):
@@ -56,7 +61,7 @@ def _leer_json(ruta, defecto):
 
 
 def _guardar_json(ruta, obj):
-    _escribir_secreto(ruta, json.dumps(obj, ensure_ascii=False, indent=1).encode("utf-8"))
+    return _escribir_secreto(ruta, json.dumps(obj, ensure_ascii=False, indent=1).encode("utf-8"))
 
 
 # ---------- certificado ----------
@@ -149,6 +154,7 @@ def _prueba(k_prueba: bytes, lado: bytes, h: str) -> bytes:
 class _Cifrado:
     def __init__(self):
         self._k_cifra = None
+        self._k_prueba = None
 
     def _claves(self, k):
         self._k_prueba = _hkdf(k, b"prueba")
@@ -174,11 +180,13 @@ class PareoAgente(_Cifrado):
         return self._msg
 
     def confirmar(self, prueba_c: bytes):
-        if self._k_cifra is None:
+        k, self._k_prueba = self._k_prueba, None   # un solo intento por pareo
+        if k is None:
             return None
-        if not hmac.compare_digest(prueba_c, _prueba(self._k_prueba, b"c", self._huella)):
+        if not hmac.compare_digest(prueba_c, _prueba(k, b"c", self._huella)):
+            self._k_cifra = None
             return None
-        return _prueba(self._k_prueba, b"s", self._huella)
+        return _prueba(k, b"s", self._huella)
 
 
 class PareoControlador(_Cifrado):
@@ -231,7 +239,7 @@ class PCsConAcceso:
         with self._lock:
             encontrada = None
             for p in self._cargar():   # recorre todas: tiempo constante respecto a cual coincide
-                if hmac.compare_digest(p.get("hash", ""), h):
+                if isinstance(p.get("hash"), str) and hmac.compare_digest(p["hash"], h):
                     encontrada = p
         return dict(encontrada) if encontrada else None
 

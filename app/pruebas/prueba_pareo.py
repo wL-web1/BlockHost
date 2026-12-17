@@ -30,6 +30,26 @@ class PruebaPareo(unittest.TestCase):
     def test_pareo_huella_distinta(self):
         self.assertIsNone(_ronda("482913", "482913", "cd" * 32)[2])
 
+    def test_verificar_prueba_falsa(self):
+        ag, co, ps = _ronda("482913", "482913", H)
+        self.assertFalse(co.verificar(b"\x00" * 32))
+
+    def test_descifrar_alterado(self):
+        ag, co, ps = _ronda("482913", "482913", H)
+        c = bytearray(ag.cifrar(b"secreto"))
+        c[-1] ^= 1
+        with self.assertRaises(Exception):
+            co.descifrar(bytes(c))
+
+    def test_confirmar_antes_de_paso1(self):
+        self.assertIsNone(pareo.PareoAgente("482913", H).confirmar(b"x" * 32))
+
+    def test_confirmar_una_sola_vez(self):
+        ag, co = pareo.PareoAgente("482913", H), pareo.PareoControlador("482913")
+        prueba_c = co.paso2(ag.paso1(co.paso1()), H)
+        self.assertIsNotNone(ag.confirmar(prueba_c))
+        self.assertIsNone(ag.confirmar(prueba_c))
+
     def test_codigos_caduca(self):
         t = [1000.0]
         c = pareo.Codigos(ahora=lambda: t[0])
