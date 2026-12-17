@@ -148,30 +148,47 @@ class PruebaMensaje(unittest.TestCase):
         self.assertIn("[12:00:01 ERROR]: algo fallo desde 203.0.x.x", todos)
         self.assertFalse(any("INFO" in l for l in todos))
 
-    def test_mensaje_normal(self):
-        m = A.construir_mensaje("NovaMC", "16/12 10:00:00", ["ERROR uno"],
-                                {"Result": "exit-code", "NRestarts": "2"})
-        self.assertTrue(m.startswith("[NovaMC] El servidor se cayo (16/12 10:00:00)."))
-        self.assertIn("BlockHost lo vuelve a intentar...", m)
-        self.assertIn("```\nERROR uno\n```", m)
-        self.assertIn("Reinicios: 2", m)
+    def revisar_forma(self, e, titulo, color):
+        self.assertEqual(set(e), {"title", "color", "description", "timestamp"})  # sin fields/footer
+        self.assertEqual(e["title"], titulo)
+        self.assertEqual(e["color"], color)
+        self.assertRegex(e["timestamp"], r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$")
+        self.assertLessEqual(len(e["description"]), 4096)
 
-    def test_mensaje_freno(self):
-        m = A.construir_mensaje("NovaMC", "h", [], {"Result": "start-limit-hit"})
-        self.assertIn(A.MSG_FRENO, m)
-        self.assertNotIn("vuelve a intentar", m)
-        self.assertNotIn("```", m)
+    def test_embed_normal(self):
+        e = A.embed_caida(["ERROR uno"], {"Result": "exit-code", "NRestarts": "2"}, 0)
+        self.revisar_forma(e, "\U0001F534 Servidor caido", 0xE5484D)
+        self.assertEqual(e["timestamp"], "1970-01-01T00:00:00Z")
+        self.assertEqual(e["description"],
+                         "Motivo: Error al salir \u00b7 Reintentando\n```\nERROR uno\n```")
 
-    def test_truncado(self):
-        errores = ["ERROR " + "x" * 1000 for _ in range(8)]
-        m = A.construir_mensaje("N" * 40, "h", errores, {"Result": "start-limit-hit"})
-        self.assertLessEqual(len(m), 2000)
-        self.assertTrue(m.endswith("```"))
-        errores = ["ERROR %03d " % i + "y" * 280 for i in range(8)]
-        m = A.construir_mensaje("NovaMC", "h", errores, {})
-        self.assertLessEqual(len(m), 2000)
-        self.assertIn("ERROR 007", m)  # la ultima (mas cercana a la caida) siempre entra
-        self.assertTrue(m.endswith("```"))
+    def test_embed_freno(self):
+        e = A.embed_caida([], {"Result": "start-limit-hit"}, 0)
+        self.revisar_forma(e, "\U0001F534 Servidor caido", 0xE5484D)
+        self.assertEqual(e["description"], "Se cayo varias veces seguidas y se dejo apagado.\n"
+                         "Motivo: Demasiadas caidas seguidas \u00b7 Apagado")
+
+    def test_embed_prueba(self):
+        e = A.embed_prueba(0)
+        self.revisar_forma(e, "\u2705 Alertas activadas", 0x30A46C)
+        self.assertEqual(e["description"], "Este canal recibira un aviso si el servidor se cae.")
+
+    def test_motivos(self):
+        for r, t in (("exit-code", "Error al salir"), ("signal", "Cerrado por senal"),
+                     ("core-dump", "Fallo grave (core dump)"), ("timeout", "No respondio a tiempo"),
+                     ("start-limit-hit", "Demasiadas caidas seguidas"), ("oom-kill", "Sin memoria (RAM)"),
+                     ("watchdog", "watchdog"), ("", "Desconocido"), ("success", "Desconocido")):
+            self.assertEqual(A.traducir_motivo(r), t)
+
+    def test_maximo_3_lineas_y_120(self):
+        errores = ["ERROR %02d " % i + "x" * 500 for i in range(8)]
+        e = A.embed_caida(errores, {"Result": "signal"}, 0)
+        bloque = e["description"].split("```\n", 1)[1].rsplit("\n```", 1)[0]
+        lineas = bloque.split("\n")
+        self.assertEqual(len(lineas), 3)
+        self.assertTrue(lineas[0].startswith("ERROR 05"))
+        self.assertTrue(lineas[-1].startswith("ERROR 07"))  # la mas nueva
+        self.assertTrue(all(len(l) <= 120 for l in lineas))
 
     def test_triple_comilla_no_rompe_bloque(self):
         self.assertEqual(A.lineas_error("ERROR ```x```"), ["ERROR '''x'''"])
@@ -190,9 +207,14 @@ class PruebaCaida(Base):
         url, cuerpo, timeout = self.f.posts[0]
         self.assertEqual(url, URL)
         self.assertEqual(timeout, 15)
-        self.assertEqual(cuerpo["username"], "BlockHost")
-        self.assertIn("192.168.x.x", cuerpo["content"])
-        self.assertNotIn("192.168.0.10", cuerpo["content"])
+        self.assertNotIn("username", cuerpo)
+        self.assertNotIn("content", cuerpo)
+        self.assertEqual(cuerpo["allowed_mentions"], {"parse": []})
+        texto = json.dumps(cuerpo, ensure_ascii=False)
+        self.assertIn("192.168.x.x", texto)
+        self.assertNotIn("192.168.0.10", texto)
+        self.assertNotIn("BlockHost", texto)
+        self.assertNotIn("NovaMC", texto)
         self.assertIn(["journalctl", "-u", "minecraft.service", "-n", "40", "--no-pager", "-o", "cat"],
                       self.f.comandos)
         self.assertIn(["systemctl", "show", "minecraft.service", "-p", "Result", "-p", "NRestarts"],
@@ -201,7 +223,7 @@ class PruebaCaida(Base):
     def test_freno_de_reinicios(self):
         self.f.show = "Result=start-limit-hit\nNRestarts=5\n"
         self.correr(["--caida", "nova", "minecraft"])
-        self.assertIn(A.MSG_FRENO, self.f.posts[0][1]["content"])
+        self.assertIn(A.MSG_FRENO, self.f.posts[0][1]["embeds"][0]["description"])
 
     def test_limite_120s(self):
         self.assertEqual(self.correr(["--caida", "nova", "minecraft"])[0], 0)
@@ -224,7 +246,11 @@ class PruebaCaida(Base):
     def test_probar(self):
         rc, _ = self.correr(["--probar", "nova"])
         self.assertEqual(rc, 0)
-        self.assertEqual(self.f.posts[0][1]["content"], A.MSG_PRUEBA)
+        cuerpo = self.f.posts[0][1]
+        self.assertEqual(cuerpo["embeds"][0]["description"], A.MSG_PRUEBA)
+        texto = json.dumps(cuerpo, ensure_ascii=False)
+        self.assertNotIn("BlockHost", texto)
+        self.assertNotIn("NovaMC", texto)
         self.f.codigo = 401
         self.assertEqual(self.correr(["--probar", "nova"])[0], 1)
 
@@ -285,7 +311,8 @@ class PruebaBot(Base):
         self.assertEqual(rc, 0)
         url, cuerpo, timeout = self.f.posts[0]
         self.assertEqual(url, "https://discord.com/api/v10/channels/%s/messages" % CANAL)
-        self.assertEqual(cuerpo, {"content": A.MSG_PRUEBA, "allowed_mentions": {"parse": []}})
+        self.assertEqual(cuerpo, {"embeds": [A.embed_prueba(self.f.t)],
+                                  "allowed_mentions": {"parse": []}})
         self.assertEqual(timeout, 15)
         h = self.f.headers[0]
         self.assertEqual(h["Authorization"], "Bot " + TOKEN)
@@ -318,7 +345,11 @@ class PruebaBot(Base):
         self.poner_config({"canal_id": CANAL, "bot_env": ENV, "nombre": "NovaMC"})
         self.f.journal = "[ERROR]: boom\n"
         self.assertEqual(self.correr(["--caida", "nova", "minecraft.service"])[0], 0)
-        self.assertIn("[NovaMC] El servidor se cayo", self.f.posts[0][1]["content"])
+        cuerpo = self.f.posts[0][1]
+        self.assertEqual(cuerpo["embeds"][0]["title"], "\U0001F534 Servidor caido")
+        texto = json.dumps(cuerpo, ensure_ascii=False)
+        self.assertNotIn("BlockHost", texto)
+        self.assertNotIn("NovaMC", texto)
 
     def test_sin_token(self):
         with open(self.ent.ruta(ENV), "w") as fh:

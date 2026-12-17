@@ -22,6 +22,7 @@ Uso:
 
 Solo libreria estandar, Python 3.8+. Nunca imprime la URL del webhook ni el token del bot.
 """
+import datetime
 import json
 import os
 import re
@@ -39,7 +40,6 @@ RUTA_PLANTILLA = "/etc/systemd/system/blockhost-alerta@.service"
 NOMBRE_DROPIN = "blockhost-alerta.conf"
 RUTA_ESTADO = "/run/blockhost-alerta.ultimo"
 PYTHON = "/usr/bin/python3"
-LIMITE_DISCORD = 2000
 ESPERA_ENTRE_ALERTAS = 120  # segundos
 MAX_LINEAS_ERROR = 8
 
@@ -55,8 +55,14 @@ RE_UNIDAD = re.compile(r"^[A-Za-z0-9_.@-]{1,60}$")
 RE_ERROR = re.compile(r"ERROR|Exception|Caused by|FATAL|OutOfMemory")
 RE_IPV4 = re.compile(r"\b(\d{1,3})\.(\d{1,3})\.\d{1,3}\.\d{1,3}\b")
 
-MSG_PRUEBA = "Prueba de alertas de BlockHost: funcionan."
-MSG_FRENO = "Se cayo varias veces seguidas y se dejo apagado. Abre BlockHost > Que paso."
+MSG_PRUEBA = "Este canal recibira un aviso si el servidor se cae."
+MSG_CAIDA = "Minecraft se cerro de forma inesperada."
+MSG_FRENO = "Se cayo varias veces seguidas y se dejo apagado."
+COLOR_CAIDA = 0xE5484D
+COLOR_PRUEBA = 0x30A46C
+LIMITE_DESCRIPCION = 4096
+MAX_LINEAS_EMBED = 3
+ANCHO_LINEA = 120
 
 
 class ErrorAlerta(Exception):
@@ -241,42 +247,55 @@ def leer_estado_unidad(salida_show):
     return estado
 
 
-def construir_mensaje(nombre, hora, errores, estado):
+MOTIVOS = {
+    "exit-code": "Error al salir",
+    "signal": "Cerrado por senal",
+    "core-dump": "Fallo grave (core dump)",
+    "timeout": "No respondio a tiempo",
+    "start-limit-hit": "Demasiadas caidas seguidas",
+    "oom-kill": "Sin memoria (RAM)",
+}
+
+
+def traducir_motivo(resultado):
+    if not resultado or resultado == "success":
+        return "Desconocido"
+    return MOTIVOS.get(resultado, resultado[:100])
+
+
+def marca_tiempo(t):
+    return datetime.datetime.fromtimestamp(t, datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def bloque_errores(errores, maximo=MAX_LINEAS_EMBED, ancho=ANCHO_LINEA):
+    """Bloque de codigo con las ultimas `maximo` lineas, cada una cortada a `ancho`."""
+    lineas = [l if len(l) <= ancho else l[:ancho - 3] + "..." for l in errores[-maximo:]]
+    return "```\n" + "\n".join(lineas) + "\n```"
+
+
+def embed_caida(errores, estado, ahora):
     resultado = estado.get("Result", "")
-    reinicios = estado.get("NRestarts", "")
-    cabeza = "[" + nombre + "] El servidor se cayo (" + hora + ")."
-    if resultado == "start-limit-hit":
-        cabeza += " " + MSG_FRENO
-    else:
-        cabeza += " BlockHost lo vuelve a intentar..."
-    detalle = []
-    if resultado and resultado != "success":
-        detalle.append("Motivo: " + resultado)
-    if reinicios and reinicios != "0":
-        detalle.append("Reinicios: " + reinicios)
-    if detalle:
-        cabeza += "\n" + " | ".join(detalle)
-    if not errores:
-        return cabeza[:LIMITE_DISCORD]
-    abre, cierra = "\n```\n", "\n```"
-    espacio = LIMITE_DISCORD - len(cabeza) - len(abre) - len(cierra)
-    if espacio < 20:
-        return cabeza[:LIMITE_DISCORD]
-    # Se guardan las ultimas lineas (las mas cercanas a la caida) que entren.
-    elegidas = []
-    usado = 0
-    for linea in reversed(errores):
-        if len(linea) > 300:
-            linea = linea[:297] + "..."
-        costo = len(linea) + (1 if elegidas else 0)
-        if usado + costo > espacio:
-            if not elegidas:
-                elegidas.append(linea[:espacio])
-            break
-        elegidas.append(linea)
-        usado += costo
-    bloque = "\n".join(reversed(elegidas))
-    return (cabeza + abre + bloque + cierra)[:LIMITE_DISCORD]
+    freno = resultado == "start-limit-hit"
+    linea = "Motivo: " + traducir_motivo(resultado) + " \u00b7 " + (
+        "Apagado" if freno else "Reintentando")
+    desc = (MSG_FRENO + "\n" + linea) if freno else linea
+    if errores:
+        desc += "\n" + bloque_errores(errores)
+    return {
+        "title": "\U0001F534 Servidor caido",
+        "color": COLOR_CAIDA,
+        "description": desc[:LIMITE_DESCRIPCION],
+        "timestamp": marca_tiempo(ahora),
+    }
+
+
+def embed_prueba(ahora):
+    return {
+        "title": "\u2705 Alertas activadas",
+        "color": COLOR_PRUEBA,
+        "description": MSG_PRUEBA,
+        "timestamp": marca_tiempo(ahora),
+    }
 
 
 # ------------------------------------------------------------------ envio
@@ -309,19 +328,23 @@ ERRORES_BOT = {
 }
 
 
-def enviar_webhook(url, contenido, ent):
-    cuerpo = {"content": contenido[:LIMITE_DISCORD], "username": "BlockHost",
-              "allowed_mentions": {"parse": []}}
-    codigo = ent.http_post(url, cuerpo, 15)
-    return 200 <= codigo < 300
+def cuerpo_mensaje(embed):
+    return {"embeds": [embed], "allowed_mentions": {"parse": []}}
 
 
-def enviar_bot(canal_id, token, contenido, ent):
+def enviar_webhook(url, embed, ent):
+    codigo = ent.http_post(url, cuerpo_mensaje(embed), 15)
+    if 200 <= codigo < 300:
+        return True
+    print("Discord respondio con codigo %d." % codigo if codigo else "Sin conexion con Discord.")
+    return False
+
+
+def enviar_bot(canal_id, token, embed, ent):
     url = API_DISCORD + "/channels/" + validar_canal(canal_id) + "/messages"
-    cuerpo = {"content": contenido[:LIMITE_DISCORD], "allowed_mentions": {"parse": []}}
     cab = {"Authorization": "Bot " + token, "Content-Type": "application/json",
            "User-Agent": UA_BOT}
-    codigo = ent.http_post(url, cuerpo, 15, cab)
+    codigo = ent.http_post(url, cuerpo_mensaje(embed), 15, cab)
     if codigo == 200:
         return True
     if codigo in ERRORES_BOT:
@@ -331,10 +354,10 @@ def enviar_bot(canal_id, token, contenido, ent):
     return False
 
 
-def enviar(cfg, contenido, ent):
+def enviar(cfg, embed, ent):
     if cfg.get("modo") == "bot":
-        return enviar_bot(cfg["canal_id"], leer_token(cfg["bot_env"], ent), contenido, ent)
-    return enviar_webhook(cfg["discord_webhook"], contenido, ent)
+        return enviar_bot(cfg["canal_id"], leer_token(cfg["bot_env"], ent), embed, ent)
+    return enviar_webhook(cfg["discord_webhook"], embed, ent)
 
 
 def cmd_caida(usuario, unidad, ent):
@@ -347,9 +370,8 @@ def cmd_caida(usuario, unidad, ent):
                           "--no-pager", "-o", "cat"])
     estado = leer_estado_unidad(ent.correr(["systemctl", "show", unidad + ".service",
                                             "-p", "Result", "-p", "NRestarts"]))
-    hora = time.strftime("%d/%m %H:%M:%S", time.localtime(ent.reloj()))
-    msg = construir_mensaje(cfg["nombre"], hora, lineas_error(journal), estado)
-    if enviar(cfg, msg, ent):
+    embed = embed_caida(lineas_error(journal), estado, ent.reloj())
+    if enviar(cfg, embed, ent):
         marcar_envio(ent)
         print("Alerta enviada a Discord.")
         return 0
@@ -359,7 +381,7 @@ def cmd_caida(usuario, unidad, ent):
 
 def cmd_probar(usuario, ent):
     cfg = leer_config(usuario, ent)
-    if enviar(cfg, MSG_PRUEBA, ent):
+    if enviar(cfg, embed_prueba(ent.reloj()), ent):
         print("Mensaje de prueba enviado. Mira tu canal de Discord.")
         return 0
     print("No se pudo enviar el mensaje de prueba (revisa la config o la conexion).")
