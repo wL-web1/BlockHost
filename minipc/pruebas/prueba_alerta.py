@@ -1,0 +1,287 @@
+"""Pruebas de minipc/alerta_discord.py (corren en Windows o Linux, sin systemd ni red).
+
+    cd minipc && python -m unittest pruebas.prueba_alerta -v
+"""
+import io
+import json
+import os
+import shutil
+import sys
+import tempfile
+import unittest
+from contextlib import redirect_stdout
+
+AQUI = os.path.dirname(os.path.abspath(__file__))
+MINIPC = os.path.dirname(AQUI)
+sys.path.insert(0, MINIPC)
+import alerta_discord as A  # noqa: E402
+
+URL = "https://discord.com/api/webhooks/123456789/abc_DEF-ghi"
+
+
+class Falso:
+    """Registra comandos y POSTs; devuelve salidas preparadas."""
+
+    def __init__(self, journal="", show="Result=exit-code\nNRestarts=1\n", codigo=204):
+        self.journal, self.show, self.codigo = journal, show, codigo
+        self.comandos, self.posts = [], []
+        self.t = 1_000_000.0
+
+    def correr(self, cmd):
+        self.comandos.append(cmd)
+        if cmd[0] == "journalctl":
+            return self.journal
+        if cmd[0] == "systemctl" and cmd[1] == "show":
+            return self.show
+        return ""
+
+    def http_post(self, url, cuerpo, timeout):
+        self.posts.append((url, cuerpo, timeout))
+        return self.codigo
+
+    def reloj(self):
+        return self.t
+
+
+class Base(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp(prefix="alerta_")
+        self.f = Falso()
+        self.chowns = []
+        self.ent = A.Entorno(raiz=self.tmp, correr=self.f.correr, http_post=self.f.http_post,
+                             reloj=self.f.reloj, es_root=True,
+                             chown=lambda p, u, g: self.chowns.append((p, u, g)))
+
+    def tearDown(self):
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def poner_config(self, datos, usuario="nova"):
+        ruta = self.ent.ruta(A.ruta_config(usuario))
+        os.makedirs(os.path.dirname(ruta), exist_ok=True)
+        with open(ruta, "w", encoding="utf-8") as fh:
+            fh.write(datos if isinstance(datos, str) else json.dumps(datos))
+
+    def correr(self, argv):
+        salida = io.StringIO()
+        with redirect_stdout(salida):
+            rc = A.main(argv, self.ent)
+        return rc, salida.getvalue()
+
+
+class PruebaValidacion(Base):
+    def test_usuarios(self):
+        for u in ("nova", "_x", "a-b_1", "root"):
+            self.assertEqual(A.validar_usuario(u), u)
+        for u in ("Nova", "1abc", "", "a/b", "../x", "a" * 33, "nova;rm"):
+            with self.assertRaises(A.ErrorAlerta):
+                A.validar_usuario(u)
+
+    def test_webhooks(self):
+        for u in (URL, "https://discordapp.com/api/webhooks/1/x",
+                  "https://ptb.discord.com/api/webhooks/1/x-y",
+                  "https://canary.discord.com/api/webhooks/1/x_y"):
+            self.assertEqual(A.validar_webhook(u), u)
+        for u in ("http://discord.com/api/webhooks/1/x", "https://evil.com/api/webhooks/1/x",
+                  "https://discord.com.evil.com/api/webhooks/1/x",
+                  "https://discord.com/api/webhooks/abc/x", "https://discord.com/api/webhooks/1/x?y=1",
+                  "https://discord.com/api/webhooks/1/x/../..", "", None):
+            with self.assertRaises(A.ErrorAlerta):
+                A.validar_webhook(u)
+
+    def test_unidades(self):
+        self.assertEqual(A.normalizar_unidad("minecraft"), "minecraft")
+        self.assertEqual(A.normalizar_unidad("minecraft.service"), "minecraft")
+        self.assertEqual(A.normalizar_unidad("mc@uno.service"), "mc@uno")
+        for u in ("", "a/b", "a b", "x" * 61, ".service", "..", "mine;craft"):
+            with self.assertRaises(A.ErrorAlerta):
+                A.normalizar_unidad(u)
+
+    def test_ruta_config(self):
+        self.assertEqual(A.ruta_config("nova"), "/home/nova/BlockHost/alertas.json")
+        self.assertEqual(A.ruta_config("root"), "/root/BlockHost/alertas.json")
+
+    def test_config_ok_y_mala(self):
+        self.poner_config({"discord_webhook": URL, "nombre": "Nova`MC@everyone"})
+        cfg = A.leer_config("nova", self.ent)
+        self.assertEqual(cfg["discord_webhook"], URL)
+        self.assertEqual(cfg["nombre"], "NovaMCeveryone")
+        self.poner_config({"discord_webhook": "https://evil.com/api/webhooks/1/x"})
+        with self.assertRaises(A.ErrorAlerta):
+            A.leer_config("nova", self.ent)
+        self.poner_config("{no json")
+        with self.assertRaises(A.ErrorAlerta):
+            A.leer_config("nova", self.ent)
+
+    def test_config_falta(self):
+        rc, out = self.correr(["--probar", "nova"])
+        self.assertEqual(rc, 1)
+        self.assertIn("alertas.json", out)
+
+    def test_nunca_imprime_webhook(self):
+        self.poner_config({"discord_webhook": URL, "nombre": "NovaMC"})
+        for codigo in (204, 404, 0):
+            self.f.codigo = codigo
+            _, out = self.correr(["--probar", "nova"])
+            self.assertNotIn("abc_DEF", out)
+            self.assertNotIn("webhooks/123", out)
+
+
+class PruebaMensaje(unittest.TestCase):
+    def test_enmascara_ips(self):
+        self.assertEqual(A.enmascarar_ips("de 192.168.1.50:25565 y 10.0.0.7"),
+                         "de 192.168.x.x:25565 y 10.0.x.x")
+
+    def test_filtra_errores(self):
+        journal = "\n".join([
+            "[12:00:00 INFO]: Done",
+            "[12:00:01 ERROR]: algo fallo desde 203.0.113.9",
+            "java.lang.NullPointerException",
+            "Caused by: java.io.IOException",
+            "[12:00:02 INFO]: normal",
+            "FATAL: OutOfMemoryError",
+        ] + ["[x ERROR]: linea %d" % i for i in range(10)])
+        errores = A.lineas_error(journal)
+        self.assertEqual(len(errores), 8)
+        self.assertEqual(errores[-1], "[x ERROR]: linea 9")
+        todos = A.lineas_error(journal, maximo=100)
+        self.assertIn("[12:00:01 ERROR]: algo fallo desde 203.0.x.x", todos)
+        self.assertFalse(any("INFO" in l for l in todos))
+
+    def test_mensaje_normal(self):
+        m = A.construir_mensaje("NovaMC", "16/12 10:00:00", ["ERROR uno"],
+                                {"Result": "exit-code", "NRestarts": "2"})
+        self.assertTrue(m.startswith("[NovaMC] El servidor se cayo (16/12 10:00:00)."))
+        self.assertIn("BlockHost lo vuelve a intentar...", m)
+        self.assertIn("```\nERROR uno\n```", m)
+        self.assertIn("Reinicios: 2", m)
+
+    def test_mensaje_freno(self):
+        m = A.construir_mensaje("NovaMC", "h", [], {"Result": "start-limit-hit"})
+        self.assertIn(A.MSG_FRENO, m)
+        self.assertNotIn("vuelve a intentar", m)
+        self.assertNotIn("```", m)
+
+    def test_truncado(self):
+        errores = ["ERROR " + "x" * 1000 for _ in range(8)]
+        m = A.construir_mensaje("N" * 40, "h", errores, {"Result": "start-limit-hit"})
+        self.assertLessEqual(len(m), 2000)
+        self.assertTrue(m.endswith("```"))
+        errores = ["ERROR %03d " % i + "y" * 280 for i in range(8)]
+        m = A.construir_mensaje("NovaMC", "h", errores, {})
+        self.assertLessEqual(len(m), 2000)
+        self.assertIn("ERROR 007", m)  # la ultima (mas cercana a la caida) siempre entra
+        self.assertTrue(m.endswith("```"))
+
+    def test_triple_comilla_no_rompe_bloque(self):
+        self.assertEqual(A.lineas_error("ERROR ```x```"), ["ERROR '''x'''"])
+
+
+class PruebaCaida(Base):
+    def setUp(self):
+        super().setUp()
+        self.poner_config({"discord_webhook": URL, "nombre": "NovaMC"})
+        self.f.journal = "[ERROR]: crash en 192.168.0.10\nnormal\n"
+
+    def test_caida_envia(self):
+        rc, _ = self.correr(["--caida", "nova", "minecraft.service"])
+        self.assertEqual(rc, 0)
+        self.assertEqual(len(self.f.posts), 1)
+        url, cuerpo, timeout = self.f.posts[0]
+        self.assertEqual(url, URL)
+        self.assertEqual(timeout, 15)
+        self.assertEqual(cuerpo["username"], "BlockHost")
+        self.assertIn("192.168.x.x", cuerpo["content"])
+        self.assertNotIn("192.168.0.10", cuerpo["content"])
+        self.assertIn(["journalctl", "-u", "minecraft.service", "-n", "40", "--no-pager", "-o", "cat"],
+                      self.f.comandos)
+        self.assertIn(["systemctl", "show", "minecraft.service", "-p", "Result", "-p", "NRestarts"],
+                      self.f.comandos)
+
+    def test_freno_de_reinicios(self):
+        self.f.show = "Result=start-limit-hit\nNRestarts=5\n"
+        self.correr(["--caida", "nova", "minecraft"])
+        self.assertIn(A.MSG_FRENO, self.f.posts[0][1]["content"])
+
+    def test_limite_120s(self):
+        self.assertEqual(self.correr(["--caida", "nova", "minecraft"])[0], 0)
+        self.f.t += 60
+        rc, out = self.correr(["--caida", "nova", "minecraft"])
+        self.assertEqual(rc, 0)
+        self.assertIn("omitida", out)
+        self.assertEqual(len(self.f.posts), 1)
+        self.f.t += 61
+        self.correr(["--caida", "nova", "minecraft"])
+        self.assertEqual(len(self.f.posts), 2)
+
+    def test_fallo_no_marca_limite(self):
+        self.f.codigo = 500
+        self.assertEqual(self.correr(["--caida", "nova", "minecraft"])[0], 1)
+        self.f.codigo = 204
+        self.assertEqual(self.correr(["--caida", "nova", "minecraft"])[0], 0)
+        self.assertEqual(len(self.f.posts), 2)
+
+    def test_probar(self):
+        rc, _ = self.correr(["--probar", "nova"])
+        self.assertEqual(rc, 0)
+        self.assertEqual(self.f.posts[0][1]["content"], A.MSG_PRUEBA)
+        self.f.codigo = 401
+        self.assertEqual(self.correr(["--probar", "nova"])[0], 1)
+
+    def test_uso(self):
+        self.assertEqual(self.correr([])[0], 2)
+        self.assertEqual(self.correr(["--caida", "nova"])[0], 2)
+
+
+class PruebaInstalar(Base):
+    def leer(self, ruta):
+        with open(self.ent.ruta(ruta), encoding="utf-8") as fh:
+            return fh.read()
+
+    def test_instalar_y_desinstalar(self):
+        rc, out = self.correr(["--instalar", "nova", "minecraft"])
+        self.assertEqual(rc, 0)
+        self.assertIn("Aviso", out)  # no hay alertas.json todavia
+        plantilla = self.leer("/etc/systemd/system/blockhost-alerta@.service")
+        self.assertIn("Type=oneshot\n", plantilla)
+        self.assertIn("ExecStart=/usr/bin/python3 /usr/local/lib/blockhost/alerta_discord.py "
+                      "--caida nova %i\n", plantilla)
+        dropin = self.leer("/etc/systemd/system/minecraft.service.d/blockhost-alerta.conf")
+        self.assertEqual(dropin, "[Unit]\nOnFailure=blockhost-alerta@%n.service\n")
+        copia = self.ent.ruta("/usr/local/lib/blockhost/alerta_discord.py")
+        with open(copia, encoding="utf-8") as fh, open(A.__file__, encoding="utf-8") as orig:
+            self.assertEqual(fh.read(), orig.read())
+        self.assertEqual(self.chowns, [(copia, 0, 0)])
+        if os.name == "posix":
+            self.assertEqual(os.stat(copia).st_mode & 0o777, 0o755)
+        self.assertIn(["systemctl", "daemon-reload"], self.f.comandos)
+
+        self.f.comandos.clear()
+        rc, _ = self.correr(["--desinstalar", "minecraft.service"])
+        self.assertEqual(rc, 0)
+        for r in ("/etc/systemd/system/blockhost-alerta@.service",
+                  "/etc/systemd/system/minecraft.service.d",
+                  "/usr/local/lib/blockhost/alerta_discord.py"):
+            self.assertFalse(os.path.exists(self.ent.ruta(r)), r)
+        self.assertIn(["systemctl", "daemon-reload"], self.f.comandos)
+
+    def test_desinstalar_respeta_otros_dropins(self):
+        self.correr(["--instalar", "nova", "minecraft"])
+        otro = self.ent.ruta("/etc/systemd/system/minecraft.service.d/otro.conf")
+        with open(otro, "w") as fh:
+            fh.write("[Service]\n")
+        self.correr(["--desinstalar", "minecraft"])
+        self.assertTrue(os.path.exists(otro))
+
+    def test_requiere_root_y_valida(self):
+        self.ent.es_root = False
+        rc, out = self.correr(["--instalar", "nova", "minecraft"])
+        self.assertEqual(rc, 1)
+        self.assertIn("root", out)
+        self.ent.es_root = True
+        self.assertEqual(self.correr(["--instalar", "Nova", "minecraft"])[0], 1)
+        self.assertEqual(self.correr(["--instalar", "nova", "../etc"])[0], 1)
+        self.assertEqual(self.f.comandos, [])
+
+
+if __name__ == "__main__":
+    unittest.main()

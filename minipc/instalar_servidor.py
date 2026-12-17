@@ -808,6 +808,21 @@ RestartSec=20
 SuccessExitStatus=0 1 143
 TimeoutStopSec=90
 Nice=-2
+# encerrado: aunque un mod fuera malicioso no puede usar sudo ni tocar nada fuera de la carpeta del servidor
+NoNewPrivileges=yes
+RestrictSUIDSGID=yes
+CapabilityBoundingSet=
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectSystem=strict
+ProtectHome=read-only
+ReadWritePaths={DIR}
+InaccessiblePaths=-{os.path.dirname(DIR)}/.ssh -{os.path.dirname(DIR)}/.config -{os.path.dirname(DIR)}/respaldos -{os.path.dirname(DIR)}/.gnupg
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+LockPersonality=yes
+RestrictRealtime=yes
 
 [Install]
 WantedBy=multi-user.target

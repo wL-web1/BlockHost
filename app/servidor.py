@@ -74,7 +74,7 @@ NOMBRE_OK = re.compile(r"^\.?[A-Za-z0-9_]{1,16}$")
 HOST_OK = re.compile(r"^[A-Za-z0-9.\-:]{1,100}$")
 USER_OK = re.compile(r"^[a-z_][a-z0-9_-]{0,31}$")
 REMOTO = "python3 ~/BlockHost/novamc.py"
-ARCHIVOS_REMOTOS = ("novamc.py", "respaldo.py", "seguridad.sh", "instalar-respaldos.sh", "instalar_mod.py", "restaurar.sh", "mundos_mods.py", "memoria.py", "instalar_servidor.py", "despertador.py")
+ARCHIVOS_REMOTOS = ("novamc.py", "respaldo.py", "seguridad.sh", "instalar-respaldos.sh", "instalar_mod.py", "restaurar.sh", "mundos_mods.py", "memoria.py", "instalar_servidor.py", "despertador.py", "alerta_discord.py")
 PUEDE_LOCAL = SISTEMA == "linux" and os.path.isdir("/run/systemd/system")     # la app corre en la PC del servidor
 PUEDE_WINDOWS = SISTEMA == "windows"          # el servidor corre en esta misma PC con Windows (sin Linux)
 NO_WIN = "Esto todavia no esta disponible cuando el servidor corre en Windows."
