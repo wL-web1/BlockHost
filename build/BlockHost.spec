@@ -7,7 +7,7 @@ RAIZ = os.path.abspath(os.path.join(SPECPATH, ".."))
 datas = collect_data_files("certifi")
 binaries = []
 # los scripts de minipc/ se corren con el Python que va dentro del .exe (BlockHost.exe --script x.py)
-hiddenimports = ["certifi", "psutil", "argparse", "glob", "gzip", "zipfile", "tarfile", "platform", "getpass", "ctypes", "io",
+hiddenimports = ["certifi", "spake2", "psutil", "argparse", "glob", "gzip", "zipfile", "tarfile", "platform", "getpass", "ctypes", "io",
                  "select", "signal", "stat", "concurrent.futures", "urllib.parse", "urllib.request", "hashlib", "secrets",
                  "struct", "datetime", "runpy", "winreg", "base64"]
 tmp = collect_all("webview")
