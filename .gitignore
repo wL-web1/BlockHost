@@ -13,13 +13,10 @@
 !/docs/DISENO.md
 
 /app/*
-!/app/servidor.py
-!/app/descubrir.py
-!/app/pruebas/
+!/app/*.py
 !/app/web/
 !/app/icono.ico
 !/app/proyecto.json
-!/app/pareo.py
 !/app/pruebas/
 
 /build/*
