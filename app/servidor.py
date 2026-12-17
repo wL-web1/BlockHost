@@ -411,10 +411,14 @@ def activar_agente_windows(w=None, pedir=None, espera_s=15):
     try:
         w = w or _winsrv()
         w.poner_inicio_agente(True)
-        try:
-            w.abrir_firewall()
-        except RuntimeError as e:
-            return {"ok": False, "error": str(e)}
+        necesarios = {25590, 25591}
+        if not necesarios <= set(w.reglas_firewall()):          # si ya estan abiertos no se pide permiso
+            try:
+                w.abrir_firewall()
+            except RuntimeError as e:
+                return {"ok": False, "error": str(e)}
+            if not necesarios <= set(w.reglas_firewall()):
+                return {"ok": False, "error": "Windows no dejo abrir la conexion. Acepta el permiso e intenta otra vez."}
         d = _agente_local()
         if not d:
             try:
@@ -1931,6 +1935,26 @@ def buscar_actualizacion(forzar=False):
     return info
 
 
+def _script_actualizar(pid, raiz_nueva, base, raiz, exe, relanzar=None, agente_vivo=False):
+    """Texto del .ps1 que cambia los archivos cuando BlockHost se cierra y lo vuelve a abrir."""
+    q = lambda t: "'" + str(t).replace("'", "''") + "'"
+    # si el agente sigue vivo (actualizando desde la ventana) tambien usa BlockHost.exe: se cierra y se vuelve a abrir
+    parar_agente = ("Get-CimInstance Win32_Process -Filter \"Name='BlockHost.exe'\" | Where-Object { $_.CommandLine -match '--agente' }"
+                    " | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }\nStart-Sleep -Seconds 1\n") if agente_vivo else ""
+    if relanzar is not None:
+        abrir = f"Start-Process -FilePath {q(exe)} -ArgumentList @(" + ", ".join(q(a) for a in relanzar) + ")\n"
+    else:
+        abrir = f"Start-Process -FilePath {q(exe)}\n"
+        if agente_vivo:
+            abrir += f"Start-Process -FilePath {q(exe)} -ArgumentList @('--agente')\n"
+    return f"""$ErrorActionPreference = 'SilentlyContinue'
+Wait-Process -Id {pid} -Timeout 60
+Start-Sleep -Seconds 1
+{parar_agente}robocopy {q(os.path.join(raiz_nueva, 'app', '_internal'))} {q(os.path.join(base, '_internal'))} /MIR /R:10 /W:1 /NFL /NDL /NJH /NJS | Out-Null
+robocopy {q(raiz_nueva)} {q(raiz)} /E /XD _internal /R:10 /W:1 /NFL /NDL /NJH /NJS | Out-Null
+{abrir}"""
+
+
 def instalar_actualizacion(relanzar=None):
     """Baja la version nueva, comprueba su huella (sha256), la prepara y cierra BlockHost para cambiar los archivos."""
     import zipfile
@@ -1972,25 +1996,9 @@ def instalar_actualizacion(relanzar=None):
         raise RuntimeError("La actualizacion no trae BlockHost.exe")
     exe = os.path.join(BASE, "BlockHost.exe")
     script = os.path.join(carpeta, "actualizar.ps1")
-    q = lambda t: "'" + str(t).replace("'", "''") + "'"
-    lista = lambda partes: "@(" + ", ".join(q(a) for a in partes) + ")"
-    # si el agente sigue vivo (actualizando desde la ventana) tambien usa BlockHost.exe: se cierra y se vuelve a abrir
     agente_vivo = SISTEMA == "windows" and relanzar is None and _agente_local() is not None
-    parar_agente = (f"Get-CimInstance Win32_Process -Filter \"Name='BlockHost.exe'\" | Where-Object {{ $_.CommandLine -match '--agente' }}"
-                    " | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }\nStart-Sleep -Seconds 1\n") if agente_vivo else ""
-    if relanzar is not None:
-        abrir = f"Start-Process -FilePath {q(exe)} -ArgumentList {lista(relanzar)}\n"
-    else:
-        abrir = f"Start-Process -FilePath {q(exe)}\n"
-        if agente_vivo:
-            abrir += f"Start-Process -FilePath {q(exe)} -ArgumentList @('--agente')\n"
     with open(script, "w", encoding="utf-8-sig") as f:
-        f.write(f"""$ErrorActionPreference = 'SilentlyContinue'
-Wait-Process -Id {os.getpid()} -Timeout 60
-Start-Sleep -Seconds 1
-{parar_agente}robocopy {q(os.path.join(raiz_nueva, 'app', '_internal'))} {q(os.path.join(BASE, '_internal'))} /MIR /R:10 /W:1 /NFL /NDL /NJH /NJS | Out-Null
-robocopy {q(raiz_nueva)} {q(RAIZ)} /E /XD _internal /R:10 /W:1 /NFL /NDL /NJH /NJS | Out-Null
-{abrir}""")
+        f.write(_script_actualizar(os.getpid(), raiz_nueva, BASE, RAIZ, exe, relanzar, agente_vivo))
     anotar(f"actualizando BlockHost {VERSION} -> {info['nueva']}")
     if SISTEMA == "windows":
         try:
