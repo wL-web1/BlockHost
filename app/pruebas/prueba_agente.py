@@ -1,0 +1,272 @@
+import base64
+import hashlib
+import http.client
+import json
+import os
+import re
+import shutil
+import ssl
+import sys
+import tempfile
+import threading
+import types
+import unittest
+from unittest import mock
+from http.server import BaseHTTPRequestHandler
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+import agente
+import pareo
+
+
+class _FalsoManejador(BaseHTTPRequestHandler):
+    """Lo minimo del Manejador de servidor.py: /api/ping con _api_ok."""
+    def log_message(self, *a):
+        pass
+
+    def _json(self, d, codigo=200):
+        b = json.dumps(d).encode("utf-8")
+        self.send_response(codigo)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(b)))
+        self.end_headers()
+        self.wfile.write(b)
+
+    def _permitido(self):
+        return False
+
+    def _api_ok(self):
+        return False
+
+    def do_GET(self):
+        if not self._permitido() or not self._api_ok():
+            return self._json({"error": "prohibido"}, 403)
+        if self.path == "/api/ping":
+            return self._json({"ok": True})
+        return self._json({"error": "no encontrado"}, 404)
+
+    def do_POST(self):
+        if self._api_ok() and self.path == "/api/accion":          # devuelve lo que recibio
+            return self._json({"recibido": json.loads(self.rfile.read(int(self.headers["Content-Length"])))})
+        return self.do_GET()
+
+
+class _FalsaSesion:
+    modo = "windows"
+
+    def __init__(self, casa):
+        self.casa = casa
+
+    def _ruta(self, ruta):
+        return os.path.join(self.casa, ruta)
+
+
+def _b64(b):
+    return base64.b64encode(b).decode("ascii")
+
+
+class PruebaAgente(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp()
+        self.casa = os.path.join(self.tmp, "casa")
+        os.makedirs(os.path.join(self.casa, "respaldos"))
+        self.app = types.SimpleNamespace(
+            Manejador=_FalsoManejador, DATOS=self.tmp, VERSION="9.9.9",
+            RESPALDO_OK=re.compile(r"^novamc-\d{4}-\d{2}-\d{2}_\d{4}\.tar\.gz$"),
+            SESION=_FalsaSesion(self.casa), anotar=lambda t: None,
+            instalar_actualizacion=mock.Mock(return_value=(0, "Actualizando a la version 9.9.10.")))
+        self.srv, self.estado = agente.crear_servidor(self.app, self.tmp, puerto=0, host="127.0.0.1")
+        self.puerto = self.srv.server_address[1]
+        self.hilo = threading.Thread(target=self.srv.serve_forever, daemon=True)
+        self.hilo.start()
+        with open(os.path.join(self.tmp, "agente-local.json"), encoding="utf-8") as f:
+            self.local = json.load(f)
+
+    def tearDown(self):
+        self.srv.shutdown()
+        self.srv.server_close()
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    # ---------- ayudas ----------
+    def _llamar(self, metodo, ruta, cuerpo=None, cred=None, crudo=False):
+        ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+        ctx.check_hostname = False
+        ctx.verify_mode = ssl.CERT_NONE
+        con = http.client.HTTPSConnection("127.0.0.1", self.puerto, context=ctx, timeout=10)
+        try:
+            con.connect()
+            vista = hashlib.sha256(con.sock.getpeercert(binary_form=True)).hexdigest()
+            cab = {"Content-Type": "application/json"}
+            if cred:
+                cab["X-BlockHost-Credencial"] = cred
+            con.request(metodo, ruta, body=None if cuerpo is None else json.dumps(cuerpo).encode("utf-8"), headers=cab)
+            r = con.getresponse()
+            datos = r.read()
+            if crudo:
+                return r.status, datos, vista
+            return r.status, json.loads(datos or b"{}"), vista
+        finally:
+            con.close()
+
+    def _emparejar(self, codigo, id_pc="pc1", nombre="Laptop"):
+        co = pareo.PareoControlador(codigo)
+        st, r, vista = self._llamar("POST", "/pareo/inicio", {"id_pc": id_pc, "nombre_pc": nombre, "msg": _b64(co.paso1())})
+        if st != 200:
+            return st, r
+        prueba_c = co.paso2(base64.b64decode(r["msg"]), vista)
+        st, r2, _ = self._llamar("POST", "/pareo/confirmar", {"sesion": r["sesion"], "prueba": _b64(prueba_c)})
+        if st != 200:
+            return st, r2
+        self.assertTrue(co.verificar(base64.b64decode(r2["prueba"])))
+        return st, json.loads(co.descifrar(base64.b64decode(r2["datos"])))
+
+    # ---------- pruebas ----------
+    def test_emparejar_y_llamar(self):
+        codigo = self.estado["codigos"].nuevo()
+        st, d = self._emparejar(codigo)
+        self.assertEqual(st, 200)
+        self.assertEqual(d["id"], self.estado["id"])
+        self.assertIn("macs", d)
+        st, r, _ = self._llamar("GET", "/api/ping", cred=d["credencial"])
+        self.assertEqual((st, r), (200, {"ok": True}))
+        self.assertIsNone(self.estado["codigos"].vigente())           # un solo uso
+
+    def test_sin_credencial_401(self):
+        st, r, _ = self._llamar("GET", "/api/ping")
+        self.assertEqual((st, r), (401, {"error": "sin_acceso"}))
+        st, r, _ = self._llamar("GET", "/api/ping", cred="inventada")
+        self.assertEqual(st, 401)
+
+    def test_quitar_corta_acceso(self):
+        st, d = self._emparejar(self.estado["codigos"].nuevo())
+        self.assertEqual(st, 200)
+        st, r, _ = self._llamar("GET", "/api/agente/pcs", cred=self.local["credencial"])
+        self.assertEqual([p["id"] for p in r["pcs"]], ["pc1"])
+        self.assertEqual(r["yo"], "local")
+        st, r, _ = self._llamar("POST", "/api/agente/quitar", {"id": "pc1"}, cred=self.local["credencial"])
+        self.assertEqual((st, r), (200, {"ok": True}))
+        st, r, _ = self._llamar("GET", "/api/ping", cred=d["credencial"])
+        self.assertEqual((st, r), (401, {"error": "sin_acceso"}))
+
+    def test_tres_fallos_matan_codigo(self):
+        codigo = self.estado["codigos"].nuevo()
+        malo = f"{(int(codigo) + 1) % 1000000:06d}"
+        for _ in range(3):
+            st, r = self._emparejar(malo)
+            self.assertEqual(st, 403)
+        co = pareo.PareoControlador(codigo)
+        st, r, _ = self._llamar("POST", "/pareo/inicio", {"id_pc": "pc1", "nombre_pc": "x", "msg": _b64(co.paso1())})
+        self.assertEqual((st, r), (409, {"error": "sin_codigo"}))
+
+    def test_codigo_desde_pc_emparejada(self):
+        st, d = self._emparejar(self.estado["codigos"].nuevo())
+        st, r, _ = self._llamar("POST", "/api/agente/codigo", {}, cred=d["credencial"])
+        self.assertEqual(st, 200)
+        self.assertRegex(r["codigo"], r"^[0-9]{6}$")
+        self.assertEqual(r["expira_s"], 300)
+        self.assertEqual(self.estado["codigos"].vigente(), r["codigo"])
+
+    def test_bajar_respaldo_valida_nombre(self):
+        st, r, _ = self._llamar("GET", "/api/agente/bajar?archivo=../x", cred=self.local["credencial"])
+        self.assertEqual(st, 400)
+
+    # ---------- extras del contrato ----------
+    def test_bajar_respaldo(self):
+        nombre = "novamc-2026-12-17_0300.tar.gz"
+        with open(os.path.join(self.casa, "respaldos", nombre), "wb") as f:
+            f.write(b"datos" * 1000)
+        st, datos, _ = self._llamar("GET", "/api/agente/bajar?archivo=" + nombre, cred=self.local["credencial"], crudo=True)
+        self.assertEqual((st, datos), (200, b"datos" * 1000))
+
+    def test_codigo_estado_y_conectada(self):
+        st, r, _ = self._llamar("POST", "/api/agente/codigo", {}, cred=self.local["credencial"])
+        st, e, _ = self._llamar("GET", "/api/agente/codigo_estado", cred=self.local["credencial"])
+        self.assertEqual((e["codigo"], e["conectada"]), (r["codigo"], None))
+        self.assertGreater(e["expira_s"], 290)
+        self._emparejar(r["codigo"], nombre="Laptop de Ana")
+        st, e, _ = self._llamar("GET", "/api/agente/codigo_estado", cred=self.local["credencial"])
+        self.assertEqual((e["codigo"], e["expira_s"], e["conectada"]), (None, 0, "Laptop de Ana"))
+
+    def test_confirmar_rechaza_si_el_codigo_cambio(self):
+        codigo = self.estado["codigos"].nuevo()
+        co = pareo.PareoControlador(codigo)
+        st, r, vista = self._llamar("POST", "/pareo/inicio", {"id_pc": "pc1", "nombre_pc": "x", "msg": _b64(co.paso1())})
+        self.estado["codigos"].nuevo()                                # otro codigo antes de confirmar
+        prueba_c = co.paso2(base64.b64decode(r["msg"]), vista)
+        st, r, _ = self._llamar("POST", "/pareo/confirmar", {"sesion": r["sesion"], "prueba": _b64(prueba_c)})
+        self.assertNotEqual(st, 200)
+        self.assertNotIn("datos", r)
+        self.assertEqual(self.estado["pcs"].lista(), [])
+
+    def test_archivos_y_anuncio(self):
+        with open(os.path.join(self.tmp, "agente.json"), encoding="utf-8") as f:
+            a = json.load(f)
+        self.assertRegex(a["id"], r"^[0-9a-f]{32}$")
+        self.assertEqual(self.local["huella"], self.estado["huella"])
+        self.assertEqual(self.local["puerto"], self.puerto)
+        info = agente.info_anuncio(self.app, self.estado)
+        self.assertEqual((info["id"], info["puerto"], info["version"], info["codigo_abierto"]),
+                         (a["id"], self.puerto, "9.9.9", False))
+        self.assertIsInstance(info["macs"], list)
+        self.estado["codigos"].nuevo()
+        self.assertTrue(agente.info_anuncio(self.app, self.estado)["codigo_abierto"])
+
+    def test_no_sirve_paginas_ni_login(self):
+        st, r, _ = self._llamar("GET", "/", cred=self.local["credencial"])
+        self.assertEqual(st, 404)
+        st, r, _ = self._llamar("POST", "/api/login", {"modo": "remoto"}, cred=self.local["credencial"])
+        self.assertEqual(st, 400)
+
+    # ---------- correcciones de la revision ----------
+    def test_fallos_concurrentes_cuentan(self):
+        codigo = self.estado["codigos"].nuevo()
+        malo = f"{(int(codigo) + 1) % 1000000:06d}"
+        pendientes = []
+        for i in range(4):                                       # 4 sesiones abiertas antes de fallar
+            co = pareo.PareoControlador(malo)
+            st, r, vista = self._llamar("POST", "/pareo/inicio", {"id_pc": f"pc{i}", "nombre_pc": "x", "msg": _b64(co.paso1())})
+            self.assertEqual(st, 200)
+            pendientes.append((r["sesion"], co.paso2(base64.b64decode(r["msg"]), vista)))
+        buena = pareo.PareoControlador(codigo)
+        st, rb, vista = self._llamar("POST", "/pareo/inicio", {"id_pc": "buena", "nombre_pc": "x", "msg": _b64(buena.paso1())})
+        resultados = []
+        hilos = [threading.Thread(target=lambda s=s, p=p: resultados.append(
+            self._llamar("POST", "/pareo/confirmar", {"sesion": s, "prueba": _b64(p)})[0])) for s, p in pendientes]
+        for h in hilos:
+            h.start()
+        for h in hilos:
+            h.join()
+        self.assertTrue(all(x in (403, 409) for x in resultados))
+        prueba_c = buena.paso2(base64.b64decode(rb["msg"]), vista)
+        st, r, _ = self._llamar("POST", "/pareo/confirmar", {"sesion": rb["sesion"], "prueba": _b64(prueba_c)})
+        self.assertEqual((st, r), (409, {"error": "sin_codigo"}))
+        self.assertEqual(self.estado["pcs"].lista(), [])
+
+    def test_accion_actualizar_relanza_agente(self):
+        st, r, _ = self._llamar("POST", "/api/accion", {"tipo": "actualizar_blockhost"}, cred=self.local["credencial"])
+        self.assertEqual((st, r), (200, {"ok": True, "mensaje": "Actualizando a la version 9.9.10."}))
+        self.app.instalar_actualizacion.assert_called_once_with(relanzar=["--agente"])
+
+    def test_accion_abrir_pagina_rechazada(self):
+        st, r, _ = self._llamar("POST", "/api/accion", {"tipo": "abrir_pagina_blockhost"}, cred=self.local["credencial"])
+        self.assertEqual((st, r), (400, {"error": "Esto se abre en tu computadora, no en la del servidor."}))
+
+    def test_accion_otra_sigue_al_manejador(self):
+        st, r, _ = self._llamar("POST", "/api/accion", {"tipo": "prender"}, cred=self.local["credencial"])
+        self.assertEqual((st, r), (200, {"recibido": {"tipo": "prender"}}))   # el Manejador recibe el cuerpo entero
+
+    def test_lock_de_instancia(self):
+        f = agente._tomar_lock(self.tmp)
+        self.assertIsNotNone(f)
+        try:
+            import subprocess
+            codigo = ("import sys; sys.path.insert(0, sys.argv[1]); import agente; "
+                      "sys.exit(0 if agente._tomar_lock(sys.argv[2]) is None else 1)")
+            r = subprocess.run([sys.executable, "-c", codigo, os.path.dirname(agente.__file__), self.tmp])
+            self.assertEqual(r.returncode, 0)                    # la segunda instancia no lo consigue
+        finally:
+            f.close()
+
+
+if __name__ == "__main__":
+    unittest.main()

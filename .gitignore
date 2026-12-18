@@ -13,10 +13,11 @@
 !/docs/DISENO.md
 
 /app/*
-!/app/servidor.py
+!/app/*.py
 !/app/web/
 !/app/icono.ico
 !/app/proyecto.json
+!/app/pruebas/
 
 /build/*
 !/build/BlockHost.spec
