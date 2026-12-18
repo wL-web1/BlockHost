@@ -265,6 +265,37 @@ class PruebaAgente(unittest.TestCase):
         st, r, _ = self._llamar("POST", "/api/accion", {"tipo": "prender"}, cred=self.local["credencial"])
         self.assertEqual((st, r), (200, {"recibido": {"tipo": "prender"}}))   # el Manejador recibe el cuerpo entero
 
+    def test_credencial_local_se_conserva(self):
+        srv2, estado2 = agente.crear_servidor(self.app, self.tmp, puerto=0, host="127.0.0.1")
+        srv2.server_close()
+        self.assertEqual(estado2["credencial_local"], self.estado["credencial_local"])
+        pareo._guardar_json(os.path.join(self.tmp, "agente-local.json"), {"credencial": "corta"})
+        srv3, estado3 = agente.crear_servidor(self.app, self.tmp, puerto=0, host="127.0.0.1")
+        srv3.server_close()
+        self.assertNotEqual(estado3["credencial_local"], "corta")
+        self.assertGreaterEqual(len(estado3["credencial_local"]), 43)
+
+    def _actualizar_una_vez(self, ventana):
+        class Fin(Exception):
+            pass
+        self.app.buscar_actualizacion = mock.Mock(return_value={"hay": True, "puede_instalar": True})
+        self.app.ventana_abierta = mock.Mock(return_value=ventana)
+        self.app.SESION.json_remoto = mock.Mock(return_value={"en_linea": 0})
+        def dormir(seg):
+            if seg == 0.002:                                     # fin de la primera vuelta
+                raise Fin()
+        with mock.patch.object(agente.time, "sleep", side_effect=dormir):
+            with self.assertRaises(Fin):
+                agente._actualizar_solo(self.app, 0.001, 0.002)
+
+    def test_no_se_actualiza_con_ventana_abierta(self):
+        self._actualizar_una_vez(True)
+        self.app.instalar_actualizacion.assert_not_called()
+
+    def test_se_actualiza_sin_ventana(self):
+        self._actualizar_una_vez(False)
+        self.app.instalar_actualizacion.assert_called_once_with(relanzar=["--agente"])
+
     def test_lock_de_instancia(self):
         f = agente._tomar_lock(self.tmp)
         self.assertIsNotNone(f)

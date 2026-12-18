@@ -260,6 +260,30 @@ class PruebaControlador(unittest.TestCase):
         # la PC del servidor sigue con su nombre y direcciones de siempre
         self.assertEqual(S.clave_servidor(), "windows" if S.SISTEMA == "windows" else "local")
 
+    def _entrar_local(self):
+        shutil.copyfile(os.path.join(self.datos_agente, "agente-local.json"), S.AGENTE_LOCAL_F)
+        st, r = self._llamar("POST", "/api/login", {"modo": "agente", "id": "local"})
+        self.assertTrue(r.get("ok"), r)
+
+    def test_agente_local_reiniciado_sigue_con_acceso(self):
+        self._entrar_local()
+        self.estado["credencial_local"] = "n" * 43               # el agente se reinicio con otra credencial
+        with open(S.AGENTE_LOCAL_F, encoding="utf-8") as f:
+            d = json.load(f)
+        d["credencial"] = "n" * 43
+        with open(S.AGENTE_LOCAL_F, "w", encoding="utf-8") as f:
+            json.dump(d, f)
+        st, r = self._llamar("GET", "/api/estado")
+        self.assertEqual((st, r), (200, {"salud": "OK", "query": ""}))
+        self.assertEqual(S.SESION._credencial, "n" * 43)
+
+    def test_agente_local_sin_credencial_nueva_401(self):
+        self._entrar_local()
+        self.estado["credencial_local"] = "n" * 43               # agente-local.json sigue con la vieja
+        st, r = self._llamar("GET", "/api/estado")
+        self.assertEqual((st, r), (401, {"error": "sin_acceso"}))
+        self.assertIsNone(S.SESION._pw)
+
     def test_huella_local_no_valida(self):
         with open(os.path.join(self.datos_agente, "agente-local.json"), encoding="utf-8") as f:
             d = json.load(f)
