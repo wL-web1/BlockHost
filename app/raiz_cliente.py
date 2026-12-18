@@ -58,4 +58,4 @@ def traducir(comando):
 
 
 def comando_sudo(orden):
-    return "sudo -n " + " ".join(shlex.quote(x) for x in (PYTHON, AYUDANTE, *orden))
+    return "sudo -n " + " ".join(shlex.quote(x) for x in (PYTHON, "-I", AYUDANTE, *orden))

@@ -23,7 +23,7 @@ PYTHON = "/usr/bin/python3"
 SYSTEMCTL = "/usr/bin/systemctl"
 DIR_LIB = "/usr/local/lib/blockhost"
 AYUDANTE = DIR_LIB + "/raiz_agente.py"
-COPIAS = ("raiz_agente.py", "memoria.py", "despertador.py", "restaurar.sh")   # las unicas cosas que corre root
+COPIAS = ("raiz_agente.py", "memoria.py", "despertador.py")   # las unicas cosas que corre root
 AQUI = os.path.dirname(os.path.abspath(__file__))
 PUERTOS_TCP = "25590:25599"
 PUERTO_UDP = "25591"
@@ -53,7 +53,7 @@ def unidad(usuario, ruta_app):
 
 def sudoers(usuario):
     """Una sola regla: el ayudante de root (de root, que el usuario no puede cambiar) valida todo lo demas."""
-    return f"{usuario} ALL=(root) NOPASSWD: {PYTHON} {AYUDANTE} *\n"
+    return f"{usuario} ALL=(root) NOPASSWD: {PYTHON} -I {AYUDANTE} *\n"
 
 
 def reglas_ufw():
@@ -148,6 +148,36 @@ def _preparar_dir_lib(raiz):
         os.chown(d, 0, 0)
 
 
+def dir_seguro(ruta):
+    """True si la carpeta es de root y nadie mas puede escribir en ella (ni grupo ni otros)."""
+    try:
+        st = os.stat(ruta)
+    except OSError:
+        return False
+    return st.st_uid == 0 and not st.st_mode & 0o022
+
+
+def _leer_previo(ruta):
+    try:
+        with open(ruta, "rb") as f:
+            datos = f.read()
+        return datos, os.stat(ruta).st_mode & 0o7777
+    except OSError:
+        return None
+
+
+def _volver(ruta, previo):
+    if previo is None:
+        _quitar_archivo(ruta)
+        return
+    datos, modo = previo
+    with open(ruta + ".bh-previo", "wb") as f:
+        f.write(datos)
+    os.chmod(ruta + ".bh-previo", modo)
+    _quitar_archivo(ruta)
+    os.replace(ruta + ".bh-previo", ruta)
+
+
 def cmd_instalar(usuario, ruta_app, raiz="", ejecutar=ejecutar_real, validar_sudoers=visudo_real, origen=AQUI):
     if not RE_USUARIO.match(usuario or ""):
         return {"ok": False, "error": "Usuario invalido."}
@@ -156,7 +186,16 @@ def cmd_instalar(usuario, ruta_app, raiz="", ejecutar=ejecutar_real, validar_sud
         return {"ok": False, "error": "Ruta de la app invalida."}
     if not raiz and not _es_root():
         return {"ok": False, "error": "Hace falta root."}
-    deshacer = []       # para volver atras si algo falla a medias (se corre al reves)
+    if not raiz:
+        for carpeta in ("/usr/local", "/usr/local/lib"):
+            if not dir_seguro(carpeta):
+                return {"ok": False, "error": f"{carpeta} no es de root o cualquiera puede escribir en ella."}
+    real = not raiz or ejecutar is not ejecutar_real      # con raiz falsa y sin ejecutor propio no se toca systemd ni ufw
+    lib = _ruta(raiz, DIR_LIB)
+    destinos = [_ruta(raiz, DIR_LIB + "/" + n) for n in COPIAS] + [_ruta(raiz, RUTA_SUDOERS), _ruta(raiz, RUTA_UNIDAD)]
+    previos = {d: _leer_previo(d) for d in destinos}      # para volver atras si algo falla a medias
+    lib_existia = os.path.isdir(lib)
+    deshacer = []
 
     def fallar(mensaje):
         for f in reversed(deshacer):
@@ -164,16 +203,19 @@ def cmd_instalar(usuario, ruta_app, raiz="", ejecutar=ejecutar_real, validar_sud
                 f()
             except Exception:
                 pass
+        for d, previo in previos.items():
+            try:
+                _volver(d, previo)
+            except OSError:
+                pass
+        if not lib_existia:
+            _rmdir(lib)
         return {"ok": False, "error": mensaje}
 
     try:
         # 1) el ayudante y lo que corre root, en una carpeta de root
-        existia = os.path.isdir(_ruta(raiz, DIR_LIB))
-        if not existia:
-            deshacer.append(lambda: _rmdir(_ruta(raiz, DIR_LIB)))     # (al reves: va despues de borrar los archivos)
         _preparar_dir_lib(raiz)
         for nombre in COPIAS:
-            deshacer.append(lambda n=nombre: _quitar_copia(raiz, n))
             _copiar_root(os.path.join(origen, nombre), _ruta(raiz, DIR_LIB + "/" + nombre), 0o755, raiz)
         # 2) sudoers: se valida en un archivo temporal antes de ponerlo donde sudo lo lee
         destino = _ruta(raiz, RUTA_SUDOERS)
@@ -188,14 +230,12 @@ def cmd_instalar(usuario, ruta_app, raiz="", ejecutar=ejecutar_real, validar_sud
             os.chmod(tmp, 0o440)
             _quitar_archivo(destino)    # en Windows (pruebas) no se puede reemplazar un archivo de solo lectura
             os.replace(tmp, destino)
-            deshacer.append(lambda: _quitar_archivo(destino))
         finally:
             if os.path.exists(tmp):
                 os.unlink(tmp)
         # 3) unidad
         _escribir(_ruta(raiz, RUTA_UNIDAD), unidad(usuario, ruta_app), 0o644)
-        deshacer.append(lambda: _quitar_archivo(_ruta(raiz, RUTA_UNIDAD)))
-        if raiz and ejecutar is ejecutar_real:      # prueba con raiz falsa: no tocar systemd ni ufw
+        if not real:
             return {"ok": True, "mensaje": "Agente instalado."}
         # 4) firewall y servicio
         if _ufw_activo(ejecutar):
@@ -203,13 +243,18 @@ def cmd_instalar(usuario, ruta_app, raiz="", ejecutar=ejecutar_real, validar_sud
                 rc, salida = ejecutar("ufw", "allow", *regla)
                 if rc != 0:
                     return fallar("No se pudo abrir el firewall: " + salida[:200])
-                deshacer.append(lambda r=regla: ejecutar("ufw", "delete", "allow", *r))
-        ejecutar(SYSTEMCTL, "daemon-reload")
+                if "skipping" not in salida.lower():      # si ya existia, no es nuestra: no se borra al deshacer
+                    deshacer.append(lambda r=regla: ejecutar("ufw", "delete", "allow", *r))
+        rc, salida = ejecutar(SYSTEMCTL, "daemon-reload")
+        if rc != 0:
+            return fallar("systemd no pudo recargar: " + salida[:200])
         deshacer.append(lambda: ejecutar(SYSTEMCTL, "daemon-reload"))
+        ya_activo = ejecutar(SYSTEMCTL, "is-enabled", NOMBRE + ".service")[0] == 0
         rc, salida = ejecutar(SYSTEMCTL, "enable", NOMBRE + ".service")
         if rc != 0:
             return fallar("No se pudo habilitar: " + salida[:200])
-        deshacer.append(lambda: ejecutar(SYSTEMCTL, "disable", "--now", NOMBRE + ".service"))
+        if not ya_activo:
+            deshacer.append(lambda: ejecutar(SYSTEMCTL, "disable", "--now", NOMBRE + ".service"))
         rc, salida = ejecutar(SYSTEMCTL, "restart", NOMBRE + ".service")
         if rc != 0:
             return fallar("No se pudo iniciar: " + salida[:200])

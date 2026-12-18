@@ -44,12 +44,12 @@ class PruebaInstalarAgente(unittest.TestCase):
     def test_genera_sudoers_exacto(self):
         I.cmd_instalar("walid", "/home/walid/app", self.raiz, validar_sudoers=visudo_ok)
         self.assertEqual(self.leer(self.sudoers),
-                         "walid ALL=(root) NOPASSWD: /usr/bin/python3 /usr/local/lib/blockhost/raiz_agente.py *\n")
+                         "walid ALL=(root) NOPASSWD: /usr/bin/python3 -I /usr/local/lib/blockhost/raiz_agente.py *\n")
 
     def test_copia_el_ayudante_y_lo_que_corre_root(self):
         I.cmd_instalar("walid", "/home/walid/app", self.raiz, validar_sudoers=visudo_ok)
         lib = os.path.join(self.raiz, "usr/local/lib/blockhost")
-        self.assertEqual(sorted(os.listdir(lib)), ["despertador.py", "memoria.py", "raiz_agente.py", "restaurar.sh"])
+        self.assertEqual(sorted(os.listdir(lib)), ["despertador.py", "memoria.py", "raiz_agente.py"])
         for n in os.listdir(lib):
             with open(os.path.join(lib, n), "rb") as a, open(os.path.join(MINIPC, n), "rb") as b:
                 self.assertEqual(a.read(), b.read().replace(b"\r\n", b"\n"))
@@ -136,7 +136,7 @@ class PruebaInstalarAgente(unittest.TestCase):
 
     def test_si_no_inicia_se_deshace_todo(self):
         r = I.cmd_instalar("walid", "/home/walid/app", self.raiz, validar_sudoers=visudo_ok,
-                           ejecutar=self.ejecutor(fallan=[("/usr/bin/systemctl", "restart")]))
+                           ejecutar=self.ejecutor(fallan=[("/usr/bin/systemctl", "restart"), ("/usr/bin/systemctl", "is-enabled")]))
         self.assertFalse(r["ok"])
         self.assertFalse(os.path.exists(self.unidad))
         self.assertFalse(os.path.exists(self.sudoers))
@@ -150,6 +150,45 @@ class PruebaInstalarAgente(unittest.TestCase):
         I.cmd_quitar(self.raiz)
         lib = os.path.join(self.raiz, "usr/local/lib/blockhost")
         self.assertEqual(os.listdir(lib), ["despertador.py"])
+
+    def test_reinstalacion_fallida_no_pierde_las_copias_anteriores(self):
+        I.cmd_instalar("walid", "/home/walid/app", self.raiz, validar_sudoers=visudo_ok)
+        ayud = os.path.join(self.raiz, "usr/local/lib/blockhost/raiz_agente.py")
+        with open(ayud, "w") as f:
+            f.write("version buena")
+        os.chmod(ayud, 0o755)
+        r = I.cmd_instalar("walid", "/home/walid/app", self.raiz, validar_sudoers=lambda r: (False, "mal"))
+        self.assertFalse(r["ok"])
+        self.assertEqual(self.leer(ayud), "version buena")
+        self.assertTrue(os.path.exists(self.unidad) and os.path.exists(self.sudoers))
+        self.assertEqual(self.leer(self.sudoers), I.sudoers("walid"))
+
+    def test_ufw_ya_existente_no_se_borra_al_deshacer(self):
+        llamadas = []
+
+        def ejecutar(*args, timeout=60):
+            llamadas.append(args)
+            if args[:2] == ("ufw", "status"):
+                return 0, "Status: active"
+            if args[:2] == ("ufw", "allow"):
+                return 0, "Skipping adding existing rule"
+            if args[1:2] == ("restart",):
+                return 1, "no"
+            return 0, ""
+        r = I.cmd_instalar("walid", "/home/walid/app", self.raiz, ejecutar=ejecutar, validar_sudoers=visudo_ok)
+        self.assertFalse(r["ok"])
+        self.assertFalse([a for a in llamadas if a[:3] == ("ufw", "delete", "allow")])
+
+    def test_daemon_reload_fallido_deshace(self):
+        r = I.cmd_instalar("walid", "/home/walid/app", self.raiz, validar_sudoers=visudo_ok,
+                           ejecutar=self.ejecutor(fallan=[("/usr/bin/systemctl", "daemon-reload")]))
+        self.assertFalse(r["ok"])
+        self.assertFalse(os.path.exists(self.unidad))
+
+    def test_dir_seguro(self):
+        self.assertFalse(I.dir_seguro(os.path.join(self.raiz, "no-existe")))
+        if hasattr(os, "geteuid"):
+            self.assertFalse(I.dir_seguro(self.raiz) and os.geteuid() != 0)   # de un usuario normal no es seguro
 
     def test_main_uso(self):
         with contextlib.redirect_stdout(io.StringIO()):
@@ -173,7 +212,7 @@ class PruebaInstalarAgente(unittest.TestCase):
         s = agente.SesionLocalAgente(App)
         self.assertIsNotNone(s._pw)
         self.assertEqual(s.root("sh -c 'systemctl reset-failed minecraft 2>/dev/null; systemctl restart minecraft'"), (0, "ok", ""))
-        self.assertEqual(s.vistos, ["sudo -n /usr/bin/python3 /usr/local/lib/blockhost/raiz_agente.py servicio restart minecraft"])
+        self.assertEqual(s.vistos, ["sudo -n /usr/bin/python3 -I /usr/local/lib/blockhost/raiz_agente.py servicio restart minecraft"])
         s.vistos.clear()
         self.assertEqual(s.root("kill -15 10 11")[0], 0)
         self.assertEqual(len(s.vistos), 2)
