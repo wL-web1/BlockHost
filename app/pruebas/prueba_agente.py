@@ -11,6 +11,7 @@ import tempfile
 import threading
 import types
 import unittest
+from unittest import mock
 from http.server import BaseHTTPRequestHandler
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
@@ -45,6 +46,8 @@ class _FalsoManejador(BaseHTTPRequestHandler):
         return self._json({"error": "no encontrado"}, 404)
 
     def do_POST(self):
+        if self._api_ok() and self.path == "/api/accion":          # devuelve lo que recibio
+            return self._json({"recibido": json.loads(self.rfile.read(int(self.headers["Content-Length"])))})
         return self.do_GET()
 
 
@@ -70,7 +73,8 @@ class PruebaAgente(unittest.TestCase):
         self.app = types.SimpleNamespace(
             Manejador=_FalsoManejador, DATOS=self.tmp, VERSION="9.9.9",
             RESPALDO_OK=re.compile(r"^novamc-\d{4}-\d{2}-\d{2}_\d{4}\.tar\.gz$"),
-            SESION=_FalsaSesion(self.casa), anotar=lambda t: None)
+            SESION=_FalsaSesion(self.casa), anotar=lambda t: None,
+            instalar_actualizacion=mock.Mock(return_value=(0, "Actualizando a la version 9.9.10.")))
         self.srv, self.estado = agente.crear_servidor(self.app, self.tmp, puerto=0, host="127.0.0.1")
         self.puerto = self.srv.server_address[1]
         self.hilo = threading.Thread(target=self.srv.serve_forever, daemon=True)
@@ -212,6 +216,56 @@ class PruebaAgente(unittest.TestCase):
         self.assertEqual(st, 404)
         st, r, _ = self._llamar("POST", "/api/login", {"modo": "remoto"}, cred=self.local["credencial"])
         self.assertEqual(st, 400)
+
+    # ---------- correcciones de la revision ----------
+    def test_fallos_concurrentes_cuentan(self):
+        codigo = self.estado["codigos"].nuevo()
+        malo = f"{(int(codigo) + 1) % 1000000:06d}"
+        pendientes = []
+        for i in range(4):                                       # 4 sesiones abiertas antes de fallar
+            co = pareo.PareoControlador(malo)
+            st, r, vista = self._llamar("POST", "/pareo/inicio", {"id_pc": f"pc{i}", "nombre_pc": "x", "msg": _b64(co.paso1())})
+            self.assertEqual(st, 200)
+            pendientes.append((r["sesion"], co.paso2(base64.b64decode(r["msg"]), vista)))
+        buena = pareo.PareoControlador(codigo)
+        st, rb, vista = self._llamar("POST", "/pareo/inicio", {"id_pc": "buena", "nombre_pc": "x", "msg": _b64(buena.paso1())})
+        resultados = []
+        hilos = [threading.Thread(target=lambda s=s, p=p: resultados.append(
+            self._llamar("POST", "/pareo/confirmar", {"sesion": s, "prueba": _b64(p)})[0])) for s, p in pendientes]
+        for h in hilos:
+            h.start()
+        for h in hilos:
+            h.join()
+        self.assertTrue(all(x in (403, 409) for x in resultados))
+        prueba_c = buena.paso2(base64.b64decode(rb["msg"]), vista)
+        st, r, _ = self._llamar("POST", "/pareo/confirmar", {"sesion": rb["sesion"], "prueba": _b64(prueba_c)})
+        self.assertEqual((st, r), (409, {"error": "sin_codigo"}))
+        self.assertEqual(self.estado["pcs"].lista(), [])
+
+    def test_accion_actualizar_relanza_agente(self):
+        st, r, _ = self._llamar("POST", "/api/accion", {"tipo": "actualizar_blockhost"}, cred=self.local["credencial"])
+        self.assertEqual((st, r), (200, {"ok": True, "mensaje": "Actualizando a la version 9.9.10."}))
+        self.app.instalar_actualizacion.assert_called_once_with(relanzar=["--agente"])
+
+    def test_accion_abrir_pagina_rechazada(self):
+        st, r, _ = self._llamar("POST", "/api/accion", {"tipo": "abrir_pagina_blockhost"}, cred=self.local["credencial"])
+        self.assertEqual((st, r), (400, {"error": "Esto se abre en tu computadora, no en la del servidor."}))
+
+    def test_accion_otra_sigue_al_manejador(self):
+        st, r, _ = self._llamar("POST", "/api/accion", {"tipo": "prender"}, cred=self.local["credencial"])
+        self.assertEqual((st, r), (200, {"recibido": {"tipo": "prender"}}))   # el Manejador recibe el cuerpo entero
+
+    def test_lock_de_instancia(self):
+        f = agente._tomar_lock(self.tmp)
+        self.assertIsNotNone(f)
+        try:
+            import subprocess
+            codigo = ("import sys; sys.path.insert(0, sys.argv[1]); import agente; "
+                      "sys.exit(0 if agente._tomar_lock(sys.argv[2]) is None else 1)")
+            r = subprocess.run([sys.executable, "-c", codigo, os.path.dirname(agente.__file__), self.tmp])
+            self.assertEqual(r.returncode, 0)                    # la segunda instancia no lo consigue
+        finally:
+            f.close()
 
 
 if __name__ == "__main__":
