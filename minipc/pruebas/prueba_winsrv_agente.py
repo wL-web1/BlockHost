@@ -96,16 +96,47 @@ class PruebaFirewall(unittest.TestCase):
             return mock.Mock(stdout=b"", stderr=b"")
         with mock.patch.object(W.subprocess, "run", side_effect=falso), \
                 mock.patch.object(W, "_puerto_juego", return_value=25565), mock.patch.object(W, "_puerto_bedrock", return_value=None), \
-                mock.patch.object(W, "estado_firewall", return_value={"abierto": True, "puertos": [25565], "faltan": []}):
+                mock.patch.object(W, "estado_firewall", return_value={"abierto": True, "puertos": [25565], "faltan": []}), \
+                mock.patch.object(W, "programa_agente", return_value="C:\\Mi App\\it's\\BlockHost.exe"):
             W.abrir_firewall()
         ps = capturado[0][-1]
         interno = ps.split("'")[-2]
         script = base64.b64decode(interno).decode("utf-16-le")
         self.assertEqual(len(capturado), 1)                      # una sola elevacion UAC
         self.assertIn('name="BlockHost Agente"', script)
-        self.assertIn("protocol=TCP localport=25590-25599 profile=private", script)
-        self.assertIn("protocol=UDP localport=25591 profile=private", script)
+        self.assertIn("protocol=TCP localport=25590-25599 profile=private,public", script)
+        self.assertIn("protocol=UDP localport=25591 profile=private,public", script)
         self.assertIn('name="BlockHost Minecraft"', script)
+        self.assertIn('"program=$exe" enable=yes profile=private,public', script)     # sin el aviso de Windows
+        self.assertIn("$exe = 'C:\\Mi App\\it''s\\BlockHost.exe';", script)
+        self.assertIn("Action -eq 'Block' } | Remove-NetFirewallRule", script)        # quita bloqueos viejos
+        self.assertNotIn("Set-NetConnectionProfile", script)                          # no cambia el tipo de red
+        self.assertLess(script.index("delete rule name=\"BlockHost Agente\""), script.index('"program=$exe"'))
+
+    def _revisar(self, salida, ok=True):
+        def falso(cmd, **kw):
+            if not ok:
+                raise OSError("sin powershell")
+            return mock.Mock(stdout=salida, stderr=b"")
+        with mock.patch.object(W.subprocess, "run", side_effect=falso) as r:
+            return W.revisar_firewall_agente("C:/x/BlockHost.exe"), r
+
+    def test_revisar_firewall_agente(self):
+        self.assertEqual(self._revisar(b"1 0\r\n")[0], (True, 0))
+        self.assertEqual(self._revisar(b"0 2\r\n")[0], (False, 2))
+        self.assertIsNone(self._revisar(b"error raro")[0])
+        self.assertIsNone(self._revisar(b"", ok=False)[0])
+        ps = self._revisar(b"1 0")[1].call_args[0][0][-1]
+        self.assertIn("$exe = 'C:/x/BlockHost.exe'", ps)
+        self.assertIn("-band 4", ps)                     # la regla tiene que servir tambien en red Publica
+
+    def test_firewall_agente_ok(self):
+        casos = [({25590, 25591}, (True, 0), True), ({25590, 25591}, (False, 0), False), ({25590, 25591}, (True, 3), False),
+                 ({25565}, (True, 0), False), ({25590, 25591}, None, True)]
+        for puertos, rev, esperado in casos:
+            with mock.patch.object(W, "reglas_firewall", return_value=puertos), \
+                    mock.patch.object(W, "revisar_firewall_agente", return_value=rev):
+                self.assertIs(W.firewall_agente_ok(), esperado, (puertos, rev))
 
 
 if __name__ == "__main__":

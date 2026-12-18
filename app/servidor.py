@@ -434,15 +434,14 @@ def activar_agente_windows(w=None, pedir=None, espera_s=15):
     """Deja el agente listo en esta PC (arranca con Windows, firewall, en marcha) y devuelve un codigo para emparejar otra PC."""
     try:
         w = w or _winsrv()
-        w.poner_inicio_agente(True)
-        necesarios = {25590, 25591}
-        if not necesarios <= set(w.reglas_firewall()):          # si ya estan abiertos no se pide permiso
+        if not w.firewall_agente_ok():          # si ya esta todo bien no se pide permiso; si algo falta o lo bloquea, se arregla
             try:
                 w.abrir_firewall()
             except RuntimeError as e:
                 return {"ok": False, "error": str(e)}
-            if not necesarios <= set(w.reglas_firewall()):
+            if not w.firewall_agente_ok():
                 return {"ok": False, "error": "Windows no dejo abrir la conexion. Acepta el permiso e intenta otra vez."}
+        w.poner_inicio_agente(True)             # solo con el firewall listo (si no, cada inicio traeria el aviso y los bloqueos)
         d = _agente_local()
         if not d:
             try:

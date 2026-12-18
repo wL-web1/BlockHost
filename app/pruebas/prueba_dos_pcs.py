@@ -91,8 +91,8 @@ class PruebaDosPCs(unittest.TestCase):
             def poner_inicio_agente(self, si):
                 pass                                    # nada en HKCU\...\Run
 
-            def reglas_firewall(self):
-                return [25590, 25591]                   # como si ya estuvieran abiertas: no se toca el firewall
+            def firewall_agente_ok(self):
+                return True                             # como si ya estuviera abierto: no se toca el firewall
 
             def abrir_firewall(self):
                 raise AssertionError("no debe tocar el firewall")

@@ -2417,6 +2417,7 @@ definir("ajustes", {
       opcion("nunca_dormir", "No dormir nunca", "La computadora no se duerme sola nunca. Sirve si la manejas desde otra PC."),
       el("div", { class: "opcion-pc" },
         control("Puerto en el Firewall", fw.abierto ? el("span", { class: "pill ok" }, "Abierto") :
+          sesionInfo.agente && sesionInfo.agente.id !== "local" ? el("span", { class: "ctl-dato" }, "Hazlo en la PC del servidor") :
           boton("Abrir puerto", "candado", "mini", async () => {
             aviso("Windows te va a pedir permiso: toca \"Si\".");
             const r = await hacer({ tipo: "firewall_windows" });

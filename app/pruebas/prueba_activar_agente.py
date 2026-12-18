@@ -16,9 +16,10 @@ import servidor as S  # noqa: E402
 
 
 class FalsoWin:
-    def __init__(self, firewall_error=None, al_lanzar=None, abiertos=(25590, 25591), abre=True):
+    def __init__(self, firewall_error=None, al_lanzar=None, abiertos=(25590, 25591), abre=True, ok=True):
         self.llamadas = []
         self.abiertos = set(abiertos)
+        self.ok = ok                        # regla del programa y sin bloqueos
         self.abre = abre
         self.firewall_error = firewall_error
         self.al_lanzar = al_lanzar
@@ -26,13 +27,14 @@ class FalsoWin:
     def poner_inicio_agente(self, activo):
         self.llamadas.append(("inicio", activo))
 
-    def reglas_firewall(self):
-        return set(self.abiertos)
+    def firewall_agente_ok(self):
+        return self.ok and {25590, 25591} <= self.abiertos
 
     def abrir_firewall(self):
         self.llamadas.append(("firewall",))
         if self.abre:
             self.abiertos |= {25590, 25591}
+            self.ok = True
         if self.firewall_error:
             raise RuntimeError(self.firewall_error)
 
@@ -94,18 +96,27 @@ class PruebaActivar(unittest.TestCase):
         self.assertFalse(r["ok"])
         self.assertIn("No se abrio el puerto", r["error"])
         self.assertNotIn(("lanzar",), w.llamadas)
+        self.assertNotIn(("inicio", True), w.llamadas)          # sin firewall no queda arrancando con Windows
 
     def test_abre_firewall_si_faltan_reglas(self):
         self.escribir()
         w = FalsoWin(abiertos=())
         self.assertTrue(S.activar_agente_windows(w=w, pedir=lambda d: "1", espera_s=1)["ok"])
         self.assertIn(("firewall",), w.llamadas)
+        self.assertLess(w.llamadas.index(("firewall",)), w.llamadas.index(("inicio", True)))
+
+    def test_bloqueado_se_repara_aunque_esten_los_puertos(self):
+        self.escribir()
+        w = FalsoWin(ok=False)
+        self.assertTrue(S.activar_agente_windows(w=w, pedir=lambda d: "1", espera_s=1)["ok"])
+        self.assertEqual(w.llamadas[:2], [("firewall",), ("inicio", True)])
 
     def test_firewall_sigue_cerrado_tras_uac(self):
         w = FalsoWin(abiertos=(), abre=False)
         r = S.activar_agente_windows(w=w, pedir=lambda d: "1", espera_s=0.5)
         self.assertEqual(r, {"ok": False, "error": "Windows no dejo abrir la conexion. Acepta el permiso e intenta otra vez."})
         self.assertNotIn(("lanzar",), w.llamadas)
+        self.assertNotIn(("inicio", True), w.llamadas)
 
     def test_codigo_fallido_no_revienta(self):
         self.escribir()

@@ -292,6 +292,8 @@ def _clase_manejador(app, estado):
                 tipo = None
             if tipo == "abrir_pagina_blockhost":
                 return self._enviar({"error": "Esto se abre en tu computadora, no en la del servidor."}, 400)
+            if tipo == "firewall_windows" and self._quien != ID_LOCAL:      # el permiso de Windows sale en la PC del servidor
+                return self._enviar({"error": "Hazlo en la PC del servidor."}, 400)
             if tipo == "actualizar_blockhost":
                 try:
                     codigo, msg = app.instalar_actualizacion(relanzar=["--agente"])

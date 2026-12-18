@@ -401,15 +401,59 @@ def estado_firewall():
     return {"abierto": not faltan, "puertos": [p for p in (juego, bedrock) if p], "faltan": faltan}
 
 
+def _ps_texto(s):
+    """Texto entre comillas simples para PowerShell (sin expandir $ ni `)."""
+    return "'" + str(s).replace("'", "''") + "'"
+
+
+def programa_agente():
+    """El .exe que escucha como agente (BlockHost.exe, o pythonw.exe desde el codigo fuente)."""
+    return comando_agente()[0]
+
+
+# reglas de entrada que bloquean el programa (Windows las crea si se cancela su aviso; Block gana a Allow)
+_PS_BLOQUEOS = ("Get-NetFirewallApplicationFilter -Program $exe -ErrorAction SilentlyContinue | Get-NetFirewallRule | "
+                "Where-Object { $_.Direction -eq 'Inbound' -and $_.Action -eq 'Block' }")
+
+
+def revisar_firewall_agente(programa=None):
+    """-> (regla_del_programa, bloqueos). La regla cuenta si permite la entrada al .exe tambien en red Publica.
+    No necesita administrador. None si no se pudo leer."""
+    ps = (f"$exe = {_ps_texto(programa or programa_agente())}; "
+          f"$p = @(Get-NetFirewallRule -DisplayName {_ps_texto(REGLA_FW_AGENTE)} -ErrorAction SilentlyContinue | "
+          "Where-Object { $_.Enabled -eq 'True' -and $_.Action -eq 'Allow' -and $_.Direction -eq 'Inbound' -and "
+          "([int]$_.Profile -eq 0 -or ([int]$_.Profile -band 4)) } | Get-NetFirewallApplicationFilter | "
+          "Where-Object { $_.Program -eq $exe }).Count; "
+          f"$b = @({_PS_BLOQUEOS} | Where-Object {{ $_.Enabled -eq 'True' }}).Count; "
+          "Write-Output \"$p $b\"")
+    try:
+        r = subprocess.run(["powershell", "-NoProfile", "-Command", ps], capture_output=True, creationflags=0x08000000, timeout=60)
+        p, b = r.stdout.decode("utf-8", "replace").split()[-2:]
+        return int(p) > 0, int(b)
+    except (OSError, subprocess.SubprocessError, ValueError):
+        return None
+
+
+def firewall_agente_ok():
+    """El agente se puede alcanzar desde la red: puertos abiertos, regla del programa y sin reglas que lo bloqueen."""
+    if not {25590, AGENTE_UDP} <= reglas_firewall():
+        return False
+    r = revisar_firewall_agente()
+    return r is None or (r[0] and r[1] == 0)          # si no se pudo leer, no se insiste con el permiso
+
+
 def abrir_firewall():
-    """Crea las reglas (TCP+UDP del puerto del juego y UDP de Bedrock si hay Geyser). Windows pide permiso una vez."""
+    """Crea las reglas (TCP+UDP del puerto del juego y UDP de Bedrock si hay Geyser) y deja pasar al agente
+    (sus puertos y su .exe, en red privada y publica, quitando bloqueos viejos). Windows pide permiso una vez."""
     juego, bedrock = _puerto_juego(), _puerto_bedrock()
     base = f'netsh advfirewall firewall delete rule name="{REGLA_FW}" >$null; '
     cmds = [f'netsh advfirewall firewall add rule name="{REGLA_FW}" dir=in action=allow protocol={pr} localport={p} profile=any'
             for p, pr in ((juego, "TCP"), (juego, "UDP")) + (((bedrock, "UDP"), (bedrock, "TCP")) if bedrock else ())]
-    base += f'netsh advfirewall firewall delete rule name="{REGLA_FW_AGENTE}" >$null; '
-    cmds += [f'netsh advfirewall firewall add rule name="{REGLA_FW_AGENTE}" dir=in action=allow protocol={pr} localport={p} profile=private'
+    base += f'$exe = {_ps_texto(programa_agente())}; netsh advfirewall firewall delete rule name="{REGLA_FW_AGENTE}" >$null; '
+    cmds += [f'netsh advfirewall firewall add rule name="{REGLA_FW_AGENTE}" dir=in action=allow protocol={pr} localport={p} profile=private,public'
              for p, pr in ((AGENTE_TCP, "TCP"), (AGENTE_UDP, "UDP"))]
+    cmds.append(f'netsh advfirewall firewall add rule name="{REGLA_FW_AGENTE}" dir=in action=allow "program=$exe" enable=yes profile=private,public')
+    cmds.append(f"{_PS_BLOQUEOS} | Remove-NetFirewallRule")
     import base64
     interno = base64.b64encode((base + "; ".join(cmds)).encode("utf-16-le")).decode()
     ps = ("Start-Process powershell -Verb RunAs -Wait -WindowStyle Hidden -ArgumentList "

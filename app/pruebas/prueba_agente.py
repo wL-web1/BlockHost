@@ -251,6 +251,16 @@ class PruebaAgente(unittest.TestCase):
         st, r, _ = self._llamar("POST", "/api/accion", {"tipo": "abrir_pagina_blockhost"}, cred=self.local["credencial"])
         self.assertEqual((st, r), (400, {"error": "Esto se abre en tu computadora, no en la del servidor."}))
 
+    def test_firewall_desde_otra_pc_rechazado(self):
+        st, d = self._emparejar(self.estado["codigos"].nuevo())
+        self.assertEqual(st, 200)
+        st, r, _ = self._llamar("POST", "/api/accion", {"tipo": "firewall_windows"}, cred=d["credencial"])
+        self.assertEqual((st, r), (400, {"error": "Hazlo en la PC del servidor."}))
+
+    def test_firewall_desde_esta_pc_sigue(self):
+        st, r, _ = self._llamar("POST", "/api/accion", {"tipo": "firewall_windows"}, cred=self.local["credencial"])
+        self.assertEqual((st, r), (200, {"recibido": {"tipo": "firewall_windows"}}))
+
     def test_accion_otra_sigue_al_manejador(self):
         st, r, _ = self._llamar("POST", "/api/accion", {"tipo": "prender"}, cred=self.local["credencial"])
         self.assertEqual((st, r), (200, {"recibido": {"tipo": "prender"}}))   # el Manejador recibe el cuerpo entero
