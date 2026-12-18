@@ -27,6 +27,8 @@ import servidor as S  # noqa: E402
 
 class _FalsoManejador(BaseHTTPRequestHandler):
     """Lo minimo del Manejador del lado del agente: unas pocas /api/*."""
+    protocolo = S.PROTOCOLO
+
     def log_message(self, *a):
         pass
 
@@ -51,7 +53,7 @@ class _FalsoManejador(BaseHTTPRequestHandler):
         if ruta == "/api/ping":
             return self._json({"ok": True, "desde": "agente"})
         if ruta == "/api/sesion":
-            return self._json({"conectado": True, "modo": "windows"})
+            return self._json({"conectado": True, "modo": "windows", "protocolo": self.protocolo})
         if ruta == "/api/estado":
             return self._json({"salud": "OK", "query": self.path.partition("?")[2]})
         return self._json({"error": "no encontrado"}, 404)
@@ -151,13 +153,41 @@ class PruebaControlador(unittest.TestCase):
         self.assertEqual(r, {"ok": True, "mensaje": "eco respaldo_ahora"})
         st, r = self._llamar("GET", "/api/sesion")
         self.assertEqual(r["modo"], "agente")
-        self.assertEqual(r["agente"], {"id": id_ag, "nombre": self.estado["nombre"], "modo_real": "windows"})
+        self.assertEqual(r["agente"], {"id": id_ag, "nombre": self.estado["nombre"], "modo_real": "windows", "protocolo_ok": True})
+        self.assertEqual(r["protocolo"], S.PROTOCOLO)
+        self.assertEqual(r["ultimo_agente"], {"id": id_ag, "nombre": self.estado["nombre"]})
         self.assertEqual(r["agente_local"], {"activo": False})
         self.assertIn({"id": id_ag, "nombre": self.estado["nombre"]}, r["agentes"])
         self.assertEqual(S.clave_servidor(), "agente:" + id_ag)
         st, r = self._llamar("POST", "/api/logout", {})      # se cierra aqui, no en el agente
         self.assertEqual((st, r), (200, {"ok": True}))
         self.assertIsNone(S.SESION._pw)
+        self.assertNotIn("ultimo_agente", S.CONFIG)              # salio a proposito: no entra sola
+
+    def test_recuerda_ultimo_agente(self):
+        id_ag = self._emparejar_y_entrar()
+        self.assertEqual(S.CONFIG["ultimo_agente"], id_ag)
+        with open(S.CONFIG_F, encoding="utf-8") as f:
+            self.assertEqual(json.load(f)["ultimo_agente"], id_ag)
+        S.SESION.usar(S.REMOTA)                                   # como al cerrar y abrir BlockHost
+        st, r = self._llamar("GET", "/api/sesion")
+        self.assertEqual(r["ultimo_agente"]["id"], id_ag)
+        st, r = self._llamar("POST", "/api/logout", {"inactividad": True})
+        self.assertEqual(S.CONFIG.get("ultimo_agente"), id_ag)
+
+    def test_protocolo_distinto(self):
+        _FalsoManejador.protocolo = None                          # agente viejo: no manda protocolo
+        self.addCleanup(setattr, _FalsoManejador, "protocolo", S.PROTOCOLO)
+        self._emparejar_y_entrar()
+        st, r = self._llamar("GET", "/api/sesion")
+        self.assertFalse(r["agente"]["protocolo_ok"])
+
+    def test_registro_e_iconos_van_al_agente(self):
+        self._emparejar_y_entrar()
+        self.assertNotIn("/api/registro", S.RUTAS_LOCALES)
+        self.assertNotIn("/api/iconos_mods", S.RUTAS_LOCALES)
+        st, r = self._llamar("GET", "/api/registro")
+        self.assertEqual(st, 404)                                 # el agente falso no la tiene: se reenvio
 
     def test_codigo_con_espacios(self):
         c = self.estado["codigos"].nuevo()
@@ -220,6 +250,29 @@ class PruebaControlador(unittest.TestCase):
         self.assertTrue(r.get("ok"), r)
         self.assertEqual(S.CONOCIDOS.obtener(id_ag)["ip"], "127.0.0.1")
 
+    def test_respuesta_falsa_se_ignora(self):
+        id_ag = self._emparejar_y_entrar()
+        S.SESION.usar(S.REMOTA)
+        app2 = types.SimpleNamespace(Manejador=_FalsoManejador, DATOS=os.path.join(self.tmp, "falso"), VERSION="9.9.9",
+                                     RESPALDO_OK=S.RESPALDO_OK, SESION=None, anotar=lambda t: None)
+        srv2, _ = agente.crear_servidor(app2, app2.DATOS, puerto=0, host="127.0.0.1")   # otro equipo: otro certificado
+        threading.Thread(target=srv2.serve_forever, daemon=True).start()
+        self.addCleanup(srv2.server_close)
+        self.addCleanup(srv2.shutdown)
+        S.CONOCIDOS.actualizar_ip(id_ag, "127.0.0.2", self.puerto)       # ahi no contesta nadie
+        falsa = {"id": id_ag, "ip": "127.0.0.1", "puerto": srv2.server_address[1]}
+        buena = {"id": id_ag, "ip": "127.0.0.1", "puerto": self.puerto}
+        with mock.patch.object(S, "buscar_agentes", return_value=[falsa, buena]):
+            st, r = self._llamar("POST", "/api/login", {"modo": "agente", "id": id_ag})
+        self.assertTrue(r.get("ok"), r)
+        self.assertEqual(S.SESION.puerto, self.puerto)
+        S.SESION.usar(S.REMOTA)
+        S.CONOCIDOS.actualizar_ip(id_ag, "127.0.0.2", self.puerto)
+        with mock.patch.object(S, "buscar_agentes", return_value=[falsa]):
+            st, r = self._llamar("POST", "/api/login", {"modo": "agente", "id": id_ag})
+        self.assertTrue(r.get("huella"), r)                       # solo contesto la falsa: PELIGRO
+        self.assertIsNone(S.SESION._pw)
+
     def test_apagada(self):
         id_ag = self._emparejar_y_entrar()
         S.SESION.usar(S.REMOTA)
@@ -235,6 +288,7 @@ class PruebaControlador(unittest.TestCase):
         st, r = self._llamar("GET", "/api/estado")
         self.assertEqual((st, r), (401, {"error": "sin_acceso"}))
         self.assertIsNone(S.SESION._pw)
+        self.assertNotIn("ultimo_agente", S.CONFIG)
 
     def test_olvidar(self):
         id_ag = self._emparejar_y_entrar()
@@ -242,6 +296,7 @@ class PruebaControlador(unittest.TestCase):
         self.assertEqual(r, {"ok": True})
         self.assertIsNone(S.CONOCIDOS.obtener(id_ag))
         self.assertIsNone(S.SESION._pw)
+        self.assertNotIn("ultimo_agente", S.CONFIG)
 
     def test_un_solo_cerebro(self):
         shutil.copyfile(os.path.join(self.datos_agente, "agente-local.json"), S.AGENTE_LOCAL_F)

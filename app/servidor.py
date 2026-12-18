@@ -22,19 +22,20 @@ VERSION = "1.1.0"
 REPO = "wL-web1/BlockHost"          # aqui se publican las versiones nuevas (GitHub Releases)
 ASSET_WINDOWS = "BlockHost-windows.zip"
 SISTEMA = "windows" if os.name == "nt" else "mac" if sys.platform == "darwin" else "linux"
+PROTOCOLO = 1                       # cambia si el controlador y el agente dejan de entenderse
 
 try:
     import paramiko
-except ImportError:
-    _aviso = "Falta la libreria paramiko.\n\nAbre la terminal y ejecuta:\npython -m pip install paramiko"
+    import descubrir, pareo     # no importan servidor (ver agente.py); pareo usa spake2
+except ImportError as _e:
+    _falta = "spake2" if "spake2" in str(_e) else "paramiko"
+    _aviso = f"Falta la libreria {_falta}.\n\nAbre la terminal y ejecuta:\npython -m pip install {_falta}"
     if SISTEMA == "windows":
         import ctypes
         ctypes.windll.user32.MessageBoxW(0, _aviso, "BlockHost", 0x10)
     else:
         print("BlockHost: " + _aviso, file=sys.stderr)
     sys.exit(1)
-
-import descubrir, pareo     # no importan servidor (ver agente.py)
 
 
 def _carpeta_base():
@@ -560,6 +561,7 @@ class SesionAgente(_Comun):
         self.macs = info.get("macs") or []
         self.host, self.usuario, self._pw = self.ip, "", None
         self.modo_real = None
+        self.protocolo = None
 
     @property
     def conectado(self):
@@ -609,7 +611,8 @@ class SesionAgente(_Comun):
         if codigo != 200:
             raise ConnectionError(f"La PC del servidor respondio con error {codigo}")
         try:
-            self.modo_real = json.loads(cuerpo).get("modo")
+            info = json.loads(cuerpo)
+            self.modo_real, self.protocolo = info.get("modo"), info.get("protocolo")
         except (ValueError, AttributeError):
             raise ConnectionError("La PC del servidor dio una respuesta rara")
         self._pw = ""                            # los chequeos de siempre (SESION._pw is None) pasan
@@ -786,6 +789,13 @@ def emparejar_agente(d):
     return 200, _emparejar_con(a["ip"], int(a.get("puerto") or descubrir.PUERTO_TLS), codigo, a["id"])
 
 
+def _olvidar_ultimo(id_ag=None):
+    """La proxima vez no se entra sola a esa PC (salio a proposito, la olvido o le quitaron el acceso)."""
+    if CONFIG.get("ultimo_agente") and (id_ag is None or CONFIG["ultimo_agente"] == id_ag):
+        CONFIG.pop("ultimo_agente", None)
+        guardar(CONFIG_F, CONFIG)
+
+
 def entrar_agente(id_ag):
     """POST /api/login {"modo":"agente","id"} -> (codigo_http, respuesta). Si la IP guardada no contesta, se busca por id."""
     s = sesion_agente_local() if id_ag == "local" else None
@@ -794,28 +804,47 @@ def entrar_agente(id_ag):
         if not info:
             return 400, {"error": "No conozco esa PC. Emparejala otra vez con un codigo."}
         s = SesionAgente(info)
-    for intento in range(2):
-        try:
-            s.conectar()
-            break
-        except HuellaCambiada:
-            anotar(f"ALERTA: el certificado de la PC {s.nombre} ({s.ip}) cambio; conexion rechazada")
-            return 200, {"error": "PELIGRO: la PC del servidor no es la misma de antes (su huella cambio). Podria ser "
-                                  "otro equipo haciendose pasar por ella. No se conecto.", "huella": True}
-        except PermissionError:
-            return 401, {"error": "sin_acceso"}
-        except ConnectionError:
-            visto = None if intento or s.id == "local" else next((a for a in buscar_agentes() if a.get("id") == s.id), None)
-            if visto and (visto["ip"], int(visto.get("puerto") or 0)) != (s.ip, s.puerto):
-                s.ip, s.host, s.puerto = visto["ip"], visto["ip"], int(visto["puerto"])
-                continue
-            return 200, {"error": "La PC del servidor esta apagada o en otra red.", "dormida": True,
-                         "puede_prender": bool(s.macs)}
+    peligro = (200, {"error": "PELIGRO: la PC del servidor no es la misma de antes (su huella cambio). Podria ser "
+                              "otro equipo haciendose pasar por ella. No se conecto.", "huella": True})
+    dormida = (200, {"error": "La PC del servidor esta apagada o en otra red.", "dormida": True, "puede_prender": bool(s.macs)})
+    try:
+        s.conectar()
+    except HuellaCambiada:
+        anotar(f"ALERTA: el certificado de la PC {s.nombre} ({s.ip}) cambio; conexion rechazada")
+        return peligro
+    except PermissionError:
+        _olvidar_ultimo(s.id)
+        return 401, {"error": "sin_acceso"}
+    except ConnectionError:
+        if s.id == "local":
+            return dormida
+        # en la red puede contestar mas de una PC con ese id (una podria ser falsa): se prueban todas
+        vistos = [(a["ip"], int(a.get("puerto") or descubrir.PUERTO_TLS)) for a in buscar_agentes() if a.get("id") == s.id]
+        vistos = [v for v in dict.fromkeys(vistos) if v != (s.ip, s.puerto)]
+        falsa = False
+        for ip, puerto in vistos:
+            s.ip, s.host, s.puerto = ip, ip, puerto
+            try:
+                s.conectar()
+                break
+            except HuellaCambiada:
+                anotar(f"ALERTA: {ip} contesto como la PC {s.nombre} pero su certificado no es el suyo; se ignoro")
+                falsa = True
+            except PermissionError:
+                _olvidar_ultimo(s.id)
+                return 401, {"error": "sin_acceso"}
+            except ConnectionError:
+                pass
+        else:
+            return peligro if falsa else dormida
     if s.id != "local":
         guardado = CONOCIDOS.obtener(s.id) or {}
         if (guardado.get("ip"), guardado.get("puerto")) != (s.ip, s.puerto):
             CONOCIDOS.actualizar_ip(s.id, s.ip, s.puerto)
             anotar(f"la PC {s.nombre} cambio de IP: ahora {s.ip}")
+        if CONFIG.get("ultimo_agente") != s.id:          # la proxima vez entra sola a esta PC
+            CONFIG["ultimo_agente"] = s.id
+            guardar(CONFIG_F, CONFIG)
     SESION.usar(s)
     anotar(f"sesion iniciada en la PC {s.nombre} ({s.ip}) por codigo")
     return 200, None
@@ -2858,8 +2887,8 @@ FUENTE_RE = re.compile(r"^/fuentes/([a-z0-9-]+\.woff2)\Z")
 ULTIMO_PING = [time.time()]
 PUERTO = [0]
 # con una SesionAgente, todo lo demas se reenvia a la PC del servidor
-RUTAS_LOCALES = {"/api/ping", "/api/actualizacion", "/api/sesion", "/api/proyecto", "/api/proyecto/guardar", "/api/registro",
-                 "/api/login", "/api/logout", "/api/imagen", "/api/cabeza", "/api/iconos_mods", "/api/agente/buscar",
+RUTAS_LOCALES = {"/api/ping", "/api/actualizacion", "/api/sesion", "/api/proyecto", "/api/proyecto/guardar",
+                 "/api/login", "/api/logout", "/api/imagen", "/api/cabeza", "/api/agente/buscar",
                  "/api/agente/emparejar", "/api/agente/prender", "/api/agente/olvidar", "/api/agente/activar",
                  "/api/agente/estado_local"}
 ACCIONES_LOCALES = ("copiar_respaldo", "actualizar_blockhost", "abrir_pagina_blockhost")
@@ -2920,6 +2949,7 @@ class Manejador(BaseHTTPRequestHandler):
             return self._json({"error": "No se pudo hablar con la PC del servidor."}, 502)
         if SesionAgente.sin_acceso(codigo, datos):
             anotar("la PC del servidor quito el acceso a esta PC")
+            _olvidar_ultimo(getattr(SESION, "id", None))
             SESION.cerrar()
             return self._json({"error": "sin_acceso"}, 401)
         self._cabeceras(codigo, tipo, len(datos))
@@ -2928,8 +2958,10 @@ class Manejador(BaseHTTPRequestHandler):
     def _info_sesion(self, conectado):
         agente = None
         if conectado and SESION.modo == "agente":
-            agente = {"id": SESION.id, "nombre": SESION.nombre, "modo_real": SESION.modo_real}
-        return {"agente": agente, "agente_local": {"activo": _agente_local() is not None},
+            agente = {"id": SESION.id, "nombre": SESION.nombre, "modo_real": SESION.modo_real,
+                      "protocolo_ok": getattr(SESION, "protocolo", None) == PROTOCOLO}
+        ultimo = CONOCIDOS.obtener(CONFIG.get("ultimo_agente")) if self._ventana() and CONFIG.get("ultimo_agente") else None
+        return {"agente": agente, "ultimo_agente": {"id": ultimo["id"], "nombre": ultimo.get("nombre")} if ultimo else None, "agente_local": {"activo": _agente_local() is not None},
                 "agentes": [{"id": a.get("id"), "nombre": a.get("nombre")} for a in CONOCIDOS.lista()] if self._ventana() else []}
 
     @staticmethod
@@ -3002,7 +3034,7 @@ class Manejador(BaseHTTPRequestHandler):
                 return self._json({"conectado": conectado, "modo": SESION.modo if conectado else None,
                                    "puede_local": PUEDE_LOCAL, "puede_windows": PUEDE_WINDOWS, "host": CONFIG["host"], "usuario": CONFIG["usuario"],
                                    "usuario_local": USUARIO_LOCAL, "nombre_mensajes": CONFIG["nombre_mensajes"],
-                                   "macs": CONFIG.get("macs") or [], "sistema": SISTEMA,
+                                   "macs": CONFIG.get("macs") or [], "sistema": SISTEMA, "protocolo": PROTOCOLO,
                                    "ultimo_modo": CONFIG.get("modo") if CONFIG.get("modo") in ("remoto", "local", "windows") else "remoto",
                                    **self._info_sesion(conectado)})
             if ruta == "/api/proyecto":
@@ -3089,6 +3121,7 @@ class Manejador(BaseHTTPRequestHandler):
                 if ok:
                     if SESION.modo == "agente" and SESION.id == id_ag:
                         SESION.cerrar()
+                    _olvidar_ultimo(id_ag)
                     anotar(f"PC olvidada: {id_ag}")
                 return self._json({"ok": bool(ok)})
             if ruta == "/api/agente/activar":
@@ -3153,6 +3186,8 @@ class Manejador(BaseHTTPRequestHandler):
                 if (SESION.modo == "windows" or getattr(SESION, "id", None) == "local") and not d.get("inactividad"):
                     CONFIG["modo"] = "remoto"          # salio a proposito: la proxima vez no entra solo a esta PC
                     guardar(CONFIG_F, CONFIG)
+                if SESION.modo == "agente" and not d.get("inactividad"):
+                    _olvidar_ultimo()
                 SESION.cerrar()
                 anotar("sesion cerrada" + (" (por inactividad)" if d.get("inactividad") else ""))
                 return self._json({"ok": True})
