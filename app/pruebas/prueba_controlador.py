@@ -257,6 +257,42 @@ class PruebaControlador(unittest.TestCase):
         st, r = self._llamar("GET", "/api/sesion")
         self.assertEqual(r["agente"]["id"], "local")
         self.assertEqual(r["agente_local"], {"activo": True})
+        # la PC del servidor sigue con su nombre y direcciones de siempre
+        self.assertEqual(S.clave_servidor(), "windows" if S.SISTEMA == "windows" else "local")
+
+    def test_huella_local_no_valida(self):
+        with open(os.path.join(self.datos_agente, "agente-local.json"), encoding="utf-8") as f:
+            d = json.load(f)
+        intentos = []
+        validar = self.estado["pcs"].validar
+        self.estado["pcs"].validar = lambda c: intentos.append(c) or validar(c)
+        for mala in ("zz" * 32, "abc", 12345, None):
+            d["huella"] = mala
+            with open(S.AGENTE_LOCAL_F, "w", encoding="utf-8") as f:
+                json.dump(d, f)
+            self.assertIsNone(S.elegir_sesion_inicial())          # no tumba main(), no conecta
+        self.assertEqual(intentos, [])
+
+    def test_reenvio_con_error_da_502(self):
+        self._emparejar_y_entrar()
+        with mock.patch.object(S.SesionAgente, "pedir", side_effect=AttributeError("otra sesion")):
+            st, r = self._llamar("GET", "/api/estado")
+        self.assertEqual((st, r), (502, {"error": "No se pudo hablar con la PC del servidor."}))
+
+    def test_agentes_solo_para_la_ventana(self):
+        self._emparejar_y_entrar()
+
+        class DesdeAgente(S.Manejador):
+            def _permitido(self):
+                return True
+        self.assertEqual(object.__new__(DesdeAgente)._info_sesion(True)["agentes"], [])
+        self.assertEqual(len(object.__new__(S.Manejador)._info_sesion(True)["agentes"]), 1)
+
+    def test_codigo_malo_con_ip_sin_red(self):
+        with mock.patch.object(http.client.HTTPSConnection, "connect", side_effect=AssertionError("no debe conectar")), \
+                mock.patch.object(S, "buscar_agentes", side_effect=AssertionError("no debe buscar")):
+            st, r = self._llamar("POST", "/api/agente/emparejar", {"codigo": "12 345", "ip": "127.0.0.1", "puerto": self.puerto})
+        self.assertEqual((st, r), (400, {"error": "El código son 6 números"}))
 
     def test_sin_agente_local(self):
         self.assertIsNone(S.elegir_sesion_inicial())

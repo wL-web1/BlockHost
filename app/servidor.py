@@ -385,17 +385,39 @@ def _agente_local():
         return None
 
 
-def _pedir_codigo_local(d):
-    """POST /api/agente/codigo al agente por 127.0.0.1, comprobando que el certificado es el suyo (huella)."""
-    import http.client, ssl
+HUELLA_OK = re.compile(r"^[0-9a-f]{64}$")
+
+
+def _huella_normal(h):
+    """Huella guardada en hex (sha256 del certificado) o None si no es valida."""
+    h = str(h or "").replace(":", "").lower()
+    return h if HUELLA_OK.match(h) else None
+
+
+def _misma_huella(vista, guardada):
+    return guardada is not None and hmac.compare_digest(vista.encode("ascii"), guardada.encode("ascii"))
+
+
+def _tls_agente(ip, puerto, timeout=10):
+    """Conexion TLS con un agente (certificado propio: no se valida la cadena, se devuelve su huella para
+    compararla a mano ANTES de mandar nada). -> (conexion abierta, huella hex). Errores de red: OSError."""
     ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
     ctx.check_hostname = False
     ctx.verify_mode = ssl.CERT_NONE
-    con = http.client.HTTPSConnection("127.0.0.1", d["puerto"], context=ctx, timeout=10)
+    con = http.client.HTTPSConnection(ip, puerto, context=ctx, timeout=timeout)
     try:
         con.connect()
-        huella = hashlib.sha256(con.sock.getpeercert(binary_form=True)).hexdigest()
-        if not hmac.compare_digest(huella, str(d["huella"]).replace(":", "").lower()):
+        return con, hashlib.sha256(con.sock.getpeercert(binary_form=True)).hexdigest()
+    except BaseException:
+        con.close()
+        raise
+
+
+def _pedir_codigo_local(d):
+    """POST /api/agente/codigo al agente por 127.0.0.1, comprobando que el certificado es el suyo (huella)."""
+    con, huella = _tls_agente("127.0.0.1", d["puerto"])
+    try:
+        if not _misma_huella(huella, _huella_normal(d["huella"])):
             raise RuntimeError("El programa que contesto no es el agente de BlockHost.")
         con.request("POST", "/api/agente/codigo", body=b"{}",
                     headers={"X-BlockHost-Credencial": d["credencial"], "Content-Type": "application/json"})
@@ -533,7 +555,7 @@ class SesionAgente(_Comun):
         self.cli = None
         self.id, self.nombre = info["id"], info.get("nombre") or ""
         self.ip, self.puerto = info["ip"], int(info["puerto"])
-        self.huella = str(info["huella"]).replace(":", "").lower()
+        self.huella = _huella_normal(info.get("huella"))      # None (no valida) -> nunca conecta
         self._credencial = info["credencial"]
         self.macs = info.get("macs") or []
         self.host, self.usuario, self._pw = self.ip, "", None
@@ -545,17 +567,11 @@ class SesionAgente(_Comun):
 
     def _conexion(self, timeout):
         """Conexion TLS ya comprobada: la huella se compara ANTES de mandar la credencial."""
-        ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
-        ctx.check_hostname = False
-        ctx.verify_mode = ssl.CERT_NONE          # el certificado es propio: se comprueba la huella a mano
-        con = http.client.HTTPSConnection(self.ip, self.puerto, context=ctx, timeout=5)
         try:
-            con.connect()
-            vista = hashlib.sha256(con.sock.getpeercert(binary_form=True)).hexdigest()
+            con, vista = _tls_agente(self.ip, self.puerto, timeout=5)
         except (OSError, ValueError) as e:
-            con.close()
             raise ConnectionError(f"No se pudo conectar con {self.ip}: {e}") from e
-        if not hmac.compare_digest(vista, self.huella):
+        if not _misma_huella(vista, self.huella):
             con.close()
             raise HuellaCambiada(vista)
         con.sock.settimeout(timeout)
@@ -657,15 +673,18 @@ def sesion_agente_local():
 def elegir_sesion_inicial():
     """Un solo cerebro: si el agente de esta PC vive, la ventana lo usa a el (nunca abre una sesion propia).
     -> SesionAgente conectada, o None si no hay agente local."""
-    s = sesion_agente_local()
-    if s is None:
-        return None
     try:
+        s = sesion_agente_local()
+        if s is None:
+            return None
         s.conectar()
-    except (HuellaCambiada, ConnectionError, PermissionError) as e:
-        anotar(f"agente de esta PC: no se pudo usar ({e})")
+        return s
+    except Exception as e:                # huella no valida o cambiada, sin acceso, sin red: nunca tumbar main()
+        try:
+            anotar(f"agente de esta PC: no se pudo usar ({type(e).__name__})")
+        except OSError:
+            pass
         return None
-    return s
 
 
 def buscar_agentes():
@@ -689,16 +708,11 @@ def _emparejar_con(ip, puerto, codigo, id_esperado=None):
     huella_vista = [None]
 
     def llamar(ruta, datos):
-        ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
-        ctx.check_hostname = False
-        ctx.verify_mode = ssl.CERT_NONE
-        con = http.client.HTTPSConnection(ip, puerto, context=ctx, timeout=10)
+        con, vista = _tls_agente(ip, puerto)
         try:
-            con.connect()
-            vista = hashlib.sha256(con.sock.getpeercert(binary_form=True)).hexdigest()
             if huella_vista[0] is None:
                 huella_vista[0] = vista
-            elif not hmac.compare_digest(vista, huella_vista[0]):      # otro equipo a mitad del emparejamiento
+            elif not _misma_huella(vista, huella_vista[0]):      # otro equipo a mitad del emparejamiento
                 raise HuellaCambiada(vista)
             con.request("POST", ruta, body=json.dumps(datos).encode("utf-8"), headers={"Content-Type": "application/json"})
             r = con.getresponse()
@@ -2775,6 +2789,8 @@ def clave_servidor():
     """Cada servidor tiene sus propios datos (nombre, direcciones): esta PC con Windows, esta PC con Linux o una IP."""
     modo = SESION.modo if SESION._pw is not None else CONFIG.get("modo")
     if modo == "agente":
+        if SESION.id == "local":          # el agente de esta misma PC: se siguen usando sus datos de siempre
+            return "windows" if SISTEMA == "windows" else "local"
         return "agente:" + SESION.id
     return "windows" if modo == "windows" else "local" if modo == "local" else "ip:" + (CONFIG.get("host") or "")
 
@@ -2900,8 +2916,8 @@ class Manejador(BaseHTTPRequestHandler):
             SESION.cerrar()
             return self._json({"error": "PELIGRO: la PC del servidor no es la misma de antes (su huella cambio). "
                                         "No se conecto.", "huella": True}, 502)
-        except ConnectionError:
-            return self._json({"error": "No se pudo hablar con la PC del servidor. Revisa que este prendida y en la misma red."}, 502)
+        except Exception:                 # sin red, o la sesion cambio mientras tanto
+            return self._json({"error": "No se pudo hablar con la PC del servidor."}, 502)
         if SesionAgente.sin_acceso(codigo, datos):
             anotar("la PC del servidor quito el acceso a esta PC")
             SESION.cerrar()
@@ -2914,7 +2930,7 @@ class Manejador(BaseHTTPRequestHandler):
         if conectado and SESION.modo == "agente":
             agente = {"id": SESION.id, "nombre": SESION.nombre, "modo_real": SESION.modo_real}
         return {"agente": agente, "agente_local": {"activo": _agente_local() is not None},
-                "agentes": [{"id": a.get("id"), "nombre": a.get("nombre")} for a in CONOCIDOS.lista()]}
+                "agentes": [{"id": a.get("id"), "nombre": a.get("nombre")} for a in CONOCIDOS.lista()] if self._ventana() else []}
 
     @staticmethod
     def _despues_de_entrar():
@@ -3053,7 +3069,7 @@ class Manejador(BaseHTTPRequestHandler):
             return self._json({"error": "datos no validos"}, 400)
         ULTIMO_PING[0] = time.time()
         ruta = self.path
-        if self._reenviable(ruta.split("?")[0]) and not (ruta == "/api/accion" and d.get("tipo") in ACCIONES_LOCALES):
+        if ruta.startswith("/api/") and self._reenviable(ruta.split("?")[0]) and not (ruta == "/api/accion" and d.get("tipo") in ACCIONES_LOCALES):
             return self._reenviar(crudo or b"{}")
         try:
             if ruta.startswith("/api/agente/") and ruta in RUTAS_LOCALES and not self._ventana():
