@@ -2609,6 +2609,7 @@ function mostrarApp(info) {
                  host: local ? "este equipo" : ag ? (ag.nombre || "PC del servidor") : (info.host || ""),
                  usuario: ag ? "" : (local ? info.usuario_local : info.usuario) || info.usuario || "" };
   sesionActiva = true; usuarioActual = sesionInfo.usuario;
+  if (ag && ag.protocolo_ok === false) aviso("Actualiza BlockHost en la PC del servidor", "mal");
   localStorage.setItem("bienvenidaVista", "1");
   Conectar.parar();
   $("#pantallaBienvenida").classList.add("oculto"); $("#pantallaLogin").classList.add("oculto"); $("#app").classList.remove("oculto");
@@ -2934,6 +2935,15 @@ async function entrarAgente(id, nombre, volver) {
   const r = await loginAgente(id);
   if (Conectar.vigente(t)) resultadoAgente(r, id, nombre, volver);
 }
+// al abrir: se entra sola a la ultima PC; si no contesta, se elige desde "Tus servidores"
+async function entrarUltimoAgente(id, nombre) {
+  const volver = () => { Conectar.parar(); mostrarLogin(); };
+  const t = Conectar.mostrar(cabConectar(nombre || "PC del servidor"), esperaConectar("Conectando..."));
+  const r = await loginAgente(id);
+  if (!Conectar.vigente(t)) return;
+  if (r.error && !r.huella && r.error !== "sin_acceso") { volver(); return cambiarServidor(`No pude conectar con ${nombre || "la PC del servidor"}.`); }
+  resultadoAgente(r, id, nombre, volver);
+}
 async function resultadoAgente(r, id, nombre, volver) {
   if (r.error === "sin_acceso") return;     // ya se volvio a "Tus servidores"
   if (r.huella) return pantallaPeligro(id, nombre, r.error, volver);
@@ -3012,8 +3022,12 @@ function mostrarBienvenida() {
 function bvPaso(n) {
   $("#bvPaso1").classList.toggle("oculto", n !== 1); $("#bvPaso2").classList.toggle("oculto", n !== 2);
   const aqui = $("#bvAqui"), puede = !!(infoLogin.puede_local || infoLogin.puede_windows);
-  aqui.disabled = $("#bvSeraServidor").disabled = !puede;
+  aqui.disabled = !puede;
   $("#bvAquiTxt").textContent = puede ? "Esta PC sera el servidor" : "Pronto en Windows";
+  // por ahora el agente solo existe en Windows
+  const agenteAqui = puede && infoLogin.sistema === "windows";
+  $("#bvSeraServidor").disabled = !agenteAqui;
+  $("#bvSeraTxt").textContent = agenteAqui ? "La controlas desde otra PC" : ({ linux: "Pronto en Linux", mac: "Pronto en Mac" }[infoLogin.sistema] || "Pronto");
   animarEntrada($(n === 1 ? "#bvPaso1" : "#bvPaso2"), "entra-modal");
   const primero = $(n === 1 ? "#bvNuevo" : (puede ? "#bvAqui" : "#bvOtra")); if (primero) primero.focus();
 }
@@ -3067,6 +3081,7 @@ setInterval(async () => {
       if (PAGINAS[sec] && TITULOS[sec]) { actual = sec; if (sub && PAGINAS[sec].abrir) PAGINAS[sec].abrir(sub, true); }
     }
     if (!s.conectado && s.puede_windows && s.ultimo_modo === "windows") return entrarWindows();
+    if (!s.conectado && s.ultimo_agente) return entrarUltimoAgente(s.ultimo_agente.id, s.ultimo_agente.nombre);
     if (s.conectado && s.modo === "agente") mostrarApp(infoDeSesion(s, { modo: "agente", agente: { id: "" } }));
     else if (s.conectado && s.modo === "windows") mostrarApp({ modo: "windows", host: "", usuario: s.usuario_local });
     else if (s.conectado) mostrarApp(s.modo === "local" ? { modo: "local", host: "", usuario: s.usuario_local || s.usuario } : { modo: "remoto", host: s.host, usuario: s.usuario });

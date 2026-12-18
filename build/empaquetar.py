@@ -6,9 +6,9 @@ Resultado en build/salida/:
   BlockHost/                     la carpeta lista para usar (app/BlockHost.exe, app/web, minipc/...)
   BlockHost-windows.zip          lo que se sube a GitHub Releases
   BlockHost-windows.zip.sha256   su huella (la app la revisa antes de actualizarse)
-Necesita: pip install pyinstaller paramiko psutil pywebview
+Necesita: pip install pyinstaller paramiko psutil pywebview spake2
 """
-import hashlib, os, re, shutil, subprocess, sys, zipfile
+import hashlib, importlib.util, os, re, shutil, subprocess, sys, zipfile
 
 RAIZ = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 B = os.path.join(RAIZ, "build")
@@ -21,7 +21,18 @@ def version():
     return re.search(r'^VERSION = "([\d.]+)"', texto, re.M).group(1)
 
 
+NECESITA = ("PyInstaller", "paramiko", "psutil", "webview", "spake2")
+
+
+def faltan():
+    """Librerias que no estan instaladas (sin ellas el exe sale roto sin avisar)."""
+    return [m for m in NECESITA if importlib.util.find_spec(m) is None]
+
+
 def main():
+    falta = faltan()
+    if falta:
+        sys.exit("Falta instalar: " + " ".join(falta) + "\n(pip install pyinstaller paramiko psutil pywebview spake2)")
     v = version()
     print(f"BlockHost {v}")
     subprocess.run([sys.executable, "-m", "PyInstaller", "--noconfirm", "--clean", "--log-level", "WARN",
