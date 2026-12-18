@@ -85,6 +85,7 @@ const ICONOS = {
   x: ["M6 6l12 12M18 6L6 18"],
   volver: ["M19 12H5", "M11 18l-6-6 6-6"],
   pincel: ["M14.5 4.5l5 5L10 19l-5 1 1-5z", "M12.5 6.5l5 5", "M4 21c1.5-1.5 3-1.2 3-3"],
+  pcs: ["M2 5h13v9H2z", "M6 18h5M8.5 14v4", "M18 8h4v12h-4z", "M20 16.5h.01"],
 };
 function ico(nombre, clase) {
   const svg = document.createElementNS(NS, "svg");
@@ -257,8 +258,16 @@ async function apiReal(ruta, cuerpo) {
   try { r = await fetch(ruta, op); } catch { throw new Error("El programa se cerro. Vuelve a abrir BlockHost."); }
   const j = await r.json().catch(() => ({}));
   if (r.status === 401 && j.error === "sin_sesion") { if (sesionActiva) mostrarLogin("La sesion se cerro. Vuelve a entrar."); throw new Error("Sin sesion"); }
-  if (!r.ok) throw new Error(j.error || `Error ${r.status}`);
+  if (r.status === 401 && j.error === "sin_acceso") { sinAcceso(); throw Object.assign(new Error("Sin sesion"), { datos: j }); }
+  if (!r.ok) throw Object.assign(new Error(j.error || `Error ${r.status}`), { datos: j });
   return j;
+}
+// la PC del servidor le quito el acceso a esta PC: volver a "Tus servidores"
+function sinAcceso() {
+  if (sinAcceso.yendo) return;
+  sinAcceso.yendo = true; sesionActiva = false; clearTimeout(reloj);
+  mostrarLogin("Ya no tienes acceso a esta PC");
+  cambiarServidor("Ya no tienes acceso a esta PC").finally(() => { sinAcceso.yendo = false; });
 }
 
 function aviso(texto, tipo = "bien") {
@@ -2274,6 +2283,7 @@ const CATEGORIAS = [
   ["rendimiento", "tareas", "Rendimiento", "Servicios, red, memoria y procesos"],
   ["seguridad", "seguridad", "Seguridad", "Revision y contrasena"],
   ["pc", "monitor", "Esta computadora", "Prender con Windows, no dormir, firewall"],
+  ["otras", "pcs", "Otras PCs", "Quién puede manejar este servidor"],
   ["crear", "mas", "Crear otro servidor", "Paper, Fabric, Forge... en la version que quieras"]];     // abre el asistente "instalar"
 definir("ajustes", {
   ...AJUSTES_MOVIDOS,
@@ -2295,6 +2305,7 @@ definir("ajustes", {
     this.ram = el("div", { class: "columna" }, el("p", { class: "muted" }, "Revisando..."));
     this.loader = el("div", { class: "columna" }, el("p", { class: "muted" }, "Revisando..."));
     this.cajaPc = el("div", { class: "columna" }, el("p", { class: "muted" }, "Revisando..."));
+    this.cajaOtras = el("div", { class: "columna" }, el("p", { class: "muted" }, "Revisando..."));
     this.ajustes = el("div", { class: "ajustes-rejilla" }, el("p", { class: "muted" }, "Cargando..."));
     this.btnGuardar = boton("Guardar cambios", "guardar", "gris", () => this.guardarAjustes());
     this.iconoImg = el("img", { alt: "", width: 48, height: 48 });
@@ -2328,6 +2339,7 @@ definir("ajustes", {
         ayProps.texto, this.ajustes, pie(boton("Reglas de juego", "cubo", "gris", () => irA("mundos")), this.btnGuardar)],
       loader: [this.loader],
       pc: [this.cajaPc],
+      otras: [this.cajaOtras, pie(boton("Agregar otra PC", "mas", "", () => { agregarOtraPC(() => this.cargarOtras()); }))],
       rendimiento: [$("#pag-rendimiento")],
       seguridad: [$("#pag-seguridad")]
     };
@@ -2375,8 +2387,8 @@ definir("ajustes", {
     vaciar(this.sesion,
       el("div", { class: "ajustes-rejilla" },
         control("Servidor abierto", el("span", { class: "ctl-dato" }, local ? "Esta computadora" : (s.host || "—")), "div"),
-        s.windows ? null : control("Usuario de Linux", el("span", { class: "ctl-dato" }, s.usuario || "—"), "div"),
-        s.windows ? null : control("Cierre automatico", el("span", { class: "ctl-dato" }, "20 min sin uso"), "div"),
+        s.windows || s.agente ? null : control("Usuario de Linux", el("span", { class: "ctl-dato" }, s.usuario || "—"), "div"),
+        s.windows || s.agente ? null : control("Cierre automatico", el("span", { class: "ctl-dato" }, "20 min sin uso"), "div"),
         control("Version de BlockHost", el("span", { class: "ctl-dato" }, Actualizacion && Actualizacion.info ? Actualizacion.info.actual : "—",
           botonIco("reiniciar", "mini gris", "Buscar actualizaciones", () => Actualizacion.revisar(true))), "div")),
       el("div", { class: "pie-cat" }, boton("Cambiar de servidor", "servidor", "gris", cambiarServidor), el("span", { class: "espacio" }),
@@ -2402,6 +2414,7 @@ definir("ajustes", {
     vaciar(this.cajaPc,
       opcion("inicio", "Prender al iniciar Windows", "Cuando prendes la computadora y entras a tu usuario, el servidor se prende solo, sin abrir BlockHost."),
       opcion("no_dormir", "No dormir con jugadores", "Mientras alguien esta jugando, Windows no pone la computadora a dormir. Cuando no hay nadie, vuelve a lo normal."),
+      opcion("nunca_dormir", "No dormir nunca", "La computadora no se duerme sola nunca. Sirve si la manejas desde otra PC."),
       el("div", { class: "opcion-pc" },
         control("Puerto en el Firewall", fw.abierto ? el("span", { class: "pill ok" }, "Abierto") :
           boton("Abrir puerto", "candado", "mini", async () => {
@@ -2415,6 +2428,28 @@ definir("ajustes", {
       el("p", { class: "muted peq" }, d.vigilante
         ? "El vigilante de BlockHost esta activo: si el servidor se cae lo vuelve a prender, aunque cierres esta ventana."
         : "El vigilante de BlockHost se activa en cuanto haya un servidor creado."));
+  },
+  async cargarOtras() {
+    let d;
+    try { d = await api("/api/agente/pcs"); }
+    catch (e) { if (e.message !== "Sin sesion") vaciar(this.cajaOtras, alerta("AVISO", "No se pudo ver la lista de PCs", e.message)); return; }
+    const pcs = d.pcs || [];
+    vaciar(this.cajaOtras, el("p", { class: "muted peq" }, "Estas PCs pueden manejar el servidor desde la red de tu casa."),
+      pcs.length ? el("div", { class: "cartas lista-filas" }, pcs.map(p => {
+        const yo = p.id === d.yo;
+        return el("div", { class: "fila-item" }, orbe("monitor", yo ? "" : "gris"),
+          el("div", { class: "fila-item-txt" }, el("span", { class: "pc-nombre" }, el("b", {}, p.nombre || "PC sin nombre"), yo ? el("span", { class: "pill ok" }, "Esta PC") : null),
+            el("span", { class: "muted peq" }, `Tiene acceso desde el ${fechaTxt(p.desde)} · Última vez: ${haceTxt(p.visto)}`)),
+          boton("Quitar acceso", "basura", "mini rojo", () => this.quitarPC(p, yo)));
+      })) : vacioBonito("pcs", "Ninguna otra PC tiene acceso", "Toca Agregar otra PC para darle acceso a una."));
+  },
+  async quitarPC(p, yo) {
+    const txt = yo ? "Esta PC dejará de manejar el servidor. Para volver a entrar vas a necesitar un código nuevo."
+      : `${p.nombre || "Esa PC"} ya no podrá manejar el servidor. Si la quieres de vuelta, dale un código nuevo.`;
+    if (!await confirmar("Quitar acceso", txt, true)) return;
+    try { await api("/api/agente/quitar", { id: p.id }); aviso("Acceso quitado."); }
+    catch (e) { if (e.message !== "Sin sesion") aviso(e.message, "mal"); }
+    this.cargarOtras();
   },
   async cargarDormido() {
     let d;
@@ -2467,6 +2502,7 @@ definir("ajustes", {
     if (c === "ram") this.cargarRam();
     if (c === "loader") this.cargarLoader();
     if (c === "pc") this.cargarPc();
+    if (c === "otras") this.cargarOtras();
     if (c === "mundo") {
       api("/api/proyecto").then(p => { if (document.activeElement !== this.nombreSrv) this.nombreSrv.value = p.nombre || ""; }).catch(() => {});
       api("/api/icono", {}).then(r => { if (r.png) this.iconoImg.src = "data:image/png;base64," + r.png; else this.iconoImg.removeAttribute("src"); }).catch(() => {});
@@ -2509,13 +2545,16 @@ let sesionActiva = false, ultimaActividad = Date.now();
 let sesionInfo = { modo: "remoto", host: "", usuario: "" };            // con que equipo estamos conectados
 let infoLogin = { puede_local: false, usuario_local: "" }, modoLogin = "remoto";
 function mostrarLogin(msg) {
-  sesionActiva = false; clearTimeout(reloj);
+  sesionActiva = false; clearTimeout(reloj); Conectar.parar();
   $("#app").classList.add("oculto"); $("#pantallaBienvenida").classList.add("oculto"); $("#pantallaLogin").classList.remove("oculto");
   if (msg) { $("#loginMsg").textContent = msg; $("#loginMsg").dataset.aviso = "1"; }
   $("#lPw").value = ""; $("#lPw").focus();
 }
 let usuarioActual = "", claveAbierta = null;
-const claveDe = info => info.modo === "windows" ? "windows" : info.modo === "local" ? "local" : "ip:" + (info.host || "");
+const claveDe = info => info.modo === "agente" ? (info.agente.id === "local" ? (infoLogin.puede_windows ? "windows" : "local") : "agente:" + info.agente.id)
+  : info.modo === "windows" ? "windows" : info.modo === "local" ? "local" : "ip:" + (info.host || "");
+// lo que responde /api/sesion -> lo que necesita mostrarApp
+const infoDeSesion = (s, otro) => s && s.modo === "agente" && s.agente ? { modo: "agente", agente: s.agente } : otro;
 // ------------------------------------------------------------ actualizaciones de BlockHost
 var Actualizacion = {     // var: pintarSesion la puede leer aunque se llame antes de esta linea
   info: null, mostrada: false,
@@ -2554,16 +2593,22 @@ var Actualizacion = {     // var: pintarSesion la puede leer aunque se llame ant
 };
 
 function mostrarApp(info) {
+  if (info.modo === "agente") info.agente = info.agente || {};
   // otro servidor que el que ya estaba en pantalla: se recarga para no mostrar datos del anterior
   const clave = claveDe(info);
   if (claveAbierta && claveAbierta !== clave) return location.reload();
   claveAbierta = clave;
-  const local = info.modo === "local" || info.modo === "windows";
-  document.body.classList.toggle("modo-windows", info.modo === "windows");
-  sesionInfo = { modo: local ? "local" : "remoto", windows: info.modo === "windows", host: local ? "este equipo" : (info.host || ""),
-                 usuario: (local ? info.usuario_local : info.usuario) || info.usuario || "" };
+  // con la PC del servidor por codigo, se oculta lo mismo que si estuvieras sentado en ella (modo_real)
+  const ag = info.modo === "agente" ? info.agente : null, real = ag ? ag.modo_real : info.modo;
+  const local = info.modo === "local" || info.modo === "windows" || (!!ag && ag.id === "local");
+  document.body.classList.toggle("modo-windows", real === "windows");
+  document.body.classList.toggle("con-otras-pcs", !!ag || !!(infoLogin.agente_local && infoLogin.agente_local.activo));
+  sesionInfo = { modo: local ? "local" : "remoto", windows: real === "windows", agente: ag,
+                 host: local ? "este equipo" : ag ? (ag.nombre || "PC del servidor") : (info.host || ""),
+                 usuario: ag ? "" : (local ? info.usuario_local : info.usuario) || info.usuario || "" };
   sesionActiva = true; usuarioActual = sesionInfo.usuario;
   localStorage.setItem("bienvenidaVista", "1");
+  Conectar.parar();
   $("#pantallaBienvenida").classList.add("oculto"); $("#pantallaLogin").classList.add("oculto"); $("#app").classList.remove("oculto");
   vaciar($("#infoConexion"), ico(sesionInfo.modo === "local" ? "monitor" : "enlace"),
     sesionInfo.modo === "local" ? "Esta computadora" : sesionInfo.host || "conectado", ico("abajo"));
@@ -2579,22 +2624,45 @@ function mostrarApp(info) {
   }).catch(() => {});
 }
 async function cerrarSesion() { sesionActiva = false; await api("/api/logout", {}).catch(() => {}); mostrarLogin("Sesion cerrada."); }
-// cambiar entre tus servidores: esta computadora y la PC a la que te conectas
-async function cambiarServidor() {
+// cambiar entre tus servidores: esta computadora, la PC a la que te conectas y las PCs emparejadas con codigo
+async function cambiarServidor(msg) {
+  if (typeof msg !== "string") msg = "";     // tambien se usa como manejador de clic (llega el evento)
   let s = infoLogin;
   try { s = infoLogin = await api("/api/sesion"); } catch { /* se usan los datos que ya habia */ }
-  const abierto = claveAbierta, lista = [];
+  const abierto = sesionActiva ? claveAbierta : null, lista = [];
   if (s.puede_windows || s.puede_local) lista.push({ clave: s.puede_windows ? "windows" : "local", ico: "monitor", t: "Esta computadora", d: s.puede_windows ? "El servidor corre en esta PC" : "Esta PC con Linux" });
   if (s.host) lista.push({ clave: "ip:" + s.host, ico: "servidor", t: s.host, d: `Otra computadora${s.usuario ? " · " + s.usuario : ""}` });
-  lista.push({ clave: "nuevo", ico: "mas", t: "Conectar otra computadora", d: "Escribe su IP y contrasena" });
-  const elegido = await modal("Tus servidores", el("div", { class: "bv-opciones" }, lista.map(x => {
+  const extras = [{ clave: "nuevo", ico: "mas", t: "Conectar otra computadora", d: "Escribe su IP y contrasena" },
+    { clave: "codigo", ico: "pcs", t: "Controlar otra PC", d: "Con un código de 6 números" }];
+  const opcion = x => {
     const es = x.clave === abierto;
     return el("button", { type: "button", class: "bv-opcion" + (es ? " abierto" : ""), disabled: es ? "" : null, onclick: () => $("#modal").cerrar(x.clave) },
       el("span", { class: "bv-ico" }, ico(x.ico)), el("span", { class: "bv-txt" }, el("b", {}, x.t), el("span", {}, es ? "Abierto ahora" : x.d)));
-  })), [{ texto: "Cerrar", clase: "gris", valor: null }]);
+  };
+  // PCs emparejadas (clave agente:<id>); cada una con su boton "Olvidar"
+  const agentes = new Map();
+  for (const a of [...(s.agentes || []), ...(s.agente && s.agente.id !== "local" ? [s.agente] : [])]) agentes.set(a.id, a.nombre || "PC del servidor");
+  const filaAgente = (id, nombre) => el("div", { class: "sel-fila" }, opcion({ clave: "agente:" + id, ico: "servidor", t: nombre, d: "Otra PC de tu casa" }),
+    "agente:" + id === abierto ? null : botonIco("basura", "gris", "Olvidar " + nombre, () => $("#modal").cerrar({ olvidar: id, nombre })));
+  const cajaAgentes = el("div", { class: "bv-opciones" }, [...agentes].map(([id, n]) => filaAgente(id, n)));
+  if (!s.agentes) api("/api/agente/buscar", {}).then(r => {     // sin la lista guardada: las que contestan en la red
+    for (const a of r.agentes || []) if (a.emparejado && !agentes.has(a.id)) { agentes.set(a.id, a.nombre); cajaAgentes.append(filaAgente(a.id, a.nombre)); }
+  }).catch(() => {});
+  const elegido = await modal("Tus servidores", el("div", { class: "bv-opciones" }, msg ? alerta("AVISO", msg) : null,
+    lista.map(opcion), cajaAgentes, extras.map(opcion)), [{ texto: "Cerrar", clase: "gris", valor: null }]);
+  if (elegido && elegido.olvidar) {
+    if (await confirmar("Olvidar " + elegido.nombre, `Ya no va a salir en tu lista. Para volver a usarla vas a necesitar un código nuevo de esa PC.`, true)) {
+      try { await api("/api/agente/olvidar", { id: elegido.olvidar }); aviso(`Listo, se olvidó ${elegido.nombre}.`); }
+      catch (e) { aviso(e.message, "mal"); }
+    }
+    return cambiarServidor(msg);
+  }
   if (!elegido || elegido === abierto) return;
   sesionActiva = false;
   await api("/api/logout", {}).catch(() => {});
+  const alLogin = () => { Conectar.parar(); mostrarLogin(); };
+  if (elegido.startsWith("agente:")) return entrarAgente(elegido.slice(7), agentes.get(elegido.slice(7)), alLogin);
+  if (elegido === "codigo") return pantallaControlar(alLogin);
   if (elegido === "windows") return entrarWindows();
   if (elegido === "local") { elegirModoLogin("local"); return mostrarLogin("Escribe tu contrasena de Linux"); }
   elegirModoLogin("remoto"); localStorage.setItem("modoLogin", "remoto");
@@ -2673,8 +2741,8 @@ $("#formLogin").addEventListener("submit", async ev => {
     localStorage.setItem("modoLogin", modoLogin);
     if (r.sincronizados && r.sincronizados.length) aviso("PC del servidor actualizada: " + r.sincronizados.join(", "));
     let s = null; try { s = await api("/api/sesion"); } catch { /* se usan los datos del formulario */ }
-    mostrarApp(local ? { modo: "local", host: "", usuario: (s && (s.usuario_local || s.usuario)) || infoLogin.usuario_local }
-      : { modo: "remoto", host: datos.host, usuario: datos.usuario });
+    mostrarApp(infoDeSesion(s, local ? { modo: "local", host: "", usuario: (s && (s.usuario_local || s.usuario)) || infoLogin.usuario_local }
+      : { modo: "remoto", host: datos.host, usuario: datos.usuario }));
   } catch (e) { $("#lError").textContent = e.message; }
   finally { $("#lBtn").disabled = false; $("#lBtn").textContent = "Entrar"; }
 });
@@ -2684,11 +2752,259 @@ async function entrarWindows() {
   try {
     await api("/api/login", { modo: "windows" });
     localStorage.setItem("modoLogin", "local"); localStorage.setItem("bienvenidaVista", "1");
-    mostrarApp({ modo: "windows", host: "", usuario: infoLogin.usuario_local });
+    let s = null; try { s = infoLogin = await api("/api/sesion"); } catch { /* se usan los datos que ya habia */ }
+    mostrarApp(infoDeSesion(s, { modo: "windows", host: "", usuario: infoLogin.usuario_local }));
   } catch (e) { mostrarLogin(); $("#lError").textContent = e.message; }
 }
+// ------------------------------------------------------------ conectar con codigo (manejar la PC del servidor desde otra PC)
+const venceTxt = s => `El código vence en ${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+const aFecha = v => { if (v === null || v === undefined || v === "") return null; const d = new Date(typeof v === "number" && v < 1e12 ? v * 1000 : v); return isNaN(d) ? null : d; };
+const fechaTxt = v => { const d = aFecha(v); return d ? d.toLocaleDateString([], { day: "numeric", month: "short", year: "numeric" }) : "—"; };
+const haceTxt = v => { const d = aFecha(v); if (!d) return "nunca"; const s = (Date.now() - d) / 1000; return s < 90 ? "hace un momento" : "hace " + dur(s); };
+// el codigo en 6 casillas grandes, para leerlo
+const casillasCodigo = codigo => el("div", { class: "codigo", role: "img", "aria-label": "Código " + String(codigo).split("").join(" ") },
+  String(codigo).split("").slice(0, 6).map(d => el("span", { class: "casilla", "aria-hidden": "true" }, d)));
+// 6 casillas para escribir el codigo; pegar "123 456" (o "123-456") llena todas
+function entradaCodigo(alCambiar) {
+  const cajas = [0, 1, 2, 3, 4, 5].map(i => el("input", { type: "text", class: "casilla", inputmode: "numeric", autocomplete: "off", spellcheck: "false", "aria-label": `Número ${i + 1} de 6` }));
+  const cambio = () => { if (alCambiar) alCambiar(); };
+  const llenar = (desde, texto) => {
+    const d = String(texto).replace(/\D/g, "").slice(0, 6);
+    if (!d) return cambio();
+    if (d.length === 6) desde = 0;
+    let i = desde;
+    for (const c of d) { if (i > 5) break; cajas[i++].value = c; }
+    cajas[Math.min(i, 5)].focus();
+    cambio();
+  };
+  cajas.forEach((c, i) => {
+    c.addEventListener("keydown", e => {
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      if (/^\d$/.test(e.key)) { e.preventDefault(); c.value = e.key; if (i < 5) cajas[i + 1].focus(); cambio(); }
+      else if (e.key === "Backspace") { e.preventDefault(); if (c.value) c.value = ""; else if (i > 0) { cajas[i - 1].value = ""; cajas[i - 1].focus(); } cambio(); }
+      else if (e.key === "ArrowLeft" && i > 0) { e.preventDefault(); cajas[i - 1].focus(); }
+      else if (e.key === "ArrowRight" && i < 5) { e.preventDefault(); cajas[i + 1].focus(); }
+      else if (e.key.length === 1) e.preventDefault();     // letras y espacios no entran
+    });
+    c.addEventListener("input", () => { const v = c.value; c.value = ""; llenar(i, v); });     // autocompletar, teclados del celular
+    c.addEventListener("paste", e => { e.preventDefault(); llenar(i, (e.clipboardData || window.clipboardData).getData("text")); });
+    c.addEventListener("focus", () => c.select());
+  });
+  return {
+    caja: el("div", { class: "codigo", role: "group", "aria-label": "Código de 6 números" }, cajas),
+    valor: () => cajas.map(c => c.value).join(""),
+    enfocar: () => (cajas.find(c => !c.value) || cajas[5]).focus()
+  };
+}
+// sigue un codigo abierto: cuenta atras cada segundo y pregunta al agente cada 2 s si ya se conecto otra PC
+function vigilarCodigo(segundos, { cuenta, vivo, alConectar, alVencer }) {
+  let fin = Date.now() + segundos * 1000, inicial, primera = true, ultima = 0, esperando = false, terminado = false;
+  const parar = () => { terminado = true; clearInterval(t); };
+  const preguntar = () => {
+    esperando = true; ultima = Date.now();
+    api("/api/agente/codigo_estado").then(r => {
+      if (terminado || !vivo()) return;
+      const resta = (fin - Date.now()) / 1000;
+      if (primera) { primera = false; inicial = r.codigo ? r.conectada : undefined; }     // "conectada" puede ser de un codigo anterior
+      if (r.codigo && r.expira_s) fin = Date.now() + r.expira_s * 1000;
+      else if (r.conectada && (r.conectada !== inicial || resta > 1)) { parar(); alConectar(r.conectada); }
+      else if (!r.codigo) { parar(); alVencer(); }
+    }).catch(() => { /* se vuelve a preguntar */ }).finally(() => { esperando = false; });
+  };
+  const tic = () => {
+    if (terminado) return;
+    if (!vivo()) return parar();
+    const resta = Math.max(0, Math.round((fin - Date.now()) / 1000));
+    cuenta.textContent = venceTxt(resta);
+    if (resta <= 0) { parar(); return alVencer(); }
+    if (!esperando && Date.now() - ultima >= 2000) preguntar();
+  };
+  const t = setInterval(tic, 1000); tic();
+  return parar;
+}
+// pantalla propia (como la bienvenida) para el codigo, escribirlo y los problemas al conectar
+const Conectar = {
+  turno: 0,
+  mostrar(...hijos) {
+    $("#app").classList.add("oculto"); $("#pantallaLogin").classList.add("oculto"); $("#pantallaBienvenida").classList.add("oculto");
+    $("#pantallaConectar").classList.remove("oculto");
+    const caja = $("#cajaConectar");
+    vaciar(caja, ...hijos);
+    animarEntrada(caja, "entra-der");
+    const foco = caja.querySelector("input, .btn:not(.gris)"); if (foco) foco.focus();
+    return ++this.turno;
+  },
+  vigente(t) { return t === this.turno && !$("#pantallaConectar").classList.contains("oculto"); },
+  parar() { this.turno++; $("#pantallaConectar").classList.add("oculto"); }
+};
+const cabConectar = (titulo, linea, icono, color) => el("div", { class: "login-cab" },
+  icono ? orbe(icono, color, true) : el("img", { src: "/icono.png", alt: "", width: 56, height: 56 }), el("h1", {}, titulo), linea ? el("p", { class: "muted" }, linea) : null);
+const esperaConectar = texto => el("p", { class: "muted centro conectar-espera", role: "status" }, el("span", { class: "girando", "aria-hidden": "true" }), texto);
+const pieConectar = (...hijos) => el("div", { class: "pie-login" }, ...hijos);
+const volverBienvenida = () => { Conectar.parar(); mostrarBienvenida(); };
+const datosError = e => e.datos && Object.keys(e.datos).length ? e.datos : { error: e.message };
+function errorConectar(titulo, texto, reintentar, volver) {
+  Conectar.mostrar(cabConectar(titulo), alerta("AVISO", texto),
+    pieConectar(boton("Volver", "volver", "gris mini", volver), el("span", { class: "espacio" }), boton("Reintentar", "reiniciar", "mini", reintentar)));
+}
+
+// --- en la PC del servidor: "Esta PC sera el servidor"
+async function pantallaSeraServidor(pw) {
+  const t = Conectar.mostrar(cabConectar("Esta PC será el servidor", "Si la computadora pide permiso, toca Sí."), esperaConectar("Preparando esta PC..."));
+  let r;
+  try { r = await api("/api/agente/activar", pw ? { pw } : {}); } catch (e) { r = datosError(e); }
+  if (!Conectar.vigente(t)) return;
+  if (r.pide_pw) return pedirPwAgente();
+  if (r.error && pw) return pedirPwAgente(r.error);
+  if (r.error || !r.codigo) return errorConectar("Esta PC será el servidor", r.error || "No se pudo preparar esta PC.", () => pantallaSeraServidor(), volverBienvenida);
+  mostrarCodigoAgente(r);
+}
+// Linux: la contrasena se pide una sola vez, para dejar la PC lista
+function pedirPwAgente(error) {
+  const pw = el("input", { type: "password", id: "agPw", autocomplete: "off", required: true });
+  const form = el("form", { class: "columna", autocomplete: "off" },
+    el("div", { class: "campo" }, el("label", { for: "agPw" }, "Contraseña de Linux"), pw),
+    el("button", { class: "btn grande", type: "submit" }, "Seguir"),
+    el("div", { class: "error", role: "alert" }, error || ""),
+    pieConectar(boton("Volver", "volver", "gris mini", volverBienvenida)));
+  form.addEventListener("submit", e => { e.preventDefault(); if (pw.value) pantallaSeraServidor(pw.value); });
+  Conectar.mostrar(cabConectar("Esta PC será el servidor", "Se pide una sola vez."), form);
+}
+function mostrarCodigoAgente(r) {
+  const cuenta = el("p", { class: "cuenta" }), codigo = casillasCodigo(r.codigo);
+  const pie = pieConectar(boton("Volver", "volver", "gris mini", volverBienvenida));
+  const t = Conectar.mostrar(cabConectar("Esta PC será el servidor"),
+    el("p", { class: "codigo-nombre" }, r.nombre || ""), codigo,
+    el("p", { class: "centro" }, "En la otra PC abre BlockHost y elige Controlar otra PC"), cuenta, pie);
+  vigilarCodigo(r.expira_s || 300, { cuenta, vivo: () => Conectar.vigente(t),
+    alConectar: nombre => Conectar.mostrar(cabConectar(r.nombre || "Esta PC", null, "check", "verde"),
+      el("p", { class: "centro" }, `Listo, ya la controlas desde ${nombre}. Puedes cerrar esta ventana.`),
+      pieConectar(el("span", { class: "espacio" }), boton("Usar BlockHost aquí también", "flecha", "gris mini", bvCrearAqui))),
+    alVencer: () => {
+      codigo.classList.add("vencido"); cuenta.textContent = "El código venció.";
+      vaciar(pie, boton("Volver", "volver", "gris mini", volverBienvenida), el("span", { class: "espacio" }),
+        boton("Nuevo código", "reiniciar", "mini", () => pantallaSeraServidor()));
+    } });
+}
+
+// --- en la otra PC: "Controlar otra PC"
+function pantallaControlar(volver) {
+  volver = volver || volverBienvenida;
+  const err = el("div", { class: "error", role: "alert" });
+  const elegir = el("div", { class: "bv-opciones oculto" });
+  const btn = el("button", { class: "btn grande", type: "submit" }, "Conectar");
+  // si cambia el codigo, se borra el error y vuelve el boton Conectar
+  const entrada = entradaCodigo(() => { err.textContent = ""; elegir.classList.add("oculto"); btn.classList.remove("oculto"); });
+  const ip = el("input", { type: "text", id: "cIp", spellcheck: "false", placeholder: "ej. 192.168.1.50" });
+  const campoIp = el("div", { class: "campo oculto" }, el("label", { for: "cIp" }, "IP de la PC del servidor"), ip);
+  const lineaIp = el("p", { class: "muted peq centro" }, el("button", { type: "button", class: "enlace-btn",
+    onclick: () => { campoIp.classList.remove("oculto"); lineaIp.remove(); ip.focus(); } }, "¿No aparece? Escribe la IP"));
+  const form = el("form", { class: "columna", autocomplete: "off" }, entrada.caja, campoIp, elegir, btn, err, lineaIp,
+    pieConectar(boton("Volver", "volver", "gris mini", volver)));
+  const t = Conectar.mostrar(cabConectar("Controlar otra PC", "Escribe el código que sale en la PC del servidor"), form);
+  const emparejar = async id => {
+    const codigo = entrada.valor();
+    if (codigo.length !== 6) { err.textContent = "El código son 6 números"; return entrada.enfocar(); }
+    const datos = { codigo };
+    if (id) datos.id = id;
+    if (!campoIp.classList.contains("oculto") && ip.value.trim()) datos.ip = ip.value.trim();
+    err.textContent = ""; btn.disabled = true; btn.classList.add("ocupado"); btn.setAttribute("aria-busy", "true");
+    let r;
+    try { r = await api("/api/agente/emparejar", datos); } catch (e) { r = datosError(e); }
+    finally { btn.disabled = false; btn.classList.remove("ocupado"); btn.removeAttribute("aria-busy"); }
+    if (!Conectar.vigente(t)) return;
+    if (r.elegir && r.elegir.length) {     // varias PCs tienen un codigo abierto: tocar la que muestra este codigo
+      vaciar(elegir, el("p", { class: "centro" }, "¿Cuál es la PC del servidor?"), r.elegir.map(x => el("button", { type: "button", class: "bv-opcion discreta", onclick: () => emparejar(x.id) },
+        el("span", { class: "bv-ico" }, ico("servidor")), el("span", { class: "bv-txt" }, el("b", {}, x.nombre)))));
+      elegir.classList.remove("oculto"); btn.classList.add("oculto");
+      return elegir.querySelector("button").focus();
+    }
+    if (r.error || !r.ok) { err.textContent = r.error || "No se pudo conectar."; elegir.classList.add("oculto"); btn.classList.remove("oculto"); return; }
+    entrarAgente(r.id, r.nombre, volver);
+  };
+  form.addEventListener("submit", e => { e.preventDefault(); emparejar(); });
+  entrada.enfocar();
+}
+async function loginAgente(id) {
+  try { return await api("/api/login", { modo: "agente", id }); } catch (e) { return datosError(e); }
+}
+async function entrarAgente(id, nombre, volver) {
+  volver = volver || (() => { Conectar.parar(); mostrarLogin(); });
+  const t = Conectar.mostrar(cabConectar(nombre || "PC del servidor"), esperaConectar("Conectando..."));
+  const r = await loginAgente(id);
+  if (Conectar.vigente(t)) resultadoAgente(r, id, nombre, volver);
+}
+async function resultadoAgente(r, id, nombre, volver) {
+  if (r.error === "sin_acceso") return;     // ya se volvio a "Tus servidores"
+  if (r.huella) return pantallaPeligro(id, nombre, r.error, volver);
+  if (r.dormida) return pantallaDormida(id, nombre, r.puede_prender, volver);
+  if (r.error) return errorConectar(nombre || "PC del servidor", r.error, () => entrarAgente(id, nombre, volver), volver);
+  localStorage.setItem("bienvenidaVista", "1");
+  let s = null; try { s = infoLogin = await api("/api/sesion"); } catch { /* se usa lo que ya se sabe */ }
+  mostrarApp(infoDeSesion(s, { modo: "agente", agente: { id, nombre } }));
+}
+// la PC del servidor no contesta: Prender (si se puede), Reintentar, y se reintenta solo cada 15 s
+function pantallaDormida(id, nombre, puedePrender, volver) {
+  const estado = el("p", { class: "muted peq centro", "aria-live": "polite" });
+  const t = Conectar.mostrar(cabConectar(nombre || "PC del servidor", "La PC del servidor está apagada o en otra red", "luna", "morado"),
+    el("p", { class: "muted peq centro" }, "Revisa que esté prendida y conectada a la misma red de tu casa."),
+    el("div", { class: "grupo-btn centrado" },
+      puedePrender ? boton("Prender", "energia", "", async () => {
+        try { const r = await api("/api/agente/prender", { id }); estado.textContent = r.error || r.mensaje || "Le mandé la señal para prender. Puede tardar 1 o 2 minutos."; }
+        catch (e) { estado.textContent = e.message; }
+      }) : null,
+      boton("Reintentar", "reiniciar", puedePrender ? "gris" : "", () => entrarAgente(id, nombre, volver))),
+    estado, pieConectar(boton("Volver", "volver", "gris mini", volver)));
+  const otraVez = async () => {
+    if (!Conectar.vigente(t)) return;
+    const r = await loginAgente(id);
+    if (!Conectar.vigente(t)) return;
+    if (r.dormida) return setTimeout(otraVez, 15000);
+    resultadoAgente(r, id, nombre, volver);
+  };
+  setTimeout(otraVez, 15000);
+}
+// la huella cambio: otra maquina contesta en lugar de la PC del servidor. No hay boton para seguir.
+function pantallaPeligro(id, nombre, texto, volver) {
+  Conectar.mostrar(cabConectar("No te conectes", null, "alerta", "rojo"),
+    alerta("CRITICO", texto || "PELIGRO: esta no parece tu PC del servidor",
+      `Otra computadora contestó en lugar de ${nombre || "tu PC del servidor"}. Puede ser alguien intentando espiar. Si reinstalaste esa PC, olvídala y conéctala de nuevo con un código.`),
+    pieConectar(boton("Volver", "volver", "gris mini", volver), el("span", { class: "espacio" }),
+      boton("Olvidar esta PC", "basura", "rojo mini", async () => {
+        if (!await confirmar("Olvidar " + (nombre || "esta PC"), "Ya no va a salir en tu lista. Para volver a usarla vas a necesitar un código nuevo de esa PC.", true)) return;
+        try { await api("/api/agente/olvidar", { id }); aviso("Listo, se olvidó esa PC."); volver(); } catch (e) { aviso(e.message, "mal"); }
+      })));
+}
+// --- Ajustes -> Otras PCs -> "Agregar otra PC": el agente da un codigo nuevo (mismo diseno de 6 casillas)
+async function agregarOtraPC(alTerminar) {
+  let r;
+  try { r = await api("/api/agente/codigo", {}); } catch (e) { if (e.message !== "Sin sesion") aviso(e.message, "mal"); return; }
+  if (!r.codigo) return aviso(r.error || "No se pudo crear el código.", "mal");
+  const cuerpo = el("div", { class: "columna" });
+  let parar = null;
+  const pintar = r => {
+    const cuenta = el("p", { class: "cuenta" }), codigo = casillasCodigo(r.codigo), pie = el("div", { class: "grupo-btn centrado" });
+    vaciar(cuerpo, codigo, el("p", { class: "centro" }, "En la otra PC abre BlockHost y elige Controlar otra PC"), cuenta, pie);
+    parar = vigilarCodigo(r.expira_s || 300, { cuenta, vivo: () => cuerpo.isConnected && !$("#cubiertaModal").classList.contains("oculto"),
+      alConectar: nombre => { vaciar(cuerpo, alerta("OK", `Listo, ${nombre} ya puede manejar este servidor.`)); alTerminar(); },
+      alVencer: () => {
+        codigo.classList.add("vencido"); cuenta.textContent = "El código venció.";
+        vaciar(pie, boton("Nuevo código", "reiniciar", "mini", async () => {
+          try { const n = await api("/api/agente/codigo", {}); if (n.codigo) pintar(n); else aviso(n.error || "No se pudo crear el código.", "mal"); }
+          catch (e) { if (e.message !== "Sin sesion") aviso(e.message, "mal"); }
+        }));
+      } });
+  };
+  const abierto = modal([orbe("pcs"), "Agregar otra PC"], cuerpo, [{ texto: "Cerrar", clase: "gris", valor: null }]);
+  pintar(r);     // despues de abrir: la vigilancia se para sola cuando la ventana ya no esta
+  await abierto;
+  if (parar) parar();
+  alTerminar();
+}
+
 // ------------------------------------------------------------ bienvenida (primera vez)
 function mostrarBienvenida() {
+  Conectar.parar();
   $("#app").classList.add("oculto"); $("#pantallaLogin").classList.add("oculto");
   $("#pantallaBienvenida").classList.remove("oculto");
   bvPaso(1);
@@ -2696,7 +3012,7 @@ function mostrarBienvenida() {
 function bvPaso(n) {
   $("#bvPaso1").classList.toggle("oculto", n !== 1); $("#bvPaso2").classList.toggle("oculto", n !== 2);
   const aqui = $("#bvAqui"), puede = !!(infoLogin.puede_local || infoLogin.puede_windows);
-  aqui.disabled = !puede;
+  aqui.disabled = $("#bvSeraServidor").disabled = !puede;
   $("#bvAquiTxt").textContent = puede ? "Esta PC sera el servidor" : "Pronto en Windows";
   animarEntrada($(n === 1 ? "#bvPaso1" : "#bvPaso2"), "entra-modal");
   const primero = $(n === 1 ? "#bvNuevo" : (puede ? "#bvAqui" : "#bvOtra")); if (primero) primero.focus();
@@ -2709,10 +3025,14 @@ function bvIrALogin(modo, msg) {
   (modo === "remoto" && !$("#lHost").value ? $("#lHost") : $("#lPw")).focus();
 }
 document.querySelectorAll("#pantallaBienvenida [data-ico]").forEach(b => b.prepend(el("span", { class: "bv-ico" }, ico(b.dataset.ico))));
-$("#bvNuevo").addEventListener("click", () => bvPaso(2));
+// crear el servidor aqui; si esta PC no puede (todavia), se ofrece la otra computadora
+const bvCrearAqui = () => infoLogin.puede_windows ? entrarWindows() : bvIrALogin("local", "Escribe tu contrasena de Linux");
+$("#bvNuevo").addEventListener("click", () => (infoLogin.puede_local || infoLogin.puede_windows) ? bvCrearAqui() : bvPaso(2));
 $("#bvTengo").addEventListener("click", () => bvIrALogin(infoLogin.puede_local ? (localStorage.getItem("modoLogin") || "remoto") : "remoto", "Conectate a tu servidor"));
 $("#bvVolver").addEventListener("click", () => bvPaso(1));
-$("#bvAqui").addEventListener("click", () => infoLogin.puede_windows ? entrarWindows() : bvIrALogin("local", "Escribe tu contrasena de Linux"));
+$("#bvAqui").addEventListener("click", bvCrearAqui);
+$("#bvSeraServidor").addEventListener("click", () => pantallaSeraServidor());
+$("#bvControlar").addEventListener("click", () => pantallaControlar());
 $("#bvOtra").addEventListener("click", () => bvIrALogin("remoto", "Busca la otra PC y entra"));
 $("#btnBienvenida").addEventListener("click", mostrarBienvenida);
 
@@ -2727,7 +3047,7 @@ setInterval(() => { if (sesionActiva && actual !== "inicio") PAGINAS.inicio.carg
 setInterval(() => Pendientes.cargar(), 20000);
 setInterval(async () => {
   api("/api/ping").catch(() => {});
-  if (sesionActiva && !sesionInfo.windows && Date.now() - ultimaActividad > 20 * 60 * 1000 && !Pendientes.hayEsperaVacio()) {
+  if (sesionActiva && !sesionInfo.windows && !sesionInfo.agente && Date.now() - ultimaActividad > 20 * 60 * 1000 && !Pendientes.hayEsperaVacio()) {
     await api("/api/logout", { inactividad: true }).catch(() => {});
     mostrarLogin("Se cerro la sesion por inactividad.");
   }
@@ -2746,9 +3066,10 @@ setInterval(async () => {
       if (PAGINAS[sec] && TITULOS[sec]) { actual = sec; if (sub && PAGINAS[sec].abrir) PAGINAS[sec].abrir(sub, true); }
     }
     if (!s.conectado && s.puede_windows && s.ultimo_modo === "windows") return entrarWindows();
-    if (s.conectado && s.modo === "windows") mostrarApp({ modo: "windows", host: "", usuario: s.usuario_local });
+    if (s.conectado && s.modo === "agente") mostrarApp(infoDeSesion(s, { modo: "agente", agente: { id: "" } }));
+    else if (s.conectado && s.modo === "windows") mostrarApp({ modo: "windows", host: "", usuario: s.usuario_local });
     else if (s.conectado) mostrarApp(s.modo === "local" ? { modo: "local", host: "", usuario: s.usuario_local || s.usuario } : { modo: "remoto", host: s.host, usuario: s.usuario });
-    else if (!localStorage.getItem("bienvenidaVista") && !s.host) mostrarBienvenida();
+    else if (!localStorage.getItem("bienvenidaVista") && !s.host && !(s.agentes && s.agentes.length)) mostrarBienvenida();
     else mostrarLogin();
   } catch (e) { $("#loginMsg").textContent = e.message; }
 })();
