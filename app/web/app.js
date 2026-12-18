@@ -2554,6 +2554,7 @@ let usuarioActual = "", claveAbierta = null;
 const claveDe = info => info.modo === "agente" ? (info.agente.id === "local" ? (infoLogin.puede_windows ? "windows" : "local") : "agente:" + info.agente.id)
   : info.modo === "windows" ? "windows" : info.modo === "local" ? "local" : "ip:" + (info.host || "");
 // lo que responde /api/sesion -> lo que necesita mostrarApp
+const hayEmparejadas = s => (s.agentes || []).some(a => a.id !== "local");
 const infoDeSesion = (s, otro) => s && s.modo === "agente" && s.agente ? { modo: "agente", agente: s.agente } : otro;
 // ------------------------------------------------------------ actualizaciones de BlockHost
 var Actualizacion = {     // var: pintarSesion la puede leer aunque se llame antes de esta linea
@@ -2641,7 +2642,7 @@ async function cambiarServidor(msg) {
   };
   // PCs emparejadas (clave agente:<id>); cada una con su boton "Olvidar"
   const agentes = new Map();
-  for (const a of [...(s.agentes || []), ...(s.agente && s.agente.id !== "local" ? [s.agente] : [])]) agentes.set(a.id, a.nombre || "PC del servidor");
+  for (const a of [...(s.agentes || []), ...(s.agente ? [s.agente] : [])]) if (a.id !== "local") agentes.set(a.id, a.nombre || "PC del servidor");
   const filaAgente = (id, nombre) => el("div", { class: "sel-fila" }, opcion({ clave: "agente:" + id, ico: "servidor", t: nombre, d: "Otra PC de tu casa" }),
     "agente:" + id === abierto ? null : botonIco("basura", "gris", "Olvidar " + nombre, () => $("#modal").cerrar({ olvidar: id, nombre })));
   const cajaAgentes = el("div", { class: "bv-opciones" }, [...agentes].map(([id, n]) => filaAgente(id, n)));
@@ -2798,16 +2799,14 @@ function entradaCodigo(alCambiar) {
 }
 // sigue un codigo abierto: cuenta atras cada segundo y pregunta al agente cada 2 s si ya se conecto otra PC
 function vigilarCodigo(segundos, { cuenta, vivo, alConectar, alVencer }) {
-  let fin = Date.now() + segundos * 1000, inicial, primera = true, ultima = 0, esperando = false, terminado = false;
+  let fin = Date.now() + segundos * 1000, ultima = 0, esperando = false, terminado = false;
   const parar = () => { terminado = true; clearInterval(t); };
   const preguntar = () => {
     esperando = true; ultima = Date.now();
     api("/api/agente/codigo_estado").then(r => {
       if (terminado || !vivo()) return;
-      const resta = (fin - Date.now()) / 1000;
-      if (primera) { primera = false; inicial = r.codigo ? r.conectada : undefined; }     // "conectada" puede ser de un codigo anterior
-      if (r.codigo && r.expira_s) fin = Date.now() + r.expira_s * 1000;
-      else if (r.conectada && (r.conectada !== inicial || resta > 1)) { parar(); alConectar(r.conectada); }
+      if (r.codigo) { if (r.expira_s) fin = Date.now() + r.expira_s * 1000; }
+      else if (r.conectada) { parar(); alConectar(r.conectada); }     // el agente borra "conectada" al crear un codigo nuevo
       else if (!r.codigo) { parar(); alVencer(); }
     }).catch(() => { /* se vuelve a preguntar */ }).finally(() => { esperando = false; });
   };
@@ -3035,6 +3034,7 @@ $("#bvSeraServidor").addEventListener("click", () => pantallaSeraServidor());
 $("#bvControlar").addEventListener("click", () => pantallaControlar());
 $("#bvOtra").addEventListener("click", () => bvIrALogin("remoto", "Busca la otra PC y entra"));
 $("#btnBienvenida").addEventListener("click", mostrarBienvenida);
+$("#btnTusServidores").addEventListener("click", () => cambiarServidor());
 
 vaciar($("#btnPrender"), ico("energia"), "Prender PC");
 $("#btnPrender").addEventListener("click", prenderPC);
@@ -3069,7 +3069,8 @@ setInterval(async () => {
     if (s.conectado && s.modo === "agente") mostrarApp(infoDeSesion(s, { modo: "agente", agente: { id: "" } }));
     else if (s.conectado && s.modo === "windows") mostrarApp({ modo: "windows", host: "", usuario: s.usuario_local });
     else if (s.conectado) mostrarApp(s.modo === "local" ? { modo: "local", host: "", usuario: s.usuario_local || s.usuario } : { modo: "remoto", host: s.host, usuario: s.usuario });
-    else if (!localStorage.getItem("bienvenidaVista") && !s.host && !(s.agentes && s.agentes.length)) mostrarBienvenida();
+    else if (hayEmparejadas(s)) { mostrarLogin(); cambiarServidor(); }     // PCs con codigo: se elige desde "Tus servidores"
+    else if (!localStorage.getItem("bienvenidaVista") && !s.host) mostrarBienvenida();
     else mostrarLogin();
   } catch (e) { $("#loginMsg").textContent = e.message; }
 })();

@@ -825,3 +825,4 @@ body:not(.modo-windows) .categoria[data-cat="pc"] { display: none; }
 .pc-nombre { display: flex; align-items: center; gap: var(--e-2); flex-wrap: wrap; }
 body:not(.con-otras-pcs) .categoria[data-cat="otras"] { display: none; }
 @media (max-width: 420px) { .codigo .casilla { width: 40px; height: 52px; font-size: var(--t-24); } .codigo { gap: var(--e-1); } }
+.enlaces-login { display: flex; justify-content: center; align-items: center; gap: var(--e-2); }
