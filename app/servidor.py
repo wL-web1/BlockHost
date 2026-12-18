@@ -579,6 +579,20 @@ class SesionAgente(_Comun):
 
     def pedir(self, metodo, ruta, cuerpo=None, timeout=60):
         """-> (codigo, tipo, cuerpo) tal cual los da el agente."""
+        r = self._pedir(metodo, ruta, cuerpo, timeout)
+        if self.id == "local" and self.sin_acceso(r[0], r[2]) and self._releer_local():
+            r = self._pedir(metodo, ruta, cuerpo, timeout)         # el agente de esta PC se reinicio: una vez mas
+        return r
+
+    def _releer_local(self):
+        """Toma la credencial nueva de agente-local.json (misma huella). -> True si cambio."""
+        nueva = sesion_agente_local()
+        if nueva is None or nueva.huella != self.huella or nueva._credencial == self._credencial:
+            return False
+        self._credencial, self.puerto = nueva._credencial, nueva.puerto
+        return True
+
+    def _pedir(self, metodo, ruta, cuerpo, timeout):
         con = self._conexion(timeout)
         try:
             cab = {CABECERA_AGENTE: self._credencial}
@@ -2293,24 +2307,31 @@ def buscar_actualizacion(forzar=False):
     return info
 
 
-def _script_actualizar(pid, raiz_nueva, base, raiz, exe, relanzar=None, agente_vivo=False):
+def _script_actualizar(pid, raiz_nueva, base, raiz, exe, relanzar=None, agente_vivo=False, log=None):
     """Texto del .ps1 que cambia los archivos cuando BlockHost se cierra y lo vuelve a abrir."""
     q = lambda t: "'" + str(t).replace("'", "''") + "'"
-    # si el agente sigue vivo (actualizando desde la ventana) tambien usa BlockHost.exe: se cierra y se vuelve a abrir
-    parar_agente = ("Get-CimInstance Win32_Process -Filter \"Name='BlockHost.exe'\" | Where-Object { $_.CommandLine -match '--agente' }"
-                    " | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }\nStart-Sleep -Seconds 1\n") if agente_vivo else ""
+    # todo BlockHost.exe de esta carpeta (agente, vigilante, otra ventana) tiene los archivos abiertos: se cierra
+    parar = (f"Get-CimInstance Win32_Process -Filter \"Name='BlockHost.exe'\" | Where-Object {{ $_.ExecutablePath -eq {q(exe)} }}"
+             " | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }\nStart-Sleep -Seconds 1\n")
     if relanzar is not None:
         abrir = f"Start-Process -FilePath {q(exe)} -ArgumentList @(" + ", ".join(q(a) for a in relanzar) + ")\n"
     else:
         abrir = f"Start-Process -FilePath {q(exe)}\n"
         if agente_vivo:
             abrir += f"Start-Process -FilePath {q(exe)} -ArgumentList @('--agente')\n"
+    # robocopy: 8 o mas = fallo; con archivos mezclados no se vuelve a abrir
+    fallo = (f"if ($r1 -ge 8 -or $r2 -ge 8) {{\n"
+             f"  Add-Content -LiteralPath {q(log or LOG_F)} -Value ((Get-Date -Format 'yyyy-MM-dd HH:mm:ss') + "
+             f"\"  la actualizacion fallo (robocopy $r1/$r2): BlockHost quedo a medias, reinstalalo\")\n"
+             f"  exit 1\n}}\n")
     return f"""$ErrorActionPreference = 'SilentlyContinue'
 Wait-Process -Id {pid} -Timeout 60
 Start-Sleep -Seconds 1
-{parar_agente}robocopy {q(os.path.join(raiz_nueva, 'app', '_internal'))} {q(os.path.join(base, '_internal'))} /MIR /R:10 /W:1 /NFL /NDL /NJH /NJS | Out-Null
+{parar}robocopy {q(os.path.join(raiz_nueva, 'app', '_internal'))} {q(os.path.join(base, '_internal'))} /MIR /R:10 /W:1 /NFL /NDL /NJH /NJS | Out-Null
+$r1 = $LASTEXITCODE
 robocopy {q(raiz_nueva)} {q(raiz)} /E /XD _internal /R:10 /W:1 /NFL /NDL /NJH /NJS | Out-Null
-{abrir}"""
+$r2 = $LASTEXITCODE
+{fallo}{abrir}"""
 
 
 def instalar_actualizacion(relanzar=None):
@@ -2356,7 +2377,7 @@ def instalar_actualizacion(relanzar=None):
     script = os.path.join(carpeta, "actualizar.ps1")
     agente_vivo = SISTEMA == "windows" and relanzar is None and _agente_local() is not None
     with open(script, "w", encoding="utf-8-sig") as f:
-        f.write(_script_actualizar(os.getpid(), raiz_nueva, BASE, RAIZ, exe, relanzar, agente_vivo))
+        f.write(_script_actualizar(os.getpid(), raiz_nueva, BASE, RAIZ, exe, relanzar, agente_vivo, LOG_F))
     anotar(f"actualizando BlockHost {VERSION} -> {info['nueva']}")
     if SISTEMA == "windows":
         try:
@@ -2368,10 +2389,11 @@ def instalar_actualizacion(relanzar=None):
 
     def salir():
         SESION.cerrar()
-        try:
-            os.remove(LOCK_F)
-        except OSError:
-            pass
+        if relanzar is None:              # app.lock es de la ventana: el agente no lo borra
+            try:
+                os.remove(LOCK_F)
+            except OSError:
+                pass
         os._exit(0)
     threading.Timer(1.5, salir).start()
     return 0, f"Actualizando a la version {info['nueva']}. BlockHost se cierra y se vuelve a abrir solo."
@@ -3309,6 +3331,17 @@ def instancia_existente():
     if not ventana_propia(url):
         abrir_ventana(url)
     return True
+
+
+def ventana_abierta():
+    """True si hay una ventana de BlockHost abierta en esta PC (app.lock y contesta /api/ping)."""
+    info = cargar(LOCK_F, None)
+    try:
+        req = urllib.request.Request(f"http://127.0.0.1:{info['puerto']}/api/ping", headers={"X-Token": info["token"]})
+        urllib.request.urlopen(req, timeout=2)
+        return True
+    except Exception:
+        return False
 
 
 def vigilante():

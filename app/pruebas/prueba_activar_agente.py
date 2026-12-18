@@ -139,6 +139,37 @@ class PruebaScriptActualizar(unittest.TestCase):
         self.assertTrue(s.rstrip().endswith("-ArgumentList @('--agente')"))
         self.assertLess(s.index("Stop-Process"), s.index("robocopy"))
 
+    def test_para_todo_blockhost_de_la_carpeta(self):
+        s = self.gen(relanzar=["--agente"])
+        self.assertIn("$_.ExecutablePath -eq 'C:/Mi App/app/BlockHost.exe'", s)
+        self.assertLess(s.index("Stop-Process"), s.index("robocopy"))
+        self.assertLess(s.index("Wait-Process"), s.index("Stop-Process"))
+
+    def test_robocopy_fallido_no_relanza(self):
+        s = self.gen(log="C:/datos/acciones.log")
+        self.assertEqual(s.count("$LASTEXITCODE"), 2)
+        i = s.index("if ($r1 -ge 8 -or $r2 -ge 8)")
+        self.assertLess(s.rindex("/NJS"), i)
+        self.assertLess(i, s.index("Start-Process"))
+        bloque = s[i:s.index("Start-Process")]
+        self.assertIn("'C:/datos/acciones.log'", bloque)
+        self.assertIn("exit 1", bloque)
+
+
+class PruebaVentanaAbierta(unittest.TestCase):
+    def test_sin_lock_o_sin_respuesta(self):
+        with tempfile.TemporaryDirectory() as d:
+            lock = os.path.join(d, "app.lock")
+            with mock.patch.object(S, "LOCK_F", lock):
+                self.assertFalse(S.ventana_abierta())
+                with open(lock, "w", encoding="utf-8") as f:
+                    json.dump({"puerto": 9, "token": "x"}, f)
+                with mock.patch.object(S.urllib.request, "urlopen", side_effect=OSError):
+                    self.assertFalse(S.ventana_abierta())
+                with mock.patch.object(S.urllib.request, "urlopen") as abrir:
+                    self.assertTrue(S.ventana_abierta())
+                self.assertEqual(abrir.call_args[0][0].full_url, "http://127.0.0.1:9/api/ping")
+
 
 if __name__ == "__main__":
     unittest.main()

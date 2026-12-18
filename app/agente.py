@@ -373,13 +373,22 @@ def _clase_manejador(app, estado):
     return ManejadorAgente
 
 
+def _credencial_local(datos):
+    """La credencial de agente-local.json si es valida (la ventana de esta PC la sigue usando); si no, una nueva."""
+    vieja = pareo._leer_json(os.path.join(datos, "agente-local.json"), None)
+    cred = vieja.get("credencial") if isinstance(vieja, dict) else None
+    if isinstance(cred, str) and re.fullmatch(r"[A-Za-z0-9_-]{43,128}", cred):
+        return cred
+    return secrets.token_urlsafe(32)
+
+
 def crear_servidor(app, datos, puerto=PUERTO_TLS, host="0.0.0.0"):
     """Arma el servidor TLS del agente (sin arrancarlo). -> (servidor, estado)."""
     os.makedirs(datos, exist_ok=True)
     cert, llave, huella = pareo.generar_certificado(datos)
     yo = _identidad(datos)
     estado = {"codigos": pareo.Codigos(), "pcs": pareo.PCsConAcceso(os.path.join(datos, "agente-pcs.json")),
-              "huella": huella, "id": yo["id"], "nombre": yo["nombre"], "credencial_local": secrets.token_urlsafe(32),
+              "huella": huella, "id": yo["id"], "nombre": yo["nombre"], "credencial_local": _credencial_local(datos),
               "conectada": None, "sesiones": {}, "visto": {}, "lock": threading.Lock()}
     ctx = _contexto_tls(cert, llave)
     manejador = _clase_manejador(app, estado)
@@ -484,6 +493,11 @@ def _actualizar_solo(app, primera_s=PRIMERA_REVISION_S, cada_s=ACTUALIZAR_CADA_S
         try:
             info = app.buscar_actualizacion(forzar=True)
             if info.get("hay") and info.get("puede_instalar") and not _hay_jugadores(app):
+                if getattr(app, "ventana_abierta", lambda: False)():
+                    # la ventana tiene BlockHost.exe abierto: se actualiza cuando la cierren
+                    app.anotar("agente: hay una ventana abierta; la actualizacion espera")
+                    time.sleep(cada_s)
+                    continue
                 try:
                     app.instalar_actualizacion(relanzar=["--agente"])
                 except TypeError:
