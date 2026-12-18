@@ -17,8 +17,12 @@
       <p class="muted">Tu servidor de Minecraft, en tu casa.</p>
     </div>
     <div class="bv-opciones" id="bvPaso1">
-      <button type="button" class="bv-opcion" id="bvNuevo" data-ico="mas"><span class="bv-txt"><b>Crear un servidor</b><span>Empieza de cero</span></span></button>
+      <button type="button" class="bv-opcion" id="bvNuevo" data-ico="mas"><span class="bv-txt"><b>Crear servidor en esta PC</b><span>Empieza de cero</span></span></button>
       <button type="button" class="bv-opcion" id="bvTengo" data-ico="servidor"><span class="bv-txt"><b>Ya tengo uno</b><span>Conectate a tu servidor</span></span></button>
+      <div class="bv-otras" role="group" aria-label="Usar dos computadoras">
+        <button type="button" class="bv-opcion discreta" id="bvSeraServidor" data-ico="monitor"><span class="bv-txt"><b>Esta PC será el servidor</b><span>La controlas desde otra PC</span></span></button>
+        <button type="button" class="bv-opcion discreta" id="bvControlar" data-ico="pcs"><span class="bv-txt"><b>Controlar otra PC</b><span>Con un código de 6 números</span></span></button>
+      </div>
     </div>
     <div class="bv-opciones oculto" id="bvPaso2">
       <h2 class="bv-titulo">¿Donde va a estar?</h2>
@@ -36,6 +40,11 @@
     </div>
     <p class="muted peq centro aviso-mojang">No oficial. No asociado con Mojang ni Microsoft.</p>
   </div>
+</div>
+
+<!-- conectar con codigo: el codigo de esta PC, escribir el de otra, o la otra PC no responde -->
+<div class="pantalla-login oculto" id="pantallaConectar">
+  <div class="login bienvenida conectar" id="cajaConectar"></div>
 </div>
 
 <!-- inicio de sesion -->
@@ -72,7 +81,7 @@
       <span class="espacio"></span>
       <button class="btn gris mini btn-solo" type="button" id="btnTemaLogin" title="Cambiar tema" aria-label="Cambiar tema claro / oscuro"></button>
     </div>
-    <p class="muted peq centro"><button type="button" class="enlace-btn" id="btnBienvenida">¿Primera vez?</button></p>
+    <p class="muted peq centro enlaces-login"><button type="button" class="enlace-btn" id="btnTusServidores">Tus servidores</button><span aria-hidden="true">·</span><button type="button" class="enlace-btn" id="btnBienvenida">¿Primera vez?</button></p>
     <p class="muted peq centro aviso-mojang">No oficial. No asociado con Mojang ni Microsoft.</p>
   </form>
 </div>

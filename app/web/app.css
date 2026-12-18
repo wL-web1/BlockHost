@@ -791,3 +791,38 @@ body:not(.modo-windows) .categoria[data-cat="pc"] { display: none; }
 .notas-version { white-space: pre-wrap; max-height: 50vh; overflow: auto; font: inherit; margin: 0; }
 @keyframes banner-entra { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .banner-act { animation: none; } }
+
+/* ================================================================ conectar con codigo (dos PCs) */
+/* bienvenida: las dos opciones nuevas van debajo y mas discretas que "Crear servidor en esta PC" */
+.bv-otras { display: flex; flex-direction: column; gap: var(--e-1); padding-top: var(--e-3); border-top: 1px solid var(--borde); }
+.bv-opciones .bv-opcion.discreta { min-height: 56px; padding: var(--e-2) var(--e-3); gap: var(--e-3); background: transparent; border-color: transparent; box-shadow: none; }
+.bv-opciones .bv-opcion.discreta:hover:not(:disabled) { transform: none; box-shadow: none; background: var(--sup2); border-color: var(--borde); }
+.bv-opciones .bv-opcion.discreta:focus-visible { box-shadow: var(--foco); border-color: var(--acento); }
+.bv-opcion.discreta .bv-ico { width: 36px; height: 36px; border-radius: var(--r-ctl); background: var(--sup2); color: var(--suave); }
+.bv-opcion.discreta .bv-ico .icono { width: 18px; height: 18px; }
+.bv-opcion.discreta .bv-txt b { font-size: var(--t-14); }
+/* el codigo: 6 casillas grandes en dos grupos de 3 */
+.codigo { display: flex; justify-content: center; gap: var(--e-2); }
+.codigo .casilla { width: 48px; height: 60px; display: grid; place-items: center; flex: none; padding: 0; text-align: center;
+  background: var(--sup2); color: var(--texto); border: 1px solid var(--borde); border-radius: var(--r-ctl);
+  font-family: var(--mono); font-size: var(--t-30); font-weight: var(--p-negrita); font-variant-numeric: tabular-nums; line-height: 1; }
+.codigo .casilla:nth-child(3) { margin-right: var(--e-3); }
+.codigo input.casilla { caret-color: var(--acento); }
+.codigo input.casilla:hover { border-color: var(--borde-fuerte); }
+.codigo input.casilla:focus { border-color: var(--acento); box-shadow: var(--foco); }
+.codigo.vencido .casilla { opacity: .45; }
+.codigo-nombre { margin: 0; text-align: center; font-size: var(--t-24); font-weight: var(--p-negrita); line-height: var(--i-titulo); letter-spacing: -.02em; overflow-wrap: anywhere; }
+.cuenta { margin: 0; text-align: center; color: var(--tenue); font-size: var(--t-13); font-variant-numeric: tabular-nums; }
+.conectar-espera { display: flex; align-items: center; justify-content: center; gap: var(--e-2); margin: 0; padding: var(--e-4) 0; }
+.conectar-espera .girando { color: var(--acento); }
+.conectar p { margin: 0; }
+.conectar .alerta { text-align: left; }
+.grupo-btn.centrado { justify-content: center; }
+/* selector "Tus servidores": PC emparejada con su boton Olvidar al lado */
+.sel-fila { display: flex; align-items: center; gap: var(--e-2); }
+.sel-fila .bv-opcion { flex: 1; min-width: 0; }
+/* Ajustes -> Otras PCs */
+.pc-nombre { display: flex; align-items: center; gap: var(--e-2); flex-wrap: wrap; }
+body:not(.con-otras-pcs) .categoria[data-cat="otras"] { display: none; }
+@media (max-width: 420px) { .codigo .casilla { width: 40px; height: 52px; font-size: var(--t-24); } .codigo { gap: var(--e-1); } }
+.enlaces-login { display: flex; justify-content: center; align-items: center; gap: var(--e-2); }
