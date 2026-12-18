@@ -49,7 +49,7 @@ class PruebaInstalarAgente(unittest.TestCase):
     def test_copia_el_ayudante_y_lo_que_corre_root(self):
         I.cmd_instalar("walid", "/home/walid/app", self.raiz, validar_sudoers=visudo_ok)
         lib = os.path.join(self.raiz, "usr/local/lib/blockhost")
-        self.assertEqual(sorted(os.listdir(lib)), ["despertador.py", "memoria.py", "raiz_agente.py"])
+        self.assertEqual(sorted(os.listdir(lib)), ["memoria.py", "raiz_agente.py"])
         for n in os.listdir(lib):
             with open(os.path.join(lib, n), "rb") as a, open(os.path.join(MINIPC, n), "rb") as b:
                 self.assertEqual(a.read(), b.read().replace(b"\r\n", b"\n"))
@@ -142,14 +142,39 @@ class PruebaInstalarAgente(unittest.TestCase):
         self.assertFalse(os.path.exists(self.sudoers))
         self.assertIn(("/usr/bin/systemctl", "disable", "--now", "blockhost-agente.service"), self.llamadas)
 
-    def test_quitar_deja_la_copia_del_despertador_si_esta_instalado(self):
+    def test_quitar_no_toca_la_copia_del_despertador_y_borra_restaurar_viejo(self):
         I.cmd_instalar("walid", "/home/walid/app", self.raiz, validar_sudoers=visudo_ok)
-        despertador = os.path.join(self.raiz, "etc/systemd/system/blockhost-despertador.service")
-        with open(despertador, "w") as f:
-            f.write("x")
-        I.cmd_quitar(self.raiz)
         lib = os.path.join(self.raiz, "usr/local/lib/blockhost")
+        for n in ("despertador.py", "restaurar.sh"):
+            with open(os.path.join(lib, n), "w") as f:
+                f.write("x")
+        I.cmd_quitar(self.raiz)
         self.assertEqual(os.listdir(lib), ["despertador.py"])
+
+    def test_instalar_borra_restaurar_sh_viejo(self):
+        lib = os.path.join(self.raiz, "usr/local/lib/blockhost")
+        os.makedirs(lib)
+        with open(os.path.join(lib, "restaurar.sh"), "w") as f:
+            f.write("viejo")
+        I.cmd_instalar("walid", "/home/walid/app", self.raiz, validar_sudoers=visudo_ok)
+        self.assertNotIn("restaurar.sh", os.listdir(lib))
+
+    def test_al_fallar_se_restauran_archivos_antes_de_recargar_y_se_reinicia_el_agente_anterior(self):
+        I.cmd_instalar("walid", "/home/walid/app", self.raiz, validar_sudoers=visudo_ok)
+        ayud = os.path.join(self.raiz, "usr/local/lib/blockhost/raiz_agente.py")
+        with open(ayud, "w") as f:
+            f.write("version buena")
+        visto = []
+        ej = self.ejecutor(fallan=[("/usr/bin/systemctl", "restart")])
+
+        def ejecutar(*args, timeout=60):
+            if args[:2] == ("/usr/bin/systemctl", "daemon-reload") and len(self.llamadas) > 8:
+                visto.append(self.leer(ayud))       # contenido del ayudante cuando se recarga al deshacer
+            return ej(*args, timeout=timeout)
+        r = I.cmd_instalar("walid", "/home/walid/app", self.raiz, ejecutar=ejecutar, validar_sudoers=visudo_ok)
+        self.assertFalse(r["ok"])
+        self.assertEqual(visto[-1], "version buena")
+        self.assertEqual(self.llamadas[-2:], [("/usr/bin/systemctl", "daemon-reload"), ("/usr/bin/systemctl", "restart", "blockhost-agente.service")])
 
     def test_reinstalacion_fallida_no_pierde_las_copias_anteriores(self):
         I.cmd_instalar("walid", "/home/walid/app", self.raiz, validar_sudoers=visudo_ok)

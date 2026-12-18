@@ -5,13 +5,12 @@ BlockHost - ayudante de root del agente (Linux).
 Se instala en /usr/local/lib/blockhost/ (de root, que el usuario no puede cambiar) y es lo UNICO que el
 agente puede correr con `sudo -n` sin contrasena. Acepta solo estas ordenes, las valida y nunca usa una shell:
 
-  servicio ACCION UNIDAD       start|stop|restart|reset-failed|enable|disable  (minecraft|playit|viaproxy|blockhost-despertador)
+  servicio ACCION UNIDAD       start|stop|restart|reset-failed|enable|disable  (minecraft|playit|viaproxy)
   registro UNIDAD LINEAS       journalctl de la unidad, 1..2000 lineas
   matar PID SENAL              15|9|19|18; solo procesos del usuario o de minecraft/playit/viaproxy
   prioridad PID NICE           -10..19; mismos procesos
   energia reboot|poweroff      en 3 segundos
   memoria poner XMS XMX | memoria deshacer
-  despertador instalar USUARIO MINUTOS | despertador desinstalar
   restaurar RUTA               /home/USUARIO/respaldos/novamc-....tar.gz (USUARIO = quien llamo con sudo)
 
 Root solo hace `systemctl stop/start minecraft` en restaurar; copiar y mover archivos lo hace el usuario
@@ -26,7 +25,7 @@ import sys
 
 DIR_LIB = "/usr/local/lib/blockhost"
 PYTHON = "/usr/bin/python3"
-UNIDADES = ("minecraft", "playit", "viaproxy", "blockhost-despertador")
+UNIDADES = ("minecraft", "playit", "viaproxy")
 SERVICIOS_PROCESOS = ("minecraft.service", "playit.service", "viaproxy.service")
 ACCIONES = ("start", "stop", "restart", "reset-failed", "enable", "disable")
 SENALES = (15, 9, 19, 18)
@@ -48,14 +47,15 @@ class Rechazo(ValueError):
 class Sistema:
     """Lo que se pregunta al sistema (se cambia en las pruebas)."""
 
-    def uid_de(self, pid):
-        """Dueno del proceso (lee /proc); None si no existe."""
+    def uids_de(self, pid):
+        """(real, efectivo, guardado) del proceso (lee /proc); None si no existe."""
         try:
             with open("/proc/%d/status" % pid, encoding="utf-8") as f:
                 for linea in f:
                     if linea.startswith("Uid:"):
-                        return int(linea.split()[1])
-        except (OSError, ValueError, IndexError):
+                        r, e, g = (int(x) for x in linea.split()[1:4])
+                        return r, e, g
+        except (OSError, ValueError):
             pass
         return None
 
@@ -100,21 +100,24 @@ def _quien_llama(env, sis):
 
 
 def _en_servicio_permitido(texto):
+    """True si algun cgroup es exactamente /system.slice/<unidad>.service (o algo dentro de ella)."""
     for linea in texto.splitlines():
-        ruta = linea.split(":", 2)[-1]
-        if any(parte in SERVICIOS_PROCESOS for parte in ruta.split("/")):
-            return True
+        ruta = linea.split(":", 2)[-1].strip()
+        for u in SERVICIOS_PROCESOS:
+            base = "/system.slice/" + u
+            if ruta == base or ruta.startswith(base + "/"):
+                return True
     return False
 
 
 def _pid(txt, env, sis):
-    """PID permitido: del usuario que llamo, o de un servicio de BlockHost. Nunca el 1 ni procesos de root ajenos."""
+    """PID permitido: con los tres UID (real, efectivo y guardado) del usuario que llamo, o de un servicio de BlockHost. Nunca el 1 ni procesos de root ajenos."""
     pid = _entero(txt, RE_NUM, 2, 4194304, "PID")
-    dueno = sis.uid_de(pid)
-    if dueno is None:
+    uids = sis.uids_de(pid)
+    if uids is None:
         raise Rechazo("No existe ese proceso.")
     _, uid, _, _ = _quien_llama(env, sis)
-    if dueno == uid or _en_servicio_permitido(sis.cgroup_de(pid)):
+    if set(uids) == {uid} or _en_servicio_permitido(sis.cgroup_de(pid)):
         return pid
     raise Rechazo("Ese proceso no es tuyo ni de un servicio de BlockHost.")
 
@@ -169,16 +172,6 @@ def construir(argv, env=None, sis=None):
         if len(a) == 3 and a[0] == "poner" and RE_NUM.match(a[1]) and RE_NUM.match(a[2]):
             return [("run", [PYTHON, "-I", script, "poner", str(int(a[1])), str(int(a[2]))], False)]
         raise Rechazo("Memoria no valida.")
-    if verbo == "despertador":
-        script = DIR_LIB + "/despertador.py"
-        if a == ["desinstalar"]:
-            return [("run", [PYTHON, "-I", script, "--desinstalar"], False)]
-        if len(a) == 3 and a[0] == "instalar":
-            if a[1] != _quien_llama(env, sis)[0]:
-                raise Rechazo("Usuario no permitido.")
-            minutos = _entero(a[2], RE_NUM, 5, 240, "Minutos")
-            return [("run", [PYTHON, "-I", script, "--instalar", a[1], str(minutos)], False)]
-        raise Rechazo("Despertador no valido.")
     if verbo == "restaurar" and len(a) == 1:
         m = RE_RESPALDO.match(a[0])
         nombre, uid, gid, casa = _quien_llama(env, sis)

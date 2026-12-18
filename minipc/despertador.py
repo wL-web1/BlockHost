@@ -15,7 +15,6 @@ Uso:
 
 Solo libreria estandar, Python 3.8+.
 """
-import contextlib
 import json
 import os
 import re
@@ -400,31 +399,6 @@ def _entero(v, minimo, maximo, defecto, recortar=True):
     return v
 
 
-def servicio_fijo():
-    """Con el agente de BlockHost instalado (existe su ayudante de root) el servicio es siempre 'minecraft':
-    la config del usuario no decide que servicio toca root."""
-    return os.path.exists(DIR_LIB + "/raiz_agente.py")
-
-
-@contextlib.contextmanager
-def como_usuario(pw):
-    """Mientras dura el bloque, root actua con los permisos del usuario (para tocar SU carpeta sin que
-    un enlace puesto por el usuario lo enganye). Fuera de root o sin seteuid no hace nada."""
-    if not (hasattr(os, "geteuid") and hasattr(os, "seteuid") and os.geteuid() == 0):
-        yield
-        return
-    grupos = os.getgroups()
-    os.initgroups(pw.pw_name, pw.pw_gid)
-    os.setegid(pw.pw_gid)
-    os.seteuid(pw.pw_uid)
-    try:
-        yield
-    finally:
-        os.seteuid(0)
-        os.setegid(0)
-        os.setgroups(grupos)
-
-
 def normalizar_config(obj, home):
     """Config validada a partir de lo que sea que haya en config.json (puede escribirla el usuario)."""
     if not isinstance(obj, dict):
@@ -437,8 +411,6 @@ def normalizar_config(obj, home):
         servicio = SERVICIO_DEFECTO
     if servicio.endswith(".service"):
         servicio = servicio[:-8] or SERVICIO_DEFECTO
-    if servicio_fijo():
-        servicio = SERVICIO_DEFECTO
     carpeta = obj.get("carpeta")
     if (not isinstance(carpeta, str) or not carpeta.startswith("/") or "\x00" in carpeta
             or len(carpeta) > 1024 or "/../" in carpeta + "/"):
@@ -886,12 +858,7 @@ def _ruta_dropin(servicio):
 
 
 def _guardar_config_usuario(pw, cambios):
-    """Mezcla 'despertador' en config.json del usuario conservando las demas claves (como el usuario)."""
-    with como_usuario(pw):
-        return _guardar_config_usuario_(pw, cambios)
-
-
-def _guardar_config_usuario_(pw, cambios):
+    """Mezcla 'despertador' en config.json del usuario conservando las demas claves."""
     dir_bh = os.path.join(pw.pw_dir, "BlockHost")
     if not os.path.isdir(dir_bh):
         os.makedirs(dir_bh, 0o755)
@@ -920,9 +887,7 @@ def cmd_instalar(usuario, minutos_txt, ejecutar=systemctl_real):
         pw = _home_de_usuario(usuario)
     except KeyError:
         return {"ok": False, "error": "No existe el usuario %s." % usuario}
-    with como_usuario(pw):
-        cruda = leer_json_dict(os.path.join(pw.pw_dir, "BlockHost", "config.json")) or {}
-    cfg = normalizar_config(cruda, pw.pw_dir)
+    cfg = normalizar_config(leer_json_dict(os.path.join(pw.pw_dir, "BlockHost", "config.json")) or {}, pw.pw_dir)
     servicio = cfg["servicio"]
     _, carga = ejecutar("show", "-p", "LoadState", "--value", servicio + ".service", timeout=30)
     if carga.strip() != "loaded":
@@ -978,24 +943,16 @@ def cmd_desinstalar(ejecutar=systemctl_real):
         except KeyError:
             pw = None
     if pw:
-        with como_usuario(pw):
-            cruda = leer_json_dict(os.path.join(pw.pw_dir, "BlockHost", "config.json")) or {}
-        cfg = normalizar_config(cruda, pw.pw_dir)
+        cfg = normalizar_config(leer_json_dict(os.path.join(pw.pw_dir, "BlockHost", "config.json")) or {}, pw.pw_dir)
     else:
         cfg = normalizar_config({}, "/root")
     servicio = cfg["servicio"]
     # primero parar el demonio: con SIGTERM suelta el puerto sin tocar Minecraft
     ejecutar("disable", "--now", NOMBRE_UNIDAD + ".service", timeout=60)
     info = leer_json_dict(RUN_INFO) or {}
-    estado_usuario = {}
-    if pw:
-        with como_usuario(pw):
-            estado_usuario = leer_json_dict(os.path.join(pw.pw_dir, "BlockHost", "despertador-estado.json")) or {}
+    estado_usuario = (leer_json_dict(os.path.join(pw.pw_dir, "BlockHost", "despertador-estado.json")) or {}) if pw else {}
     dormido = info.get("durmiendo") is True or estado_usuario.get("estado") == "durmiendo"
-    # la copia del script se queda mientras el agente de BlockHost use esa carpeta
-    rutas = (RUTA_UNIDAD, _ruta_dropin(servicio), RUN_INFO, BANDERA) if servicio_fijo() else \
-        (RUTA_UNIDAD, _ruta_dropin(servicio), RUTA_LIB, RUN_INFO, BANDERA)
-    for ruta in rutas:
+    for ruta in (RUTA_UNIDAD, _ruta_dropin(servicio), RUTA_LIB, RUN_INFO, BANDERA):
         try:
             os.unlink(ruta)
         except OSError:
@@ -1016,8 +973,7 @@ def cmd_desinstalar(ejecutar=systemctl_real):
     if pw:
         try:
             _guardar_config_usuario(pw, {"activo": False})
-            with como_usuario(pw):
-                os.unlink(os.path.join(pw.pw_dir, "BlockHost", "despertador-estado.json"))
+            os.unlink(os.path.join(pw.pw_dir, "BlockHost", "despertador-estado.json"))
         except OSError:
             pass
     if error:

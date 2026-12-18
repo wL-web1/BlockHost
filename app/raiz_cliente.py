@@ -49,11 +49,6 @@ def traducir(comando):
     if t[0] == "python3" and len(t) >= 3:
         if re.fullmatch(_SCRIPT + "memoria.py", t[1]) and t[2] in ("poner", "deshacer"):
             return [["memoria", *t[2:]]]
-        if re.fullmatch(_SCRIPT + "despertador.py", t[1]):
-            if t[2:3] == ["--instalar"] and len(t) == 5:
-                return [["despertador", "instalar", t[3], t[4]]]
-            if t[2:] == ["--desinstalar"]:
-                return [["despertador", "desinstalar"]]
     return None
 
 

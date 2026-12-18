@@ -20,11 +20,17 @@ RESPALDO = "/home/walid/respaldos/novamc-2026-01-02_0304.tar.gz"
 
 
 class SistemaFalso(R.Sistema):
-    PROCESOS = {1: 0, 500: 1000, 501: 1000, 600: 0, 700: 1001, 800: 0}
+    PROCESOS = {1: (0, 0, 0), 500: (1000, 1000, 1000), 501: (1000, 1000, 1000), 600: (0, 0, 0), 700: (1001, 1001, 1001),
+                800: (0, 0, 0), 801: (1000, 1000, 1000),
+                510: (1000, 0, 0), 511: (1000, 1000, 0), 512: (0, 1000, 1000)}      # uno con root efectivo / guardado
     CGROUPS = {800: "0::/system.slice/minecraft.service\n", 700: "0::/user.slice/user-1001.slice/session-1.scope\n",
-               600: "0::/system.slice/ssh.service\n", 1: "0::/init.scope\n"}
+               600: "0::/system.slice/ssh.service\n", 1: "0::/init.scope\n",
+               # un proceso de otro usuario con un nombre que imita al servicio, sin estar bajo /system.slice/
+               701: "0::/user.slice/minecraft.service\n", 702: "0::/system.slice/xminecraft.service\n",
+               703: "0::/system.slice/ssh.service/minecraft.service\n"}
+    PROCESOS.update({701: (1001, 1001, 1001), 702: (1001, 1001, 1001), 703: (1001, 1001, 1001)})
 
-    def uid_de(self, pid):
+    def uids_de(self, pid):
         return self.PROCESOS.get(pid)
 
     def cgroup_de(self, pid):
@@ -50,7 +56,6 @@ class PruebaAyudante(unittest.TestCase):
             ("run", ["/usr/bin/systemctl", "reset-failed", "minecraft"], True),
             ("run", ["/usr/bin/systemctl", "restart", "minecraft"], False)])
         self.assertEqual(construir("servicio", "disable", "viaproxy")[-1][1], ["/usr/bin/systemctl", "disable", "--now", "viaproxy"])
-        self.assertEqual(construir("servicio", "start", "blockhost-despertador")[-1][1][-1], "blockhost-despertador")
 
     def test_rechaza_lo_que_no_es_suyo(self):
         malos = [
@@ -62,8 +67,9 @@ class PruebaAyudante(unittest.TestCase):
             ("prioridad", "500", "-11"), ("prioridad", "500", "20"),
             ("prioridad", "500", "abc"), ("energia", "kexec"), ("energia", "reboot", "now"),
             ("memoria", "poner", "512"), ("memoria", "poner", "a", "b"), ("memoria", "ver"), ("memoria", "poner", "1;x", "2"),
-            ("despertador", "instalar", "otro", "10"), ("despertador", "instalar", "walid", "4"), ("despertador", "instalar", "walid", "241"),
-            ("despertador", "instalar", "walid", "10", "x"), ("despertador", "--demonio", "walid"),
+            ("despertador", "instalar", "walid", "10"), ("despertador", "desinstalar"),
+            ("matar", "510", "9"), ("matar", "511", "9"), ("matar", "512", "9"), ("matar", "701", "9"), ("matar", "702", "9"), ("matar", "703", "9"),
+            ("servicio", "start", "blockhost-despertador"),
             ("restaurar", "/home/walid/respaldos/../../etc/passwd"), ("restaurar", "/home/otro/respaldos/novamc-2026-01-02_0304.tar.gz"),
             ("restaurar", RESPALDO + ".sh"), ("restaurar", "/tmp/x"), ("restaurar", RESPALDO, "x"),
             (R.MODO_USUARIO, RESPALDO),
@@ -74,13 +80,14 @@ class PruebaAyudante(unittest.TestCase):
 
     def test_sin_sudo_user_o_siendo_root_no_hay_usuario(self):
         for env in ({}, {"SUDO_USER": "Bad;user"}, {"SUDO_USER": "root"}, {"SUDO_USER": "noexiste"}):
-            for orden in (("despertador", "instalar", "walid", "10"), ("restaurar", RESPALDO), ("matar", "500", "9")):
+            for orden in (("restaurar", RESPALDO), ("matar", "500", "9")):
                 with self.assertRaises(R.Rechazo, msg=str((env, orden))):
                     construir(*orden, env=env)
 
     def test_matar_y_prioridad_solo_procesos_del_usuario_o_servicios(self):
         self.assertEqual(construir("matar", "500", "15"), [("kill", 500, 15)])        # del usuario
         self.assertEqual(construir("matar", "800", "9"), [("kill", 800, 9)])          # servicio minecraft (aunque sea de root)
+        self.assertEqual(construir("matar", "801", "9"), [("kill", 801, 9)])
         self.assertEqual(construir("prioridad", "800", "5")[0][1][-1], "800")
         for pid in ("1", "600", "700", "999"):                                          # init, ssh de root, de otro usuario, no existe
             with self.assertRaises(R.Rechazo):
@@ -97,9 +104,6 @@ class PruebaAyudante(unittest.TestCase):
         self.assertEqual(construir("memoria", "poner", "1024", "2048")[0][1],
                          ["/usr/bin/python3", "-I", "/usr/local/lib/blockhost/memoria.py", "poner", "1024", "2048"])
         self.assertEqual(construir("memoria", "deshacer")[0][1][-1], "deshacer")
-        self.assertEqual(construir("despertador", "instalar", "walid", "10")[0][1],
-                         ["/usr/bin/python3", "-I", "/usr/local/lib/blockhost/despertador.py", "--instalar", "walid", "10"])
-        self.assertEqual(construir("despertador", "desinstalar")[0][1][-1], "--desinstalar")
 
     def test_restaurar_root_solo_para_y_prende_minecraft(self):
         pasos = construir("restaurar", RESPALDO)
@@ -117,7 +121,7 @@ class PruebaAyudante(unittest.TestCase):
             self.assertNotIn(paso[1][0].rsplit("/", 1)[-1], ("sh", "dash", "bash"))
 
     def test_los_hijos_de_python_van_aislados(self):
-        for orden in (("memoria", "deshacer"), ("despertador", "desinstalar"), ("restaurar", RESPALDO)):
+        for orden in (("memoria", "deshacer"), ("restaurar", RESPALDO)):
             for paso in construir(*orden):
                 if paso[1][0].endswith("python3"):
                     self.assertEqual(paso[1][1], "-I")
@@ -296,12 +300,10 @@ LLAMADAS_SERVIDOR = [
     ("sh -c 'systemctl reset-failed viaproxy 2>/dev/null; systemctl start viaproxy'", [["servicio", "start", "viaproxy"]]),
     ("systemctl disable --now playit", [["servicio", "disable", "playit"]]),
     ("sh -c 'systemctl reset-failed playit 2>/dev/null; systemctl enable --now playit'", [["servicio", "enable", "playit"]]),
-    # despertador
-    ("python3 /home/walid/BlockHost/despertador.py --instalar walid 15", [["despertador", "instalar", "walid", "15"]]),
-    ("python3 /home/walid/BlockHost/despertador.py --desinstalar", [["despertador", "desinstalar"]]),
 ]
-# Lo que no se puede desde otra PC: instalar servidor, ARREGLOS de seguridad, chpasswd, ufw, sshd.
+# Lo que no se puede desde otra PC: instalar servidor, ARREGLOS de seguridad, chpasswd, ufw, sshd y el despertador.
 NO_REMOTO = [
+    "python3 /home/walid/BlockHost/despertador.py --instalar walid 15", "python3 /home/walid/BlockHost/despertador.py --desinstalar",
     "setsid sh -c 'python3 /home/walid/BlockHost/instalar_servidor.py walid x </dev/null >>y 2>&1 &'",
     "chpasswd", "ufw status", "sshd -T",
     "sh -c 'ufw allow from 192.168.1.0/24 to any port 22 proto tcp comment \"SSH LAN\" >/dev/null && (ufw delete allow 22/tcp >/dev/null 2>&1; true)'",
@@ -312,23 +314,6 @@ NO_REMOTO = [
     "python3 /home/walid/BlockHost/memoria.py ver", "python3 /home/walid/BlockHost/otro.py", "systemd-run --on-active=3 /bin/systemctl halt",
     "sh -c 'unterminated", "", "systemctl stop minecraft; id",
 ]
-
-
-class PruebaDespertadorConAgente(unittest.TestCase):
-    def test_servicio_fijo_y_copia_protegida(self):
-        import shutil
-        import tempfile
-        import despertador as D
-        lib = tempfile.mkdtemp()
-        self.addCleanup(shutil.rmtree, lib, True)
-        orig = D.DIR_LIB
-        D.DIR_LIB = lib
-        self.addCleanup(setattr, D, "DIR_LIB", orig)
-        self.assertEqual(D.normalizar_config({"servicio": "otro"}, "/home/x")["servicio"], "otro")
-        open(os.path.join(lib, "raiz_agente.py"), "w").close()
-        self.assertTrue(D.servicio_fijo())
-        self.assertEqual(D.normalizar_config({"servicio": "otro"}, "/home/x")["servicio"], "minecraft")
-        self.assertEqual(D.normalizar_config({"servicio": "ssh"}, "/home/x")["servicio"], "minecraft")
 
 
 class PruebaTraduccion(unittest.TestCase):

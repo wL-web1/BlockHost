@@ -23,7 +23,7 @@ PYTHON = "/usr/bin/python3"
 SYSTEMCTL = "/usr/bin/systemctl"
 DIR_LIB = "/usr/local/lib/blockhost"
 AYUDANTE = DIR_LIB + "/raiz_agente.py"
-COPIAS = ("raiz_agente.py", "memoria.py", "despertador.py")   # las unicas cosas que corre root
+COPIAS = ("raiz_agente.py", "memoria.py")   # las unicas cosas que corre root
 AQUI = os.path.dirname(os.path.abspath(__file__))
 PUERTOS_TCP = "25590:25599"
 PUERTO_UDP = "25591"
@@ -95,13 +95,10 @@ def _escribir(ruta, texto, modo):
             os.unlink(tmp)
 
 
-RUTA_DESPERTADOR = "/etc/systemd/system/blockhost-despertador.service"
+VIEJAS = ("restaurar.sh",)      # copias de versiones anteriores del instalador: se borran
 
 
 def _quitar_copia(raiz, nombre):
-    """Quita una copia de DIR_LIB; la del despertador se queda si su servicio esta instalado (la usa)."""
-    if nombre == "despertador.py" and os.path.exists(_ruta(raiz, RUTA_DESPERTADOR)):
-        return
     _quitar_archivo(_ruta(raiz, DIR_LIB + "/" + nombre))
 
 
@@ -196,6 +193,7 @@ def cmd_instalar(usuario, ruta_app, raiz="", ejecutar=ejecutar_real, validar_sud
     previos = {d: _leer_previo(d) for d in destinos}      # para volver atras si algo falla a medias
     lib_existia = os.path.isdir(lib)
     deshacer = []
+    estado = {"activo": False, "recargado": False}
 
     def fallar(mensaje):
         for f in reversed(deshacer):
@@ -210,11 +208,17 @@ def cmd_instalar(usuario, ruta_app, raiz="", ejecutar=ejecutar_real, validar_sud
                 pass
         if not lib_existia:
             _rmdir(lib)
+        if real and estado["recargado"]:        # ya con los archivos de antes en su sitio
+            ejecutar(SYSTEMCTL, "daemon-reload")
+            if estado["activo"]:
+                ejecutar(SYSTEMCTL, "restart", NOMBRE + ".service")
         return {"ok": False, "error": mensaje}
 
     try:
         # 1) el ayudante y lo que corre root, en una carpeta de root
         _preparar_dir_lib(raiz)
+        for nombre in VIEJAS:
+            _quitar_copia(raiz, nombre)
         for nombre in COPIAS:
             _copiar_root(os.path.join(origen, nombre), _ruta(raiz, DIR_LIB + "/" + nombre), 0o755, raiz)
         # 2) sudoers: se valida en un archivo temporal antes de ponerlo donde sudo lo lee
@@ -248,7 +252,8 @@ def cmd_instalar(usuario, ruta_app, raiz="", ejecutar=ejecutar_real, validar_sud
         rc, salida = ejecutar(SYSTEMCTL, "daemon-reload")
         if rc != 0:
             return fallar("systemd no pudo recargar: " + salida[:200])
-        deshacer.append(lambda: ejecutar(SYSTEMCTL, "daemon-reload"))
+        estado["recargado"] = True
+        estado["activo"] = ejecutar(SYSTEMCTL, "is-active", NOMBRE + ".service")[0] == 0
         ya_activo = ejecutar(SYSTEMCTL, "is-enabled", NOMBRE + ".service")[0] == 0
         rc, salida = ejecutar(SYSTEMCTL, "enable", NOMBRE + ".service")
         if rc != 0:
@@ -278,9 +283,9 @@ def cmd_quitar(raiz="", ejecutar=ejecutar_real):
         ejecutar(SYSTEMCTL, "disable", "--now", NOMBRE + ".service")
     _quitar_archivo(_ruta(raiz, RUTA_UNIDAD))
     _quitar_archivo(_ruta(raiz, RUTA_SUDOERS))
-    for nombre in COPIAS:
+    for nombre in COPIAS + VIEJAS:
         _quitar_copia(raiz, nombre)
-    _rmdir(_ruta(raiz, DIR_LIB))     # solo si quedo vacia (el despertador puede haber dejado su copia)
+    _rmdir(_ruta(raiz, DIR_LIB))     # solo si quedo vacia (el despertador puede haber dejado su propia copia)
     if real:
         ejecutar(SYSTEMCTL, "daemon-reload")
         if _ufw_activo(ejecutar):
