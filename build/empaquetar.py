@@ -66,7 +66,7 @@ def escribir_sha256(ruta):
         for bloque in iter(lambda: f.read(1 << 20), b""):
             h.update(bloque)
     huella = h.hexdigest()
-    with open(ruta + ".sha256", "w") as f:
+    with open(ruta + ".sha256", "w", encoding="ascii", newline="\n") as f:   # LF tambien en Windows: sha256sum -c
         f.write(f"{huella}  {os.path.basename(ruta)}\n")
     return huella
 
