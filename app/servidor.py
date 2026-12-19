@@ -27,6 +27,7 @@ PROTOCOLO = 1                       # cambia si el controlador y el agente dejan
 try:
     import paramiko
     import activar_remoto, descubrir, pareo     # no importan servidor (ver agente.py); pareo usa spake2
+    from hijos import entorno_hijo              # los programas del sistema no usan las librerias del paquete
 except ImportError as _e:
     _falta = "spake2" if "spake2" in str(_e) else "paramiko"
     _aviso = f"Falta la libreria {_falta}.\n\nAbre la terminal y ejecuta:\npython -m pip install {_falta}"
@@ -311,7 +312,7 @@ class SesionLocal(_Comun):
         """Comprueba la contrasena de Linux del usuario actual con sudo."""
         try:
             r = subprocess.run(["sudo", "-k", "-S", "-p", "", "true"], input=(pw + "\n").encode("utf-8"),
-                               capture_output=True, timeout=30, cwd=self.casa)
+                               capture_output=True, timeout=30, cwd=self.casa, env=entorno_hijo())
         except FileNotFoundError:
             raise PermissionError("Este equipo no tiene sudo.")
         if r.returncode:
@@ -328,7 +329,7 @@ class SesionLocal(_Comun):
             raise PermissionError("No hay sesion")
         try:
             r = subprocess.run(["bash", "-c", comando], input=(entrada or "").encode("utf-8"),
-                               capture_output=True, timeout=timeout, cwd=self.casa)
+                               capture_output=True, timeout=timeout, cwd=self.casa, env=entorno_hijo())
         except subprocess.TimeoutExpired:
             raise TimeoutError(f"El comando tardo mas de {timeout} s")
         return r.returncode, r.stdout.decode("utf-8", "replace"), r.stderr.decode("utf-8", "replace")
@@ -2517,8 +2518,7 @@ def _instalar_linux(tar, sha, nueva, relanzar):
 
 
 def abrir_eula():
-    import webbrowser
-    webbrowser.open(EULA_URL)
+    abrir_url(EULA_URL)
     return {"ok": True}
 
 
@@ -2529,8 +2529,7 @@ def accion(d):
     if tipo == "actualizar_blockhost":
         return instalar_actualizacion()
     if tipo == "abrir_pagina_blockhost":
-        import webbrowser
-        webbrowser.open(buscar_actualizacion()["url"])
+        abrir_url(buscar_actualizacion()["url"])
         return 0, "Abriendo la pagina de BlockHost..."
     if tipo == "opciones_windows":
         if SESION.modo != "windows":
@@ -3405,11 +3404,15 @@ def ventana_propia(url):
     """Ventana de aplicacion propia (sin barra ni menus de navegador). Devuelve False si no se puede."""
     try:
         import webview
-    except ImportError:
+    except Exception:      # sin pywebview (o roto): navegador
         return False
-    webview.create_window("BlockHost", url, width=1380, height=900, min_size=(1040, 700),
-                          background_color="#0b2f57", text_select=True)
-    webview.start(private_mode=False, storage_path=os.path.join(DATOS, "app-web"))
+    try:   # en Linux sin GTK ni Qt, pywebview lanza al arrancar: entonces se usa el navegador
+        webview.create_window("BlockHost", url, width=1380, height=900, min_size=(1040, 700),
+                              background_color="#0b2f57", text_select=True)
+        webview.start(private_mode=False, storage_path=os.path.join(DATOS, "app-web"))
+    except Exception as e:
+        anotar(f"la ventana propia no abrio ({type(e).__name__}); se usa el navegador")
+        return False
     return True
 
 
@@ -3436,8 +3439,20 @@ def abrir_ventana(url):
             subprocess.Popen([exe, f"--app={url}", f"--user-data-dir={perfil}", "--window-size=1380,900",
                               "--no-first-run", "--no-default-browser-check", "--disable-sync",
                               "--disable-features=Translate,msEdgeTranslate,msUndersideButton,msEdgeSidebarV2,AutofillServerCommunication",
-                              "--password-store=basic"])
+                              "--password-store=basic"], env=entorno_hijo())
             return
+    abrir_url(url)
+
+
+def abrir_url(url):
+    """Abre una direccion en el navegador de siempre. En Linux con xdg-open y el entorno limpio (sin las librerias del paquete)."""
+    if SISTEMA == "linux":
+        try:
+            subprocess.Popen(["xdg-open", url], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                             start_new_session=True, env=entorno_hijo())
+            return
+        except OSError:
+            pass
     import webbrowser
     webbrowser.open(url)
 

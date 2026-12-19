@@ -12,6 +12,8 @@ import subprocess
 import sys
 import time
 
+from hijos import entorno_hijo
+
 CASA_APP = os.path.join(os.path.expanduser("~"), ".local", "share", "BlockHost")
 AYUDANTE = "/usr/local/lib/blockhost/raiz_agente.py"
 PYTHON = "/usr/bin/python3"
@@ -62,7 +64,7 @@ def ayudante_viejo(correr=subprocess.run):
         return False
     try:
         r = correr(["sudo", "-n", PYTHON, "-I", AYUDANTE, "version"], capture_output=True, text=True, timeout=20,
-                   env={**os.environ, "LC_ALL": "C"})
+                   env={**entorno_hijo(), "LC_ALL": "C"})
     except (OSError, subprocess.SubprocessError):
         return False
     if r.returncode == 0:
@@ -123,7 +125,7 @@ def _instalar(pw, exe, correr):
     argv = ["sudo", "-k", "-S", "-p", "", PYTHON, "-I", os.path.join(CASA_APP, "minipc", "instalar_agente.py"),
             "--instalar", usuario, exe]
     try:
-        r = correr(argv, input=pw + "\n", capture_output=True, text=True, timeout=180, env={**os.environ, "LC_ALL": "C"})
+        r = correr(argv, input=pw + "\n", capture_output=True, text=True, timeout=180, env={**entorno_hijo(), "LC_ALL": "C"})
     except subprocess.TimeoutExpired:
         return "Tardó demasiado. Prueba otra vez."
     except OSError:
@@ -141,7 +143,7 @@ def _verificar_pw(pw, correr):
     """Comprueba la contrasena antes de tocar nada (sudo -v). -> None si esta bien, o el texto del error."""
     try:
         r = correr(["sudo", "-k", "-S", "-p", "", "-v"], input=pw + "\n", capture_output=True, text=True, timeout=60,
-                   env={**os.environ, "LC_ALL": "C"})
+                   env={**entorno_hijo(), "LC_ALL": "C"})
     except subprocess.TimeoutExpired:
         return "Tardó demasiado. Prueba otra vez."
     except OSError:

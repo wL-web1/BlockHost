@@ -1,6 +1,8 @@
 """Auto-actualizacion de BlockHost en Linux: nombre del paquete y script sh que cambia la carpeta."""
 import os, platform, shlex, subprocess
 
+from hijos import entorno_hijo
+
 CASA_APP = os.path.join(os.path.expanduser("~"), ".local", "share", "BlockHost")
 RAIZ_AGENTE = "/usr/local/lib/blockhost/raiz_agente.py"
 NO_COMPATIBLE = "Esta PC no es compatible todavía."
@@ -70,7 +72,7 @@ def lanzar(ruta_script):
     """Corre el script suelto del proceso actual (sobrevive al agente). True si arranco."""
     try:
         subprocess.Popen(["sh", ruta_script], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
-                         stderr=subprocess.DEVNULL, start_new_session=True, close_fds=True)
+                         stderr=subprocess.DEVNULL, start_new_session=True, close_fds=True, env=entorno_hijo())
         return True
     except OSError:
         return False
