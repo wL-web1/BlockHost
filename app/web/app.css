@@ -827,45 +827,94 @@ body:not(.con-otras-pcs) .categoria[data-cat="otras"] { display: none; }
 @media (max-width: 420px) { .codigo .casilla { width: 40px; height: 52px; font-size: var(--t-24); } .codigo { gap: var(--e-1); } }
 .enlaces-login { display: flex; justify-content: center; align-items: center; gap: var(--e-2); }
 
-/* ================================================================ inicio: "¿Que quieres hacer?" (tus servidores + 3 formas de empezar) */
-.bienvenida.inicio { width: min(540px, 100%); }
-.inicio .login-cab p.muted { max-width: 40ch; }
-.bv-seccion { display: flex; flex-direction: column; gap: var(--e-2); }
-.bv-etq { margin: 0; font-size: var(--t-13); font-weight: var(--p-semi); color: var(--suave); }
-.bv-lista { display: flex; flex-direction: column; gap: var(--e-2); }
+/* ================================================================ entrada: "¿Donde esta tu servidor de Minecraft?" (ver docs/DISENO.md)
+   Una cosa por pantalla. Todas las cajas de la entrada miden lo mismo; tema y aviso de Mojang van fijos en el marco.
+   Seleccion: hover = un paso de color; foco del teclado = anillo celeste por fuera (distinto del hover); nada se levanta. */
+.pantalla-login { padding: 64px var(--e-4) 56px; }
+.pantalla-login .login, .bienvenida { width: min(480px, 100%); min-width: 0; }
+.pantalla-login .login-cab img { width: 40px; height: 40px; margin-bottom: 2px; }
+.login-cab h1:focus { outline: none; }
+.bv-paso { display: flex; flex-direction: column; gap: var(--e-4); min-width: 0; }
+.bv-paso .login-cab p.muted { margin: 0; }
+/* marco fijo: tema arriba a la derecha, aviso de Mojang abajo; no sale con la app abierta */
+.entrada-marco { position: fixed; inset: 0; pointer-events: none; z-index: 5; }
+.entrada-marco > * { pointer-events: auto; }
+#app:not(.oculto) ~ .entrada-marco { display: none; }
+.entrada-tema { position: absolute; top: var(--e-4); right: var(--e-4); }
+.entrada-marco .aviso-mojang { position: absolute; left: 0; right: 0; bottom: var(--e-3); margin: 0; text-align: center; color: var(--tenue); pointer-events: none; }
+/* dos tarjetas grandes; en una ventana angosta, una debajo de la otra */
+.bv-tarjetas { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: var(--e-3); }
+.bv-tarjeta, .bv-entrar { font: inherit; color: var(--texto); background: var(--sup2); border: 1px solid var(--borde); cursor: pointer;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .45);
+  transition: background-color var(--rapido) var(--ease), border-color var(--rapido) var(--ease); }
+body.oscuro .bv-tarjeta, body.oscuro .bv-entrar { box-shadow: inset 0 1px 0 rgba(255, 255, 255, .04); }
+.bv-tarjeta { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; min-height: 152px;
+  padding: var(--e-6) var(--e-4); border-radius: var(--r-tarjeta); text-align: center; }
+.bv-tarjeta .bv-ico { width: 52px; height: 52px; margin-bottom: var(--e-2); }
+.bv-tarjeta .bv-ico .icono { width: 26px; height: 26px; }
+.bv-tarjeta b { font-size: var(--t-16); font-weight: var(--p-semi); }
+.bv-tarjeta > span:last-child { color: var(--suave); font-size: var(--t-13); }
+.bv-tarjeta:hover:not(:disabled), .bv-entrar:hover { background: var(--sup3); border-color: var(--borde-fuerte); }
+.bv-tarjeta:active:not(:disabled), .bv-entrar:active { background: var(--acento-tenue); border-color: var(--acento); }
+.bv-tarjeta:focus-visible, .bv-entrar:focus-visible { outline: 2px solid var(--acento); outline-offset: 3px; }
+.bv-tarjeta:disabled { cursor: not-allowed; opacity: .55; order: 2; }
+.bv-tarjeta:disabled .bv-ico { background: var(--gris-tenue); color: var(--suave); }
+/* tus servidores: cada fila es un boton (entra); la papelera va despues */
+.bv-filas { display: flex; flex-direction: column; gap: var(--e-2); max-height: calc(100vh - 300px); overflow-y: auto; padding: 4px; margin: -4px; }
+.bv-fila { display: flex; align-items: stretch; gap: var(--e-2); min-width: 0; }
+.bv-entrar { flex: 1; min-width: 0; display: flex; align-items: center; gap: var(--e-3); padding: var(--e-3) var(--e-4); border-radius: var(--r-item); text-align: left; }
+.bv-entrar .bv-ico { width: 36px; height: 36px; border-radius: var(--r-ctl); }
+.bv-entrar .bv-ico .icono { width: 18px; height: 18px; }
+.bv-entrar .bv-txt { flex: 1; }
+.bv-entrar .bv-txt b { font-size: var(--t-14); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bv-entrar-etq { flex: none; display: inline-flex; align-items: center; gap: 4px; color: var(--acento); font-size: var(--t-13); font-weight: var(--p-semi); }
+.bv-entrar-etq .icono { width: 14px; height: 14px; }
+.bv-fila .bv-olvidar { flex: none; width: 44px; height: auto; color: var(--suave); }
+.bv-fila .bv-olvidar:hover { color: var(--peligro); }
 #bvAviso:empty { display: none; }
-/* un servidor guardado: icono, nombre, como se conecta y Entrar */
-.bv-guardado { display: flex; align-items: center; gap: var(--e-3); padding: var(--e-3) var(--e-3) var(--e-3) var(--e-4);
-  background: var(--sup2); border: 1px solid var(--borde); border-radius: var(--r-item); }
-.bv-guardado .bv-ico { width: 36px; height: 36px; border-radius: var(--r-ctl); }
-.bv-guardado .bv-ico .icono { width: 18px; height: 18px; }
-.bv-guardado .bv-txt { flex: 1; }
-.bv-guardado .bv-txt b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.bv-guardado .btn { flex: none; }
+/* instalar en la otra PC */
+.bv-etq { margin: 0; font-size: var(--t-13); font-weight: var(--p-semi); color: var(--suave); }
+.bv-sistema { display: flex; flex-direction: column; align-items: flex-start; gap: var(--e-2); min-width: 0; }
+.bv-sistema p { margin: 0; }
+.bv-comando { display: flex; align-items: flex-start; gap: var(--e-2); width: 100%; padding: var(--e-2) var(--e-2) var(--e-2) var(--e-3);
+  background: var(--sup2); border: 1px solid var(--borde); border-radius: var(--r-ctl); }
+.bv-comando code { flex: 1; min-width: 0; font-family: var(--mono); font-size: var(--t-12); line-height: var(--i-texto); overflow-wrap: anywhere; user-select: all; padding-top: 3px; }
+.bv-comando .btn { flex: none; }
+.bv-avanzado { margin: 0; }
+/* enlaces de texto: subrayados, con cursor y anillo de foco */
+.enlace-btn { padding: 2px 4px; border-radius: var(--r-chico); font-size: var(--t-13); }
+.enlace-btn:hover { color: var(--acento-hover); }
+.enlace-btn:focus-visible { outline: 2px solid var(--acento); outline-offset: 2px; }
 /* "Paso 1 de 2" encima del titulo */
 .num-paso { margin: 0; padding: 2px 10px; border-radius: var(--r-pildora); background: var(--acento-tenue); color: var(--acento);
   font-size: var(--t-12); font-weight: var(--p-semi); font-variant-numeric: tabular-nums; }
-/* ayuda corta detras de un "?" */
-.bv-necesito summary { display: inline-flex; align-items: center; gap: var(--e-2); list-style: none; border-radius: var(--r-chico); }
+/* ayuda corta detras de un "?": se ve como enlace */
+.bv-necesito summary { display: inline-flex; align-items: center; gap: var(--e-2); list-style: none; border-radius: var(--r-chico);
+  text-decoration: underline; text-underline-offset: 3px; }
 .bv-necesito summary::-webkit-details-marker { display: none; }
-.bv-necesito summary:focus-visible { outline: none; box-shadow: var(--foco); }
+.bv-necesito summary:focus-visible { outline: 2px solid var(--acento); outline-offset: 2px; box-shadow: none; }
 .ayuda-q { width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; flex: none;
-  border: 1.5px solid currentColor; font-size: var(--t-12); font-weight: var(--p-negrita); line-height: 1; }
+  border: 1.5px solid currentColor; font-size: var(--t-12); font-weight: var(--p-negrita); line-height: 1; text-decoration: none; }
 .bv-necesito p { margin: var(--e-2) 0 0; }
 .bv-necesito[open] { padding-bottom: var(--e-1); }
-/* pie del inicio: aviso de Mojang y el tema */
-.pie-inicio { padding-top: var(--e-2); }
-.pie-inicio .aviso-mojang { margin: 0; }
-/* con servidores guardados: todo mas compacto para que entre sin scroll */
-.inicio.con-guardados { gap: var(--e-3); padding: var(--e-6) var(--e-8); }
-.inicio.con-guardados .login-cab img { width: 44px; height: 44px; margin-bottom: 2px; }
-.inicio.con-guardados .bv-guardado { padding-top: var(--e-2); padding-bottom: var(--e-2); }
-.inicio.con-guardados .bv-lista .bv-opcion { min-height: 60px; padding: var(--e-3) var(--e-4); gap: var(--e-3); }
-.inicio.con-guardados .bv-lista .bv-opcion .bv-ico { width: 36px; height: 36px; border-radius: var(--r-ctl); }
-.inicio.con-guardados .bv-lista .bv-opcion .bv-ico .icono { width: 18px; height: 18px; }
-.inicio.con-guardados .bv-lista .bv-opcion .bv-txt b { font-size: var(--t-14); }
-.bv-guardado .btn.gris { color: var(--acento); font-weight: var(--p-semi); background: var(--sup3); }
-/* Olvidar: discreto, solo un icono gris al lado de Entrar */
-.bv-guardado .btn.bv-olvidar { background: transparent; color: var(--tenue); }
-.bv-guardado .btn.bv-olvidar:hover { background: var(--sup3); color: var(--peligro); }
-#pantallaBienvenida { overflow-x: hidden; }
+/* "Usuario: walid" es solo un dato, no un campo */
+.nota-local { background: none; padding: 0; text-align: center; color: var(--suave); }
+/* el codigo: las cajas tambien caben en una ventana angosta */
+.pantalla-login .codigo { flex-wrap: nowrap; }
+@media (max-width: 480px) { .pantalla-login .login { padding: var(--e-6) var(--e-4); } .codigo .casilla { width: 40px; height: 52px; font-size: var(--t-24); } .codigo { gap: var(--e-1); } }
+/* Aero suave en la entrada: el mismo cielo y anillo del logo de la app, pero mas tenues y sin brillos fuertes */
+.pantalla-login {
+  background:
+    radial-gradient(1100px 480px at 50% -200px, rgba(56, 160, 235, .13), transparent 70%),
+    radial-gradient(800px 340px at 100% 115%, rgba(110, 190, 60, .07), transparent 70%),
+    linear-gradient(180deg, #edf3f9 0%, #f2f5f7 60%, #f0f4ef 100%);
+}
+body.oscuro .pantalla-login {
+  background:
+    radial-gradient(1100px 480px at 50% -220px, rgba(46, 140, 220, .12), transparent 70%),
+    radial-gradient(800px 340px at 100% 115%, rgba(90, 170, 60, .05), transparent 70%),
+    linear-gradient(180deg, #10161e 0%, #11151b 60%, #11161a 100%);
+}
+.pantalla-login .login-cab img { box-shadow: 0 0 0 2px rgba(255, 255, 255, .45), 0 2px 8px rgba(30, 130, 210, .16); }
+body.oscuro .pantalla-login .login-cab img { box-shadow: 0 0 0 2px rgba(255, 255, 255, .10), 0 2px 8px rgba(30, 130, 210, .18); }
+.pantalla-login { --brillo-btn: linear-gradient(180deg, rgba(255, 255, 255, .14), rgba(255, 255, 255, 0) 55%); }

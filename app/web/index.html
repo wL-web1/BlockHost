@@ -8,50 +8,67 @@
 </head>
 <body class="oscuro">
 
-<!-- inicio: que quieres hacer (tus servidores guardados y las 3 formas de empezar) -->
+<!-- inicio: una pregunta ("¿Donde esta tu servidor?") y sus pasos; con servidores guardados, la lista -->
 <div class="pantalla-login oculto" id="pantallaBienvenida">
   <div class="login bienvenida inicio">
-    <div class="bv-opciones" id="bvPaso1">
+    <!-- tus servidores (si ya hay): cada fila es un boton Entrar; Olvidar va despues -->
+    <section class="bv-paso oculto" id="bvLista" data-paso="lista" aria-labelledby="bvListaTit">
       <div class="login-cab">
-        <img src="/icono.png" alt="" width="56" height="56">
-        <h1>¿Qué quieres hacer?</h1>
-        <p class="muted">BlockHost te ayuda a tener tu servidor de Minecraft y manejarlo desde cualquier PC.</p>
+        <img src="/icono.png" alt="" width="40" height="40">
+        <h1 id="bvListaTit" tabindex="-1">Tus servidores</h1>
       </div>
       <div id="bvAviso"></div>
-      <section class="bv-seccion oculto" id="bvGuardados" aria-labelledby="bvGuardadosTit">
-        <h2 class="bv-etq" id="bvGuardadosTit">Tus servidores</h2>
-        <div class="bv-lista" id="bvListaGuardados"></div>
-      </section>
-      <section class="bv-seccion" aria-labelledby="bvEmpezarTit">
-        <h2 class="bv-etq oculto" id="bvEmpezarTit">Otras opciones</h2>
-        <div class="bv-lista">
-          <button type="button" class="bv-opcion" id="bvEstaPC" data-ico="monitor"><span class="bv-txt"><b>Tener el servidor en esta PC</b><span id="bvEstaPCTxt">Creas o usas un servidor aquí. Tus amigos juegan aquí.</span></span></button>
-          <button type="button" class="bv-opcion" id="bvControlar" data-ico="pcs"><span class="bv-txt"><b>Controlar un servidor con código</b><span>Escribe el código que te muestra la otra PC.</span></span></button>
-          <button type="button" class="bv-opcion discreta" id="bvIP" data-ico="red"><span class="bv-txt"><b>Conectar por IP y contraseña</b><span>Para servidores Linux sin pantalla. Opción avanzada.</span></span></button>
-        </div>
-      </section>
-    </div>
-    <div class="bv-opciones oculto" id="bvPaso2">
-      <div class="login-cab">
-        <img src="/icono.png" alt="" width="56" height="56">
-        <p class="num-paso">Paso 1 de 2</p>
-        <h1>Tener el servidor en esta PC</h1>
-        <p class="muted">¿Desde dónde lo quieres manejar?</p>
+      <div class="bv-filas" id="bvFilas"></div>
+      <div class="pie-login">
+        <span class="espacio"></span>
+        <button type="button" class="btn gris" id="bvAgregar">Agregar otro</button>
       </div>
-      <button type="button" class="bv-opcion" id="bvAqui" data-ico="monitor"><span class="bv-txt"><b>Solo desde esta PC</b><span id="bvAquiTxt">Entras ya. Si no hay servidor, te ayudamos a crearlo.</span></span></button>
-      <button type="button" class="bv-opcion" id="bvSeraServidor" data-ico="pcs"><span class="bv-txt"><b>Desde esta PC y desde otra</b><span id="bvSeraTxt">Te damos un código para escribir en la otra PC.</span></span></button>
-      <details class="bv-necesito">
-        <summary><span class="ayuda-q" aria-hidden="true">?</span>¿Cómo funciona?</summary>
-        <p>El servidor corre en esta PC. Tiene que estar prendida para que tus amigos jueguen.</p>
-        <p>Con el código, también lo manejas desde otra PC de tu casa.</p>
-      </details>
-      <div class="pie-login"><button type="button" class="btn gris mini" id="bvVolver">Volver</button></div>
-    </div>
-    <div class="pie-login pie-inicio">
-      <p class="muted peq aviso-mojang">No oficial. No asociado con Mojang ni Microsoft.</p>
-      <span class="espacio"></span>
-      <button class="btn gris mini btn-solo" type="button" id="btnTemaBv" title="Cambiar tema" aria-label="Cambiar tema claro / oscuro"></button>
-    </div>
+    </section>
+    <!-- primera vez: la pregunta -->
+    <section class="bv-paso oculto" id="bvPregunta" data-paso="pregunta" aria-labelledby="bvPreguntaTit">
+      <div class="login-cab">
+        <img src="/icono.png" alt="" width="40" height="40">
+        <h1 id="bvPreguntaTit" tabindex="-1">¿Dónde está tu servidor de Minecraft?</h1>
+      </div>
+      <div class="bv-tarjetas">
+        <button type="button" class="bv-tarjeta" id="bvEstaPC" data-ico="monitor"><b>En esta PC</b><span id="bvEstaPCTxt">Créalo o ábrelo aquí</span></button>
+        <button type="button" class="bv-tarjeta" id="bvOtraPC" data-ico="pcs"><b>En otra PC</b><span>Contrólalo desde aquí</span></button>
+      </div>
+      <div class="pie-login oculto" id="bvPiePregunta"><button type="button" class="btn gris mini volver" data-volver="lista">Volver</button></div>
+    </section>
+    <!-- en otra PC: ¿ya tiene BlockHost? -->
+    <section class="bv-paso oculto" id="bvOtra" data-paso="otra" aria-labelledby="bvOtraTit">
+      <div class="login-cab">
+        <img src="/icono.png" alt="" width="40" height="40">
+        <h1 id="bvOtraTit" tabindex="-1">¿Esa PC ya tiene BlockHost?</h1>
+      </div>
+      <div class="bv-tarjetas">
+        <button type="button" class="bv-tarjeta" id="bvSi" data-ico="check"><b>Sí</b><span>Escribe su código</span></button>
+        <button type="button" class="bv-tarjeta" id="bvNo" data-ico="descarga"><b>No</b><span>Cómo instalarlo</span></button>
+      </div>
+      <p class="centro bv-avanzado"><button type="button" class="enlace-btn" id="bvIP">Entrar con IP y contraseña</button></p>
+      <div class="pie-login"><button type="button" class="btn gris mini volver" data-volver="pregunta">Volver</button></div>
+    </section>
+    <!-- en otra PC, sin BlockHost: como instalarlo alla -->
+    <section class="bv-paso oculto" id="bvInstalar" data-paso="instalar" aria-labelledby="bvInstalarTit">
+      <div class="login-cab">
+        <img src="/icono.png" alt="" width="40" height="40">
+        <h1 id="bvInstalarTit" tabindex="-1">Instala BlockHost en esa PC</h1>
+        <p class="muted">Después ábrelo allá y toca En esta PC.</p>
+      </div>
+      <div class="bv-sistema">
+        <h2 class="bv-etq">Windows</h2>
+        <button type="button" class="btn gris" id="bvDescargas" data-ico-btn="descarga">Abrir página de descargas</button>
+      </div>
+      <div class="bv-sistema">
+        <h2 class="bv-etq">Linux</h2>
+        <p class="muted peq">Pega esto en la terminal de esa PC:</p>
+        <div class="bv-comando"><code id="bvComando">wget -qO- https://github.com/wL-web1/BlockHost/releases/latest/download/BlockHost-linux-x86_64.tar.gz | tar xz &amp;&amp; ./BlockHost/app/BlockHost --servidor</code>
+          <button type="button" class="btn gris mini" id="bvCopiar" data-ico-btn="copiar">Copiar</button></div>
+      </div>
+      <button type="button" class="btn grande" id="bvInstalado">Ya lo instalé</button>
+      <div class="pie-login"><button type="button" class="btn gris mini volver" data-volver="otra">Volver</button></div>
+    </section>
   </div>
 </div>
 
@@ -64,9 +81,9 @@
 <div class="pantalla-login oculto" id="pantallaLogin">
   <form class="login" id="formLogin" autocomplete="off">
     <div class="login-cab">
-      <img src="/icono.png" alt="" width="56" height="56">
+      <img src="/icono.png" alt="" width="40" height="40">
       <p class="num-paso oculto" id="loginPaso"></p>
-      <h1 id="loginTitulo">Conectar por IP y contraseña</h1>
+      <h1 id="loginTitulo" tabindex="-1">Entrar con IP y contraseña</h1>
       <p class="muted" id="loginMsg">Escribe los datos de la PC del servidor.</p>
     </div>
     <div class="segmentos oculto" id="modoLogin" role="tablist" aria-label="Donde esta el servidor">
@@ -99,12 +116,10 @@
       </ul>
     </details>
     <div class="pie-login">
-      <button class="btn gris mini" type="button" id="btnBienvenida">Volver</button>
+      <button class="btn gris mini volver" type="button" id="btnBienvenida">Volver</button>
       <span class="espacio"></span>
       <button class="btn gris mini" type="button" id="btnPrender">Prender PC</button>
-      <button class="btn gris mini btn-solo" type="button" id="btnTemaLogin" title="Cambiar tema" aria-label="Cambiar tema claro / oscuro"></button>
     </div>
-    <p class="muted peq centro aviso-mojang">No oficial. No asociado con Mojang ni Microsoft.</p>
   </form>
 </div>
 
@@ -148,6 +163,11 @@
       </section>
     </main>
   </div>
+</div>
+
+<div class="entrada-marco" id="entradaMarco">
+  <button class="btn gris mini btn-solo entrada-tema" type="button" id="btnTemaBv" title="Cambiar tema" aria-label="Cambiar tema claro / oscuro"></button>
+  <p class="aviso-mojang">No oficial. No asociado con Mojang ni Microsoft.</p>
 </div>
 
 <div class="cubierta oculto" id="cubiertaModal"><div class="modal" id="modal" role="dialog" aria-modal="true"></div></div>

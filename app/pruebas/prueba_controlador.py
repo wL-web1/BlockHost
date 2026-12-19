@@ -133,6 +133,17 @@ class PruebaControlador(unittest.TestCase):
         finally:
             con.close()
 
+    def test_abrir_descargas_sin_sesion_y_con_agente(self):
+        """El inicio abre la pagina de descargas sin haber entrado, y con una PC por codigo no se reenvia al agente."""
+        with mock.patch.object(S, "abrir_url") as abrir:
+            st, r = self._llamar("POST", "/api/abrir_descargas", {})
+            self.assertEqual((st, r), (200, {"ok": True}))
+            abrir.assert_called_once_with("https://github.com/wL-web1/BlockHost/releases/latest")
+            self._emparejar_y_entrar()
+            st, r = self._llamar("POST", "/api/abrir_descargas", {})
+            self.assertEqual((st, r), (200, {"ok": True}))
+            self.assertEqual(abrir.call_count, 2)
+
     def test_controlador_reenvia_pw_root(self):
         self._emparejar_y_entrar()
         st, r = self._llamar("POST", "/api/accion", {"tipo": "raiz"})

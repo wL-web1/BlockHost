@@ -255,10 +255,18 @@ Asi no hacen falta reglas especiales por tema para cada caso.
 - **Toasts**: abajo a la derecha, superficie 1, sombra 3, franja izquierda de 4px verde (bien) o roja (mal).
 - **Barra "Aplicando cambios..."**: pildora flotante arriba al centro, superficie 3, giro celeste.
 - **Consola**: fondo mas hundido que la tarjeta (`--consola-fondo`), JetBrains Mono 13px, prompt `/` celeste.
-- **Inicio ("¿Que quieres hacer?")**: caja de 540px. Arriba "Tus servidores" (`.bv-etq`, 13 semi suave) con
-  tarjetas `.bv-guardado` (superficie 2, icono 36, nombre + como se conecta, "Entrar" gris con texto celeste y,
-  en las PCs con codigo, un icono "Olvidar" gris discreto). Abajo las 3 opciones `.bv-opcion` (la de IP `.discreta`).
-  Con guardados, `.inicio.con-guardados` lo compacta todo.
+- **Entrada ("¿Dónde está tu servidor de Minecraft?")**: todas las cajas de la entrada miden 480px (bajan con la
+  ventana hasta ~420). Una cosa por pantalla: pasos `.bv-paso` (pregunta, otra PC, instalar, tus servidores).
+  - `.bv-tarjetas` / `.bv-tarjeta`: dos tarjetas grandes (152px, icono 52, titulo 16, una linea de 13); una debajo
+    de la otra si no caben. Deshabilitada (Mac) va al final.
+  - `.bv-fila` / `.bv-entrar`: tus servidores; la fila entera es el boton (etiqueta "Entrar" celeste a la derecha) y la
+    papelera `.bv-olvidar` va despues (en el orden de Tab tambien).
+  - `.bv-comando`: comando de Linux en mono 12 con boton "Copiar".
+  - `.entrada-marco`: tema arriba a la derecha y aviso de Mojang abajo, fijos en todas las pantallas de la entrada.
+  - Seleccion: hover = un paso de superficie (sup2 -> sup3) y borde fuerte; presionado = celeste tenue; foco del
+    teclado = anillo celeste de 2px por fuera. Nada se levanta y al abrir ningun boton sale enfocado (el foco va al titulo).
+  - Todo lo clicable es boton (fondo/borde) o enlace subrayado (`.enlace-btn`, `summary` de la ayuda).
+  - Aero suave: el cielo de fondo y el anillo del logo se quedan, mas tenues que en la app.
 - **Paso**: `.num-paso`, pildora celeste tenue de 12px encima del titulo ("Paso 1 de 2").
 - **Ayuda "?"**: `details.bv-necesito` con `.ayuda-q` (circulo de 20px con "?") y un texto corto; cerrado por defecto.
 

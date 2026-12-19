@@ -236,7 +236,7 @@ def cli(argv, app):
         if not r.get("ok"):
             print(r.get("error") or "No se pudo activar.")
             return 1
-        print(f"\nTu PC: {r['nombre']}\n\n    CÓDIGO:  {r['codigo']}\n\nEn la otra PC abre BlockHost y elige Conectar con código")
+        print(f"\nTu PC: {r['nombre']}\n\n    CÓDIGO:  {r['codigo']}\n\nEn la otra PC abre BlockHost, toca En otra PC y luego Sí")
         print(f"(El código vale {r['expira_s'] // 60} minutos.)")
         return 0
     print("Uso: BlockHost --servidor | --codigo --json | --version", file=sys.stderr)

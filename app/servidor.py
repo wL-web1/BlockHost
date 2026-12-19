@@ -2999,7 +2999,7 @@ PUERTO = [0]
 RUTAS_LOCALES = {"/api/ping", "/api/actualizacion", "/api/sesion", "/api/proyecto", "/api/proyecto/guardar",
                  "/api/login", "/api/logout", "/api/imagen", "/api/cabeza", "/api/agente/buscar",
                  "/api/agente/emparejar", "/api/agente/prender", "/api/agente/olvidar", "/api/agente/activar",
-                 "/api/agente/estado_local", "/api/agente/activar_remoto"}
+                 "/api/agente/estado_local", "/api/agente/activar_remoto", "/api/abrir_descargas"}
 ACCIONES_LOCALES = ("copiar_respaldo", "actualizar_blockhost", "abrir_pagina_blockhost")
 
 
@@ -3235,6 +3235,9 @@ class Manejador(BaseHTTPRequestHandler):
                 return self._json({"ok": bool(ok)})
             if ruta == "/api/agente/activar":
                 return self._json(activar_agente(d))
+            if ruta == "/api/abrir_descargas":     # inicio: "Instala BlockHost en esa PC" (direccion fija, sin datos del usuario)
+                abrir_url(DESCARGAS_URL)
+                return self._json({"ok": True})
             if ruta == "/api/agente/activar_remoto":
                 return self._json(activar_remoto_ssh())
             if ruta == "/api/agente/estado_local":
@@ -3280,7 +3283,7 @@ class Manejador(BaseHTTPRequestHandler):
                                                 "haciendose pasar por ella. No se conecto."}, 400)
                 except paramiko.AuthenticationException:
                     anotar(f"intento de entrada fallido a {usuario}@{host}")
-                    return self._json({"error": "Usuario o contrasena incorrectos."}, 401)
+                    return self._json({"error": "Usuario o contraseña incorrectos."}, 401)
                 except (OSError, paramiko.SSHException) as e:
                     return self._json({"error": f"No se pudo conectar con {host}: {e}"}, 502)
                 SESION.usar(REMOTA)
@@ -3442,6 +3445,9 @@ def abrir_ventana(url):
                               "--password-store=basic"], env=entorno_hijo())
             return
     abrir_url(url)
+
+
+DESCARGAS_URL = f"https://github.com/{REPO}/releases/latest"
 
 
 def abrir_url(url):
