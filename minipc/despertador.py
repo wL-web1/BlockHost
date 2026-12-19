@@ -44,7 +44,7 @@ NOMBRE_DROPIN = "blockhost-despertador.conf"
 
 MIN_MINUTOS, MAX_MINUTOS, MINUTOS_DEFECTO = 5, 240, 10
 SERVICIO_DEFECTO = "minecraft"
-RE_SERVICIO = re.compile(r"^[A-Za-z0-9_.@-]{1,64}$")
+RE_SERVICIO = re.compile(r"^[a-z][a-z0-9_-]{0,40}$")
 RE_USUARIO = re.compile(r"^[a-z_][a-z0-9_-]{0,31}$")
 ESTADOS = ("despierto", "durmiendo", "despertando", "apagado", "desconocido")
 
@@ -58,6 +58,9 @@ INTERVALOS = {"despierto": 30, "durmiendo": 5, "despertando": 5, "apagado": 10}
 
 MENSAJE_PRENDIENDO = "El servidor se esta prendiendo. Vuelve a entrar en 1 minuto."
 MOTD_DORMIDO = "Servidor dormido - entra para despertarlo"
+
+
+_AVISADO = {}
 
 
 def log(msg):
@@ -407,10 +410,13 @@ def normalizar_config(obj, home):
     if not isinstance(d, dict):
         d = {}
     servicio = obj.get("servicio")
-    if not isinstance(servicio, str) or not RE_SERVICIO.match(servicio) or servicio.startswith("-"):
+    if isinstance(servicio, str) and servicio.endswith(".service"):
+        servicio = servicio[:-8]
+    if not isinstance(servicio, str) or not RE_SERVICIO.fullmatch(servicio):
+        if servicio is not None and servicio != _AVISADO.get("servicio"):     # solo avisa cuando el valor malo cambia
+            _AVISADO["servicio"] = servicio
+            log("el servicio del config no es valido: se usa %s" % SERVICIO_DEFECTO)
         servicio = SERVICIO_DEFECTO
-    if servicio.endswith(".service"):
-        servicio = servicio[:-8] or SERVICIO_DEFECTO
     carpeta = obj.get("carpeta")
     if (not isinstance(carpeta, str) or not carpeta.startswith("/") or "\x00" in carpeta
             or len(carpeta) > 1024 or "/../" in carpeta + "/"):

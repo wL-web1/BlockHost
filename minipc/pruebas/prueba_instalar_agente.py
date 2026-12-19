@@ -38,8 +38,8 @@ class PruebaInstalarAgente(unittest.TestCase):
         self.assertEqual(self.leer(self.unidad), (
             "[Unit]\nDescription=BlockHost agente (acceso desde otras PCs)\n"
             "After=network-online.target\nWants=network-online.target\n\n"
-            "[Service]\nUser=walid\nExecStart=/usr/bin/python3 /home/walid/app/servidor.py --agente\n"
-            "Restart=on-failure\nRestartSec=5\nPrivateTmp=yes\n\n[Install]\nWantedBy=multi-user.target\n"))
+            "[Service]\nUser=walid\nExecStart=/usr/bin/python3 \"/home/walid/app/servidor.py\" --agente\n"
+            "Restart=always\nKillMode=process\nRestartSec=5\nPrivateTmp=yes\n\n[Install]\nWantedBy=multi-user.target\n"))
 
     def test_genera_sudoers_exacto(self):
         I.cmd_instalar("walid", "/home/walid/app", self.raiz, validar_sudoers=visudo_ok)
@@ -80,7 +80,7 @@ class PruebaInstalarAgente(unittest.TestCase):
             self.assertTrue(I.cmd_instalar(u, "/home/x/app", self.raiz, validar_sudoers=visudo_ok)["ok"], u)
 
     def test_rechaza_rutas_invalidas(self):
-        for ruta in ("", "app", "/home/x/a b", "/home/x/a\nExecStart=/bin/sh", "/home/../etc", "/a;b"):
+        for ruta in ("", "app", "/home/x/a\nExecStart=/bin/sh", "/home/x\n", '/home/x/a"b', "/home/x/a\\b", "/home/x/a%h", "/home/x/$HOME", "/home/../etc", "/a;b"):
             r = I.cmd_instalar("walid", ruta, self.raiz, validar_sudoers=visudo_ok)
             self.assertFalse(r["ok"], ruta)
         self.assertFalse(os.path.exists(self.unidad))
@@ -218,6 +218,134 @@ class PruebaInstalarAgente(unittest.TestCase):
     def test_main_uso(self):
         with contextlib.redirect_stdout(io.StringIO()):
             self.assertEqual(I.main(["--instalar", "x"]), 1)
+
+    # ---- paquete (ejecutable), rutas con espacios, firewalld, sin firewall
+    EXE = "/home/a/.local/share/BlockHost/app/BlockHost"
+
+    def test_unidad_con_ejecutable(self):
+        r = I.cmd_instalar("a", self.EXE, self.raiz, validar_sudoers=visudo_ok)
+        self.assertTrue(r["ok"], r)
+        self.assertIn('ExecStart="/home/a/.local/share/BlockHost/app/BlockHost" --agente\n', self.leer(self.unidad))
+        self.assertNotIn("python3 ", self.leer(self.unidad).split("ExecStart=")[1].split("\n")[0])
+
+    def test_unidad_ruta_con_espacios(self):
+        for ruta in ("/home/a/Descargas/Mis cosas/BlockHost/app/BlockHost", "/home/a/Descargas/Música ñ/BlockHost/app/BlockHost"):
+            self.assertTrue(I.cmd_instalar("a", ruta, self.raiz, validar_sudoers=visudo_ok)["ok"], ruta)
+            self.assertIn('ExecStart="%s" --agente\n' % ruta, self.leer(self.unidad))
+        carpeta = "/home/a/Mis cosas/app"
+        self.assertTrue(I.cmd_instalar("a", carpeta, self.raiz, validar_sudoers=visudo_ok)["ok"])
+        self.assertIn('ExecStart=/usr/bin/python3 "%s/servidor.py" --agente\n' % carpeta, self.leer(self.unidad))
+
+    def test_ruta_con_bytes_invalidos_se_rechaza_sin_dejar_nada(self):
+        r = I.cmd_instalar("a", "/home/x/a\udce9", self.raiz, validar_sudoers=visudo_ok)
+        self.assertFalse(r["ok"])
+        self.assertFalse(os.path.exists(os.path.join(self.raiz, "usr/local/lib/blockhost")))
+        self.assertFalse(os.path.exists(self.unidad))
+
+    def test_error_de_codificacion_al_escribir_deshace_todo(self):
+        original = I.unidad
+        I.unidad = lambda *a, **k: "x\udce9"
+        self.addCleanup(setattr, I, "unidad", original)
+        r = I.cmd_instalar("a", self.EXE, self.raiz, validar_sudoers=visudo_ok)
+        self.assertFalse(r["ok"])
+        for ruta in (self.unidad, self.sudoers, os.path.join(self.raiz, "usr/local/lib/blockhost")):
+            self.assertFalse(os.path.exists(ruta), ruta)
+
+    def test_ruta_existente_decide_ejecutable_o_carpeta(self):
+        os.makedirs(os.path.join(self.raiz, "opt/app"))
+        os.makedirs(os.path.join(self.raiz, "opt/bin"))
+        with open(os.path.join(self.raiz, "opt/bin/programa"), "w") as f:
+            f.write("x")
+        self.assertFalse(I.es_ejecutable("/opt/app", self.raiz))
+        self.assertTrue(I.es_ejecutable("/opt/bin/programa", self.raiz))
+
+    def ejecutor_fw(self, ufw="inactive", firewalld="running", fallan=(), ya=False):
+        self.llamadas = []
+
+        def ejecutar(*args, timeout=60):
+            self.llamadas.append(args)
+            if args[:2] == ("ufw", "status"):
+                return (0, "Status: " + ufw) if ufw else (127, "")
+            if args[:2] == ("firewall-cmd", "--state"):
+                return (0, firewalld) if firewalld else (127, "")
+            if any(args[:len(f)] == f for f in fallan):
+                return 1, "fallo"
+            if ya and args[:2] == ("firewall-cmd", "--permanent"):
+                return 0, "Warning: ALREADY_ENABLED"
+            return 0, ""
+        return ejecutar
+
+    def test_firewalld(self):
+        r = I.cmd_instalar("a", self.EXE, self.raiz, ejecutar=self.ejecutor_fw(), validar_sudoers=visudo_ok)
+        self.assertEqual((r["ok"], r["firewall"]), (True, "firewalld"))
+        reglas = [a[2] for a in self.llamadas if a[:2] == ("firewall-cmd", "--permanent")]
+        self.assertEqual(len(reglas), 6)
+        for red in I.REDES_LAN:
+            self.assertIn('--add-rich-rule=rule family="ipv4" source address="%s" port port="25590-25599" protocol="tcp" accept' % red, reglas)
+            self.assertIn('--add-rich-rule=rule family="ipv4" source address="%s" port port="25591" protocol="udp" accept' % red, reglas)
+        idx = [i for i, a in enumerate(self.llamadas) if a == ("firewall-cmd", "--reload")]
+        self.assertEqual(len(idx), 1)
+        self.assertGreater(idx[0], max(i for i, a in enumerate(self.llamadas) if a[:2] == ("firewall-cmd", "--permanent")))
+        self.assertFalse([a for a in self.llamadas if a[0] == "ufw" and a[1] != "status"])
+
+    def test_ufw_tiene_prioridad_y_se_informa(self):
+        r = I.cmd_instalar("a", self.EXE, self.raiz, ejecutar=self.ejecutor_fw(ufw="active"), validar_sudoers=visudo_ok)
+        self.assertEqual(r["firewall"], "ufw")
+        self.assertFalse([a for a in self.llamadas if a[0] == "firewall-cmd"])
+
+    def test_sin_firewall(self):
+        for ej in (self.ejecutor_fw(ufw=None, firewalld=None), self.ejecutor_fw(ufw="inactive", firewalld="not running")):
+            r = I.cmd_instalar("a", self.EXE, self.raiz, ejecutar=ej, validar_sudoers=visudo_ok)
+            self.assertEqual((r["ok"], r["firewall"]), (True, "ninguno"), r)
+            self.assertFalse([a for a in self.llamadas if a[:2] in (("firewall-cmd", "--permanent"), ("ufw", "allow"))])
+            self.assertIn(("/usr/bin/systemctl", "restart", "blockhost-agente.service"), self.llamadas)
+
+    def test_firewalld_falla_se_deshace(self):
+        r = I.cmd_instalar("a", self.EXE, self.raiz, validar_sudoers=visudo_ok,
+                           ejecutar=self.ejecutor_fw(fallan=[("/usr/bin/systemctl", "restart"), ("/usr/bin/systemctl", "is-enabled")]))
+        self.assertFalse(r["ok"])
+        quitadas = [a for a in self.llamadas if a[:2] == ("firewall-cmd", "--permanent") and a[2].startswith("--remove-rich-rule=")]
+        self.assertEqual(len(quitadas), 6)
+        self.assertLess(self.llamadas.index(quitadas[-1]), max(i for i, a in enumerate(self.llamadas) if a == ("firewall-cmd", "--reload")))
+        self.assertFalse(os.path.exists(self.unidad))
+
+    def test_firewalld_regla_ya_existente_no_se_borra_al_deshacer(self):
+        r = I.cmd_instalar("a", self.EXE, self.raiz, validar_sudoers=visudo_ok,
+                           ejecutar=self.ejecutor_fw(ya=True, fallan=[("/usr/bin/systemctl", "restart")]))
+        self.assertFalse(r["ok"])
+        self.assertFalse([a for a in self.llamadas if len(a) > 2 and a[2].startswith("--remove-rich-rule=")])
+
+    def test_reinstalar_idempotente(self):
+        resultados = []
+        for _ in range(2):
+            resultados.append(I.cmd_instalar("a", self.EXE, self.raiz, ejecutar=self.ejecutor_fw(), validar_sudoers=visudo_ok))
+            self.assertEqual(self.llamadas.count(("/usr/bin/systemctl", "restart", "blockhost-agente.service")), 1)
+        self.assertEqual(resultados[0], resultados[1])
+        self.assertTrue(resultados[1]["ok"])
+        self.assertEqual(self.leer(self.sudoers), I.sudoers("a"))
+        self.assertEqual(self.leer(self.unidad).count("ExecStart="), 1)
+        self.assertEqual(sorted(os.listdir(os.path.dirname(self.sudoers))), ["blockhost-agente"])
+        self.assertEqual(sorted(os.listdir(os.path.join(self.raiz, "usr/local/lib/blockhost"))), ["memoria.py", "raiz_agente.py"])
+
+    def test_quitar_firewalld(self):
+        ej = self.ejecutor_fw()
+        I.cmd_instalar("a", self.EXE, self.raiz, ejecutar=ej, validar_sudoers=visudo_ok)
+        self.llamadas.clear()
+        self.assertTrue(I.cmd_quitar(self.raiz, ejecutar=ej)["ok"])
+        quitadas = [a[2] for a in self.llamadas if a[:2] == ("firewall-cmd", "--permanent")]
+        self.assertEqual(sorted(quitadas), sorted("--remove-rich-rule=" + r for r in I.reglas_firewalld()))
+        self.assertEqual(self.llamadas[-1], ("firewall-cmd", "--reload"))
+
+    def test_falta_python3(self):
+        casos = {"apt-get": "sudo apt install python3", "dnf": "sudo dnf install python3",
+                 "pacman": "sudo pacman -S python", "zypper": "sudo zypper install python3"}
+        for gestor, orden in casos.items():
+            r = I.cmd_instalar("a", self.EXE, self.raiz, validar_sudoers=visudo_ok, hay_python=lambda: False,
+                               donde=lambda n, g=gestor: "/usr/bin/" + n if n == g else None)
+            self.assertEqual(r, {"ok": False, "error": "Falta python3. Instálalo con: " + orden})
+        self.assertFalse(os.path.exists(self.unidad))
+        r = I.cmd_instalar("a", self.EXE, self.raiz, validar_sudoers=visudo_ok, hay_python=lambda: False, donde=lambda n: None)
+        self.assertFalse(r["ok"])
 
     def test_sesion_local_agente_pasa_por_el_ayudante(self):
         import agente

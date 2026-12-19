@@ -3,7 +3,8 @@
 BlockHost - instala el agente (acceso desde otras PCs con codigo) como servicio en Linux, desde fuente.
 
 Uso (como root, una vez):
-  instalar_agente.py --instalar USUARIO RUTA_APP   escribe la unidad, el sudoers y abre el firewall (ufw)
+  instalar_agente.py --instalar USUARIO RUTA       escribe la unidad, el sudoers y abre el firewall (ufw o firewalld)
+                                                   RUTA = carpeta con servidor.py o el ejecutable BlockHost
   instalar_agente.py --quitar                      lo deshace todo
   (opcional) --raiz DIR  antepone DIR a las rutas del sistema (para pruebas)
 
@@ -12,6 +13,7 @@ Solo libreria estandar.
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -29,10 +31,26 @@ PUERTOS_TCP = "25590:25599"
 PUERTO_UDP = "25591"
 REDES_LAN = ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16")
 RE_USUARIO = re.compile(r"^[a-z_][a-z0-9_-]{0,31}$")
-RE_RUTA = re.compile(r"^/[A-Za-z0-9_./+-]{1,255}$")
+# acepta espacios y letras de cualquier idioma; rechaza control (saltos de linea), comillas, \\, % y $ (systemd los interpreta) y ;
+RE_RUTA = re.compile(r'^/[^\x00-\x1f\x7f"\\%$;]{1,255}\Z')
+EJECUTABLES = ("BlockHost", "BlockHost.exe")
 
 
-def unidad(usuario, ruta_app):
+def es_ejecutable(ruta_app, raiz=""):
+    """True si RUTA es el ejecutable del paquete y no una carpeta con servidor.py."""
+    real = _ruta(raiz, ruta_app)
+    if os.path.isdir(real):
+        return False
+    return os.path.isfile(real) or os.path.basename(ruta_app) in EJECUTABLES
+
+
+def _inicio(ruta_app, ejecutable):
+    if ejecutable:
+        return f'"{ruta_app}" --agente'
+    return f'{PYTHON} "{ruta_app}/servidor.py" --agente'
+
+
+def unidad(usuario, ruta_app, ejecutable=False):
     return (
         "[Unit]\n"
         "Description=BlockHost agente (acceso desde otras PCs)\n"
@@ -41,8 +59,9 @@ def unidad(usuario, ruta_app):
         "\n"
         "[Service]\n"
         f"User={usuario}\n"
-        f"ExecStart={PYTHON} {ruta_app}/servidor.py --agente\n"
-        "Restart=on-failure\n"
+        f"ExecStart={_inicio(ruta_app, ejecutable)}\n"
+        "Restart=always\n"
+        "KillMode=process\n"
         "RestartSec=5\n"
         "PrivateTmp=yes\n"
         "\n"
@@ -62,6 +81,15 @@ def reglas_ufw():
     for red in REDES_LAN:
         reglas.append(["from", red, "to", "any", "port", PUERTOS_TCP, "proto", "tcp"])
         reglas.append(["from", red, "to", "any", "port", PUERTO_UDP, "proto", "udp"])
+    return reglas
+
+
+def reglas_firewalld():
+    """Reglas ricas permanentes (las mismas sirven con --remove-rich-rule)."""
+    reglas = []
+    for red in REDES_LAN:
+        for puertos, proto in ((PUERTOS_TCP.replace(":", "-"), "tcp"), (PUERTO_UDP, "udp")):
+            reglas.append(f'rule family="ipv4" source address="{red}" port port="{puertos}" protocol="{proto}" accept')
     return reglas
 
 
@@ -117,6 +145,20 @@ def _es_root():
 def _ufw_activo(ejecutar):
     rc, salida = ejecutar("ufw", "status")
     return rc == 0 and salida.lstrip().lower().startswith("status: active")
+
+
+def _firewalld_activo(ejecutar):
+    rc, salida = ejecutar("firewall-cmd", "--state")
+    return rc == 0 and salida.strip().lower() == "running"
+
+
+def _instalar_python(donde=shutil.which):
+    """Mensaje para el usuario cuando falta python3, segun el gestor de paquetes de su Linux."""
+    for gestor, orden in (("apt-get", "sudo apt install python3"), ("dnf", "sudo dnf install python3"),
+                          ("pacman", "sudo pacman -S python"), ("zypper", "sudo zypper install python3")):
+        if donde(gestor):
+            return "Falta python3. Instálalo con: " + orden
+    return "Falta python3. Instálalo con el gestor de paquetes de tu Linux."
 
 
 def _copiar_root(origen, destino, modo, raiz):
@@ -175,14 +217,23 @@ def _volver(ruta, previo):
     os.replace(ruta + ".bh-previo", ruta)
 
 
-def cmd_instalar(usuario, ruta_app, raiz="", ejecutar=ejecutar_real, validar_sudoers=visudo_real, origen=AQUI):
+def cmd_instalar(usuario, ruta_app, raiz="", ejecutar=ejecutar_real, validar_sudoers=visudo_real, origen=AQUI,
+                 hay_python=None, donde=shutil.which):
     if not RE_USUARIO.match(usuario or ""):
         return {"ok": False, "error": "Usuario invalido."}
     ruta_app = (ruta_app or "").rstrip("/")
+    try:
+        ruta_app.encode("utf-8")        # bytes invalidos en argv llegan como sustitutos: no se pueden escribir en la unidad
+    except UnicodeError:
+        return {"ok": False, "error": "Ruta de la app invalida."}
     if not RE_RUTA.match(ruta_app) or ".." in ruta_app.split("/"):
         return {"ok": False, "error": "Ruta de la app invalida."}
     if not raiz and not _es_root():
         return {"ok": False, "error": "Hace falta root."}
+    if hay_python is None:
+        hay_python = (lambda: os.path.exists(PYTHON)) if not raiz else (lambda: True)
+    if not hay_python():
+        return {"ok": False, "error": _instalar_python(donde)}
     if not raiz:
         for carpeta in ("/usr/local", "/usr/local/lib"):
             if not dir_seguro(carpeta):
@@ -193,7 +244,8 @@ def cmd_instalar(usuario, ruta_app, raiz="", ejecutar=ejecutar_real, validar_sud
     previos = {d: _leer_previo(d) for d in destinos}      # para volver atras si algo falla a medias
     lib_existia = os.path.isdir(lib)
     deshacer = []
-    estado = {"activo": False, "recargado": False}
+    estado = {"activo": False, "recargado": False, "firewall": "ninguno"}
+    ejecutable = es_ejecutable(ruta_app, raiz)
 
     def fallar(mensaje):
         for f in reversed(deshacer):
@@ -238,9 +290,9 @@ def cmd_instalar(usuario, ruta_app, raiz="", ejecutar=ejecutar_real, validar_sud
             if os.path.exists(tmp):
                 os.unlink(tmp)
         # 3) unidad
-        _escribir(_ruta(raiz, RUTA_UNIDAD), unidad(usuario, ruta_app), 0o644)
+        _escribir(_ruta(raiz, RUTA_UNIDAD), unidad(usuario, ruta_app, ejecutable), 0o644)
         if not real:
-            return {"ok": True, "mensaje": "Agente instalado."}
+            return {"ok": True, "firewall": "ninguno", "mensaje": "Agente instalado."}
         # 4) firewall y servicio
         if _ufw_activo(ejecutar):
             for regla in reglas_ufw():
@@ -249,6 +301,19 @@ def cmd_instalar(usuario, ruta_app, raiz="", ejecutar=ejecutar_real, validar_sud
                     return fallar("No se pudo abrir el firewall: " + salida[:200])
                 if "skipping" not in salida.lower():      # si ya existia, no es nuestra: no se borra al deshacer
                     deshacer.append(lambda r=regla: ejecutar("ufw", "delete", "allow", *r))
+            estado["firewall"] = "ufw"
+        elif _firewalld_activo(ejecutar):
+            deshacer.append(lambda: ejecutar("firewall-cmd", "--reload"))    # al deshacer corre despues de quitar las reglas
+            for regla in reglas_firewalld():
+                rc, salida = ejecutar("firewall-cmd", "--permanent", "--add-rich-rule=" + regla)
+                if rc != 0:
+                    return fallar("No se pudo abrir el firewall: " + salida[:200])
+                if "already_enabled" not in salida.lower():     # si ya existia, no es nuestra: no se borra al deshacer
+                    deshacer.append(lambda r=regla: ejecutar("firewall-cmd", "--permanent", "--remove-rich-rule=" + r))
+            rc, salida = ejecutar("firewall-cmd", "--reload")
+            if rc != 0:
+                return fallar("No se pudo abrir el firewall: " + salida[:200])
+            estado["firewall"] = "firewalld"
         rc, salida = ejecutar(SYSTEMCTL, "daemon-reload")
         if rc != 0:
             return fallar("systemd no pudo recargar: " + salida[:200])
@@ -263,9 +328,9 @@ def cmd_instalar(usuario, ruta_app, raiz="", ejecutar=ejecutar_real, validar_sud
         rc, salida = ejecutar(SYSTEMCTL, "restart", NOMBRE + ".service")
         if rc != 0:
             return fallar("No se pudo iniciar: " + salida[:200])
-    except OSError as e:
+    except (OSError, UnicodeError) as e:
         return fallar("No se pudo instalar: " + str(e)[:200])
-    return {"ok": True, "mensaje": "Agente instalado."}
+    return {"ok": True, "firewall": estado["firewall"], "mensaje": "Agente instalado."}
 
 
 def _rmdir(ruta):
@@ -291,6 +356,10 @@ def cmd_quitar(raiz="", ejecutar=ejecutar_real):
         if _ufw_activo(ejecutar):
             for regla in reglas_ufw():
                 ejecutar("ufw", "delete", "allow", *regla)
+        elif _firewalld_activo(ejecutar):
+            for regla in reglas_firewalld():
+                ejecutar("firewall-cmd", "--permanent", "--remove-rich-rule=" + regla)
+            ejecutar("firewall-cmd", "--reload")
     return {"ok": True, "mensaje": "Agente quitado."}
 
 
