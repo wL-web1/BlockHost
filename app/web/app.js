@@ -2610,6 +2610,7 @@ function mostrarApp(info) {
                  usuario: ag ? "" : (local ? info.usuario_local : info.usuario) || info.usuario || "" };
   sesionActiva = true; usuarioActual = sesionInfo.usuario;
   if (ag && ag.protocolo_ok === false) aviso("Actualiza BlockHost en la PC del servidor", "mal");
+  if (infoLogin.ayudante_viejo && !ayudanteViejoVisto) { ayudanteViejoVisto = true; pantallaAyudanteViejo(); }
   localStorage.setItem("bienvenidaVista", "1");
   Conectar.parar();
   $("#pantallaBienvenida").classList.add("oculto"); $("#pantallaLogin").classList.add("oculto"); $("#app").classList.remove("oculto");
@@ -2860,6 +2861,22 @@ async function pantallaSeraServidor(pw) {
   if (r.error || !r.codigo) return errorConectar("Esta PC será el servidor", r.error || "No se pudo preparar esta PC.", () => pantallaSeraServidor(), volverBienvenida);
   mostrarCodigoAgente(r);
 }
+// Linux: una parte de BlockHost en esta PC es de una version vieja; se actualiza con la contrasena (ventana sobre la app)
+let ayudanteViejoVisto = false;
+async function pantallaAyudanteViejo(error) {
+  const pw = el("input", { type: "password", id: "avPw", autocomplete: "off" });
+  pw.addEventListener("keydown", e => { if (e.key === "Enter") $("#modal").cerrar(pw.value); });
+  const r = await modal("Hay que actualizar una parte de BlockHost en esta PC",
+    el("div", {}, el("p", { class: "muted" }, "Se pide la contraseña de Linux una sola vez."),
+      el("div", { class: "campo" }, el("label", { for: "avPw" }, "Contraseña de Linux"), pw),
+      el("div", { class: "error", role: "alert" }, error || "")),
+    [{ texto: "Ahora no", clase: "gris", valor: null }, { texto: "Actualizar", valor: () => pw.value }]);
+  if (!r) return;
+  aviso("Actualizando...");
+  let res; try { res = await api("/api/agente/activar", { pw: r, solo_ayudante: true }); } catch (x) { res = datosError(x); }
+  if (res.ok) { infoLogin.ayudante_viejo = false; return aviso("Listo, BlockHost quedó actualizado en esta PC"); }
+  pantallaAyudanteViejo(res.error || "No se pudo actualizar.");
+}
 // Linux: la contrasena se pide una sola vez, para dejar la PC lista
 function pedirPwAgente(error) {
   const pw = el("input", { type: "password", id: "agPw", autocomplete: "off", required: true });
@@ -3024,10 +3041,9 @@ function bvPaso(n) {
   const aqui = $("#bvAqui"), puede = !!(infoLogin.puede_local || infoLogin.puede_windows);
   aqui.disabled = !puede;
   $("#bvAquiTxt").textContent = puede ? "Esta PC sera el servidor" : "Pronto en Windows";
-  // por ahora el agente solo existe en Windows
-  const agenteAqui = puede && infoLogin.sistema === "windows";
+  const agenteAqui = puede && ["windows", "linux"].includes(infoLogin.sistema);
   $("#bvSeraServidor").disabled = !agenteAqui;
-  $("#bvSeraTxt").textContent = agenteAqui ? "La controlas desde otra PC" : ({ linux: "Pronto en Linux", mac: "Pronto en Mac" }[infoLogin.sistema] || "Pronto");
+  $("#bvSeraTxt").textContent = agenteAqui ? "La controlas desde otra PC" : ({ mac: "Pronto en Mac" }[infoLogin.sistema] || "Pronto");
   animarEntrada($(n === 1 ? "#bvPaso1" : "#bvPaso2"), "entra-modal");
   const primero = $(n === 1 ? "#bvNuevo" : (puede ? "#bvAqui" : "#bvOtra")); if (primero) primero.focus();
 }

@@ -863,6 +863,30 @@ def entrar_agente(id_ag):
     return 200, None
 
 
+def _aviso_ayudante_viejo():
+    """{"ayudante_viejo": True} en Linux si el ayudante de root instalado es de una version anterior."""
+    if SISTEMA != "linux":
+        return {}
+    try:
+        import linux_agente
+        return {"ayudante_viejo": True} if linux_agente.ayudante_viejo_cache() else {}
+    except Exception:
+        return {}
+
+
+def _preparar_linux():
+    """Linux empaquetado, primera vez: copia fija del paquete y acceso en el menu de aplicaciones."""
+    if SISTEMA != "linux" or not getattr(sys, "frozen", False) or CONFIG.get("acceso_menu"):
+        return
+    try:
+        import linux_agente
+        linux_agente.crear_acceso_menu(linux_agente.copiar_a_fijo(RAIZ))
+        CONFIG["acceso_menu"] = True
+        guardar(CONFIG_F, CONFIG)
+    except Exception as e:
+        anotar(f"acceso en el menu: {type(e).__name__}")
+
+
 def activar_agente(d):
     """POST /api/agente/activar: esta PC sera el servidor y se controla desde otra."""
     if SISTEMA == "windows":
@@ -873,9 +897,18 @@ def activar_agente(d):
                 SESION.usar(s)
         return r
     if SISTEMA == "linux":
-        if not d.get("pw"):
+        pw = d.pop("pw", None)
+        if not pw:
             return {"pide_pw": True}
-        return {"ok": False, "error": "Esto todavia no esta disponible en Linux."}
+        import linux_agente
+        if d.get("solo_ayudante"):          # reinstala el ayudante viejo: sin tocar la sesion ni crear codigo
+            return linux_agente.actualizar_ayudante(pw, sys.modules[__name__])
+        r = linux_agente.activar(pw, sys.modules[__name__])
+        if r.get("ok"):
+            s = elegir_sesion_inicial()
+            if s:
+                SESION.usar(s)
+        return r
     return {"ok": False, "error": "Esto todavia no esta disponible en este sistema."}
 
 
@@ -3057,7 +3090,7 @@ class Manejador(BaseHTTPRequestHandler):
                                    "usuario_local": USUARIO_LOCAL, "nombre_mensajes": CONFIG["nombre_mensajes"],
                                    "macs": CONFIG.get("macs") or [], "sistema": SISTEMA, "protocolo": PROTOCOLO,
                                    "ultimo_modo": CONFIG.get("modo") if CONFIG.get("modo") in ("remoto", "local", "windows") else "remoto",
-                                   **self._info_sesion(conectado)})
+                                   **self._info_sesion(conectado), **_aviso_ayudante_viejo()})
             if ruta == "/api/proyecto":
                 return self._json(proyecto())
             if ruta == "/api/registro":
@@ -3394,6 +3427,7 @@ def vigilante():
 def main():
     if instancia_existente():
         return
+    _preparar_linux()
     srv = ThreadingHTTPServer(("127.0.0.1", 0), Manejador)
     PUERTO[0] = srv.server_address[1]
     guardar(LOCK_F, {"puerto": PUERTO[0], "token": TOKEN})
@@ -3456,5 +3490,8 @@ if __name__ == "__main__":
     elif len(sys.argv) > 1 and sys.argv[1] == "--agente":
         import agente
         agente.main_agente(sys.modules[__name__])
+    elif len(sys.argv) > 1 and sys.argv[1] in ("--servidor", "--codigo", "--version"):
+        import linux_agente
+        sys.exit(linux_agente.cli(sys.argv[1:], sys.modules[__name__]))
     else:
         main()
