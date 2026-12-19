@@ -826,3 +826,46 @@ body:not(.modo-windows) .categoria[data-cat="pc"] { display: none; }
 body:not(.con-otras-pcs) .categoria[data-cat="otras"] { display: none; }
 @media (max-width: 420px) { .codigo .casilla { width: 40px; height: 52px; font-size: var(--t-24); } .codigo { gap: var(--e-1); } }
 .enlaces-login { display: flex; justify-content: center; align-items: center; gap: var(--e-2); }
+
+/* ================================================================ inicio: "¿Que quieres hacer?" (tus servidores + 3 formas de empezar) */
+.bienvenida.inicio { width: min(540px, 100%); }
+.inicio .login-cab p.muted { max-width: 40ch; }
+.bv-seccion { display: flex; flex-direction: column; gap: var(--e-2); }
+.bv-etq { margin: 0; font-size: var(--t-13); font-weight: var(--p-semi); color: var(--suave); }
+.bv-lista { display: flex; flex-direction: column; gap: var(--e-2); }
+#bvAviso:empty { display: none; }
+/* un servidor guardado: icono, nombre, como se conecta y Entrar */
+.bv-guardado { display: flex; align-items: center; gap: var(--e-3); padding: var(--e-3) var(--e-3) var(--e-3) var(--e-4);
+  background: var(--sup2); border: 1px solid var(--borde); border-radius: var(--r-item); }
+.bv-guardado .bv-ico { width: 36px; height: 36px; border-radius: var(--r-ctl); }
+.bv-guardado .bv-ico .icono { width: 18px; height: 18px; }
+.bv-guardado .bv-txt { flex: 1; }
+.bv-guardado .bv-txt b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bv-guardado .btn { flex: none; }
+/* "Paso 1 de 2" encima del titulo */
+.num-paso { margin: 0; padding: 2px 10px; border-radius: var(--r-pildora); background: var(--acento-tenue); color: var(--acento);
+  font-size: var(--t-12); font-weight: var(--p-semi); font-variant-numeric: tabular-nums; }
+/* ayuda corta detras de un "?" */
+.bv-necesito summary { display: inline-flex; align-items: center; gap: var(--e-2); list-style: none; border-radius: var(--r-chico); }
+.bv-necesito summary::-webkit-details-marker { display: none; }
+.bv-necesito summary:focus-visible { outline: none; box-shadow: var(--foco); }
+.ayuda-q { width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; flex: none;
+  border: 1.5px solid currentColor; font-size: var(--t-12); font-weight: var(--p-negrita); line-height: 1; }
+.bv-necesito p { margin: var(--e-2) 0 0; }
+.bv-necesito[open] { padding-bottom: var(--e-1); }
+/* pie del inicio: aviso de Mojang y el tema */
+.pie-inicio { padding-top: var(--e-2); }
+.pie-inicio .aviso-mojang { margin: 0; }
+/* con servidores guardados: todo mas compacto para que entre sin scroll */
+.inicio.con-guardados { gap: var(--e-3); padding: var(--e-6) var(--e-8); }
+.inicio.con-guardados .login-cab img { width: 44px; height: 44px; margin-bottom: 2px; }
+.inicio.con-guardados .bv-guardado { padding-top: var(--e-2); padding-bottom: var(--e-2); }
+.inicio.con-guardados .bv-lista .bv-opcion { min-height: 60px; padding: var(--e-3) var(--e-4); gap: var(--e-3); }
+.inicio.con-guardados .bv-lista .bv-opcion .bv-ico { width: 36px; height: 36px; border-radius: var(--r-ctl); }
+.inicio.con-guardados .bv-lista .bv-opcion .bv-ico .icono { width: 18px; height: 18px; }
+.inicio.con-guardados .bv-lista .bv-opcion .bv-txt b { font-size: var(--t-14); }
+.bv-guardado .btn.gris { color: var(--acento); font-weight: var(--p-semi); background: var(--sup3); }
+/* Olvidar: discreto, solo un icono gris al lado de Entrar */
+.bv-guardado .btn.bv-olvidar { background: transparent; color: var(--tenue); }
+.bv-guardado .btn.bv-olvidar:hover { background: var(--sup3); color: var(--peligro); }
+#pantallaBienvenida { overflow-x: hidden; }
