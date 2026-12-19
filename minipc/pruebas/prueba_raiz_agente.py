@@ -57,6 +57,28 @@ class PruebaAyudante(unittest.TestCase):
             ("run", ["/usr/bin/systemctl", "restart", "minecraft"], False)])
         self.assertEqual(construir("servicio", "disable", "viaproxy")[-1][1], ["/usr/bin/systemctl", "disable", "--now", "viaproxy"])
 
+    def test_version(self):
+        self.assertEqual(R.VERSION_AYUDANTE, 2)
+        self.assertEqual(construir("version"), [("texto", "2")])
+        self.assertEqual(R.ejecutar(construir("version")), (0, "2"))
+        with contextlib.redirect_stdout(io.StringIO()) as sal:
+            self.assertEqual(R.main(["version"]), 0)
+        self.assertEqual(sal.getvalue(), "2\n")
+        with self.assertRaises(R.Rechazo):
+            construir("version", "x")
+
+    def test_restart_agente_permitido(self):
+        self.assertEqual(construir("servicio", "restart", "blockhost-agente"),
+                         [("run", ["/usr/bin/systemctl", "restart", "blockhost-agente"], False)])
+
+    def test_stop_agente_no_permitido(self):
+        for accion in ("stop", "start", "disable", "enable", "reset-failed", "mask"):
+            with self.assertRaises(R.Rechazo, msg=accion):
+                construir("servicio", accion, "blockhost-agente")
+        for unidad in ("blockhost-agente.service", "blockhost-agente2", "blockhost-despertador"):
+            with self.assertRaises(R.Rechazo, msg=unidad):
+                construir("servicio", "restart", unidad)
+
     def test_rechaza_lo_que_no_es_suyo(self):
         malos = [
             (), ("nada",), ("servicio", "stop", "sshd"), ("servicio", "mask", "minecraft"), ("servicio", "stop", "minecraft;id"),

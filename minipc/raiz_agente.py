@@ -6,6 +6,8 @@ Se instala en /usr/local/lib/blockhost/ (de root, que el usuario no puede cambia
 agente puede correr con `sudo -n` sin contrasena. Acepta solo estas ordenes, las valida y nunca usa una shell:
 
   servicio ACCION UNIDAD       start|stop|restart|reset-failed|enable|disable  (minecraft|playit|viaproxy)
+  servicio restart blockhost-agente   solo reiniciar el agente (nada mas con esa unidad)
+  version                      imprime la version del ayudante
   registro UNIDAD LINEAS       journalctl de la unidad, 1..2000 lineas
   matar PID SENAL              15|9|19|18; solo procesos del usuario o de minecraft/playit/viaproxy
   prioridad PID NICE           -10..19; mismos procesos
@@ -25,7 +27,9 @@ import sys
 
 DIR_LIB = "/usr/local/lib/blockhost"
 PYTHON = "/usr/bin/python3"
+VERSION_AYUDANTE = 2
 UNIDADES = ("minecraft", "playit", "viaproxy")
+UNIDAD_AGENTE = "blockhost-agente"
 SERVICIOS_PROCESOS = ("minecraft.service", "playit.service", "viaproxy.service")
 ACCIONES = ("start", "stop", "restart", "reset-failed", "enable", "disable")
 SENALES = (15, 9, 19, 18)
@@ -129,12 +133,18 @@ def _unidad(txt):
 
 
 def construir(argv, env=None, sis=None):
-    """Valida la orden y devuelve los pasos: [("run", [argv], ignorar_error) | ("kill", pid, senal) | ("user", [argv], usuario)]."""
+    """Valida la orden y devuelve los pasos: [("texto", salida) | ("run", [argv], ignorar_error) | ("kill", pid, senal) | ("user", [argv], usuario)]."""
     env = os.environ if env is None else env
     sis = sis or Sistema()
     if not argv:
         raise Rechazo(MENSAJE_NO)
     verbo, a = argv[0], argv[1:]
+    if verbo == "version" and not a:
+        return [("texto", str(VERSION_AYUDANTE))]
+    if verbo == "servicio" and len(a) == 2 and a[1] == UNIDAD_AGENTE:
+        if a[0] != "restart":
+            raise Rechazo("Accion no permitida.")
+        return [("run", [ruta_bin("systemctl"), "restart", UNIDAD_AGENTE], False)]
     if verbo == "servicio" and len(a) == 2:
         if a[0] not in ACCIONES:
             raise Rechazo("Accion no permitida.")
@@ -270,6 +280,9 @@ def ejecutar(pasos, sis=None):
     sis = sis or Sistema()
     texto, codigo = [], 0
     for i, paso in enumerate(pasos):
+        if paso[0] == "texto":
+            texto.append(paso[1])
+            continue
         if paso[0] == "kill":
             try:
                 os.kill(paso[1], paso[2])

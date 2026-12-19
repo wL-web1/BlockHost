@@ -454,6 +454,24 @@ class PruebaVacio(Base):
 
 # ---------------------------------------------------------------- config y CLI
 class PruebaConfig(Base):
+    def setUp(self):
+        super().setUp()
+        self.avisos = []
+        antes = D.log
+        D.log = self.avisos.append
+        self.addCleanup(setattr, D, "log", antes)
+
+    def test_servicio_raro_se_ignora(self):
+        for raro in ("../../etc/x", "Minecraft", "mc fabric", "mc.service.x", "1mc", "a" * 42, "x; rm -rf /", "", 5, ["minecraft"]):
+            self.avisos.clear()
+            self.assertEqual(D.normalizar_config({"servicio": raro}, "/h")["servicio"], "minecraft", raro)
+            self.assertEqual(len(self.avisos), 1, raro)      # lo anota
+        self.assertEqual(D.normalizar_config({"servicio": "a" * 41}, "/h")["servicio"], "a" * 41)
+        self.assertEqual(D.normalizar_config({"servicio": "mc-fabric.service"}, "/h")["servicio"], "mc-fabric")
+        self.avisos.clear()
+        D.normalizar_config({}, "/h")
+        self.assertEqual(self.avisos, [])
+
     def test_config_invalida_defaults(self):
         n = D.normalizar_config
         defecto = {"activo": False, "minutos": 10, "servicio": "minecraft",
