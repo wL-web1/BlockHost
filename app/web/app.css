@@ -792,6 +792,21 @@ body:not(.modo-windows) .categoria[data-cat="pc"] { display: none; }
 @keyframes banner-entra { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .banner-act { animation: none; } }
 
+/* actualizar como Modrinth: arriba, discreto mientras baja; boton cuando esta lista; pantalla al reiniciar */
+.act-barra { display: inline-flex; align-items: center; gap: var(--e-2); min-width: 0; }
+.act-bajando, .act-error { display: inline-flex; align-items: center; gap: 6px; color: var(--tenue); font-size: var(--t-12); white-space: nowrap; }
+.act-bajando .girando { width: 12px; height: 12px; color: var(--acento); }
+.act-error { color: var(--texto); max-width: 260px; overflow: hidden; text-overflow: ellipsis; }
+.act-error .icono { width: 14px; height: 14px; flex: none; color: var(--aviso); }
+.act-reiniciar { white-space: nowrap; }
+.pantalla-actualizando { position: fixed; inset: 0; z-index: 1000; display: grid; place-items: center; background: var(--fondo); }
+.pa-caja { display: flex; flex-direction: column; align-items: center; gap: var(--e-2); text-align: center; }
+.pa-caja h2 { font-size: var(--t-24); font-weight: var(--p-negrita); letter-spacing: -.02em; margin: var(--e-2) 0 0; }
+.pa-caja p { margin: 0; }
+.pa-girando { width: 28px; height: 28px; border-width: 3px; color: var(--acento); }
+.barra-sup .info-btn { white-space: nowrap; }
+@media (max-width: 1000px) { .act-error .act-txt { display: none; } }      /* angosta: solo el icono (el texto queda en title) */
+
 /* ================================================================ conectar con codigo (dos PCs) */
 /* bienvenida: las dos opciones nuevas van debajo y mas discretas que "Crear servidor en esta PC" */
 .bv-otras { display: flex; flex-direction: column; gap: var(--e-1); padding-top: var(--e-3); border-top: 1px solid var(--borde); }

@@ -18,12 +18,13 @@ def nombre_paquete(maquina=None):
     raise ValueError(NO_COMPATIBLE)
 
 
-def script(tar, sha_esperado, destino, relanzar, agente, log):
+def script(tar, sha_esperado, destino, relanzar, agente, log, args=()):
     """Texto del sh que cambia `destino` por el paquete `tar`. Si algo falla deja la version vieja y vuelve a arrancar."""
     q = shlex.quote
     reiniciar = (f"sudo -n /usr/bin/python3 -I {RAIZ_AGENTE} servicio restart blockhost-agente "
                  f">/dev/null 2>&1 || nota 'no se pudo reiniciar el agente'\n") if agente else ""
-    abrir = ('( setsid nohup "$exe" >/dev/null 2>&1 < /dev/null & )\n') if relanzar else ""
+    extra = "".join(" " + q(a) for a in args)          # p. ej. --seccion ajustes (volver a la misma seccion)
+    abrir = (f'( setsid nohup "$exe"{extra} >/dev/null 2>&1 < /dev/null & )\n') if relanzar else ""
     return f"""#!/bin/sh
 tar={q(tar)}
 esperado={q(str(sha_esperado).lower())}

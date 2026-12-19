@@ -227,7 +227,9 @@ document.addEventListener("keydown", e => {
 // ------------------------------------------------------------ token y API
 let TOKEN = sessionStorage.getItem("t");
 const m = location.hash.match(/t=([\w-]+)/);
-const pagInicial = (location.hash.match(/p=(\w+)/) || [])[1];
+// p=: seccion al abrir (al volver de "Reiniciar para actualizar" viene en la direccion; si no, la guardada antes de reiniciar)
+const pagInicial = (location.hash.match(/p=([a-z]+(?:\/[a-z]+)?)/) || [])[1] || localStorage.getItem("seccionAlVolver") || undefined;
+localStorage.removeItem("seccionAlVolver");
 if (m) { TOKEN = m[1]; sessionStorage.setItem("t", TOKEN); history.replaceState(null, "", "/"); }
 
 // barra "Trabajando..." mientras el servidor hace un cambio
@@ -2598,15 +2600,32 @@ const claveDe = info => info.modo === "agente" ? (info.agente.id === "local" ? (
 const infoDeSesion = (s, otro) => s && s.modo === "agente" && s.agente ? { modo: "agente", agente: s.agente } : otro;
 // ------------------------------------------------------------ actualizaciones de BlockHost
 var Actualizacion = {     // var: pintarSesion la puede leer aunque se llame antes de esta linea
-  info: null, mostrada: false,
+  info: null, mostrada: false, sondeo: null, reiniciando: false,
   async revisar(aMano) {
     let i;
     try { i = await api("/api/actualizacion" + (aMano ? "?forzar=1" : "")); }
     catch (e) { if (aMano) aviso(e.message, "mal"); return; }
     this.info = i;
     if (PAGINAS.ajustes && PAGINAS.ajustes.cat === "sesion") PAGINAS.ajustes.pintarSesion();
-    if (i.hay) this.mostrar(aMano);
+    if (i.hay && i.puede_instalar) {          // se baja sola: indicador / "Reiniciar para actualizar" arriba
+      this.pintarBarra();
+      if (aMano && !i.error) aviso(i.lista ? "La actualización está lista." : "Descargando actualización…");
+    } else if (i.hay) this.mostrar(aMano);     // no se puede instalar sola (carpeta protegida...): "Descargar" abre la pagina
     else if (aMano) aviso(i.error || `Ya tienes la version mas nueva (${i.actual}).`, i.error ? "mal" : "bien");
+    clearTimeout(this.sondeo);
+    if (i.descargando) this.sondeo = setTimeout(() => this.revisar(false), 3000);
+  },
+  // arriba, junto al nombre del servidor: discreto mientras baja; boton cuando esta lista
+  pintarBarra() {
+    const i = this.info, barra = $(".barra-sup");
+    if (!barra) return;
+    let caja = $("#actBarra");
+    if (!caja) { caja = el("span", { id: "actBarra", class: "act-barra", role: "status", "aria-live": "polite" }); barra.insertBefore(caja, $("#infoConexion")); }
+    if (i.descargando) vaciar(caja, el("span", { class: "act-bajando" }, el("span", { class: "girando", "aria-hidden": "true" }), "Descargando actualización…"));
+    else if (i.lista) vaciar(caja, boton("Reiniciar para actualizar", "reiniciar", "mini act-reiniciar", () => this.reiniciar()));
+    else if (i.error) vaciar(caja, el("span", { class: "act-error", title: i.error, "aria-label": i.error }, ico("alerta"), el("span", { class: "act-txt" }, i.error)),
+      boton("Reintentar", null, "mini gris", () => this.revisar(true)));
+    else caja.remove();
   },
   mostrar(aMano) {
     if (this.mostrada && !aMano) return;
@@ -2620,18 +2639,37 @@ var Actualizacion = {     // var: pintarSesion la puede leer aunque se llame ant
       el("div", { class: "grupo-btn" },
         i.notas ? boton("Novedades", "lista", "mini gris", () => modal([orbe("info", ""), "Novedades de la " + i.nueva],
           el("pre", { class: "notas-version" }, i.notas), [{ texto: "Cerrar", valor: null }])) : null,
-        boton(i.puede_instalar ? "Actualizar" : "Descargar", "descarga", "mini", () => this.instalar()),
+        boton("Descargar", "descarga", "mini", () => hacer({ tipo: "abrir_pagina_blockhost" }, "Abriendo la pagina de descarga...")),
         botonIco("x", "mini gris", "Mas tarde", () => caja.remove())));
     document.body.append(caja);
   },
-  async instalar() {
-    const i = this.info;
-    if (!i.puede_instalar) return hacer({ tipo: "abrir_pagina_blockhost" }, "Abriendo la pagina de descarga...");
-    if (!await confirmar("Actualizar BlockHost", `Se descarga la version ${i.nueva} y BlockHost se cierra y se vuelve a abrir solo (menos de un minuto). El servidor de Minecraft sigue prendido.`)) return;
-    aviso("Descargando la version nueva...");
-    await hacer({ tipo: "actualizar_blockhost" });
+  // sin preguntar: pantalla "Actualizando…", BlockHost se cierra y se vuelve a abrir en la misma seccion
+  async reiniciar() {
+    if (this.reiniciando) return;
+    this.reiniciando = true;
+    const seccion = seccionActual();
+    localStorage.setItem("seccionAlVolver", seccion);
+    const pantalla = el("div", { class: "pantalla-actualizando", role: "alert", "aria-live": "assertive" },
+      el("div", { class: "pa-caja" }, el("span", { class: "girando pa-girando", "aria-hidden": "true" }),
+        el("h2", {}, "Actualizando…"), el("p", { class: "muted" }, "BlockHost se vuelve a abrir en unos segundos.")));
+    document.body.append(pantalla);
+    try {
+      const r = await api("/api/accion", { tipo: "reiniciar_actualizacion", seccion });
+      if (!r.ok) throw new Error(r.mensaje || "No se pudo actualizar.");
+    } catch (e) {
+      this.reiniciando = false; pantalla.remove(); localStorage.removeItem("seccionAlVolver");
+      return aviso(e.message || "No se pudo actualizar.", "mal");
+    }
+    // la version nueva abre su propia ventana: esta se cierra cuando el programa viejo deja de contestar
+    const esperar = () => setTimeout(() => apiReal("/api/ping").then(esperar, () => window.close()), 1500);
+    esperar();
   }
 };
+// "contenido/mods", "ajustes/sesion"... para volver al mismo lugar tras actualizar
+function seccionActual() {
+  const p = PAGINAS[actual], sub = p && (p.tab || p.cat);
+  return actual + (typeof sub === "string" && /^[a-z]{1,20}$/.test(sub) ? "/" + sub : "");
+}
 
 function mostrarApp(info) {
   if (info.modo === "agente") info.agente = info.agente || {};
