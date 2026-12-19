@@ -66,7 +66,7 @@
       <div class="bv-sistema">
         <h2 class="bv-etq">Linux</h2>
         <p class="muted peq">Pega esto en la terminal de esa PC:</p>
-        <div class="bv-comando"><code id="bvComando">wget -qO- https://github.com/wL-web1/BlockHost/releases/latest/download/BlockHost-linux-x86_64.tar.gz | tar xz &amp;&amp; ./BlockHost/app/BlockHost --servidor</code>
+        <div class="bv-comando"><code id="bvComando">case $(uname -m) in aarch64|arm64) a=arm64;; *) a=x86_64;; esac; wget -qO- https://github.com/wL-web1/BlockHost/releases/latest/download/BlockHost-linux-$a.tar.gz | tar xz &amp;&amp; ./BlockHost/app/BlockHost --servidor</code>
           <button type="button" class="btn gris mini" id="bvCopiar" data-ico-btn="copiar">Copiar</button></div>
       </div>
       <button type="button" class="btn grande" id="bvInstalado">Ya lo instalé</button>

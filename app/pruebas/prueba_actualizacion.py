@@ -106,6 +106,27 @@ class PruebaDescargaEnFondo(Base):
         self.assertFalse(servidor._estado_actualizacion()["lista"])
 
 
+class PruebaCerrojo(Base):
+    def _cerrojo_de(self, pid):
+        with open(os.path.join(self.tmp, "actualizacion.lock"), "w") as f:
+            f.write(str(pid))
+
+    def test_cerrojo_de_proceso_que_ya_no_existe_se_suelta(self):
+        # la version vieja aplico la actualizacion y salio con os._exit sin soltar el cerrojo
+        self._cerrojo_de(999999)
+        with mock.patch("psutil.pid_exists", return_value=False):
+            self.assertTrue(servidor._tomar_cerrojo_act())
+
+    def test_cerrojo_de_proceso_vivo_se_respeta(self):
+        self._cerrojo_de(999999)
+        with mock.patch("psutil.pid_exists", return_value=True):
+            self.assertFalse(servidor._tomar_cerrojo_act())
+
+    def test_cerrojo_ilegible_se_respeta_hasta_que_vence(self):
+        self._cerrojo_de("basura")
+        self.assertFalse(servidor._tomar_cerrojo_act())
+
+
 class PruebaReiniciar(Base):
     def _zip_listo(self, version="9.9.9"):
         import io

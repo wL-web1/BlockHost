@@ -2436,7 +2436,7 @@ def _tomar_cerrojo_act():
     """True si este proceso puede tocar DATOS/actualizacion (nadie mas la esta bajando o aplicando)."""
     ruta = os.path.join(DATOS, "actualizacion.lock")
     try:
-        if time.time() - os.path.getmtime(ruta) > CERROJO_VENCE_S:
+        if time.time() - os.path.getmtime(ruta) > CERROJO_VENCE_S or _cerrojo_huerfano(ruta):
             os.remove(ruta)
     except OSError:
         pass
@@ -2447,6 +2447,18 @@ def _tomar_cerrojo_act():
     os.write(fd, str(os.getpid()).encode())
     os.close(fd)
     return True
+
+
+def _cerrojo_huerfano(ruta):
+    """True si el cerrojo es de otro proceso que ya no existe (p. ej. la version vieja que aplico la
+    actualizacion y salio sin soltarlo). Si no se puede leer el pid, se respeta hasta que vence."""
+    try:
+        import psutil
+        with open(ruta, encoding="ascii") as f:
+            pid = int(f.read().strip())
+        return pid != os.getpid() and not psutil.pid_exists(pid)
+    except (OSError, ValueError, ImportError):
+        return False
 
 
 def _mantener_cerrojo_act(cada_s=60):
