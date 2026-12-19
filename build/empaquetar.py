@@ -21,7 +21,17 @@ def version():
     return re.search(r'^VERSION = "([\d.]+)"', texto, re.M).group(1)
 
 
-NECESITA = ("PyInstaller", "paramiko", "psutil", "webview", "spake2")
+NECESITA = ("PyInstaller", "paramiko", "psutil", "webview", "spake2", "cryptography")
+
+
+def revisar_etiqueta(etiqueta):
+    """None si la etiqueta (vX.Y.Z) es la VERSION de servidor.py; si no, el error. Una etiqueta mas nueva que
+    VERSION haria que todos los agentes se actualicen una y otra vez."""
+    etiqueta = (etiqueta or "").rsplit("/", 1)[-1]
+    v = version()
+    if not etiqueta.startswith("v") or etiqueta[1:] != v:
+        return f"La etiqueta {etiqueta or '(vacia)'} no coincide con VERSION = \"{v}\" de app/servidor.py"
+    return None
 
 
 def nombre_paquete(sistema, maquina):
@@ -75,9 +85,15 @@ def faltan():
 
 
 def main():
+    if len(sys.argv) > 1 and sys.argv[1] == "--revisar-etiqueta":
+        error = revisar_etiqueta(sys.argv[2] if len(sys.argv) > 2 else "")
+        if error:
+            sys.exit(error)
+        print(f"Etiqueta correcta: {version()}")
+        return
     falta = faltan()
     if falta:
-        sys.exit("Falta instalar: " + " ".join(falta) + "\n(pip install pyinstaller paramiko psutil pywebview spake2)")
+        sys.exit("Falta instalar: " + " ".join(falta) + "\n(pip install pyinstaller paramiko psutil pywebview spake2 cryptography)")
     try:
         paquete = nombre_paquete(platform.system(), platform.machine())
     except ValueError as e:

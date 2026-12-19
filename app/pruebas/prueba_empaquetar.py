@@ -18,6 +18,29 @@ def carpeta_falsa(base):
 
 
 class PruebaEmpaquetar(unittest.TestCase):
+    def test_etiqueta_igual_a_version(self):
+        v = empaquetar.version()
+        self.assertIsNone(empaquetar.revisar_etiqueta("v" + v))
+        self.assertIsNone(empaquetar.revisar_etiqueta("refs/tags/v" + v))
+        error = empaquetar.revisar_etiqueta("v99.0.0")
+        self.assertIn("99.0.0", error)
+        self.assertIn(v, error)
+        self.assertIsNotNone(empaquetar.revisar_etiqueta(""))
+        self.assertIsNotNone(empaquetar.revisar_etiqueta(v))           # sin la v delante no es una etiqueta de version
+
+    def test_necesita_cryptography(self):
+        self.assertIn("cryptography", empaquetar.NECESITA)          # sin ella el agente no puede emparejar
+
+    def test_flujo_de_publicacion(self):
+        with open(os.path.join(RAIZ, ".github", "workflows", "publicar.yml"), encoding="utf-8") as f:
+            flujo = f.read()
+        self.assertNotIn("branches:", flujo)                          # solo etiquetas v* (y a mano)
+        self.assertIn("empaquetar.py --revisar-etiqueta", flujo)
+        self.assertEqual(flujo.count("gh release create"), 1)
+        self.assertNotIn("gh release upload", flujo.split("gh release create")[0])
+        crear = [l for l in flujo.splitlines() if "gh release create" in l][0]
+        self.assertIn("paquetes/*", crear)                            # se crea ya con los archivos
+
     def test_nombres(self):
         n = empaquetar.nombre_paquete
         self.assertEqual(n("windows", "AMD64"), "BlockHost-windows.zip")
