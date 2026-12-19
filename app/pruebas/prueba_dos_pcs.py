@@ -33,8 +33,10 @@ import descubrir  # noqa: E402
 def cargar_copia(nombre, carpeta):
     """Una copia nueva de servidor.py que calcula DATOS desde `carpeta` (como otro proceso en otra PC)."""
     os.makedirs(carpeta, exist_ok=True)
-    antes = {k: os.environ.get(k) for k in ("LOCALAPPDATA", "USERPROFILE")}
-    os.environ["LOCALAPPDATA"] = os.environ["USERPROFILE"] = carpeta
+    antes = {k: os.environ.get(k) for k in ("LOCALAPPDATA", "USERPROFILE", "XDG_CONFIG_HOME", "HOME")}
+    os.environ["LOCALAPPDATA"] = os.environ["USERPROFILE"] = os.environ["XDG_CONFIG_HOME"] = carpeta   # Windows y Linux
+    if os.name != "nt":
+        os.environ["HOME"] = carpeta
     try:
         spec = importlib.util.spec_from_file_location(nombre, os.path.join(APP, "servidor.py"))
         mod = importlib.util.module_from_spec(spec)
