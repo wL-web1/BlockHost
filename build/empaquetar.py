@@ -17,7 +17,8 @@ CARPETA = os.path.join(SALIDA, "BlockHost")
 
 
 def version():
-    texto = open(os.path.join(RAIZ, "app", "servidor.py"), encoding="utf-8").read()
+    with open(os.path.join(RAIZ, "app", "servidor.py"), encoding="utf-8") as f:
+        texto = f.read()
     return re.search(r'^VERSION = "([\d.]+)"', texto, re.M).group(1)
 
 

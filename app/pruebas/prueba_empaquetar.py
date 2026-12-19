@@ -68,7 +68,8 @@ class PruebaEmpaquetar(unittest.TestCase):
             with open(ruta, "wb") as f:
                 f.write(b"hola")
             empaquetar.escribir_sha256(ruta)
-            texto = open(ruta + ".sha256").read()
+            with open(ruta + ".sha256", encoding="utf-8") as f:
+                texto = f.read()
             self.assertRegex(texto, r"^[0-9a-f]{64}  paquete\.tar\.gz\n$")
             self.assertEqual(texto[:64], hashlib.sha256(b"hola").hexdigest())
 
