@@ -26,7 +26,7 @@ PROTOCOLO = 1                       # cambia si el controlador y el agente dejan
 
 try:
     import paramiko
-    import descubrir, pareo     # no importan servidor (ver agente.py); pareo usa spake2
+    import activar_remoto, descubrir, pareo     # no importan servidor (ver agente.py); pareo usa spake2
 except ImportError as _e:
     _falta = "spake2" if "spake2" in str(_e) else "paramiko"
     _aviso = f"Falta la libreria {_falta}.\n\nAbre la terminal y ejecuta:\npython -m pip install {_falta}"
@@ -910,6 +910,15 @@ def activar_agente(d):
                 SESION.usar(s)
         return r
     return {"ok": False, "error": "Esto todavia no esta disponible en este sistema."}
+
+
+def activar_remoto_ssh():
+    """POST /api/agente/activar_remoto: deja listo el Linux al que estamos conectados por SSH y da su codigo."""
+    if SESION.modo != "remoto" or not SESION.conectado:
+        return {"ok": False, "error": "Esto solo se puede hacer conectado a otra PC Linux por SSH."}
+    r = activar_remoto.activar(SESION, VERSION, REPO, emparejar=_emparejar_con, anotar=anotar)
+    anotar("conectar con codigo: " + ("activado en " + str(SESION.host) if r.get("ok") else "no se pudo (" + r.get("error", "") + ")"))
+    return r
 
 
 def _wol(macs, host):
@@ -2944,7 +2953,7 @@ PUERTO = [0]
 RUTAS_LOCALES = {"/api/ping", "/api/actualizacion", "/api/sesion", "/api/proyecto", "/api/proyecto/guardar",
                  "/api/login", "/api/logout", "/api/imagen", "/api/cabeza", "/api/agente/buscar",
                  "/api/agente/emparejar", "/api/agente/prender", "/api/agente/olvidar", "/api/agente/activar",
-                 "/api/agente/estado_local"}
+                 "/api/agente/estado_local", "/api/agente/activar_remoto"}
 ACCIONES_LOCALES = ("copiar_respaldo", "actualizar_blockhost", "abrir_pagina_blockhost")
 
 
@@ -3180,6 +3189,8 @@ class Manejador(BaseHTTPRequestHandler):
                 return self._json({"ok": bool(ok)})
             if ruta == "/api/agente/activar":
                 return self._json(activar_agente(d))
+            if ruta == "/api/agente/activar_remoto":
+                return self._json(activar_remoto_ssh())
             if ruta == "/api/agente/estado_local":
                 return self._json({"activo": _agente_local() is not None})
             if ruta == "/api/login":

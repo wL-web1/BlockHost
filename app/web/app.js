@@ -2339,7 +2339,8 @@ definir("ajustes", {
         ayProps.texto, this.ajustes, pie(boton("Reglas de juego", "cubo", "gris", () => irA("mundos")), this.btnGuardar)],
       loader: [this.loader],
       pc: [this.cajaPc],
-      otras: [this.cajaOtras, pie(boton("Agregar otra PC", "mas", "", () => { agregarOtraPC(() => this.cargarOtras()); }))],
+      otras: [this.cajaOtras, pie(this.btnCodigo = boton("Permitir conectar con código", "enlace", "gris oculto", permitirConCodigo),
+        boton("Agregar otra PC", "mas", "", () => { agregarOtraPC(() => this.cargarOtras()); }))],
       rendimiento: [$("#pag-rendimiento")],
       seguridad: [$("#pag-seguridad")]
     };
@@ -2431,6 +2432,7 @@ definir("ajustes", {
         : "El vigilante de BlockHost se activa en cuanto haya un servidor creado."));
   },
   async cargarOtras() {
+    this.btnCodigo.classList.toggle("oculto", !(sesionInfo.modo === "remoto" && !sesionInfo.agente));
     let d;
     try { d = await api("/api/agente/pcs"); }
     catch (e) { if (e.message !== "Sin sesion") vaciar(this.cajaOtras, alerta("AVISO", "No se pudo ver la lista de PCs", e.message)); return; }
@@ -3001,6 +3003,20 @@ function pantallaPeligro(id, nombre, texto, volver) {
         if (!await confirmar("Olvidar " + (nombre || "esta PC"), "Ya no va a salir en tu lista. Para volver a usarla vas a necesitar un código nuevo de esa PC.", true)) return;
         try { await api("/api/agente/olvidar", { id }); aviso("Listo, se olvidó esa PC."); volver(); } catch (e) { aviso(e.message, "mal"); }
       })));
+}
+// --- Ajustes -> Otras PCs (solo conectado por SSH): deja esa PC Linux lista para entrar con codigo
+async function permitirConCodigo() {
+  if (!await confirmar("Permitir conectar con código", "Se va a dejar lista esta PC para entrar sin contraseña, solo desde tus PCs. Puede tardar un minuto.")) return;
+  aviso("Preparando esa PC...");
+  let r;
+  try { r = await api("/api/agente/activar_remoto", {}); } catch (e) { r = datosError(e); }
+  if (!r.ok) return aviso(r.error || "No se pudo preparar esa PC.", "mal");
+  const c = String(r.codigo);
+  const entrar = await modal([orbe("check", "verde"), "Listo"], el("div", { class: "columna" },
+    el("p", {}, "Listo. Esta PC ya entra sin contraseña."),
+    el("p", {}, "Código para otras PCs: ", el("b", {}, c.slice(0, 3) + " " + c.slice(3)))),
+    [{ texto: "Cerrar", clase: "gris", valor: false }].concat(r.emparejada && r.id ? [{ texto: "Entrar con código ahora", valor: true }] : []));
+  if (entrar) entrarAgente(r.id, r.nombre);
 }
 // --- Ajustes -> Otras PCs -> "Agregar otra PC": el agente da un codigo nuevo (mismo diseno de 6 casillas)
 async function agregarOtraPC(alTerminar) {
