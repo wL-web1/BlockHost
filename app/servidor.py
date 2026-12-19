@@ -883,7 +883,7 @@ def activar_remoto_ssh():
     """POST /api/agente/activar_remoto: deja listo el Linux al que estamos conectados por SSH y da su codigo."""
     if SESION.modo != "remoto" or not SESION.conectado:
         return {"ok": False, "error": "Esto solo se puede hacer conectado a otra PC Linux por SSH."}
-    r = activar_remoto.activar(SESION, VERSION, REPO, emparejar=_emparejar_con)
+    r = activar_remoto.activar(SESION, VERSION, REPO, emparejar=_emparejar_con, anotar=anotar)
     anotar("conectar con codigo: " + ("activado en " + str(SESION.host) if r.get("ok") else "no se pudo (" + r.get("error", "") + ")"))
     return r
 

@@ -179,8 +179,26 @@ class PruebaActivarRemoto(unittest.TestCase):
     def test_sin_clave_en_comandos_ni_resultado(self):
         s = FalsaSesion()
         s._pw = "secreta"
-        r = activar(s)
-        self.assertNotIn("secreta", json.dumps(r) + " ".join(s.cmds + s.roots))
+        entradas, log = [], []
+        orig = s.ejecutar
+        s.ejecutar = lambda c, entrada=None, timeout=60: (entradas.append(entrada), orig(c, entrada, timeout))[1]
+        r = activar(s, anotar=log.append)
+        self.assertNotIn("secreta", json.dumps(r) + " ".join(s.cmds + s.roots + log))
+        self.assertEqual([e for e in entradas if e], [])
+
+    def test_error_de_sesion_no_se_escapa(self):
+        class Rota(FalsaSesion):
+            def root(self, comando, extra=""):
+                raise PermissionError("No hay sesion secreta")
+        log = []
+        r = activar(Rota(), anotar=log.append)
+        self.assertEqual(r, {"ok": False, "error": "No se pudo preparar esta PC."})
+        self.assertEqual(log, ["conectar con codigo: fallo PermissionError"])
+
+        class RotaEjecutar(FalsaSesion):
+            def ejecutar(self, comando, entrada=None, timeout=60):
+                raise OSError("red")
+        self.assertFalse(activar(RotaEjecutar())["ok"])
 
 
 if __name__ == "__main__":

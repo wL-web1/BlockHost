@@ -2339,7 +2339,7 @@ definir("ajustes", {
         ayProps.texto, this.ajustes, pie(boton("Reglas de juego", "cubo", "gris", () => irA("mundos")), this.btnGuardar)],
       loader: [this.loader],
       pc: [this.cajaPc],
-      otras: [this.cajaOtras, pie(sesionInfo.modo === "remoto" ? boton("Permitir conectar con código", "enlace", "gris", permitirConCodigo) : null,
+      otras: [this.cajaOtras, pie(this.btnCodigo = boton("Permitir conectar con código", "enlace", "gris oculto", permitirConCodigo),
         boton("Agregar otra PC", "mas", "", () => { agregarOtraPC(() => this.cargarOtras()); }))],
       rendimiento: [$("#pag-rendimiento")],
       seguridad: [$("#pag-seguridad")]
@@ -2432,6 +2432,7 @@ definir("ajustes", {
         : "El vigilante de BlockHost se activa en cuanto haya un servidor creado."));
   },
   async cargarOtras() {
+    this.btnCodigo.classList.toggle("oculto", !(sesionInfo.modo === "remoto" && !sesionInfo.agente));
     let d;
     try { d = await api("/api/agente/pcs"); }
     catch (e) { if (e.message !== "Sin sesion") vaciar(this.cajaOtras, alerta("AVISO", "No se pudo ver la lista de PCs", e.message)); return; }

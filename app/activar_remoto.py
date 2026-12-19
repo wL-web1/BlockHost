@@ -84,7 +84,7 @@ def _pedir_codigo(sesion, exe):
     return None
 
 
-def activar(sesion, version, repo, emparejar=None):
+def _activar(sesion, version, repo, emparejar=None):
     """-> {"ok": True, "codigo", "nombre", "emparejada": bool, "id"?} o {"ok": False, "error"}."""
     if not (REPO_OK.match(repo or "") and VERSION_OK.match(version or "")):
         return _fallo("No se pudo preparar esta PC.")
@@ -129,3 +129,13 @@ def activar(sesion, version, repo, emparejar=None):
             res["id"] = r.get("id")
             res["nombre"] = r.get("nombre") or res["nombre"]
     return res
+
+
+def activar(sesion, version, repo, emparejar=None, anotar=None):
+    """Igual que _activar, pero un fallo de la sesion se devuelve como mensaje corto (solo se anota el tipo)."""
+    try:
+        return _activar(sesion, version, repo, emparejar)
+    except Exception as e:
+        if anotar:
+            anotar("conectar con codigo: fallo " + type(e).__name__)
+        return _fallo("No se pudo preparar esta PC.")
