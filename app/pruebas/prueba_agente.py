@@ -17,6 +17,7 @@ from http.server import BaseHTTPRequestHandler
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 import agente
 import pareo
+import raiz_cliente
 
 
 class _FalsoManejador(BaseHTTPRequestHandler):
@@ -63,6 +64,135 @@ class _FalsaSesion:
 
 def _b64(b):
     return base64.b64encode(b).decode("ascii")
+
+
+class _SesionBase:
+    """Lo minimo de SesionLocal para armar la sesion de Linux del agente sin tocar el sistema."""
+    def __init__(self):
+        self.llamadas = []
+        self.respuesta = (0, "listo\n", "")
+
+    def ejecutar(self, comando, entrada=None, timeout=60):
+        self.llamadas.append((comando, entrada))
+        return self.respuesta
+
+
+class PruebaRootConPw(unittest.TestCase):
+    """Acciones de root desde otra PC: la contrasena de Linux vive solo en la peticion."""
+    PW = "secreto-de-linux"
+
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp()
+        self.cajas = []
+        self.log = []
+        self.fallar = False
+        prueba = self
+
+        class Manejador(_FalsoManejador):
+            def _api_ok(self):
+                return True
+
+            def do_POST(self):
+                largo = int(self.headers["Content-Length"])
+                d = json.loads(self.rfile.read(largo))
+                prueba.cajas.append(agente._PETICION.caja)
+                prueba.cuerpo = d
+                if prueba.fallar:
+                    raise RuntimeError("falla")
+                c, o, e = prueba.sesion.root(d.get("cmd", "apt-get update"))
+                return self._json({"ok": c == 0, "mensaje": o or e})
+
+        self.sesion = agente.SesionLocalAgente(types.SimpleNamespace(SesionLocal=_SesionBase))
+        self.app = types.SimpleNamespace(Manejador=Manejador, DATOS=self.tmp, VERSION="9.9.9", SESION=self.sesion,
+                                         RESPALDO_OK=re.compile("x"), anotar=self.log.append)
+        self.srv, self.estado = agente.crear_servidor(self.app, self.tmp, puerto=0, host="127.0.0.1")
+        self.puerto = self.srv.server_address[1]
+        threading.Thread(target=self.srv.serve_forever, daemon=True).start()
+        with open(os.path.join(self.tmp, "agente-local.json"), encoding="utf-8") as f:
+            self.cred = json.load(f)["credencial"]
+
+    def tearDown(self):
+        self.srv.shutdown()
+        self.srv.server_close()
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def _post(self, cuerpo):
+        ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+        ctx.check_hostname = False
+        ctx.verify_mode = ssl.CERT_NONE
+        con = http.client.HTTPSConnection("127.0.0.1", self.puerto, context=ctx, timeout=10)
+        try:
+            con.request("POST", "/api/accion", body=json.dumps(cuerpo).encode("utf-8"),
+                        headers={"Content-Type": "application/json", "X-BlockHost-Credencial": self.cred})
+            r = con.getresponse()
+            return r.status, json.loads(r.read())
+        finally:
+            con.close()
+
+    def test_root_sin_pw_pide(self):
+        st, r = self._post({"tipo": "x"})
+        self.assertEqual(st, 200)
+        self.assertTrue(r["pide_pw_root"])
+        self.assertEqual(r["mensaje"], raiz_cliente.PIDE_PW)
+        self.assertEqual(self.sesion.llamadas, [])
+        self.assertEqual(raiz_cliente.PIDE_PW, "Escribe la contraseña de Linux para hacer esto.")
+
+    def test_root_con_pw_usa_sudo_S(self):
+        st, r = self._post({"tipo": "x", "pw_root": self.PW})
+        self.assertEqual((st, r), (200, {"ok": True, "mensaje": "listo\n"}))
+        (comando, entrada), = self.sesion.llamadas
+        self.assertIn("sudo -k -S -p '' apt-get update", comando)
+        self.assertEqual(entrada, self.PW + "\n")
+        self.assertNotIn(self.PW, comando)
+        self.assertNotIn("pw_root", self.cuerpo)             # el Manejador no la ve en el cuerpo
+
+    def test_pw_mala(self):
+        self.sesion.respuesta = (1, "", "sudo: Sorry, try again.\nsudo: 3 incorrect password attempts\n")
+        st, r = self._post({"tipo": "x", "pw_root": "mala"})
+        self.assertEqual(st, 200)
+        self.assertTrue(r["pide_pw_root"])
+        self.assertEqual(r["error"], "La contraseña no es correcta.")
+
+    def test_root_con_pw_y_fallo_normal_no_pide(self):
+        self.sesion.respuesta = (100, "", "E: algo fallo")
+        st, r = self._post({"tipo": "x", "pw_root": self.PW})
+        self.assertNotIn("pide_pw_root", r)
+        self.assertEqual(r["mensaje"], "E: algo fallo")
+
+    def test_pw_se_borra_tras_peticion(self):
+        self._post({"tipo": "x", "pw_root": self.PW})
+        self.assertEqual(len(self.cajas), 1)
+        self.assertIsNone(self.cajas[0]["pw"])
+
+    def test_pw_se_borra_si_la_accion_lanza_excepcion(self):
+        self.fallar = True
+        try:
+            self._post({"tipo": "x", "pw_root": self.PW})
+        except Exception:
+            pass                                              # el servidor corta la conexion; lo que importa es el borrado
+        self.assertEqual(len(self.cajas), 1)
+        self.assertIsNone(self.cajas[0]["pw"])
+
+    def test_pw_no_en_log(self):
+        self.sesion.respuesta = (1, "", "sudo: Sorry, try again.")
+        self._post({"tipo": "x", "pw_root": self.PW})
+        self.assertFalse([t for t in self.log if self.PW in t])
+        self.assertNotIn(self.PW, json.dumps(self.sesion.llamadas[0][0]))
+
+    def test_verbo_fijo_no_pide_pw(self):
+        st, r = self._post({"tipo": "x", "cmd": "systemctl restart minecraft"})
+        self.assertNotIn("pide_pw_root", r)
+        (comando, entrada), = self.sesion.llamadas
+        self.assertTrue(comando.startswith("sudo -n "))
+        self.assertIsNone(entrada)
+
+    def test_root_fuera_de_peticion_no_pide_pw(self):
+        self.assertEqual(self.sesion.root("apt-get update"), (1, "", raiz_cliente.NO_REMOTO))
+
+    def test_pw_invalida_se_ignora(self):
+        st, r = self._post({"tipo": "x", "pw_root": "a\nb"})
+        self.assertTrue(r["pide_pw_root"])
+        self.assertEqual(self.sesion.llamadas, [])
 
 
 class PruebaAgente(unittest.TestCase):

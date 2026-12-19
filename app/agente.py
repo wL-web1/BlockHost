@@ -155,6 +155,15 @@ def _de_b64(t):
     return base64.b64decode(t, validate=True)
 
 
+# La contrasena de Linux de UNA peticion: vive solo en este hilo mientras dura la peticion y se borra al terminar.
+_PETICION = threading.local()
+MAX_PW_ROOT = 256
+
+
+def _caja():
+    return getattr(_PETICION, "caja", None)
+
+
 def _clase_manejador(app, estado):
     class ManejadorAgente(app.Manejador):
         """El Manejador de siempre, pero con la credencial de PC en lugar del token + Host/Origin."""
@@ -169,6 +178,15 @@ def _clase_manejador(app, estado):
 
         def _api_ok(self):
             return self._quien is not None
+
+        def _json(self, datos, codigo=200):
+            """Respuestas del Manejador de siempre: si la peticion pidio la contrasena de Linux, se avisa."""
+            caja = _caja()
+            if caja and caja["pide"] and isinstance(datos, dict):
+                datos = {**datos, "pide_pw_root": True}
+                if caja["mala"]:
+                    datos["error"] = raiz_cliente.PW_MALA
+            super()._json(datos, codigo)
 
         def _enviar(self, datos, codigo=200):
             b = json.dumps(datos, ensure_ascii=False).encode("utf-8")
@@ -244,7 +262,41 @@ def _clase_manejador(app, estado):
                 shutil.copyfileobj(f, self.wfile, 1 << 20)
 
         # ----- POST -----
+        def _sacar_pw_root(self):
+            """Saca "pw_root" del cuerpo (antes de que nadie mas lo lea) y lo deja solo en el hilo de esta peticion."""
+            if not (self.headers.get("Content-Type") or "").startswith("application/json"):
+                return
+            try:
+                largo = int(self.headers.get("Content-Length") or 0)
+            except ValueError:
+                return
+            if largo <= 0 or largo > 150000:
+                return
+            crudo = self.rfile.read(largo)
+            try:
+                d = json.loads(crudo)
+            except ValueError:
+                d = None
+            if isinstance(d, dict) and "pw_root" in d:
+                pw = d.pop("pw_root")
+                if isinstance(pw, str) and 0 < len(pw) <= MAX_PW_ROOT and "\n" not in pw and "\r" not in pw:
+                    _PETICION.caja["pw"] = pw
+                crudo = json.dumps(d).encode("utf-8")
+                del self.headers["Content-Length"]
+                self.headers["Content-Length"] = str(len(crudo))
+            self.rfile = io.BytesIO(crudo)
+
         def do_POST(self):
+            _PETICION.caja = {"pw": None, "pide": False, "mala": False}
+            try:
+                if self.path.startswith("/api/"):
+                    self._sacar_pw_root()
+                return self._post()
+            finally:
+                _PETICION.caja["pw"] = None
+                _PETICION.caja = None
+
+        def _post(self):
             ruta = self.path.split("?")[0]
             if ruta == "/pareo/inicio":
                 return self._pareo_inicio()
@@ -463,13 +515,28 @@ def SesionLocalAgente(app):
         def root(self, comando, extra=""):
             ordenes = raiz_cliente.traducir(comando)
             if not ordenes:
-                return 1, "", raiz_cliente.NO_REMOTO
+                return self._root_con_pw(comando, extra)
             codigo, salida, errores = 0, "", ""
             for orden in ordenes:
                 c, o, e = self.ejecutar(raiz_cliente.comando_sudo(orden))
                 salida, errores = salida + o, errores + e
                 if c:
                     return c, salida, errores
+            return codigo, salida, errores
+
+        def _root_con_pw(self, comando, extra=""):
+            """Lo que no tiene verbo fijo: pide la contrasena de Linux, y solo la usa en esta peticion (por stdin)."""
+            caja = _caja()
+            if caja is None:
+                return 1, "", raiz_cliente.NO_REMOTO
+            caja["pide"] = True
+            if not caja["pw"]:
+                return 1, "", raiz_cliente.PIDE_PW
+            codigo, salida, errores = self.ejecutar(f"env LC_ALL=C sudo -k -S -p '' {comando}", entrada=caja["pw"] + "\n" + extra)
+            if codigo and raiz_cliente.PW_MALA_SUDO.search(errores):
+                caja["mala"] = True
+                return 1, "", raiz_cliente.PW_MALA
+            caja["pide"] = False
             return codigo, salida, errores
     return _Sesion()
 
