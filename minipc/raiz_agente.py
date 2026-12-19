@@ -6,7 +6,7 @@ Se instala en /usr/local/lib/blockhost/ (de root, que el usuario no puede cambia
 agente puede correr con `sudo -n` sin contrasena. Acepta solo estas ordenes, las valida y nunca usa una shell:
 
   servicio ACCION UNIDAD       start|stop|restart|reset-failed|enable|disable  (minecraft|playit|viaproxy)
-  servicio restart blockhost-agente   solo reiniciar el agente (nada mas con esa unidad)
+  servicio restart blockhost-agente   solo reiniciar el agente, sin esperar (nada mas con esa unidad)
   version                      imprime la version del ayudante
   registro UNIDAD LINEAS       journalctl de la unidad, 1..2000 lineas
   matar PID SENAL              15|9|19|18; solo procesos del usuario o de minecraft/playit/viaproxy
@@ -144,7 +144,7 @@ def construir(argv, env=None, sis=None):
     if verbo == "servicio" and len(a) == 2 and a[1] == UNIDAD_AGENTE:
         if a[0] != "restart":
             raise Rechazo("Accion no permitida.")
-        return [("run", [ruta_bin("systemctl"), "restart", UNIDAD_AGENTE], False)]
+        return [("run", [ruta_bin("systemctl"), "--no-block", "restart", UNIDAD_AGENTE], False)]
     if verbo == "servicio" and len(a) == 2:
         if a[0] not in ACCIONES:
             raise Rechazo("Accion no permitida.")

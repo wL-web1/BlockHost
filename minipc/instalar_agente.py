@@ -221,6 +221,10 @@ def cmd_instalar(usuario, ruta_app, raiz="", ejecutar=ejecutar_real, validar_sud
     if not RE_USUARIO.match(usuario or ""):
         return {"ok": False, "error": "Usuario invalido."}
     ruta_app = (ruta_app or "").rstrip("/")
+    try:
+        ruta_app.encode("utf-8")        # bytes invalidos en argv llegan como sustitutos: no se pueden escribir en la unidad
+    except UnicodeError:
+        return {"ok": False, "error": "Ruta de la app invalida."}
     if not RE_RUTA.match(ruta_app) or ".." in ruta_app.split("/"):
         return {"ok": False, "error": "Ruta de la app invalida."}
     if not raiz and not _es_root():
@@ -323,7 +327,7 @@ def cmd_instalar(usuario, ruta_app, raiz="", ejecutar=ejecutar_real, validar_sud
         rc, salida = ejecutar(SYSTEMCTL, "restart", NOMBRE + ".service")
         if rc != 0:
             return fallar("No se pudo iniciar: " + salida[:200])
-    except OSError as e:
+    except (OSError, UnicodeError) as e:
         return fallar("No se pudo instalar: " + str(e)[:200])
     return {"ok": True, "firewall": estado["firewall"], "mensaje": "Agente instalado."}
 

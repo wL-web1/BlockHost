@@ -236,6 +236,21 @@ class PruebaInstalarAgente(unittest.TestCase):
         self.assertTrue(I.cmd_instalar("a", carpeta, self.raiz, validar_sudoers=visudo_ok)["ok"])
         self.assertIn('ExecStart=/usr/bin/python3 "%s/servidor.py" --agente\n' % carpeta, self.leer(self.unidad))
 
+    def test_ruta_con_bytes_invalidos_se_rechaza_sin_dejar_nada(self):
+        r = I.cmd_instalar("a", "/home/x/a\udce9", self.raiz, validar_sudoers=visudo_ok)
+        self.assertFalse(r["ok"])
+        self.assertFalse(os.path.exists(os.path.join(self.raiz, "usr/local/lib/blockhost")))
+        self.assertFalse(os.path.exists(self.unidad))
+
+    def test_error_de_codificacion_al_escribir_deshace_todo(self):
+        original = I.unidad
+        I.unidad = lambda *a, **k: "x\udce9"
+        self.addCleanup(setattr, I, "unidad", original)
+        r = I.cmd_instalar("a", self.EXE, self.raiz, validar_sudoers=visudo_ok)
+        self.assertFalse(r["ok"])
+        for ruta in (self.unidad, self.sudoers, os.path.join(self.raiz, "usr/local/lib/blockhost")):
+            self.assertFalse(os.path.exists(ruta), ruta)
+
     def test_ruta_existente_decide_ejecutable_o_carpeta(self):
         os.makedirs(os.path.join(self.raiz, "opt/app"))
         os.makedirs(os.path.join(self.raiz, "opt/bin"))
@@ -291,7 +306,7 @@ class PruebaInstalarAgente(unittest.TestCase):
         self.assertFalse(r["ok"])
         quitadas = [a for a in self.llamadas if a[:2] == ("firewall-cmd", "--permanent") and a[2].startswith("--remove-rich-rule=")]
         self.assertEqual(len(quitadas), 6)
-        self.assertEqual(self.llamadas.index(quitadas[-1]) < max(i for i, a in enumerate(self.llamadas) if a == ("firewall-cmd", "--reload")), True)
+        self.assertLess(self.llamadas.index(quitadas[-1]), max(i for i, a in enumerate(self.llamadas) if a == ("firewall-cmd", "--reload")))
         self.assertFalse(os.path.exists(self.unidad))
 
     def test_firewalld_regla_ya_existente_no_se_borra_al_deshacer(self):

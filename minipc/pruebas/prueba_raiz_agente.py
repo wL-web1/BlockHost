@@ -69,7 +69,7 @@ class PruebaAyudante(unittest.TestCase):
 
     def test_restart_agente_permitido(self):
         self.assertEqual(construir("servicio", "restart", "blockhost-agente"),
-                         [("run", ["/usr/bin/systemctl", "restart", "blockhost-agente"], False)])
+                         [("run", ["/usr/bin/systemctl", "--no-block", "restart", "blockhost-agente"], False)])
 
     def test_stop_agente_no_permitido(self):
         for accion in ("stop", "start", "disable", "enable", "reset-failed", "mask"):

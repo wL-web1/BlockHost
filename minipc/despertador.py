@@ -60,6 +60,9 @@ MENSAJE_PRENDIENDO = "El servidor se esta prendiendo. Vuelve a entrar en 1 minut
 MOTD_DORMIDO = "Servidor dormido - entra para despertarlo"
 
 
+_AVISADO = {}
+
+
 def log(msg):
     print(msg, flush=True)
 
@@ -410,7 +413,8 @@ def normalizar_config(obj, home):
     if isinstance(servicio, str) and servicio.endswith(".service"):
         servicio = servicio[:-8]
     if not isinstance(servicio, str) or not RE_SERVICIO.fullmatch(servicio):
-        if servicio is not None:
+        if servicio is not None and servicio != _AVISADO.get("servicio"):     # solo avisa cuando el valor malo cambia
+            _AVISADO["servicio"] = servicio
             log("el servicio del config no es valido: se usa %s" % SERVICIO_DEFECTO)
         servicio = SERVICIO_DEFECTO
     carpeta = obj.get("carpeta")

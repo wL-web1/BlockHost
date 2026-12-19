@@ -462,6 +462,7 @@ class PruebaConfig(Base):
         self.addCleanup(setattr, D, "log", antes)
 
     def test_servicio_raro_se_ignora(self):
+        D._AVISADO.clear()
         for raro in ("../../etc/x", "Minecraft", "mc fabric", "mc.service.x", "1mc", "a" * 42, "x; rm -rf /", "", 5, ["minecraft"]):
             self.avisos.clear()
             self.assertEqual(D.normalizar_config({"servicio": raro}, "/h")["servicio"], "minecraft", raro)
@@ -469,6 +470,11 @@ class PruebaConfig(Base):
         self.assertEqual(D.normalizar_config({"servicio": "a" * 41}, "/h")["servicio"], "a" * 41)
         self.assertEqual(D.normalizar_config({"servicio": "mc-fabric.service"}, "/h")["servicio"], "mc-fabric")
         self.avisos.clear()
+        D.normalizar_config({"servicio": 5}, "/h")
+        self.avisos.clear()
+        D.normalizar_config({"servicio": 5}, "/h")      # el mismo valor malo no se vuelve a anotar
+        D.normalizar_config({"servicio": 5}, "/h")
+        self.assertEqual(self.avisos, [])
         D.normalizar_config({}, "/h")
         self.assertEqual(self.avisos, [])
 
