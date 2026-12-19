@@ -2916,8 +2916,10 @@ async function pantallaAyudanteViejo(error) {
   pantallaAyudanteViejo(res.error || "No se pudo actualizar.");
 }
 // --- en la otra PC: escribir el codigo que muestra la PC del servidor
-const AYUDA_CODIGO = ["En la PC del servidor abre BlockHost y ve a Ajustes > Otras PCs > Agregar otra PC.",
-  "Si esa PC es Linux sin pantalla, el código sale en su terminal."];
+// donde sale el codigo en la otra PC: a la vista, no detras de un desplegable
+const AYUDA_CODIGO = () => el("div", { class: "bv-donde" },
+  el("p", {}, el("b", {}, "En esa PC: "), "abre BlockHost › Ajustes › Otras PCs › Agregar otra PC."),
+  el("p", {}, el("b", {}, "En Linux sin pantalla: "), "el código sale en la terminal."));
 function pantallaControlar(volver) {
   volver = volver || volverBienvenida;
   const err = el("div", { class: "error", role: "alert" });
@@ -2931,8 +2933,8 @@ function pantallaControlar(volver) {
   const lineaIp = el("p", { class: "muted peq centro oculto" }, el("button", { type: "button", class: "enlace-btn",
     onclick: () => { err.textContent = ""; campoIp.classList.remove("oculto"); lineaIp.remove(); ip.focus(); } }, "¿No funciona? Escribe su IP"));
   const form = el("form", { class: "columna", autocomplete: "off" }, entrada.caja, campoIp, elegir, btn, err, lineaIp,
-    ayudaQ("¿Dónde veo el código?", ...AYUDA_CODIGO), pieVolver(volver));
-  const t = Conectar.mostrar(cabConectar("Escribe el código", "Son 6 números que ves en la otra PC."), form);
+    AYUDA_CODIGO(), pieVolver(volver));
+  const t = Conectar.mostrar(cabConectar("Escribe el código", "Son 6 números."), form);
   const emparejar = async id => {
     const codigo = entrada.valor();
     if (codigo.length !== 6) { err.textContent = "El código tiene 6 números."; return entrada.enfocar(); }
@@ -3041,11 +3043,18 @@ async function prepararEstaPC() {
   for (;;) {
     try { r = await api("/api/agente/activar", pw ? { pw } : {}); } catch (e) { r = datosError(e); }
     if (!r.pide_pw && !(r.error && pw)) break;
-    pw = await pedirPwLinux(pw ? r.error : "");
+    pw = await pedirPwLinux(pw ? textoActivar(r.error) : "");
     if (pw === null) return null;
   }
   if (r.ok && r.codigo) { infoLogin = { ...infoLogin, agente_local: { activo: true } }; document.body.classList.add("con-otras-pcs"); }
-  return r;
+  return r.error ? { ...r, error: textoActivar(r.error) } : r;
+}
+// errores del backend al preparar esta PC -> texto corto para la persona (sin "agente")
+function textoActivar(error) {
+  const e = String(error || "");
+  if (/agente/i.test(e) || /activar el acceso/i.test(e)) return "Esta PC no pudo prepararse. Prueba otra vez en un momento.";
+  if (/Windows no dej/i.test(e)) return "Windows no dejó abrir la conexión. Acepta el permiso y prueba otra vez.";
+  return e;
 }
 async function pedirPwLinux(error) {
   const pw = el("input", { type: "password", autocomplete: "off" });
@@ -3184,8 +3193,10 @@ $("#bvInstalado").addEventListener("click", () => pantallaControlar(volverAPaso(
 $("#bvIP").addEventListener("click", () => { loginVuelveA = "otra"; $("#lHost").value = ""; $("#lUser").value = ""; bvIrALogin("remoto"); });
 $("#bvAgregar").addEventListener("click", () => { vaciar($("#bvAviso")); bvPaso("pregunta"); });
 $("#bvDescargas").addEventListener("click", () => api("/api/abrir_descargas", {}).then(() => aviso("Abriendo la página de descargas...")).catch(e => aviso(e.message, "mal")));
-$("#bvCopiar").addEventListener("click", () => navigator.clipboard.writeText($("#bvComando").textContent.trim())
-  .then(() => aviso("Comando copiado")).catch(() => aviso("No se pudo copiar. Selecciónalo y cópialo a mano.", "mal")));
+const copiarDe = (sel, listo) => navigator.clipboard.writeText($(sel).textContent.trim())
+  .then(() => aviso(listo)).catch(() => aviso("No se pudo copiar. Selecciónalo y cópialo a mano.", "mal"));
+$("#bvCopiar").addEventListener("click", () => copiarDe("#bvComando", "Comando copiado"));
+$("#bvCopiarDir").addEventListener("click", () => copiarDe("#bvDireccion", "Dirección copiada"));
 document.querySelectorAll("#pantallaBienvenida [data-volver]").forEach(b => b.addEventListener("click", () => bvPaso(b.dataset.volver)));
 // Volver del login: al paso del inicio desde donde se llego (si no se sabe, al inicio de siempre)
 $("#btnBienvenida").addEventListener("click", () => { const destino = loginVuelveA; loginVuelveA = null; mostrarBienvenida(); if (destino) bvPaso(destino); });

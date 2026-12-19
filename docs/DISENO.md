@@ -261,7 +261,9 @@ Asi no hacen falta reglas especiales por tema para cada caso.
     de la otra si no caben. Deshabilitada (Mac) va al final.
   - `.bv-fila` / `.bv-entrar`: tus servidores; la fila entera es el boton (etiqueta "Entrar" celeste a la derecha) y la
     papelera `.bv-olvidar` va despues (en el orden de Tab tambien).
-  - `.bv-comando`: comando de Linux en mono 12 con boton "Copiar".
+  - `.bv-comando`: direccion de descargas y comando de Linux en mono 12, cada uno con su boton "Copiar".
+  - `.bv-donde`: en la pantalla del codigo, donde sale el codigo en la otra PC (a la vista, no desplegable).
+  - Con muchos servidores la caja no pasa del alto de la ventana: solo la lista se desplaza.
   - `.entrada-marco`: tema arriba a la derecha y aviso de Mojang abajo, fijos en todas las pantallas de la entrada.
   - Seleccion: hover = un paso de superficie (sup2 -> sup3) y borde fuerte; presionado = celeste tenue; foco del
     teclado = anillo celeste de 2px por fuera. Nada se levanta y al abrir ningun boton sale enfocado (el foco va al titulo).
