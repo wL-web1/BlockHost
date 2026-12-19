@@ -9,6 +9,7 @@ import shutil
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 AQUI = os.path.dirname(os.path.abspath(__file__))
 MINIPC = os.path.dirname(AQUI)
@@ -106,6 +107,16 @@ class PruebaInstalarAgente(unittest.TestCase):
         self.assertTrue(I._ufw_activo(lambda *a: (0, "Status: active\n\nTo  Action")))
         self.assertFalse(I._ufw_activo(lambda *a: (0, "Status: inactive")))
         self.assertFalse(I._ufw_activo(lambda *a: (127, "")))
+
+    def test_ordenes_corren_en_ingles_para_leer_el_estado(self):
+        # Un Linux en espanol responde "Estado: activo"; las ordenes se corren con LC_ALL=C
+        vistos = {}
+        def falso_run(args, **kw):
+            vistos.update(kw.get("env") or {})
+            return mock.Mock(returncode=0, stdout="Status: active", stderr="")
+        with mock.patch.object(I.subprocess, "run", falso_run):
+            self.assertEqual(I.ejecutar_real("ufw", "status"), (0, "Status: active"))
+        self.assertEqual((vistos.get("LC_ALL"), vistos.get("LANG")), ("C", "C"))
 
     def ejecutor(self, fallan=()):
         self.llamadas = []

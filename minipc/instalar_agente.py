@@ -95,7 +95,8 @@ def reglas_firewalld():
 
 def ejecutar_real(*args, timeout=60):
     try:
-        r = subprocess.run(list(args), capture_output=True, text=True, timeout=timeout)
+        env = dict(os.environ, LC_ALL="C", LANG="C", LANGUAGE="")   # salida en ingles: "Status: active" aunque el Linux este en espanol
+        r = subprocess.run(list(args), capture_output=True, text=True, timeout=timeout, env=env)
     except (OSError, subprocess.TimeoutExpired) as e:
         return 127, str(e)
     return r.returncode, (r.stdout + r.stderr).strip()
