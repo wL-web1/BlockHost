@@ -22,6 +22,7 @@ PW = "clave-secreta-123"
 class FalsaApp:
     """Lo minimo de servidor.py que usa linux_agente."""
     VERSION = "1.2.0"
+    SISTEMA = "linux"
 
     def __init__(self, raiz, agente=None, codigo="123456"):
         self.RAIZ = raiz
@@ -121,6 +122,8 @@ class Sudo:
         self.llamadas.append((list(argv), kw))
         if "version" in argv:
             return subprocess.CompletedProcess(argv, 0, "2\n", "")
+        if "-v" in argv and self.pw_ok:
+            return subprocess.CompletedProcess(argv, 0, "", "")
         if not self.pw_ok:
             return subprocess.CompletedProcess(argv, 1, "", "sudo: Sorry, try again.\nsudo: 1 incorrect password attempt\n")
         return subprocess.CompletedProcess(argv, self.rc, self.salida, self.stderr)
@@ -141,7 +144,7 @@ class PruebaActivar(Base):
         self.assertEqual(r["codigo"], "123456")
         self.assertEqual(r["expira_s"], 300)
         self.assertTrue(r["nombre"])
-        argv, kw = sudo.llamadas[0]
+        argv, kw = next(c for c in sudo.llamadas if "--instalar" in c[0])
         exe = os.path.join(self.casa, "app", "BlockHost")
         self.assertEqual(argv[:6], ["sudo", "-k", "-S", "-p", "", "/usr/bin/python3"])
         self.assertEqual(argv[6], "-I")
@@ -152,11 +155,23 @@ class PruebaActivar(Base):
         self.assertNotIn(PW, " ".join(argv))
         self.assertFalse(kw.get("shell"))
 
-    def test_activar_pw_mala(self):
+    def test_activar_pw_mala_no_toca_la_copia_fija(self):
         sudo = Sudo(pw_ok=False)
         app = self.app()
         r = L.activar(PW, app, correr=sudo)
         self.assertEqual(r, {"ok": False, "error": "La contraseña no es correcta."})
+        self.assertFalse(os.path.exists(self.casa))
+        self.assertFalse([a for a, _ in sudo.llamadas if "--instalar" in a])
+
+    def test_actualizar_ayudante_no_pide_codigo(self):
+        sudo = Sudo()
+        app = self.app()
+        app._agente_local = mock.Mock(return_value={"puerto": 1, "huella": "a", "credencial": "b"})
+        app._pedir_codigo_local = mock.Mock(side_effect=AssertionError("no debia pedir codigo"))
+        r = L.actualizar_ayudante(PW, app, correr=sudo)
+        self.assertEqual(r, {"ok": True})
+        self.assertTrue([a for a, _ in sudo.llamadas if "--instalar" in a])
+        self.assertEqual(L.actualizar_ayudante(PW, self.app(), correr=Sudo(pw_ok=False))["error"], "La contraseña no es correcta.")
 
     def test_activar_error_del_instalador(self):
         sudo = Sudo(salida=json.dumps({"ok": False, "error": "Falta systemd."}), rc=1)
@@ -207,6 +222,8 @@ class PruebaAyudante(Base):
             self.assertFalse(L.ayudante_viejo(correr=Sudo()))
             malo = lambda a, **k: subprocess.CompletedProcess(a, 1, "", "Orden no permitida.")
             self.assertTrue(L.ayudante_viejo(correr=malo))
+            sin_permiso = lambda a, **k: subprocess.CompletedProcess(a, 1, "", "sudo: a password is required")
+            self.assertFalse(L.ayudante_viejo(correr=sin_permiso))     # otro fallo de sudo: no se sabe
             raro = lambda a, **k: subprocess.CompletedProcess(a, 0, "1\n", "")
             self.assertTrue(L.ayudante_viejo(correr=raro))
             def falla(a, **k):
@@ -214,7 +231,52 @@ class PruebaAyudante(Base):
             self.assertFalse(L.ayudante_viejo(correr=falla))        # no se sabe: no se molesta
 
 
+class PruebaEndpoint(Base):
+    def test_solo_ayudante_no_cambia_sesion_ni_pide_codigo(self):
+        import servidor as S
+        with mock.patch.object(S, "SISTEMA", "linux"), \
+                mock.patch.object(L, "actualizar_ayudante", return_value={"ok": True}) as act, \
+                mock.patch.object(L, "activar", side_effect=AssertionError("no debia activar")), \
+                mock.patch.object(S, "elegir_sesion_inicial", side_effect=AssertionError("no debia tocar la sesion")):
+            d = {"pw": PW, "solo_ayudante": True}
+            self.assertEqual(S.activar_agente(d), {"ok": True})
+        self.assertNotIn("pw", d)
+        self.assertEqual(act.call_args[0][0], PW)
+
+
+class PruebaCache(Base):
+    def test_cache_y_olvidar(self):
+        llamadas = []
+        def viejo(a, **k):
+            llamadas.append(a)
+            return subprocess.CompletedProcess(a, 1, "", "Orden no permitida.")
+        L.olvidar_cache()
+        self.addCleanup(L.olvidar_cache)
+        with mock.patch.object(L.os.path, "exists", return_value=True):
+            self.assertTrue(L.ayudante_viejo_cache(correr=viejo))
+            self.assertTrue(L.ayudante_viejo_cache(correr=viejo))
+            self.assertEqual(len(llamadas), 1)                          # la segunda sale de la cache
+            L.olvidar_cache()
+            self.assertFalse(L.ayudante_viejo_cache(correr=Sudo()))     # tras reinstalar se vuelve a mirar
+        self.assertEqual(len(llamadas), 1)
+
+    def test_activar_olvida_cache(self):
+        L._cache_viejo[:] = [L.time.time(), True]
+        self.addCleanup(L.olvidar_cache)
+        app = FalsaApp(self.origen)
+        app._agente_local = mock.Mock(side_effect=[None, {"puerto": 1, "huella": "a", "credencial": "b"}])
+        L.activar(PW, app, correr=Sudo())
+        self.assertFalse(L._cache_viejo[1])
+
+
 class PruebaCli(Base):
+    def test_no_linux(self):
+        app = FalsaApp(self.origen)
+        app.SISTEMA = "windows"
+        with redirect_stdout(io.StringIO()), mock.patch("sys.stderr", new_callable=io.StringIO) as err:
+            self.assertEqual(L.cli(["--servidor"], app), 1)
+        self.assertIn("solo funciona en Linux", err.getvalue())
+
     def test_codigo_json_sin_agente(self):
         app = FalsaApp(self.origen, agente=None)
         out = io.StringIO()

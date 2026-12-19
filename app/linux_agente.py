@@ -65,7 +65,14 @@ def ayudante_viejo(correr=subprocess.run):
                    env={**os.environ, "LC_ALL": "C"})
     except (OSError, subprocess.SubprocessError):
         return False
-    return r.returncode != 0 or (r.stdout or "").strip() != VERSION_AYUDANTE
+    if r.returncode == 0:
+        return (r.stdout or "").strip() != VERSION_AYUDANTE
+    # solo si el ayudante contesta que no conoce la orden es viejo; cualquier otro fallo de sudo = no se sabe
+    return "orden no permitida" in ((r.stdout or "") + (r.stderr or "")).lower()
+
+
+def olvidar_cache():
+    _cache_viejo[0], _cache_viejo[1] = 0.0, False
 
 
 def ayudante_viejo_cache(correr=subprocess.run, vigencia_s=120):
@@ -130,20 +137,59 @@ def _instalar(pw, exe, correr):
     return "No se pudo activar el acceso desde otras PCs."
 
 
+def _verificar_pw(pw, correr):
+    """Comprueba la contrasena antes de tocar nada (sudo -v). -> None si esta bien, o el texto del error."""
+    try:
+        r = correr(["sudo", "-k", "-S", "-p", "", "-v"], input=pw + "\n", capture_output=True, text=True, timeout=60,
+                   env={**os.environ, "LC_ALL": "C"})
+    except subprocess.TimeoutExpired:
+        return "Tardó demasiado. Prueba otra vez."
+    except OSError:
+        return "No se pudo pedir permiso (falta sudo)."
+    if r.returncode == 0:
+        return None
+    err = (r.stderr or "").lower()
+    return ERROR_PW if any(t in err for t in _TRAS_SUDO_PW) else "No se pudo activar el acceso desde otras PCs."
+
+
+def _instalar_y_esperar(pw, app, correr, espera_s):
+    """Contrasena buena -> copia fija -> instalador -> espera al agente. -> (agente vivo | None, error | None)."""
+    error = _verificar_pw(pw, correr)
+    if error:
+        return None, error
+    exe = copiar_a_fijo(app.RAIZ)
+    error = _instalar(pw, exe, correr)
+    if error:
+        return None, error
+    olvidar_cache()
+    d = app._agente_local()
+    fin = time.time() + espera_s
+    while not d and time.time() < fin:
+        time.sleep(0.3)
+        d = app._agente_local()
+    return d, None
+
+
+def actualizar_ayudante(pw, app, correr=subprocess.run, espera_s=15):
+    """Reinstala solo el ayudante y la unidad. No toca la sesion de la ventana ni crea codigos."""
+    try:
+        d, error = _instalar_y_esperar(pw, app, correr, espera_s)
+        if error:
+            return {"ok": False, "error": error}
+        return {"ok": True} if d else {"ok": False, "error": "El agente no arrancó. Prueba otra vez en un momento."}
+    except Exception as e:
+        app.anotar(f"actualizar ayudante (Linux): {type(e).__name__}")
+        return {"ok": False, "error": "No se pudo actualizar BlockHost en esta PC."}
+
+
 def activar(pw, app, correr=subprocess.run, espera_s=15):
     """Deja el agente listo en esta PC y devuelve un codigo, con la misma forma que activar_agente_windows."""
     try:
-        exe = copiar_a_fijo(app.RAIZ)
         d = app._agente_local()
         if not (d and not ayudante_viejo(correr)):
-            error = _instalar(pw, exe, correr)
+            d, error = _instalar_y_esperar(pw, app, correr, espera_s)
             if error:
                 return {"ok": False, "error": error}
-            d = app._agente_local()
-            fin = time.time() + espera_s
-            while not d and time.time() < fin:
-                time.sleep(0.3)
-                d = app._agente_local()
         if not d:
             return {"ok": False, "error": "El agente no arrancó. Prueba otra vez en un momento."}
         codigo = app._pedir_codigo_local(d)
@@ -158,6 +204,9 @@ def cli(argv, app):
     if "--version" in argv:
         print(app.VERSION)
         return 0
+    if getattr(app, "SISTEMA", "linux") != "linux":
+        print("Esto solo funciona en Linux.", file=sys.stderr)
+        return 1
     if "--codigo" in argv:
         d = app._agente_local()
         try:

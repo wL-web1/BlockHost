@@ -897,10 +897,13 @@ def activar_agente(d):
                 SESION.usar(s)
         return r
     if SISTEMA == "linux":
-        if not d.get("pw"):
+        pw = d.pop("pw", None)
+        if not pw:
             return {"pide_pw": True}
         import linux_agente
-        r = linux_agente.activar(d["pw"], sys.modules[__name__])
+        if d.get("solo_ayudante"):          # reinstala el ayudante viejo: sin tocar la sesion ni crear codigo
+            return linux_agente.actualizar_ayudante(pw, sys.modules[__name__])
+        r = linux_agente.activar(pw, sys.modules[__name__])
         if r.get("ok"):
             s = elegir_sesion_inicial()
             if s:

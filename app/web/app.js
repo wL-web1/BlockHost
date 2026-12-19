@@ -2861,23 +2861,21 @@ async function pantallaSeraServidor(pw) {
   if (r.error || !r.codigo) return errorConectar("Esta PC será el servidor", r.error || "No se pudo preparar esta PC.", () => pantallaSeraServidor(), volverBienvenida);
   mostrarCodigoAgente(r);
 }
-// Linux: una parte de BlockHost en esta PC es de una version vieja; se actualiza con la contrasena
+// Linux: una parte de BlockHost en esta PC es de una version vieja; se actualiza con la contrasena (ventana sobre la app)
 let ayudanteViejoVisto = false;
-function pantallaAyudanteViejo(error) {
-  const pw = el("input", { type: "password", id: "avPw", autocomplete: "off", required: true });
-  const msg = el("div", { class: "error", role: "alert" }, error || "");
-  const form = el("form", { class: "columna", autocomplete: "off" },
-    el("div", { class: "campo" }, el("label", { for: "avPw" }, "Contraseña de Linux"), pw),
-    el("button", { class: "btn grande", type: "submit" }, "Actualizar"), msg,
-    pieConectar(boton("Ahora no", "volver", "gris mini", () => Conectar.parar())));
-  form.addEventListener("submit", async e => {
-    e.preventDefault(); if (!pw.value) return;
-    let r; try { r = await api("/api/agente/activar", { pw: pw.value }); } catch (x) { r = datosError(x); }
-    pw.value = "";
-    if (r.ok) { infoLogin.ayudante_viejo = false; Conectar.parar(); return aviso("Listo, BlockHost quedó actualizado en esta PC"); }
-    msg.textContent = r.error || "No se pudo actualizar.";
-  });
-  Conectar.mostrar(cabConectar("Hay que actualizar una parte de BlockHost en esta PC", "Se pide la contraseña de Linux una sola vez."), form);
+async function pantallaAyudanteViejo(error) {
+  const pw = el("input", { type: "password", id: "avPw", autocomplete: "off" });
+  pw.addEventListener("keydown", e => { if (e.key === "Enter") $("#modal").cerrar(pw.value); });
+  const r = await modal("Hay que actualizar una parte de BlockHost en esta PC",
+    el("div", {}, el("p", { class: "muted" }, "Se pide la contraseña de Linux una sola vez."),
+      el("div", { class: "campo" }, el("label", { for: "avPw" }, "Contraseña de Linux"), pw),
+      el("div", { class: "error", role: "alert" }, error || "")),
+    [{ texto: "Ahora no", clase: "gris", valor: null }, { texto: "Actualizar", valor: () => pw.value }]);
+  if (!r) return;
+  aviso("Actualizando...");
+  let res; try { res = await api("/api/agente/activar", { pw: r, solo_ayudante: true }); } catch (x) { res = datosError(x); }
+  if (res.ok) { infoLogin.ayudante_viejo = false; return aviso("Listo, BlockHost quedó actualizado en esta PC"); }
+  pantallaAyudanteViejo(res.error || "No se pudo actualizar.");
 }
 // Linux: la contrasena se pide una sola vez, para dejar la PC lista
 function pedirPwAgente(error) {
