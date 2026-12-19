@@ -864,6 +864,8 @@ body:not(.con-otras-pcs) .categoria[data-cat="otras"] { display: none; }
 .inicio.con-guardados .bv-lista .bv-opcion .bv-ico { width: 36px; height: 36px; border-radius: var(--r-ctl); }
 .inicio.con-guardados .bv-lista .bv-opcion .bv-ico .icono { width: 18px; height: 18px; }
 .inicio.con-guardados .bv-lista .bv-opcion .bv-txt b { font-size: var(--t-14); }
-.bv-guardado .btn.gris { color: var(--acento); font-weight: var(--p-semi); }
-.bv-guardado .btn.gris { background: var(--sup3); }
+.bv-guardado .btn.gris { color: var(--acento); font-weight: var(--p-semi); background: var(--sup3); }
+/* Olvidar: discreto, solo un icono gris al lado de Entrar */
+.bv-guardado .btn.bv-olvidar { background: transparent; color: var(--tenue); }
+.bv-guardado .btn.bv-olvidar:hover { background: var(--sup3); color: var(--peligro); }
 #pantallaBienvenida { overflow-x: hidden; }

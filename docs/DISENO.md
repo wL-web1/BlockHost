@@ -255,6 +255,12 @@ Asi no hacen falta reglas especiales por tema para cada caso.
 - **Toasts**: abajo a la derecha, superficie 1, sombra 3, franja izquierda de 4px verde (bien) o roja (mal).
 - **Barra "Aplicando cambios..."**: pildora flotante arriba al centro, superficie 3, giro celeste.
 - **Consola**: fondo mas hundido que la tarjeta (`--consola-fondo`), JetBrains Mono 13px, prompt `/` celeste.
+- **Inicio ("¿Que quieres hacer?")**: caja de 540px. Arriba "Tus servidores" (`.bv-etq`, 13 semi suave) con
+  tarjetas `.bv-guardado` (superficie 2, icono 36, nombre + como se conecta, "Entrar" gris con texto celeste y,
+  en las PCs con codigo, un icono "Olvidar" gris discreto). Abajo las 3 opciones `.bv-opcion` (la de IP `.discreta`).
+  Con guardados, `.inicio.con-guardados` lo compacta todo.
+- **Paso**: `.num-paso`, pildora celeste tenue de 12px encima del titulo ("Paso 1 de 2").
+- **Ayuda "?"**: `details.bv-necesito` con `.ayuda-q` (circulo de 20px con "?") y un texto corto; cerrado por defecto.
 
 ## Reglas para cambiar algo
 
