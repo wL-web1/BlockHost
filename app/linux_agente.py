@@ -13,13 +13,13 @@ import sys
 import time
 
 from hijos import entorno_hijo
+from raiz_cliente import PW_MALA_SUDO
 
 CASA_APP = os.path.join(os.path.expanduser("~"), ".local", "share", "BlockHost")
 AYUDANTE = "/usr/local/lib/blockhost/raiz_agente.py"
 PYTHON = "/usr/bin/python3"
 VERSION_AYUDANTE = "2"
 ERROR_PW = "La contraseña no es correcta."
-_TRAS_SUDO_PW = ("incorrect password", "try again", "no password was provided", "a password is required")
 NO_SUDO = "No uses sudo: escribe solo  BlockHost --servidor"
 _cache_viejo = [0.0, False]
 
@@ -135,8 +135,7 @@ def _instalar(pw, exe, correr):
     if j is not None:
         return None if j.get("ok") and r.returncode == 0 else str(j.get("error") or "No se pudo activar el acceso desde otras PCs.")
     if r.returncode != 0:
-        err = (r.stderr or "").lower()
-        return ERROR_PW if any(t in err for t in _TRAS_SUDO_PW) else "No se pudo activar el acceso desde otras PCs."
+        return ERROR_PW if PW_MALA_SUDO.search(r.stderr or "") else "No se pudo activar el acceso desde otras PCs."
     return "No se pudo activar el acceso desde otras PCs."
 
 
@@ -151,8 +150,7 @@ def _verificar_pw(pw, correr):
         return "No se pudo pedir permiso (falta sudo)."
     if r.returncode == 0:
         return None
-    err = (r.stderr or "").lower()
-    return ERROR_PW if any(t in err for t in _TRAS_SUDO_PW) else "No se pudo activar el acceso desde otras PCs."
+    return ERROR_PW if PW_MALA_SUDO.search(r.stderr or "") else "No se pudo activar el acceso desde otras PCs."
 
 
 def _instalar_y_esperar(pw, app, correr, espera_s):

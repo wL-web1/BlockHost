@@ -269,6 +269,16 @@ class PruebaCache(Base):
         self.assertFalse(L._cache_viejo[1])
 
 
+class PruebaPwMala(unittest.TestCase):
+    def test_error_del_instalador_no_es_pw_mala(self):
+        r = mock.Mock(return_value=mock.Mock(returncode=1, stdout="", stderr="E: Could not get lock. Please try again later."))
+        self.assertNotEqual(L._verificar_pw(PW, r), L.ERROR_PW)
+
+    def test_sudo_pw_mala(self):
+        r = mock.Mock(return_value=mock.Mock(returncode=1, stdout="", stderr="Sorry, try again.\nsudo: 1 incorrect password attempt\n"))
+        self.assertEqual(L._verificar_pw(PW, r), L.ERROR_PW)
+
+
 class PruebaCli(Base):
     def test_no_linux(self):
         app = FalsaApp(self.origen)

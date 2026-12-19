@@ -77,6 +77,21 @@ class _SesionBase:
         return self.respuesta
 
 
+class PruebaPwMalaSudo(unittest.TestCase):
+    """Solo los mensajes del propio sudo cuentan como contrasena mala (no los del comando que corrio)."""
+
+    def test_mensajes_de_sudo(self):
+        for err in ("Sorry, try again.\nsudo: 1 incorrect password attempt\n", "sudo: 3 incorrect password attempts",
+                    "sudo: no password was provided", "sudo: a password is required\n"):
+            self.assertTrue(raiz_cliente.PW_MALA_SUDO.search(err), err)
+
+    def test_mensajes_del_comando_no_cuentan(self):
+        for err in ("E: Could not get lock /var/lib/dpkg/lock. Please try again later.",
+                    "curl: (6) Could not resolve host; try again", "Error: incorrect password for the database",
+                    "apt: sudo: something went wrong, try again"):
+            self.assertIsNone(raiz_cliente.PW_MALA_SUDO.search(err), err)
+
+
 class PruebaRootConPw(unittest.TestCase):
     """Acciones de root desde otra PC: la contrasena de Linux vive solo en la peticion."""
     PW = "secreto-de-linux"

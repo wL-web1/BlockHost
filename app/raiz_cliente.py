@@ -11,7 +11,9 @@ NO_REMOTO = "Esto no se puede hacer desde otra PC. Hazlo en la PC del servidor."
 
 PIDE_PW = "Escribe la contraseña de Linux para hacer esto."
 PW_MALA = "La contraseña no es correcta."
-PW_MALA_SUDO = re.compile(r"incorrect password|try again|no password was provided|a password is required", re.I)
+# solo las lineas del propio sudo (con LC_ALL=C): un "try again" de apt o curl no es una contrasena mala
+PW_MALA_SUDO = re.compile(r"^(?:Sorry, try again\.?|sudo: (?:\d+ incorrect password attempts?|no password was provided"
+                          r"|a password is required))\s*$", re.M)
 
 _PREVIO = re.compile(r"^systemctl reset-failed (\S+) 2>/dev/null; (.*)$", re.S)
 _SCRIPT = r"/home/[a-z_][a-z0-9_-]{0,31}/BlockHost/"
