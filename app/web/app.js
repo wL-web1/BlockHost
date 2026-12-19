@@ -2600,7 +2600,7 @@ const claveDe = info => info.modo === "agente" ? (info.agente.id === "local" ? (
 const infoDeSesion = (s, otro) => s && s.modo === "agente" && s.agente ? { modo: "agente", agente: s.agente } : otro;
 // ------------------------------------------------------------ actualizaciones de BlockHost
 var Actualizacion = {     // var: pintarSesion la puede leer aunque se llame antes de esta linea
-  info: null, mostrada: false, sondeo: null, reiniciando: false,
+  info: null, mostrada: false, sondeo: null, reiniciando: false, errorAvisado: null,
   async revisar(aMano) {
     let i;
     try { i = await api("/api/actualizacion" + (aMano ? "?forzar=1" : "")); }
@@ -2614,6 +2614,8 @@ var Actualizacion = {     // var: pintarSesion la puede leer aunque se llame ant
     else if (aMano) aviso(i.error || `Ya tienes la version mas nueva (${i.actual}).`, i.error ? "mal" : "bien");
     clearTimeout(this.sondeo);
     if (i.descargando) this.sondeo = setTimeout(() => this.revisar(false), 3000);
+    // otro proceso tenia la actualizacion ocupada: se vuelve a probar en un rato
+    else if (i.hay && i.puede_instalar && !i.lista && !i.error) this.sondeo = setTimeout(() => this.revisar(false), 60000);
   },
   // arriba, junto al nombre del servidor: discreto mientras baja; boton cuando esta lista
   pintarBarra() {
@@ -2623,8 +2625,11 @@ var Actualizacion = {     // var: pintarSesion la puede leer aunque se llame ant
     if (!caja) { caja = el("span", { id: "actBarra", class: "act-barra", role: "status", "aria-live": "polite" }); barra.insertBefore(caja, $("#infoConexion")); }
     if (i.descargando) vaciar(caja, el("span", { class: "act-bajando" }, el("span", { class: "girando", "aria-hidden": "true" }), "Descargando actualización…"));
     else if (i.lista) vaciar(caja, boton("Reiniciar para actualizar", "reiniciar", "mini act-reiniciar", () => this.reiniciar()));
-    else if (i.error) vaciar(caja, el("span", { class: "act-error", title: i.error, "aria-label": i.error }, ico("alerta"), el("span", { class: "act-txt" }, i.error)),
-      boton("Reintentar", null, "mini gris", () => this.revisar(true)));
+    else if (i.error) {
+      vaciar(caja, el("span", { class: "act-error", title: i.error }, ico("alerta"), "Falló la actualización"),
+        boton("Reintentar", null, "mini gris", () => this.revisar(true)));
+      if (this.errorAvisado !== i.error) { this.errorAvisado = i.error; aviso(i.error, "mal"); }     // el detalle, una vez
+    }
     else caja.remove();
   },
   mostrar(aMano) {

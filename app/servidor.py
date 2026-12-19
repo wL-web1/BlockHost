@@ -2383,6 +2383,7 @@ def buscar_actualizacion(forzar=False):
                                       and assets.get(paquete) and assets.get(paquete + ".sha256")
                                       and _se_puede_escribir())     # carpeta protegida: "Descargar" abre la pagina
         _ACT["assets"] = assets
+        info["assets"] = assets           # la descarga usa los de esta misma version (no los de una revision posterior)
     except Exception as e:
         info["error"] = "No se pudo revisar si hay version nueva (" + str(e)[:80] + ")"
     _ACT.update(hora=time.time(), info=info)
@@ -2448,6 +2449,26 @@ def _tomar_cerrojo_act():
     return True
 
 
+def _mantener_cerrojo_act(cada_s=60):
+    """Renueva la hora del cerrojo cada minuto hasta que se active el Event devuelto."""
+    parar = threading.Event()
+
+    def renovar():
+        while not parar.wait(cada_s):
+            try:
+                os.utime(os.path.join(DATOS, "actualizacion.lock"))
+            except OSError:
+                pass
+    threading.Thread(target=renovar, daemon=True).start()
+    return parar
+
+
+def _fallo_antes(version):
+    """True si ya se intento pasar de esta version a `version` y se volvio a abrir la misma: ese paquete no se reusa."""
+    intento = cargar(os.path.join(_carpeta_act(), "intento.json"), None)
+    return isinstance(intento, dict) and intento.get("desde") == VERSION and intento.get("hacia") == version
+
+
 def _soltar_cerrojo_act():
     try:
         os.remove(os.path.join(DATOS, "actualizacion.lock"))
@@ -2497,7 +2518,7 @@ def _paquete_listo():
 
 def _descargar_paquete(info):
     """Baja el paquete de `info["nueva"]` y su huella; lo deja en DATOS/actualizacion solo si la huella coincide."""
-    assets = _ACT.get("assets") or {}
+    assets = info.get("assets") or _ACT.get("assets") or {}
     paquete = _paquete_actual()
     url, url_sha = assets.get(paquete), assets.get(str(paquete) + ".sha256")
     if not all(str(u).startswith(f"https://github.com/{REPO}/releases/download/") for u in (url, url_sha)):
@@ -2506,7 +2527,11 @@ def _descargar_paquete(info):
     shutil.rmtree(carpeta, ignore_errors=True)
     os.makedirs(carpeta)
     esperado = _github(url_sha, binario=True).decode("ascii", "replace").split()[0].lower()
-    datos = _github(url, binario=True, timeout=300)
+    parar = _mantener_cerrojo_act()       # una descarga lenta no debe parecer un cerrojo abandonado
+    try:
+        datos = _github(url, binario=True, timeout=300)
+    finally:
+        parar.set()
     if not re.fullmatch(r"[0-9a-f]{64}", esperado) or hashlib.sha256(datos).hexdigest() != esperado:
         shutil.rmtree(carpeta, ignore_errors=True)
         raise RuntimeError("La descarga llego danada (la huella no coincide). Prueba otra vez mas tarde.")
@@ -2543,7 +2568,7 @@ def descargar_en_fondo(info, iniciar=None):
             return
         try:
             listo = _paquete_listo()
-            if not (listo and listo["version"] == nueva):
+            if not (listo and listo["version"] == nueva) or _fallo_antes(nueva):
                 _descargar_paquete(info)
             lista = True
             anotar(f"actualizacion {nueva} descargada")
@@ -2568,7 +2593,8 @@ def info_actualizacion(forzar):
                 _DESC.update(error=None, intentado=None)
     descargar_en_fondo(info)
     est = _estado_actualizacion()
-    return {**info, **est, "error": info.get("error") or est["error"]}
+    publico = {k: v for k, v in info.items() if k != "assets"}
+    return {**publico, **est, "error": info.get("error") or est["error"]}
 
 
 def instalar_actualizacion(relanzar=None):
@@ -2584,7 +2610,7 @@ def instalar_actualizacion(relanzar=None):
         raise RuntimeError("Ya se esta preparando una actualizacion. Prueba otra vez en unos minutos.")
     try:
         listo = _paquete_listo()
-        if not (listo and listo["version"] == info["nueva"]):
+        if not (listo and listo["version"] == info["nueva"]) or _fallo_antes(info["nueva"]):
             listo = _descargar_paquete(info)
         return _aplicar_paquete(listo, relanzar)
     except Exception:
@@ -2618,17 +2644,15 @@ def aplicar_al_abrir():
             shutil.rmtree(carpeta, ignore_errors=True)
             _soltar_cerrojo_act()
         return False
-    intento = cargar(os.path.join(carpeta, "intento.json"), None)
-    ya_fallo = isinstance(intento, dict) and intento.get("desde") == VERSION and intento.get("hacia") == listo["version"]
+    ya_fallo = _fallo_antes(listo["version"])
+    if ya_fallo:                          # aviso y sin reintento sola, aunque el cerrojo siga tomado
+        anotar(f"la actualizacion a {listo['version']} no se aplico; sigue la {VERSION}")
+        with _DESC_LOCK:
+            _DESC.update(error=f"No se pudo actualizar. Sigues con la versión {VERSION}.", intentado=listo["version"])
     if _version_tupla(listo["version"]) <= _version_tupla(VERSION) or ya_fallo:
-        if not _tomar_cerrojo_act():
-            return False
-        shutil.rmtree(carpeta, ignore_errors=True)
-        _soltar_cerrojo_act()
-        if ya_fallo:
-            anotar(f"la actualizacion a {listo['version']} no se aplico; sigue la {VERSION}")
-            with _DESC_LOCK:
-                _DESC.update(error=f"No se pudo actualizar. Sigues con la versión {VERSION}.", intentado=listo["version"])
+        if _tomar_cerrojo_act():          # se borra solo si nadie mas lo esta usando
+            shutil.rmtree(carpeta, ignore_errors=True)
+            _soltar_cerrojo_act()
         return False
     if not _se_puede_escribir() or not _tomar_cerrojo_act():
         return False

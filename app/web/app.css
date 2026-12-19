@@ -805,7 +805,7 @@ body:not(.modo-windows) .categoria[data-cat="pc"] { display: none; }
 .pa-caja p { margin: 0; }
 .pa-girando { width: 28px; height: 28px; border-width: 3px; color: var(--acento); }
 .barra-sup .info-btn { white-space: nowrap; }
-@media (max-width: 1000px) { .act-error .act-txt { display: none; } }      /* angosta: solo el icono (el texto queda en title) */
+@media (max-width: 1000px) { .barra-sup:has(.act-error) #infoHora { display: none; } }      /* angosta: lugar para el aviso */
 
 /* ================================================================ conectar con codigo (dos PCs) */
 /* bienvenida: las dos opciones nuevas van debajo y mas discretas que "Crear servidor en esta PC" */

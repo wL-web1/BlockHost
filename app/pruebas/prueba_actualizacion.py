@@ -203,6 +203,30 @@ class PruebaAlAbrir(Base):
         self.assertIn(servidor.VERSION, servidor._estado_actualizacion()["error"])
         self.assertEqual(servidor._DESC["intentado"], "9.9.9")       # esta vez no se vuelve a bajar sola
 
+    def test_si_ya_fallo_avisa_aunque_el_cerrojo_siga_tomado(self):
+        # Linux: volver() abre la version vieja enseguida, con el cerrojo del intento aun tomado
+        self._dejar_listo("9.9.9")
+        servidor.guardar(os.path.join(self.carpeta, "intento.json"), {"desde": servidor.VERSION, "hacia": "9.9.9"})
+        self.assertTrue(servidor._tomar_cerrojo_act())
+        with mock.patch.object(servidor, "_aplicar_paquete") as ap:
+            self.assertFalse(servidor.aplicar_al_abrir())
+        ap.assert_not_called()
+        self.assertIn(servidor.VERSION, servidor._estado_actualizacion()["error"])
+        self.assertEqual(servidor._DESC["intentado"], "9.9.9")
+        hilos = []
+        with mock.patch.object(servidor, "ES_VENTANA", [True]):
+            self.assertFalse(servidor.descargar_en_fondo(_info(), iniciar=hilos.append))
+        self.assertEqual(hilos, [])
+
+    def test_bajar_no_reusa_un_paquete_que_fallo(self):
+        self._dejar_listo("9.9.9", datos=b"viejo que fallo")
+        servidor.guardar(os.path.join(self.carpeta, "intento.json"), {"desde": servidor.VERSION, "hacia": "9.9.9"})
+        with self._github() as g, mock.patch.object(servidor, "ES_VENTANA", [True]):
+            servidor.descargar_en_fondo(_info(), iniciar=lambda f: f())
+        self.assertEqual(g.call_count, 2)                     # se bajo de nuevo
+        self.assertTrue(servidor._estado_actualizacion()["lista"])
+        self.assertFalse(os.path.exists(os.path.join(self.carpeta, "intento.json")))
+
     def test_sin_paquete_no_hace_nada(self):
         with mock.patch.object(servidor, "_aplicar_paquete") as ap:
             self.assertFalse(servidor.aplicar_al_abrir())
@@ -221,6 +245,37 @@ class PruebaAlAbrir(Base):
             self.assertEqual(json.load(f), {"desde": servidor.VERSION, "hacia": "9.9.9"})
 
 
+class PruebaAgente(Base):
+    def test_instalar_reusa_el_paquete_ya_bajado(self):
+        self._dejar_listo("9.9.9")
+        with mock.patch.object(servidor, "buscar_actualizacion", return_value=_info()), \
+                mock.patch.object(servidor, "_se_puede_escribir", return_value=True), \
+                mock.patch.object(servidor, "_github", side_effect=AssertionError("no debe bajar otra vez")), \
+                mock.patch.object(servidor, "_aplicar_paquete", return_value=(0, "ok")) as ap:
+            self.assertEqual(servidor.instalar_actualizacion(relanzar=["--agente"]), (0, "ok"))
+        self.assertEqual(ap.call_args[0][0]["version"], "9.9.9")
+        self.assertEqual(ap.call_args[0][1], ["--agente"])
+
+    def test_instalar_con_otro_actualizando_no_toca_nada(self):
+        self.assertTrue(servidor._tomar_cerrojo_act())
+        with mock.patch.object(servidor, "buscar_actualizacion", return_value=_info()), \
+                mock.patch.object(servidor, "_se_puede_escribir", return_value=True), \
+                mock.patch.object(servidor, "_github") as g:
+            with self.assertRaises(RuntimeError):
+                servidor.instalar_actualizacion(relanzar=["--agente"])
+        g.assert_not_called()
+
+    def test_descarga_usa_los_assets_de_su_info(self):
+        info = {**_info(), "assets": {servidor.ASSET_WINDOWS: REL + "propio.zip", servidor.ASSET_WINDOWS + ".sha256": REL + "propio.zip.sha256"}}
+        urls = []
+        def g(url, binario=False, timeout=20):
+            urls.append(url)
+            return (SHA + "\n").encode() if url.endswith(".sha256") else DATOS_PAQUETE
+        with mock.patch.object(servidor, "_github", side_effect=g):
+            servidor._descargar_paquete(info)
+        self.assertEqual(urls, [REL + "propio.zip.sha256", REL + "propio.zip"])
+
+
 class PruebaApi(Base):
     def test_info_con_estado_sin_tocar_la_cache(self):
         servidor._DESC.update(descargando=True)
@@ -229,6 +284,11 @@ class PruebaApi(Base):
             r = servidor.info_actualizacion(False)
             self.assertTrue(r["descargando"])
             self.assertNotIn("descargando", servidor._ACT["info"])
+
+    def test_api_no_manda_los_assets(self):
+        with mock.patch.dict(servidor._ACT, {"info": {**_info(), "assets": {"a": "b"}}, "hora": servidor.time.time()}), \
+                mock.patch.object(servidor, "descargar_en_fondo"):
+            self.assertNotIn("assets", servidor.info_actualizacion(False))
 
 
 if __name__ == "__main__":
