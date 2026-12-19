@@ -180,12 +180,16 @@ def _clase_manejador(app, estado):
             return self._quien is not None
 
         def _json(self, datos, codigo=200):
-            """Respuestas del Manejador de siempre: si la peticion pidio la contrasena de Linux, se avisa."""
+            """Respuestas del Manejador de siempre: si la peticion pidio la contrasena de Linux, se avisa.
+            Siempre con 200 (aunque la accion haya lanzado una excepcion): asi el panel abre el cuadro de contrasena."""
             caja = _caja()
             if caja and caja["pide"] and isinstance(datos, dict):
-                datos = {**datos, "pide_pw_root": True}
+                datos = {k: v for k, v in datos.items() if k != "error"}
+                datos.update({"ok": False, "pide_pw_root": True})
+                datos.setdefault("mensaje", raiz_cliente.PIDE_PW)
                 if caja["mala"]:
                     datos["error"] = raiz_cliente.PW_MALA
+                codigo = 200
             super()._json(datos, codigo)
 
         def _enviar(self, datos, codigo=200):

@@ -251,12 +251,14 @@ async function api(ruta, cuerpo) {
   const cambio = cuerpo && RUTAS_CAMBIO.test(ruta);
   if (cambio) Actividad.empezar();
   try {
-    let r = await apiReal(ruta, cuerpo);
+    // si un agente viejo pide la contrasena con un error HTTP, igual se abre el cuadro
+    const llamar = c => apiReal(ruta, c).catch(e => { if (cuerpo && e.datos && e.datos.pide_pw_root) return e.datos; throw e; });
+    let r = await llamar(cuerpo);
     // La PC del servidor (Linux) pide su contrasena para esta accion: se escribe, se usa en esta sola llamada y se olvida.
     while (cuerpo && r && r.pide_pw_root) {
       const pw = await pedirPwRoot(r.error);
       if (pw === null) return { ok: false, mensaje: "", cancelado: true };
-      r = await apiReal(ruta, { ...cuerpo, pw_root: pw });
+      r = await llamar({ ...cuerpo, pw_root: pw });
     }
     return r;
   } finally { if (cambio) Actividad.terminar(); }
@@ -1878,10 +1880,13 @@ definir("instalar", {
   },
   async crearServidor() {
     const s = this.sel;
+    let r;
     try {
-      await api("/api/accion", { tipo: "instalar_servidor", servidor: s.tipo, version: s.version, loader: s.loader || "", motd: s.motd.trim(), jugador: s.jugador,
+      r = await api("/api/accion", { tipo: "instalar_servidor", servidor: s.tipo, version: s.version, loader: s.loader || "", motd: s.motd.trim(), jugador: s.jugador,
         dificultad: s.dificultad, modo: s.modo, max_jugadores: Number(s.max), ram_mb: s.ram, eula: s.eula, reemplazar: s.reemplazar });
     } catch (e) { return aviso(e.message, "mal"); }
+    if (r && r.cancelado) return;
+    if (r && r.ok === false) return aviso(r.mensaje || "No se pudo empezar.", "mal");
     this.mirando = true; this.vista = null; programar();
   },
   // ---- progreso

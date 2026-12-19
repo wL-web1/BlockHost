@@ -405,5 +405,101 @@ class PruebaControlador(unittest.TestCase):
             self.assertIn("error", r)
 
 
+class PruebaRootRealPorAgente(unittest.TestCase):
+    """C1: acciones de root reales de servidor.py (que lanzan excepcion si falta la contrasena) por el agente de Linux.
+    Se mira el codigo HTTP y la forma de verdad: el panel solo abre el cuadro de contrasena si recibe 200 con pide_pw_root."""
+    PW = "clave-linux"
+
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp()
+        self.llamadas = []
+        prueba = self
+
+        class _Base(S.SesionLocal):
+            def ejecutar(self, comando, entrada=None, timeout=60):
+                prueba.llamadas.append((comando, entrada))
+                if "sudo -k -S" in comando:
+                    if entrada and entrada.startswith(prueba.PW + "\n"):
+                        return 0, '{"ok": true}\n', ""
+                    return 1, "", "sudo: Sorry, try again.\nsudo: 1 incorrect password attempt\n"
+                if comando.startswith("printf"):
+                    return 0, "/home/nova", ""
+                return 0, "", ""
+
+        self.sesion = agente.SesionLocalAgente(types.SimpleNamespace(SesionLocal=_Base))
+        self.sesion.usuario = "nova"
+        self.parches = [mock.patch.object(S, "LOG_F", os.path.join(self.tmp, "acciones.log")),
+                        mock.patch.object(S, "estado_instalacion", return_value={"carpeta": False, "servicio": False, "instalando": False, "apt": True})]
+        for p in self.parches:
+            p.start()
+        S.SESION.usar(self.sesion)
+        self.app = types.SimpleNamespace(Manejador=S.Manejador, DATOS=self.tmp, VERSION="9.9.9",
+                                         RESPALDO_OK=S.RESPALDO_OK, SESION=self.sesion, anotar=lambda t: None)
+        self.srv, self.estado = agente.crear_servidor(self.app, self.tmp, puerto=0, host="127.0.0.1")
+        self.puerto = self.srv.server_address[1]
+        threading.Thread(target=self.srv.serve_forever, daemon=True).start()
+        with open(os.path.join(self.tmp, "agente-local.json"), encoding="utf-8") as f:
+            self.cred = json.load(f)["credencial"]
+
+    def tearDown(self):
+        self.srv.shutdown()
+        self.srv.server_close()
+        S.SESION.usar(S.REMOTA)
+        for p in reversed(self.parches):
+            p.stop()
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def _post(self, cuerpo):
+        import ssl
+        ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+        ctx.check_hostname = False
+        ctx.verify_mode = ssl.CERT_NONE
+        con = http.client.HTTPSConnection("127.0.0.1", self.puerto, context=ctx, timeout=10)
+        try:
+            con.request("POST", "/api/accion", body=json.dumps(cuerpo).encode("utf-8"),
+                        headers={"Content-Type": "application/json", "X-BlockHost-Credencial": self.cred})
+            r = con.getresponse()
+            return r.status, json.loads(r.read())
+        finally:
+            con.close()
+
+    def test_despertador_sin_pw_pide_con_200(self):
+        st, r = self._post({"tipo": "despertador", "activo": True, "minutos": 30})
+        self.assertEqual(st, 200, r)
+        self.assertTrue(r["pide_pw_root"])
+        self.assertIs(r["ok"], False)
+        self.assertNotIn("error", r)                         # sin contrasena todavia: no es un error, solo se pide
+
+    def test_despertador_pw_mala_pide_otra_vez(self):
+        st, r = self._post({"tipo": "despertador", "activo": True, "minutos": 30, "pw_root": "mala"})
+        self.assertEqual(st, 200, r)
+        self.assertTrue(r["pide_pw_root"])
+        self.assertEqual(r["error"], "La contraseña no es correcta.")
+
+    def test_despertador_con_pw_funciona(self):
+        st, r = self._post({"tipo": "despertador", "activo": True, "minutos": 30, "pw_root": self.PW})
+        self.assertEqual(st, 200, r)
+        self.assertTrue(r["ok"], r)
+        self.assertNotIn("pide_pw_root", r)
+        self.assertTrue(any("sudo -k -S" in c and "despertador.py --instalar nova 30" in c for c, _ in self.llamadas))
+        self.assertFalse([c for c, _ in self.llamadas if self.PW in c])
+
+    def test_crear_servidor_sin_pw_pide_con_200(self):
+        cuerpo = {"tipo": "instalar_servidor", "servidor": "vanilla", "version": "1.21.4", "loader": "", "motd": "Hola",
+                  "jugador": "", "dificultad": "normal", "modo": "survival", "max_jugadores": 10, "ram_mb": 2048,
+                  "eula": True, "reemplazar": False}
+        st, r = self._post(cuerpo)
+        self.assertEqual(st, 200, r)
+        self.assertTrue(r["pide_pw_root"])
+        st, r = self._post({**cuerpo, "pw_root": self.PW})
+        self.assertEqual(st, 200, r)
+        self.assertTrue(r["ok"], r)
+        self.assertNotIn("pide_pw_root", r)
+
+    def test_error_normal_sin_root_sigue_igual(self):
+        st, r = self._post({"tipo": "despertador", "activo": "si"})
+        self.assertEqual((st, r), (400, {"error": "Opcion no valida"}))
+
+
 if __name__ == "__main__":
     unittest.main()
