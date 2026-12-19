@@ -249,7 +249,27 @@ const RUTAS_CAMBIO = /^\/api\/(accion|proyecto\/guardar|pendientes|login|logout)
 async function api(ruta, cuerpo) {
   const cambio = cuerpo && RUTAS_CAMBIO.test(ruta);
   if (cambio) Actividad.empezar();
-  try { return await apiReal(ruta, cuerpo); } finally { if (cambio) Actividad.terminar(); }
+  try {
+    let r = await apiReal(ruta, cuerpo);
+    // La PC del servidor (Linux) pide su contrasena para esta accion: se escribe, se usa en esta sola llamada y se olvida.
+    while (cuerpo && r && r.pide_pw_root) {
+      const pw = await pedirPwRoot(r.error);
+      if (pw === null) return { ok: false, mensaje: "", cancelado: true };
+      r = await apiReal(ruta, { ...cuerpo, pw_root: pw });
+    }
+    return r;
+  } finally { if (cambio) Actividad.terminar(); }
+}
+async function pedirPwRoot(error) {
+  const pw = el("input", { type: "password", autocomplete: "off" });
+  pw.addEventListener("keydown", e => { if (e.key === "Enter" && pw.value) $("#modal").cerrar(pw.value); });
+  const r = await modal("Contraseña de Linux de la PC del servidor",
+    el("div", {}, el("div", { class: "campo" }, el("label", {}, "Contraseña"), pw),
+      el("p", { class: "muted peq" }, "Solo se usa para esto y no se guarda."),
+      error ? el("div", { class: "error", role: "alert" }, error) : null),
+    [{ texto: "Cancelar", clase: "gris", valor: null }, { texto: "Seguir", valor: () => pw.value || null }]);
+  pw.value = "";
+  return r;
 }
 async function apiReal(ruta, cuerpo) {
   const op = { method: cuerpo ? "POST" : "GET", headers: { "X-Token": TOKEN || "" } };
@@ -279,6 +299,7 @@ function aviso(texto, tipo = "bien") {
 async function hacer(datos, exito) {
   try {
     const r = await api("/api/accion", datos);
+    if (r.cancelado) return r;
     if (r.ok) aviso(exito || r.mensaje || "Hecho."); else aviso(r.mensaje || "No se pudo.", "mal");
     if (r.ok) refrescarPronto();
     return r;

@@ -61,6 +61,14 @@ class _FalsoManejador(BaseHTTPRequestHandler):
     def do_POST(self):
         largo = int(self.headers.get("Content-Length") or 0)
         d = json.loads(self.rfile.read(largo) or b"{}")
+        if self.path == "/api/accion" and d.get("tipo") == "raiz":     # como una accion de root del agente de Linux
+            caja = agente._PETICION.caja
+            caja["pide"] = True
+            if caja["pw"] == "buena":
+                caja["pide"] = False
+                return self._json({"ok": True, "mensaje": "hecho con root", "vio_pw_en_cuerpo": "pw_root" in d})
+            caja["mala"] = bool(caja["pw"])
+            return self._json({"ok": False, "mensaje": "Escribe la contraseña de Linux para hacer esto."})
         if self.path == "/api/accion":
             return self._json({"ok": True, "mensaje": "eco " + str(d.get("tipo"))})
         return self._json({"error": "no encontrado"}, 404)
@@ -124,6 +132,19 @@ class PruebaControlador(unittest.TestCase):
             return r.status, json.loads(r.read() or b"{}")
         finally:
             con.close()
+
+    def test_controlador_reenvia_pw_root(self):
+        self._emparejar_y_entrar()
+        st, r = self._llamar("POST", "/api/accion", {"tipo": "raiz"})
+        self.assertEqual(st, 200)
+        self.assertTrue(r["pide_pw_root"])
+        st, r = self._llamar("POST", "/api/accion", {"tipo": "raiz", "pw_root": "mala"})
+        self.assertTrue(r["pide_pw_root"])
+        self.assertEqual(r["error"], "La contraseña no es correcta.")
+        st, r = self._llamar("POST", "/api/accion", {"tipo": "raiz", "pw_root": "buena"})
+        self.assertEqual((st, r), (200, {"ok": True, "mensaje": "hecho con root", "vio_pw_en_cuerpo": False}))
+        with open(S.LOG_F, encoding="utf-8") as f:
+            self.assertNotIn("buena", f.read())
 
     def _emparejar(self, codigo=None):
         codigo = codigo or self.estado["codigos"].nuevo()
