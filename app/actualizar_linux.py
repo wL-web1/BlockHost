@@ -1,9 +1,9 @@
 """Auto-actualizacion de BlockHost en Linux: nombre del paquete y script sh que cambia la carpeta."""
-import os, platform, shlex, shutil, subprocess
+import os, platform, shlex, subprocess
 
 CASA_APP = os.path.join(os.path.expanduser("~"), ".local", "share", "BlockHost")
 RAIZ_AGENTE = "/usr/local/lib/blockhost/raiz_agente.py"
-NO_COMPATIBLE = "Esta PC no es compatible todavia."
+NO_COMPATIBLE = "Esta PC no es compatible todavía."
 
 
 def nombre_paquete(maquina=None):
@@ -37,20 +37,23 @@ volver() {{
 }}
 real=$(sha256sum "$tar" 2>/dev/null | cut -d' ' -f1)
 if [ "$real" != "$esperado" ]; then
-  nota "la actualizacion no se aplico: la huella del paquete no coincide"
-  exit 1
+  volver "la actualizacion no se aplico: la huella del paquete no coincide"
 fi
 sleep 2
 rm -rf "$destino.nuevo" "$destino.viejo"
 mkdir -p "$destino.nuevo" && tar -xzf - -C "$destino.nuevo" --strip-components=1 < "$tar" \\
-  || {{ rm -rf "$destino.nuevo"; nota "la actualizacion no se aplico: no se pudo descomprimir"; exit 1; }}
+  || volver "la actualizacion no se aplico: no se pudo descomprimir"
 [ -f "$destino.nuevo/app/BlockHost" ] \\
-  || {{ rm -rf "$destino.nuevo"; nota "la actualizacion no se aplico: el paquete no trae BlockHost"; exit 1; }}
+  || volver "la actualizacion no se aplico: el paquete no trae BlockHost"
 chmod +x "$destino.nuevo/app/BlockHost"
 # cualquier BlockHost de esta carpeta (agente, vigilante, ventana) se cierra antes de cambiar los archivos
-for p in /proc/[0-9]*; do
-  [ "$(readlink "$p/exe" 2>/dev/null)" = "$exe" ] && kill "${{p#/proc/}}" 2>/dev/null
-done
+real=$(readlink -f "$exe" 2>/dev/null || printf '%s' "$exe")
+buscar() {{ for p in /proc/[0-9]*; do
+  [ "$(readlink "$p/exe" 2>/dev/null)" = "$real" ] && echo "${{p#/proc/}}"
+done; }}
+for n in $(buscar); do kill "$n" 2>/dev/null; done
+sleep 2
+for n in $(buscar); do kill -9 "$n" 2>/dev/null; done
 sleep 1
 mv "$destino" "$destino.viejo" || volver "la actualizacion no se aplico: no se pudo apartar la version vieja"
 if ! mv "$destino.nuevo" "$destino"; then
@@ -63,10 +66,11 @@ rm -rf "$destino.viejo"
 """
 
 
-def lanzar(ruta_script, con_systemd=False):
-    """Corre el script suelto del proceso actual. Con `con_systemd` usa una unidad aparte: asi no muere junto con el agente."""
-    cmd = ["sh", ruta_script]
-    if con_systemd and shutil.which("systemd-run"):
-        cmd = ["systemd-run", "--user", "--quiet", "--collect"] + cmd
-    subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-                     start_new_session=True, close_fds=True)
+def lanzar(ruta_script):
+    """Corre el script suelto del proceso actual (sobrevive al agente). True si arranco."""
+    try:
+        subprocess.Popen(["sh", ruta_script], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                         stderr=subprocess.DEVNULL, start_new_session=True, close_fds=True)
+        return True
+    except OSError:
+        return False

@@ -29,7 +29,7 @@ class PruebaNombre(unittest.TestCase):
             self.assertEqual(al.nombre_paquete(), "BlockHost-linux-x86_64.tar.gz")
         with self.assertRaises(ValueError) as e:
             al.nombre_paquete("riscv64")
-        self.assertEqual(str(e.exception), "Esta PC no es compatible todavia.")
+        self.assertEqual(str(e.exception), "Esta PC no es compatible todavía.")
 
 
 @unittest.skipUnless(HAY_SH, "hace falta sh")
@@ -102,7 +102,7 @@ class PruebaScript(unittest.TestCase):
         self.assertNotEqual(r.returncode, 0)
         self.assertEqual(self._leer(_p(self.destino, "app", "BlockHost")), "vieja")
         self.assertFalse(os.path.exists(self.destino + ".nuevo"))
-        self.assertFalse(os.path.exists(self.llamadas))
+        self.assertIn("servicio restart blockhost-agente", self._leer(self.llamadas))   # el agente vuelve a arrancar
         self.assertIn("huella", self._leer(self.log))
 
     def test_script_vuelve_atras_si_mv_falla(self):
@@ -118,6 +118,61 @@ class PruebaScript(unittest.TestCase):
         self.assertFalse(os.path.exists(self.destino + ".nuevo"))
         self.assertIn("version anterior", self._leer(self.log))
         self.assertIn("servicio restart blockhost-agente", self._leer(self.llamadas))   # el agente vuelve a arrancar
+
+
+class PruebaLanzar(unittest.TestCase):
+    def test_lanzar_suelto_del_proceso(self):
+        with mock.patch("subprocess.Popen") as p:
+            self.assertTrue(al.lanzar("/tmp/a b/actualizar.sh"))
+        args, kw = p.call_args
+        self.assertEqual(args[0], ["sh", "/tmp/a b/actualizar.sh"])
+        self.assertTrue(kw["start_new_session"])
+
+    def test_lanzar_falla_devuelve_false(self):
+        with mock.patch("subprocess.Popen", side_effect=OSError("no hay sh")):
+            self.assertFalse(al.lanzar("x.sh"))
+
+
+class PruebaInstalarLinux(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.tmp, True)
+        self.tar = os.path.join(self.tmp, "p.tar.gz")
+
+    def _llamar(self, lanzado, relanzar=None):
+        with mock.patch("actualizar_linux.lanzar", return_value=lanzado) as lz, \
+                mock.patch.object(servidor, "anotar"), mock.patch.object(servidor, "_agente_local", return_value=None), \
+                mock.patch.object(servidor.threading, "Timer") as timer:
+            try:
+                r = servidor._instalar_linux(self.tar, "ab" * 32, "9.9.9", relanzar)
+            except RuntimeError as e:
+                r = e
+            return r, lz, timer
+
+    def test_lanza_y_programa_salida(self):
+        r, lz, timer = self._llamar(True)
+        self.assertEqual(r[0], 0)
+        lz.assert_called_once()
+        self.assertTrue(lz.call_args[0][0].endswith("actualizar.sh"))
+        timer.return_value.start.assert_called_once()
+
+    def test_si_no_lanza_no_sale(self):
+        r, lz, timer = self._llamar(False)
+        self.assertIsInstance(r, RuntimeError)
+        timer.assert_not_called()
+
+    def test_destino_prefiere_copia_fija(self):
+        with mock.patch("os.path.isdir", return_value=True):
+            self.assertEqual(servidor._destino_linux(), al.CASA_APP)
+        with mock.patch("os.path.isdir", return_value=False):
+            self.assertEqual(servidor._destino_linux(), servidor.RAIZ)
+
+    def test_script_apunta_al_destino(self):
+        with mock.patch.object(servidor, "_destino_linux", return_value="/x/Mis cosas/BlockHost"):
+            self._llamar(True, relanzar=["--agente"])
+        with open(os.path.join(self.tmp, "actualizar.sh"), encoding="utf-8") as f:
+            txt = f.read()
+        self.assertIn("destino='/x/Mis cosas/BlockHost'", txt)
 
 
 class PruebaBuscar(unittest.TestCase):

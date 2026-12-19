@@ -2387,10 +2387,11 @@ def instalar_actualizacion(relanzar=None):
     if not all(str(u).startswith(f"https://github.com/{REPO}/releases/download/") for u in (url, url_sha)):
         raise RuntimeError("Enlace de descarga no valido")
     try:                       # hay que poder escribir donde esta instalado BlockHost
-        prueba = os.path.join(RAIZ, ".blockhost-prueba")
+        destino = _destino_linux() if linux else RAIZ
+        prueba = os.path.join(destino, ".blockhost-prueba")
         open(prueba, "w").close()
         os.remove(prueba)
-        if linux and not os.access(os.path.dirname(RAIZ), os.W_OK):     # la carpeta se cambia entera
+        if linux and not os.access(os.path.dirname(destino), os.W_OK):     # la carpeta se cambia entera
             raise OSError
     except OSError:
         raise RuntimeError("BlockHost esta en una carpeta protegida y no se puede actualizar solo. Descarga la version nueva a mano.")
@@ -2443,15 +2444,23 @@ def instalar_actualizacion(relanzar=None):
     return 0, f"Actualizando a la version {info['nueva']}. BlockHost se cierra y se vuelve a abrir solo."
 
 
+def _destino_linux():
+    """Carpeta que se actualiza: la copia fija (~/.local/share/BlockHost) si existe; si no, donde corre BlockHost."""
+    import actualizar_linux
+    return actualizar_linux.CASA_APP if os.path.isdir(actualizar_linux.CASA_APP) else RAIZ
+
+
 def _instalar_linux(tar, sha, nueva, relanzar):
     """Linux: un script sh cambia la carpeta del programa (ver actualizar_linux.py) y esta copia se cierra."""
     import actualizar_linux
     agente = relanzar is not None or _agente_local() is not None    # el agente se reinicia como servicio
     script = os.path.join(os.path.dirname(tar), "actualizar.sh")
     with open(script, "w", encoding="utf-8", newline="\n") as f:
-        f.write(actualizar_linux.script(tar, sha, RAIZ, relanzar is None, agente, LOG_F))
+        f.write(actualizar_linux.script(tar, sha, _destino_linux(), relanzar is None, agente, LOG_F))
     anotar(f"actualizando BlockHost {VERSION} -> {nueva}")
-    actualizar_linux.lanzar(script, con_systemd=relanzar is not None)
+    if not actualizar_linux.lanzar(script):
+        anotar("no se pudo iniciar el script de actualizacion")
+        raise RuntimeError("No se pudo iniciar la actualizacion. Prueba otra vez mas tarde.")
 
     def salir():
         SESION.cerrar()
