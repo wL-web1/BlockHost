@@ -39,7 +39,7 @@ class PruebaInstalarAgente(unittest.TestCase):
             "[Unit]\nDescription=BlockHost agente (acceso desde otras PCs)\n"
             "After=network-online.target\nWants=network-online.target\n\n"
             "[Service]\nUser=walid\nExecStart=/usr/bin/python3 \"/home/walid/app/servidor.py\" --agente\n"
-            "Restart=on-failure\nRestartSec=5\nPrivateTmp=yes\n\n[Install]\nWantedBy=multi-user.target\n"))
+            "Restart=always\nKillMode=process\nRestartSec=5\nPrivateTmp=yes\n\n[Install]\nWantedBy=multi-user.target\n"))
 
     def test_genera_sudoers_exacto(self):
         I.cmd_instalar("walid", "/home/walid/app", self.raiz, validar_sudoers=visudo_ok)
