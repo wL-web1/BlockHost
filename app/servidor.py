@@ -2354,6 +2354,15 @@ def _github(url, binario=False, timeout=20):
         return r.read() if binario else json.loads(r.read().decode("utf-8"))
 
 
+def _paquete_linux():
+    """Nombre del paquete de esta PC Linux, o None si la arquitectura no esta soportada."""
+    import actualizar_linux
+    try:
+        return actualizar_linux.nombre_paquete()
+    except ValueError:
+        return None
+
+
 def buscar_actualizacion(forzar=False):
     """{"actual", "nueva", "hay", "notas", "url", "puede_instalar"}. Revisa GitHub como mucho cada 6 horas."""
     if not forzar and _ACT["info"] and time.time() - _ACT["hora"] < 6 * 3600:
@@ -2368,8 +2377,9 @@ def buscar_actualizacion(forzar=False):
             info["url"] = rel["html_url"]
         info["hay"] = bool(nueva) and _version_tupla(nueva) > _version_tupla(VERSION)
         assets = {a.get("name"): a.get("browser_download_url") for a in rel.get("assets") or [] if isinstance(a, dict)}
-        info["puede_instalar"] = bool(SISTEMA == "windows" and getattr(sys, "frozen", False)
-                                      and assets.get(ASSET_WINDOWS) and assets.get(ASSET_WINDOWS + ".sha256"))
+        paquete = ASSET_WINDOWS if SISTEMA == "windows" else _paquete_linux() if SISTEMA == "linux" else None
+        info["puede_instalar"] = bool(paquete and getattr(sys, "frozen", False)
+                                      and assets.get(paquete) and assets.get(paquete + ".sha256"))
         _ACT["assets"] = assets
     except Exception as e:
         info["error"] = "No se pudo revisar si hay version nueva (" + str(e)[:80] + ")"
@@ -2407,19 +2417,24 @@ $r2 = $LASTEXITCODE
 def instalar_actualizacion(relanzar=None):
     """Baja la version nueva, comprueba su huella (sha256), la prepara y cierra BlockHost para cambiar los archivos."""
     import zipfile
+    linux = SISTEMA == "linux"
     info = buscar_actualizacion(forzar=True)
     if not info["hay"]:
         raise ValueError("Ya tienes la version mas nueva.")
     if not info["puede_instalar"]:
         raise ValueError("Esta version se actualiza a mano: descargala desde la pagina de BlockHost.")
     assets = _ACT.get("assets") or {}
-    url, url_sha = assets[ASSET_WINDOWS], assets[ASSET_WINDOWS + ".sha256"]
+    paquete = _paquete_linux() if linux else ASSET_WINDOWS
+    url, url_sha = assets[paquete], assets[paquete + ".sha256"]
     if not all(str(u).startswith(f"https://github.com/{REPO}/releases/download/") for u in (url, url_sha)):
         raise RuntimeError("Enlace de descarga no valido")
     try:                       # hay que poder escribir donde esta instalado BlockHost
-        prueba = os.path.join(RAIZ, ".blockhost-prueba")
+        destino = _destino_linux() if linux else RAIZ
+        prueba = os.path.join(destino, ".blockhost-prueba")
         open(prueba, "w").close()
         os.remove(prueba)
+        if linux and not os.access(os.path.dirname(destino), os.W_OK):     # la carpeta se cambia entera
+            raise OSError
     except OSError:
         raise RuntimeError("BlockHost esta en una carpeta protegida y no se puede actualizar solo. Descarga la version nueva a mano.")
     carpeta = os.path.join(DATOS, "actualizacion")
@@ -2429,9 +2444,11 @@ def instalar_actualizacion(relanzar=None):
     datos = _github(url, binario=True, timeout=300)
     if not re.fullmatch(r"[0-9a-f]{64}", esperado) or hashlib.sha256(datos).hexdigest() != esperado:
         raise RuntimeError("La descarga llego danada (la huella no coincide). Prueba otra vez mas tarde.")
-    zipf = os.path.join(carpeta, ASSET_WINDOWS)
+    zipf = os.path.join(carpeta, paquete)
     with open(zipf, "wb") as f:
         f.write(datos)
+    if linux:
+        return _instalar_linux(zipf, esperado, info["nueva"], relanzar)
     nuevo = os.path.join(carpeta, "nuevo")
     with zipfile.ZipFile(zipf) as z:
         for n in z.namelist():
@@ -2467,6 +2484,36 @@ def instalar_actualizacion(relanzar=None):
         os._exit(0)
     threading.Timer(1.5, salir).start()
     return 0, f"Actualizando a la version {info['nueva']}. BlockHost se cierra y se vuelve a abrir solo."
+
+
+def _destino_linux():
+    """Carpeta que se actualiza: la copia fija (~/.local/share/BlockHost) si existe; si no, donde corre BlockHost."""
+    import actualizar_linux
+    return actualizar_linux.CASA_APP if os.path.isdir(actualizar_linux.CASA_APP) else RAIZ
+
+
+def _instalar_linux(tar, sha, nueva, relanzar):
+    """Linux: un script sh cambia la carpeta del programa (ver actualizar_linux.py) y esta copia se cierra."""
+    import actualizar_linux
+    agente = relanzar is not None or _agente_local() is not None    # el agente se reinicia como servicio
+    script = os.path.join(os.path.dirname(tar), "actualizar.sh")
+    with open(script, "w", encoding="utf-8", newline="\n") as f:
+        f.write(actualizar_linux.script(tar, sha, _destino_linux(), relanzar is None, agente, LOG_F))
+    anotar(f"actualizando BlockHost {VERSION} -> {nueva}")
+    if not actualizar_linux.lanzar(script):
+        anotar("no se pudo iniciar el script de actualizacion")
+        raise RuntimeError("No se pudo iniciar la actualizacion. Prueba otra vez mas tarde.")
+
+    def salir():
+        SESION.cerrar()
+        if relanzar is None:              # app.lock es de la ventana: el agente no lo borra
+            try:
+                os.remove(LOCK_F)
+            except OSError:
+                pass
+        os._exit(0)
+    threading.Timer(1.5, salir).start()
+    return 0, f"Actualizando a la version {nueva}. BlockHost se cierra y se vuelve a abrir solo."
 
 
 def abrir_eula():
