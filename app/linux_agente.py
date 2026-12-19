@@ -1,0 +1,184 @@
+"""BlockHost en Linux: dejar esta PC lista como servidor con codigo (copia fija del paquete, agente, acceso en el menu).
+
+La contrasena de Linux solo pasa por la entrada de `sudo` durante la accion: no se guarda, no va en argv
+ni en el registro. Todo lo que toca el sistema recibe `correr` para poder simularlo en las pruebas.
+"""
+import getpass
+import json
+import os
+import shutil
+import socket
+import subprocess
+import sys
+import time
+
+CASA_APP = os.path.join(os.path.expanduser("~"), ".local", "share", "BlockHost")
+AYUDANTE = "/usr/local/lib/blockhost/raiz_agente.py"
+PYTHON = "/usr/bin/python3"
+VERSION_AYUDANTE = "2"
+ERROR_PW = "La contraseña no es correcta."
+_TRAS_SUDO_PW = ("incorrect password", "try again", "no password was provided", "a password is required")
+_cache_viejo = [0.0, False]
+
+
+def exe_fijo():
+    return os.path.join(CASA_APP, "app", "BlockHost")
+
+
+def copiar_a_fijo(base_paquete):
+    """Copia la carpeta del paquete (la que tiene app/ y minipc/) a CASA_APP. Se arma en una carpeta temporal
+    y se renombra: nunca queda una copia a medias. Devuelve el ejecutable fijo."""
+    if os.path.realpath(base_paquete) == os.path.realpath(CASA_APP):
+        return exe_fijo()
+    nuevo, viejo = CASA_APP + ".nuevo", CASA_APP + ".viejo"
+    os.makedirs(os.path.dirname(CASA_APP), exist_ok=True)
+    for r in (nuevo, viejo):
+        shutil.rmtree(r, ignore_errors=True)
+    try:
+        os.makedirs(nuevo)
+        for nombre in ("app", "minipc"):
+            shutil.copytree(os.path.join(base_paquete, nombre), os.path.join(nuevo, nombre), symlinks=True)
+        for nombre in ("LEEME.txt", "LICENSE"):
+            if os.path.isfile(os.path.join(base_paquete, nombre)):
+                shutil.copy2(os.path.join(base_paquete, nombre), nuevo)
+        hay_vieja = os.path.isdir(CASA_APP)
+        if hay_vieja:
+            os.rename(CASA_APP, viejo)
+        try:
+            os.rename(nuevo, CASA_APP)
+        except OSError:
+            if hay_vieja:
+                os.rename(viejo, CASA_APP)
+            raise
+    finally:
+        shutil.rmtree(nuevo, ignore_errors=True)
+    shutil.rmtree(viejo, ignore_errors=True)
+    return exe_fijo()
+
+
+def ayudante_viejo(correr=subprocess.run):
+    """True si el ayudante de root instalado es de una version anterior (hay que reinstalarlo)."""
+    if not os.path.exists(AYUDANTE):
+        return False
+    try:
+        r = correr(["sudo", "-n", PYTHON, "-I", AYUDANTE, "version"], capture_output=True, text=True, timeout=20,
+                   env={**os.environ, "LC_ALL": "C"})
+    except (OSError, subprocess.SubprocessError):
+        return False
+    return r.returncode != 0 or (r.stdout or "").strip() != VERSION_AYUDANTE
+
+
+def ayudante_viejo_cache(correr=subprocess.run, vigencia_s=120):
+    """Igual que ayudante_viejo pero sin repetir sudo en cada consulta de la ventana."""
+    ahora = time.time()
+    if ahora - _cache_viejo[0] > vigencia_s:
+        _cache_viejo[0], _cache_viejo[1] = ahora, ayudante_viejo(correr)
+    return _cache_viejo[1]
+
+
+def _comillas_exec(ruta):
+    """Ruta como argumento de Exec= de un .desktop (entre comillas dobles; ` $ \\ \" y % se escapan)."""
+    for c in ("\\", '"', "`", "$"):
+        ruta = ruta.replace(c, "\\" + c)
+    return '"' + ruta.replace("%", "%%") + '"'
+
+
+def crear_acceso_menu(exe):
+    """Pone BlockHost en el menu de aplicaciones. Devuelve la ruta del .desktop."""
+    carpeta = os.path.join(os.path.expanduser("~"), ".local", "share", "applications")
+    os.makedirs(carpeta, exist_ok=True)
+    ruta = os.path.join(carpeta, "blockhost.desktop")
+    texto = ("[Desktop Entry]\nType=Application\nName=BlockHost\nComment=Controla tu servidor de Minecraft\n"
+             f"Exec={_comillas_exec(exe)}\nIcon={os.path.join(os.path.dirname(exe), 'icono.png')}\n"
+             "Terminal=false\nCategories=Game;Utility;\n")
+    tmp = ruta + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        f.write(texto)
+    os.replace(tmp, ruta)
+    return ruta
+
+
+def _resultado_instalador(salida):
+    """Ultimo JSON que imprimio el instalador, o None."""
+    for linea in reversed((salida or "").strip().splitlines()):
+        try:
+            j = json.loads(linea)
+        except ValueError:
+            continue
+        if isinstance(j, dict):
+            return j
+    return None
+
+
+def _instalar(pw, exe, correr):
+    """Corre el instalador como root con la contrasena por stdin. -> None si salio bien, o el texto del error."""
+    usuario = getpass.getuser()
+    argv = ["sudo", "-k", "-S", "-p", "", PYTHON, "-I", os.path.join(CASA_APP, "minipc", "instalar_agente.py"),
+            "--instalar", usuario, exe]
+    try:
+        r = correr(argv, input=pw + "\n", capture_output=True, text=True, timeout=180, env={**os.environ, "LC_ALL": "C"})
+    except subprocess.TimeoutExpired:
+        return "Tardó demasiado. Prueba otra vez."
+    except OSError:
+        return "No se pudo pedir permiso (falta sudo)."
+    j = _resultado_instalador(r.stdout)
+    if j is not None:
+        return None if j.get("ok") and r.returncode == 0 else str(j.get("error") or "No se pudo activar el acceso desde otras PCs.")
+    if r.returncode != 0:
+        err = (r.stderr or "").lower()
+        return ERROR_PW if any(t in err for t in _TRAS_SUDO_PW) else "No se pudo activar el acceso desde otras PCs."
+    return "No se pudo activar el acceso desde otras PCs."
+
+
+def activar(pw, app, correr=subprocess.run, espera_s=15):
+    """Deja el agente listo en esta PC y devuelve un codigo, con la misma forma que activar_agente_windows."""
+    try:
+        exe = copiar_a_fijo(app.RAIZ)
+        d = app._agente_local()
+        if not (d and not ayudante_viejo(correr)):
+            error = _instalar(pw, exe, correr)
+            if error:
+                return {"ok": False, "error": error}
+            d = app._agente_local()
+            fin = time.time() + espera_s
+            while not d and time.time() < fin:
+                time.sleep(0.3)
+                d = app._agente_local()
+        if not d:
+            return {"ok": False, "error": "El agente no arrancó. Prueba otra vez en un momento."}
+        codigo = app._pedir_codigo_local(d)
+        return {"ok": True, "codigo": codigo, "nombre": socket.gethostname(), "expira_s": 300}
+    except Exception as e:
+        app.anotar(f"activar agente (Linux): {type(e).__name__}")
+        return {"ok": False, "error": str(e) if isinstance(e, RuntimeError) else "No se pudo activar el acceso desde otras PCs."}
+
+
+def cli(argv, app):
+    """BlockHost --servidor | --codigo --json | --version. -> codigo de salida."""
+    if "--version" in argv:
+        print(app.VERSION)
+        return 0
+    if "--codigo" in argv:
+        d = app._agente_local()
+        try:
+            if not d:
+                raise RuntimeError("El acceso con código no está activo. Usa: BlockHost --servidor")
+            codigo = app._pedir_codigo_local(d)
+        except Exception as e:
+            print(json.dumps({"error": str(e) if isinstance(e, RuntimeError) else "No se pudo pedir el código."}, ensure_ascii=False))
+            return 1
+        print(json.dumps({"codigo": codigo, "nombre": socket.gethostname(), "expira_s": 300,
+                          "puerto": d["puerto"], "huella": d["huella"]}))
+        return 0
+    if "--servidor" in argv:
+        pw = getpass.getpass("Contraseña de Linux (solo para instalar el acceso con código): ")
+        r = activar(pw, app)
+        pw = None
+        if not r.get("ok"):
+            print(r.get("error") or "No se pudo activar.")
+            return 1
+        print(f"\nTu PC: {r['nombre']}\n\n    CÓDIGO:  {r['codigo']}\n\nEn la otra PC abre BlockHost y elige Conectar con código")
+        print(f"(El código vale {r['expira_s'] // 60} minutos.)")
+        return 0
+    print("Uso: BlockHost --servidor | --codigo --json | --version", file=sys.stderr)
+    return 2
