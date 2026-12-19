@@ -18,7 +18,7 @@ from concurrent.futures import ThreadPoolExecutor, wait
 from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-VERSION = "1.1.0"
+VERSION = "1.2.0"
 REPO = "wL-web1/BlockHost"          # aqui se publican las versiones nuevas (GitHub Releases)
 ASSET_WINDOWS = "BlockHost-windows.zip"
 SISTEMA = "windows" if os.name == "nt" else "mac" if sys.platform == "darwin" else "linux"
