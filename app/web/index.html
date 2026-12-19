@@ -8,37 +8,50 @@
 </head>
 <body class="oscuro">
 
-<!-- bienvenida: primera vez que se abre BlockHost -->
+<!-- inicio: que quieres hacer (tus servidores guardados y las 3 formas de empezar) -->
 <div class="pantalla-login oculto" id="pantallaBienvenida">
-  <div class="login bienvenida">
-    <div class="login-cab">
-      <img src="/icono.png" alt="" width="56" height="56">
-      <h1>Bienvenido a BlockHost</h1>
-      <p class="muted">Tu servidor de Minecraft, en tu casa.</p>
-    </div>
+  <div class="login bienvenida inicio">
     <div class="bv-opciones" id="bvPaso1">
-      <button type="button" class="bv-opcion" id="bvNuevo" data-ico="mas"><span class="bv-txt"><b>Crear servidor en esta PC</b><span>Empieza de cero</span></span></button>
-      <button type="button" class="bv-opcion" id="bvTengo" data-ico="servidor"><span class="bv-txt"><b>Ya tengo uno</b><span>Conectate a tu servidor</span></span></button>
-      <div class="bv-otras" role="group" aria-label="Usar dos computadoras">
-        <button type="button" class="bv-opcion discreta" id="bvSeraServidor" data-ico="monitor"><span class="bv-txt"><b>Esta PC será el servidor</b><span id="bvSeraTxt">La controlas desde otra PC</span></span></button>
-        <button type="button" class="bv-opcion discreta" id="bvControlar" data-ico="pcs"><span class="bv-txt"><b>Controlar otra PC</b><span>Con un código de 6 números</span></span></button>
+      <div class="login-cab">
+        <img src="/icono.png" alt="" width="56" height="56">
+        <h1>¿Qué quieres hacer?</h1>
+        <p class="muted">BlockHost te ayuda a tener tu servidor de Minecraft y manejarlo desde cualquier PC.</p>
       </div>
+      <div id="bvAviso"></div>
+      <section class="bv-seccion oculto" id="bvGuardados" aria-labelledby="bvGuardadosTit">
+        <h2 class="bv-etq" id="bvGuardadosTit">Tus servidores</h2>
+        <div class="bv-lista" id="bvListaGuardados"></div>
+      </section>
+      <section class="bv-seccion" aria-labelledby="bvEmpezarTit">
+        <h2 class="bv-etq oculto" id="bvEmpezarTit">Otras opciones</h2>
+        <div class="bv-lista">
+          <button type="button" class="bv-opcion" id="bvEstaPC" data-ico="monitor"><span class="bv-txt"><b>Tener el servidor en esta PC</b><span id="bvEstaPCTxt">Creas o usas un servidor aquí. Tus amigos juegan aquí.</span></span></button>
+          <button type="button" class="bv-opcion" id="bvControlar" data-ico="pcs"><span class="bv-txt"><b>Controlar un servidor con código</b><span>Escribe el código que te muestra la otra PC.</span></span></button>
+          <button type="button" class="bv-opcion discreta" id="bvIP" data-ico="red"><span class="bv-txt"><b>Conectar por IP y contraseña</b><span>Para servidores Linux sin pantalla. Opción avanzada.</span></span></button>
+        </div>
+      </section>
     </div>
     <div class="bv-opciones oculto" id="bvPaso2">
-      <h2 class="bv-titulo">¿Donde va a estar?</h2>
-      <button type="button" class="bv-opcion" id="bvAqui" data-ico="monitor"><span class="bv-txt"><b>En esta computadora</b><span id="bvAquiTxt"></span></span></button>
-      <button type="button" class="bv-opcion" id="bvOtra" data-ico="red"><span class="bv-txt"><b>En otra computadora</b><span>Una PC de tu casa con Linux</span></span></button>
+      <div class="login-cab">
+        <img src="/icono.png" alt="" width="56" height="56">
+        <p class="num-paso">Paso 1 de 2</p>
+        <h1>Tener el servidor en esta PC</h1>
+        <p class="muted">¿Desde dónde lo quieres manejar?</p>
+      </div>
+      <button type="button" class="bv-opcion" id="bvAqui" data-ico="monitor"><span class="bv-txt"><b>Solo desde esta PC</b><span id="bvAquiTxt">Entras ya. Si no hay servidor, te ayudamos a crearlo.</span></span></button>
+      <button type="button" class="bv-opcion" id="bvSeraServidor" data-ico="pcs"><span class="bv-txt"><b>Desde esta PC y desde otra</b><span id="bvSeraTxt">Te damos un código para escribir en la otra PC.</span></span></button>
       <details class="bv-necesito">
-        <summary>¿Que necesito?</summary>
-        <ul>
-          <li>Una PC con Linux e internet</li>
-          <li>4 GB de RAM o mas</li>
-          <li>Su usuario y contrasena</li>
-        </ul>
+        <summary><span class="ayuda-q" aria-hidden="true">?</span>¿Cómo funciona?</summary>
+        <p>El servidor corre en esta PC. Tiene que estar prendida para que tus amigos jueguen.</p>
+        <p>Con el código, también lo manejas desde otra PC de tu casa.</p>
       </details>
-      <button type="button" class="btn gris mini bv-volver" id="bvVolver">Volver</button>
+      <div class="pie-login"><button type="button" class="btn gris mini" id="bvVolver">Volver</button></div>
     </div>
-    <p class="muted peq centro aviso-mojang">No oficial. No asociado con Mojang ni Microsoft.</p>
+    <div class="pie-login pie-inicio">
+      <p class="muted peq aviso-mojang">No oficial. No asociado con Mojang ni Microsoft.</p>
+      <span class="espacio"></span>
+      <button class="btn gris mini btn-solo" type="button" id="btnTemaBv" title="Cambiar tema" aria-label="Cambiar tema claro / oscuro"></button>
+    </div>
   </div>
 </div>
 
@@ -47,13 +60,14 @@
   <div class="login bienvenida conectar" id="cajaConectar"></div>
 </div>
 
-<!-- inicio de sesion -->
-<div class="pantalla-login" id="pantallaLogin">
+<!-- entrar: contrasena de Linux de esta PC, o IP + usuario + contrasena de otra -->
+<div class="pantalla-login oculto" id="pantallaLogin">
   <form class="login" id="formLogin" autocomplete="off">
     <div class="login-cab">
       <img src="/icono.png" alt="" width="56" height="56">
-      <h1>BlockHost</h1>
-      <p class="muted" id="loginMsg">Conectate a tu servidor</p>
+      <p class="num-paso oculto" id="loginPaso"></p>
+      <h1 id="loginTitulo">Conectar por IP y contraseña</h1>
+      <p class="muted" id="loginMsg">Escribe los datos de la PC del servidor.</p>
     </div>
     <div class="segmentos oculto" id="modoLogin" role="tablist" aria-label="Donde esta el servidor">
       <button type="button" class="segmento" role="tab" data-modo="local" id="modoLocal" aria-selected="false">Este equipo</button>
@@ -73,15 +87,23 @@
       </div>
       <div class="campo"><label for="lUser">Usuario</label><input type="text" id="lUser" required spellcheck="false" placeholder="ej. juan"></div>
     </div>
-    <div class="campo"><label for="lPw" id="lPwEtq">Contrasena</label><input type="password" id="lPw" required autocomplete="off"></div>
+    <div class="campo"><label for="lPw" id="lPwEtq">Contraseña</label><input type="password" id="lPw" required autocomplete="off"></div>
     <button class="btn grande" type="submit" id="lBtn">Entrar</button>
     <div class="error" id="lError" role="alert"></div>
+    <details class="bv-necesito" id="loginAyuda">
+      <summary><span class="ayuda-q" aria-hidden="true">?</span>¿Qué necesito?</summary>
+      <ul>
+        <li>Una PC con Linux e internet</li>
+        <li>4 GB de RAM o más</li>
+        <li>Su usuario y contraseña</li>
+      </ul>
+    </details>
     <div class="pie-login">
-      <button class="btn gris mini" type="button" id="btnPrender">Prender PC</button>
+      <button class="btn gris mini" type="button" id="btnBienvenida">Volver</button>
       <span class="espacio"></span>
+      <button class="btn gris mini" type="button" id="btnPrender">Prender PC</button>
       <button class="btn gris mini btn-solo" type="button" id="btnTemaLogin" title="Cambiar tema" aria-label="Cambiar tema claro / oscuro"></button>
     </div>
-    <p class="muted peq centro enlaces-login"><button type="button" class="enlace-btn" id="btnTusServidores">Tus servidores</button><span aria-hidden="true">·</span><button type="button" class="enlace-btn" id="btnBienvenida">¿Primera vez?</button></p>
     <p class="muted peq centro aviso-mojang">No oficial. No asociado con Mojang ni Microsoft.</p>
   </form>
 </div>
