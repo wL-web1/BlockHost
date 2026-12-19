@@ -76,6 +76,12 @@ class PruebaInstalarAgente(unittest.TestCase):
         self.assertFalse(os.path.exists(self.unidad))
         self.assertFalse(os.path.exists(self.sudoers))
 
+    def test_rechaza_root(self):
+        r = I.cmd_instalar("root", "/root/app", self.raiz, validar_sudoers=visudo_ok)
+        self.assertEqual(r, {"ok": False, "error": "No uses el usuario root: instala con tu usuario normal."})
+        self.assertFalse(os.path.exists(self.unidad))
+        self.assertFalse(os.path.exists(self.sudoers))
+
     def test_acepta_usuarios_validos(self):
         for u in ("_a", "walid", "a-b_c9", "a" * 32):
             self.assertTrue(I.cmd_instalar(u, "/home/x/app", self.raiz, validar_sudoers=visudo_ok)["ok"], u)

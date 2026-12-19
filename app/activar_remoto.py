@@ -88,6 +88,8 @@ def _activar(sesion, version, repo, emparejar=None):
     """-> {"ok": True, "codigo", "nombre", "emparejada": bool, "id"?} o {"ok": False, "error"}."""
     if not (REPO_OK.match(repo or "") and VERSION_OK.match(version or "")):
         return _fallo("No se pudo preparar esta PC.")
+    if sesion.usuario == "root":          # el agente correria como root
+        return _fallo("No entres como root. Usa tu usuario normal de esa PC.")
     cod, out, _ = sesion.ejecutar("uname -m")
     paquete = PAQUETES.get(out.strip()) if cod == 0 else None
     if not paquete:

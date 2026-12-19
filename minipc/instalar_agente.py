@@ -143,6 +143,15 @@ def _es_root():
     return hasattr(os, "geteuid") and os.geteuid() == 0
 
 
+def _uid(usuario):
+    """uid del usuario en este sistema, o None si no se sabe."""
+    try:
+        import pwd
+        return pwd.getpwnam(usuario).pw_uid
+    except (ImportError, KeyError):
+        return None
+
+
 def _ufw_activo(ejecutar):
     rc, salida = ejecutar("ufw", "status")
     return rc == 0 and salida.lstrip().lower().startswith("status: active")
@@ -222,6 +231,8 @@ def cmd_instalar(usuario, ruta_app, raiz="", ejecutar=ejecutar_real, validar_sud
                  hay_python=None, donde=shutil.which):
     if not RE_USUARIO.match(usuario or ""):
         return {"ok": False, "error": "Usuario invalido."}
+    if usuario == "root" or _uid(usuario) == 0:      # el agente nunca corre como root
+        return {"ok": False, "error": "No uses el usuario root: instala con tu usuario normal."}
     ruta_app = (ruta_app or "").rstrip("/")
     try:
         ruta_app.encode("utf-8")        # bytes invalidos en argv llegan como sustitutos: no se pueden escribir en la unidad

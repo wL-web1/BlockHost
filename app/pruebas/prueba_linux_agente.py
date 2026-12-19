@@ -314,6 +314,24 @@ class PruebaCli(Base):
         self.assertIn("Conectar con código", out.getvalue())
         self.assertNotIn(PW, out.getvalue())
 
+    def test_servidor_con_sudo_se_niega(self):
+        out = io.StringIO()
+        with mock.patch.object(L.os, "geteuid", create=True, return_value=0), \
+                mock.patch.object(L.getpass, "getpass", side_effect=AssertionError("no debe pedir")), \
+                mock.patch.object(L, "activar", side_effect=AssertionError("no debe activar")), \
+                redirect_stdout(out), mock.patch("sys.stderr", new_callable=io.StringIO) as err:
+            rc = L.cli(["--servidor"], FalsaApp(self.origen))
+        self.assertEqual(rc, 1)
+        self.assertIn("No uses sudo: escribe solo  BlockHost --servidor", err.getvalue())
+
+    def test_activar_como_root_se_niega(self):
+        app = FalsaApp(self.origen)
+        correr = mock.Mock(side_effect=AssertionError("no debe correr sudo"))
+        with mock.patch.object(L.os, "geteuid", create=True, return_value=0):
+            r = L.activar(PW, app, correr=correr)
+        self.assertFalse(r["ok"])
+        self.assertIn("sudo", r["error"])
+
     def test_servidor_error(self):
         out = io.StringIO()
         with mock.patch.object(L.getpass, "getpass", return_value=PW), \

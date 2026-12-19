@@ -20,6 +20,7 @@ PYTHON = "/usr/bin/python3"
 VERSION_AYUDANTE = "2"
 ERROR_PW = "La contraseña no es correcta."
 _TRAS_SUDO_PW = ("incorrect password", "try again", "no password was provided", "a password is required")
+NO_SUDO = "No uses sudo: escribe solo  BlockHost --servidor"
 _cache_viejo = [0.0, False]
 
 
@@ -184,8 +185,14 @@ def actualizar_ayudante(pw, app, correr=subprocess.run, espera_s=15):
         return {"ok": False, "error": "No se pudo actualizar BlockHost en esta PC."}
 
 
+def _como_root():
+    return hasattr(os, "geteuid") and os.geteuid() == 0
+
+
 def activar(pw, app, correr=subprocess.run, espera_s=15):
     """Deja el agente listo en esta PC y devuelve un codigo, con la misma forma que activar_agente_windows."""
+    if _como_root():      # el agente correria como root: cualquier PC emparejada tendria root
+        return {"ok": False, "error": NO_SUDO}
     try:
         d = app._agente_local()
         if not (d and not ayudante_viejo(correr)):
@@ -222,6 +229,9 @@ def cli(argv, app):
                           "puerto": d["puerto"], "huella": d["huella"]}))
         return 0
     if "--servidor" in argv:
+        if _como_root():
+            print(NO_SUDO, file=sys.stderr)
+            return 1
         pw = getpass.getpass("Contraseña de Linux (solo para instalar el acceso con código): ")
         r = activar(pw, app)
         pw = None

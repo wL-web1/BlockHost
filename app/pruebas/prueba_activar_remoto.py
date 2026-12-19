@@ -117,6 +117,14 @@ class PruebaActivarRemoto(unittest.TestCase):
         self.assertIn("'/home/ana maria/.local/share/BlockHost/minipc/instalar_agente.py'", s.roots[0])
         self.assertIn("'/home/ana maria/.local/share/BlockHost/app/BlockHost'", s.roots[0])
 
+    def test_usuario_root_se_niega(self):
+        s = FalsaSesion()
+        s.usuario = "root"
+        r = activar(s)
+        self.assertEqual(r, {"ok": False, "error": "No entres como root. Usa tu usuario normal de esa PC."})
+        self.assertEqual(s.roots, [])
+        self.assertEqual(s.subidas, [])
+
     def test_clave_incorrecta(self):
         s = FalsaSesion(root_res=(1, "", "Sorry, try again.\nsudo: 1 incorrect password attempt"))
         r = activar(s)
