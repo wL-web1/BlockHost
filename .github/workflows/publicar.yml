@@ -1,0 +1,54 @@
+name: Publicar
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+jobs:
+  paquete:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-22.04, ubuntu-22.04-arm]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Dependencias
+        run: pip install pyinstaller paramiko psutil pywebview spake2 cryptography
+      - name: Pruebas de la app
+        run: python -B -m unittest discover -s app/pruebas -p "prueba_*.py"
+      - name: Pruebas del servidor
+        run: python -B -m unittest discover -s minipc/pruebas -p "prueba_*.py"
+      - name: Armar paquete
+        run: python build/empaquetar.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: paquete-${{ matrix.os }}
+          path: |
+            build/salida/*.zip
+            build/salida/*.tar.gz
+            build/salida/*.sha256
+          if-no-files-found: error
+
+  publicar:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: paquete
+    runs-on: ubuntu-22.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: paquetes
+          merge-multiple: true
+      - name: Subir al Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 || gh release create "$GITHUB_REF_NAME" --title "BlockHost ${GITHUB_REF_NAME#v}" --generate-notes
+          gh release upload "$GITHUB_REF_NAME" paquetes/* --clobber

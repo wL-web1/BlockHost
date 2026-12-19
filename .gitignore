@@ -8,6 +8,7 @@
 !/minipc/
 !/build/
 !/docs/
+!/.github/
 
 /docs/*
 !/docs/DISENO.md
@@ -16,6 +17,7 @@
 !/app/*.py
 !/app/web/
 !/app/icono.ico
+!/app/icono.png
 !/app/proyecto.json
 !/app/pruebas/
 

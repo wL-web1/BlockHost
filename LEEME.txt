@@ -9,6 +9,13 @@ ABRIR
     (o escribe la IP) y pon el usuario y la contrasena de Linux de esa PC.
   La contrasena solo vive en memoria mientras el programa esta abierto.
 
+LINUX
+  Baja BlockHost-linux-x86_64.tar.gz (PC normal) o BlockHost-linux-arm64.tar.gz (Raspberry Pi y similares)
+  de https://github.com/wL-web1/BlockHost/releases/latest , descomprime y abre BlockHost/app/BlockHost.
+  Si la ventana no abre, se abre en el navegador.
+  Sin pantalla, un solo comando (cambia x86_64 por arm64 si hace falta):
+    wget -qO- https://github.com/wL-web1/BlockHost/releases/latest/download/BlockHost-linux-x86_64.tar.gz | tar xz && ./BlockHost/app/BlockHost --servidor
+
 MENU
   Inicio, Jugadores, Contenido (Mods | Texturas | Mundos), Respaldos, Consola y Ajustes.
 

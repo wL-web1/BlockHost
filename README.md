@@ -23,6 +23,16 @@ Ve a **[Releases](https://github.com/wL-web1/BlockHost/releases/latest)** y baja
 
 Windows puede mostrar el aviso "Windows protegió su PC" porque el programa todavía no está firmado. Toca **Más información → Ejecutar de todas formas**.
 
+### Linux
+
+Baja `BlockHost-linux-x86_64.tar.gz` (PC normal) o `BlockHost-linux-arm64.tar.gz` (Raspberry Pi y similares), descomprímelo y abre `BlockHost/app/BlockHost`. Si la ventana no abre, se abre en el navegador.
+
+Sin pantalla, un solo comando (cambia `x86_64` por `arm64` si hace falta):
+
+```
+wget -qO- https://github.com/wL-web1/BlockHost/releases/latest/download/BlockHost-linux-x86_64.tar.gz | tar xz && ./BlockHost/app/BlockHost --servidor
+```
+
 ## Privacidad y seguridad
 
 - La app solo escucha en tu propia computadora (127.0.0.1) y cada sesión usa un código aleatorio.

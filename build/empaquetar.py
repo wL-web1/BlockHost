@@ -1,14 +1,14 @@
-"""Compila BlockHost.exe y arma la descarga para Windows.
+"""Compila BlockHost y arma la descarga para el sistema donde corre (Windows o Linux).
 
     python build/empaquetar.py
 
 Resultado en build/salida/:
-  BlockHost/                     la carpeta lista para usar (app/BlockHost.exe, app/web, minipc/...)
-  BlockHost-windows.zip          lo que se sube a GitHub Releases
-  BlockHost-windows.zip.sha256   su huella (la app la revisa antes de actualizarse)
-Necesita: pip install pyinstaller paramiko psutil pywebview spake2
+  BlockHost/                     la carpeta lista para usar (app/BlockHost[.exe], app/web, minipc/...)
+  BlockHost-windows.zip          en Windows; en Linux BlockHost-linux-<x86_64|arm64>.tar.gz
+  <paquete>.sha256               su huella (la app la revisa antes de actualizarse)
+Necesita: pip install pyinstaller paramiko psutil pywebview spake2 cryptography
 """
-import hashlib, importlib.util, os, re, shutil, subprocess, sys, zipfile
+import hashlib, importlib.util, os, platform, re, shutil, subprocess, sys, tarfile, zipfile
 
 RAIZ = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 B = os.path.join(RAIZ, "build")
@@ -24,6 +24,51 @@ def version():
 NECESITA = ("PyInstaller", "paramiko", "psutil", "webview", "spake2")
 
 
+def nombre_paquete(sistema, maquina):
+    """Nombre del archivo de descarga para un sistema y tipo de PC."""
+    sistema, maquina = sistema.lower(), maquina.lower()
+    if sistema == "windows":
+        return "BlockHost-windows.zip"
+    if sistema == "linux" and maquina in ("x86_64", "amd64"):
+        return "BlockHost-linux-x86_64.tar.gz"
+    if sistema == "linux" and maquina in ("aarch64", "arm64"):
+        return "BlockHost-linux-arm64.tar.gz"
+    raise ValueError("Esta PC no es compatible todavía.")
+
+
+def armar_tar(carpeta, destino):
+    """tar.gz con la carpeta como raiz (BlockHost/...), carpetas y programas con modo 755."""
+    def filtro(info):
+        info.uid = info.gid = 0
+        info.uname = info.gname = ""
+        ejecutable = info.isdir() or info.mode & 0o100 or info.name.endswith("/app/BlockHost")
+        info.mode = 0o755 if ejecutable else 0o644
+        return info
+    with tarfile.open(destino, "w:gz", compresslevel=9) as tar:
+        tar.add(carpeta, arcname=os.path.basename(os.path.normpath(carpeta)), filter=filtro)
+
+
+def escribir_sha256(ruta):
+    """Escribe <ruta>.sha256 con '<hex>  <nombre>' y devuelve la huella."""
+    h = hashlib.sha256()
+    with open(ruta, "rb") as f:
+        for bloque in iter(lambda: f.read(1 << 20), b""):
+            h.update(bloque)
+    huella = h.hexdigest()
+    with open(ruta + ".sha256", "w") as f:
+        f.write(f"{huella}  {os.path.basename(ruta)}\n")
+    return huella
+
+
+def armar_zip(carpeta, destino):
+    base = os.path.dirname(os.path.normpath(carpeta))
+    with zipfile.ZipFile(destino, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as z:
+        for dir_, _, archivos in os.walk(carpeta):
+            for a in archivos:
+                ruta = os.path.join(dir_, a)
+                z.write(ruta, os.path.relpath(ruta, base))
+
+
 def faltan():
     """Librerias que no estan instaladas (sin ellas el exe sale roto sin avisar)."""
     return [m for m in NECESITA if importlib.util.find_spec(m) is None]
@@ -33,6 +78,10 @@ def main():
     falta = faltan()
     if falta:
         sys.exit("Falta instalar: " + " ".join(falta) + "\n(pip install pyinstaller paramiko psutil pywebview spake2)")
+    try:
+        paquete = nombre_paquete(platform.system(), platform.machine())
+    except ValueError as e:
+        sys.exit(str(e))
     v = version()
     print(f"BlockHost {v}")
     subprocess.run([sys.executable, "-m", "PyInstaller", "--noconfirm", "--clean", "--log-level", "WARN",
@@ -43,21 +92,16 @@ def main():
     shutil.copytree(os.path.join(B, "dist", "BlockHost"), app)
     no_py = shutil.ignore_patterns("__pycache__", "*.pyc")
     shutil.copytree(os.path.join(RAIZ, "app", "web"), os.path.join(app, "web"), ignore=no_py)
-    for f in ("icono.ico", "proyecto.json"):
-        shutil.copy2(os.path.join(RAIZ, "app", f), app)
+    for f in ("icono.ico", "icono.png", "proyecto.json"):
+        if os.path.exists(os.path.join(RAIZ, "app", f)):
+            shutil.copy2(os.path.join(RAIZ, "app", f), app)
     shutil.copytree(os.path.join(RAIZ, "minipc"), os.path.join(CARPETA, "minipc"), ignore=shutil.ignore_patterns("__pycache__", "*.pyc", "pruebas"))
     for f in ("LEEME.txt", "LICENSE"):
         shutil.copy2(os.path.join(RAIZ, f), CARPETA)
-    zipf = os.path.join(SALIDA, "BlockHost-windows.zip")
-    with zipfile.ZipFile(zipf, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as z:
-        for base, _, archivos in os.walk(CARPETA):
-            for a in archivos:
-                ruta = os.path.join(base, a)
-                z.write(ruta, os.path.relpath(ruta, SALIDA))
-    huella = hashlib.sha256(open(zipf, "rb").read()).hexdigest()
-    with open(zipf + ".sha256", "w") as f:
-        f.write(f"{huella}  BlockHost-windows.zip\n")
-    print(f"Listo: {zipf} ({os.path.getsize(zipf) / 1e6:.1f} MB)\nsha256 {huella}")
+    destino = os.path.join(SALIDA, paquete)
+    (armar_zip if paquete.endswith(".zip") else armar_tar)(CARPETA, destino)
+    huella = escribir_sha256(destino)
+    print(f"Listo: {destino} ({os.path.getsize(destino) / 1e6:.1f} MB)\nsha256 {huella}")
 
 
 if __name__ == "__main__":
