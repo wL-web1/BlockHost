@@ -13,7 +13,8 @@ class ProyectoIpCambiada(unittest.TestCase):
         self.tmp = tempfile.mkdtemp()
         self.f = os.path.join(self.tmp, "proyecto.json")
         self.p = [mock.patch.object(S, "PROYECTO_F", self.f), mock.patch.object(S, "anotar", lambda *a: None),
-                  mock.patch.dict(S.CONFIG, {"modo": "remoto", "host": "192.168.1.246", "macs": MAC}),
+                  mock.patch.dict(S.CONFIG, {"modo": "remoto", "host": "192.168.1.246", "macs": MAC,
+                                             "macs_de": "192.168.1.246"}),
                   mock.patch.object(S, "SESION", mock.Mock(modo="remoto")), mock.patch.object(S, "ip_local", lambda: None)]
         for x in self.p:
             x.start()
@@ -28,15 +29,29 @@ class ProyectoIpCambiada(unittest.TestCase):
             {"para": "SSH", "direccion": "usuario@192.168.1.238", "puerto": "22", "nota": ""},
             {"para": "Java (Internet)", "direccion": "ejemplo.tun.ply.gg", "puerto": "", "nota": ""}], **extra}}})
 
-    def test_ficha_vieja_sin_mac_se_pasa_a_la_ip_nueva(self):
+    def test_ficha_vieja_sin_mac_se_copia_a_la_ip_nueva(self):
         self.ficha("ip:192.168.1.244")
         p = S.proyecto()
         self.assertEqual(p["nombre"], "MiServer")
         self.assertEqual([d["direccion"] for d in p["direcciones"]],
                          ["192.168.1.246", "usuario@192.168.1.246", "ejemplo.tun.ply.gg"])
         todo = S.cargar(self.f, {})
-        self.assertEqual(list(todo["servidores"]), ["ip:192.168.1.246"])
+        self.assertEqual(sorted(todo["servidores"]), ["ip:192.168.1.244", "ip:192.168.1.246"])
         self.assertEqual(todo["servidores"]["ip:192.168.1.246"]["macs"], ["aa:bb:cc:00:11:22"])
+        # la original queda intacta (no se sabia si era la misma PC)
+        self.assertEqual(todo["servidores"]["ip:192.168.1.244"]["direcciones"][0]["direccion"], "192.168.1.238")
+        self.assertNotIn("macs", todo["servidores"]["ip:192.168.1.244"])
+
+    def test_misma_mac_se_mueve(self):
+        self.ficha("ip:192.168.1.244", macs=["aa:bb:cc:00:11:22"])
+        self.assertEqual(S.proyecto()["nombre"], "MiServer")
+        self.assertEqual(list(S.cargar(self.f, {})["servidores"]), ["ip:192.168.1.246"])
+
+    def test_macs_de_otro_host_no_cuentan(self):
+        self.ficha("ip:192.168.1.244", macs=["aa:bb:cc:00:11:22"])
+        with mock.patch.dict(S.CONFIG, {"macs_de": "192.168.1.244"}):
+            self.assertEqual(S.proyecto()["direcciones"], [])
+        self.assertIn("ip:192.168.1.244", S.cargar(self.f, {})["servidores"])
 
     def test_misma_mac_con_varias_fichas(self):
         S.guardar(self.f, {"servidores": {"ip:10.0.0.5": {"nombre": "Otro", "direcciones": []},
@@ -47,6 +62,39 @@ class ProyectoIpCambiada(unittest.TestCase):
         self.ficha("ip:192.168.1.244", macs=["ff:ff:ff:00:00:01"])
         self.assertEqual(S.proyecto()["direcciones"], [])
         self.assertIn("ip:192.168.1.244", S.cargar(self.f, {})["servidores"])
+
+
+class ListaBlancaWindowsArchivo(unittest.TestCase):
+    """server.properties en Windows: CRLF, bytes latin-1 y sin salto final se respetan."""
+    def setUp(self):
+        self.dir = tempfile.mkdtemp()
+        self.ruta = os.path.join(self.dir, "server.properties")
+        falso = mock.Mock(DIR=self.dir, _rcon=mock.Mock(side_effect=ConnectionRefusedError("Connection refused")))
+        self.p = [mock.patch.object(S, "SESION", mock.Mock(modo="windows")), mock.patch.object(S, "_winsrv", lambda: falso)]
+        for x in self.p:
+            x.start()
+
+    def tearDown(self):
+        for x in self.p:
+            x.stop()
+
+    def escribir(self, b):
+        with open(self.ruta, "wb") as f:
+            f.write(b)
+
+    def leer(self):
+        with open(self.ruta, "rb") as f:
+            return f.read()
+
+    def test_crlf_y_latin1(self):
+        self.escribir(b"motd=Hola se\xf1or\r\nwhite-list=false\r\nlevel-name=world\r\n")
+        S._lista_blanca_activa(True)
+        self.assertEqual(self.leer(), b"motd=Hola se\xf1or\r\nwhite-list=true\r\nlevel-name=world\r\n")
+
+    def test_sin_clave_ni_salto_final(self):
+        self.escribir(b"motd=x\r\nlevel-name=world")
+        S._lista_blanca_activa(True)
+        self.assertEqual(self.leer(), b"motd=x\r\nlevel-name=world\r\nwhite-list=true\r\n")
 
 
 class ErrorRcon(unittest.TestCase):

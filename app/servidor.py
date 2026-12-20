@@ -204,6 +204,7 @@ class _Comun:
                              "wifi": p[0].startswith(("wl", "wlan"))})
         if macs:
             CONFIG["macs"] = macs
+            CONFIG["macs_de"] = CONFIG.get("host")      # de que servidor son (para "Como entrar")
             guardar(CONFIG_F, CONFIG)
 
     def cambiar_pw(self, nueva):
@@ -1110,16 +1111,22 @@ def _lista_blanca_activa(activa):
         fallo = str(e) or RCON_APAGADO
     if SESION.modo == "windows":
         ruta = os.path.join(_winsrv().DIR, "server.properties")
-        with open(ruta, encoding="utf-8") as f:
+        # surrogateescape: un motd con acentos en latin-1 no rompe la lectura; los bytes vuelven tal cual
+        with open(ruta, encoding="utf-8", errors="surrogateescape", newline="") as f:
             texto = f.read()
-        nuevo, n = re.subn(r"(?m)^white-list=.*$", f"white-list={valor}", texto)
-        with open(ruta, "w", encoding="utf-8") as f:
-            f.write(nuevo if n else texto.rstrip("\n") + f"\nwhite-list={valor}\n")
+        nuevo, n = re.subn(r"(?m)^white-list=[^\r\n]*", f"white-list={valor}", texto)
+        if not n:
+            fin = "\r\n" if "\r\n" in texto else "\n"
+            nuevo = texto + ("" if not texto or texto.endswith("\n") else fin) + f"white-list={valor}{fin}"
+        temporal = ruta + ".blockhost-tmp"
+        with open(temporal, "w", encoding="utf-8", errors="surrogateescape", newline="") as f:
+            f.write(nuevo)
+        os.replace(temporal, ruta)
     else:
         codigo, out, err = SESION.ejecutar(
             "cd ~/minecraft-server && if grep -q '^white-list=' server.properties; "
             f"then sed -i 's/^white-list=.*/white-list={valor}/' server.properties; "
-            f"else echo 'white-list={valor}' >> server.properties; fi")
+            f"else printf '\\nwhite-list={valor}\\n' >> server.properties; fi")
         if codigo:
             raise RuntimeError("No se pudo guardar el cambio en server.properties: " + ((err or out).strip()[-200:] or "sin detalle"))
     estado = "prendida" if activa else "apagada"
@@ -3279,6 +3286,9 @@ def _proyectos():
 
 
 def _macs_actuales():
+    """MAC de la PC del servidor de ESTA sesion (vacio si las guardadas son de otro host)."""
+    if CONFIG.get("macs_de") != CONFIG.get("host"):
+        return []
     return sorted({str(m.get("mac", "")).lower() for m in CONFIG.get("macs") or [] if isinstance(m, dict) and m.get("mac")})
 
 
@@ -3286,19 +3296,22 @@ RE_IP_CASA = re.compile(r"^(?P<u>[\w.-]+@)?(?P<ip>(?:192\.168|10|172\.(?:1[6-9]|
 
 
 def _adoptar_por_ip_cambiada(todo, clave):
-    """La PC del servidor cambio de IP (el router se la cambia): se busca su ficha vieja por las MAC
-    (o, si es la unica ficha vieja sin MAC, esa) y se pasa a la IP nueva, con las direcciones de casa al dia."""
+    """La PC del servidor cambio de IP (el router se la cambia): se busca su ficha vieja por las MAC y se pasa
+    a la IP nueva, con las direcciones de casa al dia. Ficha de antes de v1.3 (sin MAC) y unica: se COPIA
+    (no se sabe si es la misma PC; la original queda intacta)."""
     if not clave.startswith("ip:"):
         return None
     macs = set(_macs_actuales())
     fichas = {k: v for k, v in todo["servidores"].items() if k.startswith("ip:") and k != clave and isinstance(v, dict)}
     vieja = next((k for k, v in fichas.items() if macs and macs & set(v.get("macs") or [])), None)
-    if vieja is None:
+    if vieja is not None:
+        datos = todo["servidores"].pop(vieja)
+    else:
         sin_mac = [k for k, v in fichas.items() if not v.get("macs")]
         vieja = sin_mac[0] if len(sin_mac) == 1 and len(fichas) == 1 else None
-    if vieja is None:
-        return None
-    datos = todo["servidores"].pop(vieja)
+        if vieja is None:
+            return None
+        datos = json.loads(json.dumps(todo["servidores"][vieja]))
     ip_nueva = clave[3:]
     if RE_IP_CASA.match(ip_nueva):
         for x in datos.get("direcciones") or []:
