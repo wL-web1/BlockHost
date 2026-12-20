@@ -1046,13 +1046,59 @@ def _texto(v, maximo):
     return v.strip()
 
 
+RCON_APAGADO = "El servidor esta apagado o dormido: prendelo y vuelve a intentar."
+
+
+def _error_rcon(texto):
+    """Traduce el error de la consola (RCON) a algo que se entienda; nunca devuelve vacio."""
+    t = (texto or "").strip()
+    if re.search(r"Connection refused|ConnectionRefused|timed out|TimeoutError|No route|cerro la conexion|conexion cerrada", t, re.I):
+        return RCON_APAGADO
+    if "contrasena RCON incorrecta" in t:
+        return "La contrasena de la consola (RCON) no coincide. Reinicia el servidor e intenta otra vez."
+    if "RCON no esta activado" in t:
+        return "La consola (RCON) esta apagada en server.properties (enable-rcon=true la prende)."
+    ultima = t.splitlines()[-1] if t else ""
+    return ("La consola del servidor dio un error: " + ultima[-250:]) if ultima else "La consola del servidor no contesto."
+
+
 def _rcon(cmd):
     if SESION.modo == "windows":
-        return (_winsrv()._rcon(cmd) or "").strip()
+        try:
+            return (_winsrv()._rcon(cmd) or "").strip()
+        except Exception as e:
+            raise RuntimeError(_error_rcon(f"{type(e).__name__}: {e}")) from e
     codigo, out, err = SESION.ejecutar(f"{REMOTO} --rcon {shlex.quote(cmd)}")
     if codigo:
-        raise RuntimeError((err or out).strip()[-300:])
+        raise RuntimeError(_error_rcon(err or out))
     return out.strip()
+
+
+def _lista_blanca_activa(activa):
+    """Prende/apaga la lista blanca. Con el servidor prendido va por la consola; ademas se escribe en
+    server.properties, asi vale aunque este apagado o dormido (lo lee al prender)."""
+    valor = "true" if activa else "false"
+    try:
+        _rcon("whitelist on" if activa else "whitelist off")
+        prendido = True
+    except Exception:
+        prendido = False
+    if SESION.modo == "windows":
+        ruta = os.path.join(_winsrv().DIR, "server.properties")
+        with open(ruta, encoding="utf-8") as f:
+            texto = f.read()
+        nuevo, n = re.subn(r"(?m)^white-list=.*$", f"white-list={valor}", texto)
+        with open(ruta, "w", encoding="utf-8") as f:
+            f.write(nuevo if n else texto.rstrip("\n") + f"\nwhite-list={valor}\n")
+    else:
+        codigo, out, err = SESION.ejecutar(
+            "cd ~/minecraft-server && if grep -q '^white-list=' server.properties; "
+            f"then sed -i 's/^white-list=.*/white-list={valor}/' server.properties; "
+            f"else echo 'white-list={valor}' >> server.properties; fi")
+        if codigo:
+            raise RuntimeError("No se pudo guardar el cambio en server.properties: " + ((err or out).strip()[-200:] or "sin detalle"))
+    estado = "prendida" if activa else "apagada"
+    return f"Lista blanca {estado}." if prendido else f"Lista blanca {estado}. El servidor esta apagado o dormido: se aplica al prender."
 
 
 ARREGLOS = {
@@ -2966,7 +3012,7 @@ def accion(d):
         op = d.get("op")
         if op in ("on", "off"):
             anotar(f"lista blanca {op}")
-            return 0, _rcon(f"whitelist {op}")
+            return 0, _lista_blanca_activa(op == "on")
         n = d.get("nombre")
         if op not in ("add", "remove") or not (isinstance(n, str) and NOMBRE_OK.match(n)):
             raise ValueError("Datos no validos")
@@ -2983,7 +3029,7 @@ def accion(d):
         clave = d.get("id")
         if clave == "whitelist":
             anotar("lista blanca on (desde seguridad)")
-            return 0, _rcon("whitelist on")
+            return 0, _lista_blanca_activa(True)
         if clave not in ARREGLOS:
             raise ValueError("Arreglo desconocido")
         titulo, cmd, como_root = ARREGLOS[clave]
@@ -3183,9 +3229,45 @@ def _proyectos():
     return todo
 
 
+def _macs_actuales():
+    return sorted({str(m.get("mac", "")).lower() for m in CONFIG.get("macs") or [] if isinstance(m, dict) and m.get("mac")})
+
+
+RE_IP_CASA = re.compile(r"^(?P<u>[\w.-]+@)?(?P<ip>(?:192\.168|10|172\.(?:1[6-9]|2\d|3[01]))(?:\.\d{1,3}){2})$")
+
+
+def _adoptar_por_ip_cambiada(todo, clave):
+    """La PC del servidor cambio de IP (el router se la cambia): se busca su ficha vieja por las MAC
+    (o, si es la unica ficha vieja sin MAC, esa) y se pasa a la IP nueva, con las direcciones de casa al dia."""
+    if not clave.startswith("ip:"):
+        return None
+    macs = set(_macs_actuales())
+    fichas = {k: v for k, v in todo["servidores"].items() if k.startswith("ip:") and k != clave and isinstance(v, dict)}
+    vieja = next((k for k, v in fichas.items() if macs and macs & set(v.get("macs") or [])), None)
+    if vieja is None:
+        sin_mac = [k for k, v in fichas.items() if not v.get("macs")]
+        vieja = sin_mac[0] if len(sin_mac) == 1 and len(fichas) == 1 else None
+    if vieja is None:
+        return None
+    datos = todo["servidores"].pop(vieja)
+    ip_nueva = clave[3:]
+    if RE_IP_CASA.match(ip_nueva):
+        for x in datos.get("direcciones") or []:
+            m = RE_IP_CASA.match(str(x.get("direccion", ""))) if isinstance(x, dict) else None
+            if m:
+                x["direccion"] = (m.group("u") or "") + ip_nueva
+    if macs:
+        datos["macs"] = sorted(macs)
+    todo["servidores"][clave] = datos
+    guardar(PROYECTO_F, todo)
+    anotar(f"proyecto: la PC del servidor cambio de IP ({vieja[3:]} -> {ip_nueva}); direcciones pasadas")
+    return datos
+
+
 def proyecto():
     """Datos editables de la pagina Proyecto: nombre y direcciones para conectarse (de este servidor)."""
-    datos = _proyectos()["servidores"].get(clave_servidor()) or {}
+    todo, clave = _proyectos(), clave_servidor()
+    datos = todo["servidores"].get(clave) or _adoptar_por_ip_cambiada(todo, clave) or {}
     nombre = datos.get("nombre") if isinstance(datos.get("nombre"), str) else ""
     direcciones = [x for x in datos.get("direcciones") or [] if isinstance(x, dict)]
     if SESION.modo == "agente" and SESION._pw is not None:
@@ -3222,7 +3304,11 @@ def guardar_proyecto(d):
             raise ValueError("La nota puede tener hasta 80 letras.")
         limpias.append({"para": para, "direccion": direccion, "puerto": puerto, "nota": nota})
     todo = _proyectos()
-    todo["servidores"][clave_servidor()] = {"nombre": nombre.strip(), "direcciones": limpias}
+    clave = clave_servidor()
+    ficha = {"nombre": nombre.strip(), "direcciones": limpias}
+    if clave.startswith("ip:") and _macs_actuales():
+        ficha["macs"] = _macs_actuales()      # para reconocerla si el router le cambia la IP
+    todo["servidores"][clave] = ficha
     guardar(PROYECTO_F, todo)
     anotar(f"proyecto: {len(limpias)} direcciones guardadas")
     return {"ok": True}
@@ -3640,7 +3726,7 @@ class Manejador(BaseHTTPRequestHandler):
         except ValueError as e:
             return self._json({"error": str(e) or "datos no validos"}, 400)
         except Exception as e:
-            return self._json({"error": str(e)[:300]}, 500)
+            return self._json({"error": str(e)[:300] or f"Algo salio mal ({type(e).__name__})."}, 500)
 
 
 # ---------------------------------------------------------------- arranque
