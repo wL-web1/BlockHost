@@ -9,20 +9,24 @@ const ATRIB_TEXTO = new Set(["title", "placeholder", "aria-label", "alt"]);
 IDIOMAS.vigilar();
 function el(tag, attrs, ...hijos) {
   const e = document.createElement(tag);
+  // data-no-tr: datos de la persona (nombres de mundos, jugadores, direcciones): nunca se traducen
+  const t = attrs && attrs["data-no-tr"] !== undefined && attrs["data-no-tr"] !== false ? (x => x) : tr;
   for (const [k, v] of Object.entries(attrs || {})) {
     if (v === null || v === undefined || v === false) continue;
     if (k === "class") e.className = v;
-    else if (k === "text") e.textContent = tr(v);
+    else if (k === "text") e.textContent = t(v);
     else if (k === "p") e.style.setProperty("--p", Math.max(0, Math.min(100, Number(v) || 0)));
     else if (k.startsWith("on")) e.addEventListener(k.slice(2), v);
-    else e.setAttribute(k, v === true ? "" : ATRIB_TEXTO.has(k) ? tr(v) : v);
+    else e.setAttribute(k, v === true ? "" : ATRIB_TEXTO.has(k) ? t(v) : v);
   }
   for (const h of hijos.flat(Infinity)) {
     if (h === null || h === undefined || h === false) continue;
-    e.append(h instanceof Node ? h : document.createTextNode(typeof h === "string" ? tr(h) : String(h)));
+    e.append(h instanceof Node ? h : document.createTextNode(typeof h === "string" ? t(h) : String(h)));
   }
   return e;
 }
+// texto escrito por la persona o que viene del servidor tal cual (no se traduce)
+const crudo = (texto, clase) => el("span", { class: clase || null, "data-no-tr": "" }, texto);
 const vaciar = (e, ...hijos) => { e.replaceChildren(...hijos.flat(Infinity).filter(h => h !== null && h !== undefined && h !== false)); return e; };
 
 // ------------------------------------------------------------ iconos (SVG propios, sin emojis)
@@ -462,7 +466,7 @@ definir("inicio", {
   cada: () => 8000,
   crear(r) {
     this.iconoSrv = el("img", { alt: "", src: "/icono.png", class: "srv-img", width: 72, height: 72 });
-    this.nombreSrv = el("h2", { class: "srv-nombre" }, "Mi servidor");
+    this.nombreSrv = el("h2", { class: "srv-nombre", "data-no-tr": "" }, tr("Mi servidor"));
     this.btnNombre = botonIco("lapiz", "mini gris btn-nombre", "Cambiar el nombre", () => this.editarNombre());
     this.cajaNombre = el("div", { class: "srv-nombre-fila" }, this.nombreSrv, this.btnNombre);
     this.datosSrv = el("div", { class: "srv-datos" });
@@ -630,14 +634,14 @@ definir("inicio", {
   pintarDirs() {
     const p = this.p; if (!p) return;
     Guia.pintar(this);
-    if (!this.editandoNombre) this.nombreSrv.textContent = p.nombre || "Mi servidor";
+    if (!this.editandoNombre) this.nombreSrv.textContent = !p.nombre || p.nombre === "Mi servidor" ? tr("Mi servidor") : p.nombre;
     const lista = p.direcciones || [];
     if (!lista.length) return vaciar(this.dirs, vacioBonito("enlace", "Sin direcciones", "Agrega lo que tus amigos escriben en Minecraft para entrar.",
       boton("Agregar direcciones", "mas", "mini", () => this.editarDirs(true))));
     vaciar(this.dirs, el("div", { class: "lista-dirs" }, lista.map(d => {
       const completa = d.direccion + (d.puerto ? ":" + d.puerto : "");
       return el("div", { class: "fila-dir" },
-        el("div", { class: "dir-txt" }, el("b", {}, d.para), d.nota ? el("span", { class: "muted peq" }, d.nota) : null),
+        el("div", { class: "dir-txt" }, el("b", { "data-no-tr": "" }, d.para), d.nota ? crudo(d.nota, "muted peq") : null),
         el("code", { class: "dir-valor" }, completa), botonCopiar(completa));
     })));
   },
@@ -1541,7 +1545,7 @@ definir("mundos", {
     const orden = d.mundos.slice().sort((a, b) => (b.activo - a.activo) || (a.copia - b.copia) || String(b.jugado || "").localeCompare(String(a.jugado || "")));
     vaciar(this.tabla, cartas(orden.map(m => el("div", { class: "carta carta-mundo" + (m.activo ? " activa" : "") + (m.copia ? " copia" : "") },
       el("div", { class: "carta-cab" }, orbe(m.copia ? "historial" : "red", m.activo ? "" : "gris", true),
-        el("div", { class: "columna apretada" }, el("b", { class: "carta-titulo" }, m.nombre),
+        el("div", { class: "columna apretada" }, el("b", { class: "carta-titulo", "data-no-tr": "" }, m.nombre),
           el("span", { class: "muted peq" }, `${m.version || "?"} · ${m.tipo || "?"} · ${mbTxt(m.mb)}`)),
         el("span", { class: "espacio" }),
         m.activo ? el("span", { class: "pill ok" }, "Jugando") : m.copia ? el("span", { class: "pill gris" }, "Copia") : null),
@@ -1670,7 +1674,7 @@ definir("mods", {
       const tam = m.kb >= 1024 ? num(m.kb / 1024, 1) + " MB" : m.kb + " KB";
       return el("div", { class: "carta carta-mod" + (activo ? "" : " apagado") },
         el("div", { class: "carta-cab" }, this.iconoMod(m, orbe("cubo", activo ? ((m.falta || []).length ? "naranja" : "") : "gris", true)),
-          el("div", { class: "columna apretada" }, el("b", { class: "carta-titulo" }, m.nombre), el("span", { class: "muted peq" }, `${m.version || "—"} · ${tam}`)),
+          el("div", { class: "columna apretada" }, el("b", { class: "carta-titulo", "data-no-tr": "" }, m.nombre), el("span", { class: "muted peq" }, `${m.version || "—"} · ${tam}`)),
           el("span", { class: "espacio" }), sw),
         m.descripcion ? el("span", { class: "muted peq recorte" }, m.descripcion) : null,
         activo && (m.lo_usan || []).length ? el("span", { class: "muted peq" }, "Lo necesitan: " + (m.lo_usan || []).join(", ")) : null,
@@ -2705,7 +2709,7 @@ definir("ajustes", {
       pcs.length ? el("div", { class: "cartas lista-filas" }, pcs.map(p => {
         const yo = p.id === d.yo;
         return el("div", { class: "fila-item" }, orbe("monitor", yo ? "" : "gris"),
-          el("div", { class: "fila-item-txt" }, el("span", { class: "pc-nombre" }, el("b", {}, p.nombre || "PC sin nombre"), yo ? el("span", { class: "pill ok" }, "Esta PC") : null),
+          el("div", { class: "fila-item-txt" }, el("span", { class: "pc-nombre" }, p.nombre ? el("b", { "data-no-tr": "" }, p.nombre) : el("b", {}, "PC sin nombre"), yo ? el("span", { class: "pill ok" }, "Esta PC") : null),
             el("span", { class: "muted peq" }, `Tiene acceso desde el ${fechaTxt(p.desde)} · Última vez: ${haceTxt(p.visto)}`)),
           boton("Quitar acceso", "basura", "mini rojo", () => this.quitarPC(p, yo)));
       })) : vacioBonito("pcs", "Ninguna otra PC tiene acceso", "Toca Agregar otra PC para darle acceso a una."));
