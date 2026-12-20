@@ -855,7 +855,8 @@ body:not(.con-otras-pcs) .categoria[data-cat="otras"] { display: none; }
 .entrada-marco { position: fixed; inset: 0; pointer-events: none; z-index: 5; }
 .entrada-marco > * { pointer-events: auto; }
 #app:not(.oculto) ~ .entrada-marco { display: none; }
-.entrada-tema { position: absolute; top: var(--e-4); right: var(--e-4); }
+.entrada-botones { position: absolute; top: var(--e-4); right: var(--e-4); display: flex; gap: var(--e-2); }
+.entrada-idioma .icono { width: 15px; height: 15px; }
 .entrada-marco .aviso-mojang { position: absolute; left: 0; right: 0; bottom: var(--e-3); margin: 0; text-align: center; color: var(--tenue); pointer-events: none; }
 /* dos tarjetas grandes; en una ventana angosta, una debajo de la otra */
 .bv-tarjetas { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: var(--e-3); }
