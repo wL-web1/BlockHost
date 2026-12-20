@@ -50,12 +50,16 @@ class PruebaActivar(unittest.TestCase):
         self.f = os.path.join(self.d.name, "agente-local.json")
         self.p = mock.patch.object(S, "AGENTE_LOCAL_F", self.f)
         self.p.start()
+        self.log = []                       # nunca el acciones.log real del usuario
+        self.p_log = mock.patch.object(S, "anotar", self.log.append)
+        self.p_log.start()
         self.srv = socket.socket()          # "agente" que solo acepta conexiones
         self.srv.bind(("127.0.0.1", 0))
         self.srv.listen(5)
         self.puerto = self.srv.getsockname()[1]
 
     def tearDown(self):
+        self.p_log.stop()
         self.p.stop()
         self.srv.close()
         self.d.cleanup()
@@ -125,6 +129,55 @@ class PruebaActivar(unittest.TestCase):
             raise RuntimeError("El agente no pudo crear el codigo.")
         r = S.activar_agente_windows(w=FalsoWin(), pedir=mal, espera_s=1)
         self.assertEqual(r, {"ok": False, "error": "El agente no pudo crear el codigo."})
+        self.assertEqual(self.log, ["activar agente: El agente no pudo crear el codigo."])
+
+    def test_agente_sin_respuesta_de_red_pide_reabrir(self):
+        self.escribir()
+
+        def cuelga(d):
+            raise ConnectionResetError("reset")
+        r = S.activar_agente_windows(w=FalsoWin(), pedir=cuelga, espera_s=1)
+        self.assertFalse(r["ok"])
+        self.assertIn("Cierra BlockHost por completo", r["error"])
+
+
+class PruebaPedirCodigo(unittest.TestCase):
+    """_pedir_codigo_local: explica por que fallo y reintenta con la credencial nueva si el agente la cambio."""
+    D = {"puerto": 1, "huella": "ab", "credencial": "vieja"}
+
+    def pedir(self, respuestas, releer=lambda: None):
+        llamadas = []
+
+        def post(d):
+            llamadas.append(d["credencial"])
+            return respuestas.pop(0)
+        with mock.patch.object(S, "_post_codigo", post):
+            try:
+                return S._pedir_codigo_local(dict(self.D), releer=releer), llamadas
+            except RuntimeError as e:
+                return e, llamadas
+
+    def test_ok(self):
+        self.assertEqual(self.pedir([(200, {"codigo": "123456"})]), ("123456", ["vieja"]))
+
+    def test_401_relee_credencial_y_reintenta(self):
+        nuevo = dict(self.D, credencial="nueva")
+        r, llamadas = self.pedir([(401, {"error": "sin_acceso"}), (200, {"codigo": "654321"})], releer=lambda: nuevo)
+        self.assertEqual((r, llamadas), ("654321", ["vieja", "nueva"]))
+
+    def test_401_sin_credencial_nueva_explica_y_pide_reabrir(self):
+        r, llamadas = self.pedir([(401, {})], releer=lambda: dict(self.D))
+        self.assertEqual(llamadas, ["vieja"])                   # misma credencial: no se reintenta
+        self.assertIn("no reconoce", str(r))
+        self.assertIn("Cierra BlockHost por completo", str(r))
+
+    def test_200_sin_codigo(self):
+        r, _ = self.pedir([(200, {})])
+        self.assertIn("sin codigo", str(r))
+
+    def test_otro_error_dice_el_numero(self):
+        r, _ = self.pedir([(500, {})])
+        self.assertIn("(500)", str(r))
 
 
 class PruebaScriptActualizar(unittest.TestCase):

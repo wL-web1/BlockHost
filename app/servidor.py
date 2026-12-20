@@ -415,21 +415,43 @@ def _tls_agente(ip, puerto, timeout=10):
         raise
 
 
-def _pedir_codigo_local(d):
-    """POST /api/agente/codigo al agente por 127.0.0.1, comprobando que el certificado es el suyo (huella)."""
+REINICIAR_AGENTE = "Cierra BlockHost por completo (tambien el icono junto al reloj) y vuelve a abrirlo."
+
+
+def _post_codigo(d):
+    """Un POST /api/agente/codigo al agente por 127.0.0.1. -> (status, cuerpo dict). Huella distinta: RuntimeError."""
     con, huella = _tls_agente("127.0.0.1", d["puerto"])
     try:
         if not _misma_huella(huella, _huella_normal(d["huella"])):
-            raise RuntimeError("El programa que contesto no es el agente de BlockHost.")
+            raise RuntimeError("El programa que contesto no es el agente de BlockHost. " + REINICIAR_AGENTE)
         con.request("POST", "/api/agente/codigo", body=b"{}",
-                    headers={"X-BlockHost-Credencial": d["credencial"], "Content-Type": "application/json"})
+                    headers={CABECERA_AGENTE: d["credencial"], "Content-Type": "application/json"})
         r = con.getresponse()
-        cuerpo = json.loads(r.read().decode("utf-8") or "{}")
-        if r.status != 200 or not cuerpo.get("codigo"):
-            raise RuntimeError("El agente no pudo crear el codigo.")
-        return str(cuerpo["codigo"])
+        try:
+            cuerpo = json.loads(r.read().decode("utf-8") or "{}")
+        except ValueError:
+            cuerpo = {}
+        return r.status, cuerpo if isinstance(cuerpo, dict) else {}
     finally:
         con.close()
+
+
+def _pedir_codigo_local(d, releer=None):
+    """Pide un codigo al agente de esta PC, comprobando que el certificado es el suyo (huella).
+    Si no acepta la credencial (401) se vuelve a leer agente-local.json una vez: el agente pudo reescribirlo."""
+    st, cuerpo = _post_codigo(d)
+    if st == 401:
+        nuevo = (releer or _agente_local)()
+        if nuevo and nuevo.get("credencial") != d.get("credencial"):
+            st, cuerpo = _post_codigo(nuevo)
+    if st == 200 and cuerpo.get("codigo"):
+        return str(cuerpo["codigo"])
+    if st == 401:
+        raise RuntimeError("El agente de esta PC no reconoce a esta ventana (quedo uno viejo abierto). " + REINICIAR_AGENTE)
+    if st == 200:
+        raise RuntimeError("El agente de esta PC contesto sin codigo (puede ser una version vieja). " + REINICIAR_AGENTE)
+    raise RuntimeError(f"El agente de esta PC dio un error ({st}) al crear el codigo. Prueba otra vez; si sigue, "
+                       + REINICIAR_AGENTE[0].lower() + REINICIAR_AGENTE[1:])
 
 
 def activar_agente_windows(w=None, pedir=None, espera_s=15):
@@ -459,6 +481,9 @@ def activar_agente_windows(w=None, pedir=None, espera_s=15):
             return {"ok": False, "error": "El agente no arranco. Prueba otra vez en un momento."}
         codigo = (pedir or _pedir_codigo_local)(d)
         return {"ok": True, "codigo": codigo, "nombre": socket.gethostname(), "expira_s": 300}
+    except OSError as e:                         # el agente no contesto bien por la red local (cerrado a medias, colgado)
+        anotar(f"activar agente: sin respuesta del agente local ({type(e).__name__}: {e})")
+        return {"ok": False, "error": "No se pudo hablar con el agente de esta PC. " + REINICIAR_AGENTE}
     except Exception as e:
         anotar(f"activar agente: {e}")
         return {"ok": False, "error": str(e) if isinstance(e, RuntimeError) else "No se pudo activar el acceso desde otras PCs."}
