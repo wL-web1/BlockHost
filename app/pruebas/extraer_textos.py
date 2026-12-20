@@ -1,0 +1,220 @@
+"""Saca de app.js e index.html los textos que ve la persona (para revisar que todos tengan traduccion).
+
+    cd app && python pruebas/extraer_textos.py          # lista los textos sin traduccion al ingles
+
+No es una prueba: lo usan prueba_idiomas.py y quien agrega textos nuevos.
+"""
+import html.parser
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+
+AQUI = os.path.dirname(os.path.abspath(__file__))
+WEB = os.path.join(os.path.dirname(AQUI), "web")
+MUESTRA = "7"          # lo que se pone en lugar de cada ${...} de una plantilla
+
+# palabras sueltas (sin espacios) que si se ven en pantalla; el resto de palabras sueltas en minuscula son nombres internos
+PALABRAS_VISIBLES = set()
+# textos que no son para la persona aunque lo parezcan
+IGNORAR = {
+    "use strict", "Sin sesion", "sin_sesion", "sin_acceso", "X-Token", "Content-Type", "application/json",
+    "ArrowRight", "ArrowLeft", "ArrowUp", "ArrowDown", "Enter", "Escape", "Backspace", "Delete",
+    "input, .salida, .cmdbox, .vista-cmd, .mono", "(prefers-reduced-motion: reduce)", "input,select",
+    "carta carta-rol rol-", "carta carta-jugador", "columna detalle-mundo", "gris mini volver", "multi-user.target",
+    "time set day", "time set night", "time set noon", "weather clear", "weather rain", "weather thunder",
+    "whitelist list", "tick query", "time set", "effect give", "effect clear", "xp add", "whitelist add",
+    "whitelist remove", "worldborder set", "locate structure", "NetworkManager", "ViaProxy", "Playit",
+}
+IGNORAR_RE = [
+    re.compile(r"^[/#.]"),                       # rutas, selectores
+    re.compile(r"^https?:"),
+    re.compile(r"^[\W\d_]*$"),                   # sin letras
+    re.compile(r"^[a-z][a-zA-Z0-9_]*$"),         # identificadores, clases, iconos
+    re.compile(r"^[A-Z0-9_]+$"),                 # CONSTANTES
+    re.compile(r"^-?[a-z0-9]+(-[a-z0-9]*)+$"),   # atributos aria-*, data-*, claves de server.properties
+    re.compile(r"^[a-z]+ 7( 7)*$"),              # clases con variables
+    re.compile(r"^[a-z0-9_-]+(=|:)"),            # atributos / estilos
+    re.compile(r"^(rgba?|url|var|translate|M\d)"),
+    re.compile(r"\.(js|css|png|jar|zip|json|txt|log|woff2|mrpack|tar\.gz)$"),
+]
+
+
+def _clases_css():
+    with open(os.path.join(WEB, "app.css"), encoding="utf-8") as f:
+        return set(re.findall(r"\.([a-zA-Z][\w-]*)", f.read()))
+
+
+# ------------------------------------------------------------ JS
+REGEX_ANTES = set("(,=:[!&|?{};+-*%<>~^") | {""}
+PALABRAS_REGEX = {"return", "typeof", "case", "do", "else", "in", "of", "new", "delete", "void", "throw"}
+
+
+def _js_textos(src):
+    return [t for t, _ in _js_textos_pos(src)]
+
+
+def _js_textos_pos(src):
+    """Lista de (texto, posicion). de textos literales de un JS. Las plantilla `a ${x} b` salen como 'a 7 b'."""
+    out = []
+    i, n = 0, len(src)
+    ultimo = ""            # ultimo token significativo (para saber si / es regex)
+
+    def leer_plantilla(j):
+        partes, k = [], j + 1
+        while k < n:
+            c = src[k]
+            if c == "\\":
+                partes.append(src[k:k + 2]); k += 2; continue
+            if c == "`":
+                return "".join(partes), k + 1
+            if c == "$" and src[k + 1:k + 2] == "{":
+                fin = leer_codigo(k + 2, "}")
+                partes.append(MUESTRA); k = fin + 1; continue
+            partes.append(c); k += 1
+        return "".join(partes), k
+
+    def leer_codigo(j, cierre):
+        nonlocal ultimo
+        prof = 0
+        k = j
+        while k < n:
+            c = src[k]
+            if c in " \t\r\n":
+                k += 1; continue
+            if src.startswith("//", k):
+                k = src.find("\n", k); k = n if k < 0 else k; continue
+            if src.startswith("/*", k):
+                k = src.find("*/", k) + 2; continue
+            if c in "\"'":
+                m = k + 1
+                while m < n and src[m] != c:
+                    m += 2 if src[m] == "\\" else 1
+                out.append((_desescapar(src[k + 1:m]), k)); k = m + 1; ultimo = "s"; continue
+            if c == "`":
+                ini = k; txt, k = leer_plantilla(k); out.append((txt, ini)); ultimo = "s"; continue
+            if c == "/" and (ultimo in REGEX_ANTES or ultimo in PALABRAS_REGEX):
+                m, clase = k + 1, False
+                while m < n:
+                    if src[m] == "\\":
+                        m += 2; continue
+                    if src[m] == "[":
+                        clase = True
+                    elif src[m] == "]":
+                        clase = False
+                    elif src[m] == "/" and not clase:
+                        break
+                    m += 1
+                k = m + 1
+                while k < n and src[k].isalpha():
+                    k += 1
+                ultimo = "r"; continue
+            if cierre and c in "{([":
+                prof += 1
+            if cierre and c in "})]":
+                if prof == 0 and c == cierre:
+                    return k
+                prof -= 1
+            m = re.match(r"[A-Za-z_$][\w$]*|\d[\w.]*", src[k:k + 64])
+            if m:
+                ultimo = m.group(0); k += len(ultimo); continue
+            ultimo = c; k += 1
+        return k
+
+    leer_codigo(0, None)
+    return out
+
+
+def _desescapar(s):
+    try:
+        return json.loads('"' + re.sub(r'(?<!\\)"', r'\"', s.replace("\\'", "'").replace("\\`", "`")) + '"')
+    except ValueError:
+        return s
+
+
+# ------------------------------------------------------------ HTML
+class _LectorHTML(html.parser.HTMLParser):
+    ATTRS = ("title", "placeholder", "aria-label", "alt")
+
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.textos, self.pila = [], []
+
+    def handle_starttag(self, tag, attrs):
+        if tag not in ("img", "input", "meta", "link", "br"):
+            self.pila.append(tag)
+        for k, v in attrs:
+            if k in self.ATTRS and v:
+                self.textos.append(v)
+
+    def handle_endtag(self, tag):
+        if self.pila and self.pila[-1] == tag:
+            self.pila.pop()
+
+    def handle_data(self, data):
+        if self.pila and self.pila[-1] in ("script", "style", "code"):
+            return
+        if data.strip():
+            self.textos.append(data)
+
+
+def _html_textos(src):
+    lector = _LectorHTML()
+    lector.feed(src)
+    return lector.textos
+
+
+# ------------------------------------------------------------ filtro
+def es_visible(t, clases):
+    t = " ".join(t.split())
+    if not t or t in IGNORAR or len(t) < 2:
+        return False
+    if any(r.search(t) for r in IGNORAR_RE):
+        return t in PALABRAS_VISIBLES
+    palabras = t.split()
+    if all(p in clases or re.fullmatch(r"[a-z][\w-]*", p) and p in clases for p in palabras):
+        return False
+    if re.fullmatch(r"[a-z0-9 _-]+", t) and all(p in clases or p in _NOMBRES_INTERNOS for p in palabras):
+        return False
+    return bool(re.search(r"[A-Za-zÁÉÍÓÚáéíóúñÑ]{2}", t))
+
+
+_NOMBRES_INTERNOS = {"btn", "mini", "gris", "rojo", "verde", "naranja", "solo", "grande", "activo", "oculto", "muted", "peq"}
+
+
+def textos_visibles():
+    clases = _clases_css()
+    vistos = []
+    with open(os.path.join(WEB, "app.js"), encoding="utf-8") as f:
+        js = f.read()
+    with open(os.path.join(WEB, "index.html"), encoding="utf-8") as f:
+        pagina = f.read()
+    for t in _js_textos(js) + _html_textos(pagina):
+        t = " ".join(t.split())
+        if es_visible(t, clases) and t not in vistos:
+            vistos.append(t)
+    return vistos
+
+
+def sin_traduccion(textos):
+    """Pregunta a node cuales textos no cambian con el idioma en ingles. None si no hay node."""
+    node = shutil.which("node")
+    if not node:
+        return None
+    guion = os.path.join(AQUI, "revisar_idiomas.js")
+    r = subprocess.run([node, guion, WEB], input=json.dumps(textos), capture_output=True, text=True, encoding="utf-8")
+    if r.returncode:
+        raise RuntimeError(r.stderr)
+    return json.loads(r.stdout)
+
+
+if __name__ == "__main__":
+    sys.stdout.reconfigure(encoding="utf-8")
+    todos = textos_visibles()
+    if "--todos" in sys.argv:
+        print("\n".join(todos)); sys.exit()
+    faltan = sin_traduccion(todos)
+    print("\n".join(faltan or []))
+    print(f"# {len(todos) - len(faltan or [])} de {len(todos)} con traduccion", file=sys.stderr)
