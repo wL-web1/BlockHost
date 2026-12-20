@@ -1080,9 +1080,9 @@ def _lista_blanca_activa(activa):
     valor = "true" if activa else "false"
     try:
         _rcon("whitelist on" if activa else "whitelist off")
-        prendido = True
-    except Exception:
-        prendido = False
+        fallo = None
+    except Exception as e:
+        fallo = str(e) or RCON_APAGADO
     if SESION.modo == "windows":
         ruta = os.path.join(_winsrv().DIR, "server.properties")
         with open(ruta, encoding="utf-8") as f:
@@ -1098,7 +1098,30 @@ def _lista_blanca_activa(activa):
         if codigo:
             raise RuntimeError("No se pudo guardar el cambio en server.properties: " + ((err or out).strip()[-200:] or "sin detalle"))
     estado = "prendida" if activa else "apagada"
-    return f"Lista blanca {estado}." if prendido else f"Lista blanca {estado}. El servidor esta apagado o dormido: se aplica al prender."
+    if fallo is None:
+        return f"Lista blanca {estado}."
+    if fallo == RCON_APAGADO:
+        return f"Lista blanca {estado}. El servidor esta apagado o dormido: se aplica al prender."
+    # prendido pero la consola fallo (contrasena, RCON apagado...): quedo guardado, pero Minecraft no lo sabe todavia
+    return f"Lista blanca {estado} en la configuracion, pero la consola no respondio ({fallo}) Se aplica al reiniciar el servidor."
+
+
+def _lista_agregar(nombre):
+    """whitelist add; Minecraft contesta sin error aunque el jugador no exista, asi que se revisa la respuesta."""
+    r = _rcon(f"whitelist add {nombre}")
+    if re.search(r"does not exist|Unknown player|No player was found|Incorrect argument", r, re.I):
+        return 1, (f"Minecraft no encontro la cuenta '{nombre}'. Revisa el nombre exacto; si es de Bedrock, "
+                   "ponle un punto antes (ej. .Steve123) y que entre una vez con la lista apagada.")
+    return 0, r
+
+
+def _lista_quitar(nombre):
+    """Quita editando el archivo: 'whitelist remove' falla si Minecraft ya no encuentra al jugador."""
+    _gm("lista-quitar", nombre)
+    try:
+        _rcon("whitelist reload")
+    except Exception:
+        pass            # servidor apagado o dormido: lo lee al prender
 
 
 ARREGLOS = {
@@ -1569,7 +1592,9 @@ def aplicar_paso(tipo, d):
             deshacer_props()
             if actual:
                 _gm("lista-cargar", actual, "copiar")
-        if d["lista"] == "vacia":
+        if d["lista"] == "vacia" and SESION.modo == "windows":     # en Windows no hay shell para printf
+            SESION.escribir_bytes("minecraft-server/whitelist.json", b"[]")
+        elif d["lista"] == "vacia":
             SESION.ejecutar("cd ~/minecraft-server && printf '[]' > whitelist.json")
         return deshacer
     if tipo == "mundo_cambiar":
@@ -2003,11 +2028,14 @@ def accion_mundos_mods(tipo, d):
         if info["mundo_activo"] == nombre:      # mundo activo: en vivo por la consola
             actual = set(_gm("lista-ver", nombre)["jugadores"])
             nuevos = set(jugadores)
-            for j in sorted(nuevos - actual):
-                _rcon(f"whitelist add {j}")
-            for j in sorted(actual - nuevos):
-                _rcon(f"whitelist remove {j}")
-            anotar(f"lista blanca de '{nombre}': +{sorted(nuevos - actual)} -{sorted(actual - nuevos)}")
+            quitar = {j.lower() for j in actual} - {j.lower() for j in nuevos}
+            agregar = {j.lower(): j for j in nuevos if j.lower() not in {a.lower() for a in actual}}
+            for j in sorted(a for a in actual if a.lower() in quitar):
+                _lista_quitar(j)
+            sin_cuenta = [j for j in sorted(agregar.values()) if _lista_agregar(j)[0]]
+            anotar(f"lista blanca de '{nombre}': +{sorted(agregar.values())} -{sorted(quitar)}")
+            if sin_cuenta:
+                return 1, f"Lista blanca actualizada, menos {', '.join(sin_cuenta)}: Minecraft no encontro esa cuenta."
             return 0, "Lista blanca actualizada."
         r = _gm("lista-poner", nombre, ",".join(jugadores))
         anotar(f"lista blanca de '{nombre}' -> {r['jugadores']}")
@@ -3017,14 +3045,10 @@ def accion(d):
         if op not in ("add", "remove") or not (isinstance(n, str) and NOMBRE_OK.match(n)):
             raise ValueError("Datos no validos")
         anotar(f"lista blanca {op} {n}")
-        if op == "remove":     # se edita el archivo: el comando falla si Minecraft ya no encuentra al jugador
-            _gm("lista-quitar", n)
-            try:
-                _rcon("whitelist reload")
-            except Exception:
-                pass            # servidor apagado: lo lee al prender
+        if op == "remove":
+            _lista_quitar(n)
             return 0, f"{n} se quito de la lista blanca."
-        return 0, _rcon(f"whitelist {op} {n}")
+        return _lista_agregar(n)
     if tipo == "arreglar":
         clave = d.get("id")
         if clave == "whitelist":
