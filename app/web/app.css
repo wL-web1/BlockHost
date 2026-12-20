@@ -1024,3 +1024,49 @@ body.oscuro .pantalla-login .login-cab img { box-shadow: 0 0 0 2px rgba(255, 255
 .editor-fila:last-child { padding-bottom: 0; border-bottom: 0; }
 .editor-fila > :nth-child(4) { grid-column: 1 / 4; grid-row: 2; }
 .editor-fila > :nth-child(5) { grid-column: 4; grid-row: 1; }
+
+/* ================================================================ guia: "¿Que sigue?", "Primeros pasos" y Ayuda */
+.visualmente-oculto { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.que-sigue { flex-direction: row; align-items: center; flex-wrap: wrap; gap: var(--e-4); border-color: var(--acento-linea);
+  background: linear-gradient(135deg, color-mix(in srgb, var(--acento) 9%, var(--sup)), var(--sup) 60%); }
+.que-sigue.naranja { border-color: color-mix(in srgb, var(--aviso) 45%, var(--borde)); background: linear-gradient(135deg, color-mix(in srgb, var(--aviso) 9%, var(--sup)), var(--sup) 60%); }
+.que-sigue.rojo { border-color: color-mix(in srgb, var(--peligro) 45%, var(--borde)); background: linear-gradient(135deg, color-mix(in srgb, var(--peligro) 9%, var(--sup)), var(--sup) 60%); }
+.que-sigue.verde { border-color: color-mix(in srgb, var(--ok) 40%, var(--borde)); background: linear-gradient(135deg, color-mix(in srgb, var(--ok) 8%, var(--sup)), var(--sup) 60%); }
+.qs-txt { flex: 1 1 280px; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.qs-etq { font-size: var(--t-12); font-weight: var(--p-semi); color: var(--acento); letter-spacing: .02em; }
+.qs-titulo { font-size: var(--t-20); font-weight: var(--p-semi); line-height: var(--i-titulo); }
+.qs-dir { align-self: flex-start; margin-top: var(--e-1); font-family: var(--mono); font-size: var(--t-13); background: var(--ctl); padding: 3px var(--e-2); border-radius: var(--r-chico); overflow-wrap: anywhere; }
+.que-sigue > .btn, .qs-girando { margin-left: auto; }
+.qs-girando { width: 22px; height: 22px; color: var(--acento); }
+/* primeros pasos */
+.pasos > summary { flex-wrap: wrap; height: auto; min-height: 52px; row-gap: var(--e-1); }
+.pasos-barra { flex: 0 1 160px; height: 6px; margin-left: auto; border-radius: var(--r-pildora); background: var(--ctl);
+  background-image: linear-gradient(90deg, var(--ok) calc(var(--p, 0) * 1%), transparent 0); }
+.pasos-lista { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: var(--e-2); }
+.paso { display: flex; align-items: center; flex-wrap: wrap; gap: var(--e-3); row-gap: var(--e-2); padding: 10px var(--e-3); min-height: 52px; border-radius: var(--r-item); background: var(--sup2); }
+.paso-txt { flex: 1 1 150px; min-width: 0; font-weight: var(--p-medio); }
+.paso.hecho .paso-txt { color: var(--suave); font-weight: var(--p-normal); }
+.paso > .btn { margin-left: auto; }
+.paso-marca { width: 24px; height: 24px; flex: none; border-radius: 50%; border: 2px solid var(--borde-fuerte); display: grid; place-items: center; }
+.paso.hecho .paso-marca { background: var(--ok); border-color: var(--ok); color: #fff; }
+.paso-marca .icono { width: 14px; height: 14px; stroke-width: 2.6; }
+.pasos-pie { display: flex; align-items: center; flex-wrap: wrap; gap: var(--e-2); }
+.pasos-pie > .btn { margin-left: auto; }
+/* tarjeta a la que se salta desde la guia: un brillo corto para encontrarla */
+.resalta { animation: resaltar 1.4s var(--ease); }
+@keyframes resaltar { 0%, 30% { box-shadow: 0 0 0 3px var(--acento-linea), var(--sombra-2); } 100% { box-shadow: var(--sombra-1); } }
+/* pagina Ayuda */
+.ayuda-rejilla { grid-template-columns: repeat(auto-fill, minmax(min(100%, 400px), 1fr)); align-items: start; }
+.ayuda-caso .grupo-btn { margin-top: auto; }
+.ayuda-caso .tarjeta-cab h3 .orbe { margin-right: 2px; }
+.ayuda-pasos { margin: 0; padding-left: 22px; display: flex; flex-direction: column; gap: 6px; }
+.ayuda-pasos li::marker { color: var(--acento); font-weight: var(--p-semi); }
+.ayuda-revisar { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.ayuda-revisar li { display: flex; align-items: flex-start; gap: var(--e-2); }
+.ayuda-revisar .icono { width: 16px; height: 16px; margin-top: 3px; flex: none; color: var(--ok); stroke-width: 2.4; }
+.opcion .opcion-flecha { width: 16px; height: 16px; color: var(--suave); margin-left: auto; flex: none; }
+.opcion b { font-weight: var(--p-semi); }
+@media (prefers-reduced-motion: reduce) { .resalta { animation: none; } }
+/* el boton de cada paso se ve como boton aunque la fila ya tenga fondo */
+.paso > .btn.gris { background: var(--sup); box-shadow: inset 0 0 0 1px var(--borde-fuerte); }
+.paso > .btn.gris:hover { background: var(--sup3); }
