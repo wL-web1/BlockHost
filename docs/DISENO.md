@@ -144,14 +144,17 @@ Los botones deshabilitados bajan su opacidad a 45%, como pide la norma para cont
 
 | Token | Tamano | Peso | Uso |
 |---|---|---|---|
-| `--t-12` | 12px | 500-600 | pills, chips, detalles de tarjetas, ayudas (`.peq`) |
-| `--t-13` | 13px | 500 | etiquetas de campos, tablas, botones mini, texto secundario |
-| `--t-14` | 14px | 400 / 600 | texto normal y botones (interlineado 1.5) |
-| `--t-16` | 16px | 600 | titulos de tarjeta y de seccion, categorias de Ajustes |
+| `--t-12` | 13px | 500-600 | pills, chips, detalles de tarjetas, ayudas (`.peq`) |
+| `--t-13` | 14px | 500 | etiquetas de campos, tablas, botones mini, texto secundario |
+| `--t-14` | 15px | 400 / 600 | texto normal y botones (interlineado 1.5) |
+| `--t-16` | 17px | 600 | titulos de tarjeta y de seccion, categorias de Ajustes |
 | `--t-20` | 20px | 700 | titulo de sub-pantalla de Ajustes, titulo de modal, cifras |
 | `--t-24` | 24px | 700 | titulo de la pagina, valores de las tarjetas de datos, login |
 | `--t-30` | 30px | 700 | nombre del servidor en Inicio (el unico texto grande) |
 
+- Los nombres de los tokens son historicos (v13 subio 1px lo chico para que se lea comodo); usa siempre el token, no el numero.
+- Cuando algo no cabe, la fila se parte en bloques enteros (etiqueta arriba, control/direccion/botones abajo).
+  Nunca se aprieta un texto hasta que queda una palabra por linea; el ingles mide ~30% mas que el espanol.
 - Pesos: 400 normal, 500 medio, 600 semi, 700 negrita. Nada mas.
 - Titulos con interlineado 1.25 y letra un poco mas junta (-0.01 a -0.025em) cuanto mas grandes.
 - Numeros (CPU, RAM, jugadores, tamanos, horas, tablas) con `font-variant-numeric: tabular-nums`
