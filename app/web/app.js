@@ -4,19 +4,22 @@
 // ------------------------------------------------------------ utilidades
 const $ = (s, r = document) => r.querySelector(s);
 const NS = "http://www.w3.org/2000/svg";
+// atributos con texto para la persona (se traducen con tr(), ver idiomas.js)
+const ATRIB_TEXTO = new Set(["title", "placeholder", "aria-label", "alt"]);
+IDIOMAS.vigilar();
 function el(tag, attrs, ...hijos) {
   const e = document.createElement(tag);
   for (const [k, v] of Object.entries(attrs || {})) {
     if (v === null || v === undefined || v === false) continue;
     if (k === "class") e.className = v;
-    else if (k === "text") e.textContent = v;
+    else if (k === "text") e.textContent = tr(v);
     else if (k === "p") e.style.setProperty("--p", Math.max(0, Math.min(100, Number(v) || 0)));
     else if (k.startsWith("on")) e.addEventListener(k.slice(2), v);
-    else e.setAttribute(k, v === true ? "" : v);
+    else e.setAttribute(k, v === true ? "" : ATRIB_TEXTO.has(k) ? tr(v) : v);
   }
   for (const h of hijos.flat(Infinity)) {
     if (h === null || h === undefined || h === false) continue;
-    e.append(h instanceof Node ? h : document.createTextNode(String(h)));
+    e.append(h instanceof Node ? h : document.createTextNode(typeof h === "string" ? tr(h) : String(h)));
   }
   return e;
 }
@@ -209,6 +212,25 @@ function aplicarTema(t) {
 const cambiarTema = () => aplicarTema(document.body.classList.contains("oscuro") ? "claro" : "oscuro");
 aplicarTema(localStorage.getItem("tema") || "oscuro");
 $("#btnTemaBv").addEventListener("click", cambiarTema);
+
+// ------------------------------------------------------------ idioma (ver idiomas.js)
+// cada idioma se nombra en su propio idioma, asi quien no entiende el actual reconoce el suyo
+const NOMBRES_IDIOMA = { es: "Español", en: "English" };
+(() => {     // en las pantallas de entrada: un boton para pasar al otro idioma
+  const otro = IDIOMAS.actual === "es" ? "en" : "es";
+  const b = $("#btnIdiomaBv");
+  b.setAttribute("lang", otro);
+  vaciar(b, ico("red"), el("span", { "data-no-tr": "" }, NOMBRES_IDIOMA[otro]));
+  b.addEventListener("click", () => IDIOMAS.cambiar(otro));
+})();
+function selectorIdioma() {
+  const opciones = [["auto", "Automático"], ["es", NOMBRES_IDIOMA.es], ["en", NOMBRES_IDIOMA.en]];
+  return el("div", { class: "segmentos", role: "group", "aria-label": "Idioma" }, opciones.map(([v, t]) => {
+    const si = IDIOMAS.preferido === v;
+    return el("button", { type: "button", class: "segmento" + (si ? " activo" : ""), "aria-pressed": String(si), lang: v === "auto" ? null : v,
+      onclick: () => { if (!si) IDIOMAS.cambiar(v); } }, v === "auto" ? t : el("span", { "data-no-tr": "" }, t));
+  }));
+}
 
 // boton "?" que muestra u oculta un texto de ayuda largo (para que las tarjetas tengan menos texto)
 function ayuda(texto, abierta) {
@@ -478,7 +500,7 @@ definir("inicio", {
       api("/api/icono", {}).then(r => { if (r.png) this.iconoSrv.src = "data:image/png;base64," + r.png; }).catch(() => {});
     }
     const e = await api("/api/estado"); ultimoEstado = e;
-    vaciar($("#infoHora"), new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }));
+    vaciar($("#infoHora"), new Date().toLocaleTimeString(IDIOMAS.local, { hour: "2-digit", minute: "2-digit" }));
     const mem = e.memoria, cpu = e.cpu.uso_pct ?? 0, temp = e.temperatura.max_c, disco = e.disco.usado_pct ?? 0;
     histCPU.push(cpu); histRAM.push(mem.usada_pct); if (histCPU.length > 60) { histCPU.shift(); histRAM.shift(); }
     const stat = (icono, nom, pct, texto, det, c) => dato(icono, nom, texto, det, barra(pct, c, "inicio-" + icono));
@@ -1058,8 +1080,8 @@ definir("deshacer", {
       return el("div", { class: "fila-item" },
         orbe("guardar", i === 0 ? "" : "gris"),
         el("div", { class: "fila-item-txt" },
-          el("b", {}, f.toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" })),
-          el("span", { class: "muted peq" }, `${f.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })} · ${hace(b.fecha)}`)),
+          el("b", {}, f.toLocaleDateString(IDIOMAS.local, { weekday: "long", day: "numeric", month: "long" })),
+          el("span", { class: "muted peq" }, `${f.toLocaleTimeString(IDIOMAS.local, { hour: "2-digit", minute: "2-digit" })} · ${hace(b.fecha)}`)),
         i === 0 ? el("span", { class: "pill ok" }, "El mas nuevo") : null,
         el("span", { class: "fila-item-tam muted num" }, b.mb + " MB"),
         el("div", { class: "grupo-btn" },
@@ -1076,7 +1098,7 @@ definir("deshacer", {
     this.salida.textContent = r.mensaje || ""; this.cargar();
   },
   async borrar(b) {
-    const fecha = new Date(b.fecha * 1000).toLocaleString();
+    const fecha = new Date(b.fecha * 1000).toLocaleString(IDIOMAS.local);
     const extra = this.cantidad <= 1 ? " ¡Es el UNICO respaldo que tienes! Si lo borras no podras recuperar el mundo si algo pasa." : "";
     if (!await confirmar("Borrar respaldo", `¿Borrar para siempre el respaldo del ${fecha} (${b.mb} MB)?${extra}`, true)) return;
     await hacer({ tipo: "borrar_respaldo", archivo: b.archivo }, "Respaldo borrado."); this.cargar();
@@ -1088,7 +1110,7 @@ definir("deshacer", {
   },
   async restaurar(b) {
     const inp = el("input", { type: "text", placeholder: "RESTAURAR" });
-    const fecha = new Date(b.fecha * 1000).toLocaleString();
+    const fecha = new Date(b.fecha * 1000).toLocaleString(IDIOMAS.local);
     const ok = await modal([orbe("alerta", "rojo"), "Restaurar el mundo"], el("div", {},
       el("p", {}, `El mundo volvera a como estaba el ${fecha}. Todo lo construido despues se perdera del mundo activo.`),
       el("p", {}, "El servidor se apagara unos minutos. El mundo actual NO se borra: se guarda como copia aparte."),
@@ -1102,7 +1124,7 @@ definir("deshacer", {
 });
 
 // ============================================================ MUNDOS
-const fechaCorta = s => s ? new Date(s * 1000).toLocaleString([], { dateStyle: "medium", timeStyle: "short" }) : "—";
+const fechaCorta = s => s ? new Date(s * 1000).toLocaleString(IDIOMAS.local, { dateStyle: "medium", timeStyle: "short" }) : "—";
 const TIPOS_MUNDO = [["normal", "Normal", "El mundo de siempre."], ["plano", "Plano", "Todo plano, ideal para construir."],
   ["grandes", "Biomas grandes", "Como el normal, pero cada bioma es mucho mas grande."],
   ["amplificado", "Amplificado", "Montanas gigantes. MUY pesado para la PC del servidor."]];
@@ -2303,7 +2325,7 @@ const MINUTOS_DORMIR = [5, 10, 15, 30, 60];
 const ESTADOS_DORMIDO = { despierto: ["ok", "Despierto"], durmiendo: ["dormido", "Durmiendo"],
   despertando: ["aviso", "Despertando..."], apagado: ["gris", "Apagado"], desconocido: ["gris", "No se sabe"] };
 const CATEGORIAS = [
-  ["apariencia", "sol", "Apariencia", "Tema oscuro o claro"],
+  ["apariencia", "sol", "Apariencia", "Tema e idioma"],
   ["chat", "mensaje", "Chat", "Tu nombre en los mensajes"],
   ["sesion", "enlace", "Sesion y conexion", "Equipo, usuario y cerrar sesion"],
   ["energia", "energia", "Energia de la PC", "Reiniciar o apagar la PC del servidor"],
@@ -2349,7 +2371,8 @@ definir("ajustes", {
     const grande = (icono, t, d, clase, fn) => el("button", { type: "button", class: "ctl ctl-boton " + (clase || ""), onclick: fn },
       el("span", { class: "ctl-etq" }, ico(icono), el("span", {}, el("b", {}, t), el("span", { class: "muted peq" }, d))), ico("flecha", "categoria-flecha"));
     this.paneles = {
-      apariencia: [el("div", { class: "ajustes-rejilla" }, control("Tema", tema, "div"))],
+      apariencia: [el("div", { class: "ajustes-rejilla" }, control("Tema", tema, "div"), control("Idioma / Language", selectorIdioma(), "div")),
+        nota(`Automático usa el idioma de este dispositivo (${NOMBRES_IDIOMA[IDIOMAS.delDispositivo()]}).`)],
       chat: [el("div", { class: "ajustes-rejilla" }, control("Nombre en el chat", this.nombreMsg)),
         nota("Asi apareces en el chat cuando mandas mensajes desde aqui."), pie(boton("Guardar", "check", "", () => this.guardarNombre()))],
       sesion: [this.sesion],
@@ -2848,7 +2871,7 @@ async function entrarWindows() {
 // ------------------------------------------------------------ conectar con codigo (manejar la PC del servidor desde otra PC)
 const venceTxt = s => `El código vence en ${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 const aFecha = v => { if (v === null || v === undefined || v === "") return null; const d = new Date(typeof v === "number" && v < 1e12 ? v * 1000 : v); return isNaN(d) ? null : d; };
-const fechaTxt = v => { const d = aFecha(v); return d ? d.toLocaleDateString([], { day: "numeric", month: "short", year: "numeric" }) : "—"; };
+const fechaTxt = v => { const d = aFecha(v); return d ? d.toLocaleDateString(IDIOMAS.local, { day: "numeric", month: "short", year: "numeric" }) : "—"; };
 const haceTxt = v => { const d = aFecha(v); if (!d) return "nunca"; const s = (Date.now() - d) / 1000; return s < 90 ? "hace un momento" : "hace " + dur(s); };
 // el codigo en 6 casillas grandes, para leerlo
 const casillasCodigo = codigo => el("div", { class: "codigo", role: "img", "aria-label": "Código " + String(codigo).split("").join(" ") },

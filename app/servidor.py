@@ -3318,6 +3318,9 @@ def guardar_proyecto(d):
 ESTATICOS = {"/": ("index.html", "text/html; charset=utf-8"),
              "/app.css": ("app.css", "text/css; charset=utf-8"),
              "/app.js": ("app.js", "application/javascript; charset=utf-8"),
+             "/idiomas.js": ("idiomas.js", "application/javascript; charset=utf-8"),
+             "/idiomas/en.js": ("idiomas/en.js", "application/javascript; charset=utf-8"),
+             "/idiomas/en-servidor.js": ("idiomas/en-servidor.js", "application/javascript; charset=utf-8"),
              "/icono.png": ("icono.png", "image/png")}
 FUENTE_RE = re.compile(r"^/fuentes/([a-z0-9-]+\.woff2)\Z")
 ULTIMO_PING = [time.time()]
