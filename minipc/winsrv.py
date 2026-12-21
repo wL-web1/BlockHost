@@ -43,6 +43,7 @@ RUN_KEY = r"Software\Microsoft\Windows\CurrentVersion\Run"
 # el Java sigue vivo aunque se cierre BlockHost, y no abre ventana negra
 FLAGS = (0x00000008 | 0x00000200 | 0x08000000) if os.name == "nt" else 0     # DETACHED | NEW_PROCESS_GROUP | NO_WINDOW
 FRENO_CAIDAS, FRENO_SEGUNDOS = 4, 300
+PASO_APAGADO_S = 1                  # cada cuanto se mira si ya se apago (las pruebas lo bajan)
 
 try:
     import psutil
@@ -198,7 +199,7 @@ def detener(espera=90, a_proposito=True):
     while time.time() < limite:
         if not proceso():
             return True
-        time.sleep(1)
+        time.sleep(PASO_APAGADO_S)
     pid = _leer_json(PID_F, {}).get("pid")
     if psutil is not None and p is not True:
         try:
@@ -209,7 +210,7 @@ def detener(espera=90, a_proposito=True):
             pass
     elif pid:
         subprocess.run(["taskkill", "/PID", str(pid), "/T", "/F"], capture_output=True, creationflags=0x08000000)
-    time.sleep(1)
+    time.sleep(PASO_APAGADO_S)
     return not proceso()
 
 

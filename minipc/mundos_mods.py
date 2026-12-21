@@ -4,6 +4,7 @@ BlockHost - mundos y mods del servidor (lo usa el panel; responde en JSON).
 
   info                          mundos, mods activos/desactivados, disco libre
   props CLAVE=VALOR ...         cambia server.properties (solo level-name, level-seed, level-type)
+  props-volver JSON             pone los valores de antes tal como estaban (null = esa linea no existia)
   borrar-mundo NOMBRE           borra un mundo que NO es el activo
   duplicar ORIGEN DESTINO       copia un mundo
   renombrar ANTES DESPUES       cambia el nombre de la carpeta de un mundo (el panel apaga el servidor si es el activo)
@@ -18,6 +19,7 @@ BlockHost - mundos y mods del servidor (lo usa el panel; responde en JSON).
   mod ARCHIVO activar|desactivar   mueve el .jar entre mods/ y mods-desactivados/
   borrar-mod ARCHIVO            borra un .jar de mods-desactivados/
   restaurar-mods CARPETA        vuelve a una copia mods-respaldo-* (la carpeta actual queda como mods-fallido-*)
+  mods-volver CARPETA           deshace lo anterior: mods-fallido-* vuelve a ser mods/
   buscar TEXTO [CATEGORIA]      busca mods de Fabric para el servidor en Modrinth
   buscar-texturas TEXTO         busca paquetes de texturas (resource packs) en Modrinth
   textura SLUG                  enlace de descarga y firma SHA-1 de un paquete de Modrinth
@@ -59,6 +61,7 @@ VERSION_MC = detectar_version(SRV)
 MUNDO_OK = re.compile(r"^[A-Za-z0-9_\-]{1,40}$")
 JAR_OK = re.compile(r"^[\w.+\-]{1,120}\.jar$")
 RESPALDO_MODS_OK = re.compile(r"^mods-respaldo-\d{8}-\d{4}$")
+FALLIDO_MODS_OK = re.compile(r"^mods-fallido-\d{8}-\d{6}$")
 TIPOS = {"normal": "minecraft\\:normal", "plano": "minecraft\\:flat",
          "grandes": "minecraft\\:large_biomes", "amplificado": "minecraft\\:amplified"}
 # ajustes de server.properties que se pueden cambiar desde el panel: tipo y limites
@@ -105,16 +108,23 @@ def leer_props():
     return res
 
 
+def texto_de_java(v):
+    """Minecraft guarda los textos con barras (Hola\\: \\u00f1): asi los escribio la persona."""
+    v = re.sub(r"\\u([0-9a-fA-F]{4})", lambda m: chr(int(m.group(1), 16)), v)
+    return re.sub(r"\\(.)", r"\1", v)
+
+
 def escribir_props(cambios):
+    """Cambia o agrega cada clave; None quita su linea."""
     with open(PROPS, encoding="utf-8") as f:
         lineas = f.read().splitlines()
     vistos = set()
     for i, l in enumerate(lineas):
         k = l.split("=", 1)[0].strip()
         if "=" in l and not l.startswith("#") and k in cambios:
-            lineas[i] = f"{k}={cambios[k]}"
+            lineas[i] = None if cambios[k] is None else f"{k}={cambios[k]}"
             vistos.add(k)
-    lineas += [f"{k}={v}" for k, v in cambios.items() if k not in vistos]
+    lineas = [l for l in lineas if l is not None] + [f"{k}={v}" for k, v in cambios.items() if k not in vistos and v is not None]
     tmp = PROPS + ".nuevo"
     with open(tmp, "w", encoding="utf-8") as f:
         f.write("\n".join(lineas) + "\n")
@@ -197,11 +207,11 @@ def info():
         m["falta"] = [d for d in m["depende"] if d not in ids and not modulo_api(d)]
     respaldos = sorted((n for n in os.listdir(SRV) if RESPALDO_MODS_OK.match(n)), reverse=True)
     du = shutil.disk_usage(SRV)
-    ajustes = {k: props.get(k) for k in AJUSTES if k in props}
+    ajustes = {k: texto_de_java(props[k]) for k in AJUSTES if k in props}
     salir({"ok": True, "mundo_activo": activo, "mundos": mundos, "ajustes": ajustes,
            "semilla": props.get("level-seed", ""), "tipo": props.get("level-type", ""),
            "mods": activos, "desactivados": lista_mods(APAGADOS), "respaldos_mods": respaldos[:10],
-           "loader": version_loader(),
+           "loader": version_loader(), "carpetas": [n for n in os.listdir(SRV) if os.path.isdir(os.path.join(SRV, n))],
            "disco_libre_mb": du.free // 1048576, "disco_total_mb": du.total // 1048576, "version": VERSION_MC})
 
 
@@ -227,6 +237,18 @@ def props(pares):
     anterior = leer_props()
     escribir_props(cambios)
     salir({"ok": True, "antes": {k: anterior.get(k) for k in cambios}})
+
+
+def props_volver(texto):
+    try:
+        antes = json.loads(texto)
+    except ValueError:
+        antes = None
+    if not isinstance(antes, dict) or not all((k in AJUSTES or k in ("level-name", "level-seed", "level-type"))
+                                              and (v is None or isinstance(v, str) and not re.search(r"[\r\n]", v)) for k, v in antes.items()):
+        error("Ajustes no validos.")
+    escribir_props(antes)
+    salir({"ok": True})
 
 
 def valor_ajuste(k, v):
@@ -534,7 +556,8 @@ def borrar_mundo(nombre):
     r = ruta_mundo(nombre)
     if nombre == mundo_activo():
         error("No se puede borrar el mundo activo. Cambia a otro mundo primero.")
-    if not os.path.isfile(os.path.join(r, "level.dat")):
+    # un mundo que no se termino de crear solo tiene session.lock
+    if not any(os.path.isfile(os.path.join(r, a)) for a in ("level.dat", "session.lock")):
         error("Esa carpeta no es un mundo.")
     shutil.rmtree(r)
     salir({"ok": True, "mensaje": f"Mundo '{nombre}' borrado."})
@@ -583,6 +606,14 @@ def restaurar_mods(carpeta):
     os.rename(MODS, fallido)
     shutil.copytree(os.path.join(SRV, carpeta), MODS)
     salir({"ok": True, "mensaje": f"Mods devueltos a la copia {carpeta}.", "fallido": os.path.basename(fallido)})
+
+
+def mods_volver(carpeta):
+    if not FALLIDO_MODS_OK.match(carpeta or "") or not os.path.isdir(os.path.join(SRV, carpeta)):
+        error("Copia de mods no valida.")
+    shutil.rmtree(MODS, ignore_errors=True)
+    os.rename(os.path.join(SRV, carpeta), MODS)
+    salir({"ok": True})
 
 
 def buscar(texto, categoria=""):
@@ -808,6 +839,8 @@ def main():
         info()
     elif orden == "props" and len(a) >= 2:
         props(a[1:])
+    elif orden == "props-volver" and len(a) == 2:
+        props_volver(a[1])
     elif orden == "borrar-mundo" and len(a) == 2:
         borrar_mundo(a[1])
     elif orden == "duplicar" and len(a) == 3:
@@ -836,6 +869,8 @@ def main():
         borrar_mod(a[1])
     elif orden == "restaurar-mods" and len(a) == 2:
         restaurar_mods(a[1])
+    elif orden == "mods-volver" and len(a) == 2:
+        mods_volver(a[1])
     elif orden == "buscar" and 2 <= len(a) <= 3:
         buscar(a[1], a[2] if len(a) == 3 else "")
     elif orden == "buscar-texturas" and len(a) == 2:

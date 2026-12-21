@@ -369,6 +369,7 @@ def _winsrv():
     import winsrv
     import novamc
     novamc.CONFIG["server_dir"] = winsrv.DIR
+    novamc.CONFIG["puerto_java"] = winsrv._puerto_juego()      # si no es 25565, Inicio decia que no estaba en linea
     return winsrv
 
 
@@ -525,7 +526,8 @@ class SesionWindows(_Comun):
             return 1, "", NO_WIN
         try:
             r = subprocess.run(script_cmd(m.group(1), *shlex.split(m.group(2) or "")), input=(entrada or "").encode("utf-8"),
-                               capture_output=True, timeout=timeout, cwd=self.casa, creationflags=0x08000000)
+                               capture_output=True, timeout=timeout, cwd=self.casa, creationflags=0x08000000,
+                               env={**os.environ, "PYTHONIOENCODING": "utf-8"})      # sin esto los acentos llegan rotos
         except subprocess.TimeoutExpired:
             raise TimeoutError(f"El comando tardo mas de {timeout} s")
         return r.returncode, r.stdout.decode("utf-8", "replace"), r.stderr.decode("utf-8", "replace")
@@ -1231,6 +1233,10 @@ def comando_ledger(d):
     return prefijo + f"ledger {op} " + " ".join(partes)
 
 
+# cada cuanto se mira si ya prendio y cuanto se espera tras avisar a los jugadores (las pruebas los bajan)
+PASO_ARRANQUE_WIN_S, PASO_ARRANQUE_S, AVISO_S = 4, 8, 10
+
+
 def servidor_arranca(espera=420):
     """Espera a que Minecraft abra su puerto despues de reiniciar (la PC del servidor tarda 1-3 min).
     Devuelve False en cuanto systemd ve que el servidor se cayo."""
@@ -1238,16 +1244,17 @@ def servidor_arranca(espera=420):
     if SESION.modo == "windows":
         w = _winsrv()
         while time.time() < limite:
-            time.sleep(4)
+            time.sleep(PASO_ARRANQUE_WIN_S)
             if not w.proceso():
                 return False
             if w.puerto_abierto():
                 return True
         return False
     while time.time() < limite:
-        time.sleep(8)
+        time.sleep(PASO_ARRANQUE_S)
         _, out, _ = SESION.ejecutar("systemctl show minecraft -p ActiveState -p SubState --value; "
-                                    "ss -ltn 'sport = :25565' | grep -c LISTEN")
+                                    "p=$(sed -n 's/^server-port=//p' ~/minecraft-server/server.properties 2>/dev/null | tr -dc 0-9); "
+                                    "ss -ltn \"sport = :${p:-25565}\" | grep -c LISTEN")
         lineas = out.split()
         if len(lineas) >= 2 and (lineas[0] in ("failed", "inactive") or lineas[1] == "auto-restart"):
             return False
@@ -1267,11 +1274,11 @@ def _gm(*args, timeout=120):
     return r
 
 
-def _avisar(texto, espera=10):
+def _avisar(texto):
     """Avisa a los jugadores conectados antes de reiniciar (si el servidor no responde, sigue igual)."""
     try:
         _rcon("tellraw @a " + json.dumps({"text": f"[{CONFIG.get('nombre_mensajes') or 'Servidor'}] {texto}", "color": "gold"}))
-        time.sleep(espera)
+        time.sleep(AVISO_S)
     except Exception:
         pass
 
@@ -1372,7 +1379,7 @@ REGLAS_DIAG = [
     ("disco", "mal", re.compile(r"No space left on device"),
      lambda m: ("El disco esta lleno", "No queda espacio en el disco de la computadora del servidor y no puede guardar el mundo. Borra respaldos viejos o mundos que ya no uses.",
                 {"ir": "deshacer", "texto": "Ver respaldos"})),
-    ("mundo_danado", "mal", re.compile(r"(Failed to load level|Exception reading \S*level\.dat|Failed to read level data|Couldn't load world data)"),
+    ("mundo_danado", "mal", re.compile(r"(Failed to load level|Failed to load world data|Exception reading \S*level\.dat|Failed to read level data|Couldn't load world data)"),
      lambda m: ("El mundo parece danado", "El servidor no pudo leer los datos del mundo (puede pasar si la computadora se apago de golpe). Lo mas seguro es restaurar el ultimo respaldo.",
                 {"ir": "deshacer", "texto": "Ver respaldos"})),
     ("trabado", "aviso", re.compile(r"(A single server tick took [\d.]+ seconds|The server has stopped responding|Considering it to be crashed)"),
@@ -1580,8 +1587,8 @@ def validar_cambio(tipo, d):
 
 def _poner_props(cambios):
     antes = _gm("props", *[f"{k}={v}" for k, v in cambios.items()])["antes"]
-    volver = {k: v for k, v in antes.items() if v is not None}     # None = el ajuste no existia
-    return lambda: _gm("props", *[f"{k}={v}" for k, v in volver.items()]) if volver else None
+    # el valor de antes vuelve tal cual, sin validarlo: pudo ponerlo Minecraft (motd=\u00a1Hola\!) o alguien a mano
+    return lambda: _gm("props-volver", json.dumps(antes))
 
 
 def _entrar_a_mundo(nombre, extra_props, lista):
@@ -1611,6 +1618,8 @@ def aplicar_paso(tipo, d):
         info = _gm("info")
         if any(m["nombre"].lower() == d["nombre"].lower() for m in info["mundos"]):
             raise ValueError(f"Ya existe un mundo llamado '{d['nombre']}'.")
+        if d["nombre"].lower() in (c.lower() for c in info["carpetas"]):       # "mods", "logs"...: no es sitio para un mundo
+            raise ValueError(f"Ya existe algo llamado '{d['nombre']}'.")
         if info["disco_libre_mb"] < 1500:
             raise ValueError("Queda muy poco espacio en el disco (menos de 1.5 GB).")
         actual = info["mundo_activo"]
@@ -1627,6 +1636,9 @@ def aplicar_paso(tipo, d):
             deshacer_props()
             if actual:
                 _gm("lista-cargar", actual, "copiar")
+            # el arranque fallido pudo dejarlo a medias; si se queda, no se puede volver a crear con ese nombre
+            if d["nombre"] in _gm("info")["carpetas"]:
+                _gm("borrar-mundo", d["nombre"])
         if d["lista"] == "vacia" and SESION.modo == "windows":     # en Windows no hay shell para printf
             SESION.escribir_bytes("minecraft-server/whitelist.json", b"[]")
         elif d["lista"] == "vacia":
@@ -1692,7 +1704,7 @@ def aplicar_paso(tipo, d):
         return lambda: SESION.ejecutar("rm -f ~/minecraft-server/server-icon.png")
     if tipo == "mods_restaurar":
         fallido = _gm("restaurar-mods", d["carpeta"])["fallido"]
-        return lambda: SESION.ejecutar(f"cd ~/minecraft-server && rm -rf mods && mv {shlex.quote(fallido)} mods")
+        return lambda: _gm("mods-volver", fallido)
     raise ValueError("Accion no valida")
 
 
@@ -1798,17 +1810,22 @@ def aplicar_pendientes(filtro=None):
         OPERACION.release()
 
 
+def aplicar_si_vacio():
+    """Una vuelta de vigilar_pendientes: aplica los cambios de 'cuando no haya nadie' si no hay nadie."""
+    if SESION._pw is None or SESION.modo == "agente" or OPERACION.locked() or not any(p.get("cuando") == "vacio" for p in _pendientes()):
+        return
+    # si la consola no responde (servidor apagado o dormido por el auto-apagado) no se aplica todavia
+    m = re.search(r"There are (\d+)", _rcon("list"))
+    if m and int(m.group(1)) == 0:
+        aplicar_pendientes(lambda p: p.get("cuando") == "vacio")
+
+
 def vigilar_pendientes():
     """Si hay cambios para 'cuando no haya nadie', los aplica en cuanto el servidor se queda vacio."""
     while True:
         time.sleep(30)
         try:
-            if SESION._pw is None or SESION.modo == "agente" or OPERACION.locked() or not any(p.get("cuando") == "vacio" for p in _pendientes()):
-                continue
-            # si la consola no responde (servidor apagado o dormido por el auto-apagado) no se aplica todavia
-            m = re.search(r"There are (\d+)", _rcon("list"))
-            if m and int(m.group(1)) == 0:
-                aplicar_pendientes(lambda p: p.get("cuando") == "vacio")
+            aplicar_si_vacio()
         except Exception:
             pass
 
