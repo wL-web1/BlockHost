@@ -25,13 +25,13 @@ from sesiones import (
 REINICIAR_AGENTE = "Cierra BlockHost por completo (también el icono junto al reloj) y vuelve a abrirlo."
 
 
-def _post_codigo(d, metodo="POST", ruta="/api/agente/codigo"):
+def _post_codigo(d, metodo="POST", ruta="/api/agente/codigo", datos=None):
     """Una llamada al agente por 127.0.0.1. -> (status, cuerpo dict). Huella distinta: RuntimeError."""
     con, huella = _tls_agente("127.0.0.1", d["puerto"])
     try:
         if not _misma_huella(huella, _huella_normal(d["huella"])):
             raise RuntimeError("Contestó otro programa en vez de BlockHost. " + REINICIAR_AGENTE)
-        con.request(metodo, ruta, body=b"{}" if metodo == "POST" else None,
+        con.request(metodo, ruta, body=json.dumps(datos or {}).encode("utf-8") if metodo == "POST" else None,
                     headers={CABECERA_AGENTE: d["credencial"], "Content-Type": "application/json"})
         r = con.getresponse()
         try:
@@ -62,8 +62,9 @@ def _saludar_local(d):
 
 
 def _pedir_codigo_local(d, releer=None):
-    """Pide un codigo al agente de esta PC, comprobando que el certificado es el suyo (huella). Para una PC sin pantalla: entra sin Aceptar."""
-    st, cuerpo = _hablar_local(d, releer)
+    """Pide un codigo al agente de esta PC, comprobando que el certificado es el suyo (huella). Para una PC sin pantalla: lo pide su dueno
+    en la terminal, entra sin Aceptar y solo desde la red de casa."""
+    st, cuerpo = _hablar_local(d, releer, datos={"permiso": "dueno"})
     if st == 200 and cuerpo.get("codigo"):
         return str(cuerpo["codigo"])
     if st == 409 and cuerpo.get("otra_red"):

@@ -299,6 +299,7 @@ const Invitacion = {
     return el("div", { class: "fila-item-txt" }, el("b", {}, `${p.nombre} quiere entrar`),
       el("span", { class: "peq" }, nombrePermiso(p.permiso), " · ", dura[1]), el("span", { class: "peq" }, quePuede(p.permiso, p.puede)),
       p.ya ? el("span", { class: "muted peq" }, "Ya tenía acceso: se cambia por este.") : null,
+      p.desde ? el("span", { class: "muted peq" }, `Lo pide desde ${p.desde}`) : null,
       el("span", { class: "muted peq" }, "Acéptala solo si la conoces."));
   },
   botones(p) {

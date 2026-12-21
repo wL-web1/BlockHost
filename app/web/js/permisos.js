@@ -12,7 +12,7 @@ const INTERRUPTORES = [
   ["prender", "Prender y apagar", "El servidor, y pasar a otro que ya tengas."],
   ["jugadores", "Jugadores", "Mensajes, expulsar, mover y la lista blanca."],
   ["consola", "Consola", "Escribir comandos y hacer operadores.", "Con la consola puede hacer cualquier cosa en el juego."],
-  ["contenido", "Mods y plugins", "Instalar, actualizar y desactivar. No borra.", "Los mods son programas: corren en la PC del servidor."],
+  ["contenido", "Mods y plugins", "Instalar, actualizar y desactivar. No borra.", "Un mod puede hacer de todo en la PC del servidor: solo para gente de confianza."],
   ["mundos", "Mundos", "Crear, traer, copiar y cambiar de mundo. No borra."],
   ["respaldos", "Respaldos", "Hacer uno y copiarlo a su PC. No restaura."],
   ["ajustes", "Ajustes del juego", "Reglas, dificultad, texturas, mensaje e imagen."],

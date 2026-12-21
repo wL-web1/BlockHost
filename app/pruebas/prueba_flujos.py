@@ -217,12 +217,24 @@ class PruebaFlujos(pi.ConNavegador):
                     self.assertGreater(g.p.locator(selector).count(), 0, selector)
                     self.assertEqual(g.p.locator(selector + ":visible").count(), 0, selector)
 
+    def test_como_va_la_pc_a_fondo_segun_el_permiso(self):
+        """Solo mirar no lo ve ni lo pide; un Ayudante lo ve, pero prender y apagar es solo Minecraft."""
+        for permiso, ve, botones in (("mirar", 0, 0), ("ayudante", 1, 1), ("dueno", 1, 2)):
+            with self.subTest(permiso), Panel(modo="agente", permiso=permiso) as panel, self.navegador.abrir(panel, experto=True) as g:
+                g.p.evaluate("() => irA('servidor/ram')")
+                g.quieta()
+                g.p.evaluate("() => PAGINAS.rendimiento.pintarEstado({ servicios: { minecraft: { activo: true }, playit: { activo: true } } })")
+                self.assertEqual(g.p.locator("[data-cat=rendimiento]:visible").count(), ve)
+                self.assertEqual(g.p.locator("[data-cat=rendimiento] .item .grupo-btn:visible").count(), botones)
+                self.assertEqual(g.problemas(), [])
+
     def test_a_medida_se_elige_con_interruptores_y_avisa_lo_peligroso(self):
         with Panel(modo="agente") as panel, self.navegador.abrir(panel) as g:
             g.tocar(pi.menu("ayudantes"))
             g.p.locator("[data-pc=b2] select").select_option("medida")
             ojo = g.p.locator("#modal .etiqueta-peligro:visible")
             self.assertEqual(ojo.count(), 1)                                   # un Ayudante ya cambia mods
+            self.assertIn("puede hacer de todo en la PC", ojo.inner_text())
             g.tocar("#modal [data-puede=consola]")
             self.assertIn("cualquier cosa en el juego", ojo.first.inner_text())
             for quitar in ("contenido", "mundos", "ajustes"):

@@ -2,6 +2,7 @@
 
     cd app && python -m unittest pruebas.prueba_otra_casa -v
 """
+import base64
 import ipaddress
 import json
 import os
@@ -15,6 +16,7 @@ from unittest import mock
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 import agente
 import descubrir
+import pareo
 import privada
 import puerta
 from pruebas import prueba_agente
@@ -107,6 +109,19 @@ class PruebaOtraCasa(unittest.TestCase):
         self.assertEqual((st, r), (200, {"ok": True, "activa": True, "instalado": True, "conectado": True, "otras": 1}))
         self.assertEqual(self._pedir("127.0.0.1", "127.0.0.1", "/api/agente/privada")[1], {"activa": True, "instalado": True, "conectado": True, "otras": 1})
         self.assertEqual(self.estado["bitacora"].ultimas()[0]["frase"], "Dejó entrar desde otra casa")
+
+    def test_el_codigo_de_la_terminal_no_sirve_desde_otra_casa(self):
+        self._poner(True)
+        local, inicio = self.local["credencial"], {"id_pc": "x", "nombre_pc": "X", "msg": base64.b64encode(pareo.PareoControlador("123456").paso1()).decode()}
+        self.assertEqual(self._pedir("127.0.0.1", "127.0.0.1", "/api/agente/codigo", {"permiso": "dueno"}, local)[0], 200)
+        self.assertFalse(self._buscar(AMIGO)["codigo_abierto"])
+        self.assertEqual(self._pedir(AMIGO, PROPIA, "/pareo/inicio", inicio), (409, {"error": "sin_codigo"}))
+        st, r = self._pedir(DE_CASA, "127.0.0.1", "/pareo/inicio", inicio)                      # en casa si, pero no se termina desde afuera
+        self.assertEqual(st, 200)
+        self.assertEqual(self._pedir(AMIGO, PROPIA, "/pareo/confirmar", {"sesion": r["sesion"], "prueba": "eA=="}), (409, {"error": "sin_codigo"}))
+        self.assertEqual(self._pedir("127.0.0.1", "127.0.0.1", "/api/agente/invitar", {"permiso": "mirar"}, local)[0], 200)
+        self.assertTrue(self._buscar(AMIGO)["codigo_abierto"])
+        self.assertEqual(self._pedir(AMIGO, PROPIA, "/pareo/inicio", inicio)[0], 200)
 
     # ---------- buscarse ----------
     def _buscar(self, ip):

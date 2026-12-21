@@ -139,6 +139,7 @@ IDIOMAS.agregar("en", {
   "Quedó desactivado, pero Minecraft todavía usa el archivo. Apaga el servidor y quítalo otra vez.": "It's off, but Minecraft is still using the file. Turn off the server and remove it again.",
   "Datapack quitado.": "Datapack removed.",
   "No se pudo tocar la carpeta del mundo. Prueba otra vez.": "Couldn't change the world folder. Try again.",
+  "Eso solo lo puede hacer el dueño del servidor.": "Only the server owner can do that.",
   "Dejó entrar desde otra casa": "Allowed help from another home",
   "Dejó de permitir entrar desde otra casa": "Stopped allowing help from another home",
   "Hizo una invitación para otra PC": "Made an invitation for another PC",

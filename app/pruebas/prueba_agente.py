@@ -302,7 +302,7 @@ class PruebaAgente(unittest.TestCase):
 
     def test_ayudante_no_da_acceso_ni_restaura_ni_borra(self):
         cred = self._con_permiso("ayudante")
-        self.assertEqual(self._accion(cred, "servicio", accion="start")[0], 200)
+        self.assertEqual(self._accion(cred, "servicio", nombre="minecraft", accion="start")[0], 200)
         for tipo in ("restaurar", "borrar_respaldo", "mundo_borrar", "mod_borrar", "actualizar_blockhost", "energia", "password", "rcon", "instalar_servidor", "algo_nuevo"):
             with self.subTest(tipo):
                 self.assertEqual(self._accion(cred, tipo)[0], 403)
@@ -316,7 +316,7 @@ class PruebaAgente(unittest.TestCase):
         self.assertEqual(self._accion(cred, "servicio")[0], 403)
         st, r, _ = self._llamar("POST", "/api/agente/permiso", {"id": "pc1", "permiso": "ayudante"}, cred=self.local["credencial"])
         self.assertEqual((st, r), (200, {"ok": True}))
-        self.assertEqual(self._accion(cred, "servicio")[0], 200)
+        self.assertEqual(self._accion(cred, "servicio", nombre="minecraft", accion="start")[0], 200)
         self.assertEqual(self._llamar("POST", "/api/agente/permiso", {"id": "pc1", "permiso": "rey"}, cred=self.local["credencial"])[0], 400)
 
     def test_una_pc_de_antes_sigue_siendo_duena(self):
@@ -387,7 +387,7 @@ class PruebaAgente(unittest.TestCase):
                 for grupo, tipos in permisos.ACCIONES.items():
                     for tipo in sorted(tipos):
                         with self.subTest(interruptor=uno, accion=tipo):
-                            self.assertEqual(self._accion(cred, tipo)[0], 200 if grupo in pueden else 403)
+                            self.assertEqual(self._accion(cred, tipo, nombre="minecraft", accion="start")[0], 200 if grupo in pueden else 403)
                 for ruta in ("/api/mods/buscar", "/api/texturas/buscar", "/api/agente/permiso", "/api/agente/codigo", "/api/algo_nuevo"):
                     with self.subTest(interruptor=uno, ruta=ruta):
                         self.assertEqual(self._llamar("POST", ruta, {}, cred=cred)[0], 200 if permisos.puede("medida", ruta, medida=[uno]) else 403)
@@ -568,13 +568,33 @@ class PruebaAgente(unittest.TestCase):
             s.sendall(b"POST /api/accion HTTP/1.1\r\nHost: x\r\nContent-Type: application/json\r\nContent-Length: 90000\r\n\r\n")
             self.assertIn(b"401", s.recv(200))               # contesta sin que llegue el cuerpo
 
-    def test_codigo_desde_pc_emparejada(self):
+    def test_el_codigo_que_entra_sin_aceptar_solo_sale_en_esta_pc(self):
+        """Es para una PC sin pantalla: lo pide la terminal. Ni otro dueno puede, y sin decir el permiso no hay codigo."""
         st, d = self._emparejar(self.estado["codigos"].nuevo())
-        st, r, _ = self._llamar("POST", "/api/agente/codigo", {}, cred=d["credencial"])
-        self.assertEqual(st, 200)
-        self.assertRegex(r["codigo"], r"^[0-9]{6}$")
-        self.assertEqual(r["expira_s"], 300)
-        self.assertEqual(self.estado["codigos"].vigente(), r["codigo"])
+        for cred, cuerpo in ((d["credencial"], {"permiso": "dueno"}), (d["credencial"], {}), (self.local["credencial"], {})):
+            self.assertEqual(self._llamar("POST", "/api/agente/codigo", cuerpo, cred=cred)[0], 400)
+        self.assertIsNone(self.estado["codigos"].vigente())
+        st, r, _ = self._llamar("POST", "/api/agente/codigo", {"permiso": "dueno"}, cred=self.local["credencial"])
+        self.assertEqual((st, r["expira_s"], self.estado["codigos"].vigente()), (200, 300, r["codigo"]))
+
+    def test_prender_es_solo_minecraft_y_no_si_arranca_solo(self):
+        medida = self.estado["pcs"].agregar("m", "M", "medida", ["prender"])
+        dueno = self.estado["pcs"].agregar("d", "D")
+        malos = [{"nombre": "minecraft", "accion": a} for a in ("enable", "disable", "mask", None, ["start"])] + [
+            {"nombre": n, "accion": "stop"} for n in ("playit", "viaproxy", "minecraft\n", None)] + [{}]
+        for cred in (self._con_permiso("ayudante"), medida):
+            for accion in ("start", "stop", "restart"):
+                self.assertEqual(self._accion(cred, "servicio", nombre="minecraft", accion=accion)[0], 200)
+            for malo in malos:
+                with self.subTest(malo):
+                    self.assertEqual(self._accion(cred, "servicio", **malo)[0], 403)
+        self.assertEqual(self._accion(dueno, "servicio", nombre="minecraft", accion="disable")[0], 200)
+
+    def test_el_nombre_de_otra_pc_no_se_disfraza(self):
+        for dice, sale in (("ＰＣ-ＳＡＬＡ", "PC-SALA"), ("a" + "\u0301" * 40 + "b", "á\u0301\u0301b"), ("\u0301\u0301x", "x"), ("PC\u202eALAS", "PCALAS"), ("PC \n\t  de\u200b Ana", "PC de Ana"),
+                           ("José", "José"), ("x" * 900, "x" * 64), ("\u0301\u200b", "")):
+            with self.subTest(dice):
+                self.assertEqual(agente.nombre_limpio(dice), sale)
 
     def test_bajar_respaldo_valida_nombre(self):
         st, r, _ = self._llamar("GET", "/api/agente/bajar?archivo=../x", cred=self.local["credencial"])
@@ -587,15 +607,6 @@ class PruebaAgente(unittest.TestCase):
             f.write(b"datos" * 1000)
         st, datos, _ = self._llamar("GET", "/api/agente/bajar?archivo=" + nombre, cred=self.local["credencial"], crudo=True)
         self.assertEqual((st, datos), (200, b"datos" * 1000))
-
-    def test_codigo_estado_y_conectada(self):
-        st, r, _ = self._llamar("POST", "/api/agente/codigo", {}, cred=self.local["credencial"])
-        st, e, _ = self._llamar("GET", "/api/agente/codigo_estado", cred=self.local["credencial"])
-        self.assertEqual((e["codigo"], e["conectada"]), (r["codigo"], None))
-        self.assertGreater(e["expira_s"], 290)
-        self._emparejar(r["codigo"], nombre="Laptop de Ana")
-        st, e, _ = self._llamar("GET", "/api/agente/codigo_estado", cred=self.local["credencial"])
-        self.assertEqual((e["codigo"], e["expira_s"], e["conectada"]), (None, 0, "Laptop de Ana"))
 
     def test_confirmar_rechaza_si_el_codigo_cambio(self):
         codigo = self.estado["codigos"].nuevo()

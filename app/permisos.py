@@ -25,16 +25,16 @@ RUTAS = {
     VER: {"/api/ping", "/api/sesion", "/api/servidores", "/api/estado", "/api/avance", "/api/avisos/eventos", "/api/jugadores", "/api/respaldos", "/api/mundos",
           "/api/diagnostico", "/api/fluidez", "/api/paso", "/api/tunel", "/api/amigo", "/api/despertador", "/api/horarios", "/api/bedrock", "/api/pendientes",
           "/api/mundos/lista", "/api/mundos/detalle", "/api/datapacks", "/api/preparar", "/api/roles", "/api/reglas", "/api/loader", "/api/icono", "/api/memoria", "/api/instalado", "/api/cabeza",
-          "/api/iconos_mods", "/api/para_jugar", "/api/paquete", "/api/imagen", "/api/windows", "/api/procesos", "/api/agente/salir"},
+          "/api/iconos_mods", "/api/para_jugar", "/api/paquete", "/api/imagen", "/api/windows", "/api/agente/salir"},
     "contenido": {"/api/mods/buscar", "/api/mods/novedades"},
     "respaldos": {"/api/agente/bajar"},
     "ajustes": {"/api/texturas/buscar", "/api/texturas/elegir"},
     BOTONES: {"/api/botones"},
-    REVISAR: {"/api/registro", "/api/seguridad", "/api/tunel/probar"},
+    REVISAR: {"/api/procesos", "/api/registro", "/api/seguridad", "/api/tunel/probar"},
     DUENO: {"/api/ajustes_todos", "/api/avisos", "/api/instalar/detalle", "/api/instalar/eula", "/api/instalar/versiones", "/api/modpack/archivo", "/api/modpack/buscar",
             "/api/modpack/versiones", "/api/traer/archivo", "/api/traer/carpeta", "/api/version/revisar",
             "/api/afuera", "/api/datapacks/archivo", "/api/archivos", "/api/archivos/leer",
-            "/api/agente/aceptar", "/api/agente/bitacora", "/api/agente/codigo", "/api/agente/codigo_estado", "/api/agente/invitacion", "/api/agente/invitar", "/api/agente/pausar", "/api/agente/pcs", "/api/agente/permiso", "/api/agente/privada", "/api/agente/quitar", "/api/agente/red",
+            "/api/agente/aceptar", "/api/agente/bitacora", "/api/agente/codigo", "/api/agente/invitacion", "/api/agente/invitar", "/api/agente/pausar", "/api/agente/pcs", "/api/agente/permiso", "/api/agente/privada", "/api/agente/quitar", "/api/agente/red",
             # cada PC las contesta ella misma, sin pasar por el agente: desde otra no hacen falta
             "/api/abrir_descargas", "/api/abrir_guia", "/api/abrir_privada", "/api/actualizacion", "/api/agente/activar", "/api/agente/activar_remoto", "/api/agente/buscar", "/api/agente/emparejar",
             "/api/agente/estado_local", "/api/agente/olvidar", "/api/agente/prender", "/api/avisos/pc", "/api/buscar", "/api/login", "/api/logout", "/api/pin", "/api/prender",
@@ -97,6 +97,11 @@ FRASES_SEGUN = {"start": "Prendió el servidor", "stop": "Apagó el servidor", "
                 "poweroff": "Apagó la PC del servidor", "reboot": "Reinició la PC del servidor"}
 MAX_LINEAS = 2000
 MAX_DATO = 80
+
+
+def es_del_dueno(tipo, d):
+    """Lo que un permiso no alcanza aunque tenga esa accion: prender y apagar es solo Minecraft, no los demas programas ni si arrancan solos."""
+    return tipo == "servicio" and (d.get("nombre") != "minecraft" or d.get("accion") not in ("start", "stop", "restart"))
 
 
 def invitacion_valida(d):

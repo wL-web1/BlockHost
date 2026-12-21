@@ -148,7 +148,7 @@ class PruebaPedirCodigo(unittest.TestCase):
     def pedir(self, respuestas, releer=lambda: None):
         llamadas = []
 
-        def post(d):
+        def post(d, datos=None):
             llamadas.append(d["credencial"])
             return respuestas.pop(0)
         with mock.patch.object(S, "_post_codigo", post):

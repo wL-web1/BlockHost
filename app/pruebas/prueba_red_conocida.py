@@ -121,7 +121,7 @@ class PruebaAgente(Base):
             self.skipTest("esta PC no tiene red")
         local = self.estado["credencial_local"]
         self.assertEqual(self.pedir(self.fuera, "GET", "/api/agente/pcs", self.otra)[0], 200)
-        codigo = self.pedir("127.0.0.1", "POST", "/api/agente/codigo", local)[1]["codigo"]
+        codigo = self.pedir("127.0.0.1", "POST", "/api/agente/codigo", local, {"permiso": "dueno"})[1]["codigo"]
         self.ir_a(CAFE)
         for metodo, ruta in (("GET", "/api/agente/pcs"), ("POST", "/pareo/inicio"), ("POST", "/api/agente/red")):
             with self.subTest(ruta), self.assertRaises((OSError, http.client.HTTPException)):

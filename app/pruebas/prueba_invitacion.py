@@ -57,6 +57,7 @@ class PruebaInvitacion(unittest.TestCase):
         self.assertEqual(self.estado["pcs"].lista(), [])
         p, = self._piden()
         self.assertEqual((p["nombre"], p["permiso"], p["ya"]), ("PC de Ana", "ayudante", False))
+        self.assertEqual(p["desde"], "127.0.0.1")
         self.assertNotIn("hash", p)
         self.assertEqual(self._aceptar(), (200, {"ok": True, "nombre": "PC de Ana"}))
         self.assertEqual(self._ping(cred), (200, None))

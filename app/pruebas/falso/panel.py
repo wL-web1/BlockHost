@@ -280,7 +280,7 @@ class Panel:
             self.pcs[1].update(vence=AHORA - DIA, vencida=True)
         self.codigo, self.fin, self.oferta = None, "", {"permiso": "ayudante", "puede": [], "dura": 604800}
         self.privada = {"activa": privada, "instalado": privada, "conectado": False, "otras": 0}
-        self.piden, self.espera = [{"id": "p1", "nombre": "PC-DE-ANA", "ya": False, **self.oferta}] if pide else [], False
+        self.piden, self.espera = [{"id": "p1", "nombre": "PC-DE-ANA", "ya": False, "desde": "192.168.1.77", **self.oferta}] if pide else [], False
         self.http = _Servidor(("127.0.0.1", puerto), _Manejador)
         self.http.panel = self
         self.puerto = self.http.server_address[1]
@@ -331,7 +331,8 @@ class Panel:
     def _alcanza(self, ruta, d):
         """Como la PC del servidor de verdad: lo que contesta esta PC pasa, y lo demas segun el permiso."""
         tipo = (d or {}).get("tipo") if ruta == "/api/accion" else None
-        return ruta in S.RUTAS_LOCALES or tipo in S.ACCIONES_LOCALES or permisos.puede(self.permiso, ruta, tipo, self.medida)
+        return ruta in S.RUTAS_LOCALES or tipo in S.ACCIONES_LOCALES or (permisos.puede(self.permiso, ruta, tipo, self.medida)
+            and (self.permiso == permisos.DUENO or not permisos.es_del_dueno(tipo, d or {})))
 
     # ---- quien esta conectado
     @property
@@ -412,7 +413,7 @@ class Panel:
     def pedir_entrar(self, nombre="PC-DE-ANA"):
         """Lo que pasa cuando la otra PC escribe bien el codigo."""
         self.codigo, self.fin = None, "usado"
-        self.piden = [{"id": "p1", "nombre": nombre, "ya": False, **self.oferta}]
+        self.piden = [{"id": "p1", "nombre": nombre, "ya": False, "desde": "192.168.1.77", **self.oferta}]
 
     def aceptar(self, d):
         p, self.piden = self.piden[0], []
@@ -887,7 +888,6 @@ RUTAS = {
     ("GET", "/api/agente/red"): lambda p, d: {"casa": not p.otra_red},
     ("POST", "/api/agente/red"): Panel.confiar_red,
     ("GET", "/api/agente/pcs"): lambda p, d: {"pcs": p.pcs, "yo": "local"},
-    ("GET", "/api/agente/codigo_estado"): lambda p, d: {"codigo": p.codigo, "expira_s": 300 if p.codigo else 0, "conectada": None},
     ("POST", "/api/login"): Panel.login,
     ("POST", "/api/logout"): Panel.logout,
     ("POST", "/api/prender"): _fijo({"ok": True, "mensaje": "Se mandó la señal para prender la PC."}),

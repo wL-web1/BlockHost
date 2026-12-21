@@ -46,7 +46,7 @@ definir("rendimiento", {
       el("div", { class: "fila-item-txt" }, el("b", {}, (nombresSrv[n] || [n])[0]),
         el("span", { class: "muted peq" }, (nombresSrv[n] || [n, ""])[1] + (sv.activo && sv.activo_s != null ? ` · hace ${dur(sv.activo_s)}` : "")
           + (n === "minecraft" && !sv.activo && dormido ? " · dormido" : ""))),
-      el("span", { class: "der grupo-btn" },
+      el("span", { class: "der grupo-btn " + (n === "minecraft" ? "pide-prender" : "solo-dueno") },
         sv.activo ? botonIco("reiniciar", "mini gris", `Reiniciar ${n}`, () => servicio(n, "restart")) : null,
         sv.activo ? boton("Apagar", "stop", "rojo mini", () => servicio(n, "stop"))
                   : boton("Prender", "play", "mini", () => servicio(n, "start")))))));
