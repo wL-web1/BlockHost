@@ -60,13 +60,13 @@ def _huellas_mods(carpetas=CARPETAS_MODS):
     if SESION.modo == "windows":
         archivos = {}
         for carpeta in carpetas:
-            ruta = SESION._ruta("minecraft-server/" + carpeta)
+            ruta = SESION._ruta(SESION.en_servidor(carpeta))
             for archivo in sorted(os.listdir(ruta)) if os.path.isdir(ruta) else []:
                 if JAR_OK.match(archivo):
                     with open(os.path.join(ruta, archivo), "rb") as f:
                         archivos[archivo] = hashlib.file_digest(f, "sha1").hexdigest()
         return archivos
-    _, out, _ = SESION.ejecutar("cd ~/minecraft-server && sha1sum " + " ".join(c + "/*.jar" for c in carpetas) + " 2>/dev/null")
+    _, out, _ = SESION.ejecutar(f"cd {SESION.sh(SESION.en_servidor())} && sha1sum " + " ".join(c + "/*.jar" for c in carpetas) + " 2>/dev/null")
     archivos = {}
     for linea in out.splitlines()[:600]:
         partes = linea.strip().split(None, 1)

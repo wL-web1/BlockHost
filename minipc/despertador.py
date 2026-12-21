@@ -43,7 +43,7 @@ RUN_INFO = "/run/blockhost-despertador.json"     # de root: pid, puerto, si lo d
 NOMBRE_DROPIN = "blockhost-despertador.conf"
 
 MIN_MINUTOS, MAX_MINUTOS, MINUTOS_DEFECTO = 5, 240, 10
-SERVICIO_DEFECTO = "minecraft"
+SERVICIO_DEFECTO, CARPETA_DEFECTO, PUERTO_DEFECTO = "minecraft", "minecraft-server", 25565
 # el config lo puede cambiar cualquier programa del usuario y esto corre como root: solo servicios de Minecraft
 RE_SERVICIO = re.compile(r"^(?:minecraft|mc)(?:-[a-z0-9_-]{1,32})?$")
 RE_USUARIO = re.compile(r"^[a-z_][a-z0-9_-]{0,31}$")
@@ -421,7 +421,7 @@ def normalizar_config(obj, home):
     carpeta = obj.get("carpeta")
     if (not isinstance(carpeta, str) or not carpeta.startswith("/") or "\x00" in carpeta
             or len(carpeta) > 1024 or "/../" in carpeta + "/"):
-        carpeta = os.path.join(home, "minecraft-server")
+        carpeta = os.path.join(home, CARPETA_DEFECTO)
     return {
         "activo": d.get("activo") is True,
         "minutos": _entero(d.get("minutos"), MIN_MINUTOS, MAX_MINUTOS, MINUTOS_DEFECTO),
@@ -451,7 +451,7 @@ def leer_propiedades(carpeta):
     if not re.fullmatch(r"(\d{1,3}\.){3}\d{1,3}", ip) or any(int(p) > 255 for p in ip.split(".")) \
             or ip == "0.0.0.0":
         ip = ""
-    return {"puerto": num("server-port", 1, 65535, 25565),
+    return {"puerto": num("server-port", 1, 65535, PUERTO_DEFECTO),
             "max_jugadores": num("max-players", 0, 1000000, 20),
             "ip": ip}
 
@@ -793,7 +793,7 @@ def cmd_soltar(ruta_run=RUN_INFO, ruta_bandera=BANDERA, espera=10.0, vivo=proces
         pid = info.get("pid")
         if not vivo(pid):
             return 0
-        puerto = _entero(info.get("puerto"), 1, 65535, 25565, recortar=False)
+        puerto = _entero(info.get("puerto"), 1, 65535, PUERTO_DEFECTO, recortar=False)
         try:
             fd = os.open(ruta_bandera, os.O_WRONLY | os.O_CREAT | getattr(os, "O_NOFOLLOW", 0), 0o600)
             os.close(fd)

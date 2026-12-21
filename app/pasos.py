@@ -10,7 +10,7 @@ import shutil
 import time
 
 from nucleo import OPCION_RARA
-from ordenes import _gm
+from ordenes import _gm, de_servicio
 from sesiones import SESION, _winsrv
 
 
@@ -43,9 +43,9 @@ def _mundo_crear(d, apuntar):
     _guardar_lista_actual(info, apuntar)
     _poner_props({"level-name": d["nombre"], "level-seed": d["semilla"], "level-type": d["tipo_mundo"]}, apuntar)
     if d["lista"] == "vacia" and SESION.modo == "windows":     # en Windows no hay shell para printf
-        SESION.escribir_bytes("minecraft-server/whitelist.json", b"[]")
+        SESION.escribir_bytes(SESION.en_servidor("whitelist.json"), b"[]")
     elif d["lista"] == "vacia":
-        SESION.ejecutar("cd ~/minecraft-server && printf '[]' > whitelist.json")
+        SESION.ejecutar(f"cd {SESION.sh(SESION.en_servidor())} && printf '[]' > whitelist.json")
 
 
 def guardar_listas_nuevas(pasos):
@@ -125,12 +125,12 @@ def _memoria_servidor(d, apuntar):
 
 
 def _icono_servidor(d, apuntar):
-    _, out, _ = SESION.ejecutar("cd ~/minecraft-server && rm -f server-icon.png.anterior && if [ -f server-icon.png ]; "
+    _, out, _ = SESION.ejecutar(f"cd {SESION.sh(SESION.en_servidor())} && rm -f server-icon.png.anterior && if [ -f server-icon.png ]; "
                                 "then cp -p server-icon.png server-icon.png.anterior && echo HABIA; else echo NADA; fi")
     if "HABIA" not in out and "NADA" not in out:
         raise RuntimeError("No se pudo guardar la imagen en la PC del servidor. Prueba otra vez.")
     apuntar(["icono", "HABIA" in out])
-    _, out, _ = SESION.ejecutar("cd ~/minecraft-server && base64 -d > server-icon.png.nuevo && mv server-icon.png.nuevo server-icon.png "
+    _, out, _ = SESION.ejecutar(f"cd {SESION.sh(SESION.en_servidor())} && base64 -d > server-icon.png.nuevo && mv server-icon.png.nuevo server-icon.png "
                                 "&& echo LISTO", entrada=d["png"])
     if "LISTO" not in out:
         raise RuntimeError("No se pudo guardar la imagen en la PC del servidor. Prueba otra vez.")
@@ -179,9 +179,9 @@ def _volver_ram(xms, xmx):
 
 def _volver_icono(habia):
     if habia:
-        SESION.ejecutar("cd ~/minecraft-server && if [ -f server-icon.png.anterior ]; then mv server-icon.png.anterior server-icon.png; fi")
+        SESION.ejecutar(f"cd {SESION.sh(SESION.en_servidor())} && if [ -f server-icon.png.anterior ]; then mv server-icon.png.anterior server-icon.png; fi")
     else:
-        SESION.ejecutar("rm -f ~/minecraft-server/server-icon.png")
+        SESION.ejecutar("rm -f " + SESION.sh(SESION.en_servidor("server-icon.png")))
 
 
 DESHACER = {"props": lambda antes: _gm("props-volver", json.dumps(antes)), "lista": lambda mundo: _gm("lista-cargar", mundo, "copiar"),
@@ -227,7 +227,7 @@ def _memoria(*args):
     if SESION.modo == "windows":
         return _memoria_windows(*args)
     ruta = f"/home/{SESION.usuario}/BlockHost/memoria.py"
-    cmd = "python3 " + shlex.quote(ruta) + " " + " ".join(shlex.quote(a) for a in args)
+    cmd = "python3 " + shlex.quote(ruta) + " " + " ".join(shlex.quote(a) for a in (*args, *de_servicio()))
     _, out, err = SESION.ejecutar(cmd) if args[0] == "ver" else SESION.root(cmd)
     try:
         return json.loads(out.strip().splitlines()[-1])

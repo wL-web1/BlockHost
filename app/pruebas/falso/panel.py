@@ -413,7 +413,7 @@ class Panel:
     def instalado(self, d):
         hay = self.servidor not in ("sin crear", "creando")
         creando = {"paso": 3, "total": 8, "pasos": PASOS_INSTALAR, "texto": "Descargando Paper 1.21.4 (48 MB)...", "tipo": "paper", "version": MC}
-        return {"instalado": hay, "carpeta": hay, "servicio": hay, "instalando": self.servidor == "creando", "apt": True, "windows": self.en_windows,
+        return {"instalado": hay, "carpeta": hay, "servicio": hay, "instalando": self.servidor == "creando", "puede": True, "windows": self.en_windows,
                 "progreso": creando if self.servidor == "creando" else None, "servidor": {"tipo": "fabric", "version": MC} if hay else None}
 
     def para_jugar(self, d):

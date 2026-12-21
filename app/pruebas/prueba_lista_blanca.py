@@ -6,7 +6,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from pruebas.programa import S  # noqa: E402
 
 
-class Sesion:
+class Sesion(S.Lugar):
     """Sesion remota falsa: guarda los comandos y contesta 0."""
     modo = "remoto"
 

@@ -439,7 +439,7 @@ class PruebaRootRealPorAgente(unittest.TestCase):
         self.sesion = agente.SesionLocalAgente(types.SimpleNamespace(SesionLocal=_Base))
         self.sesion.usuario = "nova"
         self.parches = [mock.patch.object(S, "LOG_F", os.path.join(self.tmp, "acciones.log")),
-                        mock.patch.object(S, "estado_instalacion", return_value={"carpeta": False, "servicio": False, "instalando": False, "apt": True})]
+                        mock.patch.object(S, "estado_instalacion", return_value={"carpeta": False, "servicio": False, "instalando": False, "puede": True})]
         for p in self.parches:
             p.start()
         S.SESION.usar(self.sesion)

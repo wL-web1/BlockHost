@@ -5,7 +5,8 @@ import re
 import shlex
 import time
 
-from nucleo import CONFIG, GM, NOMBRE_OK, REMOTO
+import perfil
+from nucleo import CONFIG, GM, NOMBRE_OK, REMOTO, anotar
 from sesiones import SESION, _winsrv
 
 
@@ -80,7 +81,7 @@ def _lista_blanca_activa(activa):
         os.replace(temporal, ruta)
     else:
         codigo, out, err = SESION.ejecutar(
-            "cd ~/minecraft-server && if grep -q '^white-list=' server.properties; "
+            f"cd {SESION.sh(SESION.en_servidor())} && if grep -q '^white-list=' server.properties; "
             f"then sed -i 's/^white-list=.*/white-list={valor}/' server.properties; "
             f"else printf '\\nwhite-list={valor}\\n' >> server.properties; fi")
         if codigo:
@@ -142,12 +143,32 @@ def _mirar_arranque_windows():
 
 
 def _mirar_arranque_linux():
-    _, out, _ = SESION.ejecutar("systemctl show minecraft -p ActiveState -p SubState --value; "
-                                "p=$(sed -n 's/^server-port=//p' ~/minecraft-server/server.properties 2>/dev/null | tr -dc 0-9); "
-                                "ss -ltn \"sport = :${p:-25565}\" | grep -c LISTEN; "
-                                "grep -c 'Done (' ~/minecraft-server/logs/latest.log 2>/dev/null || echo 0")
+    srv = SESION.sh(SESION.en_servidor())
+    _, out, _ = SESION.ejecutar(f"systemctl show {SESION.servicio} -p ActiveState -p SubState --value; "
+                                f"p=$(sed -n 's/^server-port=//p' {srv}/server.properties 2>/dev/null | tr -dc 0-9); "
+                                f"ss -ltn \"sport = :${{p:-{perfil.PUERTO}}}\" | grep -c LISTEN; "
+                                f"grep -c 'Done (' {srv}/logs/latest.log 2>/dev/null || echo 0")
     r = [*out.split(), "", "", "", ""]
     return r[0] in ("failed", "inactive") or r[1] == "auto-restart", r[2] not in ("", "0"), r[3] not in ("", "0")
+
+
+def de_servicio():
+    """Lo que se agrega a una orden de root para que sea de este servidor. Nada si es el primero."""
+    return [] if SESION.servicio == perfil.SERVICIO else [SESION.servicio]
+
+
+def puerto_servidor():
+    """El puerto para entrar al servidor elegido. Si no se puede leer, el de siempre."""
+    if SESION.modo == "windows":
+        return _winsrv()._puerto_juego()
+    if SESION._pw is None or SESION.modo == "agente":
+        return perfil.PUERTO
+    try:
+        _, out, _ = SESION.ejecutar(f"sed -n 's/^server-port=//p' {SESION.sh(SESION.en_servidor('server.properties'))} 2>/dev/null", timeout=10)
+    except Exception as e:
+        anotar(f"puerto del servidor: {type(e).__name__}")
+        return perfil.PUERTO
+    return perfil.puerto({"server-port": out.strip()})
 
 
 def servidor_arranca(espera=420):
@@ -201,8 +222,9 @@ TIMEOUT_SERVICIO_S = 240            # systemd le da 90 s a Minecraft para guarda
 def _mc(accion_systemd):
     if SESION.modo == "windows":
         return _mc_windows(accion_systemd)
-    previo = "systemctl reset-failed minecraft 2>/dev/null; " if accion_systemd in ("start", "restart") else ""
-    codigo, out, err = SESION.root(f"sh -c '{previo}systemctl {accion_systemd} minecraft'", timeout=TIMEOUT_SERVICIO_S)
+    servicio = SESION.servicio
+    previo = f"systemctl reset-failed {servicio} 2>/dev/null; " if accion_systemd in ("start", "restart") else ""
+    codigo, out, err = SESION.root(f"sh -c '{previo}systemctl {accion_systemd} {servicio}'", timeout=TIMEOUT_SERVICIO_S)
     if codigo:
         verbo = {"start": "prender", "stop": "apagar"}.get(accion_systemd, "reiniciar")
         raise RuntimeError(f"No se pudo {verbo} el servidor: " + (out + err).strip()[-200:])
@@ -215,7 +237,7 @@ def _errores_log():
     except Exception:
         lineas = []
     try:
-        _, out, _ = SESION.root("journalctl -u minecraft -n 150 --no-pager -o cat")
+        _, out, _ = SESION.root(f"journalctl -u {SESION.servicio} -n 150 --no-pager -o cat")
         claves = re.compile(r"(Incompatible|requires|missing|wrong version|potential solution|Install |Replace |Remove |"
                             r"Mod resolution failed|Caused by|FATAL)", re.I)
         for l in out.splitlines():

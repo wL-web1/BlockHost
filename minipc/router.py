@@ -29,7 +29,7 @@ ESPERA_S = 2.5
 SERVICIOS = ("WANIPConnection:2", "WANIPConnection:1", "WANPPPConnection:1")
 NOMBRE = "BlockHost"
 MAX_RESPUESTA = 200_000
-GUARDADO = os.path.join(os.path.expanduser("~"), "BlockHost", "router.json")
+GUARDADO = os.path.join(novamc.PERFIL.datos, "router.json")
 NO_EXISTE, OCUPADO = 714, 718
 SOBRE = (b'<?xml version="1.0"?><s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/" s:encodingStyle="http://schemas.xmlsoap.org/soap/encoding/">'
          b'<s:Body><u:%s xmlns:u="%s">%s</u:%s></s:Body></s:Envelope>')

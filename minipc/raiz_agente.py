@@ -5,18 +5,19 @@ BlockHost - ayudante de root del agente (Linux).
 Se instala en /usr/local/lib/blockhost/ (de root, que el usuario no puede cambiar) y es lo UNICO que el
 agente puede correr con `sudo -n` sin contrasena. Acepta solo estas ordenes, las valida y nunca usa una shell:
 
-  servicio ACCION UNIDAD       start|stop|restart|reset-failed|enable|disable  (minecraft|playit|viaproxy)
+  servicio ACCION UNIDAD       start|stop|restart|reset-failed|enable|disable  (minecraft, minecraft-ID, playit o viaproxy)
   servicio restart blockhost-agente   solo reiniciar el agente, sin esperar (nada mas con esa unidad)
   version                      imprime la version del ayudante
   registro UNIDAD LINEAS       journalctl de la unidad, 1..2000 lineas
   matar PID SENAL              15|9|19|18; solo procesos del usuario o de minecraft/playit/viaproxy
   prioridad PID NICE           -10..19; mismos procesos
   energia reboot|poweroff      en 3 segundos
-  memoria poner XMS XMX | memoria deshacer
-  respaldo poner HH:MM | respaldo quitar    a que hora se hace el respaldo diario (lo corre quien llamo con sudo)
-  restaurar RUTA               /home/USUARIO/respaldos/novamc-....tar.gz (USUARIO = quien llamo con sudo)
+  memoria poner XMS XMX [SERVICIO] | memoria deshacer [SERVICIO]
+  respaldo poner HH:MM [SERVICIO] | respaldo quitar [SERVICIO]    a que hora se hace el respaldo diario (lo corre quien llamo con sudo)
+  restaurar RUTA               /home/USUARIO/respaldos/novamc-....tar.gz (USUARIO = quien llamo con sudo), o el de otro
+                               servidor suyo: /home/USUARIO/BlockHost/servidores/ID/respaldos/...
 
-Root solo hace `systemctl stop/start minecraft` en restaurar; copiar y mover archivos lo hace el usuario
+SERVICIO y ID son de un servidor de Minecraft (ver perfil.py). Root solo hace `systemctl stop/start` en restaurar; copiar y mover archivos lo hace el usuario
 (el ayudante baja sus permisos), porque esas carpetas las controla el usuario.
 
 Solo libreria estandar.
@@ -29,13 +30,16 @@ import sys
 DIR_LIB = "/usr/local/lib/blockhost"
 PYTHON = "/usr/bin/python3"
 VERSION_AYUDANTE = 3
-UNIDADES = ("minecraft", "playit", "viaproxy")
+CARPETA = "minecraft-server"
+ID = r"[a-z0-9](?:[a-z0-9-]{0,22}[a-z0-9])?"
+RE_SERVICIO = re.compile("minecraft(?:-" + ID + ")?")
+PUENTES = ("playit", "viaproxy")
 UNIDAD_AGENTE = "blockhost-agente"
-SERVICIOS_PROCESOS = ("minecraft.service", "playit.service", "viaproxy.service")
+RE_CGROUP = re.compile(r"/system\.slice/(?:minecraft(?:-" + ID + r")?|playit|viaproxy)\.service(?:/.*)?")
 ACCIONES = ("start", "stop", "restart", "reset-failed", "enable", "disable")
 SENALES = (15, 9, 19, 18)
 RE_USUARIO = re.compile(r"^[a-z_][a-z0-9_-]{0,31}$")
-RE_RESPALDO = re.compile(r"^/home/([a-z_][a-z0-9_-]{0,31})/respaldos/novamc-\d{4}-\d{2}-\d{2}_\d{4}\.tar\.gz$")
+RE_RESPALDO = re.compile(r"/home/([a-z_][a-z0-9_-]{0,31})(?:/BlockHost/servidores/(" + ID + r"))?/respaldos/novamc-\d{4}-\d{2}-\d{2}_\d{4}\.tar\.gz")
 RE_MUNDO = re.compile(r"^[A-Za-z0-9_ -]{1,64}$")
 RE_HORA = re.compile(r"^([01][0-9]|2[0-3]):[0-5][0-9]\Z")
 RE_NUM = re.compile(r"^[0-9]{1,9}$")
@@ -108,11 +112,8 @@ def _quien_llama(env, sis):
 def _en_servicio_permitido(texto):
     """True si algun cgroup es exactamente /system.slice/<unidad>.service (o algo dentro de ella)."""
     for linea in texto.splitlines():
-        ruta = linea.split(":", 2)[-1].strip()
-        for u in SERVICIOS_PROCESOS:
-            base = "/system.slice/" + u
-            if ruta == base or ruta.startswith(base + "/"):
-                return True
+        if RE_CGROUP.fullmatch(linea.split(":", 2)[-1].strip()):
+            return True
     return False
 
 
@@ -129,9 +130,16 @@ def _pid(txt, env, sis):
 
 
 def _unidad(txt):
-    if txt not in UNIDADES:
+    if txt not in PUENTES and not RE_SERVICIO.fullmatch(txt):
         raise Rechazo("Ese programa no se puede tocar desde aquí.")
     return txt
+
+
+def _servicio(a):
+    """Lo que sobra de la orden: el servicio de otro servidor, o nada."""
+    if len(a) > 1 or a and not RE_SERVICIO.fullmatch(a[0]):
+        raise Rechazo("Ese servidor no es válido.")
+    return a
 
 
 def construir(argv, env=None, sis=None):
@@ -179,29 +187,29 @@ def construir(argv, env=None, sis=None):
         return [("run", [ruta_bin("systemd-run"), "--on-active=3", ruta_bin("systemctl"), a[0]], False)]
     if verbo == "memoria":
         script = DIR_LIB + "/memoria.py"
-        if a == ["deshacer"]:
-            return [("run", [PYTHON, "-I", script, "deshacer"], False)]
-        if len(a) == 3 and a[0] == "poner" and RE_NUM.match(a[1]) and RE_NUM.match(a[2]):
-            return [("run", [PYTHON, "-I", script, "poner", str(int(a[1])), str(int(a[2]))], False)]
+        if a[:1] == ["deshacer"]:
+            return [("run", [PYTHON, "-I", script, "deshacer", *_servicio(a[1:])], False)]
+        if len(a) >= 3 and a[0] == "poner" and RE_NUM.match(a[1]) and RE_NUM.match(a[2]):
+            return [("run", [PYTHON, "-I", script, "poner", str(int(a[1])), str(int(a[2])), *_servicio(a[3:])], False)]
         raise Rechazo("La RAM tiene que ser un número.")
     if verbo == "respaldo":
         script = DIR_LIB + "/respaldo_diario.py"
-        if a == ["quitar"]:
-            return [("run", [PYTHON, "-I", script, "quitar"], False)]
-        if len(a) == 2 and a[0] == "poner" and RE_HORA.match(a[1]):
-            return [("run", [PYTHON, "-I", script, "poner", _quien_llama(env, sis)[0], a[1]], False)]
+        if a[:1] == ["quitar"]:
+            return [("run", [PYTHON, "-I", script, "quitar", *_servicio(a[1:])], False)]
+        if len(a) >= 2 and a[0] == "poner" and RE_HORA.match(a[1]):
+            return [("run", [PYTHON, "-I", script, "poner", _quien_llama(env, sis)[0], a[1], *_servicio(a[2:])], False)]
         raise Rechazo("Esa hora no es válida. Escríbela así: 04:00.")
     if verbo == "restaurar" and len(a) == 1:
-        m = RE_RESPALDO.match(a[0])
+        m = RE_RESPALDO.fullmatch(a[0])
         nombre, uid, gid, casa = _quien_llama(env, sis)
-        if not m or m.group(1) != nombre or not a[0].startswith(casa + "/respaldos/"):
+        if not m or m.group(1) != nombre or not a[0].startswith(casa + "/"):
             raise Rechazo("Ese respaldo no es válido. Elige otro de la lista.")
-        sc = ruta_bin("systemctl")
-        # root solo para/prende el servicio fijo; lo demas lo hace el usuario
-        return [("run", [sc, "stop", "minecraft"], False),
+        sc, servicio = ruta_bin("systemctl"), "minecraft-" + m.group(2) if m.group(2) else "minecraft"
+        # root solo para y prende el servicio; lo demas lo hace el usuario
+        return [("run", [sc, "stop", servicio], False),
                 ("user", [PYTHON, "-I", DIR_LIB + "/raiz_agente.py", MODO_USUARIO, a[0]], nombre),
-                ("run", [sc, "reset-failed", "minecraft"], True),
-                ("run", [sc, "start", "minecraft"], "siempre")]
+                ("run", [sc, "reset-failed", servicio], True),
+                ("run", [sc, "start", servicio], "siempre")]
     raise Rechazo(MENSAJE_NO)
 
 
@@ -212,7 +220,7 @@ def restaurar_como_usuario(archivo, casa, uid, fecha=None, salida=print):
     import tarfile
     import tempfile
     import time
-    srv = os.path.join(casa, "minecraft-server")
+    srv = os.path.join(casa, CARPETA)
     try:
         st = os.lstat(srv)
     except OSError:
@@ -235,7 +243,7 @@ def restaurar_como_usuario(archivo, casa, uid, fecha=None, salida=print):
     destino_mundo = os.path.join(srv, mundo)
     if os.path.islink(destino_mundo):
         raise Rechazo("La carpeta del mundo es un enlace. No se cambió nada.")
-    prefijo = "minecraft-server/" + mundo
+    prefijo = CARPETA + "/" + mundo
     tmp = tempfile.mkdtemp(prefix=".restaurar-", dir=casa)
     try:
         salida("1/3 Revisando el respaldo...")
@@ -254,7 +262,7 @@ def restaurar_como_usuario(archivo, casa, uid, fecha=None, salida=print):
                     tf.extract(m, tmp, filter="data")
                 except TypeError:           # Python sin filtros de tar: ya revisamos cada miembro arriba
                     tf.extract(m, tmp)
-        nuevo = os.path.join(tmp, "minecraft-server", mundo)
+        nuevo = os.path.join(tmp, CARPETA, mundo)
         if not os.path.isfile(os.path.join(nuevo, "level.dat")):
             raise Rechazo("El respaldo no tiene un mundo. No se cambió nada.")
         fecha = fecha or time.strftime("%Y%m%d-%H%M%S")
@@ -340,7 +348,9 @@ def main(argv):
             print(MENSAJE_NO, file=sys.stderr)
             return 2
         try:
-            restaurar_como_usuario(argv[1], os.environ.get("HOME", ""), os.geteuid())
+            if not RE_RESPALDO.fullmatch(argv[1]) or not argv[1].startswith(os.environ.get("HOME", "?") + "/"):
+                raise Rechazo("Ese respaldo no es válido. Elige otro de la lista.")
+            restaurar_como_usuario(argv[1], os.path.dirname(os.path.dirname(argv[1])), os.geteuid())
         except (Rechazo, OSError, ValueError) as e:
             print(str(e), file=sys.stderr)
             return 1

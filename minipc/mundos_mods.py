@@ -41,8 +41,9 @@ from datetime import datetime, timedelta
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import extras  # noqa: E402
 import internet  # noqa: E402
+import perfil  # noqa: E402
 
-SRV = os.path.join(os.path.expanduser("~"), "minecraft-server")
+SRV = perfil.actual().carpeta
 PROPS = os.path.join(SRV, "server.properties")
 TIPO = extras.tipo_servidor(SRV)
 MODS, APAGADOS = extras.carpetas(SRV, TIPO)
@@ -293,10 +294,8 @@ def valor_ajuste(k, v):
 
 def clave_consola():
     """Contrasena nueva para la consola interna. Con el servidor prendido no: seguiria usando la de antes."""
-    p = leer_props()
-    puerto = p.get("server-port", "25565").strip()
     try:
-        socket.create_connection(("127.0.0.1", int(puerto) if puerto.isdigit() else 25565), timeout=1.5).close()
+        socket.create_connection(("127.0.0.1", perfil.puerto(leer_props())), timeout=1.5).close()
     except OSError:
         escribir_props({"rcon.password": secrets.token_urlsafe(18)})
         salir({"ok": True, "mensaje": "La consola tiene una contraseña nueva."})

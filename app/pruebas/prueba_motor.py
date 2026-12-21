@@ -24,6 +24,7 @@ from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from pruebas.falso import minecraft as falso  # noqa: E402
+from pruebas.programa import S as _S  # noqa: E402   pone app/ en la ruta
 from pruebas.falso.casa import APP, MINECRAFT, WINDOWS, Casa  # noqa: E402
 
 casa = None
@@ -33,6 +34,21 @@ LISTA = "novamc-lista-blanca.json"
 def setUpModule():
     global casa
     casa = Casa()
+
+
+class OtroLugar:
+    """Las mismas pruebas con un servidor que no es el primero: otra carpeta, otro servicio y otros puertos."""
+
+    @classmethod
+    def setUpClass(cls):
+        global casa
+        cls.primera, casa = casa, Casa(otra=True)
+
+    @classmethod
+    def tearDownClass(cls):
+        global casa
+        casa.borrar()
+        casa = cls.primera
 
 
 def tearDownModule():
@@ -385,8 +401,8 @@ class Motor(Base):
     def test_si_restaurar_falla_vuelve_el_mundo_y_se_prende(self):
         self.prender()
         nombre = "novamc-2026-01-02_0304.tar.gz"
-        os.makedirs(os.path.join(casa.raiz, "respaldos"))
-        with tarfile.open(os.path.join(casa.raiz, "respaldos", nombre), "w:gz") as t:
+        os.makedirs(os.path.join(casa.hogar, "respaldos"))
+        with tarfile.open(os.path.join(casa.hogar, "respaldos", nombre), "w:gz") as t:
             t.add(casa.ruta("world", "level.dat"), "minecraft-server/world/level.dat")
         casa.escribir("world/marca.txt", "de ahora")
         programa = """if 1:
@@ -404,7 +420,7 @@ class Motor(Base):
         self.assertEqual(r.returncode, 1)
         self.assertIn("Quedó el de antes.", r.stdout.decode("utf-8"))
         self.assertEqual(casa.leer("world/marca.txt"), "de ahora")
-        self.assertEqual([n for n in os.listdir(casa.raiz) if "restaurando" in n], [])
+        self.assertEqual([n for n in os.listdir(casa.hogar) if "restaurando" in n], [])
         casa.esperar(self.en_linea)
 
     def test_respaldar_con_el_servidor_prendido_restaurar_y_segunda_carpeta(self):
@@ -427,7 +443,7 @@ class Motor(Base):
         self.assertEqual(casa.leer("world/marca.txt"), "del respaldo")
         casa.esperar(self.en_linea)
         pid = casa.vivos()[0].pid
-        with open(os.path.join(casa.raiz, "respaldos", nombre), "r+b") as f:
+        with open(os.path.join(casa.hogar, "respaldos", nombre), "r+b") as f:
             f.truncate(500)
         codigo, msg = self.cambiar("restaurar", archivo=nombre)
         self.assertEqual((codigo, casa.vivos()[0].pid), (1, pid))          # ni se apago
@@ -443,7 +459,7 @@ class Corte(BaseException):
     """Se fue la luz."""
 
 
-class PcLinux:
+class PcLinux(_S.Lugar):
     """Una PC Linux de mentira: corre los scripts de minipc/ de verdad y hace de systemd."""
     modo, _pw, usuario = "remoto", "", "mc"
 
@@ -468,7 +484,7 @@ class PcLinux:
         return self._contar(self._root(comando))
 
     def _ejecutar(self, comando, timeout):
-        if comando.startswith("systemctl show minecraft"):
+        if comando.startswith(f"systemctl show {self.servicio} "):
             si = int(self.estado == "active")
             return 0, f"{self.estado}\n{'running' if si else 'dead'}\n{si}\n{si}\n", ""
         if comando.endswith("printf '[]' > whitelist.json"):
@@ -496,7 +512,7 @@ class PcLinux:
         return codigo, salida.getvalue(), ""
 
     def _root(self, comando):
-        orden = re.search(r"systemctl (start|stop) minecraft", comando)
+        orden = re.search(rf"systemctl (start|stop) {self.servicio}'", comando)
         if orden and orden.group(1) in self.no_puede:
             return 1, "", "Job for minecraft.service failed."
         if orden:
@@ -851,6 +867,25 @@ class Falso(Base):
         casa.escribir("server.properties", casa.leer("server.properties").replace("level-name=world", "level-name=otro"))
         self.assertEqual(self.abrir().wait(10), 1)
         self.assertIn("puerto", [p["id"] for p in self.S.explicar_errores(casa.leer("logs", "latest.log"))])
+
+
+class MotorEnOtroLugar(OtroLugar, Motor):
+    def test_no_toca_el_primer_servidor(self):
+        self.prender()
+        self.cambiar("ajustes_servidor", cambios={"pvp": "false"})
+        self.assertEqual(self.cambiar("respaldo_ahora")[0], 0)
+        self.assertFalse(os.path.exists(os.path.join(casa.raiz, "minecraft-server")))
+        self.assertFalse(os.path.exists(os.path.join(casa.raiz, "respaldos")))
+        self.assertEqual(os.listdir(os.path.join(casa.raiz, "BlockHost")), ["servidores.json"])
+
+
+class ReglasEnOtroLugar(OtroLugar, Reglas):
+    def test_las_ordenes_nombran_su_servicio(self):
+        self.assertEqual((self.pc.servicio, self.pc.en_servidor("mods")), ("minecraft-amigos", "BlockHost/servidores/amigos/minecraft-server/mods"))
+
+
+class NadaAMediasEnOtroLugar(OtroLugar, NadaAMedias):
+    pass
 
 
 if __name__ == "__main__":

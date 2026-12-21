@@ -6,6 +6,7 @@ import json
 import re
 
 from nucleo import OPCION_RARA, RESPALDO_OK, anotar
+from ordenes import de_servicio
 from sesiones import SESION, _winsrv
 
 HORA_OK = re.compile(r"(?:[01]\d|2[0-3]):[0-5]\d")
@@ -53,5 +54,5 @@ def _programar(cambios):
         _winsrv().guardar_opciones(cambios)
         return 0, ""
     u = SESION.usuario
-    codigo, out, err = SESION.root(f"python3 /home/{u}/BlockHost/respaldo_diario.py " + (f"poner {u} {hora}" if activo else "quitar"))
+    codigo, out, err = SESION.root(f"python3 /home/{u}/BlockHost/respaldo_diario.py " + " ".join(["poner", u, hora] if activo else ["quitar"]) + "".join(" " + s for s in de_servicio()))
     return codigo, (out or err).strip()[-300:]

@@ -7,6 +7,7 @@ import subprocess
 
 import diario
 import modpacks
+import perfil
 from nucleo import anotar, cargar
 from ordenes import _texto
 from sesiones import SESION, _winsrv, script_cmd
@@ -26,13 +27,14 @@ def estado_instalacion():
         servicio = w.leer_arranque() is not None
         instalando = (INSTALADOR[0] is not None and INSTALADOR[0].poll() is None) or bool(progreso and not progreso.get("fin") and _instalando_windows())
         return {"instalado": carpeta and servicio, "carpeta": carpeta, "servicio": servicio, "instalando": instalando,
-                "apt": True, "windows": True, "progreso": progreso or None,
+                "puede": True, "windows": True, "progreso": progreso or None,
                 "servidor": cfg.get("servidor") if isinstance(cfg.get("servidor"), dict) else None}
-    _, out, _ = SESION.ejecutar("test -n \"$(ls -A ~/minecraft-server 2>/dev/null)\" && echo CARPETA; "
-                                "systemctl cat minecraft >/dev/null 2>&1 && echo SERVICIO; "
+    datos = SESION.sh(SESION.en_casa(perfil.DATOS))
+    _, out, _ = SESION.ejecutar(f"test -n \"$(ls -A {SESION.sh(SESION.en_servidor())} 2>/dev/null)\" && echo CARPETA; "
+                                f"systemctl cat {SESION.servicio} >/dev/null 2>&1 && echo SERVICIO; "
                                 "pgrep -f '[i]nstalar_servidor[.]py' >/dev/null && echo INSTALANDO; "     # [i]: que no se encuentre a si mismo
-                                "command -v apt-get >/dev/null && echo APT; echo @@CFG; cat ~/BlockHost/config.json 2>/dev/null; "
-                                "echo; echo @@EST; cat ~/BlockHost/instalacion.json 2>/dev/null")
+                                f"command -v systemctl >/dev/null && echo PUEDE; echo @@CFG; cat {datos}/config.json 2>/dev/null; "
+                                f"echo; echo @@EST; cat {datos}/instalacion.json 2>/dev/null")
     marcas, _, resto = out.partition("@@CFG")
     cfg_txt, _, js = resto.partition("@@EST")
     try:
@@ -44,7 +46,7 @@ def estado_instalacion():
     except (ValueError, AttributeError):
         servidor = None
     return {"instalado": "CARPETA" in marcas and "SERVICIO" in marcas, "carpeta": "CARPETA" in marcas,
-            "servicio": "SERVICIO" in marcas, "instalando": "INSTALANDO" in marcas, "apt": "APT" in marcas,
+            "servicio": "SERVICIO" in marcas, "instalando": "INSTALANDO" in marcas, "puede": "PUEDE" in marcas,
             "progreso": progreso, "servidor": servidor if isinstance(servidor, dict) else None}
 
 
@@ -61,11 +63,11 @@ def recuperar_reemplazo():
             return
         codigo, out, err = SESION.ejecutar("python3 ~/BlockHost/instalar_servidor.py --windows volver", timeout=300)
     else:
-        _, out, _ = SESION.ejecutar("test -f ~/BlockHost/reemplazo.json && ! pgrep -f '[i]nstalar_servidor[.]py' >/dev/null && echo A_MEDIAS")
+        _, out, _ = SESION.ejecutar(f"test -f {SESION.sh(SESION.en_casa(perfil.DATOS))}/reemplazo.json && ! pgrep -f '[i]nstalar_servidor[.]py' >/dev/null && echo A_MEDIAS")
         if "A_MEDIAS" not in out:
             return
         u = SESION.usuario
-        codigo, out, err = SESION.root(f"python3 /home/{u}/BlockHost/instalar_servidor.py {u} volver", timeout=300)
+        codigo, out, err = SESION.root(f"env {perfil.VARIABLE}={SESION.id_servidor} python3 /home/{u}/BlockHost/instalar_servidor.py {u} volver", timeout=300)
     anotar(f"servidor nuevo a medias -> {'volvio el de antes' if codigo == 0 else 'error: ' + (err or out).strip()[-200:]}")
 
 
@@ -111,11 +113,11 @@ def instalar_servidor(d):
         raise ValueError("Ya hay un servidor en esta PC. Marca la casilla para guardarlo aparte y crear uno nuevo.")
     if est["instalando"]:
         raise ValueError("Ya se está instalando. Espera a que termine.")
-    if not est["apt"]:
-        raise ValueError("Por ahora solo puedo crear servidores en Debian, Ubuntu o Linux Mint.")
+    if not est["puede"]:
+        raise ValueError("Este Linux no usa systemd, así que BlockHost no puede crear un servidor aquí.")
     if op.get("modpack", {}).get("archivo"):
         with open(modpacks.SUBIDO, "rb") as f:
-            SESION.escribir_bytes("BlockHost/modpack.mrpack", f.read())
+            SESION.escribir_bytes(SESION.en_casa(perfil.DATOS, "modpack.mrpack"), f.read())
     with diario.operacion():          # ni un cambio ni el guardian a la vez
         return _empezar(op, est["carpeta"] and op["reemplazar"])
 
@@ -134,15 +136,16 @@ def _empezar(op, respaldar):
     casa = casa.strip()
     if not re.fullmatch(r"/[A-Za-z0-9._/\-]{1,200}", casa):
         raise RuntimeError("No encontré tu carpeta personal en la PC del servidor. Prueba otra vez.")
-    u = SESION.usuario
-    codigo, _, err = SESION.ejecutar("mkdir -p ~/BlockHost && rm -f ~/BlockHost/instalacion.json ~/BlockHost/instalacion.log && "
-                                     "umask 077 && cat > ~/BlockHost/opciones-instalacion.json", entrada=json.dumps(op))
+    u, datos = SESION.usuario, SESION.sh(SESION.en_casa(perfil.DATOS))
+    codigo, _, err = SESION.ejecutar(f"mkdir -p {datos} && rm -f {datos}/instalacion.json {datos}/instalacion.log && "
+                                     f"umask 077 && cat > {datos}/opciones-instalacion.json", entrada=json.dumps(op))
     if codigo:
         raise RuntimeError(err.strip()[-200:] or "No se pudo preparar la instalación. Prueba otra vez.")
     q = shlex.quote
-    bh = casa + "/BlockHost/"
-    interno = f"python3 {q(bh + 'instalar_servidor.py')} {q(u)} {q(bh + 'opciones-instalacion.json')} </dev/null >>{q(bh + 'instalacion.log')} 2>&1 &"
-    codigo, out, err = SESION.root("setsid sh -c " + q(interno))
+    suyo = f"{casa}/{SESION.en_casa(perfil.DATOS)}/"
+    interno = (f"python3 {q(f'{casa}/{perfil.DATOS}/instalar_servidor.py')} {q(u)} "
+               f"{q(suyo + 'opciones-instalacion.json')} </dev/null >>{q(suyo + 'instalacion.log')} 2>&1 &")
+    codigo, out, err = SESION.root(f"env {perfil.VARIABLE}={SESION.id_servidor} setsid sh -c " + q(interno))
     if codigo:
         raise RuntimeError((err or out).strip()[-200:] or "No se pudo empezar. Revisa que tu usuario pueda usar sudo en esa PC.")
     anotar(f"creacion de servidor iniciada: {op['tipo']} {op['version']} {op['loader']}".strip() + (" (el anterior se guarda aparte)" if op["reemplazar"] else ""))
@@ -161,7 +164,7 @@ def _instalar_windows(op):
     with open(opciones, "w", encoding="utf-8") as f:
         json.dump(op, f)
     log = open(os.path.join(w.NOVA, "instalacion.log"), "ab")
-    INSTALADOR[0] = subprocess.Popen(script_cmd("instalar_servidor.py", "--windows", opciones), cwd=w.NOVA,
+    INSTALADOR[0] = subprocess.Popen(script_cmd("instalar_servidor.py", "--windows", opciones), cwd=w.NOVA, env=w.entorno(),
                                      stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT, creationflags=0x08000000)
     log.close()
     anotar(f"creacion de servidor iniciada en Windows: {op['tipo']} {op['version']} {op['loader']}".strip())

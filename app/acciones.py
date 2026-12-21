@@ -76,7 +76,7 @@ def accion(d):
     if tipo == "aceptar_eula":
         if d.get("acepto") is not True:
             raise ValueError("Acepta la licencia de Minecraft (EULA) para seguir.")
-        codigo, out, err = SESION.ejecutar("cd ~/minecraft-server && printf '%s\\n' '# Aceptada en BlockHost (https://aka.ms/MinecraftEULA)' 'eula=true' > eula.txt")
+        codigo, out, err = SESION.ejecutar(f"cd {SESION.sh(SESION.en_servidor())} && printf '%s\\n' '# Aceptada en BlockHost (https://aka.ms/MinecraftEULA)' 'eula=true' > eula.txt")
         if codigo:
             raise RuntimeError((err or out).strip()[-200:] or "No se pudo guardar. Prueba otra vez.")
         anotar("EULA aceptada por el usuario")
@@ -116,7 +116,7 @@ def accion(d):
             if SESION.modo == "windows":
                 codigo, out, err = SESION.ejecutar(f"python3 ~/BlockHost/respaldo.py --restaurar {archivo}", timeout=1800)
             else:
-                ruta = f"/home/{SESION.usuario}/respaldos/{archivo}"
+                ruta = f"/home/{SESION.usuario}/" + SESION.en_casa("respaldos", archivo)
                 codigo, out, err = SESION.root(f"bash /home/{SESION.usuario}/BlockHost/restaurar.sh {shlex.quote(ruta)}", timeout=1800)
         anotar(f"MUNDO RESTAURADO desde {archivo} -> {'ok' if codigo == 0 else 'error'}")
         return codigo, (out + err).strip()[-600:]
@@ -274,7 +274,7 @@ def accion(d):
             if not red:
                 return 1, "Entra a la PC del servidor con su IP de casa (por ejemplo 192.168.1.50) y prueba otra vez."
             cmd = cmd.replace("{RED}", red)
-        cmd = cmd.replace("{CASA}", f"/home/{SESION.usuario}")
+        cmd = cmd.replace("{CASA}", f"/home/{SESION.usuario}").replace("{SRV}", SESION.en_servidor()).replace("{SERVICIO}", SESION.servicio)
         codigo, out, err = SESION.root(cmd) if como_root else SESION.ejecutar(cmd)
         anotar(f"seguridad: {titulo} -> {'ok' if codigo == 0 else 'error'}")
         return codigo, (out + err).strip()

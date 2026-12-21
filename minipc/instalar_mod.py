@@ -13,9 +13,10 @@ import json, os, re, shutil, sys, tempfile, urllib.error, zipfile
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import extras  # noqa: E402
 import internet  # noqa: E402
+import perfil  # noqa: E402
 from datetime import datetime, timedelta
 
-SRV = os.path.join(os.path.expanduser("~"), "minecraft-server")
+SRV = perfil.actual().carpeta
 TIPO = extras.tipo_servidor(SRV)
 MODS = extras.carpetas(SRV, TIPO)[0]
 USO = "Uso: instalar_mod.py <proyecto-modrinth> | --actualizar [archivo.jar ...] [--revisar] [--copia mods-respaldo-AAAAMMDD-HHMMSS]"

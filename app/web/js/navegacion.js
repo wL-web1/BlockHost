@@ -3,6 +3,8 @@
 
 // ------------------------------------------------------------ navegacion y refresco
 const PAGINAS = {};
+// el puerto del servidor que se maneja; el de siempre si todavia no se sabe
+const puertoJuego = () => ((((ultimoEstado || {}).minecraft || {}).propiedades || {})["server-port"]) || "25565";
 let actual = "inicio", reloj = null, ultimoEstado = null, ultimosJugadores = null;
 const TITULOS = { inicio: "Inicio", jugadores: "Jugadores", contenido: "Contenido", deshacer: "Respaldos", consola: "Consola", ajustes: "Ajustes", instalar: "Crear servidor", ayuda: "Ayuda", invitar: "Invitar amigos" };
 // nombres viejos de paginas -> [seccion, pestana o categoria]

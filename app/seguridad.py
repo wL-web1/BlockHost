@@ -21,14 +21,14 @@ ARREGLOS = {
                      " && printf \"APT::Periodic::Update-Package-Lists \\\"1\\\";\\nAPT::Periodic::Unattended-Upgrade"
                      " \\\"1\\\";\\nAPT::Periodic::AutocleanInterval \\\"7\\\";\\n\" > /etc/apt/apt.conf.d/20auto-upgrades'", True),
     "caidas": ("Reinicio automático con freno",
-               "sh -c 'mkdir -p /etc/systemd/system/minecraft.service.d && printf \"[Unit]\\nStartLimitIntervalSec=300\\nStartLimitBurst=4\\n"
-               "\\n[Service]\\nRestart=on-failure\\nRestartSec=15\\n\" > /etc/systemd/system/minecraft.service.d/blockhost-caidas.conf"
+               "sh -c 'mkdir -p /etc/systemd/system/{SERVICIO}.service.d && printf \"[Unit]\\nStartLimitIntervalSec=300\\nStartLimitBurst=4\\n"
+               "\\n[Service]\\nRestart=on-failure\\nRestartSec=15\\n\" > /etc/systemd/system/{SERVICIO}.service.d/blockhost-caidas.conf"
                " && systemctl daemon-reload'", True),
     "rcon_local": ("Consola interna solo desde la PC del servidor",
-                   "python3 {CASA}/BlockHost/rcon_local.py --proteger {CASA}/minecraft-server", True),
+                   "python3 {CASA}/BlockHost/rcon_local.py --proteger {CASA}/{SRV} {SERVICIO}", True),
     "permisos": ("Proteger archivos con contraseñas",
-                 "cd ~ && chmod 600 minecraft-server/server.properties .config/playit_gg/playit.toml"
-                 " viaproxy/plugins/Geyser/key.pem minecraft-server/config/floodgate/key.pem 2>/dev/null;"
+                 "cd ~ && chmod 600 {SRV}/server.properties .config/playit_gg/playit.toml"
+                 " viaproxy/plugins/Geyser/key.pem {SRV}/config/floodgate/key.pem 2>/dev/null;"
                  " chmod 700 .config/playit_gg 2>/dev/null; true", False),
 }
 
@@ -91,7 +91,7 @@ def _puntos_linux():
         lista.append({"id": "ssh_lan", "ok": not abierto, "titulo": "Entrada a distancia solo desde tu casa",
                          "detalle": "Solo se puede entrar desde tu red." if not abierto
                          else "Alguien de fuera podría intentar entrar a la PC del servidor.", "arreglo": "ssh_lan"})
-    _, out, _ = SESION.ejecutar("systemctl show minecraft -p Restart -p StartLimitBurst -p StartLimitIntervalUSec 2>/dev/null")
+    _, out, _ = SESION.ejecutar(f"systemctl show {SESION.servicio} -p Restart -p StartLimitBurst -p StartLimitIntervalUSec 2>/dev/null")
     p = dict(l.split("=", 1) for l in out.splitlines() if "=" in l)
     if p.get("Restart"):
         m = re.match(r"(?:(\d+)min)?\s*(?:(\d+)s)?", p.get("StartLimitIntervalUSec", ""))
@@ -101,7 +101,8 @@ def _puntos_linux():
         lista.append({"id": "caidas", "ok": ok, "titulo": "Reinicio automático con freno",
                       "detalle": "Si el servidor se cae, vuelve a prender solo. Si se cae muchas veces seguidas, se queda apagado y te avisa." if ok
                       else "Si el servidor se cae, podría quedarse apagado, o caerse una y otra vez.", "arreglo": "caidas"})
-    _, out, _ = SESION.ejecutar("systemctl show minecraft -p DropInPaths --value 2>/dev/null; grep -h '^rcon.ip=127.0.0.1' ~/minecraft-server/server.properties")
+    _, out, _ = SESION.ejecutar(f"systemctl show {SESION.servicio} -p DropInPaths --value 2>/dev/null; "
+                                f"grep -h '^rcon.ip=127.0.0.1' {SESION.sh(SESION.en_servidor('server.properties'))}")
     cerrada = "blockhost-rcon.conf" in out or (
         "rcon.ip=127.0.0.1" in out and (estado_instalacion()["servidor"] or {}).get("tipo") in ("paper", "purpur"))
     lista.append({"id": "rcon_local", "ok": cerrada, "titulo": "Consola interna solo desde esta PC",

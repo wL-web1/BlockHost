@@ -56,10 +56,10 @@ def traducir(comando):
         if re.fullmatch(_SCRIPT + "memoria.py", t[1]) and t[2] in ("poner", "deshacer"):
             return [["memoria", *t[2:]]]
         if re.fullmatch(_SCRIPT + "respaldo_diario.py", t[1]):
-            if t[2] == "poner" and len(t) == 5:
-                return [["respaldo", "poner", t[4]]]          # el usuario lo pone el ayudante: siempre es quien lo llama
-            if t[2:] == ["quitar"]:
-                return [["respaldo", "quitar"]]
+            if t[2] == "poner" and len(t) in (5, 6):
+                return [["respaldo", "poner", *t[4:]]]          # el usuario lo pone el ayudante: siempre es quien lo llama
+            if t[2] == "quitar" and len(t) in (3, 4):
+                return [["respaldo", *t[2:]]]
     return None
 
 

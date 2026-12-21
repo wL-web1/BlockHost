@@ -343,7 +343,7 @@ class PruebaDiario(unittest.TestCase):
             self.assertEqual(respaldo_diario.poner("ana", "/home/ana", "21:30", systemd, systemctl), "")
             self.assertEqual(respaldo_diario.estado(systemd), {"respaldo_diario": True, "hora_respaldo": "21:30"})
             self.assertEqual([o[0] for o in ordenes], ["daemon-reload", "enable", "restart"])
-            with open(os.path.join(systemd, respaldo_diario.SERVICIO), encoding="utf-8") as f:
+            with open(os.path.join(systemd, respaldo_diario.unidades()[0]), encoding="utf-8") as f:
                 servicio = f.read()
             self.assertIn("\nUser=ana\nExecStart=/usr/bin/python3 /home/ana/BlockHost/respaldo.py\n", servicio)
             for usuario, casa, hora in (("root", "/root", "04:00"), ("ana", "/home/ana\nUser=root", "04:00"), ("ana", "/home/ana", "4:00"),

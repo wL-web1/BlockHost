@@ -11,7 +11,7 @@ Prueba en seco (sin root, sin apt ni systemctl; descarga a CARPETA y revisa las 
 
 En Windows (la app corre el servidor en esta misma PC, sin Linux):
   instalar_servidor.py --windows /ruta/opciones.json
-  Java se descarga de Adoptium a ~/BlockHost/java, el servidor queda en ~/minecraft-server
+  Java se descarga de Adoptium a ~/BlockHost/java, el servidor queda en su carpeta (ver perfil.py)
   y en vez de un servicio se escribe ~/BlockHost/arranque.json (lo prende winsrv.py).
 
 Con "reemplazar", el servidor de antes se aparta cuando ya se sabe que el nuevo se puede instalar; si algo falla despues,
@@ -39,6 +39,7 @@ import time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import internet  # noqa: E402
 import modpack  # noqa: E402
+import perfil  # noqa: E402
 import respaldo_diario  # noqa: E402
 from reemplazo import Reemplazo  # noqa: E402
 
@@ -68,11 +69,12 @@ else:
     except KeyError:
         print("BlockHost no puede usar ese nombre de usuario de Linux."); sys.exit(1)
     HOME, OPCIONES = PW.pw_dir, (sys.argv[2] if len(sys.argv) > 2 else "")
-DIR = os.path.join(HOME, "minecraft-server")
-NOVA = os.path.join(HOME, "BlockHost")
+PERFIL = perfil.actual(HOME)          # el servidor que se crea: ya tiene que estar en la lista
+DIR, NOVA = PERFIL.carpeta, PERFIL.datos
+COMUN = perfil.comun(HOME)            # los programas de BlockHost y Java son de todos los servidores
 ESTADO = os.path.join(NOVA, "instalacion.json")
 LOG = os.path.join(NOVA, "instalacion.log")
-SYSTEMD = os.path.join(HOME, "systemd-simulado") if SIMULAR else os.path.join(NOVA, "sin-systemd") if WINDOWS else "/etc/systemd/system"
+SYSTEMD = os.path.join(HOME, "systemd-simulado") if SIMULAR else os.path.join(COMUN, "sin-systemd") if WINDOWS else "/etc/systemd/system"
 SIN_VENTANA = 0x08000000 if WINDOWS else 0
 if WINDOWS:
     PASOS = ["Revisar la PC", "Descargar Java", "Descargar el servidor", "Configurar el servidor",
@@ -113,7 +115,7 @@ def estado(paso, texto, **extra):
 
 
 def reemplazo():
-    return Reemplazo(DIR, NOVA, SYSTEMD, WINDOWS, correr, log)
+    return Reemplazo(DIR, NOVA, SYSTEMD, WINDOWS, correr, log, PERFIL.servicio)
 
 
 def fallar(paso, texto):
@@ -292,7 +294,7 @@ def _java_mojang(n):
     if hashlib.sha1(raw).hexdigest() != m["sha1"]:
         fallar(2, "La lista de Java de Mojang llegó dañada. Prueba otra vez.")
     archivos = json.loads(raw)["files"]
-    destino = os.path.join(NOVA, "java", str(n))
+    destino = os.path.join(COMUN, "java", str(n))
     tmp = destino + ".parcial"
     shutil.rmtree(tmp, ignore_errors=True)
     raiz = os.path.realpath(tmp)
@@ -333,8 +335,8 @@ def _java_mojang(n):
 def _java_windows(n, paquete):
     """Descarga el .zip de Java para Windows y lo deja en ~/BlockHost/java/N."""
     import zipfile
-    destino = os.path.join(NOVA, "java", str(n))
-    tmp = os.path.join(NOVA, f"java-{n}.zip")
+    destino = os.path.join(COMUN, "java", str(n))
+    tmp = os.path.join(COMUN, f"java-{n}.zip")
     bajar(paquete["link"], tmp, sha256=paquete["checksum"], paso=2)
     shutil.rmtree(destino, ignore_errors=True)
     os.makedirs(destino)
@@ -355,12 +357,22 @@ def _java_windows(n, paquete):
     return os.path.join(destino, "bin", "java.exe")
 
 
+def _java_del_sistema(n):
+    """En Debian y parecidos el sistema lo trae y lo mantiene al dia. En los demas Linux se baja aparte."""
+    if not shutil.which("apt-get"):
+        return False
+    env = {**os.environ, "DEBIAN_FRONTEND": "noninteractive"}
+    correr(["apt-get", "update"], env=env)
+    c, _ = correr(["apt-get", "install", "-y", f"openjdk-{n}-jre-headless"], env=env)
+    return c == 0 and bool(buscar_java(n))
+
+
 def preparar_java(n):
     """Devuelve la ruta de un Java de version n (la que pide Mojang). Lo instala si hace falta."""
     if n == 16:          # Java 16 ya no se publica; Minecraft 1.17 funciona con 17
         n = 17
     if WINDOWS:
-        propio = os.path.join(NOVA, "java", str(n), "bin", "java.exe")
+        propio = os.path.join(COMUN, "java", str(n), "bin", "java.exe")
         if os.path.isfile(propio):
             log(f"Java {n} ya estaba descargado: {propio}")
             return propio, n
@@ -378,15 +390,11 @@ def preparar_java(n):
         log(f"Java {n} ya esta instalado: {ya}")
         return ya, n
     estado(2, f"Instalando Java {n} (puede tardar unos minutos)...")
-    env = {**os.environ, "DEBIAN_FRONTEND": "noninteractive"}
-    correr(["apt-get", "update"], env=env)
-    c, _ = correr(["apt-get", "install", "-y", f"openjdk-{n}-jre-headless"], env=env)
     if SIMULAR:
         adoptium(n)       # en la prueba solo se comprueba que Adoptium tiene ese Java (no se descarga)
         return f"/usr/lib/jvm/java-{n}-openjdk/bin/java", n
-    ya = buscar_java(n) if c == 0 else None
-    if ya:
-        return ya, n
+    if _java_del_sistema(n):
+        return buscar_java(n), n
     estado(2, f"Descargando Java {n} de Adoptium (Eclipse Temurin)...")
     return adoptium(n), n
 
@@ -609,7 +617,7 @@ def ram_mb(pedida):
             v = rec
         return max(512, min(v, total - 2048 if total > 4096 else total // 2))
     try:
-        sys.path.insert(0, NOVA)
+        sys.path.insert(0, COMUN)
         from memoria import recomendado, ram_total, swap_total
         total = ram_total()
         rec = recomendado(total, 0, swap_total())[0]
@@ -631,7 +639,7 @@ def _script(nombre, *args):
         if getattr(sys, "frozen", False):
             return [sys.executable, "--script", nombre, *args]
         return [sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), nombre), *args]
-    return ["python3", os.path.join(NOVA, nombre), *args]
+    return ["python3", os.path.join(COMUN, nombre), *args]
 
 
 def _arranque_windows(java, xms, xmx, arranque, tipo, version, loader):
@@ -773,8 +781,6 @@ def main():
     estado(1, "Revisando la PC...")
     reemplazo().volver()          # si el intento anterior se corto, primero se arregla
     if not SIMULAR and not WINDOWS:
-        if not shutil.which("apt-get"):
-            fallar(1, "Esta PC no usa apt (Debian, Ubuntu o Linux Mint). El instalador solo funciona en esos sistemas.")
         if not shutil.which("systemctl"):
             fallar(1, "Esta PC no usa systemd y no puedo crear el servidor en ella.")
     pack, mrpack = None, op.get("modpack")
@@ -782,7 +788,7 @@ def main():
         ruta_pack, pack = abrir_modpack(mrpack)
         tipo, version, loader, mods = pack["tipo"], pack["minecraft"], pack["loader"], []
     hay_carpeta = os.path.isdir(DIR) and bool(os.listdir(DIR))
-    hay_servicio = os.path.isfile(os.path.join(SYSTEMD, "minecraft.service"))
+    hay_servicio = os.path.isfile(os.path.join(SYSTEMD, PERFIL.servicio + ".service"))
     anterior = ""
     if hay_carpeta or hay_servicio:
         if op.get("reemplazar") is not True:
@@ -843,12 +849,13 @@ def main():
         maximo = max(1, min(int(op.get("max_jugadores") or 10), 100))
     except (TypeError, ValueError):
         maximo = 10
+    puerto, puerto_rcon = perfil.puertos_para(PERFIL.id, HOME)
     props = {
         "motd": motd, "difficulty": op.get("dificultad") if op.get("dificultad") in ("peaceful", "easy", "normal", "hard") else "easy",
         "gamemode": op.get("modo") if op.get("modo") in ("survival", "creative", "adventure") else "survival",
         "max-players": str(maximo),
         "white-list": "true", "enforce-whitelist": "true", "spawn-protection": "0", "view-distance": "8",
-        "simulation-distance": "6", "enable-rcon": "true", "rcon.port": "25575", "rcon.password": secrets.token_urlsafe(24),
+        "simulation-distance": "6", "server-port": str(puerto), "enable-rcon": "true", "rcon.port": str(puerto_rcon), "rcon.password": secrets.token_urlsafe(24),
         "rcon.ip": "127.0.0.1",          # solo Paper y Purpur lo leen; en los demas lo corta rcon_local.py
         "broadcast-rcon-to-ops": "false", "level-name": "world", "online-mode": "true", "sync-chunk-writes": "false",
     }
@@ -894,7 +901,7 @@ def main():
         return _terminar(tipo, version, loader, java_n, xmx, instalados, fallidos, anterior, jugador)
     estado(6, "Haciendo que el servidor se prenda solo...")
     os.makedirs(SYSTEMD, exist_ok=True)
-    with open(os.path.join(SYSTEMD, "minecraft.service"), "w") as f:
+    with open(os.path.join(SYSTEMD, PERFIL.servicio + ".service"), "w") as f:
         f.write(f"""[Unit]
 Description=Servidor de Minecraft {NOMBRES[tipo]} {version} (BlockHost)
 After=network-online.target
@@ -921,7 +928,7 @@ PrivateDevices=yes
 ProtectSystem=strict
 ProtectHome=read-only
 ReadWritePaths={DIR}
-InaccessiblePaths=-{os.path.dirname(DIR)}/.ssh -{os.path.dirname(DIR)}/.config -{os.path.dirname(DIR)}/respaldos -{os.path.dirname(DIR)}/.gnupg
+InaccessiblePaths=-{HOME}/.ssh -{HOME}/.config -{HOME}/respaldos -{PERFIL.respaldos} -{HOME}/.gnupg
 ProtectKernelTunables=yes
 ProtectKernelModules=yes
 ProtectControlGroups=yes
@@ -934,12 +941,12 @@ WantedBy=multi-user.target
     try:                                # la consola interna, solo desde esta PC
         sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
         import rcon_local
-        if not rcon_local.proteger(DIR, systemd=SYSTEMD, correr=lambda o: correr(o)[0]):
+        if not rcon_local.proteger(DIR, PERFIL.servicio, systemd=SYSTEMD, correr=lambda o: correr(o)[0]):
             log("sin iptables: la consola interna (RCON) queda visible en la red")
     except Exception as e:
         log(f"no se pudo proteger la consola interna: {e}")
     correr(["systemctl", "daemon-reload"])
-    correr(["systemctl", "enable", "--now", "minecraft"])
+    correr(["systemctl", "enable", "--now", PERFIL.servicio])
 
     # 7. primer arranque
     estado(7, "Minecraft está creando el mundo. En PCs lentas tarda hasta 10 minutos...")
@@ -949,20 +956,20 @@ WantedBy=multi-user.target
             time.sleep(5)
             with socket.socket() as s:
                 s.settimeout(2)
-                listo, desde = _listo(s.connect_ex(("127.0.0.1", 25565)) == 0, _dijo_done(), desde)
+                listo, desde = _listo(s.connect_ex(("127.0.0.1", puerto)) == 0, _dijo_done(), desde)
             if listo:
                 break
-            if subprocess.run(["systemctl", "is-failed", "--quiet", "minecraft"]).returncode == 0:
+            if subprocess.run(["systemctl", "is-failed", "--quiet", PERFIL.servicio]).returncode == 0:
                 break
         if not listo:
-            _, j = correr(["journalctl", "-u", "minecraft", "-n", "25", "--no-pager", "-o", "cat"])
+            _, j = correr(["journalctl", "-u", PERFIL.servicio, "-n", "25", "--no-pager", "-o", "cat"])
             fallar(7, "El servidor no prendió. Últimas líneas:\n" + j[-1200:])
     reemplazo().terminar()
 
     # 8. respaldos
-    if not respaldo_diario.programado(SYSTEMD):          # si ya estaba, se queda con la hora que eligio la persona
+    if not respaldo_diario.programado(SYSTEMD, PERFIL.servicio):          # si ya estaba, se queda con la hora que eligio la persona
         estado(8, "Programando un respaldo diario a las 4:00...")
-        error = respaldo_diario.poner(USUARIO, HOME, respaldo_diario.HORA_NORMAL, SYSTEMD, lambda *a: correr(["systemctl", *a])[0])
+        error = respaldo_diario.poner(USUARIO, HOME, respaldo_diario.HORA_NORMAL, SYSTEMD, lambda *a: correr(["systemctl", *a])[0], PERFIL.servicio)
         if error:
             log(error)
 
@@ -979,7 +986,7 @@ def _terminar(tipo, version, loader, java_n, xmx, instalados, fallidos, anterior
         pass
     estado(len(PASOS), "Servidor instalado y prendido." if not SIMULAR else "Simulación terminada.", fin=True, ok=True,
            tipo=tipo, version=version, loader=loader, java=java_n, ram_mb=xmx, mods=instalados, mods_fallidos=fallidos,
-           ip=ip, anterior=anterior, jugador_agregado=bool(jugador and os.path.isfile(os.path.join(DIR, "ops.json"))))
+           ip=ip, puerto=perfil.puerto(perfil.leer_props(DIR)), anterior=anterior, jugador_agregado=bool(jugador and os.path.isfile(os.path.join(DIR, "ops.json"))))
 
 
 if __name__ == "__main__":

@@ -144,7 +144,9 @@ IDIOMAS.agregar("en", {
   "Programando un respaldo diario a las 4:00...": "Scheduling a daily backup at 4:00...",
   "Servidor instalado y prendido.": "Server installed and running.",
   "Simulación terminada.": "Simulation finished.",
-  "Esta PC no usa apt (Debian, Ubuntu o Linux Mint). El instalador solo funciona en esos sistemas.": "This PC doesn't use apt (Debian, Ubuntu or Linux Mint). The installer only works on those systems.",
+  "Este Linux no usa systemd, así que BlockHost no puede crear un servidor aquí.": "This Linux doesn't use systemd, so BlockHost can't create a server here.",
+  "Ese servidor no es válido.": "That server isn't valid.",
+  "Ese servidor ya no está en la lista.": "That server is no longer on the list.",
   "sin versión": "no version",
 
   // ---------------------------------------------------------------- actualizar BlockHost
@@ -432,7 +434,6 @@ IDIOMAS.agregar("en", {
   "La RAM y el máximo de jugadores tienen que ser números.": "The RAM and the player limit have to be numbers.",
   "Elige entre 512 MB y 256 GB de RAM.": "Choose between 512 MB and 256 GB of RAM.",
   "Ya se está instalando. Espera a que termine.": "It's already installing. Wait until it finishes.",
-  "Por ahora solo puedo crear servidores en Debian, Ubuntu o Linux Mint.": "For now I can only create servers on Debian, Ubuntu or Linux Mint.",
   "No encontré tu carpeta personal en la PC del servidor. Prueba otra vez.": "I couldn't find your home folder on the server PC. Try again.",
   "Bajando el modpack...": "Downloading the modpack...",
   "El archivo no llegó completo. Prueba otra vez.": "The file didn't arrive complete. Try again.",

@@ -197,7 +197,7 @@ class PruebaElegir(ConModpack):
                 modpacks.validar({"modpack": m})
 
     def test_crear_manda_el_modpack_al_instalador(self):
-        nada = {"carpeta": False, "servicio": False, "instalando": False, "apt": True}
+        nada = {"carpeta": False, "servicio": False, "instalando": False, "puede": True}
         with mock.patch.object(crear, "estado_instalacion", return_value=nada), mock.patch.object(crear, "_empezar") as empezar:
             crear.instalar_servidor({"servidor": "fabric", "version": "1.21.1", "eula": True, "modpack": {"version": "AbCd1234", "slug": "aventura"}})
         self.assertEqual(empezar.call_args.args[0]["modpack"], {"version": "AbCd1234", "slug": "aventura"})

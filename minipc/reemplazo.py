@@ -1,6 +1,6 @@
 """BlockHost - crear un servidor donde ya habia otro, sin quedarse sin ninguno (lo usa instalar_servidor.py).
 
-apartar()   guarda aparte el de antes: la carpeta queda como minecraft-server-anterior-FECHA
+apartar()   guarda aparte el de antes: la carpeta queda con -anterior-FECHA en el nombre
 volver()    la instalacion fallo o se fue la luz: el de antes queda como estaba, y prendido si lo estaba
 terminar()  el nuevo ya prendio
 
@@ -15,10 +15,11 @@ VERSION = 1
 
 
 class Reemplazo:
-    def __init__(self, carpeta, nova, systemd, windows, correr, log):
+    def __init__(self, carpeta, nova, systemd, windows, correr, log, unidad="minecraft"):
         self.dir, self.nova, self.systemd, self.windows, self.correr, self.log = carpeta, nova, systemd, windows, correr, log
         self.marca = os.path.join(nova, "reemplazo.json")
-        self.servicio = os.path.join(systemd, "minecraft.service")
+        self.servicio = os.path.join(systemd, unidad + ".service")
+        self.unidad = unidad
         self.config = os.path.join(nova, "config.json")
 
     # ------------------------------------------------ archivos
@@ -73,15 +74,15 @@ class Reemplazo:
             if tenia:
                 shutil.copyfile(w.ARRANQUE, w.ARRANQUE + ".reemplazado")
             return {"prendido": bool(w.proceso()), "arranque": tenia}
-        return {"prendido": self._systemctl("is-active", "minecraft")[1].strip() in ("active", "activating"),
-                "habilitado": self._systemctl("is-enabled", "minecraft")[1].strip() == "enabled"}
+        return {"prendido": self._systemctl("is-active", self.unidad)[1].strip() in ("active", "activating"),
+                "habilitado": self._systemctl("is-enabled", self.unidad)[1].strip() == "enabled"}
 
     def _apagar(self):
         if self.windows:
             if not self._winsrv().detener():
                 raise RuntimeError("No se pudo apagar el servidor. Prueba otra vez.")
         else:
-            self._systemctl("disable", "--now", "minecraft")
+            self._systemctl("disable", "--now", self.unidad)
 
     # ------------------------------------------------ volver
     def volver(self):
@@ -123,10 +124,10 @@ class Reemplazo:
             os.remove(self.servicio)
         self._systemctl("daemon-reload")
         if d.get("habilitado"):
-            self._systemctl("enable", "minecraft")
+            self._systemctl("enable", self.unidad)
         if d.get("prendido"):
-            self._systemctl("reset-failed", "minecraft")
-            self._systemctl("start", "minecraft")
+            self._systemctl("reset-failed", self.unidad)
+            self._systemctl("start", self.unidad)
 
     def terminar(self):
         if self.a_medias():

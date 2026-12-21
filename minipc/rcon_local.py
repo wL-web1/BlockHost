@@ -19,6 +19,7 @@ import sys
 SYSTEMD = "/etc/systemd/system"
 ARCHIVO = "blockhost-rcon.conf"
 PUERTO_DEFECTO = 25575
+MINECRAFT = "minecraft"
 RE_SERVICIO = re.compile(r"^(?:minecraft|mc)(?:-[a-z0-9_-]{1,32})?$")
 
 
@@ -50,7 +51,7 @@ def _correr(orden):
     return subprocess.run(orden, capture_output=True, text=True, timeout=60).returncode
 
 
-def proteger(carpeta, servicio="minecraft", systemd=SYSTEMD, correr=_correr):
+def proteger(carpeta, servicio=MINECRAFT, systemd=SYSTEMD, correr=_correr):
     """Escribe el drop-in y aplica la regla ya. True si la regla quedo puesta."""
     if not RE_SERVICIO.match(servicio):
         raise ValueError("Ese nombre de servidor no es válido.")
@@ -63,7 +64,7 @@ def proteger(carpeta, servicio="minecraft", systemd=SYSTEMD, correr=_correr):
     return correr(["/bin/sh", "-c", regla(puerto)]) == 0
 
 
-def quitar(servicio="minecraft", systemd=SYSTEMD, correr=_correr):
+def quitar(servicio=MINECRAFT, systemd=SYSTEMD, correr=_correr):
     if not RE_SERVICIO.match(servicio):
         raise ValueError("Ese nombre de servidor no es válido.")
     try:

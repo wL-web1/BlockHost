@@ -140,8 +140,8 @@ def diagnostico():
         est, log, crash, journal = _diag_windows()
         return _armar_diagnostico(est["activo"], est["sub"], est["resultado"], str(est["reinicios"]), log, crash, journal)
     _, out, _ = SESION.ejecutar(
-        "systemctl show minecraft -p ActiveState -p SubState -p Result -p NRestarts 2>/dev/null; echo '@@BH@@'; "
-        "cd ~/minecraft-server 2>/dev/null && { tail -n 800 logs/latest.log 2>/dev/null; echo '@@BH@@'; "
+        f"systemctl show {SESION.servicio} -p ActiveState -p SubState -p Result -p NRestarts 2>/dev/null; echo '@@BH@@'; "
+        f"cd {SESION.sh(SESION.en_servidor())} 2>/dev/null && {{ tail -n 800 logs/latest.log 2>/dev/null; echo '@@BH@@'; "
         "f=$(ls -t crash-reports/*.txt 2>/dev/null | head -n 1); "
         "if [ -n \"$f\" ] && [ $(( $(date +%s) - $(stat -c %Y \"$f\") )) -lt 86400 ]; then basename \"$f\"; head -c 30000 \"$f\"; fi; }", timeout=40)
     partes = (out.split("@@BH@@") + ["", "", ""])[:3]
@@ -149,7 +149,7 @@ def diagnostico():
     activo, sub, resultado, reinicios = (est.get(k, "") for k in ("ActiveState", "SubState", "Result", "NRestarts"))
     log, crash = partes[1], partes[2].strip()
     try:
-        _, journal, _ = SESION.root("journalctl -u minecraft -n 120 --no-pager -o cat")
+        _, journal, _ = SESION.root(f"journalctl -u {SESION.servicio} -n 120 --no-pager -o cat")
     except Exception:
         journal = ""
     return _armar_diagnostico(activo, sub, resultado, reinicios, log, crash, journal)

@@ -3,7 +3,9 @@ import json
 import os
 import re
 
+import perfil
 from nucleo import CONFIG, DATOS, SISTEMA, anotar, cargar, guardar
+from ordenes import puerto_servidor
 from red import ip_local
 from sesiones import SESION
 
@@ -84,8 +86,8 @@ def proyecto():
         ip = ip_local() if CONFIG.get("modo") in ("local", "windows") else CONFIG.get("host")
     sugeridas = []
     if ip:
-        sugeridas = [{"para": "Java (en casa)", "direccion": ip, "puerto": "25565", "nota": "Solo conectado a la misma red"},
-                     {"para": "Bedrock (en casa)", "direccion": ip, "puerto": "19132", "nota": "Solo si usas Geyser o ViaProxy"}]
+        sugeridas = [{"para": "Java (en casa)", "direccion": ip, "puerto": str(puerto_servidor()), "nota": "Solo conectado a la misma red"},
+                     {"para": "Bedrock (en casa)", "direccion": ip, "puerto": str(perfil.PUERTO_BEDROCK), "nota": "Solo si usas Geyser o ViaProxy"}]
     return {"nombre": nombre or "Mi servidor", "direcciones": direcciones, "sugeridas": sugeridas}
 
 

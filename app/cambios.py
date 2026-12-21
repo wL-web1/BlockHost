@@ -141,7 +141,7 @@ def _servidor_prendido():
     if SESION.modo == "windows":
         e = _winsrv().estado()
         return e["activo"] or e["caido"]
-    _, out, _ = SESION.ejecutar("systemctl show minecraft -p ActiveState --value")
+    _, out, _ = SESION.ejecutar(f"systemctl show {SESION.servicio} -p ActiveState --value")
     return out.split()[:1] != ["inactive"]
 
 

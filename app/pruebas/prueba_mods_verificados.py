@@ -35,7 +35,7 @@ class PruebaVerificados(unittest.TestCase):
                 os.makedirs(os.path.join(tmp, "minecraft-server", os.path.dirname(ruta)), exist_ok=True)
                 with open(os.path.join(tmp, "minecraft-server", ruta), "wb") as f:
                     f.write(b"hola")
-            sesion = mock.Mock(modo="windows", _ruta=lambda r: os.path.join(tmp, r))
+            sesion = mock.Mock(modo="windows", _ruta=lambda r: os.path.join(tmp, r), en_servidor=lambda *p: "/".join(("minecraft-server", *p)))
             with mock.patch.object(S, "SESION", sesion):
                 hola = "99800b85d3383e3a2fb45eb7d0066a4879a9dad0"
                 self.assertEqual(S._huellas_mods(), {"uno.jar": hola, "dos.jar": hola})

@@ -2,6 +2,7 @@
 
     casa = Casa()                    una por proceso (copia python como java y carga servidor.py dentro de la casa)
     casa.entrar(prueba)              en setUp: pone el entorno de la casa y deja un servidor nuevo y apagado
+    Casa(otra=True)                  con un segundo servidor, "amigos", que vive en otra carpeta: ese es el que se usa
     casa.S, casa.W, casa.N           servidor.py, winsrv.py y novamc.py cargados con las carpetas de la casa
 
 Al terminar cada prueba se cierra todo Java que haya salido de la casa, falle o no.
@@ -76,19 +77,25 @@ def _poner_modulos(nuevos):
 
 
 class Casa:
-    def __init__(self):
+    def __init__(self, otra=False):
         self.raiz = os.path.realpath(tempfile.mkdtemp(prefix="blockhost-casa-"))
         atexit.register(self.borrar)
-        self.srv = os.path.join(self.raiz, "minecraft-server")
-        self.nova = os.path.join(self.raiz, "BlockHost")
+        self.hogar = os.path.join(self.raiz, "otro disco", "juegos") if otra else self.raiz          # la casa del servidor (ver perfil.py)
+        self.srv = os.path.join(self.hogar, "minecraft-server")
+        self.nova = os.path.join(self.hogar, "BlockHost")
         datos = os.path.join(self.raiz, "datos")
         carpeta_java = os.path.join(self.raiz, "java")
         for c in (datos, carpeta_java):
             os.makedirs(c)
         self.java = copiar_java(carpeta_java)
-        quitar = ("NOVAMC_DIR", "PYTHONIOENCODING", "PYTHONUTF8")
+        quitar = ("NOVAMC_DIR", "BLOCKHOST_SERVIDOR", "PYTHONIOENCODING", "PYTHONUTF8")
         self.entorno = {**{k: v for k, v in os.environ.items() if k not in quitar},
                         "HOME": self.raiz, "USERPROFILE": self.raiz, "LOCALAPPDATA": datos, "XDG_CONFIG_HOME": datos}
+        if otra:
+            self.entorno["BLOCKHOST_SERVIDOR"] = "amigos"
+            os.makedirs(os.path.join(self.raiz, "BlockHost"))
+            with open(os.path.join(self.raiz, "BlockHost", "servidores.json"), "w", encoding="utf-8") as f:
+                json.dump({"version": 1, "servidores": [{"id": "principal"}, {"id": "amigos", "nombre": "Amigos", "casa": self.hogar}]}, f)
         self._cargar()
 
     def _cargar(self):
@@ -124,7 +131,7 @@ class Casa:
 
     def nuevo_servidor(self):
         self.matar()
-        for c in (self.srv, self.nova, os.path.join(self.raiz, "respaldos")):
+        for c in (self.srv, self.nova, os.path.join(self.hogar, "respaldos")):
             shutil.rmtree(c, ignore_errors=True)
         for c in (self.srv, self.nova, os.path.join(self.srv, "mods"), os.path.join(self.srv, "mods-desactivados")):
             os.makedirs(c)

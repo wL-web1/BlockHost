@@ -23,7 +23,9 @@ from datetime import datetime
 import paramiko
 
 import pareo
+import perfil          # de minipc/: nucleo pone esa carpeta en la ruta
 from hijos import entorno_hijo
+from lugar import Lugar
 from nucleo import (
     ARCHIVOS_REMOTOS, CONFIG, CONFIG_F, DATOS, KNOWN_HOSTS, MAC_OK, MINIPC, NO_WIN, REMOTO, USUARIO_LOCAL, anotar, guardar,
 )
@@ -49,7 +51,7 @@ class Politica(paramiko.MissingHostKeyPolicy):
             f.write(f"{hostname} {key.get_name()} {key.get_base64()}\n")
 
 
-class _Comun:
+class _Comun(Lugar):
     """Lo que hacen igual la sesion remota (SSH) y la local: todo pasa por ejecutar()."""
     modo = None
 
@@ -136,7 +138,7 @@ class Sesion(_Comun):
         if not self._pw:
             raise PermissionError("La sesión se cerró. Vuelve a entrar.")
         with self.lock:
-            i, o, e = self._lanzar(comando, timeout)
+            i, o, e = self._lanzar(self._con_servidor(comando), timeout)
             # desde aqui el comando ya corre alla: si se corta no se repite (restaurar o instalar dos veces a la vez)
             try:
                 if entrada is not None:
@@ -201,6 +203,7 @@ class Sesion(_Comun):
 class SesionLocal(_Comun):
     """Modo local: la app corre EN la PC Linux del servidor. Sin SSH: bash -c y sudo con la contrasena."""
     modo = "local"
+    casa_servidor = property(Lugar._casa_en_esta_pc)
 
     def __init__(self):
         self.cli = None
@@ -232,7 +235,7 @@ class SesionLocal(_Comun):
         if not self._pw:
             raise PermissionError("La sesión se cerró. Vuelve a entrar.")
         try:
-            r = subprocess.run(["bash", "-c", comando], input=(entrada or "").encode("utf-8"),
+            r = subprocess.run(["bash", "-c", self._con_servidor(comando)], input=(entrada or "").encode("utf-8"),
                                capture_output=True, timeout=timeout, cwd=self.casa, env=entorno_hijo())
         except subprocess.TimeoutExpired:
             raise TimeoutError(f"Tardó más de {timeout} segundos y se canceló. Prueba otra vez.")
@@ -271,7 +274,10 @@ def _winsrv():
         sys.path.insert(0, MINIPC)
     import winsrv
     import novamc
-    novamc.CONFIG["server_dir"] = winsrv.DIR
+    if SESION.modo == "windows" and winsrv.PERFIL.id != SESION.id_servidor:
+        winsrv.usar(perfil.actual(ident=SESION.id_servidor))
+    novamc.CONFIG["server_dir"], novamc.PERFIL = winsrv.DIR, winsrv.PERFIL
+    novamc.CONFIG["respaldos"] = [winsrv.PERFIL.respaldos, winsrv.PERFIL.casa]
     novamc.CONFIG["puerto_java"] = winsrv._puerto_juego()      # si no es 25565, Inicio decia que no estaba en linea
     return winsrv
 
@@ -324,6 +330,7 @@ class SesionWindows(_Comun):
     """Modo Windows: el servidor corre en esta PC como un proceso de Java. No hay bash ni sudo:
     los scripts de BlockHost se corren directo y lo demas responde 'todavia no disponible'."""
     modo = "windows"
+    casa_servidor = property(Lugar._casa_en_esta_pc)
 
     def __init__(self):
         self.cli = None
@@ -356,7 +363,7 @@ class SesionWindows(_Comun):
         try:
             r = subprocess.run(script_cmd(m.group(1), *shlex.split(m.group(2) or "")), input=(entrada or "").encode("utf-8"),
                                capture_output=True, timeout=timeout, cwd=self.casa, creationflags=0x08000000,
-                               env={**os.environ, "PYTHONIOENCODING": "utf-8"})      # sin esto los acentos llegan rotos
+                               env={**os.environ, "PYTHONIOENCODING": "utf-8", perfil.VARIABLE: self.id_servidor})      # sin esto los acentos llegan rotos
         except subprocess.TimeoutExpired:
             raise TimeoutError(f"Tardó más de {timeout} segundos y se canceló. Prueba otra vez.")
         return r.returncode, r.stdout.decode("utf-8", "replace"), r.stderr.decode("utf-8", "replace")

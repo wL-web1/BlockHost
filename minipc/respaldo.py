@@ -18,10 +18,12 @@ import contextlib
 import errno, glob, gzip, hashlib, io, json, os, re, shutil, socket, struct, subprocess, sys, tarfile, time, zlib
 from datetime import datetime
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import perfil  # noqa: E402
+
 HOME = os.path.expanduser("~")
-NOVA = os.path.join(HOME, "BlockHost")
-SERVER = os.environ.get("NOVAMC_DIR", os.path.join(HOME, "minecraft-server"))
-DESTINO = os.path.join(HOME, "respaldos")
+PERFIL = perfil.actual()
+NOVA, SERVER, DESTINO = PERFIL.datos, PERFIL.carpeta, PERFIL.respaldos
 CONFIG_F, ESTADO_F = os.path.join(NOVA, "config.json"), os.path.join(NOVA, "respaldos.json")
 WINDOWS = os.name == "nt"
 EXCLUIR = ["logs", "crash-reports", "debug", ".fabric", "libraries", "versions", "cache", ".paper-remapped"]
@@ -299,7 +301,7 @@ def conectar_rcon(avisar=True):
     if props.get("enable-rcon") != "true" or not props.get("rcon.password"):
         return None
     try:
-        return Rcon(int(props.get("rcon.port", 25575)), props["rcon.password"])
+        return Rcon(perfil.puerto_rcon(props), props["rcon.password"])
     except Exception as e:
         if avisar:
             log(f"La consola no contesta ({e}). Hago el respaldo sin pausar el guardado.")
@@ -342,7 +344,7 @@ def _reanudar_guardado(rcon):
 
 
 def _comprimir_linux(archivo):
-    excl = [f"--exclude=minecraft-server/{e}" for e in EXCLUIR]
+    excl = [f"--exclude={os.path.basename(SERVER)}/{e}" for e in EXCLUIR]
     # nice/ionice: baja prioridad para no causar lag
     r = subprocess.run(["nice", "-n", "19", "ionice", "-c3", "tar", "czf", archivo, *excl,
                         "-C", os.path.dirname(SERVER), os.path.basename(SERVER)], capture_output=True, text=True)
@@ -575,7 +577,7 @@ def lista():
     d = {"respaldos": r, "opciones": {**opciones(), "lugares": lugares()}, "ultimo": estado.get("ultimo"), "copia": estado.get("copia")}
     if not WINDOWS:          # en Windows lo dice winsrv.py: ahi lo hace el vigilante de BlockHost
         import respaldo_diario
-        d["diario"] = respaldo_diario.estado()
+        d["diario"] = respaldo_diario.estado(servicio=PERFIL.servicio)
     print(json.dumps(d))
 
 

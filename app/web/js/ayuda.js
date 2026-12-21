@@ -54,7 +54,7 @@ definir("ayuda", {
           boton("Lista blanca", "lista", "", () => irASub("jugadores", "lista")),
           boton("Ver direcciones", "enlace", "gris", verDirs)),
         caso("ayuda-internet", "red", "", "Amigos desde internet",
-          "playit.gg es gratis. Instálalo en la PC del servidor y crea un túnel Minecraft Java al puerto 25565. Te da una dirección como nombre.ply.gg: cópiala. Bedrock necesita otro túnel, al puerto 19132.",
+          `playit.gg es gratis. Instálalo en la PC del servidor y crea un túnel Minecraft Java al puerto ${puertoJuego()}. Te da una dirección como nombre.ply.gg: cópiala. Bedrock necesita otro túnel, al puerto 19132.`,
           pasosNum("Instala un túnel como playit.gg en la PC del servidor.", "Copia la dirección que te da.", "Agrégala en Cómo entrar para no perderla."),
           boton("Editar Cómo entrar", "lapiz", "", () => { irA("inicio"); ini().editarDirs(); })),
         caso("ayuda-ip", "pin", "", "Cambió la IP de la PC del servidor",

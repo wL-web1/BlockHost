@@ -485,7 +485,7 @@ class Manejador(BaseHTTPRequestHandler):
                             return self._json({"png": base64.b64encode(f.read(100000)).decode()})
                     except OSError:
                         return self._json({"png": ""})
-                _, out, _ = SESION.ejecutar("base64 -w0 ~/minecraft-server/server-icon.png 2>/dev/null | head -c 140000")
+                _, out, _ = SESION.ejecutar(f"base64 -w0 {SESION.sh(SESION.en_servidor('server-icon.png'))} 2>/dev/null | head -c 140000")
                 return self._json({"png": out.strip() if re.fullmatch(r"[A-Za-z0-9+/=]*", out.strip()) else ""})
             if ruta == "/api/amigo":
                 if SESION._pw is None:

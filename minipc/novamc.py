@@ -19,17 +19,19 @@ from datetime import datetime, timedelta
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import extras  # noqa: E402
+import perfil  # noqa: E402
 
 # ---------------------------------------------------------------- configuracion
 HOME = os.path.expanduser("~")
+PERFIL = perfil.actual()
 CONFIG = {
-    "server_dir": os.environ.get("NOVAMC_DIR", os.path.join(HOME, "minecraft-server")),
+    "server_dir": PERFIL.carpeta,
     "servicios": ["minecraft", "playit", "viaproxy"],
     "host": "127.0.0.1",
-    "puerto_java": 25565,
-    "puerto_bedrock": 19132,
-    "historial": os.path.join(HOME, ".novamc", "historial.jsonl"),
-    "respaldos": [os.path.join(HOME, "respaldos"), HOME],   # donde buscar *.tar.gz
+    "puerto_java": perfil.PUERTO,
+    "puerto_bedrock": perfil.PUERTO_BEDROCK,
+    "historial": os.path.join(PERFIL.casa, ".novamc", "historial.jsonl"),
+    "respaldos": [PERFIL.respaldos, PERFIL.casa],   # donde buscar *.tar.gz
     # umbrales de alerta
     "max_temp_c": 80,
     "max_disco_pct": 90,
@@ -236,13 +238,13 @@ def puertos():
 def servicios():
     res = {}
     for s in CONFIG["servicios"]:
-        props = cmd("systemctl", "show", s, "--no-pager", "--timestamp=unix", "-p",
+        props = cmd("systemctl", "show", PERFIL.servicio if s == perfil.SERVICIO else s, "--no-pager", "--timestamp=unix", "-p",
                     "LoadState,ActiveState,SubState,UnitFileState,NRestarts,MemoryCurrent,ActiveEnterTimestamp,MainPID")
         if props is None:
             res[s] = {"estado": "systemctl no disponible"}
             continue
         p = dict(l.split("=", 1) for l in props.splitlines() if "=" in l)
-        if s != "minecraft" and p.get("LoadState") == "not-found":      # playit y viaproxy: solo si la persona los instalo
+        if s != perfil.SERVICIO and p.get("LoadState") == "not-found":      # playit y viaproxy: solo si la persona los instalo
             continue
         mem = p.get("MemoryCurrent", "")
         inicio = p.get("ActiveEnterTimestamp", "")
@@ -413,7 +415,7 @@ def info_minecraft():
 def _despertador_estado():
     """Estado del auto-apagado (despertador.py) o None si no se usa."""
     try:
-        with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "despertador-estado.json"), encoding="utf-8") as f:
+        with open(os.path.join(PERFIL.datos, "despertador-estado.json"), encoding="utf-8") as f:
             return json.load(f).get("estado")
     except (OSError, ValueError, AttributeError):
         return None
@@ -650,15 +652,14 @@ def _props_servidor():
 
 
 def puerto_mc():
-    v = _props_servidor().get("server-port", "").strip()
-    return int(v) if v.isdigit() and 0 < int(v) < 65536 else 25565
+    return perfil.puerto(_props_servidor())
 
 
 def conectar_rcon():
     p = _props_servidor()
     if p.get("enable-rcon") != "true" or not p.get("rcon.password"):
         raise RuntimeError("La consola (RCON) está apagada en server.properties")
-    return Rcon(int(p.get("rcon.port") or 25575), p["rcon.password"])
+    return Rcon(perfil.puerto_rcon(p), p["rcon.password"])
 
 
 RE_NUM = r"(-?[\d.]+)[dfbsL]?"
@@ -954,7 +955,7 @@ def _punto(id_, ok, titulo, detalle, arreglo=None):
 
 def _respaldos_en_otro_disco():
     try:
-        with open(os.path.join(HOME, "BlockHost", "config.json"), encoding="utf-8") as f:
+        with open(os.path.join(PERFIL.datos, "config.json"), encoding="utf-8") as f:
             elegida = (json.load(f).get("respaldos") or {}).get("carpeta") or ""
     except (OSError, ValueError, AttributeError):
         elegida = ""
@@ -1008,11 +1009,11 @@ def revisar_seguridad():
         "Se instalan solas cada día." if 'Unattended-Upgrade "1"' in auto else "Hay que actualizar a mano.",
         "auto_updates")
     malos = []
-    for f in ("minecraft-server/server.properties", ".config/playit_gg/playit.toml",
-              "viaproxy/plugins/Geyser/key.pem", "minecraft-server/config/floodgate/key.pem"):
-        ruta = os.path.join(HOME, f)
+    srv = CONFIG["server_dir"]
+    for ruta in (os.path.join(srv, "server.properties"), os.path.join(HOME, ".config/playit_gg/playit.toml"),
+                 os.path.join(HOME, "viaproxy/plugins/Geyser/key.pem"), os.path.join(srv, "config/floodgate/key.pem")):
         if os.path.exists(ruta) and os.stat(ruta).st_mode & 0o077:
-            malos.append(f)
+            malos.append(os.path.relpath(ruta, PERFIL.casa if ruta.startswith(srv) else HOME))
     chk("permisos", not malos, "Archivos con contraseñas protegidos",
         "Solo tu usuario puede leerlos." if not malos else "Otros pueden leer: " + ", ".join(malos), "permisos")
     return r

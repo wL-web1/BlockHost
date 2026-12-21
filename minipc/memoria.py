@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
 """Memoria (RAM) del servidor de Minecraft.
 
-  memoria.py ver                 RAM de la maquina, lo que usa Java ahora y lo recomendado (JSON)
-  memoria.py poner XMS XMX       (root) cambia -Xms/-Xmx en el servicio minecraft (MB). Guarda copia.
-  memoria.py deshacer            (root) vuelve a la copia anterior
+  memoria.py ver [SERVICIO]                 RAM de la maquina, lo que usa Java ahora y lo recomendado (JSON)
+  memoria.py poner XMS XMX [SERVICIO]       (root) cambia -Xms/-Xmx en el servicio (MB). Guarda copia.
+  memoria.py deshacer [SERVICIO]            (root) vuelve a la copia anterior
+
+SERVICIO es el del servidor; si falta, minecraft. Este archivo no importa nada de BlockHost: root usa una copia suelta.
 """
 import json
 import os
@@ -13,6 +15,7 @@ import subprocess
 import sys
 
 SERVICIO = "minecraft"
+SERVICIO_OK = re.compile(r"minecraft(?:-[a-z0-9](?:[a-z0-9-]{0,22}[a-z0-9])?)?")
 
 
 def salir(d):
@@ -155,6 +158,10 @@ if __name__ == "__main__":
         if hasattr(_s, "reconfigure"):
             _s.reconfigure(encoding="utf-8", errors="replace")
     a = sys.argv[1:]
+    if len(a) == {"ver": 2, "deshacer": 2, "poner": 4}.get(a[0] if a else ""):
+        SERVICIO = a.pop()
+        if not SERVICIO_OK.fullmatch(SERVICIO):
+            error("Ese servidor no es válido.")
     if a == ["ver"]:
         ver()
     elif len(a) == 3 and a[0] == "poner":

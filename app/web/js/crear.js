@@ -55,14 +55,14 @@ definir("instalar", {
   esPack() { return !!this.sel.para && this.sel.para.id === "modpack"; },
   // ---- armazon: cabecera, contenido y pie. Pantallas: 1 que quieres jugar, 2 crear, 3 elegir el modpack
   pintar() {
-    const nuevo = !this.hayServidor(), puede = !this.est || this.est.apt;
+    const nuevo = !this.hayServidor(), puede = !this.est || this.est.puede;
     this.contenido = el("div", { class: "inst-contenido" });
     this.btnCrear = boton("Crear servidor", "check", "grande", () => this.crearServidor());
     vaciar(this.cuerpo,
       el("div", { class: "inst-cab" },
         el("h2", {}, nuevo ? "Crea tu servidor" : "Crear otro servidor"),
         el("p", { class: "muted" }, nuevo ? "Todo se descarga de las páginas oficiales." : "El servidor que ya tienes se guarda aparte, no se borra.")),
-      puede ? null : alerta("CRITICO", "Aquí no se puede crear un servidor", "En Linux funciona con Linux Mint, Ubuntu o Debian."),
+      puede ? null : alerta("CRITICO", "Aquí no se puede crear un servidor", "Este Linux no usa systemd, y BlockHost lo necesita."),
       this.contenido,
       this.paso > 1 ? el("div", { class: "inst-pie" }, boton("Atrás", "volver", "gris", () => this.ir(this.paso === 2 && this.esPack() ? 3 : 1)), el("span", { class: "espacio" }), this.paso === 2 ? this.btnCrear : null) : null);
     if (this.paso === 1) this.pasoJugar(); else if (this.paso === 3) Modpacks.elegir(this); else this.pasoCrear();
@@ -72,7 +72,7 @@ definir("instalar", {
     const s = this.sel, d = this.detalles[`${s.tipo}|${s.version}`];
     const version = this.esPack() ? s.pack : s.version && d && !d.error && (!CON_LOADER.has(s.tipo) || s.loader) && (!["paper", "purpur"].includes(s.tipo) || d.build);
     const ram = Number.isFinite(s.ram) && s.ram >= 512 && (!this.mem || s.ram <= this.mem.maximo_mb);
-    return !!(version && ram && !this.errorOpciones() && s.eula && (!this.hayServidor() || s.reemplazar) && this.est && this.est.apt);
+    return !!(version && ram && !this.errorOpciones() && s.eula && (!this.hayServidor() || s.reemplazar) && this.est && this.est.puede);
   },
   revisar() { this.btnCrear.disabled = !this.listo(); },
   // ---- primera pantalla: que quieres jugar
@@ -277,12 +277,12 @@ definir("instalar", {
     if (p.fin && p.ok) final = el("div", { class: "columna" },
       alerta("OK", "Tu servidor está listo y prendido", `${nombre}${p.loader ? ` (${p.loader})` : ""}, Java ${p.java || "?"}, ${gbTxt(p.ram_mb || 0)} de RAM.`),
       tarjeta("enlace", "aqua", "Cómo entrar",
-        fila("Desde tu casa (Java)", p.ip ? `${p.ip}` : "la IP de esta PC"),
+        fila("Desde tu casa (Java)", p.ip ? p.ip + (p.puerto && p.puerto !== 25565 ? ":" + p.puerto : "") : "la IP de esta PC"),
         fila("Lista blanca", p.jugador_agregado ? "Ya estás en la lista y eres operador" : "Agrega a tus amigos en Jugadores > Lista blanca"),
         p.anterior ? fila("Servidor anterior", p.anterior.split(/[\\/]/).pop()) : null,
         document.body.classList.contains("modo-windows") ? el("p", { class: "muted peq" }, "Si Windows pregunta, toca \"Permitir acceso\" para que tus amigos puedan entrar.") : null,
         p.mods_fallidos && p.mods_fallidos.length ? fila("Mods que no se instalaron", p.mods_fallidos.join(", ")) : null,
-        el("p", { class: "muted peq" }, "Para que tus amigos entren por internet, instala Playit (playit.gg) en esta PC. Luego crea ahí un túnel Minecraft Java al puerto 25565."),
+        el("p", { class: "muted peq" }, `Para que tus amigos entren por internet, instala Playit (playit.gg) en esta PC. Luego crea ahí un túnel Minecraft Java al puerto ${p.puerto || 25565}.`),
         pie(boton("Ir a Inicio", "inicio", "", () => this.terminar(true)))));
     else if (p.fin) final = el("div", { class: "columna" }, alerta("CRITICO", "No se pudo terminar la instalación", sinTecnico(tr(p.error || p.texto))),
       el("p", { class: "muted peq" }, "Lo que ya se descargó se queda guardado. Corrige el problema y prueba otra vez."),

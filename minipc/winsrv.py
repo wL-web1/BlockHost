@@ -3,8 +3,7 @@
 BlockHost en Windows: el servidor de Minecraft corre en esta misma PC como un proceso de Java
 (sin Linux ni systemd). Lo usan el instalador (--windows) y la app.
 
-Carpetas (iguales que en Linux, para que los demas scripts funcionen sin cambios):
-  ~/minecraft-server            el servidor
+Cada servidor tiene sus carpetas (ver perfil.py) y su vigilante. En la de datos (~/BlockHost en el primero):
   ~/BlockHost/arranque.json     como prenderlo: {"java", "xms", "xmx", "args"}
   ~/BlockHost/servidor.pid      {"pid", "inicio"} del Java que esta corriendo
   ~/BlockHost/parado            existe si el usuario lo apago a proposito (no es una caida)
@@ -23,17 +22,22 @@ import subprocess
 import sys
 import time
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import perfil  # noqa: E402
+
 HOME = os.path.expanduser("~")
-DIR = os.environ.get("NOVAMC_DIR", os.path.join(HOME, "minecraft-server"))
-NOVA = os.path.join(HOME, "BlockHost")
-ARRANQUE = os.path.join(NOVA, "arranque.json")
-PID_F = os.path.join(NOVA, "servidor.pid")
-PARADO_F = os.path.join(NOVA, "parado")
-CAIDAS_F = os.path.join(NOVA, "caidas.json")
-CAMBIANDO_F = os.path.join(NOVA, "cambiando.json")
-CONSOLA = os.path.join(DIR, "logs", "blockhost-consola.log")
-OPCIONES_F = os.path.join(NOVA, "opciones-windows.json")
-GUARDIAN_F = os.path.join(NOVA, "guardian.pid")
+
+
+def usar(p):
+    """Desde aqui todo lo de este archivo es del servidor `p` (un perfil.Perfil)."""
+    global PERFIL, DIR, NOVA, ARRANQUE, PID_F, PARADO_F, CAIDAS_F, CAMBIANDO_F, CONSOLA, OPCIONES_F, GUARDIAN_F
+    PERFIL, DIR, NOVA = p, p.carpeta, p.datos
+    ARRANQUE, PID_F, PARADO_F, CAIDAS_F, CAMBIANDO_F, OPCIONES_F, GUARDIAN_F = (os.path.join(NOVA, n) for n in (
+        "arranque.json", "servidor.pid", "parado", "caidas.json", "cambiando.json", "opciones-windows.json", "guardian.pid"))
+    CONSOLA = os.path.join(DIR, "logs", "blockhost-consola.log")
+
+
+usar(perfil.actual())
 OTRO_RESPALDO_S = 3600            # si el diario falla (disco lleno, servidor apagandose), se prueba cada hora
 OPCIONES_DEF = {"inicio": False, "no_dormir": True, "respaldo_diario": True, "hora_respaldo": "04:00", "nunca_dormir": False}
 REGLA_FW = "BlockHost Minecraft"
@@ -109,6 +113,11 @@ def proceso():
         return None
 
 
+def entorno():
+    """Para que un programa de BlockHost trabaje con este mismo servidor."""
+    return {**os.environ, perfil.VARIABLE: PERFIL.id}
+
+
 def _yo():
     inicio = time.time()
     if psutil is not None:
@@ -154,26 +163,15 @@ def puerto_abierto(puerto=None, espera=1.5):
 
 
 def _props():
-    try:
-        with open(os.path.join(DIR, "server.properties"), encoding="utf-8", errors="replace") as f:
-            return dict(l.rstrip("\n").split("=", 1) for l in f if "=" in l and not l.startswith("#"))
-    except OSError:
-        return {}
+    return perfil.leer_props(DIR)
 
 
 def _puerto_rcon():
-    try:
-        n = int(_props().get("rcon.port") or 25575)
-        return n if 0 < n < 65536 else 25575
-    except ValueError:
-        return 25575
+    return perfil.puerto_rcon(_props())
 
 
 def _puerto_juego():
-    try:
-        return int(_props().get("server-port") or 25565)
-    except ValueError:
-        return 25565
+    return perfil.puerto(_props())
 
 
 def _ya_no_parado():
@@ -232,7 +230,6 @@ def termino_de_prender():
 
 
 def _rcon(cmd):
-    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
     import novamc
     novamc.CONFIG["server_dir"] = DIR
     return novamc.ejecutar_rcon(cmd)
@@ -433,7 +430,7 @@ def _puerto_bedrock():
             continue
         import re
         m = re.search(r"^bedrock:\s*$.*?^\s+port:\s*(\d+)", texto, re.M | re.S)
-        return int(m.group(1)) if m else 19132
+        return int(m.group(1)) if m else perfil.PUERTO_BEDROCK
     return None
 
 
@@ -524,8 +521,8 @@ def firewall_encendido():
     """True si el firewall de Windows esta prendido en casa y en redes publicas; None si no se pudo leer."""
     import winreg
     try:
-        for perfil in ("StandardProfile", "PublicProfile"):
-            with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, _PERFILES_FW + "\\" + perfil) as k:
+        for red in ("StandardProfile", "PublicProfile"):
+            with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, _PERFILES_FW + "\\" + red) as k:
                 if not winreg.QueryValueEx(k, "EnableFirewall")[0]:
                     return False
         return True
@@ -589,7 +586,7 @@ def lanzar_guardian():
     """Si el vigilante no esta corriendo, lo arranca (separado: sigue aunque se cierre la ventana)."""
     if guardian_vivo() or not leer_arranque():
         return False
-    subprocess.Popen(comando_guardian(), cwd=NOVA, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+    subprocess.Popen(comando_guardian(), cwd=NOVA, env=entorno(), stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
                      stderr=subprocess.DEVNULL, creationflags=FLAGS, close_fds=True)
     return True
 
@@ -656,7 +653,7 @@ def vigilar_paso(estado_previo):
 
 def _ultimo_respaldo_dia():
     import glob
-    archivos = glob.glob(os.path.join(HOME, "respaldos", "novamc-*.tar.gz"))
+    archivos = glob.glob(os.path.join(PERFIL.respaldos, "novamc-*.tar.gz"))
     return time.strftime("%Y-%m-%d", time.localtime(max(map(os.path.getmtime, archivos)))) if archivos else None
 
 
@@ -666,7 +663,7 @@ def _respaldar():
     else:
         cmd = [sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), "respaldo.py")]
     try:
-        r = subprocess.run(cmd, capture_output=True, creationflags=0x08000000, timeout=3600, cwd=HOME)
+        r = subprocess.run(cmd, capture_output=True, creationflags=0x08000000, timeout=3600, cwd=HOME, env=entorno())
         _anotar("respaldo diario -> " + ("ok" if r.returncode == 0 else "error: " + r.stdout.decode("utf-8", "replace")[-200:]))
         return r.returncode == 0
     except Exception as ex:

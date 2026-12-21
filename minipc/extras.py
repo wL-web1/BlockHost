@@ -14,6 +14,7 @@ import zipfile
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import internet  # noqa: E402
+import perfil  # noqa: E402
 
 API = "https://api.modrinth.com/v2"
 SLUG_OK = re.compile(r"[A-Za-z0-9\-_]{2,64}")
@@ -30,7 +31,7 @@ DEL_SERVIDOR = {"minecraft", "java", "fabricloader", "fabric", "quilt_loader", "
 def tipo_servidor(srv, nova=None):
     """Lo que anoto el instalador; en un servidor hecho a mano, por sus archivos."""
     try:
-        with open(os.path.join(nova or os.path.join(os.path.expanduser("~"), "BlockHost"), "config.json"), encoding="utf-8") as f:
+        with open(os.path.join(nova or perfil.actual().datos, "config.json"), encoding="utf-8") as f:
             tipo = (json.load(f).get("servidor") or {}).get("tipo")
         if tipo in NOMBRES:
             return tipo
