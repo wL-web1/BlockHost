@@ -272,5 +272,56 @@ class PruebaSalud(unittest.TestCase):
         self.assertTrue(re.fullmatch(r"[0-9a-f]{8}", os.urandom(4).hex()))
 
 
+class PruebaAguanta(ConLugares):
+    """De la revision de seguridad."""
+
+    def test_una_copia_a_medias_de_un_corte_de_luz_no_se_sube(self):
+        nube = self.lugar("OneDrive")
+        os.makedirs(self.respaldos, exist_ok=True)
+        with open(os.path.join(self.respaldos, "sin-secretos.parcial"), "wb") as f:
+            f.write(b"a medias")
+        self.respaldar()
+        ruta = os.path.join(nube["ruta"], "novamc-respaldos", self.nombres()[0])
+        self.assertEqual(self.R.revisar(ruta), "")
+
+    def test_un_respaldo_cambiado_por_otro_no_se_usa(self):
+        x = self.lugar("disco")
+        self.respaldar()
+        nombre, = self.nombres()
+        alla = os.path.join(x["ruta"], "novamc-respaldos", nombre)
+        with tarfile.open(alla, "w:gz") as t:          # sano, pero no es el que se guardo
+            t.add(__file__, "otro.txt")
+        os.remove(os.path.join(self.respaldos, nombre))
+        codigo, salida = self.correr(self.R.traer, x["id"], nombre)
+        self.assertNotEqual(codigo, 0)
+        self.assertIn("alguien lo cambió", salida)
+        self.assertEqual(self.nombres(), [])
+
+    def test_uno_que_abierto_llena_el_disco_se_rechaza(self):
+        self.respaldar()
+        self.assertIn("no cabe", self.R.revisar(os.path.join(self.respaldos, self.nombres()[0]), cabe=3))
+
+    def test_si_uno_falla_de_forma_rara_los_demas_siguen(self):
+        malo, bueno = self.lugar("disco"), self.lugar("otro")
+        subir = L.EnCarpeta.subir
+        def raro(yo, origen, archivo):
+            if yo.carpeta.startswith(malo["ruta"]):
+                raise tarfile.ReadError("raro")
+            return subir(yo, origen, archivo)
+        with mock.patch.object(L.EnCarpeta, "subir", raro):
+            self.respaldar()
+        self.assertEqual((len(self.en(malo)), len(self.en(bueno))), (0, 1))
+
+    def test_dos_a_la_vez_no_se_pisan(self):
+        import threading
+        yo = self.R.LUGARES
+        hilos = [threading.Thread(target=yo._anotar_lugar, args=(f"{i:08x}",), kwargs={"hora": i}) for i in range(12)]
+        for h in hilos:
+            h.start()
+        for h in hilos:
+            h.join()
+        self.assertEqual(len(yo.estado()["lugares"]), 12)
+
+
 if __name__ == "__main__":
     unittest.main()

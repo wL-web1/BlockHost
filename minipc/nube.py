@@ -30,7 +30,7 @@ HUELLAS = {"windows-amd64": "dd427474e0cdb8bf1461c742340c893f153ec7bede92e5c1c80
            "linux-amd64": "76e009a1d5d9325eeec3f9e0f6140c48f7b06a8cc66cec4d8ce8f1024ffa6c31",
            "linux-arm64": "3eef4b7ed3f71f9d8c37ab63939caafb35f61441819bb91c53b4ce5c1181c698"}
 CARPETA = "novamc-respaldos"
-NOMBRE_OK = re.compile(r"^novamc-(\d{4})-(\d{2})-(\d{2})_\d{4}\.tar\.gz$")
+NOMBRE_OK = re.compile(r"^novamc-(\d{4})-(\d{2})-(\d{2})_\d{4}\.tar\.gz\Z")
 CON_CANDADO = "con-candado"
 MIN_CANDADO = 8
 SERVIDOR_OK = re.compile(r"(?!-)[A-Za-z0-9.\-]{1,253}")
@@ -80,10 +80,11 @@ def _instalar(ruta):
     if hashlib.sha256(datos).hexdigest() != HUELLAS[sistema]:
         raise Fallo("El programa de copia llegó dañado y no se usó. Prueba otra vez.")
     exe = "rclone" + (".exe" if WINDOWS else "")
-    with zipfile.ZipFile(io.BytesIO(datos)) as z, z.open(f"{nombre}/{exe}") as de, open(ruta + ".parcial", "wb") as a:
+    parcial = f"{ruta}.{os.getpid()}.parcial"          # dos procesos pueden bajarlo a la vez
+    with zipfile.ZipFile(io.BytesIO(datos)) as z, z.open(f"{nombre}/{exe}") as de, open(parcial, "wb") as a:
         shutil.copyfileobj(de, a)
-    os.chmod(ruta + ".parcial", 0o755)
-    os.replace(ruta + ".parcial", ruta)
+    os.chmod(parcial, 0o755)
+    os.replace(parcial, ruta)
 
 
 # ---------------------------------------------------------------- las contrasenas
@@ -139,7 +140,7 @@ def _direccion(texto):
     """Una direccion https. Sin la s solo se acepta la de un aparato de casa: por internet la contrasena se podria leer."""
     u = urlsplit(texto if "://" in texto else "https://" + texto)
     try:
-        bien = u.port != 0 and u.scheme in ("https", "http") and u.hostname and not u.username and SERVIDOR_OK.fullmatch(u.hostname)
+        bien = u.port != 0 and u.scheme in ("https", "http") and u.hostname and "@" not in u.netloc and SERVIDOR_OK.fullmatch(u.hostname)
     except ValueError:
         bien = False
     if not bien:
@@ -193,6 +194,7 @@ def anotar_servidor(secreto, ruta):
     llaves = "".join(linea + "\n" for linea in r.stdout.splitlines() if linea and not linea.startswith("#"))
     if not llaves:
         raise Fallo("No contesta. Revisa la dirección y el internet.")
+    os.makedirs(os.path.dirname(ruta), exist_ok=True)
     with open(ruta, "w", encoding="ascii") as f:
         f.write(llaves)
 

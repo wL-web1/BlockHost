@@ -5,7 +5,6 @@ Para probar con el de verdad (contra servidores de esta misma PC): BLOCKHOST_RCL
 import contextlib
 import json
 import os
-import shutil
 import socket
 import subprocess
 import sys
@@ -34,7 +33,7 @@ class PruebaDatos(unittest.TestCase):
         self.assertEqual(N.revisar({"clase": "s3", "direccion": "s3.ejemplo.com", "usuario": "a", "clave": "b", "carpeta": "mis-mundos"})[0]["nombre"], "mis-mundos (s3.ejemplo.com)")
 
     def test_lo_que_no(self):
-        for mal in ({"direccion": "http://nube.ejemplo.com"}, {"direccion": "https://u:p@nube.ejemplo.com"}, {"direccion": "file:///etc"}, {"direccion": ""}, {"usuario": ""}, {"clave": "a\nb"}, {"clase": "otra"},
+        for mal in ({"direccion": "http://nube.ejemplo.com"}, {"direccion": "https://u:p@nube.ejemplo.com"}, {"direccion": "https://:p@nube.ejemplo.com"}, {"direccion": "file:///etc"}, {"direccion": ""}, {"usuario": ""}, {"clave": "a\nb"}, {"clase": "otra"},
                     {"direccion": "https://-x.com"}, {"clase": "sftp", "direccion": "-oProxyCommand=x"}, {"clase": "sftp", "direccion": "a.com:99999"}, {"clase": "sftp", "direccion": "a.com", "carpeta": "../x"},
                     {"clase": "s3", "direccion": "s3.ejemplo.com", "carpeta": "../otro"}):
             with self.subTest(mal=mal), self.assertRaises(N.Fallo):
@@ -126,7 +125,7 @@ class PruebaRemoto(ConLugares):
                 self.pedir(bien=False, op="candado", id=x["id"], clave="corta")
                 self.pedir(op="candado", id=x["id"], clave=CANDADO)
                 self.respaldar()
-                nombre = self.nombres()[0]
+                nombre = self.nombres()[-1]
                 donde = os.path.join(self.nube if x["tipo"] == "remoto" else x["ruta"], "novamc-respaldos", "con-candado", nombre)
                 with open(donde, "rb") as f:
                     self.assertNotEqual(f.read(2), b"\x1f\x8b")          # cifrado
@@ -140,6 +139,14 @@ class PruebaRemoto(ConLugares):
                 self.pedir(op="candado", id=otro["id"], clave=CANDADO)
                 self.assertEqual([c["archivo"] for c in self.lista()["lugares"][-1]["copias"]], [nombre])
                 self.pedir(op="quitar", id=otro["id"])
+
+    def test_si_el_candado_falla_a_medias_no_queda_puesto(self):
+        x = self.agregar()
+        for error in (OSError("x"), ValueError("x"), KeyError("x")):
+            with mock.patch.object(N.EnNube, "probar", side_effect=error):
+                self.pedir(bien=False, op="candado", id=x["id"], clave=CANDADO)
+            self.assertNotIn("candado", self.R.LUGARES.secretos.de(x["id"]))
+        self.pedir(bien=False, op="candado", id=x["id"], clave="con un\nsalto")
 
     def test_el_candado_solo_donde_toca(self):
         self.pedir(bien=False, op="candado", id=self.lugar("disco")["id"], clave=CANDADO)
@@ -176,13 +183,20 @@ class PruebaDeVerdad(ConLugares):
             time.sleep(0.1)
         return puerto, carpeta
 
-    def test_ida_y_vuelta_en_los_tres(self):
+    def los_dos(self, clase, extra, datos):
         with mock.patch.object(N, "programa", lambda: [DE_VERDAD]):
-            for clase, extra, datos in (("webdav", ("--user", "ana", "--pass", "clave-1"), {"direccion": "http://127.0.0.1:%d"}), ("sftp", ("--user", "ana", "--pass", "clave-1"), {"direccion": "127.0.0.1:%d"}),
-                                        ("s3", ("--auth-key", "ana,clave-1"), {"direccion": "http://127.0.0.1:%d", "carpeta": "cubo"})):
-                for candado in (False, True):
-                    with self.subTest(clase=clase, candado=candado):
-                        self.ida_y_vuelta(clase, extra, datos, candado)
+            for candado in (False, True):
+                with self.subTest(candado=candado):
+                    self.ida_y_vuelta(clase, extra, datos, candado)
+
+    def test_webdav(self):
+        self.los_dos("webdav", ("--user", "ana", "--pass", "clave-1"), {"direccion": "http://127.0.0.1:%d"})
+
+    def test_sftp(self):
+        self.los_dos("sftp", ("--user", "ana", "--pass", "clave-1"), {"direccion": "127.0.0.1:%d"})
+
+    def test_s3(self):
+        self.los_dos("s3", ("--auth-key", "ana,clave-1"), {"direccion": "http://127.0.0.1:%d", "carpeta": "cubo"})
 
     def ida_y_vuelta(self, clase, extra, datos, candado):
         puerto, carpeta = self.servir(clase, *extra) if not candado else self.anterior
@@ -195,7 +209,7 @@ class PruebaDeVerdad(ConLugares):
         if candado:
             self.pedir(op="candado", id=x["id"], clave=CANDADO)
         self.respaldar()
-        nombre, = self.nombres()
+        nombre = self.nombres()[-1]
         self.assertTrue(self.lista()["lugares"][-1]["estado"]["bien"], self.lista()["lugares"][-1])
         os.remove(os.path.join(self.respaldos, nombre))
         codigo, salida = self.correr(self.R.traer, x["id"], nombre)
@@ -209,8 +223,6 @@ class PruebaDeVerdad(ConLugares):
             x = self.lista()["lugares"][-1]
             self.assertIn("Esa no es la contraseña", self.pedir(bien=False, op="candado", id=x["id"], clave="otra que no es"))
         self.pedir(op="quitar", id=x["id"])
-        if candado:
-            shutil.rmtree(self.respaldos)
 
 
 if __name__ == "__main__":

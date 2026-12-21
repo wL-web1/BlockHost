@@ -21,6 +21,7 @@ ARCHIVOS = {
                                       'BotToken: ""\nChannels: {"global": "1"}\nExperiment_Webhook: \n'),
     "plugins/Geyser/key.pem": (SECRETO, None),
     "forwarding.secret": (SECRETO, None),
+    "plugins/Datos/config.yml.bak": (f"uri: mongodb://ana:{SECRETO.replace('/', '')}@base.ejemplo.com/x\nlicense: {SECRETO}\npagina: https://ejemplo.com/a@b\n", "uri: mongodb://base.ejemplo.com/x\nlicense: \npagina: https://ejemplo.com/a@b\n"),
     "plugins/Votos/credentials.json": (f'{{"a": "{SECRETO}"}}', None),
     "plugins/Tienda/datos.json": (f'{{"apiKey": "{SECRETO}", "nombre": "Tienda", "token": "a\\"b{SECRETO}", "n": 3}}', '{"apiKey": "", "nombre": "Tienda", "token": "", "n": 3}'),
     "plugins/Essentials/userdata/u.yml": (f"last-account-name: Ana\nip-address: 187.190.1.2\nmysql:\n  password: {SECRETO}   # la de la base\n",

@@ -3,6 +3,7 @@
 "use strict";
 // selector de idioma (Ajustes > Apariencia y pantallas de entrada)
 IDIOMAS.agregar("pt", {
+  "Cada respaldo se copia a todos estos lugares y se comprueba. Si uno falla, los demás siguen. A la nube va sin las contraseñas y llaves que BlockHost reconoce.": "Cada backup é copiado para todos estes lugares e verificado. Se um falhar, os outros continuam. Para a nuvem vai sem as senhas e chaves que o BlockHost reconhece.",
   "Con contraseña": "Com senha",
   "Ponerle contraseña": "Colocar senha",
   "Nextcloud, SFTP o S3": "Nextcloud, SFTP ou S3",
@@ -49,7 +50,6 @@ IDIOMAS.agregar("pt", {
   "Conecta el lugar donde está ese respaldo y prueba otra vez.": "Conecte o lugar onde está esse backup e tente de novo.",
   "El de la PC del servidor está dañado. Se usará la copia de otro lugar: ": "O do PC do servidor está danificado. Será usada a cópia de outro lugar: ",
   "Se traerá de: ": "Será trazido de: ",
-  "Cada respaldo se copia a todos estos lugares y se comprueba. Si uno falla, los demás siguen. A la nube va sin contraseñas ni llaves.": "Cada backup é copiado para todos estes lugares e verificado. Se um falhar, os outros continuam. Para a nuvem vai sem senhas nem chaves.",
   "Si se daña la PC, el mundo sigue en otro lado.": "Se o PC estragar, o mundo continua em outro lugar.",
   "Agregar lugar": "Adicionar lugar",
   "Todavía no hay otro lugar": "Ainda não há outro lugar",

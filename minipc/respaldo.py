@@ -84,7 +84,7 @@ def guardar_opciones(texto):
         LUGARES.escribir({"guardar": g})
     if "carpeta" in cambios:
         for viejo in LUGARES.todos()[:1]:
-            if viejo["ruta"] != cambios["carpeta"]:
+            if viejo["ruta"] != cambios["carpeta"] and viejo["tipo"] != "remoto" and not viejo.get("candado"):          # sin su contrasena nadie abre lo que ya hay ahi
                 LUGARES.quitar(viejo["id"])
         if cambios["carpeta"] and not any(x["ruta"] == cambios["carpeta"] for x in LUGARES.todos()):
             problema = LUGARES.poner({"ruta": cambios["carpeta"], "guardar": LUGARES.guardar()})
@@ -134,8 +134,7 @@ def _copiar_ahora(ident):
 def _fijar(nombre, si):
     if not (isinstance(nombre, str) and NOMBRE_OK.match(nombre)) or not isinstance(si, bool):
         _no("Ese respaldo no es válido. Elige otro de la lista.")
-    fijados = [n for n in LUGARES.estado()["fijados"] if n != nombre]
-    LUGARES.anotar(fijados=[*fijados, nombre] if si else fijados)
+    LUGARES.anotar(lambda e: {"fijados": [n for n in e["fijados"] if n != nombre] + ([nombre] if si else [])})
     print("Listo: ese respaldo no se borra solo." if si else "Listo: ese respaldo se borra cuando le toque.")
 
 
@@ -149,7 +148,7 @@ def _estado():
 
 
 def _anotar(**cambios):
-    LUGARES.anotar(**cambios)
+    LUGARES.anotar(lambda e: cambios)
 
 
 def _ficha(ruta):
@@ -168,8 +167,8 @@ def _sabido(nombre, revisados):
 
 def _anotar_revision(nombre, bien):
     hay = set(_nombres(DESTINO))
-    revisados = {n: r for n, r in _estado()["revisados"].items() if n in hay}
-    _anotar(revisados={**revisados, nombre: {"bien": bien, "ficha": _ficha(os.path.join(DESTINO, nombre))}})
+    ficha = {"bien": bien, "ficha": _ficha(os.path.join(DESTINO, nombre))}
+    LUGARES.anotar(lambda e: {"revisados": {**{n: r for n, r in e["revisados"].items() if n in hay}, nombre: ficha}})
 
 
 # ---------------------------------------------------------------- comprobar
@@ -193,14 +192,17 @@ def _abrir_respaldo(ruta, paso):
             yield g
 
 
-def revisar(ruta, mundo="", paso="revisar"):
-    """Lee el respaldo entero (el .gz trae su propia huella). -> "" si sirve, o que tiene mal."""
+def revisar(ruta, mundo="", paso="revisar", cabe=None):
+    """Lee el respaldo entero (el .gz trae su propia huella). `cabe`: los bytes que puede ocupar abierto. -> "" si sirve, o que tiene mal."""
     level = f"{os.path.basename(SERVER)}/{mundo}/level.dat" if mundo else None
     esta = False
     try:
         with _abrir_respaldo(ruta, paso) as g:
             with tarfile.open(fileobj=g, mode="r|") as t:
                 for m in t:
+                    cabe = None if cabe is None else cabe - m.size
+                    if cabe is not None and cabe < 0:
+                        return "abierto no cabe en el disco"
                     if m.name == level:
                         esta = _level_sirve(t.extractfile(m).read())
             while g.read(BLOQUE):          # hasta el final: ahi se compara la huella
@@ -520,10 +522,12 @@ def _preparadas(nombre):
     def preparado(lugar):
         if lugar["tipo"] not in ("nube", "remoto"):
             return completo
-        if not os.path.exists(limpio):
+        if not hecho:
             sin_secretos.copiar(completo, limpio)
             shutil.copystat(completo, limpio)
+            hecho.append(True)
         return limpio
+    hecho = []          # uno que quedo de un corte de luz no sirve: siempre se hace de nuevo
     try:
         yield preparado
     finally:
@@ -613,10 +617,18 @@ def _ruta_valida(nombre):
     return ruta
 
 
-def _revisar_y_anotar(nombre):
-    problema = revisar(os.path.join(DESTINO, nombre))
+def _revisar_y_anotar(nombre, cabe=None):
+    problema = revisar(os.path.join(DESTINO, nombre), cabe=cabe)
     _anotar_revision(nombre, not problema)
     return problema
+
+
+OTRO = "Elige otro de la lista."
+
+
+def _otra_igual(ident, nombre):
+    otros = [x["nombre"] for x in LUGARES.ver() if x["id"] != ident and any(c["archivo"] == nombre for c in x["copias"])]
+    return f"Hay otra igual en {otros[0]}." if otros else OTRO
 
 
 def traer(ident, nombre):
@@ -628,11 +640,13 @@ def traer(ident, nombre):
     with _uno_a_la_vez():
         problema = LUGARES.traer(ident, nombre)
         if problema:
-            _no(problema)
-        if _revisar_y_anotar(nombre):
+            _no(problema.replace(OTRO, _otra_igual(ident, nombre)))
+        problema = _revisar_y_anotar(nombre, shutil.disk_usage(DESTINO).free)
+        if problema:
             os.remove(os.path.join(DESTINO, nombre))
-            otros = [x["nombre"] for x in LUGARES.ver() if x["id"] != ident and any(c["archivo"] == nombre for c in x["copias"])]
-            _no("Esa copia está dañada y no se puede usar. No se cambió nada. " + (f"Hay otra igual en {otros[0]}." if otros else "Elige otro de la lista."))
+            if "no cabe" in problema:
+                _no("No hay espacio en la PC del servidor para abrir ese respaldo. No se cambió nada.")
+            _no("Esa copia está dañada y no se puede usar. No se cambió nada. " + _otra_igual(ident, nombre))
     print("El respaldo está en la PC del servidor y está bien.")
 
 

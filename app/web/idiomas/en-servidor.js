@@ -3,6 +3,10 @@
 // Patrones: el primero que coincide gana; $1 copia el grupo, $t1 lo traduce tambien.
 IDIOMAS.agregar("en", {
   // encabezados de los mensajes largos (se traducen linea por linea)
+  "Elige otro de la lista.": "Pick another from the list.",
+  "abierto no cabe en el disco": "it doesn't fit on the disk once opened",
+  "Ese respaldo ya no es el que BlockHost guardó ahí: alguien lo cambió o se dañó. No se usó. Elige otro de la lista.": "That backup is no longer the one BlockHost saved there: someone changed it or it got damaged. It wasn't used. Pick another from the list.",
+  "No hay espacio en la PC del servidor para abrir ese respaldo. No se cambió nada.": "There's no space on the server PC to open that backup. Nothing was changed.",
   "Probar ese lugar": "Test that place",
   "Escribe una contraseña de 8 letras o más, sin espacios al principio ni al final.": "Enter a password of 8 characters or more, with no spaces at the start or end.",
   "Ese servidor ya no es el mismo de antes, así que no se mandó nada. Si lo cambiaste tú, quita el lugar y agrégalo otra vez.": "That server isn't the same one as before, so nothing was sent. If you changed it, remove the place and add it again.",
@@ -786,7 +790,9 @@ IDIOMAS.agregar("en", {
   [/^No se pudo saber si alguien jugó: (.+)$/, "Couldn't tell whether anyone played: $1"],
   [/^Prueba del mes en (.+): bien$/, "Monthly check in $t1: good"],
   [/^Prueba del mes en (.+?): dañado \((.+)\)$/, "Monthly check in $t1: damaged ($t2)"],
-  [/^Esa copia está dañada y no se puede usar\. No se cambió nada\. Hay otra igual en (.+)\.$/, "That copy is damaged and can't be used. Nothing was changed. There's another one just like it in $1."],
+  [/^Esa copia está dañada y no se puede usar\. No se cambió nada\. (.+)$/, "That copy is damaged and can't be used. Nothing was changed. $t1"],
+  [/^Ese respaldo ya no es el que BlockHost guardó ahí: alguien lo cambió o se dañó\. No se usó\. (.+)$/, "That backup is no longer the one BlockHost saved there: someone changed it or it got damaged. It wasn't used. $t1"],
+  [/^Hay otra igual en (.+)\.$/, "There's another one just like it in $1."],
   [/^(.+) Siguen pendientes\.$/, "$t1 They're still pending."],
   [/^(.+) Los cambios se deshicieron\.$/, "$t1 The changes were undone."],
   [/^(.+) No se cambió nada\.$/, "$t1 Nothing was changed."],

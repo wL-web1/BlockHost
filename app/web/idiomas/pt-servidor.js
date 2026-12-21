@@ -2,6 +2,10 @@
 // Las claves y los patrones son los mismos de en-servidor.js. Ver docs/TRADUCIR.md.
 IDIOMAS.agregar("pt", {
   // encabezados de los mensajes largos (se traducen linea por linea)
+  "Elige otro de la lista.": "Escolha outro da lista.",
+  "abierto no cabe en el disco": "aberto não cabe no disco",
+  "Ese respaldo ya no es el que BlockHost guardó ahí: alguien lo cambió o se dañó. No se usó. Elige otro de la lista.": "Esse backup não é mais o que o BlockHost salvou lá: alguém mudou ou ele se danificou. Não foi usado. Escolha outro da lista.",
+  "No hay espacio en la PC del servidor para abrir ese respaldo. No se cambió nada.": "Não há espaço no PC do servidor para abrir esse backup. Nada foi alterado.",
   "Probar ese lugar": "Testar esse lugar",
   "Escribe una contraseña de 8 letras o más, sin espacios al principio ni al final.": "Escreva uma senha de 8 letras ou mais, sem espaços no começo nem no fim.",
   "Ese servidor ya no es el mismo de antes, así que no se mandó nada. Si lo cambiaste tú, quita el lugar y agrégalo otra vez.": "Esse servidor não é mais o mesmo de antes, então nada foi enviado. Se foi você que mudou, remova o lugar e adicione de novo.",
@@ -785,7 +789,9 @@ IDIOMAS.agregar("pt", {
   [/^No se pudo saber si alguien jugó: (.+)$/, "Não foi possível saber se alguém jogou: $1"],
   [/^Prueba del mes en (.+): bien$/, "Teste do mês em $t1: bom"],
   [/^Prueba del mes en (.+?): dañado \((.+)\)$/, "Teste do mês em $t1: danificado ($t2)"],
-  [/^Esa copia está dañada y no se puede usar\. No se cambió nada\. Hay otra igual en (.+)\.$/, "Essa cópia está danificada e não pode ser usada. Nada foi alterado. Há outra igual em $1."],
+  [/^Esa copia está dañada y no se puede usar\. No se cambió nada\. (.+)$/, "Essa cópia está danificada e não pode ser usada. Nada foi alterado. $t1"],
+  [/^Ese respaldo ya no es el que BlockHost guardó ahí: alguien lo cambió o se dañó\. No se usó\. (.+)$/, "Esse backup não é mais o que o BlockHost salvou lá: alguém mudou ou ele se danificou. Não foi usado. $t1"],
+  [/^Hay otra igual en (.+)\.$/, "Há outra igual em $1."],
   [/^(.+) Siguen pendientes\.$/, "$t1 Continuam pendentes."],
   [/^(.+) Los cambios se deshicieron\.$/, "$t1 As mudanças foram desfeitas."],
   [/^(.+) No se cambió nada\.$/, "$t1 Nada mudou."],

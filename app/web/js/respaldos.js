@@ -110,7 +110,7 @@ definir("lugares", {
   cada: null,
   crear(r) {
     this.estado = el("div"); this.lista = el("div");
-    const ay = ayuda("Cada respaldo se copia a todos estos lugares y se comprueba. Si uno falla, los demás siguen. A la nube va sin contraseñas ni llaves.");
+    const ay = ayuda("Cada respaldo se copia a todos estos lugares y se comprueba. Si uno falla, los demás siguen. A la nube va sin las contraseñas y llaves que BlockHost reconoce.");
     vaciar(r, barraPag(el("p", { class: "muted" }, "Si se daña la PC, el mundo sigue en otro lado."), el("span", { class: "espacio" }),
         ay.boton, this.nuevo = boton("Agregar lugar", "mas", "solo-dueno", () => this.agregar())),
       ay.texto, this.estado, this.lista);
