@@ -90,7 +90,7 @@ PANTALLAS = (
     # ---- Inicio y lo que se abre desde cualquier parte
     Pantalla("inicio", "inicio", ".lista-dirs", angosta=True),
     Pantalla("inicio", "inicio-apagado", ".diag.grave", servidor="apagado"),
-    Pantalla("inicio", "inicio-vacio", ".pasos", vacio=True),
+    Pantalla("inicio", "inicio-vacio", ".pasos", vacio=True, angosta=True),
     Pantalla("inicio", "inicio-linux", ".lista-dirs", modo="remoto"),
     Pantalla("inicio", "inicio-dormido", ".nota-dormido", modo="local", servidor="durmiendo"),
     Pantalla("inicio", "inicio-con-codigo", ".lista-dirs", modo="agente"),
@@ -98,6 +98,8 @@ PANTALLAS = (
     Pantalla("inicio", "inicio-version-nueva", "#bannerActualizacion", actualizacion="manual"),
     Pantalla("inicio", "inicio-direcciones", ".editor-dirs", "#pag-inicio .tarjeta-cab .btn:has-text('Edit')"),
     Pantalla("inicio", "inicio-registro", ".registro-diag", "#pag-inicio .diag .acciones .btn:last-child"),
+    Pantalla("inicio", "inicio-sin-servidor", ".sin-servidor svg", menu("inicio"), servidor="sin crear", vacio=True, angosta=True),
+    Pantalla("inicio", "recorrido", "#recorrido", *ajuste("recorrido"), angosta=True),
     Pantalla("inicio", "confirmar", VENTANA, "#accionSrv .btn", angosta=True),
     Pantalla("inicio", "servidores", VENTANA, "#infoConexion", modo="agente", guardados=("a1b2", "dormida")),
     Pantalla("inicio", "consola", ".consola", menu("consola"), angosta=True),

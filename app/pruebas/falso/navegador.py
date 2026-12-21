@@ -105,19 +105,21 @@ class Navegador:
         self.navegador.close()
         self._pw.stop()
 
-    def abrir(self, panel, tema="oscuro", idioma="es", tamano=TAMANO):
+    def abrir(self, panel, tema="oscuro", idioma="es", tamano=TAMANO, primera_vez=False):
         """La misma pestana sirve para todas las pantallas de un tema e idioma: abrir otra cada vez tarda mucho mas."""
-        clave = (tema, idioma, tamano)
+        clave = (tema, idioma, tamano, primera_vez)
         if clave not in self.pestanas:
             self.pestanas[clave] = self._pestana(*clave)
         return Pagina(self.pestanas[clave], panel)
 
-    def _pestana(self, tema, idioma, tamano):
+    def _pestana(self, tema, idioma, tamano, primera_vez):
         contexto = self.navegador.new_context(viewport={"width": tamano[0], "height": tamano[1]}, locale=LOCAL[idioma], timezone_id="America/Mexico_City",
                                               color_scheme="dark" if tema == "oscuro" else "light", reduced_motion="reduce", device_scale_factor=1)
         contexto.set_default_timeout(ESPERA_MS)
         contexto.add_init_script(CONTAR_LLAMADAS)
         contexto.add_init_script(f"if (location.protocol === 'http:') {{ localStorage.setItem('tema', '{tema}'); localStorage.setItem('idioma', '{idioma}'); }}")
+        if not primera_vez:      # el recorrido taparia todas las demas pantallas
+            contexto.add_init_script("if (location.protocol === 'http:') localStorage.setItem('recorridoVisto', '1')")
         return contexto.new_page()
 
 

@@ -1449,7 +1449,7 @@ IDIOMAS.agregar("en", {
   [/^Escribe la contraseña de (.+)\.$/, "Enter the password for $1."]
 ]);
 
-// guia: "¿Qué sigue?", "Primeros pasos" y la pagina Ayuda
+// guia: "Primeros pasos" y la pagina Ayuda
 IDIOMAS.agregar("en", {
   "La PC del servidor no responde": "The server PC isn't responding",
   "Puede estar apagada o sin internet.": "It may be off or offline.",
@@ -1457,32 +1457,10 @@ IDIOMAS.agregar("en", {
   "No se pudo leer el servidor": "Couldn't read the server",
   "Prueba otra vez en unos segundos.": "Try again in a few seconds.",
   "Todavía no hay servidor": "There's no server yet",
-  "Créalo en unos pocos pasos.": "Create it in a few steps.",
-  "El servidor tuvo un problema": "The server had a problem",
-  "Abajo dice qué pasó y cómo arreglarlo.": "Below it says what happened and how to fix it.",
-  "Ver qué pasó": "See what happened",
-  "El servidor está prendiendo": "The server is starting",
   "Espera 1 o 2 minutos.": "Wait 1 or 2 minutes.",
   "El servidor está apagado": "The server is off",
-  "Préndelo para poder jugar.": "Turn it on to play.",
-  "Ahora entra cualquiera": "Anyone can join right now",
-  "Primero agrégate a la lista blanca. Después la activas.": "First add yourself to the whitelist. Then turn it on.",
-  "Agregarme a la lista": "Add me to the list",
-  "Activa la lista blanca": "Turn on the whitelist",
-  "Así solo entran los de la lista.": "That way only people on the list can join.",
   "Agrega a tus amigos": "Add your friends",
-  "Solo entran los que están en la lista blanca.": "Only people on the whitelist can join.",
-  "Agregar amigos": "Add friends",
-  "Activa el respaldo diario": "Turn on the daily backup",
-  "No hay respaldo reciente": "No recent backup",
-  "Así puedes volver atrás si algo sale mal.": "So you can go back if something goes wrong.",
   "Ir a Respaldos": "Go to Backups",
-  "Anota cómo entrar": "Write down how to join",
-  "La dirección que tus amigos escriben en Minecraft.": "The address your friends type in Minecraft.",
-  "Todo listo": "All set",
-  "Comparte la dirección con tus amigos.": "Share the address with your friends.",
-  "Tus amigos ya pueden entrar.": "Your friends can join now.",
-  "Copiar dirección": "Copy address",
   "Crear el servidor": "Create the server",
   "Prenderlo por primera vez": "Turn it on for the first time",
   "Agregarte a la lista blanca": "Add yourself to the whitelist",
@@ -1490,7 +1468,6 @@ IDIOMAS.agregar("en", {
   "Dirección para amigos de internet": "Address for friends over the internet",
   "Ver": "View",
   "Ver cómo": "See how",
-  "¿Qué sigue?": "What's next?",
   "Prendiendo": "Starting",
   "Primeros pasos": "First steps",
   "Se marcan solos. Vuelve a verlos en Ayuda.": "They tick themselves. See them again in Help.",
@@ -1599,3 +1576,28 @@ IDIOMAS.agregar("en", {
   "Cuando el servidor esté prendido.": "Once the server is on.",
   "Ver quién puede entrar": "See who can join",
 });
+
+// recorrido de primera vez
+IDIOMAS.agregar("en", {
+  "Elige qué quieres jugar y BlockHost lo prepara.": "Choose what you want to play and BlockHost sets it up.",
+  "Ver el recorrido": "Take the tour",
+  "Qué hace cada botón de BlockHost": "What each BlockHost button does",
+  "Recorrido por BlockHost": "BlockHost tour",
+  "Tu servidor": "Your server",
+  "Prendido, tiene pasto y cielo. Apagado, se queda gris.": "On, it has grass and sky. Off, it goes gray.",
+  "Prender y apagar": "Turn on and off",
+  "Préndelo para jugar. Al apagarlo, el mundo se guarda solo.": "Turn it on to play. When you turn it off, the world saves itself.",
+  "Aquí está la dirección que tus amigos escriben en Minecraft.": "This is the address your friends type in Minecraft.",
+  "Copia la invitación y mándala. Si alguien no puede entrar, aquí ves por qué.": "Copy the invite and send it. If someone can't join, see why here.",
+  "Decide quién puede entrar con la lista blanca.": "Choose who can join with the whitelist.",
+  "Aquí pones mods, texturas y otros mundos.": "Add mods, textures and other worlds here.",
+  "Si algo sale mal, vuelve a como estaba otro día.": "If something goes wrong, go back to how it was another day.",
+  "Para escribir comandos. Casi nunca la vas a necesitar.": "For typing commands. You'll hardly ever need it.",
+  "Qué hacer cuando algo no funciona, paso a paso.": "What to do when something doesn't work, step by step.",
+  "Aquí cambias la RAM o los colores, y repites este recorrido.": "Change the RAM or the colors here, and take this tour again.",
+  "Atrás": "Back",
+  "Siguiente": "Next",
+  "Saltar": "Skip",
+}, [
+  [/^(\d+) de (\d+)$/, "$1 of $2"],
+]);

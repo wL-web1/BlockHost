@@ -436,6 +436,9 @@ body.oscuro .pestana.activo { background: var(--sup3); box-shadow: var(--sombra-
 .vacio { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--e-2); padding: 28px var(--e-4); text-align: center; color: var(--suave); }
 .vacio b { color: var(--texto); font-size: var(--t-16); }
 .vacio .btn { margin-top: 6px; }
+/* sin ningun servidor, Inicio es solo eso: el terreno y el boton para crearlo */
+.sin-servidor, .nada-creado > :not(.sin-servidor) { display: none; }
+.nada-creado > .sin-servidor { display: flex; padding: var(--e-10) var(--e-4); }
 /* pixeles de 5px, y un poco de cielo detras */
 .dibujo { width: 160px; height: 90px; margin-bottom: var(--e-1); shape-rendering: crispEdges; background: radial-gradient(closest-side, var(--acento-tenue), transparent); }
 
@@ -483,6 +486,7 @@ td.cmd { max-width: 300px; overflow: hidden; text-overflow: ellipsis; color: var
 .hero[data-cielo=gris]::after { filter: grayscale(1); opacity: .55; }
 .hero-fila { display: flex; align-items: center; gap: var(--e-5); flex-wrap: wrap; }
 .srv-img { width: 76px; height: 76px; border-radius: var(--r-tarjeta); background: var(--sup2); image-rendering: pixelated; flex: none; box-shadow: inset 0 0 0 1px var(--borde); }
+.hero-fila > .espacio { display: none; }
 .hero-txt { flex: 1 1 280px; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .srv-nombre-fila { display: flex; align-items: center; gap: var(--e-2); min-height: 40px; }
 .srv-nombre { font-size: var(--t-30); font-weight: var(--p-negrita); letter-spacing: -.025em; line-height: 1.15; }
@@ -1035,19 +1039,8 @@ body:not(.con-otras-pcs) .categoria[data-cat="otras"] { display: none; }
 .editor-fila > :nth-child(4) { grid-column: 1 / 4; grid-row: 2; }
 .editor-fila > :nth-child(5) { grid-column: 4; grid-row: 1; }
 
-/* ================================================================ guia: "¿Que sigue?", "Primeros pasos" y Ayuda */
+/* ================================================================ guia: "Primeros pasos", Ayuda y el recorrido */
 .visualmente-oculto { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-.que-sigue { flex-direction: row; align-items: center; flex-wrap: wrap; gap: var(--e-4); border-color: var(--acento-linea);
-  background: linear-gradient(135deg, color-mix(in srgb, var(--acento) 9%, var(--sup)), var(--sup) 60%); }
-.que-sigue.naranja { border-color: color-mix(in srgb, var(--aviso) 45%, var(--borde)); background: linear-gradient(135deg, color-mix(in srgb, var(--aviso) 9%, var(--sup)), var(--sup) 60%); }
-.que-sigue.rojo { border-color: color-mix(in srgb, var(--peligro) 45%, var(--borde)); background: linear-gradient(135deg, color-mix(in srgb, var(--peligro) 9%, var(--sup)), var(--sup) 60%); }
-.que-sigue.verde { border-color: color-mix(in srgb, var(--ok) 40%, var(--borde)); background: linear-gradient(135deg, color-mix(in srgb, var(--ok) 8%, var(--sup)), var(--sup) 60%); }
-.qs-txt { flex: 1 1 280px; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-.qs-etq { font-size: var(--t-12); font-weight: var(--p-semi); color: var(--acento); letter-spacing: .02em; }
-.qs-titulo { font-size: var(--t-20); font-weight: var(--p-semi); line-height: var(--i-titulo); }
-.qs-dir { align-self: flex-start; margin-top: var(--e-1); font-family: var(--mono); font-size: var(--t-13); background: var(--ctl); padding: 3px var(--e-2); border-radius: var(--r-chico); overflow-wrap: anywhere; }
-.que-sigue > .btn, .qs-girando { margin-left: auto; }
-.qs-girando { width: 22px; height: 22px; color: var(--acento); }
 /* primeros pasos */
 .pasos > summary { flex-wrap: wrap; height: auto; min-height: 52px; row-gap: var(--e-1); }
 .pasos-barra { flex: 0 1 160px; height: 6px; margin-left: auto; border-radius: var(--r-pildora); background: var(--ctl);
@@ -1066,6 +1059,19 @@ body:not(.con-otras-pcs) .categoria[data-cat="otras"] { display: none; }
 /* tarjeta a la que se salta desde la guia: un brillo corto para encontrarla */
 .resalta { animation: resaltar var(--senal) var(--ease); }
 @keyframes resaltar { 0%, 30% { box-shadow: 0 0 0 3px var(--acento-linea), var(--sombra-2); } 100% { box-shadow: var(--sombra-1); } }
+/* el recorrido: todo se oscurece menos el boton que se explica (la sombra enorme del marco es el velo) */
+.recorrido { position: fixed; inset: 0; z-index: 70; overflow: hidden; }
+.rec-marco { position: absolute; border-radius: var(--r-item); box-shadow: 0 0 0 3px var(--acento), 0 0 0 200vmax var(--velo);
+  transition: left var(--medio) var(--ease), top var(--medio) var(--ease), width var(--medio) var(--ease), height var(--medio) var(--ease); }
+.rec-caja { position: absolute; width: min(340px, calc(100vw - 32px)); padding: var(--e-5); display: flex; flex-direction: column; gap: var(--e-3);
+  background: var(--sup); border: 1px solid var(--borde); border-radius: var(--r-modal); box-shadow: var(--sombra-3);
+  transition: left var(--medio) var(--ease), top var(--medio) var(--ease); }
+.rec-caja h2 { font-size: var(--t-20); font-weight: var(--p-negrita); }
+.rec-caja [aria-live] { display: flex; flex-direction: column; gap: var(--e-1); }
+.rec-pie { display: flex; align-items: center; gap: var(--e-2); }
+.rec-cuadros { display: flex; gap: var(--e-1); }
+.rec-cuadros span { width: 8px; height: 8px; border-radius: var(--r-pixel); background: var(--pista); }
+.rec-cuadros .hecho { background: var(--pasto); }
 /* pagina Ayuda */
 .ayuda-rejilla { grid-template-columns: repeat(auto-fill, minmax(min(100%, 400px), 1fr)); align-items: start; }
 .ayuda-caso .grupo-btn { margin-top: auto; }

@@ -22,7 +22,7 @@ PALABRAS_VISIBLES = set()
 # textos que no son para la persona aunque lo parezcan
 IGNORAR = {
     "use strict", "Sin sesion", "sin_sesion", "sin_acceso", "X-Token", "Content-Type", "application/json",
-    "ArrowRight", "ArrowLeft", "ArrowUp", "ArrowDown", "Enter", "Escape", "Backspace", "Delete",
+    "ArrowRight", "ArrowLeft", "ArrowUp", "ArrowDown", "Enter", "Escape", "Tab", "Backspace", "Delete",
     "input, .salida, .cmdbox, .vista-cmd, .mono", "(prefers-reduced-motion: reduce)", "input,select",
     "carta carta-rol rol-", "carta carta-jugador", "columna detalle-mundo", "gris mini volver", "multi-user.target",
     "time set day", "time set night", "time set noon", "weather clear", "weather rain", "weather thunder",

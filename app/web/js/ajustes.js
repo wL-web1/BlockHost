@@ -145,7 +145,8 @@ const CATEGORIAS = [
   ["seguridad", "seguridad", "Seguridad", "Revisión y bloqueo con PIN"],
   ["pc", "monitor", "Esta PC", "Prender con Windows, no dormir, abrir el puerto"],
   ["otras", "pcs", "Otras PCs", "Quién puede manejar este servidor"],
-  ["crear", "mas", "Crear otro servidor", "Paper, Fabric, Forge... en la versión que quieras"]];     // abre el asistente "instalar"
+  ["crear", "mas", "Crear otro servidor", "Paper, Fabric, Forge... en la versión que quieras"],     // abre el asistente "instalar"
+  ["recorrido", "ayuda", "Ver el recorrido", "Qué hace cada botón de BlockHost"]];
 definir("ajustes", {
   ...AJUSTES_MOVIDOS,
   cada() { return this.cat === "rendimiento" ? PAGINAS.rendimiento.cada() : null; },
@@ -213,6 +214,7 @@ definir("ajustes", {
   },
   abrir(v, sinCargar) {
     if (v === "crear") { if (!sinCargar) return irA("instalar"); v = null; }     // no es un panel: lleva al asistente
+    if (v === "recorrido") { if (!sinCargar) return Recorrido.empezar(); v = null; }
     if (v && !this.paneles[v]) v = null;
     const antes = this.cat; this.cat = v || null;
     if (v) sessionStorage.setItem("catAjustes", v); else sessionStorage.removeItem("catAjustes");

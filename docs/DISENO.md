@@ -19,6 +19,8 @@ en `app/web/app.css` (`:root` = tema claro, `body.oscuro` = tema oscuro). Regla 
   apagado se queda gris. Arriba va el servidor, luego como entrar y quien juega; lo tecnico, plegado.
 - Donde todavia no hay nada va un dibujo propio de pixeles (`js/dibujos.js`, rejilla de 32 x 18), que falta y un solo
   boton para empezar. Uno distinto por tema (fogata, cofre, letrero...), nunca un icono generico. Lo cuida `prueba_vacias.py`.
+- La primera vez sale un recorrido (`js/recorrido.js`): oscurece todo menos el boton que explica. Se salta, se repite en
+  Ajustes y brinca lo que esa persona no ve. Si cambias de lugar un boton del menu o de Inicio, revisa `PARADAS`.
 - Un detalle propio: la marca de la seccion activa en la barra izquierda es un bloque solido de 4px,
   y el separador de datos del servidor es un cuadradito (un "pixel"), no un punto.
 

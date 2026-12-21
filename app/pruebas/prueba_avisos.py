@@ -57,7 +57,7 @@ ACCIONES_ROTAS = (
     ("buscar en la red", "/api/buscar", (*pi.OTRA_PC, "#bvIP", "#btnBuscar"), {"modo": "entrada"}),
 )
 # los que estan a la vista: avisos, alertas y el error de un formulario
-MENSAJES = """() => [...document.querySelectorAll(".aviso.mal, .alerta.AVISO, .alerta.CRITICO, .error, #resBuscar, .que-sigue.rojo")]
+MENSAJES = """() => [...document.querySelectorAll(".aviso.mal, .alerta.AVISO, .alerta.CRITICO, .error, #resBuscar")]
   .filter(e => e.checkVisibility() && e.innerText.trim()).map(e => e.innerText.replace(/\\s+/g, " "))"""
 
 
@@ -110,7 +110,7 @@ class PruebaErrores(pi.ConNavegador):
     def test_todas_las_secciones_tienen_su_error(self):
         with Panel() as panel, self.navegador.abrir(panel) as g:
             secciones = set(g.p.evaluate("Object.keys(TITULOS)")) - {"consola", "ayuda", "ajustes"}      # esas no leen nada al abrirse
-            categorias = set(g.p.evaluate("CATEGORIAS.map(c => c[0])")) - {"apariencia", "chat", "sesion", "energia", "crear"}
+            categorias = set(g.p.evaluate("CATEGORIAS.map(c => c[0])")) - {"apariencia", "chat", "sesion", "energia", "crear", "recorrido"}
         pasos = " ".join(str(x) for fila in PANTALLAS_ROTAS for x in fila[2])
         self.assertIn(pi.INVITAR, pasos)
         for s in secciones - {"instalar", "invitar"}:                    # a estas no se llega por el menu
