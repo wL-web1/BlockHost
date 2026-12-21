@@ -28,9 +28,9 @@ from sesiones import SESION, _winsrv
 PENDIENTES_F = os.path.join(DATOS, "pendientes.json")
 PEND_LOCK = threading.Lock()
 CON_REINICIO = ("mundo_crear", "mundo_cambiar", "mundo_renombrar_activo", "ajustes_servidor",
-                "mod_estado", "mod_instalar", "mods_restaurar", "loader_actualizar", "icono_servidor", "memoria_servidor")
+                "mod_estado", "mod_instalar", "mods_actualizar", "mods_restaurar", "loader_actualizar", "icono_servidor", "memoria_servidor")
 # cambios que pueden impedir que el servidor prenda: si falla el arranque, se prueba sin ellos
-RIESGOSOS = ("mod_estado", "mod_instalar", "mods_restaurar", "loader_actualizar", "memoria_servidor")
+RIESGOSOS = ("mod_estado", "mod_instalar", "mods_actualizar", "mods_restaurar", "loader_actualizar", "memoria_servidor")
 MAX_POR_SEPARADO = 4             # cuantos se prueban a quitar de uno en uno: cada intento es prender el servidor
 LIMITE_PROBANDO_S = 900
 MAX_RECUPERAR = 3                # veces que se intenta deshacer un cambio cortado antes de darlo por perdido
@@ -75,19 +75,25 @@ def validar_cambio(tipo, d):
     if tipo == "mod_estado":
         archivo, acc = d.get("archivo"), d.get("accion")
         if not (isinstance(archivo, str) and JAR_OK.match(archivo)) or acc not in ("activar", "desactivar"):
-            raise ValueError("Ese mod no es válido. Elige otro de la lista.")
-        return {"archivo": archivo, "accion": acc}, f"{acc.capitalize()} el mod {archivo}"
+            raise ValueError("Ese archivo no es válido. Elige otro de la lista.")
+        return {"archivo": archivo, "accion": acc}, f"{acc.capitalize()} el {_clase(d)} {archivo}"
     if tipo == "mod_instalar":
         slug = d.get("slug")
         if not (isinstance(slug, str) and SLUG_OK.match(slug)):
-            raise ValueError("Ese mod no se puede instalar desde aquí. Búscalo otra vez en Contenido.")
+            raise ValueError("Eso no se puede instalar desde aquí. Búscalo otra vez en Contenido.")
         titulo = d.get("titulo") if isinstance(d.get("titulo"), str) and len(d.get("titulo")) <= 80 else slug
-        return {"slug": slug}, f"Instalar el mod {titulo}"
+        return {"slug": slug}, f"Instalar el {_clase(d)} {titulo}"
+    if tipo == "mods_actualizar":
+        archivos = d.get("archivos")
+        if not isinstance(archivos, list) or not 0 < len(archivos) <= 200 or not all(isinstance(a, str) and JAR_OK.match(a) for a in archivos):
+            raise ValueError("No hay nada que actualizar.")
+        clase = _clase(d)
+        return {"archivos": archivos}, f"Actualizar el {clase} {archivos[0]}" if len(archivos) == 1 else f"Actualizar {len(archivos)} {clase}s"
     if tipo == "mods_restaurar":
         carpeta = d.get("carpeta")
         if not (isinstance(carpeta, str) and re.fullmatch(r"mods-respaldo-\d{8}-\d{4}(\d{2})?", carpeta)):
-            raise ValueError("Esa copia de mods no es válida. Elige otra de la lista.")
-        return {"carpeta": carpeta}, f"Volver los mods a la copia {carpeta}"
+            raise ValueError("Esa copia no es válida. Elige otra de la lista.")
+        return {"carpeta": carpeta}, f"Volver los {_clase(d)}s a la copia {carpeta}"
     if tipo == "loader_actualizar":
         v = d.get("version")
         if not (isinstance(v, str) and re.fullmatch(r"\d+\.\d+\.\d+", v)):
@@ -111,6 +117,11 @@ def validar_cambio(tipo, d):
             raise ValueError("La imagen tiene que ser PNG de 64 x 64.")
         return {"png": b64}, "Cambiar la imagen del servidor"
     raise ValueError(OPCION_RARA)
+
+
+def _clase(d):
+    """Como le dice la persona a lo que instala: solo cambia el texto."""
+    return "plugin" if d.get("clase") == "plugin" else "mod"
 
 
 def _resumen(hechos, fallidos):
@@ -435,7 +446,7 @@ def cambio_con_reinicio(tipo, d):
     if tipo == "mod_instalar":      # revisar ya si se puede instalar (version de Fabric Loader, Java...)
         codigo, out, err = SESION.ejecutar(f"python3 ~/BlockHost/instalar_mod.py {datos['slug']} --revisar", timeout=300)
         if codigo:
-            texto = (err or out).strip().splitlines()[-1] if (err or out).strip() else "No se pudo revisar ese mod. Prueba otra vez."
+            texto = (err or out).strip().splitlines()[-1] if (err or out).strip() else "No se pudo revisar si se puede instalar. Prueba otra vez."
             return 1, texto.replace("FALTA_LOADER|", "")
     cuando = d.get("cuando") or "ahora"
     if cuando not in ("ahora", "vacio", "manual"):
@@ -535,7 +546,7 @@ def accion_mundos_mods_simple(tipo, d):
     if tipo == "mod_borrar":
         archivo = d.get("archivo")
         if not (isinstance(archivo, str) and JAR_OK.match(archivo)):
-            raise ValueError("Ese mod no es válido. Elige otro de la lista.")
+            raise ValueError("Ese archivo no es válido. Elige otro de la lista.")
         r = _gm("borrar-mod", archivo)
         anotar(f"mod borrado {archivo}")
         return 0, r["mensaje"]

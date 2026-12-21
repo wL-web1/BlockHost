@@ -501,6 +501,10 @@ class Manejador(BaseHTTPRequestHandler):
                 if not isinstance(q, str) or len(q) > 60 or "\n" in q or c not in ("",) + CATEGORIAS_MODS:
                     raise ValueError("Busca con menos palabras (hasta 60 letras).")
                 return self._json(_gm("buscar", q, c, timeout=60))
+            if ruta == "/api/mods/novedades":
+                if SESION._pw is None:
+                    return self._json({"error": "sin_sesion"}, 401)
+                return self._json(_gm("novedades", timeout=120))
             if ruta == "/api/accion":
                 if SESION._pw is None:
                     return self._json({"error": "sin_sesion"}, 401)

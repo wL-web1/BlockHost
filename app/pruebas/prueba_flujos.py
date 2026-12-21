@@ -87,6 +87,18 @@ class PruebaFlujos(pi.ConNavegador):
             self.assertEqual(cambios()[-1], {"carpeta": ""})
             self.assertEqual(g.problemas(), [])
 
+    def test_actualizar_los_plugins_de_una_vez(self):
+        with Panel(tipo="paper", novedades=pi.NUEVAS) as panel, self.navegador.abrir(panel) as g:
+            g.tocar(pi.menu("contenido"))
+            self.assertEqual(g.p.locator("#tab-mods").inner_text(), "Plugins")
+            self.assertEqual(g.p.locator("#pag-mods .btn", has_text="Fabric Loader").and_(g.p.locator(":visible")).count(), 0)
+            g.tocar("#pag-mods .btn:has-text('Actualizar todo')")
+            g.tocar(CONFIRMAR)
+            g.p.locator("#pag-mods h3", has_text="actualizaciones").wait_for(state="detached")
+            enviado = panel.enviadas("/api/accion")[-1]
+            self.assertEqual((enviado["tipo"], enviado["archivos"], enviado["clase"]), ("mods_actualizar", [n["archivo"] for n in pi.NUEVAS], "plugin"))
+            self.assertEqual(g.problemas(), [])
+
     def test_avisa_cuando_entra_una_pc_nueva(self):
         with Panel(modo="agente") as panel, self.navegador.abrir(panel) as g:
             self.assertEqual(g.p.locator("#bannerPC").count(), 0)               # la de antes no se avisa

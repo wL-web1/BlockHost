@@ -1,21 +1,25 @@
 #!/usr/bin/env python3
 """
-BlockHost - instala un mod de Fabric desde Modrinth (con sus dependencias obligatorias)
-para la version del servidor. Verifica la firma SHA-512 de cada archivo.
+BlockHost - instala un mod o un plugin de Modrinth (con lo que necesite), o pone al dia los que ya hay,
+para el tipo y la version del servidor. Verifica la firma SHA-512 de cada archivo.
 Uso: python3 instalar_mod.py ledger [--revisar] [--copia mods-respaldo-AAAAMMDD-HHMMSS]
-Antes de instalar guarda una copia de la carpeta mods (con el nombre de --copia, para que BlockHost sepa cual es
-aunque se corte a mitad).
+     python3 instalar_mod.py --actualizar [ARCHIVO.jar ...] [--copia mods-respaldo-AAAAMMDD-HHMMSS]
+Primero baja todo a una carpeta aparte. Antes de tocar la de los mods guarda una copia (con el nombre de --copia,
+para que BlockHost sepa cual es aunque se corte a mitad).
 No reinicia el servidor: eso lo hace la app (o: sudo systemctl restart minecraft).
 """
-import hashlib, json, os, re, shutil, sys, urllib.parse, zipfile
+import json, os, re, shutil, sys, tempfile, urllib.error, zipfile
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import extras  # noqa: E402
 import internet  # noqa: E402
 from datetime import datetime, timedelta
 
-HOME = os.path.expanduser("~")
-MODS = os.path.join(HOME, "minecraft-server", "mods")
-API = "https://api.modrinth.com/v2"
+SRV = os.path.join(os.path.expanduser("~"), "minecraft-server")
+TIPO = extras.tipo_servidor(SRV)
+MODS = extras.carpetas(SRV, TIPO)[0]
+USO = "Uso: instalar_mod.py <proyecto-modrinth> | --actualizar [archivo.jar ...] [--revisar] [--copia mods-respaldo-AAAAMMDD-HHMMSS]"
+COPIA_OK = re.compile(r"mods-respaldo-\d{8}-\d{6}")
 
 
 def detectar_version(srv):
@@ -38,44 +42,15 @@ def detectar_version(srv):
     return "1.21.11"
 
 
-VERSION_MC = detectar_version(os.path.join(HOME, "minecraft-server"))
-
-
-def get(url):
-    try:
-        return internet.leer(url, timeout=30)
-    except Exception as e:
-        raise SystemExit(internet.motivo(e, "Ese mod ya no está en Modrinth. Elige otro."))
-
-
-def mods_instalados():
-    """id de mod (fabric.mod.json) -> archivo"""
-    res = {}
-    os.makedirs(MODS, exist_ok=True)
-    for f in os.listdir(MODS):
-        if f.endswith(".jar"):
-            try:
-                with zipfile.ZipFile(os.path.join(MODS, f)) as z:
-                    res[json.loads(z.read("fabric.mod.json")).get("id")] = f
-            except Exception:
-                pass
-    return res
-
-
-def version_para(proyecto):
-    q = urllib.parse.urlencode({"loaders": '["fabric"]', "game_versions": f'["{VERSION_MC}"]'})
-    versiones = json.loads(get(f"{API}/project/{proyecto}/version?{q}"))
-    estables = [v for v in versiones if v.get("version_type") == "release"] or versiones
-    if not estables:
-        raise SystemExit(f"{proyecto} no tiene versión para Minecraft {VERSION_MC} con Fabric. Elige otro.")
-    return estables[0]
+VERSION_MC = detectar_version(SRV)
 
 
 def revisar_requisitos(proyecto, datos):
     """No instala un mod que pide un Fabric Loader o un Java mas nuevo que el del servidor."""
     import io
+    if TIPO != "fabric":
+        return
     try:
-        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
         from mundos_mods import version_loader, cumple
         with zipfile.ZipFile(io.BytesIO(datos)) as z:
             dep = json.loads(z.read("fabric.mod.json").decode("utf-8", "replace"), strict=False).get("depends") or {}
@@ -98,76 +73,122 @@ def revisar_requisitos(proyecto, datos):
             pass
 
 
-def instalar(proyecto, hechos):
-    if proyecto in hechos:
-        return
-    hechos.add(proyecto)
-    v = version_para(proyecto)
-    for dep in v.get("dependencies", []):
-        if dep.get("dependency_type") == "required" and dep.get("project_id"):
-            slug = json.loads(get(f"{API}/project/{dep['project_id']}")).get("slug")
-            instalar(slug, hechos)
-    archivo = next((f for f in v["files"] if f.get("primary")), v["files"][0])
-    if not re.fullmatch(r"[\w.+\-]+\.jar", archivo["filename"]):
-        raise SystemExit("Ese mod tiene un archivo con nombre raro y no se instaló: " + archivo["filename"])
-    instalados = mods_instalados()
-    if REVISAR:
-        if proyecto not in instalados:
-            revisar_requisitos(proyecto, get(archivo["url"]))
-            print(f"OK {proyecto} {v['version_number']}")
-        return
-    if proyecto in instalados:
-        print(f"= {proyecto} ya está instalado ({instalados[proyecto]})")
-        return
-    datos = get(archivo["url"])
-    if hashlib.sha512(datos).hexdigest() != archivo["hashes"]["sha512"]:
-        raise SystemExit(f"La firma de {archivo['filename']} no coincide. No se instaló. Prueba otra vez.")
-    revisar_requisitos(proyecto, datos)
-    destino = os.path.join(MODS, archivo["filename"])
-    with open(destino + ".part", "wb") as f:
-        f.write(datos)
-    os.replace(destino + ".part", destino)
-    print(f"+ instalado {proyecto} {v['version_number']} ({archivo['filename']}, {len(datos) // 1024} KB)")
+def _titulo(proyecto):
+    """El nombre que ve la persona; si no se puede preguntar, el que ya se tiene."""
+    try:
+        return str(extras.pedir(f"/project/{proyecto}").get("title") or proyecto)[:80]
+    except (OSError, ValueError, AttributeError):
+        return proyecto
 
 
-REVISAR = "--revisar" in sys.argv
+def que_instalar(proyecto):
+    """[version de Modrinth] en orden: primero lo que se necesita. Vacio si ya esta puesto."""
+    puestos = extras.ya_puestos(MODS)
+    ids = {(d or {}).get("id") for d in (extras.leer_jar(os.path.join(MODS, n), TIPO) for n in extras.jars(MODS))}
+    if proyecto in ids:
+        return []
+    try:
+        lista = extras.cadena(proyecto, TIPO, VERSION_MC, puestos)
+    except LookupError as e:
+        cual = _titulo(e.args[0])
+        raise SystemExit(f"{cual} no tiene versión para Minecraft {VERSION_MC} con {extras.NOMBRES[TIPO]}. "
+                         + ("Elige otro." if e.args[0] == proyecto else f"{_titulo(proyecto)} lo necesita, así que no se instaló nada."))
+    for v in lista:
+        for d in v.get("dependencies") or []:
+            if d.get("dependency_type") == "incompatible" and d.get("project_id") in puestos:
+                raise SystemExit(f"{_titulo(v['project_id'])} no funciona junto con {puestos[d['project_id']]}, que ya tienes. No se instaló nada.")
+    return lista
+
+
+def bajar(lista, carpeta):
+    """Baja todo a `carpeta` y comprueba que sirva en este servidor."""
+    for v in lista:
+        nombre, kb = extras.bajar(v, carpeta)
+        with open(os.path.join(carpeta, nombre), "rb") as f:
+            revisar_requisitos(nombre, f.read())
+        print(f"+ {nombre} ({kb} KB)", flush=True)
+
+
+def poner(carpeta, viejos=()):
+    """Pasa lo bajado a la carpeta del servidor y quita las versiones viejas."""
+    os.makedirs(MODS, exist_ok=True)
+    nuevos = extras.jars(carpeta)
+    for n in nuevos:
+        shutil.copy2(os.path.join(carpeta, n), os.path.join(MODS, n + ".part"))
+        os.replace(os.path.join(MODS, n + ".part"), os.path.join(MODS, n))
+    for n in set(viejos) - set(nuevos):
+        os.remove(os.path.join(MODS, n))
 
 
 def copiar_mods(nombre=None):
-    """La copia solo existe con su nombre cuando esta entera: media copia seria perder mods al deshacer."""
-    srv = os.path.dirname(MODS)
     if nombre is None:
         cuando = datetime.now()
-        while os.path.exists(os.path.join(srv, f"mods-respaldo-{cuando:%Y%m%d-%H%M%S}")):
+        while os.path.exists(os.path.join(SRV, f"mods-respaldo-{cuando:%Y%m%d-%H%M%S}")):
             cuando += timedelta(seconds=1)
         nombre = f"mods-respaldo-{cuando:%Y%m%d-%H%M%S}"
-    os.makedirs(MODS, exist_ok=True)
-    copia = os.path.join(srv, nombre)
-    shutil.rmtree(copia + ".copiando", ignore_errors=True)
-    shutil.copytree(MODS, copia + ".copiando")
-    os.rename(copia + ".copiando", copia)
-    return copia
+    extras.guardar_copia(MODS, os.path.join(SRV, nombre))
+    return nombre
+
+
+def instalar(proyecto, copia=None, revisar=False):
+    lista = que_instalar(proyecto)
+    if not lista:
+        print("Ya está instalado.")
+        return
+    with tempfile.TemporaryDirectory(prefix=".bajando-", dir=SRV) as tmp:
+        bajar(lista, tmp)
+        if revisar:     # solo comprobar que se puede instalar (no cambia nada)
+            print("Se puede instalar.")
+            return
+        print(f"Copia de antes: {copiar_mods(copia)}")
+        poner(tmp)
+    print("Listo. Reinicia el servidor para activarlo.")
+
+
+def actualizar(archivos, copia=None):
+    nuevas = [n for n in extras.novedades(MODS, TIPO, VERSION_MC) if not archivos or n["archivo"] in archivos]
+    if not nuevas:
+        print("Todo está al día.")
+        return
+    puestos = extras.ya_puestos(MODS)
+    lista, visto = [n["version"] for n in nuevas], {n["version"]["project_id"] for n in nuevas}
+    for n in nuevas:                # la version nueva puede necesitar algo que la vieja no
+        for v in extras.cadena(n["version"], TIPO, VERSION_MC, {p: a for p, a in puestos.items() if p != n["version"]["project_id"]}):
+            if v["project_id"] not in visto:
+                visto.add(v["project_id"])
+                lista.append(v)
+    with tempfile.TemporaryDirectory(prefix=".bajando-", dir=SRV) as tmp:
+        bajar(lista, tmp)
+        print(f"Copia de antes: {copiar_mods(copia)}")
+        poner(tmp, [n["archivo"] for n in nuevas])
+    print("Listo. Reinicia el servidor para activarlo.")
 
 
 def main():
-    nombre = None
-    if "--copia" in sys.argv[:-1]:
-        i = sys.argv.index("--copia")
-        nombre = sys.argv[i + 1]
-        del sys.argv[i:i + 2]
-        if not re.fullmatch(r"mods-respaldo-\d{8}-\d{6}", nombre):
-            raise SystemExit("Uso: instalar_mod.py <proyecto-modrinth> [--revisar] [--copia mods-respaldo-AAAAMMDD-HHMMSS]")
-    if "--revisar" in sys.argv:
-        sys.argv.remove("--revisar")
-    if len(sys.argv) < 2 or not re.fullmatch(r"[a-z0-9\-]{2,40}", sys.argv[1]):
-        raise SystemExit("Uso: instalar_mod.py <proyecto-modrinth> [--revisar] [--copia mods-respaldo-AAAAMMDD-HHMMSS]")
-    if REVISAR:     # solo comprobar que se puede instalar (no cambia nada)
-        instalar(sys.argv[1], set())
-        print("Se puede instalar.")
-        return
-    print(f"Copia de la carpeta mods en {copiar_mods(nombre)}")
-    instalar(sys.argv[1], set())
-    print("Listo. Reinicia el servidor para activarlo.")
+    a, copia = sys.argv[1:], None
+    if "--copia" in a[:-1]:
+        i = a.index("--copia")
+        copia = a[i + 1]
+        a = a[:i] + a[i + 2:]
+        if not COPIA_OK.fullmatch(copia):
+            raise SystemExit(USO)
+    if not extras.que_usa(TIPO):
+        raise SystemExit("Tu servidor es Vanilla: no usa mods ni plugins.")
+    try:
+        if a[:1] == ["--actualizar"]:
+            if not all(extras.ARCHIVO_OK.fullmatch(x) for x in a[1:]):
+                raise SystemExit(USO)
+            return actualizar(a[1:], copia)
+        revisar, a = "--revisar" in a, [x for x in a if x != "--revisar"]
+        if len(a) != 1 or not extras.SLUG_OK.fullmatch(a[0]):
+            raise SystemExit(USO)
+        instalar(a[0], copia, revisar)
+    except urllib.error.HTTPError as e:
+        raise SystemExit("Eso ya no está en Modrinth. Elige otro." if e.code == 404 else "Modrinth contestó algo raro. Prueba otra vez.")
+    except internet.SinInternet as e:
+        raise SystemExit(str(e))
+    except ValueError as e:                 # las frases de extras.py (una respuesta rara de Modrinth no trae frase)
+        raise SystemExit("Modrinth contestó algo raro. Prueba otra vez." if isinstance(e, json.JSONDecodeError) else str(e))
 
 
 if __name__ == "__main__":

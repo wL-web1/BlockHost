@@ -64,7 +64,7 @@ NOMBRE_OK = re.compile(r"^\.?[A-Za-z0-9_]{1,16}$")
 HOST_OK = re.compile(r"^[A-Za-z0-9.\-:]{1,100}$")
 USER_OK = re.compile(r"^[a-z_][a-z0-9_-]{0,31}$")
 REMOTO = "python3 ~/BlockHost/novamc.py"
-ARCHIVOS_REMOTOS = ("novamc.py", "respaldo.py", "seguridad.sh", "instalar-respaldos.sh", "instalar_mod.py", "restaurar.sh", "mundos_mods.py", "memoria.py", "respaldo_diario.py", "instalar_servidor.py", "reemplazo.py", "despertador.py", "alerta_discord.py", "rcon_local.py", "fluidez.py", "internet.py", "router.py")
+ARCHIVOS_REMOTOS = ("novamc.py", "respaldo.py", "seguridad.sh", "instalar-respaldos.sh", "instalar_mod.py", "restaurar.sh", "mundos_mods.py", "memoria.py", "respaldo_diario.py", "instalar_servidor.py", "reemplazo.py", "despertador.py", "alerta_discord.py", "rcon_local.py", "fluidez.py", "internet.py", "extras.py", "router.py")
 PUEDE_LOCAL = SISTEMA == "linux" and os.path.isdir("/run/systemd/system")     # la app corre en la PC del servidor
 PUEDE_WINDOWS = SISTEMA == "windows"          # el servidor corre en esta misma PC con Windows (sin Linux)
 NO_WIN = "Esto todavía no funciona cuando el servidor está en Windows."
@@ -79,11 +79,11 @@ RESPALDO_OK = re.compile(r"^novamc-\d{4}-\d{2}-\d{2}_\d{4}\.tar\.gz$")
 MAC_OK = re.compile(r"^([0-9a-f]{2}:){5}[0-9a-f]{2}$")
 MUNDO_OK = re.compile(r"^[A-Za-z0-9_\-]{1,40}$")
 JAR_OK = re.compile(r"^[\w.+\-]{1,120}\.jar$")
-SLUG_OK = re.compile(r"^[a-z0-9\-]{2,40}$")
+SLUG_OK = re.compile(r"^[A-Za-z0-9][A-Za-z0-9\-_]{1,63}$")
 SEMILLA_OK = re.compile(r"^-?[A-Za-z0-9_ ]{0,40}$")
 TIPOS_MUNDO = ("normal", "plano", "grandes", "amplificado")
 CATEGORIAS_MODS = ("optimization", "utility", "management", "game-mechanics", "adventure", "worldgen",
-                   "storage", "technology", "magic", "social", "decoration", "equipment", "food", "mobs")
+                   "storage", "technology", "magic", "social", "decoration", "equipment", "food", "mobs", "economy", "minigame", "transportation")
 GM = "python3 ~/BlockHost/mundos_mods.py"
 AJUSTES_OK = {"motd", "difficulty", "gamemode", "force-gamemode", "pvp", "allow-flight", "hardcore", "allow-nether",
               "enable-command-block", "spawn-monsters", "spawn-animals", "spawn-npcs", "max-players",

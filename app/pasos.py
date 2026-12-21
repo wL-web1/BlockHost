@@ -96,6 +96,14 @@ def _mod_instalar(d, apuntar):
         raise RuntimeError("No se pudo instalar: " + (out + err).strip()[-300:])
 
 
+def _mods_actualizar(d, apuntar):
+    copia = _nombre_libre("mods-respaldo", _gm("info")["carpetas"])
+    apuntar(["mods", copia])
+    codigo, out, err = SESION.ejecutar(f"python3 ~/BlockHost/instalar_mod.py --actualizar {' '.join(d['archivos'])} --copia {copia}", timeout=900)
+    if codigo:
+        raise RuntimeError("No se pudo actualizar: " + (err or out).strip()[-300:])
+
+
 def _mods_restaurar(d, apuntar):
     fallido = _nombre_libre("mods-fallido", _gm("info")["carpetas"])
     apuntar(["mods_fallido", fallido])
@@ -130,7 +138,7 @@ def _icono_servidor(d, apuntar):
 
 HACER = {"mundo_crear": _mundo_crear, "mundo_cambiar": _mundo_cambiar, "mundo_renombrar_activo": _mundo_renombrar,
          "ajustes_servidor": lambda d, apuntar: _poner_props(d["cambios"], apuntar), "mod_estado": _mod_estado,
-         "mod_instalar": _mod_instalar, "mods_restaurar": _mods_restaurar, "loader_actualizar": _loader_actualizar,
+         "mod_instalar": _mod_instalar, "mods_actualizar": _mods_actualizar, "mods_restaurar": _mods_restaurar, "loader_actualizar": _loader_actualizar,
          "memoria_servidor": _memoria_servidor, "icono_servidor": _icono_servidor}
 
 

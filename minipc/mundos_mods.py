@@ -18,11 +18,12 @@ BlockHost - mundos y mods del servidor (lo usa el panel; responde en JSON).
   lista-poner MUNDO NOMBRES     cambia la lista de un mundo que NO es el activo (nombres separados por coma)
   roles                         administradores, baneados y lista blanca
   reglas                        valor actual de las reglas del mundo (gamerules), por RCON
-  mod ARCHIVO activar|desactivar   mueve el .jar entre mods/ y mods-desactivados/
+  mod ARCHIVO activar|desactivar   mueve el .jar entre mods/ y mods-desactivados/ (en Paper y Purpur, plugins/)
   borrar-mod ARCHIVO            borra un .jar de mods-desactivados/
   restaurar-mods CARPETA [FALLIDO]  vuelve a una copia mods-respaldo-* (la carpeta actual queda como mods-fallido-*)
   mods-volver CARPETA           deshace lo anterior: mods-fallido-* vuelve a ser mods/
-  buscar TEXTO [CATEGORIA]      busca mods de Fabric para el servidor en Modrinth
+  buscar TEXTO [CATEGORIA]      busca en Modrinth mods o plugins que sirvan en este servidor
+  novedades                     mods o plugins que tienen una version mas nueva
   buscar-texturas TEXTO         busca paquetes de texturas (resource packs) en Modrinth
   textura SLUG                  enlace de descarga y firma SHA-1 de un paquete de Modrinth
   loader                        version de Fabric Loader instalada y la ultima estable
@@ -38,12 +39,13 @@ import gzip, json, os, re, secrets, shutil, socket, struct, sys, urllib.parse, z
 from datetime import datetime, timedelta
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import extras  # noqa: E402
 import internet  # noqa: E402
 
 SRV = os.path.join(os.path.expanduser("~"), "minecraft-server")
 PROPS = os.path.join(SRV, "server.properties")
-MODS = os.path.join(SRV, "mods")
-APAGADOS = os.path.join(SRV, "mods-desactivados")
+TIPO = extras.tipo_servidor(SRV)
+MODS, APAGADOS = extras.carpetas(SRV, TIPO)
 def detectar_version(srv):
     """Version de Minecraft del servidor: la que guardo el instalador o la que dice server.jar."""
     try:
@@ -94,7 +96,7 @@ REGLAS = {
     "players_sleeping_percentage": ("playersSleepingPercentage", "int"),
 }
 CATEGORIAS = ("optimization", "utility", "management", "game-mechanics", "adventure", "worldgen",
-              "storage", "technology", "magic", "social", "decoration", "equipment", "food", "mobs")
+              "storage", "technology", "magic", "social", "decoration", "equipment", "food", "mobs", "economy", "minigame", "transportation")
 
 
 def salir(datos, codigo=0):
@@ -170,23 +172,9 @@ def ruta_mundo(nombre):
 
 
 def info_jar(ruta):
-    d = {"archivo": os.path.basename(ruta), "kb": os.path.getsize(ruta) // 1024}
-    try:
-        with zipfile.ZipFile(ruta) as z:
-            m = json.loads(z.read("fabric.mod.json").decode("utf-8", "replace"), strict=False)
-        autores = m.get("authors") or []
-        d.update(id=m.get("id"), nombre=m.get("name") or m.get("id"), version=str(m.get("version", "")),
-                 descripcion=(m.get("description") or "")[:220],
-                 autores=", ".join(a if isinstance(a, str) else a.get("name", "") for a in autores)[:80],
-                 entorno=m.get("environment", "*"),
-                 provee=[p if isinstance(p, str) else "" for p in (m.get("provides") or [])],
-                 pide_loader=(m.get("depends") or {}).get("fabricloader"),
-                 depende=sorted(k for k in (m.get("depends") or {})
-                                if k not in ("minecraft", "java", "fabricloader", "fabric")))
-    except Exception:
-        d.update(id=None, nombre=d["archivo"], version="", descripcion="(no se pudo leer la información del mod)",
-                 autores="", entorno="*", depende=[], provee=[])
-    return d
+    d = extras.leer_jar(ruta, TIPO) or {"id": None, "nombre": "", "version": "", "descripcion": "(no se pudo leer la información del archivo)",
+                                        "autores": "", "entorno": "*", "depende": [], "provee": [], "pide_loader": None}
+    return {"archivo": os.path.basename(ruta), "kb": os.path.getsize(ruta) // 1024, **d, "nombre": d["nombre"] or os.path.basename(ruta)}
 
 
 def lista_mods(carpeta):
@@ -216,18 +204,17 @@ def info():
         m["lo_usan"] = sorted(o["nombre"] for o in activos if m["id"] and m["id"] in o["depende"])
         m["falta"] = []
     ids = {m["id"] for m in activos} | {p for m in activos for p in m["provee"]}
-    hay_api = "fabric-api" in ids
-    def modulo_api(d):   # los modulos de Fabric API (fabric-xxx-v1) vienen dentro de fabric-api
-        return hay_api and d.startswith("fabric-") and (re.search(r"-v\d+$", d) or d == "fabric-api-base")
+    if any(d not in ids for m in activos for d in m["depende"]):          # abrir lo de dentro tarda: solo si parece que falta algo
+        ids |= {i for m in activos for i in extras.dentro(os.path.join(MODS, m["archivo"]), TIPO)}
     for m in activos:
-        m["falta"] = [d for d in m["depende"] if d not in ids and not modulo_api(d)]
+        m["falta"] = [d for d in m["depende"] if d not in ids]
     respaldos = sorted((n for n in os.listdir(SRV) if RESPALDO_MODS_OK.match(n)), reverse=True)
     du = shutil.disk_usage(SRV)
     ajustes = {k: texto_de_java(props[k]) for k in AJUSTES if k in props}
     salir({"ok": True, "mundo_activo": activo, "mundos": mundos, "ajustes": ajustes,
            "semilla": props.get("level-seed", ""), "tipo": props.get("level-type", ""),
            "mods": activos, "desactivados": lista_mods(APAGADOS), "respaldos_mods": respaldos[:10],
-           "loader": version_loader(), "carpetas": [n for n in os.listdir(SRV) if os.path.isdir(os.path.join(SRV, n))],
+           "tipo_servidor": TIPO, "usa": extras.que_usa(TIPO), "loader": version_loader() if TIPO == "fabric" else None, "carpetas": [n for n in os.listdir(SRV) if os.path.isdir(os.path.join(SRV, n))],
            "disco_libre_mb": du.free // 1048576, "disco_total_mb": du.total // 1048576, "version": VERSION_MC})
 
 
@@ -625,11 +612,11 @@ def duplicar(origen, destino):
 
 def mover_mod(archivo, accion):
     if not JAR_OK.match(archivo or ""):
-        error("Ese mod no es válido. Elige otro de la lista.")
+        error("Ese archivo no es válido. Elige otro de la lista.")
     os.makedirs(APAGADOS, exist_ok=True)
     de, a = (APAGADOS, MODS) if accion == "activar" else (MODS, APAGADOS)
     if not os.path.isfile(os.path.join(de, archivo)):
-        error("Ese mod ya no está. Recarga la lista.")
+        error("Ese archivo ya no está. Recarga la lista.")
     if os.path.exists(os.path.join(a, archivo)):
         error("Ya hay un archivo con ese nombre en el destino.")
     os.rename(os.path.join(de, archivo), os.path.join(a, archivo))
@@ -638,12 +625,12 @@ def mover_mod(archivo, accion):
 
 def borrar_mod(archivo):
     if not JAR_OK.match(archivo or ""):
-        error("Ese mod no es válido. Elige otro de la lista.")
+        error("Ese archivo no es válido. Elige otro de la lista.")
     r = os.path.join(APAGADOS, archivo)
     if not os.path.isfile(r):
-        error("Solo se pueden borrar mods desactivados.")
+        error("Solo se puede borrar lo que está desactivado.")
     os.remove(r)
-    salir({"ok": True, "mensaje": "Mod borrado."})
+    salir({"ok": True, "mensaje": "Borrado."})
 
 
 def _archivos(carpeta):
@@ -669,6 +656,10 @@ def restaurar_mods(carpeta, fallido=None):
     if not FALLIDO_MODS_OK.match(fallido) or os.path.exists(os.path.join(SRV, fallido)):
         error("Esa copia de mods no es válida. Elige otra de la lista.")
     copia, nueva = os.path.join(SRV, carpeta), MODS + ".copiando"
+    if extras.que_usa(TIPO) == "plugins":
+        extras.guardar_copia(MODS, os.path.join(SRV, fallido))
+        extras.poner_plugins(copia, MODS)
+        salir({"ok": True, "mensaje": f"Los plugins volvieron a la copia {carpeta}.", "fallido": fallido})
     if os.path.isdir(MODS) and _archivos(MODS) == _archivos(copia):
         salir({"ok": True, "mensaje": f"Los mods ya estaban como en la copia {carpeta}.", "fallido": None})
     shutil.rmtree(nueva, ignore_errors=True)
@@ -682,7 +673,10 @@ def restaurar_mods(carpeta, fallido=None):
 def mods_volver(carpeta):
     if not FALLIDO_MODS_OK.match(carpeta or ""):
         error("Esa copia de mods no es válida. Elige otra de la lista.")
-    if os.path.isdir(os.path.join(SRV, carpeta)):          # si no esta, los mods no se llegaron a cambiar
+    if os.path.isdir(os.path.join(SRV, carpeta)) and extras.que_usa(TIPO) == "plugins":
+        extras.poner_plugins(os.path.join(SRV, carpeta), MODS)
+        shutil.rmtree(os.path.join(SRV, carpeta))
+    elif os.path.isdir(os.path.join(SRV, carpeta)):          # si no esta, los mods no se llegaron a cambiar
         shutil.rmtree(MODS, ignore_errors=True)
         os.rename(os.path.join(SRV, carpeta), MODS)
     salir({"ok": True})
@@ -690,8 +684,9 @@ def mods_volver(carpeta):
 
 def buscar(texto, categoria=""):
     texto = (texto or "").strip()[:60]
-    facetas = [["categories:fabric"], [f"versions:{VERSION_MC}"], ["project_type:mod"],
-               ["server_side:required", "server_side:optional"]]
+    if not extras.que_usa(TIPO):
+        error("Tu servidor es Vanilla: no usa mods ni plugins.")
+    facetas = extras.facetas(TIPO, VERSION_MC)
     if categoria:
         if categoria not in CATEGORIAS:
             error("BlockHost no conoce esa opción. Actualízalo en todas tus PCs.")
@@ -701,17 +696,34 @@ def buscar(texto, categoria=""):
     hits = _modrinth(f"/search?{q}").get("hits", [])
     limpio = lambda t: re.sub(r"[-_]|fabric$", "", t.lower())
     instalados = {limpio(m["id"]) for m in lista_mods(MODS) + lista_mods(APAGADOS) if m["id"]}
+    try:
+        puestos = extras.ya_puestos(MODS, APAGADOS)
+    except (OSError, ValueError):               # queda el parecido del nombre
+        puestos = {}
     res = []
     for h in hits:
         slug = h.get("slug") or ""
-        if not re.fullmatch(r"[a-z0-9\-_]{2,64}", slug):
+        if not extras.SLUG_OK.fullmatch(slug):
             continue
         res.append({"slug": slug, "titulo": h.get("title", slug)[:80], "descripcion": (h.get("description") or "")[:240],
                     "descargas": h.get("downloads", 0), "autor": (h.get("author") or "")[:40],
                     "icono": (h.get("icon_url") or "") if str(h.get("icon_url") or "").startswith("https://cdn.modrinth.com/") else "",
                     "cliente": h.get("client_side"), "servidor": h.get("server_side"),
-                    "instalado": limpio(slug) in instalados or limpio(slug.removesuffix("-fabric")) in instalados})
+                    "instalado": h.get("project_id") in puestos or limpio(slug) in instalados or limpio(slug.removesuffix("-fabric")) in instalados})
     salir({"ok": True, "resultados": res})
+
+
+def novedades():
+    """Lo que tiene version nueva, con el nombre que se ve en la lista."""
+    if not extras.que_usa(TIPO):
+        salir({"ok": True, "novedades": []})
+    try:
+        nuevas = extras.novedades(MODS, TIPO, VERSION_MC)
+    except Exception as e:
+        error(internet.motivo(e, "Modrinth contestó algo raro. Prueba otra vez."))
+    nombres = {m["archivo"]: m["nombre"] for m in lista_mods(MODS)}
+    salir({"ok": True, "novedades": [{"archivo": n["archivo"], "nombre": nombres.get(n["archivo"], n["archivo"]), "de": str(n["de"])[:40], "a": str(n["a"])[:40]}
+                                     for n in nuevas if JAR_OK.match(n["archivo"])]})
 
 
 def _modrinth(url):
@@ -953,6 +965,8 @@ def main():
         mods_volver(a[1])
     elif orden == "buscar" and 2 <= len(a) <= 3:
         buscar(a[1], a[2] if len(a) == 3 else "")
+    elif orden == "novedades" and len(a) == 1:
+        novedades()
     elif orden == "buscar-texturas" and len(a) == 2:
         buscar_texturas(a[1])
     elif orden == "textura" and len(a) == 2:

@@ -68,6 +68,7 @@ VENTANA = "#cubiertaModal .modal"
 PENDIENTES = ({"id": "p1", "tipo": "mod_instalar", "datos": {"slug": "ferrite-core"}, "desc": "Instalar el mod FerriteCore", "cuando": "vacio"},
               {"id": "p2", "tipo": "mod_estado", "datos": {"archivo": "lithium-0.14.3.jar", "accion": "desactivar"}, "desc": "Desactivar el mod lithium-0.14.3.jar", "cuando": "manual"})
 
+NUEVAS = ({"archivo": "LuckPerms-5.4.150.jar", "nombre": "LuckPerms", "de": "5.4.150", "a": "5.5.95"}, {"archivo": "Vault-1.7.3.jar", "nombre": "Vault", "de": "1.7.3", "a": "1.7.4"})
 INVITAR = "#btnInvitar"
 PANTALLAS = (
     # ---- la entrada
@@ -111,6 +112,9 @@ PANTALLAS = (
     Pantalla("contenido", "contenido-mods", ".c-mod", menu("contenido"), "#pag-mods summary", angosta=True),
     Pantalla("contenido", "contenido-mods-buscar", ".c-tienda", menu("contenido"), "#pag-mods .buscador .btn"),
     Pantalla("contenido", "contenido-mods-pendientes", ".carta-mod.pendiente", menu("contenido"), pendientes=PENDIENTES),
+    Pantalla("contenido", "contenido-plugins", "#pag-mods .tarjeta .fila-item", menu("contenido"), tipo="paper", novedades=NUEVAS, angosta=True),
+    Pantalla("contenido", "contenido-plugins-buscar", ".c-tienda", menu("contenido"), "#pag-mods .buscador .btn", tipo="paper"),
+    Pantalla("contenido", "contenido-vanilla", "#pag-mods .vacio", menu("contenido"), tipo="vanilla"),
     Pantalla("contenido", "contenido-mods-vacio", "#pag-mods .vacio", menu("contenido"), vacio=True),
     Pantalla("contenido", "contenido-instalar-mod", VENTANA, menu("contenido"), "#pag-mods .buscador .btn", ".c-tienda .carta-acciones .btn"),
     Pantalla("contenido", "contenido-texturas", "#pag-texturas .carta", menu("contenido"), "#tab-texturas", "#pag-texturas summary"),

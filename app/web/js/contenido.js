@@ -1,4 +1,4 @@
-/* Contenido: Mods, Texturas y Mundos en pestanas */
+/* Contenido: Mods (o Plugins, ver mods.js), Texturas y Mundos en pestanas */
 "use strict";
 
 const TABS_CONTENIDO = ["mods", "texturas", "mundos"];
@@ -7,6 +7,7 @@ definir("contenido", {
   crear(r) {
     this.tabs = pestanas([["mods", "Mods"], ["texturas", "Texturas"], ["mundos", "Mundos"]], v => this.abrir(v), "Tipo de contenido", v => "pag-" + v);
     r.prepend(barraPag(this.tabs));
+    if (PAGINAS.mods.t) PAGINAS.mods.nombrar();
     this.abrir(sessionStorage.getItem("pestanaContenido") || "mods", true);
   },
   abrir(v, sinCargar) {

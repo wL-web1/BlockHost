@@ -50,7 +50,7 @@ SIN_SESION = ("/api/ping", "/api/sesion", "/api/actualizacion", "/api/proyecto",
 ACCIONES = {"servicio", "whitelist", "rol", "modo_jugador", "rcon", "mensaje", "expulsar", "teleport", "respaldo_ahora", "borrar_respaldo",
             "copiar_respaldo", "restaurar", "opciones_respaldos", "opciones_windows", "firewall_windows", "despertador", "aceptar_eula", "energia", "matar", "prioridad",
             "regla", "arreglar", "password", "nombre_mensajes", "ajustes_vivo", "lista_mundo", "mundo_renombrar", "mundo_borrar", "mundo_duplicar",
-            "mod_borrar", "pendientes_aplicar", "pendientes_quitar", "instalar_servidor", "abrir_pagina_blockhost", "reiniciar_actualizacion", "actualizar_solo", "descargar_actualizacion", "paso", "abrir_tunel",
+            "mod_borrar", "mods_actualizar", "pendientes_aplicar", "pendientes_quitar", "instalar_servidor", "abrir_pagina_blockhost", "reiniciar_actualizacion", "actualizar_solo", "descargar_actualizacion", "paso", "abrir_tunel",
             *S.CON_REINICIO}
 
 
@@ -100,6 +100,14 @@ def _mods():
              mod("travelersbackpack", "Traveler's Backpack", "10.1.6", 1890, "Unique upgradeable backpacks.", depende=["cardinal-components"], falta=["cardinal-components"]),
              mod("minimapa", "Minimapa de prueba", "2.0", 96, "Un minimapa que solo sirve en el juego.", entorno="client")],
             [mod("spark", "spark", "1.10.121", 2650, "A performance profiler for Minecraft clients, servers and proxies.")])
+
+
+def _plugins():
+    def plugin(id_, version, kb, descripcion, **extra):
+        return {"archivo": f"{id_}-{version}.jar", "kb": kb, "id": id_, "nombre": id_, "version": version, "descripcion": descripcion, "autores": "",
+                "entorno": "*", "provee": [], "depende": [], "lo_usan": [], "falta": [], **extra}
+    return ([plugin("LuckPerms", "5.4.150", 1474, "A permissions plugin"), plugin("Vault", "1.7.3", 281, "Economy and permissions API", lo_usan=["Tienda"]),
+             plugin("Tienda", "2.1", 96, "Tiendas con cofres", depende=["Vault"])], [plugin("Chunky", "1.4.10", 318, "Pre-generates chunks")])
 
 
 def _mundos():
@@ -178,13 +186,14 @@ class Panel:
     """Un BlockHost de mentira con su estado en memoria. Se usa con `with` o con cerrar()."""
     ahora = AHORA
 
-    def __init__(self, modo="windows", servidor="prendido", vacio=False, guardados=(), linux=None, actualizacion=None, pendientes=(), puerto=0, otra_red=False, permiso="dueno", fluidez="bien", sin_internet=False, paso="cerrado", pin=None):
+    def __init__(self, modo="windows", servidor="prendido", vacio=False, guardados=(), linux=None, actualizacion=None, pendientes=(), puerto=0, otra_red=False, permiso="dueno", fluidez="bien", sin_internet=False, paso="cerrado", pin=None, tipo="fabric", novedades=()):
         if modo not in MODOS or servidor not in SERVIDOR:
             raise ValueError(f"modo {MODOS} y servidor {SERVIDOR}")
         self.modo = None if modo == "entrada" else modo
         self.linux = modo == "local" if linux is None else linux      # sistema de ESTA PC (no el de la PC del servidor)
         self.fluidez, self.sin_internet, self.paso = fluidez, sin_internet, paso
         self.otra_red, self.permiso = otra_red, permiso
+        self.tipo, self.novedades = tipo, [dict(n) for n in novedades]
         self.bitacora = [] if vacio else [
             {"hora": AHORA - 300, "id": "b2", "pc": "PC-DE-JUAN", "tipo": "whitelist", "bien": True, "dato": "Beto_99", "frase": "Cambió la lista blanca"},
             {"hora": AHORA - 7200, "id": "local", "pc": "PC-SALA", "tipo": "respaldo_ahora", "bien": True, "dato": "", "frase": "Hizo un respaldo"},
@@ -196,7 +205,7 @@ class Panel:
         self.errores, self.llamadas, self._cerrojo = {}, [], threading.Lock()
         self.jugadores = {k: [] for k in _jugadores()} if vacio else _jugadores()
         self.lista_activa = not vacio
-        self.mods, self.apagados = ([], []) if vacio else _mods()
+        self.mods, self.apagados = ([], []) if vacio or tipo == "vanilla" else _plugins() if tipo == "paper" else _mods()
         self.mundos = [] if vacio else _mundos()
         self.ajustes = {k: "" if k.startswith("resource") and vacio else v for k, v in AJUSTES.items()}
         self.respaldos = [] if vacio else _respaldos()
@@ -372,8 +381,8 @@ class Panel:
     def ver_mundos(self, d):
         return {"ok": True, "mundo_activo": next((m["nombre"] for m in self.mundos if m["activo"]), "world"), "mundos": self.mundos, "ajustes": self.ajustes,
                 "semilla": "", "tipo": "minecraft:normal", "mods": self.mods, "desactivados": self.apagados,
-                "respaldos_mods": [] if self.vacio else ["mods-respaldo-20260110-2115", "mods-respaldo-20251228-1030"], "loader": "0.16.9",
-                "disco_libre_mb": 191795, "disco_total_mb": 523264, "version": MC}
+                "respaldos_mods": [] if self.vacio else ["mods-respaldo-20260110-2115", "mods-respaldo-20251228-1030"], "loader": "0.16.9" if self.tipo == "fabric" else None,
+                "tipo_servidor": self.tipo, "usa": {"paper": "plugins", "vanilla": ""}.get(self.tipo, "mods"), "disco_libre_mb": 191795, "disco_total_mb": 523264, "version": MC}
 
     def ver_respaldos(self, d):
         return {"respaldos": self.respaldos, "ledger": False, "diario": {k: self.opciones[k] for k in ("respaldo_diario", "hora_respaldo")},
@@ -430,6 +439,9 @@ class Panel:
 
     def buscar_mods(self, d):
         """Con la palabra "nada" no encuentra nada."""
+        if self.tipo == "paper" and d.get("q") != "nada":
+            return {"ok": True, "resultados": [_de_tienda("luckperms", "LuckPerms", "lucko", 4_900_000, "A permissions plugin for Minecraft servers.", instalado=True),
+                                               _de_tienda("essentialsx", "EssentialsX", "mdcfe", 1_014_201, "The essential plugin suite for Paper and Spigot servers.", cliente="unsupported")]}
         return {"ok": True, "resultados": [] if d.get("q") == "nada" else [
             _de_tienda("lithium", "Lithium", "jellysquid3", 31_400_000, "No-compromises game logic optimization mod.", instalado=True),
             _de_tienda("ferrite-core", "FerriteCore", "malte0811", 64_200_000, "Memory usage optimizations."),
@@ -466,6 +478,9 @@ class Panel:
             return {"ok": True, "mensaje": "Guardado como pendiente."}
         cambio = getattr(self, "_a_" + tipo, None)
         return {"ok": True, "mensaje": (cambio(d) if cambio else None) or "Hecho."}
+
+    def _a_mods_actualizar(self, d):
+        self.novedades = [n for n in self.novedades if n["archivo"] not in d["archivos"]]
 
     def amigo(self, d):
         j, on = self.jugadores, self.servidor == "prendido"
@@ -612,6 +627,7 @@ RUTAS = {
     ("POST", "/api/mundos/detalle"): Panel.detalle_mundo,
     ("POST", "/api/mundos/lista"): Panel.lista_mundo,
     ("POST", "/api/mods/buscar"): Panel.buscar_mods,
+    ("POST", "/api/mods/novedades"): lambda p, d: {"ok": True, "novedades": p.novedades},
     ("POST", "/api/texturas/buscar"): Panel.buscar_texturas,
     ("POST", "/api/texturas/elegir"): _fijo({"ok": True, "titulo": "Fresh Animations", "url": "https://cdn.modrinth.com/data/fresh/a.zip", "sha1": "a" * 40,
                                              "mb": 3.1, "version": "1.9.2", "para": [MC], "exacta": True}),

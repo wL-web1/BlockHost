@@ -17,6 +17,9 @@ VERSION = "2.0"
 import argparse, glob, json, os, re, shutil, socket, struct, subprocess, sys, time
 from datetime import datetime, timedelta
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import extras  # noqa: E402
+
 # ---------------------------------------------------------------- configuracion
 HOME = os.path.expanduser("~")
 CONFIG = {
@@ -391,7 +394,8 @@ def info_minecraft():
     claves = ["level-name", "gamemode", "difficulty", "max-players", "view-distance",
               "simulation-distance", "online-mode", "white-list", "enable-rcon", "server-port"]
     res["propiedades"] = {k: props.get(k) for k in claves if k in props}
-    mods = sorted(os.path.basename(f) for f in glob.glob(os.path.join(d, "mods", "*.jar")))
+    usa = extras.que_usa(extras.tipo_servidor(d))
+    mods = sorted(os.path.basename(f) for f in glob.glob(os.path.join(glob.escape(d), usa, "*.jar"))) if usa else []
     res["mods"] = mods
     log = leer(os.path.join(d, "logs", "latest.log"))
     if log is not None:

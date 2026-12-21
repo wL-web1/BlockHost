@@ -12,6 +12,7 @@ import sys
 import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import extras  # noqa: E402
 import novamc  # noqa: E402
 
 VENTANA_S = 300                 # cuanto se mira hacia atras en el registro
@@ -177,7 +178,7 @@ def medir():
     props = novamc._props_servidor()
     m["atraso_ticks"], m["sin_memoria"] = atrasos(_cola(os.path.join(carpeta, "logs", "latest.log")))
     try:
-        m["mods"] = sum(n.endswith(".jar") for n in os.listdir(os.path.join(carpeta, "mods")))
+        m["mods"] = sum(n.endswith(".jar") for n in os.listdir(extras.carpetas(carpeta, extras.tipo_servidor(carpeta))[0]))
     except OSError:
         m["mods"] = 0
     pasos = _pasos()

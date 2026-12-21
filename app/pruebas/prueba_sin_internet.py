@@ -111,7 +111,7 @@ class PruebaSinInternet(unittest.TestCase):
                               ("fabric", lambda: G.loader_actualizar("0.16.10"))):
             salida = io.StringIO()
             with self.subTest(nombre), self.sin_red(), redirect_stdout(salida), self.assertRaises(SystemExit), \
-                    mock.patch.object(G, "LANZADOR", __file__):
+                    mock.patch.object(G, "LANZADOR", __file__), mock.patch.object(G, "TIPO", "fabric"):
                 hacer()
             r = json.loads(salida.getvalue())
             self.assertFalse(r["ok"])

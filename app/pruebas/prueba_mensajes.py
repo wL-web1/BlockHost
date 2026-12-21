@@ -35,7 +35,9 @@ SIN_INGLES = {
 }
 # textos armados con una palabra que cambia: el extractor la ve como "7", aqui va completa, como llega de verdad
 ARMADOS = {
-    "7 el mod 7": ["Activar el mod sodium.jar", "Desactivar el mod sodium.jar"],
+    "Instalar el 7 7": ["Instalar el mod Sodium", "Instalar el plugin Vault"],
+    "Actualizar el 7 7": ["Actualizar el mod sodium.jar", "Actualizar el plugin Vault.jar"],
+    "Volver los 7s a la copia 7": ["Volver los mods a la copia mods-respaldo-1", "Volver los plugins a la copia mods-respaldo-1"],
     "El servidor no prendió con los cambios. 7\n\n77": [
         "El servidor no prendió con los cambios. Todo quedó como estaba y el servidor volvió a prender.",
         "El servidor no prendió con los cambios. Todo quedó como estaba, pero el servidor sigue sin prender. Mira por qué en Inicio."],
