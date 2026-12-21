@@ -1,13 +1,15 @@
 """La ventana de la app y las paginas que se abren en el navegador."""
+import ctypes
 import json
 import os
 import shutil
 import subprocess
+import sys
 import threading
 import urllib.request
 
 from hijos import entorno_hijo
-from nucleo import DATOS, LOCK_F, OPERACION, REPO, SISTEMA, anotar, cargar
+from nucleo import DATOS, ICONO, LOCK_F, OPERACION, REPO, SISTEMA, anotar, cargar
 
 
 ES_VENTANA = [False]                  # True solo en el proceso de la ventana (no en el agente)
@@ -47,6 +49,12 @@ class CierreConCuidado:
         self.ventana.destroy()
 
 
+def _marca_en_la_barra():
+    """Sin instalar, la barra de tareas de Windows junta la ventana con Python y pone el logo de Python."""
+    if SISTEMA == "windows" and not getattr(sys, "frozen", False):
+        ctypes.WinDLL("shell32").SetCurrentProcessExplicitAppUserModelID(ctypes.c_wchar_p("BlockHost.App"))
+
+
 def ventana_propia(url, esperar=None):
     """Ventana de aplicacion propia (sin barra ni menus de navegador). Devuelve False si no se puede.
     esperar: lo que hay que esperar si se cierra a mitad de un cambio (solo la ventana que hace los cambios)."""
@@ -59,7 +67,8 @@ def ventana_propia(url, esperar=None):
                                         background_color="#0b2f57", text_select=True)
         if esperar:
             ventana.events.closing += CierreConCuidado(ventana, esperar).al_cerrar
-        webview.start(private_mode=False, storage_path=os.path.join(DATOS, "app-web"))
+        _marca_en_la_barra()
+        webview.start(private_mode=False, storage_path=os.path.join(DATOS, "app-web"), icon=ICONO if os.path.isfile(ICONO) else None)
     except Exception as e:
         anotar(f"la ventana propia no abrio ({type(e).__name__}); se usa el navegador")
         return False

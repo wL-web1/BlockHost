@@ -43,6 +43,7 @@ def _carpeta_copias():
 # Como programa (.exe) los archivos estan junto al ejecutable; como script, junto a este archivo.
 BASE = os.path.dirname(sys.executable if getattr(sys, "frozen", False) else os.path.abspath(__file__))
 WEB = os.path.join(BASE, "web")
+ICONO = os.path.join(BASE, "icono.ico" if SISTEMA == "windows" else "icono.png")          # el logo, para la ventana y los avisos
 RAIZ = os.path.dirname(BASE)
 MINIPC = os.path.join(RAIZ, "minipc")
 if MINIPC not in sys.path:            # al final: lo de app/ manda

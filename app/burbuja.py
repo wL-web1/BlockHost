@@ -2,12 +2,11 @@
 import ctypes
 import shutil
 import subprocess
-import sys
 import threading
 import time
 
 from hijos import entorno_hijo
-from nucleo import SISTEMA
+from nucleo import ICONO, SISTEMA
 
 DURA_S = 12                      # al quitar el icono de la barra, Windows tambien quita el aviso
 NIM_ADD, NIM_DELETE = 0, 2
@@ -15,6 +14,8 @@ NIF_ICON, NIF_TIP, NIF_INFO = 2, 4, 16
 NIIF_USER = 4                    # con el icono de BlockHost, no el de "informacion"
 HWND_MESSAGE = -3
 IDI_APPLICATION = 32512
+IMAGE_ICON, LR_LOADFROMFILE = 1, 0x10
+LADO = 32
 
 
 class _Icono(ctypes.Structure):
@@ -30,11 +31,11 @@ def puede_avisar():
     return SISTEMA == "windows" or (SISTEMA == "linux" and shutil.which("notify-send") is not None)
 
 
-def _icono_de_la_app(shell, user):
-    chico = ctypes.c_void_p()
-    shell.ExtractIconExW(ctypes.c_wchar_p(sys.executable), 0, None, ctypes.byref(chico), 1)
-    if chico.value:
-        return chico.value
+def _icono_de_la_app(user):
+    user.LoadImageW.restype = ctypes.c_void_p
+    icono = user.LoadImageW(None, ctypes.c_wchar_p(ICONO), IMAGE_ICON, LADO, LADO, LR_LOADFROMFILE)
+    if icono:
+        return icono
     user.LoadIconW.restype = ctypes.c_void_p
     return user.LoadIconW(None, ctypes.c_void_p(IDI_APPLICATION))
 
@@ -45,7 +46,7 @@ def _en_windows(titulo, texto, dura_s=DURA_S):
     user.CreateWindowExW.restype = ctypes.c_void_p
     user.CreateWindowExW.argtypes = [ctypes.c_uint32, ctypes.c_wchar_p, ctypes.c_wchar_p, ctypes.c_uint32, *[ctypes.c_int] * 4, *[ctypes.c_void_p] * 4]
     ventana = user.CreateWindowExW(0, "STATIC", "BlockHost", 0, 0, 0, 0, 0, HWND_MESSAGE, None, None, None)
-    d = _Icono(cbSize=ctypes.sizeof(_Icono), hWnd=ventana, uID=1, uFlags=NIF_ICON | NIF_TIP | (NIF_INFO if texto else 0), hIcon=_icono_de_la_app(shell, user),
+    d = _Icono(cbSize=ctypes.sizeof(_Icono), hWnd=ventana, uID=1, uFlags=NIF_ICON | NIF_TIP | (NIF_INFO if texto else 0), hIcon=_icono_de_la_app(user),
                szTip="BlockHost", szInfo=texto[:255], szInfoTitle=titulo[:63], dwInfoFlags=NIIF_USER)
     try:
         bien = bool(shell.Shell_NotifyIconW(NIM_ADD, ctypes.byref(d)))
@@ -62,4 +63,4 @@ def mostrar(titulo, texto):
     if SISTEMA == "windows":
         threading.Thread(target=_en_windows, args=(titulo, texto), daemon=True).start()
     else:
-        subprocess.run(["notify-send", "--app-name=BlockHost", "--", titulo, texto], timeout=10, env=entorno_hijo(), check=True)
+        subprocess.run(["notify-send", "--app-name=BlockHost", f"--icon={ICONO}", "--", titulo, texto], timeout=10, env=entorno_hijo(), check=True)

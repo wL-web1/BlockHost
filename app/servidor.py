@@ -84,6 +84,7 @@ ESTATICOS = {"/": ("index.html", "text/html; charset=utf-8"),
              "/app.js": ("app.js", "application/javascript; charset=utf-8"),
              "/idiomas.js": ("idiomas.js", "application/javascript; charset=utf-8"),
              "/icono.png": ("icono.png", "image/png"),
+             "/favicon.ico": ("icono.png", "image/png"),          # el navegador la pide por su cuenta
              **{f"/{c}/{n}": (f"{c}/{n}", "application/javascript; charset=utf-8") for c in ("js", "idiomas")
                 for n in os.listdir(os.path.join(WEB, c)) if n.endswith(".js")}}
 FUENTE_RE = re.compile(r"^/fuentes/([a-z0-9-]+\.woff2)\Z")

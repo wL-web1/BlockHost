@@ -21,7 +21,7 @@ import burbuja
 import idiomas
 import pareo
 from agente import _tomar_lock
-from nucleo import DATOS, NOMBRE_OK, VERSION, anotar
+from nucleo import DATOS, NOMBRE_OK, REPO, VERSION, anotar
 from proyecto import clave_servidor, proyecto
 from sesiones import SESION
 from ventanas import ES_VENTANA
@@ -121,6 +121,9 @@ def _idioma(d):
 
 
 # ------------------------------------------------------------ Discord
+LOGO_URL = f"https://raw.githubusercontent.com/{REPO}/v1.3.0/app/icono.png"          # Discord solo acepta una imagen publica
+
+
 class _SinDesvios(urllib.request.HTTPRedirectHandler):
     def redirect_request(self, *_):
         return None               # el enlace es un secreto: no se le repite a otra direccion
@@ -128,7 +131,7 @@ class _SinDesvios(urllib.request.HTTPRedirectHandler):
 
 def _discord(url, texto):
     """'' si llego; si no, que decirle a la persona. No se insiste: podria llegar dos veces."""
-    cuerpo = json.dumps({"username": "BlockHost", "content": re.sub(r"([\\*_`~|>\[\]])", r"\\\1", texto)[:1900], "allowed_mentions": {"parse": []}})
+    cuerpo = json.dumps({"username": "BlockHost", "avatar_url": LOGO_URL, "content": re.sub(r"([\\*_`~|>\[\]])", r"\\\1", texto)[:1900], "allowed_mentions": {"parse": []}})
     p = urllib.request.Request(url, cuerpo.encode("utf-8"), {"Content-Type": "application/json", "User-Agent": f"BlockHost/{VERSION}"})
     try:
         with urllib.request.build_opener(_SinDesvios).open(p, timeout=10):
