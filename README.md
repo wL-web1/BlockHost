@@ -19,19 +19,29 @@ Programa en español para crear y manejar un servidor de Minecraft en tu casa, s
 
 ## Descargar
 
-Ve a **[Releases](https://github.com/wL-web1/BlockHost/releases/latest)** y baja `BlockHost-windows.zip`. Descomprímelo donde quieras (por ejemplo en el Escritorio) y abre `BlockHost\app\BlockHost.exe`.
+Ve a **[Releases](https://github.com/wL-web1/BlockHost/releases/latest)** y baja `BlockHost-instalar.exe`. Ábrelo y listo: BlockHost queda en el menú de Inicio. No pide permiso de administrador.
 
 Windows puede mostrar el aviso "Windows protegió su PC" porque el programa todavía no está firmado. Toca **Más información → Ejecutar de todas formas**.
 
+Si ya usabas la carpeta del zip, instala encima sin miedo: tus servidores y mundos no se tocan. Después puedes borrar esa carpeta.
+
+¿Prefieres no instalar nada? Baja `BlockHost-windows.zip`, descomprímelo donde quieras y abre `BlockHost\app\BlockHost.exe`.
+
 ### Linux
 
-Baja `BlockHost-linux-x86_64.tar.gz` (PC normal) o `BlockHost-linux-arm64.tar.gz` (Raspberry Pi y similares), descomprímelo y abre `BlockHost/app/BlockHost`. Si la ventana no abre, se abre en el navegador.
+Baja `BlockHost-linux-x86_64.tar.gz` (PC normal) o `BlockHost-linux-arm64.tar.gz` (Raspberry Pi y similares), descomprímelo y corre `./BlockHost/instalar.sh`. BlockHost queda en tu menú de aplicaciones, sin usar sudo. Si la ventana no abre, se abre en el navegador.
 
 Sin pantalla, un solo comando (cambia `x86_64` por `arm64` si hace falta):
 
 ```
 wget -qO- https://github.com/wL-web1/BlockHost/releases/latest/download/BlockHost-linux-x86_64.tar.gz | tar xz && ./BlockHost/app/BlockHost --servidor
 ```
+
+### Desinstalar
+
+En Windows, desde **Configuración → Aplicaciones**. En Linux, con **Desinstalar BlockHost** en el menú, o con `~/.local/share/BlockHost/desinstalar.sh`.
+
+BlockHost apaga el servidor guardando el mundo y pregunta si conservas tus mundos y respaldos. Si dices que sí, se quedan donde están, y al instalar otra vez siguen ahí.
 
 ## Privacidad y seguridad
 
@@ -47,7 +57,7 @@ pip install pyinstaller paramiko psutil pywebview spake2 cryptography
 python build/empaquetar.py
 ```
 
-El resultado queda en `build/salida/`. Para probar sin compilar: `python app/servidor.py`. Para revisar todo (linter y pruebas): `python build/revisar.py`.
+El resultado queda en `build/salida/`. Para el instalador de Windows hace falta Inno Setup 6: `python build/empaquetar.py --instalador`. Para probar sin compilar: `python app/servidor.py`. Para revisar todo (linter y pruebas): `python build/revisar.py`.
 
 ## Estructura
 

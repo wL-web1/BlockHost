@@ -16,6 +16,7 @@ En Windows (la app corre el servidor en esta misma PC, sin Linux):
 
 Con "reemplazar", el servidor de antes se aparta cuando ya se sabe que el nuevo se puede instalar; si algo falla despues,
 vuelve a quedar como estaba (reemplazo.py). Si se fue la luz a mitad:  instalar_servidor.py USUARIO|--windows volver
+Solo Java, para un servidor que se quedo sin el:  instalar_servidor.py --windows java 21
 
 opciones.json: {"tipo": "paper", "version": "1.21.11", "loader": "", "motd": "...", "jugador": "Steve",
                 "dificultad": "easy", "modo": "survival", "max_jugadores": 10, "ram_mb": 4096,
@@ -1115,6 +1116,10 @@ if __name__ == "__main__":
     os.makedirs(NOVA, exist_ok=True)
     if OPCIONES == "volver":
         print("Tu servidor de antes quedó como estaba." if reemplazo().volver() else "No había nada a medias.")
+        sys.exit(0)
+    if WINDOWS and OPCIONES == "java":
+        estado = lambda _, texto, **extra: log(texto)          # no se esta creando un servidor: el progreso va solo al registro
+        preparar_java(int(sys.argv[3]))
         sys.exit(0)
     try:
         main()

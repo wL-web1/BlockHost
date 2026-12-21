@@ -722,5 +722,8 @@ if __name__ == "__main__":
     elif len(sys.argv) > 1 and sys.argv[1] in ("--servidor", "--codigo", "--version"):
         import linux_agente
         sys.exit(linux_agente.cli(sys.argv[1:], sys.modules[__name__]))
+    elif len(sys.argv) > 1 and sys.argv[1] in ("--instalar", "--desinstalar", "--soltar", "--estrenar"):
+        import instalado
+        sys.exit(instalado.cli(sys.argv[1:]))
     else:
         main()

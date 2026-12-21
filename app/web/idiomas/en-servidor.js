@@ -463,6 +463,7 @@ IDIOMAS.agregar("en", {
   "Minecraft está creando el mundo. En PCs lentas tarda hasta 10 minutos...": "Minecraft is creating the world. On slow PCs it takes up to 10 minutes...",
   "Esa descarga no es segura. No se instaló nada.": "That download isn't safe. Nothing was installed.",
   "Java se descargó incompleto. Prueba otra vez.": "Java didn't download completely. Try again.",
+  "No se pudo bajar Java. Revisa tu internet y prueba otra vez.": "Couldn't download Java. Check your internet and try again.",
   "La lista de Java de Mojang llegó dañada. Prueba otra vez.": "Mojang's Java list arrived damaged. Try again.",
   "La lista de Java tiene archivos raros. No se instaló nada.": "The Java list has strange files. Nothing was installed.",
   "El Java descargado tiene archivos raros. No se instaló nada.": "The downloaded Java has strange files. Nothing was installed.",

@@ -3,4 +3,5 @@
 *.png binary
 *.woff2 binary
 *.bat text eol=crlf
+*.iss text eol=crlf
 app/pruebas/falso/axe/* -text

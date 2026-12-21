@@ -1,6 +1,7 @@
 """Compila BlockHost y arma la descarga para el sistema donde corre (Windows o Linux).
 
     python build/empaquetar.py
+    python build/empaquetar.py --instalador     despues, en Windows: BlockHost-instalar.exe (necesita Inno Setup 6)
 
 Resultado en build/salida/:
   BlockHost/                     la carpeta lista para usar (app/BlockHost[.exe], app/web, minipc/...)
@@ -22,6 +23,8 @@ def version():
     return re.search(r'^VERSION = "([\d.]+)"', texto, re.M).group(1)
 
 
+INSTALADOR = "BlockHost-instalar.exe"
+SCRIPTS_LINUX = ("instalar.sh", "desinstalar.sh")
 NECESITA = ("PyInstaller", "paramiko", "psutil", "webview", "spake2", "cryptography")
 
 
@@ -52,7 +55,7 @@ def armar_tar(carpeta, destino):
     def filtro(info):
         info.uid = info.gid = 0
         info.uname = info.gname = ""
-        ejecutable = info.isdir() or info.mode & 0o100 or info.name.endswith("/app/BlockHost")
+        ejecutable = info.isdir() or info.mode & 0o100 or info.name.endswith(("/app/BlockHost", "instalar.sh"))
         info.mode = 0o755 if ejecutable else 0o644
         return info
     with tarfile.open(destino, "w:gz", compresslevel=9) as tar:
@@ -80,6 +83,28 @@ def armar_zip(carpeta, destino):
                 z.write(ruta, os.path.relpath(ruta, base))
 
 
+def buscar_iscc():
+    """El compilador de Inno Setup, o None."""
+    fijos = [os.path.join(os.environ.get(v) or "", "Inno Setup 6", "ISCC.exe") for v in ("ProgramFiles(x86)", "ProgramFiles")]
+    return shutil.which("ISCC") or next((r for r in fijos if os.path.isfile(r)), None)
+
+
+def armar_instalador():
+    """El instalador de Windows, con la misma carpeta que va en el zip."""
+    iscc = buscar_iscc()
+    if not iscc or not os.path.isdir(CARPETA):
+        sys.exit("Primero arma el paquete (python build/empaquetar.py)." if iscc else "Falta Inno Setup 6: https://jrsoftware.org/isdl.php")
+    subprocess.run([iscc, "/Qp", f"/DVersion={version()}", os.path.join(B, "instalador.iss")], check=True)
+    destino = os.path.join(SALIDA, INSTALADOR)
+    print(f"Listo: {destino} ({os.path.getsize(destino) / 1e6:.1f} MB)\nsha256 {escribir_sha256(destino)}")
+
+
+def copiar_scripts_linux(destino):
+    for nombre in SCRIPTS_LINUX:
+        shutil.copy2(os.path.join(B, nombre), destino)
+        os.chmod(os.path.join(destino, nombre), 0o755)
+
+
 def faltan():
     """Librerias que no estan instaladas (sin ellas el exe sale roto sin avisar)."""
     return [m for m in NECESITA if importlib.util.find_spec(m) is None]
@@ -92,6 +117,8 @@ def main():
             sys.exit(error)
         print(f"Etiqueta correcta: {version()}")
         return
+    if sys.argv[1:] == ["--instalador"]:
+        return armar_instalador()
     falta = faltan()
     if falta:
         sys.exit("Falta instalar: " + " ".join(falta) + "\n(pip install --require-hashes -r build/piezas.txt)")
@@ -115,6 +142,8 @@ def main():
     shutil.copytree(os.path.join(RAIZ, "minipc"), os.path.join(CARPETA, "minipc"), ignore=shutil.ignore_patterns("__pycache__", "*.pyc", "pruebas"))
     for f in ("LEEME.txt", "LICENSE"):
         shutil.copy2(os.path.join(RAIZ, f), CARPETA)
+    if paquete.endswith(".tar.gz"):
+        copiar_scripts_linux(CARPETA)
     destino = os.path.join(SALIDA, paquete)
     (armar_zip if paquete.endswith(".zip") else armar_tar)(CARPETA, destino)
     huella = escribir_sha256(destino)

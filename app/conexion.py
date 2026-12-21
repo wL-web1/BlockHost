@@ -286,14 +286,18 @@ def _aviso_ayudante_viejo():
         return {}
 
 
+ACCESOS_MENU = 2          # cuantos accesos hay en el menu (True: de cuando solo estaba el de abrir)
+
+
 def _preparar_linux():
     """Linux empaquetado, primera vez: copia fija del paquete y acceso en el menu de aplicaciones."""
-    if SISTEMA != "linux" or not getattr(sys, "frozen", False) or CONFIG.get("acceso_menu"):
+    if SISTEMA != "linux" or not getattr(sys, "frozen", False) or CONFIG.get("acceso_menu") == ACCESOS_MENU:
         return
     try:
         import linux_agente
-        linux_agente.crear_acceso_menu(linux_agente.copiar_a_fijo(RAIZ))
-        CONFIG["acceso_menu"] = True
+        ya = CONFIG.get("acceso_menu") and os.path.exists(linux_agente.exe_fijo())          # solo le falta el de desinstalar
+        linux_agente.crear_acceso_menu(linux_agente.exe_fijo() if ya else linux_agente.copiar_a_fijo(RAIZ))
+        CONFIG["acceso_menu"] = ACCESOS_MENU
         guardar(CONFIG_F, CONFIG)
     except Exception as e:
         anotar(f"acceso en el menu: {type(e).__name__}")

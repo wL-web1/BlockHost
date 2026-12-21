@@ -162,8 +162,7 @@ def _soltar_windows(p):
     import winsrv
     winsrv.usar(p)
     winsrv.parar_guardian()
-    if winsrv.inicio_activado():
-        winsrv.poner_inicio(False)
+    winsrv.quitar_inicio()
     if winsrv.tarea_activada():
         try:
             winsrv.poner_tarea(False)

@@ -194,6 +194,19 @@ def _soltar_puerto():
     dormir_windows.soltar_puerto(sys.modules[__name__])
 
 
+def _volver_a_bajar_java(ruta):
+    """Al desinstalar BlockHost se quita Java y se queda el servidor: si se instala otra vez, se baja el mismo Java."""
+    import re
+    m = re.search(r"[\\/]java[\\/](\d+)[\\/]bin[\\/]java\.exe$", ruta)
+    if not m or not os.path.normcase(os.path.normpath(ruta)).startswith(os.path.normcase(perfil.comun()) + os.sep):
+        return
+    cmd = [sys.executable, "--script", "instalar_servidor.py"] if getattr(sys, "frozen", False) else \
+          [sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), "instalar_servidor.py")]
+    subprocess.run([*cmd, "--windows", "java", m.group(1)], capture_output=True, creationflags=0x08000000, cwd=HOME, env=entorno())
+    if not os.path.isfile(ruta):
+        raise RuntimeError("No se pudo bajar Java. Revisa tu internet y prueba otra vez.")
+
+
 def prender():
     """Prende el servidor (si no esta prendido). Devuelve el PID."""
     p = proceso()
@@ -203,6 +216,8 @@ def prender():
     a = leer_arranque()
     if not a:
         raise RuntimeError("No hay un servidor creado en esta PC.")
+    if not os.path.isfile(a["java"]):
+        _volver_a_bajar_java(a["java"])
     if not os.path.isfile(a["java"]):
         raise RuntimeError("No se encontró Java (" + a["java"] + "). Crea el servidor otra vez para descargarlo.")
     try:
@@ -395,6 +410,11 @@ def poner_inicio(activo):
     _run_escribir(RUN_SERVIDOR, _linea_comando(partes) if partes else None)
 
 
+def quitar_inicio():
+    """Nada de este servidor vuelve a prenderse con Windows, ni para sus horarios (al borrarlo o desinstalar)."""
+    _run_escribir(RUN_SERVIDOR, None)
+
+
 def tarea_activada():
     return subprocess.run(["schtasks", "/query", "/tn", RUN_SERVIDOR], capture_output=True, creationflags=0x08000000).returncode == 0
 
@@ -418,6 +438,17 @@ def poner_tarea(activo):
     _como_administrador(_ps_tarea(activo))
     if tarea_activada() != activo:
         raise RuntimeError("Windows no lo guardó. Toca \"Sí\" cuando Windows pida permiso.")
+
+
+def renovar_tarea():
+    """Si BlockHost cambio de carpeta, la tarea tiene que lanzar el de ahora. Windows pide permiso."""
+    import html
+    r = subprocess.run(["schtasks", "/query", "/tn", RUN_SERVIDOR, "/xml"], capture_output=True, creationflags=0x08000000)
+
+    def plano(texto):          # segun el idioma de Windows, los acentos de una ruta llegan de otra forma
+        return re.sub(r"[^\x20-\x7e]+", "?", texto).lower()
+    if r.returncode == 0 and plano(html.escape(comando_guardian()[0], quote=False)) not in plano(r.stdout.decode("utf-8", "replace")):
+        _como_administrador(_ps_tarea(True))
 
 
 def _run_leer(nombre):
@@ -609,6 +640,17 @@ def abrir_firewall():
         raise RuntimeError("No se abrió el puerto. Toca \"Sí\" cuando Windows pida permiso."
                            + (" (" + detalle[-150:] + ")" if detalle and "cancel" not in detalle.lower() else ""))
     return e
+
+
+def con_permiso_de_windows():
+    """Lo que hay de este servidor que solo se quita con permiso de administrador: sus puertos y su tarea (ordenes de PowerShell)."""
+    return ([f'netsh advfirewall firewall delete rule name="{r}"' for r in (REGLA_FW, REGLA_FW_AGENTE, REGLA_FW_RCON) if reglas_firewall((r,))]
+            + ([_ps_tarea(False)] if tarea_activada() else []))
+
+
+def quitar_con_permiso(ordenes):
+    """Al desinstalar: todo con una sola pregunta de Windows. Si la persona dice que no, se quedan."""
+    _como_administrador("; ".join(ordenes))
 
 
 # ------------------------------------------------------------------ vigilante en segundo plano

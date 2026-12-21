@@ -1,4 +1,4 @@
-import hashlib, importlib.util, os, tarfile, tempfile, unittest
+import hashlib, importlib.util, os, re, tarfile, tempfile, unittest
 
 RAIZ = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 _spec = importlib.util.spec_from_file_location("empaquetar", os.path.join(RAIZ, "build", "empaquetar.py"))
@@ -40,6 +40,43 @@ class PruebaEmpaquetar(unittest.TestCase):
         self.assertNotIn("gh release upload", flujo.split("gh release create")[0])
         crear = [l for l in flujo.splitlines() if "gh release create" in l][0]
         self.assertIn("paquetes/*", crear)                            # se crea ya con los archivos
+
+    def test_instalador_de_windows(self):
+        """Aqui no hay Inno Setup: lo arma y lo prueba publicar.yml. Esto cuida lo que no se puede romper sin darse cuenta."""
+        with open(os.path.join(RAIZ, "build", "instalador.iss"), "rb") as f:
+            crudo = f.read()
+        self.assertTrue(crudo.startswith(b"\xef\xbb\xbf"))          # sin la marca, Inno Setup rompe los acentos
+        texto = crudo.decode("utf-8-sig")
+        self.assertIn("PrivilegesRequired=lowest", texto)          # sin permiso de administrador
+        self.assertRegex(texto, r"DefaultDirName=\{localappdata\}\\Programs\\BlockHost\s")          # nunca donde estan los datos
+        self.assertIn("OutputBaseFilename=" + empaquetar.INSTALADOR[:-4], texto)
+        borra = re.findall(r'^Type: \w+; Name: "(.+?)"', texto, re.M)
+        self.assertEqual(len(borra), 6)
+        self.assertTrue(all(r.startswith("{app}\\") for r in borra), borra)          # solo del programa: los mundos los ve desinstalar.py
+        for orden in ("--soltar", "--estrenar", "--desinstalar", "--silencio", "--mundos borrar"):
+            self.assertIn(orden, texto)
+        self.assertEqual(set(re.findall(r"^(\w\w)\.Soltar=", texto, re.M)), {"en", "es"})
+
+    def test_la_descarga_trae_el_instalador_probado(self):
+        with open(os.path.join(RAIZ, ".github", "workflows", "publicar.yml"), encoding="utf-8") as f:
+            flujo = f.read()
+        pasos = [flujo.index(p) for p in ("run: python build/empaquetar.py\n", "empaquetar.py --instalador", "probar_instalador.py --en-esta-pc", "build/salida/*.exe")]
+        self.assertEqual(pasos, sorted(pasos))
+
+    def test_scripts_de_linux(self):
+        with tempfile.TemporaryDirectory() as t:
+            raiz = carpeta_falsa(t)
+            empaquetar.copiar_scripts_linux(raiz)
+            for nombre in empaquetar.SCRIPTS_LINUX:
+                with open(os.path.join(raiz, nombre), "rb") as f:
+                    texto = f.read()
+                self.assertTrue(texto.startswith(b"#!/bin/sh\n"))
+                self.assertNotIn(b"\r", texto)
+                self.assertIn(b"--" + nombre[:-3].encode() + b' "$@"', texto)
+            destino = os.path.join(t, "x.tar.gz")
+            empaquetar.armar_tar(raiz, destino)
+            with tarfile.open(destino) as tar:
+                self.assertEqual(tar.getmember("BlockHost/instalar.sh").mode & 0o777, 0o755)
 
     def test_nombres(self):
         n = empaquetar.nombre_paquete

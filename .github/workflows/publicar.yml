@@ -5,6 +5,9 @@ on:
     tags: ['v*']
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
   paquete:
     strategy:
@@ -29,11 +32,17 @@ jobs:
         run: python build/revisar.py
       - name: Armar paquete
         run: python build/empaquetar.py
+      - name: Instalador de Windows
+        if: matrix.os == 'windows-latest'
+        run: python build/empaquetar.py --instalador
+      - name: Instalar, abrir y desinstalar de verdad en esta PC limpia
+        run: python build/probar_instalador.py --en-esta-pc
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4.6.2
         with:
           name: paquete-${{ matrix.os }}
           path: |
             build/salida/*.zip
+            build/salida/*.exe
             build/salida/*.tar.gz
             build/salida/*.sha256
           if-no-files-found: error

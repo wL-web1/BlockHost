@@ -2,7 +2,8 @@ BlockHost - Instrucciones rapidas
 =================================
 
 ABRIR
-  Doble clic en app\BlockHost.exe (puedes crear un acceso directo en el Escritorio).
+  Si usaste el instalador, BlockHost esta en el menu de Inicio.
+  Si bajaste el zip: doble clic en app\BlockHost.exe.
   La primera vez elige:
   - "En esta computadora": el servidor corre en esta misma PC con Windows.
   - "Conectarme a otro equipo": el servidor esta en otra PC con Linux. Pulsa "Buscar en mi red"
@@ -11,7 +12,8 @@ ABRIR
 
 LINUX
   Baja BlockHost-linux-x86_64.tar.gz (PC normal) o BlockHost-linux-arm64.tar.gz (Raspberry Pi y similares)
-  de https://github.com/wL-web1/BlockHost/releases/latest , descomprime y abre BlockHost/app/BlockHost.
+  de https://github.com/wL-web1/BlockHost/releases/latest , descomprime y corre ./instalar.sh (sin sudo).
+  BlockHost queda en tu menu de aplicaciones.
   Si la ventana no abre, se abre en el navegador.
   Sin pantalla, un solo comando (cambia x86_64 por arm64 si hace falta):
     wget -qO- https://github.com/wL-web1/BlockHost/releases/latest/download/BlockHost-linux-x86_64.tar.gz | tar xz && ./BlockHost/app/BlockHost --servidor
@@ -22,6 +24,10 @@ MENU
 ACTUALIZACIONES
   Cuando sale una version nueva, BlockHost te avisa abajo a la derecha. Toca "Actualizar":
   se descarga, se cierra y se vuelve a abrir solo. Tus servidores y mundos no se tocan.
+
+DESINSTALAR
+  Windows: Configuracion > Aplicaciones > BlockHost. Linux: "Desinstalar BlockHost" en el menu, o ./desinstalar.sh
+  Apaga el servidor y pregunta si conservas tus mundos y respaldos. Solo se borran si lo pides dos veces.
 
 AYUDA Y CODIGO
   https://github.com/wL-web1/BlockHost

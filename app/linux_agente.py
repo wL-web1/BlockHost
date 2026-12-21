@@ -42,7 +42,7 @@ def copiar_a_fijo(base_paquete):
         os.makedirs(nuevo)
         for nombre in ("app", "minipc"):
             shutil.copytree(os.path.join(base_paquete, nombre), os.path.join(nuevo, nombre), symlinks=True)
-        for nombre in ("LEEME.txt", "LICENSE"):
+        for nombre in ("LEEME.txt", "LICENSE", "instalar.sh", "desinstalar.sh"):
             if os.path.isfile(os.path.join(base_paquete, nombre)):
                 shutil.copy2(os.path.join(base_paquete, nombre), nuevo)
         hay_vieja = os.path.isdir(CASA_APP)
@@ -94,19 +94,34 @@ def _comillas_exec(ruta):
     return '"' + ruta.replace("%", "%%") + '"'
 
 
-def crear_acceso_menu(exe):
-    """Pone BlockHost en el menu de aplicaciones. Devuelve la ruta del .desktop."""
+def _escribir_acceso(nombre, texto):
     carpeta = os.path.join(os.path.expanduser("~"), ".local", "share", "applications")
     os.makedirs(carpeta, exist_ok=True)
-    ruta = os.path.join(carpeta, "blockhost.desktop")
-    texto = ("[Desktop Entry]\nType=Application\nName=BlockHost\nComment=Controla tu servidor de Minecraft\n"
-             f"Exec={_comillas_exec(exe)}\nIcon={os.path.join(os.path.dirname(exe), 'icono.png')}\n"
-             "Terminal=false\nCategories=Game;Utility;\n")
-    tmp = ruta + ".tmp"
-    with open(tmp, "w", encoding="utf-8") as f:
+    ruta = os.path.join(carpeta, nombre)
+    with open(ruta + ".tmp", "w", encoding="utf-8") as f:
         f.write(texto)
-    os.replace(tmp, ruta)
+    os.replace(ruta + ".tmp", ruta)
     return ruta
+
+
+def crear_acceso_menu(exe):
+    """Pone BlockHost, y como quitarlo, en el menu de aplicaciones. Devuelve la ruta del .desktop de BlockHost."""
+    import instalado          # hasta aqui: es quien usa este modulo
+    desinstalar = instalado.Callado(instalado.idioma_de_la_pc()).texto("menu")
+    icono = f"Icon={os.path.join(os.path.dirname(exe), 'icono.png')}\n"
+    _escribir_acceso("blockhost-desinstalar.desktop", f"[Desktop Entry]\nType=Application\nName={desinstalar}\n"
+                     f"Exec={_comillas_exec(exe)} --desinstalar --menu\n{icono}Terminal=true\nCategories=Settings;\n")
+    return _escribir_acceso("blockhost.desktop", "[Desktop Entry]\nType=Application\nName=BlockHost\nComment=Controla tu servidor de Minecraft\n"
+                            f"Exec={_comillas_exec(exe)}\n{icono}Terminal=false\nCategories=Game;Utility;\n")
+
+
+def reiniciar_agente(correr=subprocess.run):
+    """El agente que ya corria sigue con los archivos de antes hasta que se reinicia."""
+    if os.path.exists(AYUDANTE):
+        try:
+            correr(["sudo", "-n", PYTHON, "-I", AYUDANTE, "servicio", "restart", "blockhost-agente"], capture_output=True, timeout=60, env=entorno_hijo())
+        except (OSError, subprocess.SubprocessError):          # se reinicia solo la proxima vez que prenda la PC
+            pass
 
 
 def _resultado_instalador(salida):
