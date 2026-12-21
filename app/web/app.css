@@ -461,7 +461,7 @@ body.oscuro .pestana.activo { background: var(--sup3); box-shadow: var(--sombra-
 /* buscador de toda la app */
 .buscador { display: flex; flex-direction: column; gap: var(--e-3); }
 .buscador-lista { display: flex; flex-direction: column; gap: var(--e-1); max-height: min(420px, 55vh); overflow-y: auto; }
-.buscador-res { display: flex; align-items: center; gap: var(--e-3); width: 100%; min-height: 44px; padding: var(--e-2) var(--e-3); border: 1px solid var(--borde); border-radius: var(--r-item); background: var(--sup); color: var(--texto); font: inherit; text-align: left; cursor: pointer; }
+.buscador-res { flex: none; display: flex; align-items: center; gap: var(--e-3); width: 100%; min-height: 44px; padding: var(--e-2) var(--e-3); border: 1px solid var(--borde); border-radius: var(--r-item); background: var(--sup); color: var(--texto); font: inherit; text-align: left; cursor: pointer; }
 .buscador-res:hover { border-color: var(--acento); }
 .buscador-res:focus-visible { outline: none; box-shadow: var(--foco); }
 .buscador-res .icono { width: 18px; height: 18px; flex: none; color: var(--suave); }
@@ -670,6 +670,7 @@ td.cmd { max-width: 300px; overflow: hidden; text-overflow: ellipsis; color: var
 .esquina { position: fixed; right: var(--e-5); bottom: calc(34px + var(--e-3)); z-index: 60; width: min(440px, calc(100vw - 2 * var(--e-5))); max-height: calc(100vh - 2 * var(--e-5));
   display: flex; flex-direction: column; align-items: flex-end; gap: var(--e-2); pointer-events: none; }
 .esquina > * { flex: none; }
+#cubiertaModal:not(.oculto) ~ .esquina .banner-act { display: none; }      /* esperan a que se cierre la ventana: encima taparian sus botones */
 .esquina > .avisos { flex: 0 1 auto; min-height: 0; padding: var(--e-5); margin: calc(-1 * var(--e-5)); overflow-y: auto; scrollbar-width: thin; display: flex; flex-direction: column; align-items: flex-end; gap: var(--e-2); }
 .esquina > .avisos:empty { position: absolute; padding: 0; margin: 0; }      /* vacia sigue ahi: un lector de pantalla solo oye las zonas que ya existian */
 .avisos .aviso, .banner-act { pointer-events: auto; }
