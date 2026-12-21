@@ -441,6 +441,28 @@ body.oscuro .pestana.activo { background: var(--sup3); box-shadow: var(--sombra-
 .medidor { display: grid; grid-template-columns: 56px 1fr 44px; align-items: center; gap: 10px; }
 .medidor .num { color: var(--suave); }
 
+/* la franja de abajo: como va la PC, en todas las pantallas. Fina y callada; solo toma color cuando algo se llena */
+.franja { flex: none; min-height: 34px; padding: var(--e-1) 28px; border-top: 1px solid var(--borde); background: var(--sup); font-size: var(--t-12); color: var(--suave); }
+.franja-datos { max-width: 1100px; min-height: 26px; margin: 0 auto; display: flex; align-items: center; flex-wrap: wrap; gap: var(--e-1) var(--e-4); }
+.franja-dato { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.franja-dato .icono { width: 14px; height: 14px; }
+.franja-dato b { color: var(--texto); font-weight: var(--p-semi); font-variant-numeric: tabular-nums; }
+.franja-dato.aviso, .franja-dato.aviso b { color: var(--aviso); }
+.franja-dato.critico, .franja-dato.critico b { color: var(--peligro); }
+.franja .btn.mini { height: 26px; }
+@media (max-width: 1180px) { .franja-nombre { display: none; } }
+@media (max-width: 760px) { .franja { padding-inline: var(--e-4); } }
+
+/* buscador de toda la app */
+.buscador { display: flex; flex-direction: column; gap: var(--e-3); }
+.buscador-lista { display: flex; flex-direction: column; gap: var(--e-1); max-height: min(420px, 55vh); overflow-y: auto; }
+.buscador-res { display: flex; align-items: center; gap: var(--e-3); width: 100%; min-height: 44px; padding: var(--e-2) var(--e-3); border: 1px solid var(--borde); border-radius: var(--r-item); background: var(--sup); color: var(--texto); font: inherit; text-align: left; cursor: pointer; }
+.buscador-res:hover { border-color: var(--acento); }
+.buscador-res:focus-visible { outline: none; box-shadow: var(--foco); }
+.buscador-res .icono { width: 18px; height: 18px; flex: none; color: var(--suave); }
+.buscador-res > span { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+.barra-sup #buscarTodo { padding: 4px 8px; }
+
 /* datos pequenos */
 .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: var(--e-4); }
 .stat { background: var(--sup); border: 1px solid var(--borde); border-radius: var(--r-tarjeta); padding: var(--e-4) 18px; display: flex; flex-direction: column; gap: var(--e-2); min-width: 0; box-shadow: var(--sombra-1); }
@@ -640,7 +662,7 @@ td.cmd { max-width: 300px; overflow: hidden; text-overflow: ellipsis; color: var
 .modal .mono { background: var(--sup2); padding: 10px var(--e-3); border-radius: var(--r-ctl); overflow-wrap: anywhere; }
 
 /* avisos: abajo a la derecha; el icono dice si salio bien o mal. La esquina los apila con .banner-act para que ninguno tape a otro */
-.esquina { position: fixed; right: var(--e-5); bottom: var(--e-5); z-index: 60; width: min(440px, calc(100vw - 2 * var(--e-5))); max-height: calc(100vh - 2 * var(--e-5));
+.esquina { position: fixed; right: var(--e-5); bottom: calc(34px + var(--e-3)); z-index: 60; width: min(440px, calc(100vw - 2 * var(--e-5))); max-height: calc(100vh - 2 * var(--e-5));
   display: flex; flex-direction: column; align-items: flex-end; gap: var(--e-2); pointer-events: none; }
 .esquina > * { flex: none; }
 .esquina > .avisos { flex: 0 1 auto; min-height: 0; padding: var(--e-5); margin: calc(-1 * var(--e-5)); overflow-y: auto; scrollbar-width: thin; display: flex; flex-direction: column; align-items: flex-end; gap: var(--e-2); }
@@ -1242,6 +1264,8 @@ body:not(.modo-windows) .solo-windows, body.modo-agente .solo-aqui { display: no
 .inicio-tarjetas > * { flex: 1 1 100%; min-width: 0; }
 .inicio-tarjetas > .media { flex-basis: 420px; }          /* sola en su renglon, ocupa todo */
 .inicio-tarjetas > :empty { display: none; }
+.como-va { display: flex; flex-direction: column; gap: var(--e-4); }
+.como-va .seccion-cab { margin: 0; }
 .inicio-pie { display: flex; flex-wrap: wrap; gap: var(--e-2); }
 .lista-orden { margin: 0; list-style: none; }
 .lista-orden code { overflow-wrap: anywhere; font-family: var(--mono); }

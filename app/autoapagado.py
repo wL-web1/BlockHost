@@ -42,6 +42,19 @@ def despertador_estado():
     return {**(r if isinstance(r, dict) else DESPERTADOR_NO), "ok": True}
 
 
+def seguir_despierto():
+    """Una hora mas sin dormirse, aunque no haya nadie."""
+    if SESION.modo == "windows":
+        d, w = _en_windows()
+        d.seguir(w)
+    else:
+        codigo, out, err = SESION.ejecutar("python3 ~/BlockHost/despertador.py --seguir" + _cual(), timeout=30)
+        if codigo != 0:
+            raise RuntimeError((err or out or "No se pudo. Prueba otra vez.").strip()[-300:])
+    anotar("auto-apagado: una hora mas despierto")
+    return 0, "Listo: sigue despierto una hora más."
+
+
 def _listo(activo, minutos):
     return (f"Listo: el servidor se apaga tras {minutos} minutos sin nadie y se prende solo cuando alguien quiere entrar." if activo
             else "Listo: el servidor ya no se apaga solo.")

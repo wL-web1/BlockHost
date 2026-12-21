@@ -15,12 +15,13 @@ const Botones = {
     if (firma === this.firma) return;
     this.firma = firma;
     vaciar(this.caja, this.lista.length ? el("section", { class: "tarjeta" },
-      h3(0, 0, "Tus botones", el("span", { class: "acciones solo-dueno" }, boton("Cambiar", "lapiz", "gris mini", () => this.cambiar()))),
+      h3(0, 0, "Tus botones", el("span", { class: "acciones solo-dueno" }, boton("Cambiar", "lapiz", "gris mini", () => this.cambiar())), Tarjetas.quitar("botones")),
       el("div", { class: "grupo-btn botones-propios" }, this.lista.map(b => {
         const n = boton(b.nombre, null, "gris", () => this.tocar(b));
         n.dataset.noTr = "";
         return n;
       }))) : null);
+    Tarjetas.repasar();
   },
   async tocar(b) {
     if (b.confirmar && !await modal(crudo(b.nombre), b.comando ? el("p", {}, "Se manda al servidor: ", el("code", { "data-no-tr": "" }, b.comando)) : el("p", {}, "Se manda al servidor."),

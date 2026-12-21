@@ -52,7 +52,7 @@ AGENTES = {"a1b2": "PC-SALA", "dormida": "PC-CUARTO", "huella": "PC-RARA"}
 SIN_SESION = ("/api/ping", "/api/sesion", "/api/actualizacion", "/api/proyecto", "/api/registro", "/api/login", "/api/logout", "/api/buscar",
               "/api/prender", "/api/pendientes", "/api/cabeza", "/api/imagen", "/api/abrir_descargas", "/api/abrir_guia", "/api/reporte")
 ACCIONES = {*S.ACCIONES_VARIOS, "servicio", "whitelist", "rol", "modo_jugador", "rcon", "mensaje", "expulsar", "teleport", "respaldo_ahora", "borrar_respaldo",
-            "copiar_respaldo", "restaurar", "opciones_respaldos", "opciones_windows", "firewall_windows", "despertador", "horarios", "puerto_bedrock", "abrir_guia_consolas", "aceptar_eula", "energia", "matar", "prioridad",
+            "copiar_respaldo", "restaurar", "opciones_respaldos", "opciones_windows", "firewall_windows", "despertador", "seguir_despierto", "horarios", "puerto_bedrock", "abrir_guia_consolas", "aceptar_eula", "energia", "matar", "prioridad",
             "regla", "arreglar", "password", "nombre_mensajes", "ajustes_vivo", "lista_mundo", "mundo_renombrar", "mundo_borrar", "mundo_duplicar", "mundo_traer",
             "mod_borrar", "mods_actualizar", "pendientes_aplicar", "pendientes_quitar", "instalar_servidor", "cambiar_version", "abrir_pagina_blockhost", "reiniciar_actualizacion", "actualizar_solo", "descargar_actualizacion", "paso", "abrir_tunel",
             "boton", "botones_guardar", "avisos_guardar", "avisos_probar",
@@ -192,7 +192,7 @@ class Panel:
     """Un BlockHost de mentira con su estado en memoria. Se usa con `with` o con cerrar()."""
     ahora = AHORA
 
-    def __init__(self, modo="windows", servidor="prendido", vacio=False, guardados=(), linux=None, actualizacion=None, pendientes=(), puerto=0, otra_red=False, permiso="dueno", fluidez="bien", sin_internet=False, paso="cerrado", pin=None, tipo="fabric", novedades=(), con_modpack=False, varios=False, trabajo=None, bedrock=None, botones=(), discord=False, guia=False, fabric_viejo=False):
+    def __init__(self, modo="windows", servidor="prendido", vacio=False, guardados=(), linux=None, actualizacion=None, pendientes=(), puerto=0, otra_red=False, permiso="dueno", fluidez="bien", sin_internet=False, paso="cerrado", pin=None, tipo="fabric", novedades=(), con_modpack=False, varios=False, trabajo=None, bedrock=None, botones=(), discord=False, guia=False, fabric_viejo=False, dormir_en=None):
         self.fabric_viejo = fabric_viejo
         if modo not in MODOS or servidor not in SERVIDOR:
             raise ValueError(f"modo {MODOS} y servidor {SERVIDOR}")
@@ -245,7 +245,7 @@ class Panel:
             {"ruta": "C:\\Users\\walter\\OneDrive", "tipo": "nube", "nombre": "OneDrive"}, {"ruta": "E:\\", "tipo": "usb", "nombre": "E:"}]}
         self.copia = None if vacio else {"hora": AHORA, "bien": False, "carpeta": "E:\\",
                                          "error": "No encontré la segunda carpeta: E:\\novamc-respaldos. Conecta el disco o elige otra."}
-        self.dormir = {"instalado": not vacio, "activo": servidor == "durmiendo", "minutos": 10}
+        self.dormir = {"instalado": not vacio, "activo": servidor == "durmiendo" or dormir_en is not None, "minutos": 10, "faltan_s": dormir_en}
         self.pcs = [] if vacio else [{"id": "local", "nombre": "PC-SALA", "desde": AHORA - 40 * DIA, "visto": AHORA - 20},
                                      {"id": "c9", "nombre": "PC-DE-JUAN", "desde": AHORA - 12 * DIA, "visto": AHORA - 5 * HORA}]
         self.codigo = None
@@ -431,7 +431,7 @@ class Panel:
 
     def despertador(self, d):
         estado = {"prendido": "despierto", "durmiendo": "durmiendo"}.get(self.servidor, "apagado")
-        return {**self.dormir, "ok": True, "estado": estado, "jugadores": len(self.jugadores["conectados"]) if estado == "despierto" else 0, "desde": AHORA - 95 * MIN}
+        return {**self.dormir, "ok": True, "estado": estado, "jugadores": len(self.jugadores["conectados"]) if estado == "despierto" else 0, "desde": AHORA - 95 * MIN, "faltan_s": self.dormir.get("faltan_s"), "seguir": True}
 
     def ver_windows(self, d):
         if not self.en_windows:
@@ -656,6 +656,9 @@ class Panel:
 
     def _a_opciones_windows(self, d):
         self.opciones.update(d["cambios"])
+
+    def _a_seguir_despierto(self, d):
+        self.dormir["faltan_s"] = HORA
 
     def _a_despertador(self, d):
         self.dormir.update(instalado=True, activo=d["activo"], minutos=d["minutos"])

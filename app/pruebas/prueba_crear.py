@@ -5,7 +5,6 @@ import os, sys, unittest
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from falso.panel import MC, VERSIONES, Panel  # noqa: E402
 import prueba_interfaz as pi  # noqa: E402
-from prueba_interfaz import menu  # noqa: E402
 
 NUEVO = {"servidor": "sin crear", "vacio": True}
 CREAR = ".inst-pie .btn.grande"

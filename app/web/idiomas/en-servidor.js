@@ -3,6 +3,7 @@
 // Patrones: el primero que coincide gana; $1 copia el grupo, $t1 lo traduce tambien.
 IDIOMAS.agregar("en", {
   // encabezados de los mensajes largos (se traducen linea por linea)
+  "Listo: sigue despierto una hora más.": "Done: it stays awake for one more hour.",
   "Contesta. Tus amigos ya pueden entrar.": "It answers. Your friends can join now.",
   "Esa dirección no existe. Cópiala otra vez de playit.gg.": "That address doesn't exist. Copy it again from playit.gg.",
   "Esa dirección es de tu casa. Copia la que te da playit.gg.": "That address is from your home. Copy the one playit.gg gives you.",

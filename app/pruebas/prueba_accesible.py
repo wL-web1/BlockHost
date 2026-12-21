@@ -197,7 +197,7 @@ class PruebaLector(ConNavegador):
     ENLACE = (menu("contenido"), "#tab-texturas", "#pag-texturas summary")
     # panel, pasos, campo, lo que se escribe, boton (None: el error sale al escribir), lo que tiene que decir
     ERRORES = (
-        ({}, ajuste("mundo"), "[aria-label='Máximo de jugadores']", "0", "[data-cat=mundo] .pie-cat .btn:last-child", "debe estar entre"),
+        ({}, ajuste("mundo"), "[aria-label='Máximo de jugadores']", "0", "#pag-reglas .pie-cat .btn:last-child", "debe estar entre"),
         ({}, ajuste("chat"), "[data-cat=chat] input[type=text]", "", "[data-cat=chat] .pie-cat .btn:last-child", "Escribe un nombre"),
         ({}, (".btn-nombre",), ".srv-nombre-campo", "", "[aria-label='Guardar nombre']", "Escribe un nombre"),
         ({}, NUEVO_MUNDO, "#modal input", "mal nombre", VENTANA + " .botones .btn:last-child", "Nombre no válido"),
@@ -205,7 +205,7 @@ class PruebaLector(ConNavegador):
         ({}, (menu("deshacer"), "#pag-deshacer .fila-item .btn"), "#modal input", "restaurar", VENTANA + " .botones .btn:last-child", "Escribe RESTAURAR"),
         ({}, (menu("jugadores"), "#tab-lista", "#jp-lista .acciones .btn:last-child"), "#modal input[type=text]", "a b", VENTANA + " .botones .btn:last-child", "Ese nombre no es válido"),
         ({"paso": "sin_router", "vacio": True}, ("#btnInvitar",), ".fila-tunel input", "hola", ".fila-tunel .btn", "Copia la dirección completa"),
-        ({"modo": "remoto"}, ajuste("seguridad"), "#pag-seguridad .solo-linux input", "corta", "#pag-seguridad .solo-linux .btn", "10 caracteres"),
+        ({"modo": "remoto"}, ajuste("password"), "[data-cat=password] input", "corta", "[data-cat=password] .btn", "10 caracteres"),
         ({"servidor": "sin crear", "vacio": True}, CREAR, ".inst-ficha input", "", None, "Escribe un nombre"))
 
     def test_cada_error_va_con_su_campo(self):

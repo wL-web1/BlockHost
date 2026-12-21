@@ -4,7 +4,11 @@
 
 crearPaginas();
 BarraSup.empezar();
-setInterval(() => { if (sesionActiva && actual !== "inicio") PAGINAS.inicio.cargar().catch(() => {}); }, 60000);
+Franja.empezar();
+Buscador.empezar();
+// fuera de Inicio tambien se lee el estado: la franja de abajo siempre dice como va la PC (minimizada, no hace falta)
+setInterval(() => { if (sesionActiva && actual !== "inicio" && !document.hidden) PAGINAS.inicio.cargar().catch(() => {}); }, 15000);
+document.addEventListener("visibilitychange", () => { if (sesionActiva && !document.hidden) PAGINAS.inicio.cargar().catch(() => {}); });
 setInterval(() => Pendientes.cargar(), 20000);
 setInterval(async () => {
   api("/api/ping").catch(() => {});

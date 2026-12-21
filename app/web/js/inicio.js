@@ -28,14 +28,12 @@ definir("inicio", {
     this.noResponde = el("div");
     this.sinServidor = el("section", { class: "tarjeta sin-servidor" }, vacioBonito("terreno", "Todavía no hay servidor", "Elige qué quieres jugar y BlockHost lo prepara.",
       boton("Crear servidor", "mas", "", () => irA("instalar"))));
-    this.pasos = el("div");
-    this.tecnico = masDetalles("Cómo va la PC", this.stats); this.tecnico.classList.add("como-va");
-    this.alFinal = el("div", { class: "inicio-pie" }, boton("Ordenar Inicio", "lista", "gris mini", () => Tarjetas.cambiar()),
-      boton("Crear un botón", "mas", "gris mini solo-dueno", () => Botones.editar()));
+    this.pasos = el("div"); this.alFinal = el("div", { class: "inicio-pie" });
+    this.tecnico = el("section", { class: "como-va" }, el("div", { class: "seccion-cab" }, el("h2", {}, "Cómo va la PC")), this.stats);
     this.hero = el("section", { class: "tarjeta hero" },
       el("div", { class: "hero-fila" }, this.iconoSrv, el("div", { class: "hero-txt" }, this.cajaNombre, this.datosSrv), el("span", { class: "espacio" }), el("div", { class: "hero-acciones" }, this.accionesSrv)),
       this.notaSrv);
-    this.tarjetaDirs = el("section", { class: "tarjeta" }, h3(0, 0, "Cómo entrar", el("span", { class: "acciones" }, this.btnEditar, invitar)), this.dirs);
+    this.tarjetaDirs = el("section", { class: "tarjeta" }, h3(0, 0, "Cómo entrar", el("span", { class: "acciones" }, this.btnEditar, invitar, Tarjetas.quitar("entrar"))), this.dirs);
     vaciar(r,
       this.noResponde,
       this.sinServidor,
@@ -47,14 +45,15 @@ definir("inicio", {
       this.alertas,
       resultado(this.salida),
       Tarjetas.crear({ entrar: this.tarjetaDirs, pasos: this.pasos, pc: this.tecnico, botones: Botones.crear(),
-        jugando: el("section", { class: "tarjeta", id: "jugandoAhora" }, h3(0, 0, "Jugando ahora", el("span", { class: "acciones" }, boton("Ver jugadores", null, "gris mini", () => irA("jugadores")))), this.jug) }),
-      this.alFinal);
+        jugando: el("section", { class: "tarjeta", id: "jugandoAhora" }, h3(0, 0, "Jugando ahora", el("span", { class: "acciones" }, boton("Ver jugadores", null, "gris mini", () => irA("jugadores")), Tarjetas.quitar("jugando"))), this.jug) }),
+      vaciar(this.alFinal, Tarjetas.agregarBtn, boton("Ordenar Inicio", "lista", "gris mini", () => Tarjetas.cambiar()),
+        boton("Crear un botón", "mas", "gris mini solo-dueno", () => Botones.editar())));
   },
   async cargar() {
     // servidor dormido: se pregunta cada ~30 s, sin esperar; si falla (version vieja) se ignora
     if (!this.despHora || Date.now() - this.despHora > 30000) {
       const primera = !this.despHora; this.despHora = Date.now();
-      const p = api("/api/despertador").then(d => { const antes = (this.desp || {}).estado; this.desp = d; if (!primera && antes !== d.estado && ultimoEstado) this.pintarMc(ultimoEstado); }).catch(() => {});
+      const p = api("/api/despertador").then(d => { const antes = (this.desp || {}).estado; this.desp = d; this.despLeido = Date.now(); if (!primera && antes !== d.estado && ultimoEstado) this.pintarMc(ultimoEstado); }).catch(() => {});
       if (primera) await Promise.race([p, new Promise(r => setTimeout(r, 1500))]);
     }
     if (!this.proyHora || Date.now() - this.proyHora > 60000) {
@@ -68,8 +67,8 @@ definir("inicio", {
     this.datosGuia();
     let e;
     try { e = await api("/api/estado"); vaciar(this.noResponde); }
-    catch (err) { if (err.message !== "Sin sesion") { this.pintarNoResponde(); err.yaSeVe = actual === "inicio"; } throw err; }
-    ultimoEstado = e;
+    catch (err) { if (err.message !== "Sin sesion") { this.pintarNoResponde(); Franja.fallo(); err.yaSeVe = actual === "inicio"; } throw err; }
+    ultimoEstado = e; Franja.leido();
     vaciar($("#infoHora"), new Date().toLocaleTimeString(IDIOMAS.local, { hour: "2-digit", minute: "2-digit" }));
     const mem = e.memoria, cpu = e.cpu.uso_pct ?? 0, temp = e.temperatura.max_c, disco = e.disco.usado_pct ?? 0;
     histCPU.push(cpu); histRAM.push(mem.usada_pct); if (histCPU.length > 60) { histCPU.shift(); histRAM.shift(); }
@@ -77,7 +76,7 @@ definir("inicio", {
     vaciar(this.stats,
       stat("cpu", "Procesador", cpu, num(cpu, 0) + "%", `${e.sistema.nucleos} núcleos`),
       stat("ram", "Memoria", mem.usada_pct, num(mem.usada_pct, 0) + "%", `${mbTxt(mem.usada_mb)} de ${mbTxt(mem.total_mb)}`),
-      stat("temp", "Temperatura", temp || 0, temp ? num(temp, 0) + " °C" : "—", temp >= 80 ? "Caliente" : "Normal", temp >= 80 ? "rojo" : temp >= 70 ? "naranja" : "verde"),
+      stat("temp", "Temperatura", temp || 0, temp ? num(temp, 0) + " °C" : "—", !temp ? "Esta PC no la dice" : temp >= 80 ? "Caliente" : "Normal", temp >= 80 ? "rojo" : temp >= 70 ? "naranja" : "verde"),
       stat("disco", "Disco", disco, num(disco, 0) + "%", `${num(e.disco.libre_gb)} GB libres`));
     vaciar(this.alertas, (e.alertas || []).filter(a => a.nivel !== "OK").map(a => alerta(a.nivel, a.mensaje)));
     this.pintarMc(e);
@@ -346,7 +345,9 @@ const Guia = {
   },
   pintarPasos(ini, pasos, ocultos) {
     const hechos = pasos.filter(p => p.hecho).length;
-    if (ocultos || hechos === pasos.length) return vaciar(ini.pasos);
+    ini.pasosHechos = hechos === pasos.length;
+    Tarjetas.repasar();
+    if (ocultos || ini.pasosHechos) return vaciar(ini.pasos);
     if (!ini.pasosCaja) {
       ini.pasosCuenta = el("span", { class: "chip" });
       ini.pasosBarra = el("span", { class: "pasos-barra" });

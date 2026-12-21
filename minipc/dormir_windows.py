@@ -87,14 +87,18 @@ def soltar_puerto(w, espera=10.0):
 def estado(w):
     """Lo mismo que `despertador.py --estado` en Linux."""
     cfg = despertador.normalizar_config(despertador.leer_json_dict(os.path.join(w.NOVA, "config.json")) or {}, w.PERFIL.casa)
-    r = {"instalado": True, "activo": cfg["activo"], "minutos": cfg["minutos"], "desde": None, "vacio_desde": None, "jugadores": None,
+    r = {"instalado": True, "activo": cfg["activo"], "minutos": cfg["minutos"], "desde": None, "vacio_desde": None, "jugadores": None, "faltan_s": None, "seguir": False,
          "estado": "despierto" if w.proceso() else "apagado"}
     e = despertador.leer_json_dict(os.path.join(w.NOVA, "despertador-estado.json"), 65536) or {}
     if not cfg["activo"] or not w.guardian_vivo() or e.get("estado") not in ("despierto", "durmiendo", "despertando"):
         return r
     if (e["estado"] == "durmiendo") == (r["estado"] == "despierto"):          # el vigilante todavia no se entera
         return r
-    return {**r, "estado": e["estado"], **{k: int(e[k]) for k in ("desde", "vacio_desde", "jugadores") if type(e.get(k)) in (int, float)}}
+    return {**r, "estado": e["estado"], "faltan_s": despertador.faltan_para_dormir(e, w.NOVA, time.time()), "seguir": "dormir_a" in e, **{k: int(e[k]) for k in ("desde", "vacio_desde", "jugadores") if type(e.get(k)) in (int, float)}}
+
+
+def seguir(w):
+    return despertador.seguir_despierto(w.NOVA)
 
 
 def poner(w, activo, minutos=None):

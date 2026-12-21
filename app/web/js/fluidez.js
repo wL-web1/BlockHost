@@ -11,7 +11,7 @@ const Fluidez = {
     try { this.datos = await api("/api/fluidez"); }
     catch { this.datos = null; }               // un BlockHost de antes en la otra PC no lo sabe: no se muestra nada
     finally { this.midiendo = false; }
-    alTerminar();
+    alTerminar(); Franja.pintar();
   },
   hay() { return !!(this.datos && NIVELES_FLUIDEZ[this.datos.estado]); },
   pastilla() { const [clase, texto] = NIVELES_FLUIDEZ[this.datos.estado]; return el("span", { class: "pill " + clase }, texto); },

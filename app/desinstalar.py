@@ -22,7 +22,7 @@ A_MEDIO_HACER = "novamc-*.parcial"
 # de la carpeta de datos de un servidor: lo que BlockHost vuelve a crear solo
 SE_REHACE = ("java", "sin-systemd", "app", "minipc", "__pycache__", "*.py", "*.sh", "*.log", "*.log.anterior", "*.pid", "*.lock", "*.tmp",
              "*.nuevo", "java-*.zip", "parado", "caidas.json", "cambiando.json", "instalacion.json", "opciones-instalacion.json",
-             "modpack.mrpack", "arranque.json.reemplazado", "despertador-estado.json", "dormido.json", "soltar-puerto", "horario-en-marcha", "cambio-en-curso", "horarios-estado.json", "encierro.json", "temporal", "LEEME.txt", "LICENSE")
+             "modpack.mrpack", "arranque.json.reemplazado", "despertador-estado.json", "despierto-hasta.json", "dormido.json", "soltar-puerto", "horario-en-marcha", "cambio-en-curso", "horarios-estado.json", "encierro.json", "temporal", "LEEME.txt", "LICENSE")
 APAGAR_S = 180
 INTENTOS, PAUSA_S = 20, 0.5          # al cerrar un programa, Windows tarda un poco en soltar sus archivos
 SYSTEMD = "/etc/systemd/system"

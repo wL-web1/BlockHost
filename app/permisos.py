@@ -20,7 +20,7 @@ RUTAS_MIRAR = {
 RUTAS_AYUDANTE = RUTAS_MIRAR | {"/api/tunel/probar", "/api/botones", "/api/mods/buscar", "/api/mods/novedades", "/api/texturas/buscar", "/api/texturas/elegir", "/api/registro", "/api/seguridad", "/api/agente/bajar"}
 ACCIONES_AYUDANTE = {
     "boton",                 # solo los que el dueno marco para el Ayudante (ver botones.py)
-    "servidor_abrir", "servicio", "mensaje", "expulsar", "teleport", "modo_jugador", "whitelist", "lista_mundo", "regla", "respaldo_ahora", "ajustes_vivo",
+    "servidor_abrir", "servicio", "seguir_despierto", "mensaje", "expulsar", "teleport", "modo_jugador", "whitelist", "lista_mundo", "regla", "respaldo_ahora", "ajustes_vivo",
     "ajustes_servidor", "mod_instalar", "mods_actualizar", "mod_estado", "mundo_crear", "mundo_traer", "mundo_cambiar", "mundo_duplicar", "mundo_renombrar", "mundo_renombrar_activo", "icono_servidor", "pendientes_aplicar", "pendientes_quitar",
 }
 # lo que queda escrito en "Quien hizo que": tipo -> (frase, dato que la acompana)
@@ -41,7 +41,7 @@ FRASES = {
     "mundo_renombrar": ("Cambió el nombre de un mundo", "nombre"), "mundo_renombrar_activo": ("Cambió el nombre de un mundo", "nombre"), "mundo_borrar": ("Borró un mundo", "nombre"),
     "icono_servidor": ("Cambió la imagen del servidor", None), "pendientes_aplicar": ("Aplicó los cambios pendientes", None), "pendientes_quitar": ("Quitó un cambio pendiente", None),
     "energia": ("Apagó la PC del servidor", "modo"), "instalar_servidor": ("Creó un servidor", "version"), "cambiar_version": ("Cambió la versión del servidor", "version"), "aceptar_eula": ("Aceptó la licencia de Minecraft", None),
-    "actualizar_blockhost": ("Actualizó BlockHost en la PC del servidor", None), "despertador": ("Cambió el apagado automático", None), "horarios": ("Cambió los horarios del servidor", None),
+    "actualizar_blockhost": ("Actualizó BlockHost en la PC del servidor", None), "despertador": ("Cambió el apagado automático", None), "seguir_despierto": ("Pidió que siga despierto", None), "horarios": ("Cambió los horarios del servidor", None),
     "bedrock": ("Cambió la entrada desde consola y celular", None), "puerto_bedrock": ("Abrió el puerto de consola y celular", None),
     "opciones_windows": ("Cambió las opciones de la PC del servidor", None), "firewall_windows": ("Abrió los puertos en Windows", None), "arreglar": ("Arregló un punto de seguridad", None),
     "matar": ("Cerró un programa de la PC del servidor", None), "prioridad": ("Cambió la prioridad de un programa", None), "password": ("Cambió la contraseña de la PC del servidor", None),

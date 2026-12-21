@@ -8,6 +8,7 @@ este programa escucha en el puerto del juego: a quien mira la lista de servidore
 
 Uso:
   despertador.py --estado [ID]                    (usuario) estado en JSON
+  despertador.py --seguir [ID]                    (usuario) no lo duerme durante una hora mas
   despertador.py --instalar USUARIO MINUTOS [ID]  (root) instala y prende el servicio blockhost-despertador
   despertador.py --desinstalar [ID]               (root) lo quita (si Minecraft estaba dormido lo prende)
   despertador.py --soltar [ID]                    (root, systemd ExecStartPre) pide liberar el puerto
@@ -43,6 +44,7 @@ PYTHON = "/usr/bin/python3"
 NOMBRE_DROPIN = "blockhost-despertador.conf"
 
 MIN_MINUTOS, MAX_MINUTOS, MINUTOS_DEFECTO = 5, 240, 10
+SEGUIR_S, MAX_SEGUIR_S = 3600, 24 * 3600      # "Seguir despierto": cuanto mas, y lo mas que se le hace caso al archivo
 CARPETA_DEFECTO, PUERTO_DEFECTO = "minecraft-server", 25565
 # el config lo puede cambiar cualquier programa del usuario y esto corre como root: solo servicios de Minecraft
 RE_SERVICIO = re.compile(r"^(?:minecraft|mc)(?:-[a-z0-9_-]{1,32})?$")
@@ -516,6 +518,31 @@ def decidir_vacio(ahora, jugadores, vacio_desde, visto_desde, minutos):
     return vacio_desde, (ahora - inicio) >= minutos * 60
 
 
+def ruta_seguir(dir_bh):
+    return os.path.join(dir_bh, "despierto-hasta.json")
+
+
+def despierto_hasta(dir_bh, ahora):
+    """Hasta cuando pidieron que no se duerma ("Seguir despierto"); 0 si no lo pidieron o ya paso."""
+    v = (leer_json_dict(ruta_seguir(dir_bh), 4096) or {}).get("hasta")
+    ok = isinstance(v, (int, float)) and not isinstance(v, bool) and ahora < v <= ahora + MAX_SEGUIR_S
+    return int(v) if ok else 0
+
+
+def seguir_despierto(dir_bh, ahora=None):
+    hasta = int(time.time() if ahora is None else ahora) + SEGUIR_S
+    escribir_atomico(ruta_seguir(dir_bh), json.dumps({"hasta": hasta}))
+    return hasta
+
+
+def faltan_para_dormir(e, dir_bh, ahora):
+    """Segundos que faltan, de lo ultimo que anoto el despertador. None si hay gente o no se va a dormir."""
+    a = e.get("dormir_a")
+    if e.get("estado") != "despierto" or not isinstance(a, (int, float)) or isinstance(a, bool):
+        return None
+    return max(0, int(max(a, despierto_hasta(dir_bh, ahora)) - ahora))
+
+
 # ------------------------------------------------------------------ demonio
 class Demonio:
     def __init__(self, usuario, home, uid=None, gid=None, ejecutar_systemctl=systemctl_real,
@@ -578,10 +605,18 @@ class Demonio:
             self.desde = int(self.reloj())
         self.guardar()
 
+    def dormir_a(self):
+        """La hora en que se va a dormir si nadie entra; None si no va a dormirse."""
+        if not self.cfg["activo"] or self.estado != "despierto" or self.vacio_desde is None:
+            return None
+        inicio = max(self.vacio_desde, self.visto_desde if self.visto_desde is not None else self.vacio_desde)
+        return int(max(inicio + self.cfg["minutos"] * 60, despierto_hasta(self.dir_bh, self.reloj())))
+
     def datos_estado(self):
         return {"estado": self.estado, "desde": self.desde,
                 "vacio_desde": int(self.vacio_desde) if self.vacio_desde is not None else None,
-                "jugadores": self.jugadores, "minutos": self.cfg["minutos"], "activo": self.cfg["activo"]}
+                "jugadores": self.jugadores, "minutos": self.cfg["minutos"], "activo": self.cfg["activo"],
+                "dormir_a": self.dormir_a()}
 
     def guardar(self):
         datos = self.datos_estado()
@@ -738,7 +773,7 @@ class Demonio:
         n = self.ping(self.host_ping(), self.props["puerto"])
         self.jugadores = n
         self.vacio_desde, apagar = decidir_vacio(ahora, n, self.vacio_desde, self.visto_desde, cfg["minutos"])
-        if apagar and cfg["activo"]:
+        if apagar and cfg["activo"] and not despierto_hasta(self.dir_bh, ahora):
             self.dormir_servidor()
         else:
             self.guardar()
@@ -851,7 +886,7 @@ def cmd_estado(ejecutar=systemctl_real, ruta_unidad=None, home=None):
     cfg = normalizar_config(leer_json_dict(os.path.join(home, "BlockHost", "config.json")) or {}, home)
     instalado = os.path.exists(ruta_unidad)
     res = {"instalado": instalado, "activo": False, "minutos": cfg["minutos"], "estado": "apagado",
-           "desde": None, "vacio_desde": None, "jugadores": None}
+           "desde": None, "vacio_desde": None, "jugadores": None, "faltan_s": None, "seguir": False}
     if not instalado:
         return res
     rc, salida = ejecutar("is-active", NOMBRE_UNIDAD + ".service", timeout=20)
@@ -867,6 +902,9 @@ def cmd_estado(ejecutar=systemctl_real, ruta_unidad=None, home=None):
         v = e.get(k)
         if isinstance(v, (int, float)) and not isinstance(v, bool) and v >= 0:
             res[k] = int(v)
+    if res["activo"]:
+        res["faltan_s"] = faltan_para_dormir(e, os.path.join(home, "BlockHost"), time.time())
+        res["seguir"] = "dormir_a" in e            # un despertador de antes no sabe esperar mas
     return res
 
 
@@ -1029,7 +1067,7 @@ def cmd_desinstalar(ejecutar=systemctl_real):
     return {"ok": True, "mensaje": "Listo: el servidor ya no se apaga solo." + (" Minecraft se está prendiendo." if dormido else "")}
 
 
-LARGO = {"--estado": 1, "--instalar": 3, "--desinstalar": 1, "--soltar": 1, "--demonio": 2}
+LARGO = {"--estado": 1, "--seguir": 1, "--instalar": 3, "--desinstalar": 1, "--soltar": 1, "--demonio": 2}
 
 
 def main(argv):
@@ -1040,6 +1078,9 @@ def main(argv):
         if argv == ["--estado"]:
             print(json.dumps(cmd_estado()))
             return 0
+        if argv == ["--seguir"]:
+            print(json.dumps({"ok": True, "hasta": seguir_despierto(os.path.join(_casa(_base_usuario()), "BlockHost"))}))
+            return 0
         if len(argv) == 3 and argv[0] == "--instalar":
             r = cmd_instalar(argv[1], argv[2])
         elif argv == ["--desinstalar"]:
@@ -1049,7 +1090,7 @@ def main(argv):
         elif len(argv) == 2 and argv[0] == "--demonio":
             return cmd_demonio(argv[1])
         else:
-            r = {"ok": False, "error": "Uso: --estado | --instalar USUARIO MINUTOS | --desinstalar | --soltar | --demonio USUARIO, y al final el ID si no es el primero"}
+            r = {"ok": False, "error": "Uso: --estado | --seguir | --instalar USUARIO MINUTOS | --desinstalar | --soltar | --demonio USUARIO, y al final el ID si no es el primero"}
         print(json.dumps(r))
         return 0 if r.get("ok") else 1
     except Exception as e:

@@ -125,9 +125,13 @@ def _es_comando(texto):
     return bool(re.match(r"^[a-z]\w* .*[{@\[]|^[a-z]+/[a-z]", texto)) or bool(re.fullmatch(r"\{\w+\}", texto))
 
 
+# lo que alguien podria escribir en el buscador: no se lee en pantalla ("whitelist, solo mis amigos")
+BUSCABLES = re.compile(r"[^A-Z.¿?¡!]+(, [^A-Z.¿?¡!]+)*")
+
+
 def problemas(texto, archivo="", etiqueta=False):
     """Lo que `texto` tiene mal segun docs/TEXTOS.md (lista vacia = bien)."""
-    if texto in PERMITIDOS or _es_comando(texto):
+    if texto in PERMITIDOS or _es_comando(texto) or (archivo == "buscador.js" and BUSCABLES.fullmatch(texto)):
         return []
     limpio = NO_SON_PALABRAS.sub(" ", texto)
     malos = []

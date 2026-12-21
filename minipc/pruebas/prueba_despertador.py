@@ -369,10 +369,41 @@ class PruebaVacio(Base):
         self.assertIsNotNone(self.d.escucha)
         with open(self.d.ruta_estado) as f:
             e = json.load(f)
-        self.assertEqual(set(e), {"estado", "desde", "vacio_desde", "jugadores", "minutos", "activo"})
+        self.assertEqual(set(e), {"estado", "desde", "vacio_desde", "jugadores", "minutos", "activo", "dormir_a"})
         self.assertEqual(e["estado"], "durmiendo")
         with open(self.d.ruta_run) as f:
             self.assertTrue(json.load(f)["durmiendo"])
+
+    def test_dice_cuanto_falta(self):
+        self.d.iniciar()
+        self.pings = [0]
+        self.d.evaluar()
+        with open(self.d.ruta_estado) as f:
+            e = json.load(f)
+        self.assertEqual(D.faltan_para_dormir(e, self.d.dir_bh, self.reloj.t), 600)
+        self.assertEqual(D.faltan_para_dormir(e, self.d.dir_bh, self.reloj.t + 240), 360)
+        self.pings = [2]                                 # entro gente: ya no hay cuenta
+        self.d.evaluar()
+        with open(self.d.ruta_estado) as f:
+            self.assertIsNone(D.faltan_para_dormir(json.load(f), self.d.dir_bh, self.reloj.t))
+
+    def test_seguir_despierto_da_una_hora_y_luego_si_se_duerme(self):
+        self.d.iniciar()
+        self.pings = [0]
+        self.d.evaluar()
+        D.seguir_despierto(self.d.dir_bh, self.reloj.t)
+        self.reloj.t += D.SEGUIR_S - 30
+        self.d.evaluar()
+        self.assertEqual(self.d.estado, "despierto")
+        self.reloj.t += 60
+        self.d.evaluar()
+        self.assertEqual(self.d.estado, "durmiendo")
+
+    def test_un_archivo_raro_no_lo_deja_despierto_para_siempre(self):
+        for malo in ('{"hasta": 99999999999}', '{"hasta": true}', '{"hasta": "si"}', "[", "{}"):
+            with open(D.ruta_seguir(self.d.dir_bh), "w") as f:
+                f.write(malo)
+            self.assertEqual(D.despierto_hasta(self.d.dir_bh, self.reloj.t), 0, malo)
 
     def test_jugador_reinicia_cuenta(self):
         self.d.iniciar()

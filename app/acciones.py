@@ -8,7 +8,7 @@ import time
 
 from agenda import cambio_el_nombre, poner_horarios
 from actualizar import buscar_actualizacion, descargar_actualizacion, instalar_actualizacion, poner_actualiza_sola, reiniciar_actualizacion
-from autoapagado import despertador_poner
+from autoapagado import despertador_poner, seguir_despierto
 from cambiar import cambiar_version
 from avisos import guardar_avisos, probar_discord
 from botones import guardar_botones, tocar_boton
@@ -105,6 +105,8 @@ def accion(d):
         return r
     if tipo == "despertador":
         return despertador_poner(d)
+    if tipo == "seguir_despierto":
+        return seguir_despierto()
     if tipo == "aceptar_eula":
         if d.get("acepto") is not True:
             raise ValueError("Acepta la licencia de Minecraft (EULA) para seguir.")
