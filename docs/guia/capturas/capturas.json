@@ -20,20 +20,24 @@
   "en": "Whitelist Turn off whitelist Add only players the list can join Mateo Alex Diego Builds NombreMuyLargo SofiaCraft"
  },
  "direccion": {
-  "es": "dirección Java por internet que comparte los primos joinmc link Java casa Solo conectado misma red Minecraft Multijugador Agregar servidor pegan dirección Copiar invitación Para celular",
-  "en": "Your address Java por internet que comparte los primos joinmc link Java casa Solo conectado misma red Minecraft Multiplayer Add Server and paste the address Copy invitation For the phone"
+  "es": "que escribe amigo Java casa Solo conectado misma red Minecraft Multijugador Agregar servidor pega dirección Copiar invitación",
+  "en": "What your friend types Java home Only when connected the same network Minecraft Multiplayer Add Server and paste the address Copy invitation"
+ },
+ "celular": {
+  "es": "que escribe amigo casa Solo conectado misma red Puerto Minecraft Jugar Servidores Agregar servidor Escribe dirección puerto Xbox PlayStation Switch necesitan paso más Míralo Consola celular Escanéalo con cámara del celular Copiar invitación",
+  "en": "What your friend types your home Only when connected the same network Port Minecraft Play Servers Add Server Type the address and the port Xbox PlayStation and Switch need one more step See Console and phone Scan with the phone camera Copy invitation"
  },
  "entrada": {
-  "es": "Desde otra casa BlockHost puede abrir entrada router Solo abre Minecraft nada más Abrir entrada",
-  "en": "From another home BlockHost can open the entrance your router Only Minecraft opened nothing else your Open the entrance"
+  "es": "Para amigos otras casas BlockHost puede abrir entrada router Solo abre Minecraft nada más Abrir entrada Prefiero túnel playit",
+  "en": "For friends other homes BlockHost can open the entrance your router Only Minecraft opened nothing else your Open the entrance rather use playit tunnel"
  },
  "tunel": {
-  "es": "Desde otra casa router deja abrir entrada solo Usa túnel Instala playit del servidor gratis dirección cambia Crea cuenta sigue sus pasos Abrir playit Crea túnel Elige Minecraft Java deja puerto como está Pega aquí dirección que dio Guardar",
-  "en": "From another home Your router doesn let BlockHost open the entrance Use tunnel Install playit the server free and the address doesn change Create your account and follow its steps Open playit Create tunnel Choose Minecraft Java and leave the port Paste the address gave you here Save"
+  "es": "Para amigos otras casas router deja abrir entrada solo Usa túnel Instala playit del servidor gratis Descárgalo ábrelo termina instalarlo Descargar playit Crea cuenta página con correo También gratis Crear cuenta Une esta cuenta Abre playit del servidor enlace ábrelo con cuenta acepta Crea túnel Elige Minecraft Java Deja puerto toca Create tunnel Ver mis túneles Copia dirección pégala aquí túnel toca Copy address Guardar",
+  "en": "For friends other homes Your router doesn let BlockHost open the entrance Use tunnel Install playit the server free Download open and finish installing Download playit Create your account their page with your email free too Create account Link this your account Open playit the server gives you link open with your account and accept Create the tunnel Pick your and Minecraft Java Leave port and tap Create tunnel See tunnels Copy the address and paste here the tunnel tap Copy address Save"
  },
  "por-que": {
-  "es": "amigo puede entrar Escribe nombre BlockHost busca causa Revisar Beto está lista blanca Solo entran los lista Agrégalo dile que pruebe otra vez Dejar entrar Beto",
-  "en": "Can your friend join Type their name and BlockHost finds the cause Check Beto isn the whitelist Only people the list can join Add them and tell them try again Let Beto"
+  "es": "Revisar",
+  "en": "Check"
  },
  "mods": {
   "es": "Buscar Populares Rendimiento Utilidades Administración Mecánicas Aventura Generación mundo Almacenamiento Tecnología Criaturas Resultados Lithium por jellysquid compromises game logic optimization mod Instalado FerriteCore por malte Memory usage optimizations Instalar Sophisticated Backpacks por Fancy and functional backpacks mil Los jugadores también tienen que instalar Los Bedrock podrán entrar Instalar",
