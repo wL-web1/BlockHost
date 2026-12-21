@@ -132,11 +132,22 @@ class ModEspia(unittest.TestCase):
         os.remove(os.path.join(self.srv, "de-minecraft.txt"))
 
 
+class DondeAcaba(unittest.TestCase):
+    def test_nunca_pasa_de_la_carpeta_personal(self):
+        casa = os.path.join(tempfile.gettempdir(), "ana")
+        with mock.patch.object(encierro.os.path, "expanduser", return_value=casa):
+            self.assertEqual(list(encierro._arriba(os.path.join(casa, "juegos", "servidor"))), [os.path.join(casa, "juegos"), casa])
+
+
 class ComoQuedo(unittest.TestCase):
     """Que se recuerda de una vez a otra."""
     def setUp(self):
         t = tempfile.TemporaryDirectory()
         self.addCleanup(t.cleanup)
+        entorno = mock.patch.dict(os.environ)
+        entorno.start()
+        self.addCleanup(entorno.stop)
+        os.environ.pop(encierro.PRUEBA, None)
         self.nota, self.opciones, self.dijo = {}, {"encerrado": True}, []
         self.w = types.SimpleNamespace(NOVA=t.name, DIR=t.name, FLAGS=0, PERFIL=types.SimpleNamespace(id="principal"), PARADO_F=os.path.join(t.name, "parado"),
                                        _leer_json=lambda r, d=None: dict(self.nota), _guardar_json=lambda r, d: (self.nota.clear(), self.nota.update(d)),

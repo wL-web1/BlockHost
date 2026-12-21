@@ -105,7 +105,7 @@ class QueSeQuita(Base):
         self.quitar(conservar=True)
         self.assertEqual(self.quedan("minecraft-server"), antes)
         self.assertEqual(self.quedan("respaldos"), ["mis fotos.zip", RESPALDO])
-        self.assertEqual(self.quedan("BlockHost"), ["apuntes de Ana.txt", "arranque.json", "opciones-windows.json"])
+        self.assertEqual(self.quedan("BlockHost"), ["apuntes de Ana.txt", "arranque.json"])
         self.assertFalse(os.path.exists(self.datos))
 
     def test_borrando_no_queda_nada_de_blockhost(self):

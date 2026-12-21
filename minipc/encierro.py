@@ -31,6 +31,7 @@ ENLACES = (0xA000000C, 0xA0000003)         # symlink y junction: un mod podria d
 SUSPENDIDO, UNICODE = 0x4, 0x400
 PRIVILEGIOS_FUERA, SIN_ADMIN = 0x1, 0x4
 SOLO_LO_SUYO = 0xFF                        # del escritorio: ni portapapeles, ni ventanas de otros, ni apagar la PC
+PRUEBA = "BLOCKHOST_PRUEBA_SIN_ENCIERRO"     # el java de las pruebas es Python, que vive en la carpeta de la persona
 ENTORNO = ("SystemRoot", "windir", "SystemDrive", "ComSpec", "PATHEXT", "OS", "NUMBER_OF_PROCESSORS", "PROCESSOR_ARCHITECTURE",
            "PROCESSOR_IDENTIFIER", "PROCESSOR_LEVEL", "PROCESSOR_REVISION", "ProgramData", "TZ")
 
@@ -182,9 +183,12 @@ def _de_todos(ruta):
 
 
 def _arriba(ruta):
-    ruta = os.path.dirname(os.path.abspath(ruta))
+    """Las carpetas que la contienen, hasta la personal: mas arriba ya son de todos."""
+    ruta, casa = os.path.dirname(os.path.abspath(ruta)), os.path.normcase(os.path.expanduser("~"))
     while os.path.dirname(ruta) != ruta:
         yield ruta
+        if os.path.normcase(ruta) == casa:
+            return
         ruta = os.path.dirname(ruta)
 
 
@@ -368,7 +372,7 @@ def como_fue(w):
 
 def prender(w, cmd, salida):
     """Lanza Minecraft encerrado. -> pid, o None si esta vez no toca o no se pudo."""
-    if os.name != "nt" or not w.opciones()["encerrado"] or leer(w).get("fallo"):
+    if os.name != "nt" or os.environ.get(PRUEBA) or not w.opciones()["encerrado"] or leer(w).get("fallo"):
         _apuntar(w, encerrado=False)
         return None
     temporal, sid = _temporal(w), sid_de(w.PERFIL.id)

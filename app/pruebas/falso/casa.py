@@ -90,7 +90,8 @@ class Casa:
         self.java = copiar_java(carpeta_java)
         quitar = ("NOVAMC_DIR", "BLOCKHOST_SERVIDOR", "PYTHONIOENCODING", "PYTHONUTF8")
         self.entorno = {**{k: v for k, v in os.environ.items() if k not in quitar},
-                        "HOME": self.raiz, "USERPROFILE": self.raiz, "LOCALAPPDATA": datos, "XDG_CONFIG_HOME": datos}
+                        "HOME": self.raiz, "USERPROFILE": self.raiz, "LOCALAPPDATA": datos, "XDG_CONFIG_HOME": datos,
+                        "BLOCKHOST_PRUEBA_SIN_ENCIERRO": "1"}
         if otra:
             self.entorno["BLOCKHOST_SERVIDOR"] = "amigos"
             os.makedirs(os.path.join(self.raiz, "BlockHost"))
@@ -154,8 +155,6 @@ class Casa:
             "level-name": "world"}.items()))
         with open(os.path.join(self.nova, "arranque.json"), "w", encoding="utf-8") as f:
             json.dump({"java": self.java, "xms": 512, "xmx": 1024, "args": [MINECRAFT, "nogui"]}, f)
-        with open(os.path.join(self.nova, "opciones-windows.json"), "w", encoding="utf-8") as f:
-            json.dump({"encerrado": False}, f)          # el java de mentira es Python, que vive en la carpeta de la persona (ver prueba_encierro)
 
     # ------------------------------------------------ archivos del servidor
     def ruta(self, *partes):
