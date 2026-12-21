@@ -19,6 +19,9 @@ en `app/web/app.css` (`:root` = tema claro, `body.oscuro` = tema oscuro). Regla 
   apagado se queda gris. Arriba va el servidor, luego como entrar y quien juega; lo tecnico, plegado.
 - Donde todavia no hay nada va un dibujo propio de pixeles (`js/dibujos.js`, rejilla de 32 x 18), que falta y un solo
   boton para empezar. Uno distinto por tema (fogata, cofre, letrero...), nunca un icono generico. Lo cuida `prueba_vacias.py`.
+- Teclado y lector de pantalla (`js/lector.js`): lo que esta mal en un campo va escrito junto a el con `errorCampo()`, no en un
+  aviso; en una ventana, con `revisar` del boton, asi no se cierra ni se pierde lo escrito. Lo que cambia solo se dice una vez con
+  `decir()`. `prueba_teclado` hace las 8 tareas de siempre sin raton y `prueba_accesible` revisa cada pantalla.
 - La primera vez sale un recorrido (`js/recorrido.js`): oscurece todo menos el boton que explica. Se salta, se repite en
   Ajustes y brinca lo que esa persona no ve. Si cambias de lugar un boton del menu o de Inicio, revisa `PARADAS`.
 - Crear un servidor empieza por que quieres jugar (`PARA_JUGAR` en `js/crear.js`), con la version ya elegida: cuatro clics

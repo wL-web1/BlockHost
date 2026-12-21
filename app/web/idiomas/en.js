@@ -1907,6 +1907,8 @@ IDIOMAS.agregar("en", {
   "Quitar Discord": "Remove Discord",
   "Ya no llegarán avisos a ese canal. Para volver a conectarlo necesitas el enlace otra vez.": "Notices will no longer reach that channel. To connect it again you'll need the link.",
   "Discord quitado.": "Discord removed.",
+  "Sin verificar: no está en Modrinth": "Not verified: it isn't on Modrinth",
+  "Conectar con otra PC": "Connect to another PC",
 }, [
   [/^Se borra "(.+)"\.$/, "\"$1\" will be deleted."],
   [/^Mostrar: (.+)$/, "Show: $1"],

@@ -61,14 +61,13 @@ const Horarios = {
     const texto = el("input", { type: "text", maxlength: MAX_MENSAJE_HORARIO, "aria-label": "Mensaje" });
     const r = await modal("Mensaje de cada día", el("div", { class: "columna" },
       el("div", { class: "campo" }, el("label", {}, "Mensaje"), texto), el("div", { class: "campo" }, el("label", {}, "Hora"), hora)),
-      [{ texto: "Cancelar", clase: "gris", valor: null }, { texto: "Agregar", valor: () => ({ hora: hora.value, texto: texto.value.trim() }) }]);
+      [{ texto: "Cancelar", clase: "gris", valor: null }, { texto: "Agregar", valor: () => ({ hora: hora.value, texto: texto.value.trim() }),
+        revisar: () => texto.value.trim() && hora.value ? null : [texto.value.trim() ? hora : texto, "Escribe el mensaje y su hora."] }]);
     if (!r) return;
-    if (!r.texto || !r.hora) return aviso("Escribe el mensaje y su hora.", "mal");
     await this.guardar({ mensajes: [...this.datos.mensajes, r] });
   },
   async guardar(cambios) {
-    for (const c of this.caja.querySelectorAll("input")) c.disabled = true;
-    await hacer({ tipo: "horarios", horarios: { ...this.datos, ...cambios } }, "Guardado.");
+    await sinTocar([...this.caja.querySelectorAll("input")], () => hacer({ tipo: "horarios", horarios: { ...this.datos, ...cambios } }, "Guardado."));
     await this.cargar();
   }
 };

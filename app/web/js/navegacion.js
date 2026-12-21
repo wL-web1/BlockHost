@@ -19,9 +19,10 @@ function irA(nombre) {
   actual = sec;
   if (sub && PAGINAS[sec].abrir) PAGINAS[sec].abrir(sub, true);
   document.querySelectorAll("#menu button[data-pag]").forEach(b => { const si = b.dataset.pag === sec; b.classList.toggle("activo", si); if (si) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current"); });
-  $("#tituloPag").textContent = TITULOS[sec] || "";
+  titular(TITULOS[sec]);
   document.querySelectorAll(".pagina").forEach(p => p.classList.toggle("visible", p.id === "pag-" + sec));
   if (cambio) { $(".contenido").scrollTop = 0; CargaMala.quitar(); }
+  if (document.activeElement !== document.body && !document.activeElement.checkVisibility()) ponerFoco($("#tituloPag"));      // el boton que trajo aqui ya no se ve
   programar();
 }
 // La pagina no cargo: un solo aviso con Reintentar aunque se siga intentando, y se quita solo cuando vuelve a cargar.

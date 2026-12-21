@@ -101,7 +101,7 @@ definir("mods", {
     vaciar(this.estado, faltan.length ? alerta("AVISO", this.t.falta,
       faltan.map(m => `${m.nombre} necesita: ${m.falta.join(", ")}`).join(" · ")) : null);
     const carta = (m, activo) => {
-      const sw = interruptor(activo, { "aria-label": (activo ? "Desactivar " : "Activar ") + m.nombre, title: activo ? "Activo" : "Desactivado" });
+      const sw = interruptor(activo, { "data-foco": "mod " + m.archivo, "aria-label": (activo ? "Desactivar " : "Activar ") + m.nombre, title: activo ? "Activo" : "Desactivado" });
       sw.addEventListener("change", () => { sw.checked = activo; this.estadoMod(m, activo ? "desactivar" : "activar"); });
       const tam = m.kb >= 1024 ? num(m.kb / 1024, 1) + " MB" : m.kb + " KB";
       return el("div", { class: "carta carta-mod" + (activo ? "" : " apagado") },
@@ -110,8 +110,7 @@ definir("mods", {
           el("span", { class: "espacio" }), sw),
         m.descripcion ? crudo(m.descripcion, "muted peq recorte") : null,
         activo && (m.lo_usan || []).length ? el("span", { class: "muted peq" }, "Lo necesitan: " + (m.lo_usan || []).join(", ")) : null,
-        this.marcar(el("div", { class: "sin-verificar muted peq", "data-archivo": m.archivo,
-          title: "No está en Modrinth, así que BlockHost no puede comprobar de dónde salió." }, ico("info"), "Sin verificar")),
+        this.marcar(el("div", { class: "sin-verificar muted peq", "data-archivo": m.archivo }, ico("info"), "Sin verificar: no está en Modrinth")),
         (m.falta || []).length ? el("div", { class: "etiqueta-peligro peq" }, ico("alerta"), "Le falta: " + (m.falta || []).join(", ")) : null,
         m.entorno === "client" ? el("div", { class: "etiqueta-peligro peq" }, ico("alerta"), "No sirve en servidores, solo en el juego") : null,
         activo ? null : el("div", { class: "carta-acciones" }, el("span", { class: "muted peq" }, "Desactivado"), el("span", { class: "espacio" }),

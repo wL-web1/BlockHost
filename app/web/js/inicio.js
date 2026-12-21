@@ -173,15 +173,18 @@ definir("inicio", {
     const sinServidor = this.instalado === false && !sv.activo;     // null = no se pudo saber: se trata como que si hay
     const [cls, txt] = sinServidor ? ["gris", "Sin servidor"] : ESTADOS_SRV[st];
     this.st = st;
+    if (this.estadoDicho && this.estadoDicho !== txt) decir(`${tr("Servidor")}: ${tr(txt)}`);      // solo al cambiar, no en cada lectura
+    this.estadoDicho = txt;
     $("#pag-inicio").classList.toggle("nada-creado", sinServidor);
     if (["linea", "lento", "durmiendo"].includes(st)) Guia.marcarPrendido();
     const pill = () => el("span", { class: "pill " + cls, title: st === "durmiendo" ? "Se prende solo cuando alguien intenta entrar" : null }, txt);
     const prendido = !!sv.activo;
     // barra superior: estado + un boton principal
     vaciar($("#estadoSrv"), pill());
+    const deEncender = b => { b.dataset.foco = "prender-apagar"; return b; };      // el mismo boton aunque cambie de nombre: no pierde el foco
     const sinBotones = sinServidor || this.instalado === undefined && !prendido;     // no se ofrece prender lo que no existe
-    vaciar($("#accionSrv"), sinBotones ? null : prendido ? boton("Apagar", "stop", "gris", () => servicio("minecraft", "stop"))
-      : boton("Prender", "play", "verde", () => servicio("minecraft", "start")));
+    vaciar($("#accionSrv"), sinBotones ? null : deEncender(prendido ? boton("Apagar", "stop", "gris", () => servicio("minecraft", "stop"))
+      : boton("Prender", "play", "verde", () => servicio("minecraft", "start"))));
     // tarjeta del servidor
     const partes = [est.version ? `Minecraft ${est.version}` : null,
       est.en_linea ? `${est.jugadores} / ${est.max_jugadores} jugadores` : null,
@@ -192,14 +195,14 @@ definir("inicio", {
     vaciar(this.datosSrv, pill(), st === "linea" && Fluidez.hay() ? Fluidez.pastilla() : null, partes.map(t => el("span", { class: "muted" }, t)));
     const revisarBtn = botonIco("seguridad", "gris", "Buscar problemas", () => this.revisar(true));
     vaciar(this.accionesSrv, sinBotones ? null : prendido
-      ? [revisarBtn, boton("Reiniciar", "reiniciar", "gris", () => servicio("minecraft", "restart")), boton("Apagar", "stop", "rojo", () => servicio("minecraft", "stop"))]
-      : [revisarBtn, boton("Prender", "play", "verde", () => servicio("minecraft", "start"))]);
+      ? [revisarBtn, boton("Reiniciar", "reiniciar", "gris", () => servicio("minecraft", "restart")), deEncender(boton("Apagar", "stop", "rojo", () => servicio("minecraft", "stop")))]
+      : [revisarBtn, deEncender(boton("Prender", "play", "verde", () => servicio("minecraft", "start")))]);
     // diagnostico: al entrar, cuando cambia el estado y cada 2 min (si hay problema, cada 30 s)
     const firma = st + "|" + (sv.estado || "") + "|" + (sv.reinicios || 0);
     const problema = /failed/.test(sv.estado || "") || st === "lento";
     if (firma !== this.diagFirma || Date.now() - (this.diagHora || 0) > (problema ? 30000 : 120000)) { this.diagFirma = firma; this.revisar(false); }
     vaciar(this.notaSrv, st === "durmiendo" ? el("p", { class: "muted peq nota-dormido" }, ico("luna"), "Se apagó porque nadie jugaba. Se prende solo cuando alguien intenta entrar.")
-      : st === "iniciando" || st === "despertando" ? el("p", { class: "muted peq", role: "status" }, el("span", { class: "girando" }), " Espera 1 o 2 minutos.") : null);
+      : st === "iniciando" || st === "despertando" ? el("p", { class: "muted peq" }, el("span", { class: "girando" }), " Espera 1 o 2 minutos.") : null);
     this.hero.dataset.cielo = prendido && st !== "durmiendo" ? "dia" : st === "durmiendo" ? "noche" : "gris";
     const nombres = est.nombres || [];
     vaciar(this.jug, nombres.length
@@ -239,10 +242,10 @@ definir("inicio", {
       if (listo) return; listo = true;
       const nuevo = inp.value.trim();
       if (guardarlo && nuevo && nuevo !== antes) {
-        inp.disabled = ok.disabled = no.disabled = true;
-        const r = await guardarNombreServidor(nuevo);
-        if (!r) { listo = false; inp.disabled = ok.disabled = no.disabled = false; inp.focus(); return; }
-      } else if (guardarlo && !nuevo) { listo = false; aviso("Escribe un nombre.", "mal"); inp.focus(); return; }
+        const r = await sinTocar([inp, ok, no], () => guardarNombreServidor(nuevo));
+        if (!r) { listo = false; inp.focus(); return; }
+      } else if (guardarlo && !nuevo) { listo = false; return errorCampo(inp, "Escribe un nombre."); }
+      quitarError(inp);
       this.editandoNombre = false;
       this.nombreSrv.textContent = (this.p && this.p.nombre) || antes;
       vaciar(this.cajaNombre, this.nombreSrv, this.btnNombre);
@@ -271,8 +274,8 @@ definir("inicio", {
           campo("para", "Para (ej. Java por internet)", { maxlength: "40" }),
           campo("direccion", "Dirección (ej. algo.ply.gg)", { maxlength: "100", spellcheck: "false" }),
           campo("puerto", "Puerto", { maxlength: "5", inputmode: "numeric", class: "corto" }),
-          campo("nota", "Nota (opcional)", { maxlength: "80" }),
-          botonIco("basura", "gris", "Quitar", () => { filas.splice(i, 1); pintar(); }));
+          botonIco("basura", "gris", "Quitar", () => { filas.splice(i, 1); pintar(); }),
+          campo("nota", "Nota (opcional)", { maxlength: "80" }));
       }));
       vaciar(botonesExtra,
         filas.length < 12 ? boton("Agregar fila", "mas", "mini gris", () => { if (filas.length < 12) { filas.push({ para: "", direccion: "", puerto: "", nota: "" }); pintar(); } }) : null,

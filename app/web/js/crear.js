@@ -61,7 +61,7 @@ definir("instalar", {
     this.btnCrear = boton("Crear servidor", "check", "grande", () => this.crearServidor());
     vaciar(this.cuerpo,
       el("div", { class: "inst-cab" },
-        el("h2", {}, nuevo ? "Crea tu servidor" : "Crear otro servidor"),
+        el("h2", { "data-foco": "titulo", tabindex: "-1" }, nuevo ? "Crea tu servidor" : "Crear otro servidor"),
         el("p", { class: "muted" }, nuevo ? "Todo se descarga de las páginas oficiales." : "El servidor que ya tienes se guarda aparte, no se borra.")),
       puede ? null : alerta("CRITICO", "Aquí no se puede crear un servidor", "Este Linux no usa systemd, y BlockHost lo necesita."),
       this.contenido,
@@ -70,7 +70,7 @@ definir("instalar", {
   },
   pintarCambio() {
     this.contenido = el("div", { class: "inst-contenido" });
-    $("#tituloPag").textContent = "Cambiar la versión";
+    titular("Cambiar la versión");
     this.btnCrear = boton("Cambiar la versión", "check", "grande", () => CambioVersion.aplicar(this));
     vaciar(this.cuerpo, el("div", { class: "inst-cab" }, el("p", { class: "muted" }, "Tu mundo, tus ajustes y tus jugadores se quedan.")), this.contenido,
       el("div", { class: "inst-pie" }, boton("Atrás", "volver", "gris", () => { this.olvidar(); irA("ajustes"); }), el("span", { class: "espacio" }), this.btnCrear));
@@ -105,12 +105,13 @@ definir("instalar", {
   pasoCrear() {
     const s = this.sel;
     this.resumen = el("div", { class: "inst-resumen" }); this.sinRed = el("div"); this.motor = el("div"); this.avisoVer = el("div", { class: "columna" }); this.opciones = el("div", { class: "columna" });
-    const nombre = el("input", { type: "text", maxlength: "59", value: s.motd });
+    this.campos = {};       // cada uno con su error (errorOpciones)
+    const nombre = this.campos.motd = el("input", { type: "text", maxlength: "59", value: s.motd });
     nombre.addEventListener("input", () => { s.motd = nombre.value; this.revisar(); });
     const eula = el("input", { type: "checkbox", checked: s.eula, id: "instEula" });
     eula.addEventListener("change", () => { s.eula = eula.checked; this.revisar(); });
     const leerEula = el("a", { href: "https://aka.ms/MinecraftEULA", class: "inst-enlace", onclick: ev => { ev.preventDefault(); api("/api/instalar/eula", {}).catch(e => aviso(e.message, "mal")); } }, "Leer la EULA");
-    this.avisoOpc = el("p", { class: "peq inst-error", role: "alert" });
+    this.avisoOpc = el("p", { class: "peq inst-error", role: "alert", id: "instError" });
     vaciar(this.contenido, this.sinRed,
       el("section", { class: "tarjeta inst-ficha" }, dibujo(s.para.dibujo), el("div", { class: "columna" },
         el("label", { class: "campo" }, el("span", {}, "Nombre del servidor"), nombre), this.resumen)),
@@ -244,20 +245,21 @@ definir("instalar", {
     if (!Number.isFinite(s.ram)) s.ram = m.recomendado_mb;
     const numero = el("input", { type: "number", class: "ram-numero", min: "0.5", step: "any", inputmode: "decimal", value: String(Math.round(s.ram / 1024 * 100) / 100), "aria-label": "Memoria RAM para Minecraft" });
     const unidad = el("select", { class: "ram-unidad", "aria-label": "Unidad" }, el("option", { value: "gb" }, "GB"), el("option", { value: "mb" }, "MB"));
-    const consejo = el("span", { class: "peq" });
+    const consejo = el("span", { class: "peq", id: "ramConsejo" });
     const leerRam = () => { const n = Number(String(numero.value).replace(",", ".")); s.ram = Number.isFinite(n) && n > 0 ? Math.round(unidad.value === "gb" ? n * 1024 : n) : NaN; pintarRam(); this.revisar(); };
     const pintarRam = () => {
-      const v = s.ram;
-      if (!Number.isFinite(v) || v < 512 || v > m.maximo_mb) return vaciar(consejo, el("span", { class: "pill critico" }, `Entre 0.5 y ${gbTxt(m.maximo_mb)}`));
+      const v = s.ram, mal = !Number.isFinite(v) || v < 512 || v > m.maximo_mb;
+      marcarCampo(numero, mal ? "ramConsejo" : null);
+      if (mal) return vaciar(consejo, el("span", { class: "pill critico" }, `Entre 0.5 y ${gbTxt(m.maximo_mb)}`));
       vaciar(consejo, v === m.recomendado_mb ? el("span", { class: "pill ok" }, ico("check"), "Lo recomendado")
         : v > m.recomendado_mb + 512 ? el("span", { class: "pill aviso" }, "Es mucha para esta PC") : v < 1536 ? el("span", { class: "pill aviso" }, "Muy poca") : el("span", { class: "pill ok" }, "Bien"));
     };
     numero.addEventListener("input", leerRam);
     unidad.addEventListener("change", () => { const v = s.ram; numero.value = Number.isFinite(v) ? (unidad.value === "gb" ? String(Math.round(v / 1024 * 100) / 100) : String(v)) : ""; leerRam(); });
     const sel = (pares, val, etq, k) => { const x = el("select", { "aria-label": etq }, Object.entries(pares).map(([a, b]) => el("option", { value: a, selected: a === val }, b))); x.addEventListener("change", () => { s[k] = x.value; }); return x; };
-    const max = el("input", { type: "number", min: "1", max: "100", value: String(s.max), class: "corto", "aria-label": "Máximo de jugadores" });
+    const max = el("input", { type: "number", min: "1", max: "100", value: String(s.max), class: "corto", "aria-label": "Máximo de jugadores" }); this.campos.max = max;
     max.addEventListener("input", () => { s.max = Number(max.value); this.revisar(); });
-    const jugador = el("input", { type: "text", maxlength: "16", value: s.jugador, placeholder: "Opcional", spellcheck: "false", "aria-label": "Tu nombre en Minecraft Java" });
+    const jugador = el("input", { type: "text", maxlength: "16", value: s.jugador, placeholder: "Opcional", spellcheck: "false", "aria-label": "Tu nombre en Minecraft Java" }); this.campos.jugador = jugador;
     jugador.addEventListener("input", () => { s.jugador = jugador.value.trim(); this.revisar(); });
     const suyo = s.traido && s.traido.clase === "servidor";          // como se juega ya lo trae
     vaciar(this.opciones, el("div", { class: "ajustes-rejilla" },
@@ -270,9 +272,10 @@ definir("instalar", {
   },
   errorOpciones() {
     const s = this.sel, n = Number(s.max);
-    const err = !s.motd.trim() ? "Escribe un nombre para el servidor." : !(Number.isInteger(n) && n >= 1 && n <= 100) ? "Máximo de jugadores: de 1 a 100."
-      : s.jugador && !/^[A-Za-z0-9_]{3,16}$/.test(s.jugador) ? "Tu nombre en Minecraft debe tener de 3 a 16 letras, números o _." : "";
-    if (this.avisoOpc) this.avisoOpc.textContent = err;
+    const [malo, err] = !s.motd.trim() ? ["motd", "Escribe un nombre para el servidor."] : !(Number.isInteger(n) && n >= 1 && n <= 100) ? ["max", "Máximo de jugadores: de 1 a 100."]
+      : s.jugador && !/^[A-Za-z0-9_]{3,16}$/.test(s.jugador) ? ["jugador", "Tu nombre en Minecraft debe tener de 3 a 16 letras, números o _."] : [null, ""];
+    for (const [k, campo] of Object.entries(this.campos || {})) marcarCampo(campo, k === malo ? "instError" : null);
+    if (this.avisoOpc && this.avisoOpc.textContent !== tr(err)) this.avisoOpc.textContent = err;      // se revisa en cada tecla: se dice una vez
     return err;
   },
   async crearServidor() {
@@ -311,11 +314,25 @@ definir("instalar", {
     else if (p.fin) final = el("div", { class: "columna" }, alerta("CRITICO", "No se pudo terminar la instalación", sinTecnico(tr(p.error || p.texto))),
       el("p", { class: "muted peq" }, "Lo que ya se descargó se queda guardado. Corrige el problema y prueba otra vez."),
       pie(boton("Volver a los pasos", "volver", "gris", () => this.terminar(false))));
-    vaciar(this.cuerpo, el("div", { class: "inst-cab" }, el("h2", {}, p.cambio ? (p.fin ? (p.ok ? "Versión cambiada" : "No se pudo cambiar la versión") : "Cambiando la versión...") : p.fin ? (p.ok ? "Servidor creado" : "No se pudo crear el servidor") : "Creando tu servidor..."),
-        nombre ? el("p", { class: "muted" }, nombre) : null),
+    const titulo = p.cambio ? (p.fin ? (p.ok ? "Versión cambiada" : "No se pudo cambiar la versión") : "Cambiando la versión...") : p.fin ? (p.ok ? "Servidor creado" : "No se pudo crear el servidor") : "Creando tu servidor...";
+    this.cabProgreso(titulo, nombre);
+    const paso = pasos[Math.max(1, p.paso) - 1];
+    if (!p.fin && paso !== this.pasoDicho) decir(this.pasoDicho = paso);
+    vaciar(this.cajaProgreso,
       el("section", { class: "tarjeta" },
-        el("div", { class: "barra-instalar" }, barra(pct, p.fin && !p.ok ? "rojo" : "verde"), el("b", {}, pct + "%")),
+        barraTrabajo(pct, titulo, p.fin && !p.ok ? "rojo" : "verde"),
         el("p", { class: "inst-progreso-txt" }, p.texto || ""), !p.fin && !corriendo ? el("p", { class: "muted peq" }, "Preparando la instalación...") : null, lista), final);
+  },
+  // esto se lee cada 3 s: el titulo solo se toca si cambia, o un lector de pantalla lo repetiria cada vez
+  cabProgreso(titulo, nombre) {
+    const firma = titulo + "|" + nombre, cab = () => [el("h2", { "data-foco": "titulo", tabindex: "-1" }, titulo), nombre ? el("p", { class: "muted" }, nombre) : null];
+    if (!this.cajaProgreso || !this.cajaProgreso.isConnected)
+      vaciar(this.cuerpo, this.cabecera = el("div", { class: "inst-cab" }, cab()), this.cajaProgreso = el("div", { class: "inst" }));
+    else if (firma !== this.firmaProgreso) {
+      vaciar(this.cabecera, cab());
+      if (!this.cabecera.contains(document.activeElement)) decir(titulo);      // con el foco ahi ya se lee solo
+    }
+    this.firmaProgreso = firma;
   },
   terminar(aInicio) {
     this.mirando = false; this.vista = null;

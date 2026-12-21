@@ -11,7 +11,7 @@ const AJUSTES_MOVIDOS = {
       if (tipo === "texto") return editorMensaje(t, aj[k], this.imagenMensaje, v => { if (v === null) delete this.cambios[k]; else this.cambios[k] = v; marcar(); });
       let ctl, valor = () => ctl.value;
       if (tipo === SI_NO) { ctl = interruptor(aj[k] === "true", { "aria-label": t }); valor = () => ctl.checked ? "true" : "false"; }
-      else if (typeof tipo[0] === "number") ctl = el("input", { type: "number", min: tipo[0], max: tipo[1], value: aj[k], class: "corto", "aria-label": t });
+      else if (typeof tipo[0] === "number") ctl = el("input", { type: "number", min: tipo[0], max: tipo[1], value: aj[k], class: "corto", "aria-label": t, "data-ajuste": k });
       else ctl = el("select", { "aria-label": t }, tipo.map(([v, n]) => el("option", { value: v, selected: v === aj[k] }, n)));
       ctl.addEventListener(ctl.tagName === "SELECT" || ctl.type === "checkbox" ? "change" : "input", () => {
         const v = valor();
@@ -29,7 +29,7 @@ const AJUSTES_MOVIDOS = {
     const c = this.cambios || {}, n = Object.keys(c).length;
     if (!n) return aviso("No cambiaste ningún ajuste. Cambia alguno y guarda.", "mal");
     for (const [k, t, tipo] of AJUSTES_INFO) if (k in c && Array.isArray(tipo) && typeof tipo[0] === "number") {
-      const v = Number(c[k]); if (!Number.isInteger(v) || v < tipo[0] || v > tipo[1]) return aviso(`"${t}" debe estar entre ${tipo[0]} y ${tipo[1]}.`, "mal");
+      const v = Number(c[k]); if (!Number.isInteger(v) || v < tipo[0] || v > tipo[1]) return errorCampo(this.ajustes.querySelector(`[data-ajuste="${k}"]`), `"${t}" debe estar entre ${tipo[0]} y ${tipo[1]}.`);
     }
     // dificultad, modo de juego y tiempo de inactividad se cambian con un comando: sin reiniciar
     const VIVO = ["difficulty", "gamemode", "player-idle-timeout"];
@@ -256,7 +256,7 @@ definir("ajustes", {
   },
   async guardarNombre() {
     const v = this.nombreMsg.value.trim();
-    if (!v) return aviso("Escribe un nombre.", "mal");
+    if (!v) return errorCampo(this.nombreMsg, "Escribe un nombre.");
     await hacer({ tipo: "nombre_mensajes", valor: v }, "Nombre guardado.");
   },
   pintarSesion() {
@@ -283,11 +283,9 @@ definir("ajustes", {
       if (soloAlla) return el("div", { class: "opcion-pc" }, control(titulo, el("span", { class: "ctl-dato" }, "Hazlo en la PC del servidor"), "div"), el("p", { class: "muted peq" }, texto));
       const sw = interruptor(o[clave], { "aria-label": titulo });
       sw.addEventListener("change", async () => {
-        sw.disabled = true;
         if (clave === "sin_sesion") aviso("Windows te va a pedir permiso: toca \"Sí\".");
-        const r = await hacer({ tipo: "opciones_windows", cambios: { [clave]: sw.checked } }, "Guardado.");
+        const r = await sinTocar([sw], () => hacer({ tipo: "opciones_windows", cambios: { [clave]: sw.checked } }, "Guardado."));
         if (!r.ok) sw.checked = !!o[clave];
-        sw.disabled = false;
       });
       return el("div", { class: "opcion-pc" }, control(titulo, sw), el("p", { class: "muted peq" }, texto));
     };
@@ -363,9 +361,8 @@ definir("ajustes", {
     const explicar = el("p", { class: "muted peq" });
     const texto = () => { explicar.textContent = `Si nadie juega durante ${sel.value} minutos, el servidor se apaga para no gastar. Tus amigos lo ven como "Servidor dormido". Al tocar Unirse se prende, y en 1 minuto ya pueden entrar.`; };
     const enviar = async () => {
-      sw.disabled = sel.disabled = true;
-      const r = await hacer({ tipo: "despertador", activo: sw.checked, minutos: Number(sel.value) },
-        sw.checked ? `Servidor dormido activado (${sel.value} minutos).` : "Servidor dormido desactivado.");
+      const r = await sinTocar([sw, sel], () => hacer({ tipo: "despertador", activo: sw.checked, minutos: Number(sel.value) },
+        sw.checked ? `Servidor dormido activado (${sel.value} minutos).` : "Servidor dormido desactivado."));
       if (!r.ok) sw.checked = !!d.activo;
       if (PAGINAS.inicio) PAGINAS.inicio.despHora = 0;
       this.cargarDormido();

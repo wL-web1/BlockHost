@@ -12,6 +12,7 @@ function sesionTerminada(msg) {
 }
 function mostrarLogin(msg) {
   sesionActiva = false; servidorAbierto = null; clearTimeout(reloj); Conectar.parar();
+  titular();
   $("#app").classList.add("oculto"); $("#pantallaBienvenida").classList.add("oculto"); $("#pantallaLogin").classList.remove("oculto");
   $("#loginPaso").classList.add("oculto");
   if (msg) { $("#loginMsg").textContent = msg; $("#loginMsg").dataset.aviso = "1"; }
@@ -129,7 +130,7 @@ function elegirModoLogin(m) {
   $("#lHost").disabled = $("#lUser").disabled = local;     // deshabilitados = no se validan
   $("#lPwEtq").textContent = local ? "Contraseña de Linux" : "Contraseña";
   $("#notaLocal").textContent = win ? "El servidor está en esta PC con Windows." : `Usuario: ${infoLogin.usuario_local || "—"}`;
-  $("#lError").textContent = "";
+  $("#lError").textContent = ""; $("#lPw").removeAttribute("aria-invalid");
   $("#loginTitulo").textContent = local ? "En esta PC" : "Entrar con IP y contraseña";
   $("#loginAyuda").classList.toggle("oculto", local); $("#btnPrender").classList.toggle("oculto", local);
   const msg = $("#loginMsg");      // el subtitulo cambia con el modo, salvo que muestre un aviso (ej. "Se cerro la sesion")
@@ -173,7 +174,7 @@ $("#formLogin").addEventListener("submit", async ev => {
   // "pw" es el nombre del contrato v3; "password" se manda tambien por compatibilidad con la version anterior
   const datos = local ? { modo: "local", pw, password: pw }
     : { modo: "remoto", host: $("#lHost").value.trim(), usuario: $("#lUser").value.trim(), pw, password: pw };
-  $("#lError").textContent = ""; $("#lBtn").disabled = true; $("#lBtn").textContent = "Conectando...";
+  $("#lError").textContent = ""; $("#lPw").removeAttribute("aria-invalid"); $("#lBtn").disabled = true; $("#lBtn").textContent = "Conectando...";
   try {
     let r = await api("/api/login", datos);
     if (r.huella_nueva && !local) {
@@ -190,7 +191,7 @@ $("#formLogin").addEventListener("submit", async ev => {
     let s = null; try { s = await api("/api/sesion"); } catch { /* se usan los datos del formulario */ }
     mostrarApp(infoDeSesion(s, local ? { modo: "local", host: "", usuario: (s && (s.usuario_local || s.usuario)) || infoLogin.usuario_local }
       : { modo: "remoto", host: datos.host, usuario: datos.usuario }));
-  } catch (e) { $("#lError").textContent = textoError(e.message); }
+  } catch (e) { $("#lError").textContent = textoError(e.message); $("#lPw").setAttribute("aria-invalid", "true"); $("#lPw").focus(); }
   finally { $("#lBtn").disabled = false; $("#lBtn").textContent = "Entrar"; }
 });
 // el servidor corre en esta misma PC con Windows: no hay contrasena

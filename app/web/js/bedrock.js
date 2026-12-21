@@ -12,10 +12,11 @@ async function pedirJugador() {
   const pintar = () => vaciar(nota, !consola.checked ? "Si juega en Xbox, PlayStation, Switch o celular, activa el interruptor."
     : nombre.value.trim() ? ["En la lista sale así: ", crudo(final())] : "Escribe el nombre de su cuenta de Xbox. BlockHost le pone un punto adelante.");
   nombre.addEventListener("input", pintar); consola.addEventListener("change", pintar); pintar();
-  nombre.addEventListener("keydown", e => { if (e.key === "Enter") $("#modal").cerrar(final()); });
+  nombre.addEventListener("keydown", e => { if (e.key === "Enter") aceptarVentana(); });
   return modal([orbe("mas", "verde"), "Agregar a la lista blanca"], el("div", { class: "columna" },
     el("div", { class: "campo" }, el("label", {}, "Nombre del jugador, escrito igual"), nombre), control("Juega en consola o celular", consola), nota),
-    [{ texto: "Cancelar", clase: "gris", valor: null }, { texto: "Agregar a la lista", valor: final }]);
+    [{ texto: "Cancelar", clase: "gris", valor: null }, { texto: "Agregar a la lista", valor: final,
+      revisar: () => /^\.?[A-Za-z0-9_]{1,16}$/.test(final()) ? null : [nombre, "Ese nombre no es válido. Usa letras, números o _."] }]);
 }
 
 const Bedrock = {

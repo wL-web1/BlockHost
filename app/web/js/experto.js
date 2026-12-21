@@ -79,7 +79,7 @@ const TodosLosAjustes = {
   },
   async guardar() {
     const lista = Object.entries(this.cambios), mal = this.lista.querySelector("input:invalid");
-    if (mal) { mal.focus(); return aviso("Ahí va un número entero.", "mal"); }
+    if (mal) return errorCampo(mal, "Ahí va un número entero.");
     const ok = await cambioConReinicio(this.pagina, "Guardar ajustes", `Se cambiará: ${lista.map(([k, v]) => `${k} = ${v || "—"}`).join(" · ")}.`,
       "Guardando ajustes y reiniciando...", { tipo: "ajustes_todos", cambios: this.cambios });
     if (ok) this.cargar();

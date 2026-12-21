@@ -40,11 +40,9 @@ var Actualizacion = {     // var: pintarSesion la puede leer aunque se llame ant
   interruptor() {
     const sw = interruptor(!this.info || this.info.sola !== false, { "aria-label": "Actualizar BlockHost solo" });
     sw.addEventListener("change", async () => {
-      sw.disabled = true;
-      const r = await hacer({ tipo: "actualizar_solo", activo: sw.checked });
+      const r = await sinTocar([sw], () => hacer({ tipo: "actualizar_solo", activo: sw.checked }));
       if (!r.ok) sw.checked = !sw.checked;
       else if (this.info) this.info.sola = sw.checked;
-      sw.disabled = false;
       if (r.ok && sw.checked) this.revisar(false);
     });
     return sw;

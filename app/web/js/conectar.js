@@ -35,7 +35,8 @@ function entradaCodigo(alCambiar) {
     c.addEventListener("focus", () => c.select());
   });
   return {
-    caja: el("div", { class: "codigo", role: "group", "aria-label": "Código de 6 números" }, cajas),
+    caja: el("div", { class: "codigo", role: "group", "aria-label": "Código de 6 números", "aria-describedby": "cError" }, cajas),
+    marcar: malo => cajas.forEach(c => marcarCampo(c, malo ? "cError" : null)),
     valor: () => cajas.map(c => c.value).join(""),
     enfocar: () => (cajas.find(c => !c.value) || cajas[5]).focus()
   };
@@ -68,6 +69,7 @@ function vigilarCodigo(segundos, { cuenta, vivo, alConectar, alVencer }) {
 const Conectar = {
   turno: 0,
   mostrar(...hijos) {
+    titular();
     $("#app").classList.add("oculto"); $("#pantallaLogin").classList.add("oculto"); $("#pantallaBienvenida").classList.add("oculto");
     $("#pantallaConectar").classList.remove("oculto");
     const caja = $("#cajaConectar");
@@ -120,11 +122,11 @@ const AYUDA_CODIGO = () => el("div", { class: "bv-donde" },
   el("p", {}, el("b", {}, "En Linux sin pantalla: "), "el código sale en la terminal."));
 function pantallaControlar(volver) {
   volver = volver || volverBienvenida;
-  const err = el("div", { class: "error", role: "alert" });
+  const err = el("div", { class: "error", role: "alert", id: "cError" });
   const elegir = el("div", { class: "bv-filas oculto" });
   const btn = el("button", { class: "btn grande", type: "submit" }, "Conectar");
   // si cambia el codigo, se borra el error y vuelve el boton Conectar
-  const entrada = entradaCodigo(() => { err.textContent = ""; elegir.classList.add("oculto"); btn.classList.remove("oculto"); });
+  const entrada = entradaCodigo(() => { err.textContent = ""; entrada.marcar(false); elegir.classList.add("oculto"); btn.classList.remove("oculto"); });
   const ip = el("input", { type: "text", id: "cIp", spellcheck: "false", placeholder: "ej. 192.168.1.50" });
   const campoIp = el("div", { class: "campo oculto" }, el("label", { for: "cIp" }, "IP de la PC del servidor"), ip);
   // plan B solo despues de un error: escribir la IP de la PC del servidor
@@ -135,7 +137,7 @@ function pantallaControlar(volver) {
   const t = Conectar.mostrar(cabConectar("Escribe el código", "Son 6 números."), form);
   const emparejar = async id => {
     const codigo = entrada.valor();
-    if (codigo.length !== 6) { err.textContent = "El código tiene 6 números."; return entrada.enfocar(); }
+    if (codigo.length !== 6) { err.textContent = "El código tiene 6 números."; entrada.marcar(true); return entrada.enfocar(); }
     const datos = { codigo };
     if (id) datos.id = id;
     if (!campoIp.classList.contains("oculto") && ip.value.trim()) datos.ip = ip.value.trim();
@@ -154,7 +156,8 @@ function pantallaControlar(volver) {
     }
     if (r.error || !r.ok) {
       err.textContent = textoError(r.error || "No se pudo conectar.");
-      elegir.classList.add("oculto"); btn.classList.remove("oculto"); lineaIp.classList.remove("oculto"); return;
+      elegir.classList.add("oculto"); btn.classList.remove("oculto"); lineaIp.classList.remove("oculto");
+      entrada.marcar(true); return entrada.enfocar();
     }
     entrarAgente(r.id, r.nombre, volver);
   };

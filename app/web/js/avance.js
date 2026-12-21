@@ -12,14 +12,19 @@ const Avances = {
     const tarjetaAvance = el("section", { class: "tarjeta avance", "aria-label": titulo }, el("div", { class: "avance-cab" }, el("span", { class: "girando" }),
       el("div", {}, el("h2", {}, titulo), nota ? el("p", { class: "muted peq" }, nota) : null)), cuerpo);
     vaciar(caja, tarjetaAvance);
-    let sigue = true, firma = "";
+    let sigue = true, firma = "", dicho = "";
+    const contar = t => {       // para quien no ve: que empezo y cada paso nuevo, una vez; no cada numero
+      const paso = t.pasos.length > 1 ? t.pasos[t.paso - 1] : "";
+      if (paso && paso !== dicho) decir(dicho = paso);
+    };
+    decir(titulo);
     const mirar = async () => {
       let t;
       try { t = (await api("/api/avance")).trabajo; } catch { return; }       // el error de verdad lo dice el trabajo
       if (!sigue) return;
       if (!tarjetaAvance.isConnected && caja.isConnected) vaciar(caja, tarjetaAvance);      // la pagina se volvio a cargar mientras tanto
       const f = JSON.stringify(t);
-      if (t && f !== firma) { firma = f; pintarAvance(cuerpo, t); }
+      if (t && f !== firma) { firma = f; pintarAvance(cuerpo, t); contar(t); }
       setTimeout(mirar, AVANCE_CADA_MS);
     };
     mirar();
@@ -33,12 +38,14 @@ async function conAvance(caja, titulo, nota, trabajo) {
   try { return await trabajo; } finally { Avances.n--; parar(); }
 }
 
+// la barra con su numero; `nombre`: de que es, para el lector de pantalla
+const barraTrabajo = (pct, nombre, clase, clave) => el("div", { class: "barra-instalar", role: "progressbar", "aria-label": nombre, "aria-valuemin": 0, "aria-valuemax": 100, "aria-valuenow": pct },
+  barra(pct, clase, clave), el("b", { class: "num" }, pct + "%"));
 function pintarAvance(cuerpo, t) {
   const medido = t.pct !== null && t.pct !== undefined, clave = `avance ${t.paso}`;
   if (medido && t.pct === 0) BARRAS.delete(clave);        // la barra de otro trabajo no se queda llena
   vaciar(cuerpo,
-    medido ? el("div", { class: "barra-instalar", role: "progressbar", "aria-label": t.pasos[t.paso - 1], "aria-valuemin": 0, "aria-valuemax": 100, "aria-valuenow": t.pct },
-      barra(t.pct, "", clave), el("b", { class: "num" }, t.pct + "%")) : null,
+    medido ? barraTrabajo(t.pct, t.pasos[t.paso - 1], "", clave) : null,
     t.pasos.length > 1 ? el("ol", { class: "avance-pasos" }, t.pasos.map((texto, i) => el("li", { class: i + 1 < t.paso ? "hecho" : i + 1 === t.paso ? "ahora" : null,
       "aria-current": i + 1 === t.paso ? "step" : null }, el("span", { class: "paso-num" }, i + 1 < t.paso ? ico("check") : String(i + 1)), el("span", {}, texto)))) : null);
 }

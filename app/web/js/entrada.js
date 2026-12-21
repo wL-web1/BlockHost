@@ -9,6 +9,7 @@ const enfocarTitulo = caja => { const h = caja && [...caja.querySelectorAll("h1"
 function mostrarBienvenida(msg, accion) {
   if (typeof msg !== "string") msg = "";     // tambien se usa como manejador de clic (llega el evento)
   sesionActiva = false; clearTimeout(reloj); Conectar.parar();
+  titular();
   $("#app").classList.add("oculto"); $("#pantallaLogin").classList.add("oculto");
   $("#pantallaBienvenida").classList.remove("oculto");
   bvAviso(msg, accion);

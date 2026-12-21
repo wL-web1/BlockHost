@@ -6,6 +6,7 @@ const TIPOS_MUNDO = [["normal", "Normal", "El mundo de siempre."], ["plano", "Pl
   ["grandes", "Biomas grandes", "Como el normal, pero cada bioma es mucho más grande."],
   ["amplificado", "Amplificado", "Montañas gigantes. Muy pesado para la PC del servidor."]];
 const NOMBRE_MUNDO_RE = /^[A-Za-z0-9_-]{1,40}$/;
+const nombreMundoMalo = n => NOMBRE_MUNDO_RE.test(n) ? "" : "Nombre no válido: usa letras, números, - o _ (sin espacios ni acentos).";
 const SI_NO = [["true", "Sí"], ["false", "No"]];
 const AJUSTES_INFO = [
   ["motd", "Mensaje en la lista", "texto"],
@@ -91,7 +92,7 @@ definir("mundos", {
     const fila = n => { const c = el("input", { type: "checkbox", checked: elegidos.has(n.toLowerCase()), value: n }); return el("label", { class: "item" }, c, n); };
     vaciar(caja, todos.map(fila));
     const nuevo = el("input", { type: "text", placeholder: "Nombre del jugador, escrito igual", "aria-label": "Nombre del jugador", maxlength: 17 });
-    const agregar = () => { const n = nuevo.value.trim(); if (!/^\.?[A-Za-z0-9_]{1,16}$/.test(n)) return aviso("Ese nombre no es válido. Usa letras, números o _.", "mal");
+    const agregar = () => { const n = nuevo.value.trim(); if (!/^\.?[A-Za-z0-9_]{1,16}$/.test(n)) return errorCampo(nuevo, "Ese nombre no es válido. Usa letras, números o _.");
       if (![...caja.querySelectorAll("input")].some(i => i.value.toLowerCase() === n.toLowerCase())) caja.append(fila(n));
       caja.querySelectorAll("input").forEach(i => { if (i.value.toLowerCase() === n.toLowerCase()) i.checked = true; }); nuevo.value = ""; };
     nuevo.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); agregar(); } });
@@ -109,9 +110,8 @@ definir("mundos", {
   },
   async renombrar(m) {
     const nuevo = await pedir("Cambiar nombre del mundo", "Nombre nuevo", m.nombre,
-      m.activo ? "Es el mundo que se está jugando: hay que reiniciar el servidor. Si hay gente jugando, te pregunta cuándo." : "El servidor sigue prendido.");
+      m.activo ? "Es el mundo que se está jugando: hay que reiniciar el servidor. Si hay gente jugando, te pregunta cuándo." : "El servidor sigue prendido.", "Guardar", nombreMundoMalo);
     if (nuevo === null || nuevo === m.nombre) return;
-    if (!NOMBRE_MUNDO_RE.test(nuevo)) return aviso("Nombre no válido: usa letras, números, - o _ (sin espacios ni acentos).", "mal");
     const datos = { tipo: "mundo_renombrar", nombre: m.nombre, nuevo };
     if (m.activo) await cambioConReinicio(this, "Cambiar nombre del mundo", `"${m.nombre}" pasará a llamarse "${nuevo}".`, `Cambiando el nombre de "${m.nombre}"...`, datos);
     else await operacionLarga(this, `Cambiando el nombre de "${m.nombre}"...`, datos);
@@ -155,14 +155,17 @@ definir("mundos", {
       el("div", { class: "campo" }, el("label", {}, "Semilla (opcional)"), semilla),
       el("div", { class: "campo" }, el("label", {}, "Lista blanca del mundo nuevo"), lista),
       el("p", { class: "muted peq" }, "El servidor pasa al mundo nuevo. El de ahora no se borra: queda guardado con su propia lista blanca.")),
-      [{ texto: "Cancelar", clase: "gris", valor: false }, { texto: "Crear mundo", icono: "mas", valor: true }]);
+      [{ texto: "Cancelar", clase: "gris", valor: false }, { texto: "Crear mundo", icono: "mas", valor: true, revisar: () => this.nuevoMalo(nombre, semilla) }]);
     if (!ok) return;
     const n = nombre.value.trim(), s = semilla.value.trim();
-    if (!NOMBRE_MUNDO_RE.test(n)) return aviso("Nombre no válido: usa letras, números, - o _ (sin espacios ni acentos).", "mal");
-    if (this.datos && this.datos.mundos.some(m => m.nombre.toLowerCase() === n.toLowerCase())) return aviso(`Ya existe un mundo llamado "${n}". Elige otro nombre.`, "mal");
-    if (!/^-?[A-Za-z0-9_ ]{0,40}$/.test(s)) return aviso("Esa semilla no es válida. Usa letras, números, espacios o _.", "mal");
     await cambioConReinicio(this, "Crear mundo nuevo", `El servidor pasará a jugar el mundo nuevo "${n}". Crearlo tarda de 1 a 3 minutos.`,
       `Creando el mundo "${n}"...`, { tipo: "mundo_crear", nombre: n, tipo_mundo: tipo, semilla: s, lista: lista.value });
+  },
+  nuevoMalo(nombre, semilla) {
+    const n = nombre.value.trim(), malo = nombreMundoMalo(n);
+    if (malo) return [nombre, malo];
+    if (this.datos && this.datos.mundos.some(m => m.nombre.toLowerCase() === n.toLowerCase())) return [nombre, `Ya existe un mundo llamado "${n}". Elige otro nombre.`];
+    return /^-?[A-Za-z0-9_ ]{0,40}$/.test(semilla.value.trim()) ? null : [semilla, "Esa semilla no es válida. Usa letras, números, espacios o _."];
   },
   async cambiar(m) {
     await cambioConReinicio(this, "Cambiar de mundo", `El servidor pasará a jugar "${m.nombre}", con su propia lista blanca. El mundo de ahora queda guardado.`,
@@ -170,9 +173,8 @@ definir("mundos", {
   },
   async duplicar(m) {
     const destino = await pedir("Hacer copia del mundo", "Nombre de la copia", m.nombre + "-copia",
-      "Sirve para probar cosas sin arriesgar el mundo original. El servidor sigue prendido mientras se copia.", "Hacer copia");
+      "Sirve para probar cosas sin arriesgar el mundo original. El servidor sigue prendido mientras se copia.", "Hacer copia", nombreMundoMalo);
     if (destino === null) return;
-    if (!NOMBRE_MUNDO_RE.test(destino)) return aviso("Nombre no válido: usa letras, números, - o _ (sin espacios ni acentos).", "mal");
     await operacionLarga(this, `Copiando "${m.nombre}" (${mbTxt(m.mb)})...`, { tipo: "mundo_duplicar", origen: m.nombre, destino });
   },
   async borrar(m) {
@@ -181,7 +183,8 @@ definir("mundos", {
       el("p", {}, `Se borrará para siempre el mundo "${m.nombre}" (${mbTxt(m.mb)}) con todo lo construido en él.`),
       el("p", { class: "muted peq" }, "Si se jugó en los últimos 7 días, todavía está en los respaldos diarios."),
       el("div", { class: "campo separado" }, el("label", {}, `Escribe ${m.nombre} para confirmar`), inp)),
-      [{ texto: "Cancelar", clase: "gris", valor: false }, { texto: "Borrar para siempre", clase: "rojo", icono: "basura", valor: () => inp.value.trim() === m.nombre }]);
+      [{ texto: "Cancelar", clase: "gris", valor: false }, { texto: "Borrar para siempre", clase: "rojo", icono: "basura", valor: true,
+        revisar: () => inp.value.trim() === m.nombre ? null : [inp, `Escribe ${m.nombre} para confirmar`] }]);
     if (!ok) return;
     await operacionLarga(this, `Borrando "${m.nombre}"...`, { tipo: "mundo_borrar", nombre: m.nombre });
   }

@@ -56,8 +56,8 @@ definir("seguridad", {
         : pie(boton("Poner PIN", "candado", "", () => Pin.poner(false).then(() => this.cargarPin()))));
   },
   async cambiarPw() {
-    if (this.pw1.value.length < 10) return aviso("Escribe una contraseña de 10 caracteres o más.", "mal");
-    if (this.pw1.value !== this.pw2.value) return aviso("Las dos contraseñas no coinciden. Escríbelas otra vez.", "mal");
+    if (this.pw1.value.length < 10) return errorCampo(this.pw1, "Escribe una contraseña de 10 caracteres o más.");
+    if (this.pw1.value !== this.pw2.value) return errorCampo(this.pw2, "Las dos contraseñas no coinciden. Escríbelas otra vez.");
     if (!await confirmar("Cambiar contraseña", "La próxima vez entras con la contraseña nueva.")) return;
     const r = await hacer({ tipo: "password", nueva: this.pw1.value }, "Contraseña cambiada. Guárdala en un lugar seguro.");
     if (r.ok) { this.pw1.value = this.pw2.value = ""; }

@@ -110,9 +110,9 @@ definir("texturas", {
   },
   async usarEnlace() {
     const url = this.url.value.trim(), sha = this.sha.value.trim().toLowerCase();
-    if (!/^https?:\/\/[^\s"'<>\\]{5,490}$/.test(url)) return aviso("El enlace no es válido: debe empezar con https://", "mal");
-    if (/drive\.google\.com|mediafire\.com/i.test(url)) return aviso("Google Drive y MediaFire no sirven. Usa un enlace que descargue el .zip directo.", "mal");
-    if (sha && !/^[0-9a-f]{40}$/.test(sha)) return aviso("La firma SHA-1 debe tener 40 letras (a-f) y números.", "mal");
+    if (!/^https?:\/\/[^\s"'<>\\]{5,490}$/.test(url)) return errorCampo(this.url, "El enlace no es válido: debe empezar con https://");
+    if (/drive\.google\.com|mediafire\.com/i.test(url)) return errorCampo(this.url, "Google Drive y MediaFire no sirven. Usa un enlace que descargue el .zip directo.");
+    if (sha && !/^[0-9a-f]{40}$/.test(sha)) return errorCampo(this.sha, "La firma SHA-1 debe tener 40 letras (a-f) y números.");
     const obl = await this.preguntarObligatorio("Usar un enlace propio", el("p", {}, nombreDeEnlace(url)));
     if (obl === null) return;
     await this.cambiar({ "resource-pack": url, "resource-pack-sha1": sha, "require-resource-pack": obl }, `Se pondrá el paquete ${nombreDeEnlace(url)}.`, nombreDeEnlace(url).slice(0, 80));

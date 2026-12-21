@@ -28,23 +28,23 @@ function el(tag, attrs, ...hijos) {
 // texto escrito por la persona o que viene del servidor tal cual (no se traduce)
 const crudo = (texto, clase) => el("span", { class: clase || null, "data-no-tr": "" }, texto);
 // Las pantallas se vuelven a pintar cada pocos segundos: si el foco del teclado estaba en un boton, sigue en ese mismo boton.
-const CON_FOCO = "button, select, a[href], summary";
+const CON_FOCO = "button, select, input, textarea, a[href], summary, [data-foco]";
 const claveFoco = e => e.dataset.foco || e.getAttribute("aria-label") || e.textContent;
 const iguales = (raiz, clave) => [...raiz.querySelectorAll(CON_FOCO)].filter(e => claveFoco(e) === clave);
 function recordarFoco(raiz, e = document.activeElement) {
   if (!e || !raiz.contains(e) || !e.matches(CON_FOCO)) return null;
   const clave = claveFoco(e);
-  return { clave, n: iguales(raiz, clave).indexOf(e) };
+  return { clave, n: iguales(raiz, clave).indexOf(e), lugar: alcanzables(raiz).indexOf(e) };
 }
 function devolverFoco(raiz, foco) {
   const e = foco && iguales(raiz, foco.clave)[foco.n];
   if (e) e.focus({ preventScroll: true });
-  return !!e;
+  return !!e && e === document.activeElement;
 }
 function vaciar(e, ...hijos) {
   const foco = recordarFoco(e);
   e.replaceChildren(...hijos.flat(Infinity).filter(h => h !== null && h !== undefined && h !== false));
-  if (foco && !e.contains(document.activeElement)) devolverFoco(e, foco);
+  if (foco && !e.contains(document.activeElement) && !devolverFoco(e, foco)) dejarFocoCerca(e, foco.lugar);
   return e;
 }
 
@@ -336,7 +336,7 @@ const Actividad = {
   empezar() {
     this.n++;
     if (this.n === 1) this.t = setTimeout(() => {
-      if (!this.caja) { this.caja = el("div", { class: "actividad", role: "status", "aria-live": "polite" }, el("span", { class: "girando" }), el("span", {}, "Aplicando cambios...")); document.body.append(this.caja); }
+      if (!this.caja) { this.caja = el("div", { class: "actividad", "aria-hidden": "true" }, el("span", { class: "girando" }), el("span", {}, "Aplicando cambios...")); document.body.append(this.caja); }
       this.caja.classList.add("visible");
     }, 250);
   },
@@ -403,7 +403,7 @@ function sinAcceso() {
 const AVISO_BIEN_MS = 4000;
 function aviso(texto, tipo = "bien", reintentar = null) {
   if (tipo !== "mal") {
-    const a = el("div", { class: `aviso ${tipo}`, role: "status" }, ico("ok"), el("div", { class: "aviso-txt" }, texto));
+    const a = el("div", { class: `aviso ${tipo}` }, ico("ok"), el("div", { class: "aviso-txt" }, texto));
     $("#avisos").append(a);
     setTimeout(() => cerrarAviso(a), AVISO_BIEN_MS);
     return a;
@@ -455,8 +455,10 @@ function refrescarPronto() {
 const detras = quieto => { for (const e of document.querySelectorAll("#app, .pantalla-login, #entradaMarco")) e.inert = quieto; };
 function volverDeVentana({ antes, foco }) {
   detras(false);
-  if (antes && antes.isConnected && antes !== document.body) antes.focus({ preventScroll: true });
-  else if (!devolverFoco(document, foco)) { const m = $("#menu .activo"); if (m) m.focus({ preventScroll: true }); }
+  if (antes && antes !== document.body) antes.focus({ preventScroll: true });
+  if (antes === document.activeElement && antes !== document.body || devolverFoco(document, foco)) return;
+  const m = $("#menu .activo");
+  ponerFoco(m && m.checkVisibility() ? m : tituloVisible());
 }
 // une cada etiqueta con su campo, o con su grupo de botones
 let nCampo = 0;
@@ -474,6 +476,7 @@ function enfocarVentana(caja) {
   if (destino) destino.focus({ preventScroll: true });
   caja.scrollTop = 0;
 }
+// `revisar` de un boton: devuelve [campo, que esta mal] y la ventana sigue abierta con lo escrito
 function modal(titulo, cuerpo, botones) {
   return new Promise(res => {
     const cub = $("#cubiertaModal"), caja = $("#modal");
@@ -491,7 +494,7 @@ function modal(titulo, cuerpo, botones) {
     caja.cerrar = cerrar;
     vaciar(caja, el("h2", { id: "modalTitulo" }, titulo), cuerpo,
       el("div", { class: "botones" }, botones.map(b => el("button", { class: "btn " + (b.clase || ""), type: "button",
-        onclick: () => cerrar(b.valor === undefined ? true : (typeof b.valor === "function" ? b.valor() : b.valor)) }, b.icono ? ico(b.icono) : null, b.texto))));
+        onclick: () => { const mal = b.revisar && b.revisar(); if (mal) errorCampo(...mal); else cerrar(b.valor === undefined ? true : (typeof b.valor === "function" ? b.valor() : b.valor)); } }, b.icono ? ico(b.icono) : null, b.texto))));
     etiquetar(caja);
     cub.classList.remove("oculto", "cerrando"); pausarGiros(); detras(true);
     animarEntrada(caja, "entra-modal");
@@ -501,11 +504,14 @@ function modal(titulo, cuerpo, botones) {
 // el boton dice lo que hace: lo mismo que el titulo, o `accion` si el titulo no es una accion
 const confirmar = (titulo, texto, peligro, accion = titulo) => modal([orbe(peligro ? "alerta" : "info", peligro ? "rojo" : ""), titulo], el("p", {}, texto),
   [{ texto: "Cancelar", clase: "gris", valor: false }, { texto: accion, clase: peligro ? "rojo" : "", valor: true }]);
-async function pedir(titulo, etiqueta, valor = "", ayuda = "", accion = "Guardar") {
+// un Enter en el ultimo campo es lo mismo que tocar el boton principal
+const aceptarVentana = () => $("#modal .botones .btn:last-child").click();
+// `malo`: de lo escrito, que esta mal ("" si nada)
+async function pedir(titulo, etiqueta, valor = "", ayuda = "", accion = "Guardar", malo = () => "") {
   const inp = el("input", { type: "text", value: valor });
-  inp.addEventListener("keydown", e => { if (e.key === "Enter") $("#modal").cerrar(inp.value); });
+  inp.addEventListener("keydown", e => { if (e.key === "Enter") aceptarVentana(); });
   const r = await modal(titulo, el("div", {}, el("div", { class: "campo" }, el("label", {}, etiqueta), inp), ayuda ? el("p", { class: "muted peq" }, ayuda) : null),
-    [{ texto: "Cancelar", clase: "gris", valor: null }, { texto: accion, valor: () => inp.value }]);
+    [{ texto: "Cancelar", clase: "gris", valor: null }, { texto: accion, valor: () => inp.value, revisar: () => { const mal = malo(inp.value.trim()); return mal && [inp, mal]; } }]);
   return r === null ? null : String(r).trim();
 }
 

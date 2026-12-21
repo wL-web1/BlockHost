@@ -115,7 +115,8 @@ definir("deshacer", {
       el("p", {}, `El mundo volverá a como estaba el ${fecha}, sin lo que se construyó después.`),
       el("p", {}, "El servidor se apagará unos minutos. El mundo de ahora no se borra: se guarda aparte."),
       el("div", { class: "campo separado" }, el("label", {}, "Escribe RESTAURAR para confirmar"), inp)),
-      [{ texto: "Cancelar", clase: "gris", valor: false }, { texto: "Restaurar", clase: "rojo", valor: () => inp.value === "RESTAURAR" }]);
+      [{ texto: "Cancelar", clase: "gris", valor: false }, { texto: "Restaurar", clase: "rojo", valor: true,
+        revisar: () => inp.value === "RESTAURAR" ? null : [inp, "Escribe RESTAURAR para confirmar"] }]);
     if (!ok) return;
     const r = await this.trabajar("Restaurando el mundo...", "No cierres el programa.", { tipo: "restaurar", archivo: b.archivo }, "Mundo restaurado.");
     if (r) this.salida.textContent = r.mensaje || "";

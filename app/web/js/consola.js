@@ -138,11 +138,12 @@ definir("consola", {
     let cmd = c.c;
     for (const [k, f] of Object.entries(c.campos || {})) {
       const v = String(campos[k].value || "").trim();
-      if (!v && !f.opcional) return { error: f.etiqueta || "Jugador" };
-      if (f.tipo === "jugador" && v !== "@a" && !/^\.?[A-Za-z0-9_]{1,16}$/.test(v)) return { error: "nombre de jugador válido" };
-      if (f.tipo === "numero" && (isNaN(Number(v)) || Number(v) < f.min || Number(v) > f.max)) return { error: `${f.etiqueta} entre ${f.min} y ${f.max}` };
-      if (f.tipo === "objeto" && !/^[a-z0-9_]{2,40}$/.test(v)) return { error: "objeto en inglés (ej. diamond)" };
-      if (/[\r\n]/.test(v)) return { error: "texto válido" };
+      const campo = campos[k];
+      if (!v && !f.opcional) return { campo, error: f.etiqueta || "Jugador" };
+      if (f.tipo === "jugador" && v !== "@a" && !/^\.?[A-Za-z0-9_]{1,16}$/.test(v)) return { campo, error: "nombre de jugador válido" };
+      if (f.tipo === "numero" && (isNaN(Number(v)) || Number(v) < f.min || Number(v) > f.max)) return { campo, error: `${f.etiqueta} entre ${f.min} y ${f.max}` };
+      if (f.tipo === "objeto" && !/^[a-z0-9_]{2,40}$/.test(v)) return { campo, error: "objeto en inglés (ej. diamond)" };
+      if (/[\r\n]/.test(v)) return { campo, error: "texto válido" };
       cmd = cmd.split("{" + k + "}").join(v);
     }
     return { cmd: cmd.replace(/\s+/g, " ").trim(), alt: c.alt ? c.alt.replace("{valor}", (campos.valor || {}).value || "") : null };
@@ -157,7 +158,7 @@ definir("consola", {
   },
   async ejecutarAsistente(c, campos) {
     const r = this.armar(c, campos);
-    if (r.error) return aviso("Falta completar: " + r.error, "mal");
+    if (r.error) return errorCampo(r.campo, "Falta completar: " + r.error);
     if (c.peligro && !await confirmar("Ejecutar comando", `Se ejecutará: /${r.cmd}`, true)) return;
     const resp = await this.enviar(r.cmd);
     this.escribir(r.cmd, resp.dice);

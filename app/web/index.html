@@ -9,7 +9,7 @@
 <body class="oscuro">
 
 <!-- inicio: una pregunta ("¿Donde esta tu servidor?") y sus pasos; con servidores guardados, la lista -->
-<main class="pantalla-login oculto" id="pantallaBienvenida">
+<main class="pantalla-login oculto" id="pantallaBienvenida" aria-label="Entrar a BlockHost">
   <div class="login bienvenida inicio">
     <!-- tus servidores (si ya hay): cada fila es un boton Entrar; Olvidar va despues -->
     <section class="bv-paso oculto" id="bvLista" data-paso="lista" aria-labelledby="bvListaTit">
@@ -17,7 +17,7 @@
         <img src="/icono.png" alt="" width="40" height="40">
         <h1 id="bvListaTit" tabindex="-1">Tus servidores</h1>
       </div>
-      <div id="bvAviso"></div>
+      <div id="bvAviso" aria-live="polite"></div>
       <div class="bv-filas" id="bvFilas"></div>
       <div class="pie-login">
         <span class="espacio"></span>
@@ -76,18 +76,18 @@
 </main>
 
 <!-- conectar con codigo: el codigo de esta PC, escribir el de otra, o la otra PC no responde -->
-<main class="pantalla-login oculto" id="pantallaConectar">
+<main class="pantalla-login oculto" id="pantallaConectar" aria-label="Conectar con otra PC">
   <div class="login bienvenida conectar" id="cajaConectar"></div>
 </main>
 
 <!-- bloqueo con PIN (opcional): tapa todo hasta escribirlo -->
-<main class="pantalla-login oculto" id="pantallaPin">
+<main class="pantalla-login oculto" id="pantallaPin" aria-labelledby="pinTitulo">
   <form class="login" id="formPin" autocomplete="off">
     <div class="login-cab">
       <img src="/icono.png" alt="" width="40" height="40">
       <h1 id="pinTitulo">Escribe tu PIN</h1>
     </div>
-    <input id="pinCampo" class="campo-pin" type="password" inputmode="numeric" maxlength="8" autocomplete="off" aria-labelledby="pinTitulo">
+    <input id="pinCampo" class="campo-pin" type="password" inputmode="numeric" maxlength="8" autocomplete="off" aria-labelledby="pinTitulo" aria-describedby="pinError">
     <p class="error" id="pinError" role="alert"></p>
     <button type="submit" class="btn grande" id="pinBtn">Entrar</button>
     <p class="centro"><button type="button" class="enlace-btn" id="pinOlvido">Olvidé mi PIN</button></p>
@@ -96,7 +96,7 @@
 </main>
 
 <!-- entrar: contrasena de Linux de esta PC, o IP + usuario + contrasena de otra -->
-<main class="pantalla-login oculto" id="pantallaLogin">
+<main class="pantalla-login oculto" id="pantallaLogin" aria-labelledby="loginTitulo">
   <form class="login" id="formLogin" autocomplete="off">
     <div class="login-cab">
       <img src="/icono.png" alt="" width="40" height="40">
@@ -122,7 +122,7 @@
       </div>
       <div class="campo"><label for="lUser">Usuario</label><input type="text" id="lUser" required spellcheck="false" placeholder="ej. juan"></div>
     </div>
-    <div class="campo"><label for="lPw" id="lPwEtq">Contraseña</label><input type="password" id="lPw" required autocomplete="off"></div>
+    <div class="campo"><label for="lPw" id="lPwEtq">Contraseña</label><input type="password" id="lPw" required autocomplete="off" aria-describedby="lError"></div>
     <button class="btn grande" type="submit" id="lBtn">Entrar</button>
     <div class="error" id="lError" role="alert"></div>
     <details class="bv-necesito" id="loginAyuda">
@@ -157,7 +157,7 @@
 
   <div class="principal">
     <header class="barra-sup">
-      <h1 id="tituloPag">Inicio</h1>
+      <h1 id="tituloPag" tabindex="-1">Inicio</h1>
       <span class="espacio"></span>
       <button type="button" class="info info-btn" id="infoConexion" title="Cambiar de servidor"></button>
       <span class="info" id="infoHora"></span>
@@ -165,7 +165,7 @@
       <span id="accionSrv" class="no-mirar"></span>
     </header>
 
-    <main class="contenido">
+    <main class="contenido" aria-labelledby="tituloPag">
       <section class="pagina" id="pag-instalar"></section>
       <section class="pagina visible" id="pag-inicio"></section>
       <section class="pagina" id="pag-jugadores"></section>
@@ -196,9 +196,12 @@
 
 <div class="cubierta oculto" id="cubiertaModal"><div class="modal" id="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitulo"></div></div>
 <!-- abajo a la derecha, uno encima de otro: avisos y, junto a la esquina, los que esperan una decision (.banner-act) -->
-<div class="esquina" id="esquina"><div class="avisos" id="avisos"></div></div>
+<div class="esquina" id="esquina"><div class="avisos" id="avisos" role="region" aria-label="Avisos" aria-live="polite"></div></div>
+<!-- lo que solo oye un lector de pantalla: el servidor se prendio, por donde va un trabajo (lector.js) -->
+<div class="visualmente-oculto" id="anuncios" aria-live="polite"></div>
 <script src="/idiomas.js"></script>
 <script src="/js/base.js"></script>
+<script src="/js/lector.js"></script>
 <script src="/js/dibujos.js"></script>
 <script src="/js/apariencia.js"></script>
 <script src="/js/marca.js"></script>

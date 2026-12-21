@@ -34,9 +34,9 @@ const PanelAvisos = {
       this.discord.error ? alerta("AVISO", "El último aviso no llegó", this.discord.error) : null, nota);
     const enlace = el("input", { type: "password", "aria-label": "Enlace de Discord", placeholder: "https://discord.com/api/webhooks/...", autocomplete: "off", spellcheck: "false" });
     const conectar = async () => {
-      if (!enlace.value.trim()) { aviso("Pega el enlace de Discord.", "mal"); return enlace.focus(); }
+      if (!enlace.value.trim()) return errorCampo(enlace, "Pega el enlace de Discord.");
       const r = await hacer({ tipo: "avisos_guardar", discord: enlace.value.trim(), idioma: IDIOMAS.actual }, "Discord conectado.");
-      if (r.ok) { enlace.blur(); this.cargar(); }
+      if (r.ok) { enlace.type = "text"; enlace.value = ""; this.cargar(); }      // ya no se esta pegando nada: se puede volver a pintar
     };
     enlace.addEventListener("keydown", e => { if (e.key === "Enter") conectar(); });
     return el("section", { class: "tarjeta" }, h3(0, 0, "Discord"),

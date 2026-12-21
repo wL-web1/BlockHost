@@ -67,9 +67,8 @@ const Traer = {
     const base = (info.nombre || "mundo").normalize("NFKD").replace(/[^A-Za-z0-9_ -]/g, "").trim().replace(/ +/g, "_").slice(0, 34) || "mundo";
     let libre = base;
     for (let i = 2; usados.has(libre.toLowerCase()); i++) libre = `${base}_${i}`;
-    const nombre = await pedir("Traer un mundo", "Nombre", libre, `Minecraft ${info.version_mundo || info.version} · ${mbTxt(info.mb)}`, "Traer mundo");
+    const nombre = await pedir("Traer un mundo", "Nombre", libre, `Minecraft ${info.version_mundo || info.version} · ${mbTxt(info.mb)}`, "Traer mundo", nombreMundoMalo);
     if (nombre === null) return;
-    if (!NOMBRE_MUNDO_RE.test(nombre)) return aviso("Nombre no válido: usa letras, números, - o _ (sin espacios ni acentos).", "mal");
     await operacionLarga(pag, "Copiando el mundo...", { tipo: "mundo_traer", nombre });
   }
 };

@@ -108,11 +108,11 @@ definir("invitar", {
           paso(1, "Instala playit.gg en la PC del servidor", el("p", { class: "muted peq" }, "Es gratis y la dirección no cambia. Crea tu cuenta y sigue sus pasos."),
             el("div", {}, boton("Abrir playit.gg", "enlace", "gris", () => hacer({ tipo: "abrir_tunel" })))),
           paso(2, "Crea un túnel", el("p", { class: "muted peq" }, "Elige Minecraft Java y deja el puerto como está.")),
-          paso(3, "Pega aquí la dirección que te dio", el("div", { class: "fila-tunel" }, dir, boton("Guardar", "check", "", () => this.guardarTunel(dir.value)))))));
+          paso(3, "Pega aquí la dirección que te dio", el("div", { class: "fila-tunel" }, dir, boton("Guardar", "check", "", () => this.guardarTunel(dir)))))));
   },
-  async guardarTunel(texto) {
-    const m = texto.trim().toLowerCase().match(/^([a-z0-9-]+(?:\.[a-z0-9-]+)+)(?::(\d{1,5}))?$/);
-    if (!m || !esDirInternet({ direccion: m[1] })) return aviso("Copia la dirección completa, como nombre.gl.joinmc.link.", "mal");
+  async guardarTunel(campo) {
+    const m = campo.value.trim().toLowerCase().match(/^([a-z0-9-]+(?:\.[a-z0-9-]+)+)(?::(\d{1,5}))?$/);
+    if (!m || !esDirInternet({ direccion: m[1] })) return errorCampo(campo, "Copia la dirección completa, como nombre.gl.joinmc.link.");
     const p = await api("/api/proyecto");
     await api("/api/proyecto/guardar", { nombre: p.nombre, direcciones: [...(p.direcciones || []).filter(d => d.direccion !== m[1]),
       { para: "Java (por internet)", direccion: m[1], puerto: m[2] || "", nota: "Túnel de playit.gg" }] });

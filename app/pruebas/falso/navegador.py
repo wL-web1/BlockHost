@@ -28,14 +28,14 @@ ESPERAR_QUIETA = """async limite => {
   const falta = () => window.__enCurso ? "llamadas a la API" : document.fonts.status !== "loaded" ? "fuentes"
     : [...document.images].some(i => i.hasAttribute("src") && aLaVista(i) && !i.complete) ? "imagenes"
     : document.querySelector(".avatar.con-cabeza:not(.lista)") ? "caras" : "";
-  for (let seguidos = 0; seguidos < 3;) {
+  for (let seguidos = 0; ;) {
     const f = falta();
     if (f && performance.now() > fin) return f;
     seguidos = f ? 0 : seguidos + 1;
+    if (seguidos > 3) return "";      // si algo empezo en el ultimo cuadro, se sigue esperando
     if (f) await new Promise(r => setTimeout(r, 30));      // pintar todos los cuadros mientras carga gasta de mas
     await cuadro();
   }
-  return falta();
 }"""
 
 # lo que se sale a lo ancho: la pagina, el contenido con scroll, o una cosa suelta que nadie recorta

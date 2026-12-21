@@ -624,7 +624,7 @@ td.cmd { max-width: 300px; overflow: hidden; text-overflow: ellipsis; color: var
   display: flex; flex-direction: column; align-items: flex-end; gap: var(--e-2); pointer-events: none; }
 .esquina > * { flex: none; }
 .esquina > .avisos { flex: 0 1 auto; min-height: 0; padding: var(--e-5); margin: calc(-1 * var(--e-5)); overflow-y: auto; scrollbar-width: thin; display: flex; flex-direction: column; align-items: flex-end; gap: var(--e-2); }
-.avisos:empty { display: none; }
+.esquina > .avisos:empty { position: absolute; padding: 0; margin: 0; }      /* vacia sigue ahi: un lector de pantalla solo oye las zonas que ya existian */
 .avisos .aviso, .banner-act { pointer-events: auto; }
 .avisos .aviso { flex: none; display: flex; align-items: center; gap: var(--e-2); max-width: 100%; background: var(--sup); border: 1px solid var(--borde-fuerte);
   border-radius: var(--r-item); padding: var(--e-3) var(--e-4); box-shadow: var(--sombra-2); animation: toast var(--medio) var(--ease); font-weight: var(--p-medio); line-height: 1.45; }
@@ -657,6 +657,9 @@ td.cmd { max-width: 300px; overflow: hidden; text-overflow: ellipsis; color: var
 .nota-local { background: var(--acento-tenue); padding: var(--e-3) 14px; border-radius: var(--r-item); }
 .error { color: var(--peligro); font-weight: var(--p-medio); text-align: center; }
 .error:empty { display: none; }
+/* error de un campo: escrito debajo de el (errorCampo, en lector.js) */
+.error-campo { color: var(--peligro); font-size: var(--t-13); font-weight: var(--p-medio); flex: 1 0 100%; }
+[aria-invalid="true"], [aria-invalid="true"]:hover { border-color: var(--peligro); }
 .pie-login { display: flex; align-items: center; gap: var(--e-2); }
 .res-buscar:empty { display: none; }
 .res-buscar { display: flex; flex-direction: column; gap: var(--e-2); margin-top: var(--e-1); }
@@ -1044,8 +1047,7 @@ body:not(.con-otras-pcs) .categoria[data-cat="otras"] { display: none; }
 .editor-dirs { gap: var(--e-3); }
 .editor-fila { grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) 88px 36px; padding-bottom: var(--e-3); border-bottom: 1px solid var(--borde); }
 .editor-fila:last-child { padding-bottom: 0; border-bottom: 0; }
-.editor-fila > :nth-child(4) { grid-column: 1 / 4; grid-row: 2; }
-.editor-fila > :nth-child(5) { grid-column: 4; grid-row: 1; }
+.editor-fila > :last-child { grid-column: 1 / 4; }
 
 /* ================================================================ guia: "Primeros pasos", Ayuda y el recorrido */
 .visualmente-oculto { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }

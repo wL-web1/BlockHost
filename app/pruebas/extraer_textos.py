@@ -29,8 +29,9 @@ IGNORAR = {
     "whitelist list", "tick query", "time set", "effect give", "effect clear", "xp add", "whitelist add",
     "whitelist remove", "worldborder set", "locate structure", "NetworkManager", "ViaProxy", "Playit",
 }
+SELECTOR = r"""(?:button|input|select|textarea|summary|a\[href\]|\[[a-z-]+(?:=['"\w]+)?\])"""
 IGNORAR_RE = [
-    re.compile(r"^(button|input|select|textarea|summary|a\[href\])(, (button|input|select|textarea|summary|a\[href\]))+$"),      # selectores de CSS
+    re.compile(rf"^{SELECTOR}(, {SELECTOR})*$"),      # selectores de CSS
     re.compile(r"^[/#.]"),                       # rutas, selectores
     re.compile(r"^https?:"),
     re.compile(r"^[\W\d_]*$"),                   # sin letras

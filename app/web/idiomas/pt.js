@@ -1753,6 +1753,8 @@ IDIOMAS.agregar("pt", {
   "Son los del archivo server.properties. Si el servidor no prende con el cambio, vuelve solo a como estaba.": "São as do arquivo server.properties. Se o servidor não ligar com a mudança, tudo volta sozinho ao que era.",
   "BlockHost lo cambia en otra pantalla": "O BlockHost muda isso em outra tela",
   "Ahí va un número entero.": "Aí vai um número inteiro.",
+  "Sin verificar: no está en Modrinth": "Sem verificar: não está no Modrinth",
+  "Conectar con otra PC": "Conectar a outro PC",
 });
 
 // fase 11: menos preguntas y avance de los trabajos largos
