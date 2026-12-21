@@ -62,7 +62,7 @@ definir("inicio", {
     }
     if (!this.iconoPedido) {
       this.iconoPedido = true;
-      api("/api/icono", {}).then(r => { if (r.png) this.iconoSrv.src = "data:image/png;base64," + r.png; }).catch(() => {});
+      Marca.traerImagen().then(url => { if (url) this.iconoSrv.src = url; }).catch(() => {});
     }
     this.datosGuia();
     let e;

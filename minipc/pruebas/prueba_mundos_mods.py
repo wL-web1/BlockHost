@@ -45,6 +45,14 @@ class PruebaMundosMods(unittest.TestCase):
         self.assertEqual(d["ajustes"]["resource-pack"], "https://ejemplo.com/a.zip")
         self.assertEqual(sorted(d["carpetas"]), ["mods", "world"])
 
+    def test_los_colores_del_mensaje_se_guardan_como_los_escribe_minecraft(self):
+        self.assertTrue(self.correr("props", "motd=§6Hola§r a §lñandú")["ok"])
+        self.assertIn("motd=\\u00A76Hola\\u00A7r a \\u00A7lñandú\n", self.props())
+        self.assertEqual(self.correr("info")["ajustes"]["motd"], "§6Hola§r a §lñandú")
+        self.assertTrue(self.correr("props", "motd=" + "§6" + "x" * 59)["ok"])
+        for malo in ("§6" + "x" * 60, "§zHola", "Hola§", "§6" * 400 + "a"):
+            self.assertFalse(self.correr("props", "motd=" + malo)["ok"], malo[:10])
+
     def test_props_volver_deja_el_archivo_igual(self):
         antes = self.correr("props", "motd=Otro", "resource-pack=", "view-distance=5", "pvp=false")["antes"]
         self.assertIn("pvp=false\n", self.props())

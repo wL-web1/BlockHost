@@ -1143,3 +1143,44 @@ body:not(.con-otras-pcs) .categoria[data-cat="otras"] { display: none; }
 .muestra:hover { background: var(--acento-hover); }
 .muestra.activo { box-shadow: 0 0 0 2px var(--sup), 0 0 0 4px var(--acento); }
 .muestra.activo .icono { visibility: visible; }
+
+/* ================================================================ Tu servidor, tu marca (js/marca.js) */
+:root { --juego-fondo: #202020; --juego-nombre: #ffffff; --juego-borde: rgba(128, 128, 128, .55); }      /* la lista de servidores de Minecraft: igual en los dos temas */
+.sub-seccion { display: flex; align-items: center; gap: var(--e-2); font-size: var(--t-16); font-weight: var(--p-semi); }
+/* el color de un servidor: un aro en su imagen y en el boton de arriba */
+.srv-img[data-acento], .bv-ico[data-acento], .icono-servidor[data-acento] { box-shadow: 0 0 0 3px var(--acento); }
+.barra-sup .info-btn[data-acento] { border-color: var(--acento); }
+.barra-sup .info-btn[data-acento] .icono:first-child { color: var(--acento); }
+.bv-ico img { width: 100%; height: 100%; border-radius: inherit; image-rendering: pixelated; }
+/* dibujos para la imagen del servidor */
+.dibujos { display: flex; flex-wrap: wrap; gap: var(--e-3); }
+.imagen-lista { width: 64px; height: 64px; padding: 0; border: 0; border-radius: var(--r-item); display: grid; place-items: center; background: var(--acento); color: var(--sobre-acento); cursor: pointer; }
+.imagen-lista .icono { width: 42px; height: 42px; }
+.imagen-lista:hover { background: var(--acento-hover); }
+/* plantillas */
+.plantillas { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.plantillas .opcion { background: var(--sup); box-shadow: var(--sombra-1); align-items: flex-start; }
+.plantillas .opcion:hover { border-color: var(--borde-fuerte); background: var(--sup2); }
+.plantillas .opcion > div { flex: 1 1 130px; }
+.plantillas .opcion .pill { color: var(--ok); }
+.plantillas .opcion .orbe { color: var(--acento); }
+/* mensaje con colores */
+.ctl.mensaje { flex-direction: column; flex-wrap: nowrap; align-items: stretch; padding: var(--e-3) var(--e-4); }
+.mensaje-fila { display: flex; align-items: center; flex-wrap: wrap; gap: var(--e-2) var(--e-3); }
+.mensaje-fila .ctl-etq { flex: none; }
+.mensaje-fila input { flex: 1 1 260px; }
+.muestra-juego { width: 28px; height: 28px; padding: 0; border: 1px solid var(--juego-borde); border-radius: var(--r-chico); cursor: pointer; }
+.muestra-juego:hover { box-shadow: var(--foco); }
+.mensaje .muestras { gap: 6px; }
+.juego { display: flex; align-items: center; gap: var(--e-3); padding: var(--e-3); border-radius: var(--r-ctl); background: var(--juego-fondo); }
+.juego img { width: 48px; height: 48px; flex: none; image-rendering: pixelated; }
+.juego img:not([src]) { display: none; }
+.juego-txt { display: flex; flex-direction: column; min-width: 0; gap: 2px; }
+.juego-txt b { color: var(--juego-nombre); font-weight: var(--p-medio); }
+.juego-mensaje { font-family: var(--mono); min-height: 1.5em; overflow-wrap: anywhere; white-space: pre-wrap; }
+.juego-l { font-weight: var(--p-negrita); }
+.juego-o { font-style: italic; }
+.juego-n { text-decoration: underline; }
+.juego-m { text-decoration: line-through; }
+.juego-m.juego-n { text-decoration: underline line-through; }
+@media (max-width: 900px) { .plantillas { grid-template-columns: 1fr; } }

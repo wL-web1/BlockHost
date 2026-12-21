@@ -65,6 +65,15 @@ class PruebaIdiomasJS(unittest.TestCase):
             r = subprocess.run([NODE, "--check", ruta], capture_output=True, text=True)
             self.assertEqual(r.returncode, 0, ruta + "\n" + r.stderr)
 
+    def test_ningun_nombre_se_repite_entre_archivos(self):
+        """Todos los .js comparten los nombres: uno repetido deja la app en blanco."""
+        vistos = {}
+        for ruta in _js_de_web():
+            with open(ruta, encoding="utf-8") as f:
+                for n in re.findall(r"^(?:const|let|class|(?:async )?function) ([A-Za-z_$][\w$]*)", f.read(), re.M):
+                    vistos.setdefault(n, []).append(os.path.basename(ruta))
+        self.assertEqual({n: a for n, a in vistos.items() if len(a) > 1}, {})
+
     def test_todo_tiene_traduccion(self):
         textos = extraer_textos.textos_visibles()
         faltan = extraer_textos.sin_traduccion(textos)

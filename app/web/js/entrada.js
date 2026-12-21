@@ -47,17 +47,17 @@ async function olvidarDelInicio(id, nombre) {
 function serversGuardados(s) {
   const l = [];
   if ((s.puede_windows || s.puede_local) && (["windows", "local"].includes(s.ultimo_modo) || (s.agente_local && s.agente_local.activo)))
-    l.push({ ico: "monitor", t: "Esta PC", d: "En esta PC", entrar: () => bvCrearAqui() });
+    l.push({ clave: s.puede_windows ? "windows" : "local", ico: "monitor", t: "Esta PC", d: "En esta PC", entrar: () => bvCrearAqui() });
   for (const a of s.agentes || []) if (a.id !== "local")
-    l.push({ ico: "servidor", t: a.nombre || "PC del servidor", d: "Con código", entrar: () => entrarAgente(a.id, a.nombre), olvidar: () => olvidarDelInicio(a.id, a.nombre) });
-  if (s.host) l.push({ ico: "red", t: s.host, d: "Con IP" + (s.usuario ? " · " + s.usuario : ""), entrar: () => entrarPorIP(s) });
+    l.push({ clave: "agente:" + a.id, ico: "servidor", t: a.nombre || "PC del servidor", d: "Con código", entrar: () => entrarAgente(a.id, a.nombre), olvidar: () => olvidarDelInicio(a.id, a.nombre) });
+  if (s.host) l.push({ clave: "ip:" + s.host, ico: "red", t: s.host, d: "Con IP" + (s.usuario ? " · " + s.usuario : ""), entrar: () => entrarPorIP(s) });
   return l;
 }
 // cada fila: un boton grande (toda la fila entra) y, despues, la papelera
 function pintarGuardados() {
   vaciar($("#bvFilas"), serversGuardados(infoLogin).map(x => el("div", { class: "bv-fila" },
     el("button", { type: "button", class: "bv-entrar", onclick: x.entrar },
-      el("span", { class: "bv-ico" }, ico(x.ico)), el("span", { class: "bv-txt" }, el("b", {}, x.t), el("span", {}, x.d)),
+      Marca.caja(x.clave, x.ico), el("span", { class: "bv-txt" }, el("b", {}, x.t), el("span", {}, x.d)),
       el("span", { class: "bv-entrar-etq" }, "Entrar", ico("flecha"))),
     x.olvidar ? botonIco("basura", "gris bv-olvidar", "Olvidar " + x.t, x.olvidar) : null)));
 }

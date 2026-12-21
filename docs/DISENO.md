@@ -321,6 +321,14 @@ Color, tamano de letra, espacio y brillo se guardan en esta PC (`localStorage`, 
   texto apagado se oscurece un poco para seguir leyendose).
 - `prueba_apariencia.py` mide cada color en los dos temas y busca texto cortado con la letra mas grande en 1040x700.
 
+## Tu servidor, tu marca (Ajustes > Mundo y reglas)
+
+- **Color del servidor**: los mismos 6 colores; un aro en su imagen (Inicio y listas) y en el boton de arriba. Se pone
+  `data-acento` solo en esas cosas, nunca en `<body>`: la app sigue con el color de Apariencia.
+- **Mensaje con colores**: los 16 de Minecraft son datos del juego, no de la paleta: viven en `js/marca.js`
+  (`COLORES_JUEGO`) y la vista previa usa `--juego-fondo` en los dos temas.
+- **Plantillas**: botones `.opcion` en tres columnas; la que coincide con lo que hay lleva la pastilla "En uso".
+
 ## Reglas para cambiar algo
 
 1. Si necesitas un color o tamano nuevo, primero mira si ya hay un token. Si no, agregalo en los dos temas.

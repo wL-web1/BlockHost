@@ -54,7 +54,7 @@ function mostrarApp(info) {
   $("#pantallaBienvenida").classList.add("oculto"); $("#pantallaLogin").classList.add("oculto"); $("#app").classList.remove("oculto");
   vaciar($("#infoConexion"), ico(sesionInfo.modo === "local" ? "monitor" : "enlace"),
     sesionInfo.modo === "local" ? "Esta PC" : sesionInfo.host || "conectado", ico("abajo"));
-  aplicarPermiso(); PCNueva.empezar();
+  Marca.pintar(); aplicarPermiso(); PCNueva.empezar();
   if (PAGINAS.ajustes) PAGINAS.ajustes.pintarSesion();
   irA(actual);
   Pendientes.cargar();
@@ -72,7 +72,7 @@ async function cerrarSesion() { sesionActiva = false; await api("/api/logout", {
 async function olvidarPC(id, nombre) {
   nombre = nombre || "esta PC";
   if (!await confirmar("Olvidar " + nombre, "Ya no va a salir en tu lista. Para volver a usarla vas a necesitar un código nuevo de esa PC.", true, "Olvidar")) return false;
-  try { await api("/api/agente/olvidar", { id }); aviso(`Listo, se olvidó ${nombre}.`); return true; }
+  try { await api("/api/agente/olvidar", { id }); Marca.olvidar("agente:" + id); aviso(`Listo, se olvidó ${nombre}.`); return true; }
   catch (e) { aviso(e.message, "mal"); return false; }
 }
 async function cambiarServidor(msg) {
@@ -87,7 +87,7 @@ async function cambiarServidor(msg) {
   const opcion = x => {
     const es = x.clave === abierto;
     return el("button", { type: "button", class: "bv-opcion" + (es ? " abierto" : ""), disabled: es ? "" : null, onclick: () => $("#modal").cerrar(x.clave) },
-      el("span", { class: "bv-ico" }, ico(x.ico)), el("span", { class: "bv-txt" }, el("b", {}, x.t), el("span", {}, es ? "Abierto ahora" : x.d)));
+      Marca.caja(x.clave, x.ico), el("span", { class: "bv-txt" }, el("b", {}, x.t), el("span", {}, es ? "Abierto ahora" : x.d)));
   };
   // PCs emparejadas (clave agente:<id>); cada una con su boton "Olvidar"
   const agentes = new Map();

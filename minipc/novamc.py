@@ -340,7 +340,7 @@ def _ping_una_vez(host, puerto, timeout):
         "en_linea": True,
         "version": datos.get("version", {}).get("name"),
         "protocolo": datos.get("version", {}).get("protocol"),
-        "motd": _texto_motd(datos.get("description", "")).strip(),
+        "motd": re.sub("§.", "", _texto_motd(datos.get("description", ""))).strip(),      # sin los codigos de color
         "jugadores": jug.get("online", 0),
         "max_jugadores": jug.get("max", 0),
         "nombres": [p.get("name") for p in jug.get("sample", []) or []],

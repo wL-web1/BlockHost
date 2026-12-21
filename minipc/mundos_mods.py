@@ -74,6 +74,7 @@ RESPALDO_MODS_OK = re.compile(r"^mods-respaldo-\d{8}-\d{4}(\d{2})?$")
 FALLIDO_MODS_OK = re.compile(r"^mods-fallido-\d{8}-\d{6}$")
 TIPOS = {"normal": "minecraft\\:normal", "plano": "minecraft\\:flat",
          "grandes": "minecraft\\:large_biomes", "amplificado": "minecraft\\:amplified"}
+COLOR, MOTD_MAX = re.compile("§[0-9a-fk-or]", re.I), 400        # codigo de color o estilo del mensaje; largo con todo y codigos
 # ajustes de server.properties que se pueden cambiar desde el panel: tipo y limites
 AJUSTES = {
     "motd": ("texto", 59), "difficulty": ("opcion", ("peaceful", "easy", "normal", "hard")),
@@ -268,9 +269,10 @@ def props_volver(texto):
 def valor_ajuste(k, v):
     tipo = AJUSTES[k]
     if tipo[0] == "texto":
-        if len(v) > tipo[1] or any(c in v for c in "\r\n\\") or not v.isprintable():
+        letras = COLOR.sub("", v)               # los colores (§6) no cuentan como letras
+        if len(letras) > tipo[1] or len(v) > MOTD_MAX or any(c in letras for c in "\r\n\\§") or not v.isprintable():
             error("Escribe un texto corto, en una sola línea.")
-        return v
+        return v.replace("§", "\\u00A7")        # asi se lee igual con cualquier Java
     if tipo[0] == "url":
         if v and not re.fullmatch(r"https?://[^\s\\\"'<>]{5,490}", v):
             error("El enlace del paquete de texturas no es valido (debe empezar con https://).")

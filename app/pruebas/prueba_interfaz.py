@@ -134,6 +134,7 @@ PANTALLAS = (
     Pantalla("ajustes", "ajustes-dormido", ".fila-dormido", *ajuste("dormido"), modo="remoto"),
     Pantalla("ajustes", "ajustes-ram", ".ram-consejo", *ajuste("ram"), angosta=True),
     Pantalla("ajustes", "ajustes-mundo", "[data-cat=mundo] .ajustes-rejilla select", *ajuste("mundo"), angosta=True),
+    Pantalla("ajustes", "ajustes-mundo-imagen", VENTANA, *ajuste("mundo"), "[data-cat=mundo] .fila-icono .btn:has(.icono)"),
     Pantalla("ajustes", "ajustes-loader", "[data-cat=loader] .ajustes-rejilla", *ajuste("loader"), modo="remoto"),
     Pantalla("ajustes", "ajustes-rendimiento", "#pag-rendimiento .detalle .cmdbox", *ajuste("rendimiento"), "#pag-rendimiento tbody tr", modo="remoto", angosta=True),
     Pantalla("ajustes", "ajustes-seguridad", "#pag-seguridad .alerta", *ajuste("seguridad"), "#pag-seguridad summary", modo="remoto"),

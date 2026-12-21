@@ -34,6 +34,7 @@ RIESGOSOS = ("mod_estado", "mod_instalar", "mods_actualizar", "mods_restaurar", 
 MAX_POR_SEPARADO = 4             # cuantos se prueban a quitar de uno en uno: cada intento es prender el servidor
 LIMITE_PROBANDO_S = 900
 MAX_RECUPERAR = 3                # veces que se intenta deshacer un cambio cortado antes de darlo por perdido
+COLOR, MOTD_MAX = re.compile("§[0-9a-fk-or]", re.I), 400       # igual que en minipc/mundos_mods.py
 REVISAR_YA = threading.Event()   # alguien acaba de entrar: vigilar_pendientes no espera a su siguiente vuelta
 ESTADO_CAMBIOS = {"aplicando": None, "ultimo": None}
 
@@ -42,6 +43,11 @@ def _nombre_mundo(v):
     if not (isinstance(v, str) and MUNDO_OK.match(v)):
         raise ValueError("Ese nombre no sirve. Usa letras, números, - o _, sin espacios ni acentos.")
     return v
+
+
+def _motd_ok(v):
+    letras = COLOR.sub("", v)          # los colores (§6) no cuentan como letras
+    return len(letras) < 60 and "§" not in letras
 
 
 def validar_cambio(tipo, d):
@@ -64,14 +70,14 @@ def validar_cambio(tipo, d):
         if not isinstance(cambios, dict) or not 0 < len(cambios) <= 20:
             raise ValueError("No hay nada que cambiar.")
         for k, v in cambios.items():
-            limite = 500 if k == "resource-pack" else 60
-            if k not in AJUSTES_OK or not isinstance(v, str) or len(v) > limite or "\n" in v or "\r" in v:
+            limite = {"resource-pack": 500, "motd": MOTD_MAX}.get(k, 60)
+            if k not in AJUSTES_OK or not isinstance(v, str) or len(v) > limite or "\n" in v or "\r" in v or k == "motd" and not _motd_ok(v):
                 raise ValueError(f"El ajuste {k} no se puede guardar así. Revisa lo que escribiste.")
         if "resource-pack" in cambios:
             titulo = d.get("titulo") if isinstance(d.get("titulo"), str) and len(d.get("titulo")) <= 80 else ""
             desc = f"Poner el paquete de texturas {titulo}".strip() if cambios["resource-pack"] else "Quitar el paquete de texturas"
             return {"cambios": cambios}, desc
-        return {"cambios": cambios}, "Ajustes: " + ", ".join(f"{k}={v}" for k, v in cambios.items())
+        return {"cambios": cambios}, "Ajustes: " + ", ".join(f"{k}={COLOR.sub('', v)}" for k, v in cambios.items())
     if tipo == "mod_estado":
         archivo, acc = d.get("archivo"), d.get("accion")
         if not (isinstance(archivo, str) and JAR_OK.match(archivo)) or acc not in ("activar", "desactivar"):

@@ -6,10 +6,11 @@ const AJUSTES_MOVIDOS = {
   pintarAjustes(aj) {
     this.cambios = {};
     const marcar = () => this.btnGuardar.classList.toggle("gris", !Object.keys(this.cambios).length);
+    vaciar(this.plantillas, cajaPlantillas(aj, (nombre, cambios) => this.ponerAjustes(`Plantilla: ${nombre}`, cambios)));
     const filas = AJUSTES_INFO.filter(([k]) => k in aj).map(([k, t, tipo, unidad]) => {
+      if (tipo === "texto") return editorMensaje(t, aj[k], this.imagenMensaje, v => { if (v === null) delete this.cambios[k]; else this.cambios[k] = v; marcar(); });
       let ctl, valor = () => ctl.value;
       if (tipo === SI_NO) { ctl = interruptor(aj[k] === "true", { "aria-label": t }); valor = () => ctl.checked ? "true" : "false"; }
-      else if (tipo === "texto") ctl = el("input", { type: "text", value: aj[k] || "", maxlength: 59, "aria-label": t });
       else if (typeof tipo[0] === "number") ctl = el("input", { type: "number", min: tipo[0], max: tipo[1], value: aj[k], class: "corto", "aria-label": t });
       else ctl = el("select", { "aria-label": t }, tipo.map(([v, n]) => el("option", { value: v, selected: v === aj[k] }, n)));
       ctl.addEventListener(ctl.tagName === "SELECT" || ctl.type === "checkbox" ? "change" : "input", () => {
@@ -17,7 +18,7 @@ const AJUSTES_MOVIDOS = {
         if (v === (aj[k] ?? "")) delete this.cambios[k]; else this.cambios[k] = v;
         marcar();
       });
-      return control(t, unidad ? [ctl, el("span", { class: "ctl-unidad" }, unidad)] : ctl, "label", k === "motd" ? "ancho" : "");
+      return control(t, unidad ? [ctl, el("span", { class: "ctl-unidad" }, unidad)] : ctl);
     });
     marcar();
     vaciar(this.ajustes, filas.length ? filas : el("p", { class: "muted" }, "No se encontraron ajustes."));
@@ -37,8 +38,11 @@ const AJUSTES_MOVIDOS = {
       for (const k of Object.keys(vivo)) delete c[k];
     }
     if (!Object.keys(resto).length) { this.cambios = {}; return; }
-    const lista = AJUSTES_INFO.filter(([k]) => k in resto).map(([k, t, tipo]) => `${t}: ${Array.isArray(tipo) && typeof tipo[0] !== "number" ? (tipo.find(o => o[0] === resto[k]) || [0, resto[k]])[1] : resto[k]}`);
-    if (await cambioConReinicio(this, "Guardar ajustes", `Se cambiará: ${lista.join(" · ")}.`, "Guardando ajustes y reiniciando...", { tipo: "ajustes_servidor", cambios: resto })) this.cambios = {};
+    if (await this.ponerAjustes("Guardar ajustes", resto)) this.cambios = {};
+  },
+  ponerAjustes(titulo, cambios) {
+    const lista = AJUSTES_INFO.filter(([k]) => k in cambios).map(([k, t, tipo]) => `${tr(t)}: ${tr(Array.isArray(tipo) && typeof tipo[0] !== "number" ? (tipo.find(o => o[0] === cambios[k]) || [0, cambios[k]])[1] : sino(Mensaje.sinColores(cambios[k])))}`);
+    return cambioConReinicio(this, titulo, `Se cambiará: ${lista.join(" · ")}.`, "Guardando ajustes y reiniciando...", { tipo: "ajustes_servidor", cambios });
   },
   async cargarRam() {
     let m; try { m = await api("/api/memoria", {}); } catch (e) { m = { error: e.message }; }
@@ -95,6 +99,13 @@ const AJUSTES_MOVIDOS = {
     this.ultimoMb = actual; poner(Math.min(actual, m.maximo_mb));
   },
   async cambiarIcono() {
+    const png = await elegirImagen();
+    if (png) await (png === "archivo" ? this.fotoComoIcono() : this.ponerIcono(png));
+  },
+  ponerIcono(png) {
+    return cambioConReinicio(this, "Cambiar imagen del servidor", "La imagen nueva saldrá en la lista de servidores.", "Cambiando la imagen...", { tipo: "icono_servidor", png });
+  },
+  async fotoComoIcono() {
     const archivo = await new Promise(res => {
       const inp = el("input", { type: "file", accept: "image/png,image/jpeg,image/gif,image/webp,image/bmp" });
       inp.addEventListener("change", () => res(inp.files[0] || null)); inp.click();
@@ -113,7 +124,7 @@ const AJUSTES_MOVIDOS = {
       el("p", { class: "muted peq" }, "Así se verá. Se recorta al centro y se achica a 64x64, como pide Minecraft.")),
       [{ texto: "Cancelar", clase: "gris", valor: false }, { texto: "Usar esta imagen", icono: "check", valor: true }]);
     if (!ok) return;
-    await cambioConReinicio(this, "Cambiar imagen del servidor", "La imagen nueva saldrá en la lista de servidores.", "Cambiando la imagen...", { tipo: "icono_servidor", png: b64 });
+    await this.ponerIcono(b64);
   },
   async cargarLoader() {
     let l; try { l = await api("/api/loader", {}); } catch (e) { return vaciar(this.loader, noCargo("No se pudo revisar Fabric Loader", e.message, () => this.cargarLoader())); }
@@ -139,7 +150,7 @@ const CATEGORIAS = [
   ["energia", "energia", "Energía de la PC", "Reiniciar o apagar la PC del servidor"],
   ["dormido", "luna", "Servidor dormido", "Se apaga solo si nadie juega"],
   ["ram", "ram", "Memoria RAM", "Cuánta memoria usa Minecraft"],
-  ["mundo", "varita", "Mundo y reglas del servidor", "Dificultad, PVP, jugadores, imagen"],
+  ["mundo", "varita", "Mundo y reglas del servidor", "Plantillas, mensaje, imagen, dificultad"],
   ["loader", "engranaje", "Fabric Loader", "El programa que carga los mods"],
   ["rendimiento", "tareas", "Rendimiento", "Memoria, red y programas de la PC"],
   ["seguridad", "seguridad", "Seguridad", "Revisión y bloqueo con PIN"],
@@ -168,9 +179,10 @@ definir("ajustes", {
     this.loader = el("div", { class: "columna" }, el("p", { class: "muted" }, "Revisando..."));
     this.cajaPc = el("div", { class: "columna" }, el("p", { class: "muted" }, "Revisando..."));
     this.cajaOtras = el("div", { class: "columna" }, el("p", { class: "muted" }, "Revisando..."));
+    this.plantillas = el("div");
     this.ajustes = el("div", { class: "ajustes-rejilla" }, el("p", { class: "muted" }, "Cargando..."));
     this.btnGuardar = boton("Guardar cambios", "guardar", "gris", () => this.guardarAjustes());
-    this.iconoImg = el("img", { alt: "", width: 48, height: 48 });
+    this.iconoImg = el("img", { alt: "", width: 48, height: 48 }); this.imagenMensaje = el("img", { alt: "", width: 64, height: 64 });
     const ayProps = ayuda("Dificultad, modo de juego y expulsar inactivos cambian al instante. Lo demás reinicia el servidor (1 a 3 minutos): tú eliges cuándo.");
     const nota = t => el("p", { class: "muted peq" }, t);
     const reinicia = () => alerta("INFO", "Este cambio reinicia el servidor", "Tú eliges: ahora, cuando no haya nadie o más tarde.");
@@ -189,8 +201,9 @@ definir("ajustes", {
       ram: [reinicia(), this.ram],
       mundo: [el("div", { class: "fila-icono" }, el("span", { class: "icono-servidor" }, this.iconoImg),
           el("div", { class: "fila-item-txt" }, el("b", {}, "Imagen del servidor"), el("span", { class: "muted peq" }, "Sale junto al nombre en la lista de servidores.")),
-          el("span", { class: "espacio" }), boton("Cambiar imagen", "pincel", "mini gris", () => this.cambiarIcono()), ayProps.boton),
-        ayProps.texto, this.ajustes, pie(boton("Reglas de juego", "cubo", "gris", () => irA("mundos")), this.btnGuardar)],
+          el("span", { class: "espacio" }), boton("Cambiar imagen", "pincel", "mini gris", () => this.cambiarIcono())),
+        this.colorServidor = el("div", { class: "ajustes-rejilla" }),
+        el("h3", { class: "sub-seccion" }, "Plantillas"), this.plantillas, el("h3", { class: "sub-seccion" }, "Ajustes uno por uno", ayProps.boton), ayProps.texto, this.ajustes, pie(boton("Reglas de juego", "cubo", "gris", () => irA("mundos")), this.btnGuardar)],
       loader: [this.loader],
       pc: [this.cajaPc],
       otras: [this.cajaOtras, pie(this.btnCodigo = boton("Permitir conectar con código", "enlace", "gris oculto", permitirConCodigo),
@@ -374,7 +387,8 @@ definir("ajustes", {
     if (c === "pc") this.cargarPc();
     if (c === "otras") this.cargarOtras();
     if (c === "mundo") {
-      api("/api/icono", {}).then(r => { if (r.png) this.iconoImg.src = "data:image/png;base64," + r.png; else this.iconoImg.removeAttribute("src"); }).catch(() => {});
+      vaciar(this.colorServidor, Marca.selector());
+      Marca.traerImagen().then(url => { for (const i of [this.iconoImg, this.imagenMensaje]) if (url) i.src = url; else i.removeAttribute("src"); }).catch(() => {});
       let d; try { d = await api("/api/mundos"); } catch (e) { return vaciar(this.ajustes, noCargo("No se pudieron leer los ajustes", e.message, () => this.cargar())); }
       this.pintarAjustes(d.ajustes || {});
     }
