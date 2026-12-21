@@ -712,22 +712,19 @@ input, select, textarea { transition: border-color var(--rapido) var(--ease), bo
 .inst { display: flex; flex-direction: column; gap: var(--e-6); max-width: 1100px; }
 .inst-cab h2 { font-size: var(--t-24); font-weight: var(--p-negrita); line-height: var(--i-titulo); letter-spacing: -.02em; margin: 0 0 var(--e-1); }
 .inst-cab p { margin: 0; }
-.inst-pasos { display: flex; gap: var(--e-2); list-style: none; margin: 0; padding: 0; flex-wrap: wrap; }
-.inst-pasos li { flex: 1 1 0; min-width: 120px; }
-.inst-marca { width: 100%; display: flex; align-items: center; gap: 10px; height: var(--h-grande); padding: 0 var(--e-3); border: 0;
-  background: transparent; color: var(--tenue); font: inherit; font-weight: var(--p-medio); text-align: left; cursor: pointer; border-bottom: 3px solid var(--borde); border-radius: 0; }
-.inst-marca:disabled { cursor: default; }
-.inst-marca.hecho { color: var(--texto); border-bottom-color: var(--ok); }
-.inst-marca.hecho:hover { background: var(--sup2); }
-.inst-marca.ahora { color: var(--texto); font-weight: var(--p-semi); border-bottom-color: var(--acento); }
-.inst-marca-num { width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; flex: none; background: var(--sup2);
-  font-size: var(--t-12); font-weight: var(--p-negrita); font-variant-numeric: tabular-nums; }
-.inst-marca-num .icono { width: 14px; height: 14px; stroke-width: 2.4; }
-.inst-marca.hecho .inst-marca-num { background: var(--ok-tenue); color: var(--ok); }
-.inst-marca.ahora .inst-marca-num { background: var(--acento); color: var(--sobre-acento); }
 .inst-contenido { display: flex; flex-direction: column; gap: var(--e-4); min-width: 0; }
 .inst-titulo { font-size: var(--t-20); font-weight: var(--p-negrita); line-height: var(--i-titulo); letter-spacing: -.01em; margin: 0; }
 .inst-sub { font-size: var(--t-16); font-weight: var(--p-semi); margin: 0; }
+/* que quieres jugar: una tarjeta con su dibujo para cada cosa */
+.inst-jugar { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: var(--e-4); }
+.inst-tarjeta { display: flex; flex-direction: column; align-items: center; gap: var(--e-2); padding: var(--e-6) var(--e-5); font: inherit; color: var(--texto); text-align: center; cursor: pointer;
+  background: var(--cielo-dia), var(--sup); border: 1px solid var(--borde); border-radius: var(--r-tarjeta); box-shadow: var(--sombra-1), var(--filo); transition: transform var(--medio) var(--ease), box-shadow var(--medio) var(--ease), border-color var(--medio); }
+.inst-tarjeta:hover { transform: translateY(-2px); box-shadow: var(--sombra-2); border-color: var(--borde-fuerte); }
+.inst-tarjeta b { font-size: var(--t-20); font-weight: var(--p-semi); }
+.inst-ficha { flex-direction: row; align-items: center; flex-wrap: wrap; gap: var(--e-6); background: var(--cielo-dia), var(--sup); }
+.inst-ficha > .columna { flex: 1 1 280px; }
+.inst-contenido > div:empty { display: none; }
+.inst-resumen { display: flex; align-items: center; flex-wrap: wrap; gap: var(--e-2) var(--e-3); min-height: var(--h-mini); }
 .inst-tipos { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: var(--e-3); }
 .inst-tipo { position: relative; display: flex; align-items: center; gap: var(--e-4); min-height: 92px; padding: var(--e-4) var(--e-5) var(--e-4) var(--e-4);
   background: var(--sup); color: var(--texto); border: 1px solid var(--borde); border-radius: var(--r-tarjeta); box-shadow: var(--sombra-1);
@@ -752,7 +749,6 @@ input, select, textarea { transition: border-color var(--rapido) var(--ease), bo
 .inst-ver-id { font-variant-numeric: tabular-nums; }
 .inst-cargando { display: flex; align-items: center; gap: var(--e-2); padding: var(--e-3); margin: 0; }
 .inst-pie { display: flex; align-items: center; gap: var(--e-3); padding-top: var(--e-4); border-top: 1px solid var(--borde); }
-.inst-elegido { color: var(--suave); font-size: var(--t-13); font-weight: var(--p-medio); }
 .inst-eula { display: flex; align-items: center; gap: var(--e-4); flex-wrap: wrap; padding: var(--e-4); background: var(--sup); border: 1px solid var(--borde); border-radius: var(--r-item); }
 .inst-enlace { color: var(--acento); font-weight: var(--p-semi); font-size: var(--t-13); }
 .inst-enlace:hover { color: var(--acento-hover); }
@@ -1009,7 +1005,6 @@ body:not(.con-otras-pcs) .categoria[data-cat="otras"] { display: none; }
 .inst-tipos { grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); }
 .inst-tipo-txt span { line-height: 1.4; }
 .inst-pie { flex-wrap: wrap; }
-.inst-elegido { text-align: right; }
 /* cabeceras de tarjeta y de pagina: el titulo no se parte palabra por palabra */
 .tarjeta-cab h2, .seccion-cab h2, .sub-titulo { min-width: 0; }
 .tarjeta-cab .acciones { flex-wrap: wrap; justify-content: flex-end; }

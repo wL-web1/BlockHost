@@ -145,7 +145,7 @@ const CATEGORIAS = [
   ["seguridad", "seguridad", "Seguridad", "Revisión y bloqueo con PIN"],
   ["pc", "monitor", "Esta PC", "Prender con Windows, no dormir, abrir el puerto"],
   ["otras", "pcs", "Otras PCs", "Quién puede manejar este servidor"],
-  ["crear", "mas", "Crear otro servidor", "Paper, Fabric, Forge... en la versión que quieras"],     // abre el asistente "instalar"
+  ["crear", "mas", "Crear otro servidor", "Normal, con plugins o con mods"],     // abre el asistente "instalar"
   ["recorrido", "ayuda", "Ver el recorrido", "Qué hace cada botón de BlockHost"]];
 definir("ajustes", {
   ...AJUSTES_MOVIDOS,

@@ -55,15 +55,10 @@ def codigo(numeros):
     return escribir
 
 
-def pasar(veces):
-    """Toca "Siguiente" en el asistente Crear servidor."""
-    return (".inst-pie .btn:last-child",) * veces
-
-
 OTRA_PC = ("#bvOtraPC",)
 CON_CODIGO = (*OTRA_PC, "#bvSi")
-TIPO_PAPER = (".inst-tipo:nth-child(2)",)
-OPCIONES = (*TIPO_PAPER, *pasar(1), "#instEula")
+CON_PLUGINS = (".inst-tarjeta:nth-child(2)",)
+CON_MODS = (".inst-tarjeta:nth-child(3)",)
 VENTANA = "#cubiertaModal .modal"
 PENDIENTES = ({"id": "p1", "tipo": "mod_instalar", "datos": {"slug": "ferrite-core"}, "desc": "Instalar el mod FerriteCore", "cuando": "vacio"},
               {"id": "p2", "tipo": "mod_estado", "datos": {"archivo": "lithium-0.14.3.jar", "accion": "desactivar"}, "desc": "Desactivar el mod lithium-0.14.3.jar", "cuando": "manual"})
@@ -158,13 +153,13 @@ PANTALLAS = (
     Pantalla("ajustes", "ajustes-otras-red", "[data-cat=otras] .alerta.AVISO", *ajuste("otras"), modo="agente", otra_red=True),
     Pantalla("ajustes", "ajustes-otras-codigo", VENTANA + " .codigo", *ajuste("otras"), "[data-cat=otras] .pie-cat .btn:last-child", modo="agente"),
     # ---- el asistente Crear servidor
-    Pantalla("crear", "crear-tipo", ".inst-tipos", servidor="sin crear", vacio=True, angosta=True),
-    Pantalla("crear", "crear-version", ".inst-ver.elegido", *TIPO_PAPER, servidor="sin crear", vacio=True, angosta=True),
-    Pantalla("crear", "crear-sin-internet", ".alerta.AVISO .btn", *TIPO_PAPER, servidor="sin crear", vacio=True, sin_internet=True),
-    Pantalla("crear", "crear-version-fabric", ".inst-dos select", ".inst-tipo:nth-child(4)", servidor="sin crear", vacio=True),
-    Pantalla("crear", "crear-opciones", ".inst-eula", *OPCIONES, servidor="sin crear", vacio=True, angosta=True),
-    Pantalla("crear", "crear-revisa", ".inst-pie .btn.grande", *OPCIONES, *pasar(1), servidor="sin crear", vacio=True, angosta=True),
-    Pantalla("crear", "crear-otro", ".inst-eula", menu("ajustes"), ".categoria[data-cat=crear]", *TIPO_PAPER, *pasar(1)),
+    Pantalla("crear", "crear-tipo", ".inst-jugar", servidor="sin crear", vacio=True, angosta=True),
+    Pantalla("crear", "crear-listo", ".inst-resumen .pill", *CON_PLUGINS, "#instEula", servidor="sin crear", vacio=True, angosta=True),
+    Pantalla("crear", "crear-version", ".inst-ver.elegido", *CON_PLUGINS, "#pag-instalar summary", servidor="sin crear", vacio=True, angosta=True),
+    Pantalla("crear", "crear-sin-internet", ".alerta.AVISO .btn", *CON_PLUGINS, servidor="sin crear", vacio=True, sin_internet=True),
+    Pantalla("crear", "crear-version-fabric", ".inst-dos select", *CON_MODS, "#pag-instalar summary", servidor="sin crear", vacio=True),
+    Pantalla("crear", "crear-opciones", ".ram-numero", *CON_PLUGINS, "#pag-instalar details:last-of-type summary", servidor="sin crear", vacio=True, angosta=True),
+    Pantalla("crear", "crear-otro", ".inst-eula", menu("ajustes"), ".categoria[data-cat=crear]", *CON_PLUGINS),
     Pantalla("crear", "crear-progreso", ".barra-instalar", servidor="creando", vacio=True),
 )
 

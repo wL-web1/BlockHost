@@ -43,6 +43,9 @@ MIN, HORA, DIA = 60, 3600, 86400
 MODOS = ("windows", "local", "remoto", "agente", "entrada")      # entrada = todavia no se abrio ningun servidor
 SERVIDOR = ("prendido", "apagado", "durmiendo", "sin crear", "creando")
 MC = "1.21.4"
+# no todos los programas tienen todas las versiones: la primera es la recomendada
+_TODAS = [MC, "1.21.3", "1.21.1", "1.20.6", "1.20.4", "1.20.1", "1.19.4", "1.18.2", "1.16.5", "1.12.2", "1.8.9"]
+VERSIONES = {"vanilla": _TODAS, "paper": _TODAS, "purpur": _TODAS[:9], "fabric": _TODAS[:10], "quilt": _TODAS[:8], "forge": _TODAS[5:], "neoforge": _TODAS[:5]}
 AGENTES = {"a1b2": "PC-SALA", "dormida": "PC-CUARTO", "huella": "PC-RARA"}
 # rutas que contestan aunque no haya un servidor abierto
 SIN_SESION = ("/api/ping", "/api/sesion", "/api/actualizacion", "/api/proyecto", "/api/registro", "/api/login", "/api/logout", "/api/buscar",
@@ -413,14 +416,16 @@ class Panel:
                 "progreso": creando if self.servidor == "creando" else None, "servidor": {"tipo": "fabric", "version": MC} if hay else None}
 
     def versiones(self, d):
-        ids = ["1.21.4", "1.21.3", "1.21.1", "1.20.6", "1.20.4", "1.20.1", "1.19.4", "1.18.2", "1.16.5", "1.12.2", "1.8.9"]
-        lista = [{"id": v, "snapshot": False, "recomendada": v == MC} for v in ids]
+        ids = VERSIONES[d["tipo"]]
+        lista = [{"id": v, "snapshot": False, "recomendada": v == ids[0]} for v in ids]
         if d.get("snapshots"):
             lista.insert(0, {"id": "25w02a", "snapshot": True, "recomendada": False})
-        return {"tipo": d.get("tipo"), "versiones": lista, "recomendada": MC, "snapshots": bool(d.get("snapshots")), "guardada": AHORA - 9 * DIA if self.sin_internet else None}
+        return {"tipo": d.get("tipo"), "versiones": lista, "recomendada": ids[0], "snapshots": bool(d.get("snapshots")), "guardada": AHORA - 9 * DIA if self.sin_internet else None}
 
     def detalle_version(self, d):
         t = d.get("tipo")
+        if d["version"] not in [*VERSIONES[t], "25w02a"]:
+            return 500, {"error": "Esa versión no existe para ese tipo de servidor."}
         con_loader = t in ("fabric", "quilt", "forge", "neoforge")
         return {"tipo": t, "version": d.get("version"), "java": 21, "java_de_mojang": True, "aviso": "", "loader": "0.16.9" if con_loader else None,
                 "loaders": [{"version": "0.17.0-beta.1", "estable": False}, {"version": "0.16.9", "estable": True}] if con_loader else [],

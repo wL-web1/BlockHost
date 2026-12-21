@@ -40,8 +40,8 @@ PANTALLAS_ROTAS = (
     ("esta PC", "/api/windows", ajuste("pc"), {}),
     ("otras PCs", "/api/agente/pcs", ajuste("otras"), {"modo": "agente"}),
     ("quien hizo que", "/api/agente/bitacora", (*ajuste("otras"), "[data-cat=otras] summary"), {"modo": "agente"}),
-    ("versiones", "/api/instalar/versiones", pi.TIPO_PAPER, {"servidor": "sin crear", "vacio": True}),
-    ("una version", "/api/instalar/detalle", pi.TIPO_PAPER, {"servidor": "sin crear", "vacio": True}),
+    ("versiones", "/api/instalar/versiones", pi.CON_PLUGINS, {"servidor": "sin crear", "vacio": True}),
+    ("una version", "/api/instalar/detalle", pi.CON_PLUGINS, {"servidor": "sin crear", "vacio": True}),
 )
 # lo que la persona toca y no sale: el aviso dice que hacer (el boton para repetirlo ya esta ahi)
 ACCIONES_ROTAS = (
@@ -50,7 +50,7 @@ ACCIONES_ROTAS = (
     ("datos de un mundo", "/api/mundos/detalle", (menu("contenido"), "#tab-mundos", ".c-mundo .carta-acciones .btn-solo"), {}),
     ("elegir texturas", "/api/texturas/elegir", (menu("contenido"), "#tab-texturas", TIENDA.format("texturas"), "#pag-texturas .c-tienda .carta-acciones .btn"), {}),
     ("dar un codigo", "/api/agente/codigo", (*ajuste("otras"), "[data-cat=otras] .pie-cat .btn:last-child"), {"modo": "agente"}),
-    ("crear el servidor", "/api/accion", (*pi.OPCIONES, *pi.pasar(1), ".inst-pie .btn.grande"), {"servidor": "sin crear", "vacio": True}),
+    ("crear el servidor", "/api/accion", (*pi.CON_PLUGINS, "#instEula", ".inst-pie .btn.grande"), {"servidor": "sin crear", "vacio": True}),
     ("entrar con codigo", "/api/agente/emparejar", (*pi.CON_CODIGO, pi.codigo("111111"), "#cajaConectar .btn.grande"), {"modo": "entrada"}),
     ("entrar a una PC guardada", "/api/login", (".bv-entrar",), {"modo": "entrada", "guardados": ("a1b2",)}),
     ("entrar con IP", "/api/login", (*pi.OTRA_PC, "#bvIP", ("#lHost", "192.168.1.60"), ("#lUser", "walter"), ("#lPw", "x"), "#lBtn"), {"modo": "entrada"}),

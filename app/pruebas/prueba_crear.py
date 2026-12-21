@@ -1,0 +1,112 @@
+# revisar: 1 por proceso
+"""Crear un servidor por lo que quieres jugar: pocos clics, nada elegido en silencio y solo lo que existe de verdad."""
+import os, sys, unittest
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from falso.panel import MC, VERSIONES, Panel  # noqa: E402
+import prueba_interfaz as pi  # noqa: E402
+from prueba_interfaz import menu  # noqa: E402
+
+NUEVO = {"servidor": "sin crear", "vacio": True}
+CREAR = ".inst-pie .btn.grande"
+JUGAR = {"normal": ["vanilla"], "plugins": ["paper", "purpur"], "mods": ["fabric", "quilt", "forge", "neoforge"]}
+
+
+def jugar(que):
+    return f".inst-tarjeta[data-jugar={que}]"
+
+
+class PruebaCrear(pi.ConNavegador):
+    def pedido(self, panel):
+        return [x for x in panel.enviadas("/api/accion") if x["tipo"] == "instalar_servidor"]
+
+    def abrir_mas(self, g, titulo):
+        g.tocar(f"#pag-instalar summary:has-text('{titulo}')")
+
+    def test_el_primer_servidor_en_windows_sale_en_cuatro_clics(self):
+        for que, tipos in JUGAR.items():
+            clics = ("#bvEstaPC", jugar(que), "#instEula", CREAR)
+            self.assertLessEqual(len(clics), 4)
+            with self.subTest(que=que), Panel(modo="entrada", **NUEVO) as p, self.navegador.abrir(p) as g:
+                pi.andar(g, clics)
+                pedido, = self.pedido(p)
+                self.assertEqual((pedido["servidor"], pedido["version"], pedido["eula"]), (tipos[0], VERSIONES[tipos[0]][0], True))
+                g.p.locator(".barra-instalar").wait_for()
+                self.assertEqual(g.problemas(), [])
+
+    def test_se_pregunta_que_quieres_jugar_y_no_se_ofrece_lo_que_falta(self):
+        with Panel(**NUEVO) as p, self.navegador.abrir(p) as g:
+            self.assertEqual(g.p.locator(".inst-tarjeta").evaluate_all("x => x.map(e => e.dataset.jugar)"), list(JUGAR))
+            self.assertNotIn("modpack", g.p.locator("#pag-instalar").inner_text().lower())
+
+    def test_la_licencia_nunca_se_acepta_sola(self):
+        with Panel(**NUEVO) as p, self.navegador.abrir(p) as g:
+            g.tocar(jugar("normal"))
+            self.assertFalse(g.p.locator("#instEula").is_checked())
+            self.assertTrue(g.p.locator(CREAR).is_disabled())
+            g.tocar("#instEula")
+            self.assertTrue(g.p.locator(CREAR).is_enabled())
+            g.tocar("#instEula")
+            self.assertTrue(g.p.locator(CREAR).is_disabled())
+            self.assertEqual(self.pedido(p), [])
+
+    def test_solo_se_ofrecen_versiones_que_existen_para_cada_programa(self):
+        with Panel(**NUEVO) as p, self.navegador.abrir(p) as g:
+            for que, tipos in JUGAR.items():
+                g.tocar(jugar(que))
+                self.abrir_mas(g, "Cambiar la versión")
+                self.assertEqual(g.p.locator(".inst-tipo").evaluate_all("x => x.map(e => e.dataset.tipo)"), tipos if len(tipos) > 1 else [])
+                for tipo in tipos:
+                    if len(tipos) > 1:
+                        g.tocar(f".inst-tipo[data-tipo={tipo}]")
+                    self.assertEqual(g.p.locator(".inst-ver").evaluate_all("x => x.map(e => e.dataset.v)"), VERSIONES[tipo], tipo)
+                    self.assertEqual(g.p.locator(".inst-resumen b").inner_text(), f"Minecraft {VERSIONES[tipo][0]}", tipo)
+                g.tocar(".inst-pie .btn:has-text('Atrás')")
+            # la que eligio la persona se queda solo si el otro programa la tiene
+            g.tocar(jugar("mods"))
+            self.abrir_mas(g, "Cambiar la versión")
+            for tipo, elegir, queda in (("fabric", "1.20.4", "1.20.4"), ("quilt", None, "1.20.4"), ("fabric", "1.12.2", "1.12.2"), ("neoforge", None, VERSIONES["neoforge"][0])):
+                if g.p.locator(f".inst-tipo[data-tipo={tipo}].elegido").count() == 0:
+                    g.tocar(f".inst-tipo[data-tipo={tipo}]")
+                if elegir:
+                    g.tocar(f".inst-ver[data-v='{elegir}']")
+                self.assertEqual(g.p.locator(".inst-resumen b").inner_text(), f"Minecraft {queda}", tipo)
+            g.tocar("#instEula")
+            g.tocar(CREAR)
+            pedido, = self.pedido(p)
+            self.assertEqual((pedido["servidor"], pedido["version"], pedido["loader"]), ("neoforge", VERSIONES["neoforge"][0], "0.16.9"))
+            self.assertEqual(g.problemas(), [])
+
+    def test_si_la_version_no_se_puede_usar_no_deja_crear(self):
+        with Panel(**NUEVO) as p, self.navegador.abrir(p) as g:
+            p.fallar("/api/instalar/detalle", 500, "HTTP 404")
+            g.esperados.add("/api/instalar/detalle")
+            pi.andar(g, (jugar("mods"), "#instEula"))
+            g.p.locator(".inst-resumen .btn", has_text="Reintentar").wait_for()
+            self.assertTrue(g.p.locator(CREAR).is_disabled())
+            p.sanar("/api/instalar/detalle")
+            g.tocar(".inst-resumen .btn")
+            self.assertTrue(g.p.locator(CREAR).is_enabled())
+
+    def test_lo_que_se_cambia_en_mas_opciones_llega(self):
+        with Panel(**NUEVO) as p, self.navegador.abrir(p) as g:
+            pi.andar(g, (jugar("plugins"), (".inst-ficha input", "La cueva"), "#instEula"))
+            self.abrir_mas(g, "Más opciones")
+            pi.andar(g, (("[aria-label='Máximo de jugadores']", "500"),))
+            self.assertIn("de 1 a 100", g.p.locator(".inst-error").inner_text())
+            self.assertTrue(g.p.locator(CREAR).is_disabled())
+            pi.andar(g, (("[aria-label='Máximo de jugadores']", "8"), CREAR))
+            pedido, = self.pedido(p)
+            self.assertEqual((pedido["motd"], pedido["max_jugadores"], pedido["loader"]), ("La cueva", 8, "232"))
+
+    def test_si_ya_hay_uno_se_pregunta_antes_de_guardarlo_aparte(self):
+        with Panel() as p, self.navegador.abrir(p) as g:
+            pi.andar(g, (menu("ajustes"), ".categoria[data-cat=crear]", jugar("normal"), "#instEula"))
+            self.assertTrue(g.p.locator(CREAR).is_disabled())
+            pi.andar(g, ("#instReemplazar", CREAR))
+            self.assertTrue(self.pedido(p)[0]["reemplazar"])
+            self.assertEqual(VERSIONES["vanilla"][0], MC)
+
+
+if __name__ == "__main__":
+    unittest.main()

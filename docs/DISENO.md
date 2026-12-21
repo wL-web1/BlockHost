@@ -21,6 +21,8 @@ en `app/web/app.css` (`:root` = tema claro, `body.oscuro` = tema oscuro). Regla 
   boton para empezar. Uno distinto por tema (fogata, cofre, letrero...), nunca un icono generico. Lo cuida `prueba_vacias.py`.
 - La primera vez sale un recorrido (`js/recorrido.js`): oscurece todo menos el boton que explica. Se salta, se repite en
   Ajustes y brinca lo que esa persona no ve. Si cambias de lugar un boton del menu o de Inicio, revisa `PARADAS`.
+- Crear un servidor empieza por que quieres jugar (`PARA_JUGAR` en `js/crear.js`), con la version ya elegida: cuatro clics
+  desde "En esta PC". Paper, Fabric y demas quedan en "Cambiar la version". La licencia (EULA) nunca viene marcada.
 - Un detalle propio: la marca de la seccion activa en la barra izquierda es un bloque solido de 4px,
   y el separador de datos del servidor es un cuadradito (un "pixel"), no un punto.
 

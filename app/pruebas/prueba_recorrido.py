@@ -67,7 +67,7 @@ class PruebaRecorrido(pi.ConNavegador):
 
     def test_sin_servidor_espera_a_que_exista(self):
         with Panel(servidor="sin crear", vacio=True) as p, self.navegador.abrir(p, primera_vez=True) as g:
-            g.p.locator(".inst-tipos").wait_for()
+            g.p.locator(".inst-jugar").wait_for()
             g.tocar(menu("inicio"))
             self.assertFalse(self.sale(g))
             p.servidor = "apagado"
