@@ -536,6 +536,13 @@ td.cmd { max-width: 300px; overflow: hidden; text-overflow: ellipsis; color: var
 .pasos { display: flex; flex-direction: column; gap: 6px; }
 .paso { display: flex; align-items: center; gap: 10px; color: var(--suave); }
 .paso-num { width: 24px; height: 24px; border-radius: 50%; background: var(--sup2); display: grid; place-items: center; font-size: var(--t-12); font-weight: var(--p-negrita); font-variant-numeric: tabular-nums; }
+.invitacion { display: flex; gap: var(--e-5); align-items: flex-start; }
+.invitacion > .columna { flex: 1; min-width: 0; }
+.qr-caja { flex: none; margin: 0; text-align: center; }
+.qr { display: block; width: 148px; height: 148px; background: #fff; border-radius: var(--r-item); margin-bottom: var(--e-1); }
+.qr path { fill: #000; }
+.lista-simple { margin: 0; padding-left: var(--e-5); display: flex; flex-direction: column; gap: var(--e-1); }
+@media (max-width: 760px) { .invitacion { flex-direction: column; align-items: stretch; } .qr-caja { align-self: flex-start; } }
 .pasos-tunel { display: flex; flex-direction: column; gap: var(--e-4); margin: 0; padding: 0; list-style: none; }
 .paso-tunel { display: flex; gap: var(--e-3); }
 .paso-tunel > .columna { flex: 1; min-width: 0; }

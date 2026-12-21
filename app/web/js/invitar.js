@@ -18,10 +18,14 @@ const Paso = {
 
 definir("invitar", {
   crear(r) {
-    this.dirs = el("div"); this.fuera = el("div", { class: "columna" });
+    this.dirs = el("div"); this.fuera = el("div", { class: "columna" }); this.causas = el("div", { class: "columna" });
+    this.amigo = el("input", { type: "text", maxlength: "17", placeholder: "Nombre en Minecraft", "aria-label": "Nombre en Minecraft", spellcheck: "false", autocapitalize: "off" });
+    this.amigo.addEventListener("keydown", e => { if (e.key === "Enter") btnAmigo.click(); });
+    const btnAmigo = boton("Revisar", "buscar", "", () => this.porQue());
     vaciar(r, el("div", {}, boton("Volver", "volver", "gris", () => irA("inicio"))),
       tarjeta(0, 0, "Tu dirección", this.dirs),
-      tarjeta(0, 0, "Desde otra casa", this.fuera));
+      tarjeta(0, 0, "Desde otra casa", this.fuera),
+      tarjeta(0, 0, "¿Tu amigo no puede entrar?", el("p", { class: "muted" }, "Escribe su nombre y BlockHost busca la causa."), el("div", { class: "fila-tunel", id: "porQue" }, this.amigo, btnAmigo), this.causas));
   },
   async cargar() {
     this.pintarDirs(await api("/api/proyecto"));
@@ -29,11 +33,43 @@ definir("invitar", {
   },
   pintarDirs(p) {
     const guardadas = p.direcciones || [], casa = guardadas.some(d => !esDirInternet(d)) ? [] : (p.sugeridas || []).slice(0, 1);
-    vaciar(this.dirs, el("div", { class: "lista-dirs" }, [...guardadas.filter(esDirInternet), ...guardadas.filter(d => !esDirInternet(d)), ...casa].map(d => {
-      const completa = d.direccion + (d.puerto && d.puerto !== "25565" ? ":" + d.puerto : "");
+    const todas = [...guardadas.filter(esDirInternet), ...guardadas.filter(d => !esDirInternet(d)), ...casa];
+    const mejor = todas.find(d => !/bedrock/i.test(d.para)) || todas[0], completaDe = d => d.direccion + (d.puerto && d.puerto !== "25565" ? ":" + d.puerto : "");
+    const otras = el("div", { class: "lista-dirs" }, todas.map(d => {
+      const completa = completaDe(d);
       return el("div", { class: "fila-dir" }, el("div", { class: "dir-txt" }, el("b", {}, esDirInternet(d) ? "Desde otra casa" : "En tu casa"),
         crudo(d.para, "muted peq")), el("code", { class: "dir-valor" }, completa), botonCopiar(completa));
-    })));
+    }));
+    if (!mejor) return vaciar(this.dirs, el("p", { class: "muted" }, "Todavía no hay ninguna."));
+    const texto = completaDe(mejor);
+    vaciar(this.dirs, el("div", { class: "invitacion" },
+      el("div", { class: "columna" }, otras,
+        el("p", { class: "muted peq" }, "En Minecraft: Multijugador, Agregar servidor, y pegan la dirección."),
+        el("div", {}, boton("Copiar invitación", "copiar", "", () => this.copiarInvitacion(texto)))),
+      el("figure", { class: "qr-caja" }, dibujoQR(texto, "Código QR con la dirección"), el("figcaption", { class: "muted peq" }, "Para el celular"))));
+  },
+  async copiarInvitacion(dir) {
+    const v = ((ultimoEstado || {}).minecraft || {}).estado || {}, nombre = (PAGINAS.inicio.p || {}).nombre;
+    const lineas = [tr(`Entra a mi servidor de Minecraft: ${nombre && nombre !== "Mi servidor" ? nombre : tr("Mi servidor")}`), tr("Dirección:") + " " + dir, v.version ? tr("Versión:") + " " + v.version : ""];
+    await navigator.clipboard.writeText(lineas.filter(Boolean).join("\n"));
+    aviso("Invitación copiada. Pégala en el chat con tus amigos.");
+  },
+  async porQue() {
+    vaciar(this.causas, el("p", { class: "muted" }, el("span", { class: "girando" }), " Buscando la causa..."));
+    let r;
+    try { r = await api("/api/amigo", { nombre: this.amigo.value.trim() }); }
+    catch (e) { return vaciar(this.causas, noCargo("No se pudo revisar", e.message, () => this.porQue())); }
+    const nivel = c => c.id === "dentro" ? "OK" : "AVISO";
+    if (r.causas.length) return vaciar(this.causas, r.causas.map(c => alerta(nivel(c), c.titulo, c.texto,
+      c.arreglo ? boton(c.arreglo.texto, c.arreglo.ir ? "flecha" : "varita", "mini no-mirar", () => this.arreglar(c.arreglo)) : null)));
+    vaciar(this.causas, alerta("OK", "Tu servidor está bien", "Pídele que revise estas cosas:"),
+      el("ul", { class: "lista-simple" }, [r.version ? ["Que use ", crudo(r.version), "."] : null, "Que copie la dirección completa, sin espacios.",
+        "Si está en otra casa, que use la dirección de Desde otra casa."].filter(Boolean).map(x => el("li", {}, x))));
+  },
+  async arreglar(a) {
+    if (a.ir) return irA(a.ir);
+    const r = await hacer(a.accion);
+    if (r.ok) await this.porQue();
   },
   async revisar() {
     vaciar(this.fuera, el("p", { class: "muted" }, el("span", { class: "girando" }), " Revisando tu router..."));

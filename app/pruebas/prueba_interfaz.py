@@ -143,6 +143,7 @@ PANTALLAS = (
     Pantalla("ajustes", "ajustes-rendimiento-justo", "#pag-rendimiento .alerta.AVISO .btn", *ajuste("rendimiento"), modo="remoto", fluidez="justo"),
     Pantalla("invitar", "invitar-cerrada", "#pag-invitar .pie-cat .btn", INVITAR, angosta=True),
     Pantalla("invitar", "invitar-abierta", "#pag-invitar .alerta.OK", INVITAR, paso="abierto"),
+    Pantalla("invitar", "invitar-por-que", "#pag-invitar .alerta.AVISO .btn", INVITAR, ("#porQue input", "Beto_99"), "#porQue .btn", paso="abierto", angosta=True),
     Pantalla("invitar", "invitar-tunel", ".pasos-tunel", INVITAR, paso="sin_router", vacio=True, angosta=True),
     Pantalla("inicio", "inicio-solo-mirar", "#miPermiso", modo="agente", permiso="mirar"),
     Pantalla("ajustes", "ajustes-otras-red", "[data-cat=otras] .alerta.AVISO", *ajuste("otras"), modo="agente", otra_red=True),

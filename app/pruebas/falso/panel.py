@@ -452,6 +452,11 @@ class Panel:
         cambio = getattr(self, "_a_" + tipo, None)
         return {"ok": True, "mensaje": (cambio(d) if cambio else None) or "Hecho."}
 
+    def amigo(self, d):
+        j, on = self.jugadores, self.servidor == "prendido"
+        return {"version": "Minecraft " + MC, "causas": S.causas({"nombre": d.get("nombre"), "prendido": on, "conectados": [c["nombre"] for c in j["conectados"]], "maximo": 10,
+                "lista_activa": self.lista_activa, "lista": j["lista_blanca"], "baneados": [b["nombre"] for b in j["baneados"]], "version": "Minecraft " + MC, "firewall": True})}
+
     def ver_paso(self, d):
         abierto = self.paso == "abierto"
         return {"estado": self.paso, "texto": S.PASO_MENSAJES.get(self.paso, "") if self.paso in ("sin_router", "proveedor", "ocupado") else "",
@@ -568,6 +573,7 @@ RUTAS = {
     ("POST", "/api/imagen"): _fijo({"img": ICONO_MOD}),
     ("POST", "/api/iconos_mods"): lambda p, d: {"iconos": {m["archivo"]: ICONO_MOD for m in p.mods[:3]}, "sin_verificar": [m["archivo"] for m in p.mods[3:4]]},
     ("POST", "/api/roles"): Panel.roles,
+    ("POST", "/api/amigo"): Panel.amigo,
     ("POST", "/api/reglas"): _fijo({"ok": True, "reglas": {k: {"nombre": n, "valor": v, "tipo": t} for k, (n, v, t) in REGLAS.items()}}),
     ("POST", "/api/mundos/detalle"): Panel.detalle_mundo,
     ("POST", "/api/mundos/lista"): Panel.lista_mundo,

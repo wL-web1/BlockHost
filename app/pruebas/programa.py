@@ -13,7 +13,7 @@ if APP not in sys.path:
     sys.path.insert(0, APP)
 
 PARTES = ("servidor", "nucleo", "ventanas", "sesiones", "ordenes", "red", "conexion", "diagnostico", "cambios", "imagenes",
-          "versiones", "crear", "actualizar", "autoapagado", "seguridad", "proyecto", "acciones", "reporte", "paso")
+          "versiones", "crear", "actualizar", "autoapagado", "seguridad", "proyecto", "acciones", "reporte", "paso", "amigo")
 
 
 class Programa:

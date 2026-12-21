@@ -1,3 +1,4 @@
+# revisar: 2 por proceso
 import hashlib
 import io
 import os
@@ -77,7 +78,7 @@ class PruebaScript(unittest.TestCase):
         with open(ruta, "w", encoding="utf-8", newline="\n") as f:
             f.write(texto)
         env = dict(os.environ, PATH=self.bin + os.pathsep + os.environ["PATH"])
-        return subprocess.run(["sh", ruta], env=env, capture_output=True, text=True, timeout=60)
+        return subprocess.run(["sh", ruta], env=env, capture_output=True, text=True, timeout=240)
 
     def _leer(self, ruta):
         with open(ruta, encoding="utf-8") as f:

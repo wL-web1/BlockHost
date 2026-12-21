@@ -26,6 +26,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import nucleo   # noqa: F401   va antes que paramiko: avisa si falta una libreria
 import paramiko
 
+from amigo import por_que_no_entra
 from acciones import abrir_eula, accion, prender
 from actualizar import SECCION_OK, aplicar_al_abrir, info_actualizacion
 from autoapagado import despertador_estado
@@ -456,6 +457,10 @@ class Manejador(BaseHTTPRequestHandler):
                         return self._json({"png": ""})
                 _, out, _ = SESION.ejecutar("base64 -w0 ~/minecraft-server/server-icon.png 2>/dev/null | head -c 140000")
                 return self._json({"png": out.strip() if re.fullmatch(r"[A-Za-z0-9+/=]*", out.strip()) else ""})
+            if ruta == "/api/amigo":
+                if SESION._pw is None:
+                    return self._json({"error": "sin_sesion"}, 401)
+                return self._json(por_que_no_entra(d))
             if ruta in ("/api/mundos/detalle", "/api/roles", "/api/reglas"):
                 if SESION._pw is None:
                     return self._json({"error": "sin_sesion"}, 401)

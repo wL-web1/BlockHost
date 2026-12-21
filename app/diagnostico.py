@@ -16,6 +16,8 @@ def _java_de_clase(n):
         return "?"
 
 
+# el jugador de una linea del registro: "]: Ana (/1.2.3.4:5) ..." o "...[id=..., name=Ana, ...] ..."; nunca "Server" de "[Server thread/INFO]"
+QUIEN = re.compile(r"(?:name=|\]: (?:Disconnecting )?)(?!Disconnecting\b)(\w{3,16})(?![\w.@])[^\n]*?").pattern
 REGLAS_DIAG = [
     ("java_vieja", "mal", re.compile(r"class file version (\d+(?:\.\d+)?)\)?, this version of the Java Runtime only recognizes class file versions up to (\d+(?:\.\d+)?)"),
      lambda m: ("Java es muy viejo para este servidor",
@@ -65,13 +67,15 @@ REGLAS_DIAG = [
                 {"ir": "deshacer", "texto": "Ver respaldos"})),
     ("trabado", "aviso", re.compile(r"(A single server tick took [\d.]+ seconds|The server has stopped responding|Considering it to be crashed)"),
      lambda m: ("El servidor se trabó", "Minecraft dejó de responder por mucho tiempo y se cerró solo. Suele ser un mod con problemas, una zona con demasiadas cosas (granjas, animales) o poca RAM.", None)),
-    ("no_lista", "info", re.compile(r"(?:name=|\]: (?:Disconnecting )?)(?!Disconnecting\b)(\w{3,16})(?![\w.@])[^\n]*?You are not white-?listed"),
+    ("no_lista", "info", re.compile(QUIEN + r"You are not white-?listed"),
      lambda m: (f"{m.group(1)} intentó entrar y no está en la lista blanca", f"{m.group(1)} no pudo entrar porque solo pueden jugar los de la lista. Si es tu amigo, agrégalo.",
                 {"accion": {"tipo": "whitelist", "op": "add", "nombre": m.group(1)}, "texto": f"Dejar entrar a {m.group(1)}"})),
-    ("version_distinta", "info", re.compile(r"(\w{3,16}) lost connection: (?:Outdated (client|server)|Incompatible client)[^\n]*"),
+    ("version_distinta", "info", re.compile(QUIEN + r"lost connection: (?:Outdated (client|server)|Incompatible client)[^\n]*"),
      lambda m: (f"{m.group(1)} tiene otra versión de Minecraft", f"{m.group(1)} no pudo entrar porque su juego y el servidor tienen versiones distintas. "
                 "Tiene que abrir Minecraft en la misma versión que el servidor.", None)),
-    ("cuenta", "info", re.compile(r"(\w{3,16})[^\n]*?lost connection: Failed to verify username"),
+    ("mods_amigo", "info", re.compile(QUIEN + r"(?:lost connection|disconnected)[^\n]*?(?:requires (?:you to have )?(?:Fabric|Quilt|Forge|NeoForge)|[Mm]ismatched mod|missing mods|Incompatible mod|registry entr)[^\n]*"),
+     lambda m: (f"A {m.group(1)} le faltan mods", f"{m.group(1)} no pudo entrar porque no tiene los mods que usa tu servidor. Tiene que instalar los mismos en su PC.", None)),
+    ("cuenta", "info", re.compile(QUIEN + r"lost connection: Failed to verify username"),
      lambda m: (f"No se pudo verificar la cuenta de {m.group(1)}", "Los servidores de Microsoft no confirmaron su cuenta. Que abra Minecraft con su cuenta oficial y pruebe en unos minutos.", None)),
 ]
 
@@ -85,7 +89,7 @@ def explicar_errores(texto, resultado=""):
         vistos.add("freno")
     for id_, nivel, rx, hacer in REGLAS_DIAG:
         for m in rx.finditer(texto):
-            clave = id_ + ":" + (m.group(1) if id_ in ("no_lista", "version_distinta", "cuenta", "mod_falta", "mod_version") and m.groups() else "")
+            clave = id_ + ":" + (m.group(1) if id_ in ("no_lista", "version_distinta", "cuenta", "mods_amigo", "mod_falta", "mod_version") and m.groups() else "")
             if clave in vistos:
                 continue
             vistos.add(clave)
@@ -94,7 +98,7 @@ def explicar_errores(texto, resultado=""):
             if arreglo:
                 p["arreglo"] = arreglo
             problemas.append(p)
-            if id_ not in ("no_lista", "version_distinta", "cuenta"):
+            if id_ not in ("no_lista", "version_distinta", "cuenta", "mods_amigo"):
                 break      # una vez basta para los errores del servidor
     if any(p["id"] in ("mod_falta", "mod_version", "mod_conflicto", "mod_cliente") for p in problemas):
         problemas = [p for p in problemas if p["id"] != "mods_incompatibles"]      # ya hay una explicacion mas concreta

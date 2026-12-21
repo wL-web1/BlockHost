@@ -102,9 +102,19 @@ class PruebaFlujos(pi.ConNavegador):
         with Panel(paso="proveedor", vacio=True) as panel, self.navegador.abrir(panel) as g:
             g.tocar(pi.INVITAR)
             for texto, guardadas in (("192.168.1.50", []), ("mis primos", []), (" Primos.gl.joinmc.link:4021 ", [("primos.gl.joinmc.link", "4021")])):
-                g.p.locator(".fila-tunel input").fill(texto)
-                g.tocar(".fila-tunel .btn")
+                g.p.locator(".pasos-tunel input").fill(texto)
+                g.tocar(".pasos-tunel .fila-tunel .btn")
                 self.assertEqual([(d["direccion"], d["puerto"]) for d in panel.proyecto["direcciones"]], guardadas)
+            self.assertEqual(g.problemas(), [])
+
+    def test_por_que_no_entra_y_arreglarlo(self):
+        with Panel(paso="abierto") as panel, self.navegador.abrir(panel) as g:
+            g.tocar(pi.INVITAR)
+            g.p.locator("#porQue input").fill("Beto_99")
+            g.tocar("#porQue .btn")
+            g.tocar("#pag-invitar .alerta.AVISO .btn")                    # Dejar entrar a Beto_99
+            self.assertIn("Beto_99", panel.jugadores["lista_blanca"])
+            g.p.locator("#pag-invitar .alerta.OK", has_text="Tu servidor está bien").wait_for()
             self.assertEqual(g.problemas(), [])
 
 

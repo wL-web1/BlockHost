@@ -29,6 +29,7 @@ PANTALLAS_ROTAS = (
     ("mundos", "/api/mundos", (menu("contenido"), "#tab-mundos"), {}),
     ("reglas del mundo", "/api/reglas", (menu("contenido"), "#tab-mundos"), {}),
     ("invitar amigos", "/api/paso", (pi.INVITAR,), {}),
+    ("por que no entra", "/api/amigo", (pi.INVITAR, "#porQue .btn"), {}),
     ("respaldos", "/api/respaldos", (menu("deshacer"),), {}),
     ("servidor dormido", "/api/despertador", ajuste("dormido"), {"modo": "remoto"}),
     ("memoria", "/api/memoria", ajuste("ram"), {}),
