@@ -45,6 +45,8 @@ import internet
 import modpacks
 import traidos
 import progreso
+from avisos import avisar_aqui, usar_avisos_pc, ver_avisos, ver_avisos_pc, ver_eventos, vigilar
+from botones import ver_botones
 from imagenes import cabeza_jugador, iconos_mods, imagen_modrinth
 from para_jugar import para_jugar
 from lugar import EN_USO
@@ -73,6 +75,7 @@ from versiones import detalle_version, versiones_minecraft
 from actualizar import actualiza_sola, buscar_actualizacion, instalar_actualizacion   # noqa: F401
 from conexion import _pedir_codigo_local                              # noqa: F401
 from nucleo import DATOS, RAIZ, VERSION                               # noqa: F401
+from botones import puede_tocar                                       # noqa: F401
 from ventanas import ventana_abierta                                  # noqa: F401
 
 
@@ -92,7 +95,7 @@ PUERTOS_VENTANA = (25610, 25611, 25612)      # fuera de los del agente y de los 
 RUTAS_LOCALES = {"/api/ping", "/api/actualizacion", "/api/sesion", "/api/proyecto", "/api/proyecto/guardar",
                  "/api/login", "/api/logout", "/api/imagen", "/api/cabeza", "/api/agente/buscar",
                  "/api/agente/emparejar", "/api/agente/prender", "/api/agente/olvidar", "/api/agente/activar",
-                 "/api/agente/estado_local", "/api/agente/activar_remoto", "/api/abrir_descargas", "/api/reporte", "/api/pin"}
+                 "/api/agente/estado_local", "/api/agente/activar_remoto", "/api/abrir_descargas", "/api/reporte", "/api/pin", "/api/avisos/pc"}
 REPORTE = [""]                      # el ultimo reporte que vio la persona
 ACCIONES_LOCALES = ("copiar_respaldo", "actualizar_blockhost", "reiniciar_actualizacion", "descargar_actualizacion", "actualizar_solo",
                     "abrir_pagina_blockhost", "abrir_tunel", "abrir_guia_consolas")
@@ -279,6 +282,14 @@ class Manejador(BaseHTTPRequestHandler):
                 return self._json({"ok": True})
             if ruta == "/api/avance":             # por donde va el trabajo largo de ahora
                 return self._json(progreso.ver())
+            if ruta == "/api/avisos/pc" and self._ventana():
+                return self._json(ver_avisos_pc())
+            if ruta == "/api/avisos/eventos":
+                return self._json(ver_eventos())
+            if ruta == "/api/avisos":
+                return self._json(ver_avisos())
+            if ruta == "/api/botones":
+                return self._json(ver_botones())
             if ruta == "/api/actualizacion":
                 return self._json(info_actualizacion("forzar=1" in self.path))
             if ruta == "/api/sesion":
@@ -424,6 +435,8 @@ class Manejador(BaseHTTPRequestHandler):
                 if not self._ventana():
                     return self._json({"error": "BlockHost no encontró eso. Actualízalo en todas tus PCs."}, 404)
                 return self._json(usar_pin(d))
+            if ruta == "/api/avisos/pc" and self._ventana():
+                return self._json(usar_avisos_pc(d))
             if ruta == "/api/reporte":             # "Reportar un problema": primero se ve, y luego se guarda ese mismo texto
                 if not self._ventana():
                     return self._json({"error": "BlockHost no encontró eso. Actualízalo en todas tus PCs."}, 404)
@@ -673,6 +686,8 @@ def main():
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     threading.Thread(target=vigilar_pendientes, daemon=True).start()
     threading.Thread(target=mantener_paso, daemon=True).start()
+    threading.Thread(target=vigilar, daemon=True).start()
+    threading.Thread(target=avisar_aqui, daemon=True).start()
     if PUEDE_WINDOWS:
         threading.Thread(target=vigilar_windows, daemon=True).start()
     if ventana_propia(url, esperar=diario.esperar):           # al cerrar la ventana se cierra todo

@@ -296,6 +296,8 @@ def _clase_manejador(app, estado):
                 return self._enviar({"casa": en_casa()})
             if ruta == "/api/agente/bajar":
                 return self._bajar()
+            if ruta == "/api/botones":
+                return self._enviar(app.ver_botones(self._permiso))
             return super().do_GET()
 
         def _bajar(self):
@@ -453,6 +455,8 @@ def _clase_manejador(app, estado):
                 self._anotar_quien(tipo, d, self._bien)
 
         def _hacer_accion(self, tipo, cuerpo):
+            if tipo == "boton" and not app.puede_tocar(self._permiso, json.loads(cuerpo).get("id")):
+                return self._enviar({"ok": False, "error": "Ese botón es solo del dueño del servidor.", "sin_permiso": True}, 403)
             if tipo == "abrir_pagina_blockhost":
                 return self._enviar({"error": "Esto se abre en tu PC, no en la del servidor."}, 400)
             if tipo == "firewall_windows" and self._quien != ID_LOCAL:      # el permiso de Windows sale en la PC del servidor
@@ -600,9 +604,9 @@ def _otro_agente_vivo(datos, huella):
         return False
 
 
-def _tomar_lock(datos):
+def _tomar_lock(datos, nombre="agente-instancia.lock"):
     """Bloqueo del sistema (agente-instancia.lock; agente.lock se reescribe entero y no se puede bloquear): lo tiene un solo agente vivo. -> archivo abierto (no cerrarlo) o None."""
-    f = open(os.path.join(datos, "agente-instancia.lock"), "a+b")
+    f = open(os.path.join(datos, nombre), "a+b")
     try:
         if sys.platform.startswith("win"):
             import msvcrt
@@ -724,6 +728,7 @@ def main_agente(app):
         app.anotar(f"agente: no se pudo responder busquedas en la red: {e}")
     threading.Thread(target=app.vigilar_pendientes, daemon=True).start()
     threading.Thread(target=app.mantener_paso, daemon=True).start()
+    threading.Thread(target=app.vigilar, daemon=True).start()
     if sys.platform.startswith("win"):
         threading.Thread(target=app.vigilar_windows, daemon=True).start()
     threading.Thread(target=_actualizar_solo, args=(app,), daemon=True).start()

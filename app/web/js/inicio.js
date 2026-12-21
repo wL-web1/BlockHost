@@ -30,6 +30,8 @@ definir("inicio", {
       boton("Crear servidor", "mas", "", () => irA("instalar"))));
     this.pasos = el("div");
     this.tecnico = masDetalles("Cómo va la PC", this.stats); this.tecnico.classList.add("como-va");
+    this.alFinal = el("div", { class: "inicio-pie" }, boton("Ordenar Inicio", "lista", "gris mini", () => Tarjetas.cambiar()),
+      boton("Crear un botón", "mas", "gris mini solo-dueno", () => Botones.editar()));
     this.hero = el("section", { class: "tarjeta hero" },
       el("div", { class: "hero-fila" }, this.iconoSrv, el("div", { class: "hero-txt" }, this.cajaNombre, this.datosSrv), el("span", { class: "espacio" }), this.accionesSrv),
       this.notaSrv);
@@ -43,11 +45,9 @@ definir("inicio", {
       this.lento,
       this.alertas,
       resultado(this.salida),
-      el("div", { class: "rejilla dos" },
-        this.tarjetaDirs,
-        el("section", { class: "tarjeta", id: "jugandoAhora" }, h3(0, 0, "Jugando ahora", el("span", { class: "acciones" }, boton("Ver jugadores", null, "gris mini", () => irA("jugadores")))), this.jug)),
-      this.pasos,
-      this.tecnico);
+      Tarjetas.crear({ entrar: this.tarjetaDirs, pasos: this.pasos, pc: this.tecnico, botones: Botones.crear(),
+        jugando: el("section", { class: "tarjeta", id: "jugandoAhora" }, h3(0, 0, "Jugando ahora", el("span", { class: "acciones" }, boton("Ver jugadores", null, "gris mini", () => irA("jugadores")))), this.jug) }),
+      this.alFinal);
   },
   async cargar() {
     // servidor dormido: se pregunta cada ~30 s, sin esperar; si falla (version vieja) se ignora
@@ -96,6 +96,7 @@ definir("inicio", {
       api("/api/instalado", {}).then(i => { this.instalado = !!(i.instalado || i.carpeta || i.servicio); }).catch(() => { this.instalado ??= null; })
         .then(() => { if (ultimoEstado) this.pintarMc(ultimoEstado); });
     if (((this.p || {}).direcciones || []).some(d => d.nota === Paso.nota) && viejo("pasoHora", 1800000)) Paso.revisar().catch(() => {});
+    if (viejo("botHora", 60000)) Botones.cargar();
     if (viejo("jugHora", 30000)) api("/api/jugadores").then(j => { ultimosJugadores = j; luego(); }).catch(() => {});
     if (viejo("respHora", 300000)) api("/api/respaldos").then(rs => { guardarInfoRespaldos(rs); luego(); }).catch(() => {});
   },
@@ -117,7 +118,7 @@ definir("inicio", {
     const NIVEL = { mal: "CRITICO", aviso: "AVISO", info: "INFO" };
     const grave = lista.some(p => p.nivel === "mal");
     // lo que hay que arreglar va antes que nada; un dato suelto no le quita el lugar a tu servidor
-    const sitio = lista.every(p => p.nivel === "info") ? this.tecnico : this.estado;
+    const sitio = lista.every(p => p.nivel === "info") ? this.alFinal : this.estado;
     if (this.diag.nextSibling !== sitio) sitio.before(this.diag);
     vaciar(this.diag, el("section", { class: "tarjeta diag" + (grave ? " grave" : "") },
       h3(0, 0, grave ? "Qué pasó" : "Para que sepas", el("span", { class: "acciones" },
@@ -307,7 +308,7 @@ const irASub = (seccion, sub) => irA(seccion + "/" + sub);
 const Guia = {
   clave: base => base + ":" + (claveAbierta || "?"),
   pasosOcultos() { return localStorage.getItem(this.clave("guiaPasosOcultos")) === "1"; },
-  mostrarPasos() { localStorage.removeItem(this.clave("guiaPasosOcultos")); this.firma = null; irA("inicio"); if (PAGINAS.inicio) this.pintar(PAGINAS.inicio); },
+  mostrarPasos() { Tarjetas.mostrar("pasos"); localStorage.removeItem(this.clave("guiaPasosOcultos")); this.firma = null; irA("inicio"); if (PAGINAS.inicio) this.pintar(PAGINAS.inicio); },
   marcarPrendido() { localStorage.setItem(this.clave("guiaPrendido"), "1"); },
   // lo que se sabe del servidor; null = todavia no se sabe (no se marca ni se sugiere)
   datos(ini) {

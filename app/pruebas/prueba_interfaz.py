@@ -73,6 +73,8 @@ PENDIENTES = ({"id": "p1", "tipo": "mod_instalar", "datos": {"slug": "ferrite-co
 
 NUEVAS = ({"archivo": "LuckPerms-5.4.150.jar", "nombre": "LuckPerms", "de": "5.4.150", "a": "5.5.95"}, {"archivo": "Vault-1.7.3.jar", "nombre": "Vault", "de": "1.7.3", "a": "1.7.4"})
 INVITAR = "#btnInvitar"
+BOTONES = ({"nombre": "Hacer de día", "comando": "time set day", "ayudante": True}, {"nombre": "Quitar la lluvia", "comando": "weather clear"},
+           {"nombre": "A dormir", "comando": "say A dormir, ya es tarde", "confirmar": True})
 PANTALLAS = (
     # ---- la entrada
     Pantalla("entrada", "entrada-pregunta", "#bvPregunta", modo="entrada", angosta=True),
@@ -100,6 +102,10 @@ PANTALLAS = (
     Pantalla("inicio", "inicio-pendientes", ".pend-caja", pendientes=PENDIENTES, actualizacion="lista", angosta=True),
     Pantalla("inicio", "inicio-version-nueva", "#bannerActualizacion", actualizacion="manual"),
     Pantalla("inicio", "inicio-direcciones", ".editor-dirs", "#pag-inicio .tarjeta-cab .btn:has-text('Edit')"),
+    Pantalla("inicio", "inicio-botones", ".botones-propios", botones=BOTONES, angosta=True),
+    Pantalla("inicio", "inicio-ordenar", ".lista-orden", ".inicio-pie .btn", angosta=True),
+    Pantalla("inicio", "inicio-crear-boton", VENTANA, ".inicio-pie .btn:last-child"),
+    Pantalla("inicio", "inicio-cambiar-botones", ".lista-orden", "#pag-inicio .tarjeta:has(.botones-propios) .acciones .btn", botones=BOTONES, angosta=True),
     Pantalla("inicio", "inicio-registro", ".registro-diag", "#pag-inicio .diag .acciones .btn:last-child"),
     Pantalla("inicio", "inicio-sin-servidor", ".sin-servidor svg", menu("inicio"), servidor="sin crear", vacio=True, angosta=True),
     Pantalla("inicio", "recorrido", "#recorrido", *ajuste("recorrido"), angosta=True),
@@ -139,6 +145,8 @@ PANTALLAS = (
     Pantalla("ajustes", "ajustes-linux", ".categorias", menu("ajustes"), modo="remoto"),
     Pantalla("ajustes", "ajustes-apariencia", "[data-cat=apariencia] .segmentos", *ajuste("apariencia")),
     Pantalla("ajustes", "ajustes-chat", "[data-cat=chat] input", *ajuste("chat")),
+    Pantalla("ajustes", "ajustes-avisos", ".avisos-tabla", *ajuste("avisos"), discord=True, angosta=True),
+    Pantalla("ajustes", "ajustes-avisos-sin-discord", ".avisos-tabla", *ajuste("avisos"), modo="agente", angosta=True),
     Pantalla("ajustes", "ajustes-sesion", "[data-cat=sesion] .pie-cat", *ajuste("sesion")),
     Pantalla("ajustes", "ajustes-sesion-linux", "[data-cat=sesion] .pie-cat", *ajuste("sesion"), modo="remoto"),
     Pantalla("ajustes", "ajustes-energia", "[data-cat=energia] .ctl-boton", *ajuste("energia"), modo="remoto"),

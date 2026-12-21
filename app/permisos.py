@@ -13,12 +13,13 @@ PERMISOS = (DUENO, AYUDANTE, MIRAR)
 NOMBRES = {DUENO: "Dueño", AYUDANTE: "Ayudante", MIRAR: "Solo mirar"}
 
 RUTAS_MIRAR = {
-    "/api/ping", "/api/sesion", "/api/servidores", "/api/estado", "/api/avance", "/api/jugadores", "/api/respaldos", "/api/mundos", "/api/diagnostico", "/api/fluidez", "/api/paso", "/api/amigo", "/api/despertador", "/api/horarios", "/api/bedrock",
+    "/api/ping", "/api/sesion", "/api/servidores", "/api/estado", "/api/avance", "/api/avisos/eventos", "/api/jugadores", "/api/respaldos", "/api/mundos", "/api/diagnostico", "/api/fluidez", "/api/paso", "/api/amigo", "/api/despertador", "/api/horarios", "/api/bedrock",
     "/api/pendientes", "/api/mundos/lista", "/api/mundos/detalle", "/api/roles", "/api/reglas", "/api/loader", "/api/icono", "/api/memoria",
     "/api/instalado", "/api/cabeza", "/api/iconos_mods", "/api/para_jugar", "/api/imagen", "/api/windows", "/api/procesos",
 }
-RUTAS_AYUDANTE = RUTAS_MIRAR | {"/api/mods/buscar", "/api/mods/novedades", "/api/texturas/buscar", "/api/texturas/elegir", "/api/registro", "/api/seguridad", "/api/agente/bajar"}
+RUTAS_AYUDANTE = RUTAS_MIRAR | {"/api/botones", "/api/mods/buscar", "/api/mods/novedades", "/api/texturas/buscar", "/api/texturas/elegir", "/api/registro", "/api/seguridad", "/api/agente/bajar"}
 ACCIONES_AYUDANTE = {
+    "boton",                 # solo los que el dueno marco para el Ayudante (ver botones.py)
     "servidor_abrir", "servicio", "mensaje", "expulsar", "teleport", "modo_jugador", "whitelist", "lista_mundo", "regla", "respaldo_ahora", "ajustes_vivo",
     "ajustes_servidor", "mod_instalar", "mods_actualizar", "mod_estado", "mundo_crear", "mundo_traer", "mundo_cambiar", "mundo_duplicar", "mundo_renombrar", "mundo_renombrar_activo", "icono_servidor", "pendientes_aplicar", "pendientes_quitar",
 }
@@ -30,6 +31,7 @@ FRASES = {
     "servicio": ("Cambió el servidor", "accion"), "mensaje": ("Mandó un mensaje", None), "expulsar": ("Expulsó a un jugador", "nombre"),
     "teleport": ("Teletransportó a un jugador", "jugador"), "modo_jugador": ("Cambió el modo de un jugador", "nombre"), "rol": ("Cambió los permisos de un jugador", "nombre"),
     "whitelist": ("Cambió la lista blanca", "nombre"), "lista_mundo": ("Cambió la lista blanca de un mundo", "nombre"), "regla": ("Cambió una regla del mundo", "nombre"),
+    "boton": ("Usó un botón propio", None), "botones_guardar": ("Cambió los botones propios", None), "avisos_guardar": ("Cambió los avisos", None), "avisos_probar": ("Probó los avisos", None),
     "rcon": ("Usó la consola", "comando"), "respaldo_ahora": ("Hizo un respaldo", None), "restaurar": ("Restauró un respaldo", "archivo"),
     "borrar_respaldo": ("Borró un respaldo", "archivo"), "opciones_respaldos": ("Cambió las opciones de los respaldos", None), "ajustes_vivo": ("Cambió los ajustes del servidor", None), "ajustes_servidor": ("Cambió los ajustes del servidor", None),
     "mod_instalar": ("Instaló un mod o plugin", "slug"), "mods_actualizar": ("Actualizó mods o plugins", None), "mod_estado": ("Activó o desactivó un mod o plugin", "archivo"), "mod_borrar": ("Borró un mod o plugin", "archivo"),

@@ -146,6 +146,7 @@ const ESTADOS_DORMIDO = { despierto: ["ok", "Despierto"], durmiendo: ["dormido",
 const CATEGORIAS = [
   ["apariencia", "sol", "Apariencia", "Tema, color, letra e idioma"],
   ["chat", "mensaje", "Chat", "Tu nombre en los mensajes"],
+  ["avisos", "campana", "Avisos", "En Discord o en esta PC"],
   ["sesion", "enlace", "Sesión y conexión", "PC, usuario y cerrar sesión"],
   ["energia", "energia", "Energía de la PC", "Reiniciar o apagar la PC del servidor"],
   ["horarios", "reloj", "Horarios", "Reiniciar, prender y apagar solo"],
@@ -195,6 +196,7 @@ definir("ajustes", {
       apariencia: panelApariencia(tema),
       chat: [el("div", { class: "ajustes-rejilla" }, control("Nombre en el chat", this.nombreMsg)),
         nota("Así sales en el chat cuando mandas mensajes desde aquí."), pie(boton("Guardar", "check", "", () => this.guardarNombre()))],
+      avisos: [PanelAvisos.crear()],
       sesion: [this.sesion],
       energia: [el("div", { class: "ajustes-rejilla" },
           grande("reiniciar", "Reiniciar la PC", "Unos 2 minutos sin servidor", "", () => energiaPC("reboot")),
@@ -391,6 +393,7 @@ definir("ajustes", {
     if (c === "rendimiento") { const p = PAGINAS.rendimiento; if (!p.pausado) await p.cargar(); return; }
     if (c === "seguridad") return PAGINAS.seguridad.cargar();
     if (c === "sesion") this.pintarSesion();
+    if (c === "avisos") PanelAvisos.cargar();
     if (c === "chat") api("/api/sesion").then(s => { if (document.activeElement !== this.nombreMsg) this.nombreMsg.value = s.nombre_mensajes || ""; }).catch(() => {});
     if (c === "horarios") Horarios.cargar();
     if (c === "bedrock") Bedrock.cargar();

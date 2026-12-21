@@ -329,6 +329,35 @@ class Motor(Base):
                 self.assertEqual(pcts[n], sorted(pcts[n]))
         self.assertEqual(progreso.ver(), {"trabajo": None})
 
+    def test_un_boton_propio_y_los_avisos_con_un_minecraft_que_corre(self):
+        """El comando del boton llega al servidor; prender, entrar, caerse y respaldar dan un aviso cada uno."""
+        avisos, dicho, vigias = self.S.modulos["avisos"], [], {}
+        self.S.accion({"tipo": "avisos_guardar", "discord": "https://discord.com/api/webhooks/123456789012345678/" + "a" * 60, "cuando": list(avisos.EVENTOS)})
+        self.addCleanup(lambda: avisos.ESTADO["lock"].close())
+        ping = casa.N.ping_minecraft
+        with mock.patch.object(avisos, "_discord", lambda url, texto: dicho.append(texto) or ""), \
+                mock.patch.object(casa.N, "ping_minecraft", lambda *a: ping(*a) if casa.vivos() else {"en_linea": False}):          # apagado, preguntar tarda segundos
+            vigias = avisos.una_vuelta(vigias)
+            casa.falso(jugadores=["Ana"])
+            self.prender()
+            vigias = avisos.una_vuelta(avisos.una_vuelta(vigias))
+            self.assertEqual(dicho, ["El servidor ya está prendido.", "Ana entró a jugar."])
+            self.S.accion({"tipo": "botones_guardar", "botones": [{"nombre": "Decir", "comando": "/say A  dormir"}]})
+            self.assertEqual(self.S.accion({"tipo": "boton", "id": self.S.ver_botones()["botones"][0]["id"]})[0], 0)
+            self.assertIn("A  dormir", casa.leer("logs", "latest.log"))
+            self.S.accion({"tipo": "respaldo_ahora"})
+            vigias = avisos.una_vuelta(avisos.una_vuelta(vigias))
+            for p in casa.vivos():
+                p.kill()
+                p.wait(10)
+            vigias = avisos.una_vuelta(avisos.una_vuelta(vigias))
+            self.assertEqual(dicho[2:], ["Hay un respaldo nuevo.", "El servidor se cayó."])
+            self.prender()
+            vigias = avisos.una_vuelta(avisos.una_vuelta(vigias))
+            self.S.accion({"tipo": "servicio", "nombre": "minecraft", "accion": "stop"})
+            avisos.una_vuelta(avisos.una_vuelta(vigias))
+        self.assertEqual(dicho[4:], ["El servidor ya está prendido.", "El servidor se apagó."])          # Ana entro hace nada: no se repite
+
     def test_un_cambio_dice_sus_tres_pasos(self):
         progreso, vistos = self.S.modulos["progreso"], []
         paso = progreso.paso

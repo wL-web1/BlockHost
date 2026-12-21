@@ -105,6 +105,7 @@ const ICONOS = {
   monitor: ["M3 4h18v12H3z", "M8 21h8M12 16v5"],
   flecha: ["M5 12h14", "M13 6l6 6-6 6"],
   abajo: ["M6 9l6 6 6-6"],
+  arriba: ["M6 15l6-6 6 6"],
   descarga: ["M12 3v12", "M7 10l5 5 5-5", "M4 21h16"],
   enviar: ["M4 12l16-8-6 16-2-7z"],
   puerta: ["M5 21V3h11v18", "M16 21h3", "M12 12h.01"],
@@ -390,7 +391,7 @@ async function apiReal(ruta, cuerpo) {
   if (r.status === 423) { Pin.pedir(); throw new Error("Escribe tu PIN."); }
   if (r.status === 401 && j.error === "sin_sesion") { if (sesionActiva) sesionTerminada("La sesión se cerró. Vuelve a entrar."); throw new Error("Sin sesion"); }
   if (r.status === 401 && j.error === "sin_acceso") { sinAcceso(); throw Object.assign(new Error("Sin sesion"), { datos: j }); }
-  if (!r.ok) throw Object.assign(new Error(j.error || `No se pudo. Prueba otra vez (respuesta ${r.status}).`), { datos: j });
+  if (!r.ok) throw Object.assign(new Error(j.error || `No se pudo. Prueba otra vez (respuesta ${r.status}).`), { datos: j, codigo: r.status });
   return j;
 }
 // la PC del servidor le quito el acceso a esta PC: volver al inicio (con "Tus servidores")

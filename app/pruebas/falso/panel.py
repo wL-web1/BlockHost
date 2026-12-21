@@ -55,6 +55,7 @@ ACCIONES = {*S.ACCIONES_VARIOS, "servicio", "whitelist", "rol", "modo_jugador", 
             "copiar_respaldo", "restaurar", "opciones_respaldos", "opciones_windows", "firewall_windows", "despertador", "horarios", "puerto_bedrock", "abrir_guia_consolas", "aceptar_eula", "energia", "matar", "prioridad",
             "regla", "arreglar", "password", "nombre_mensajes", "ajustes_vivo", "lista_mundo", "mundo_renombrar", "mundo_borrar", "mundo_duplicar", "mundo_traer",
             "mod_borrar", "mods_actualizar", "pendientes_aplicar", "pendientes_quitar", "instalar_servidor", "cambiar_version", "abrir_pagina_blockhost", "reiniciar_actualizacion", "actualizar_solo", "descargar_actualizacion", "paso", "abrir_tunel",
+            "boton", "botones_guardar", "avisos_guardar", "avisos_probar",
             *S.CON_REINICIO}
 
 
@@ -191,7 +192,7 @@ class Panel:
     """Un BlockHost de mentira con su estado en memoria. Se usa con `with` o con cerrar()."""
     ahora = AHORA
 
-    def __init__(self, modo="windows", servidor="prendido", vacio=False, guardados=(), linux=None, actualizacion=None, pendientes=(), puerto=0, otra_red=False, permiso="dueno", fluidez="bien", sin_internet=False, paso="cerrado", pin=None, tipo="fabric", novedades=(), con_modpack=False, varios=False, trabajo=None, bedrock=None):
+    def __init__(self, modo="windows", servidor="prendido", vacio=False, guardados=(), linux=None, actualizacion=None, pendientes=(), puerto=0, otra_red=False, permiso="dueno", fluidez="bien", sin_internet=False, paso="cerrado", pin=None, tipo="fabric", novedades=(), con_modpack=False, varios=False, trabajo=None, bedrock=None, botones=(), discord=False):
         if modo not in MODOS or servidor not in SERVIDOR:
             raise ValueError(f"modo {MODOS} y servidor {SERVIDOR}")
         self.modo = None if modo == "entrada" else modo
@@ -204,6 +205,8 @@ class Panel:
         if varios:
             self.servidores.append({"id": "creativo", "nombre": "Creativo", "instalado": True, "prendido": True, "puerto": 25566, "pendientes": 1})
         self.abierto = "principal"
+        self.botones = [{"id": f"0000000{i}", "confirmar": False, "ayudante": False, **b} for i, b in enumerate(botones)]
+        self.discord, self.avisa, self.avisa_pc = discord, ["prendio", "cayo", "entro"], []
         self.trabajo = trabajo                 # lo que contesta /api/avance: {"pasos": [...], "paso": 2, "pct": 43}
         self.pausa = None                      # un threading.Event: las acciones no contestan hasta que se suelte
         self.tipo, self.novedades = tipo, [dict(n) for n in novedades]
@@ -648,6 +651,19 @@ class Panel:
     def _a_pendientes_quitar(self, d):
         self.pendientes = [p for p in self.pendientes if d["id"] not in ("todos", p["id"])]
 
+    def _a_boton(self, d):
+        return self._a_rcon(next(b for b in self.botones if b["id"] == d["id"]))
+
+    def _a_botones_guardar(self, d):
+        self.botones = [{"id": f"0000001{i}", **b} for i, b in enumerate(d["botones"])]
+
+    def _a_avisos_guardar(self, d):
+        self.discord, self.avisa = bool(d.get("discord", self.discord)), d.get("cuando", self.avisa)
+
+    def avisos_pc(self, d):
+        self.avisa_pc = (d or {}).get("cuando", self.avisa_pc)
+        return {"puede": True, "cuando": self.avisa_pc, "ok": True}
+
     def _a_instalar_servidor(self, d):
         self.servidor = "creando"
 
@@ -667,6 +683,10 @@ RUTAS = {
     ("GET", "/api/paso"): Panel.ver_paso,
     ("GET", "/api/estado"): Panel.estado,
     ("GET", "/api/servidores"): Panel.ver_servidores,
+    ("GET", "/api/botones"): lambda p, d: {"botones": p.botones},
+    ("GET", "/api/avisos"): lambda p, d: {"discord": p.discord, "cuando": p.avisa, "error": ""},
+    ("GET", "/api/avisos/pc"): Panel.avisos_pc,
+    ("POST", "/api/avisos/pc"): Panel.avisos_pc,
     ("GET", "/api/avance"): lambda p, d: {"trabajo": p.trabajo},
     ("GET", "/api/procesos"): Panel.ver_procesos,
     ("GET", "/api/jugadores"): Panel.ver_jugadores,

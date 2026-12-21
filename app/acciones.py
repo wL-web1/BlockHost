@@ -10,6 +10,8 @@ from agenda import cambio_el_nombre, poner_horarios
 from actualizar import buscar_actualizacion, descargar_actualizacion, instalar_actualizacion, poner_actualiza_sola, reiniciar_actualizacion
 from autoapagado import despertador_poner
 from cambiar import cambiar_version
+from avisos import guardar_avisos, probar_discord
+from botones import guardar_botones, tocar_boton
 from cambios import accion_mundos_mods, turno
 from consolas import GUIA_URL, accion_puerto
 from crear import instalar_servidor
@@ -45,8 +47,13 @@ def _restaurar(archivo):
         return SESION.root(f"bash /home/{SESION.usuario}/BlockHost/restaurar.sh {shlex.quote(ruta)}", timeout=1800)
 
 
+PROPIAS = {"boton": tocar_boton, "botones_guardar": guardar_botones, "avisos_guardar": guardar_avisos, "avisos_probar": probar_discord}
+
+
 def accion(d):
     tipo = d.get("tipo")
+    if isinstance(tipo, str) and tipo in PROPIAS:
+        return PROPIAS[tipo](d)
     if tipo == "instalar_servidor":
         return instalar_servidor(d)
     if tipo == "cambiar_version":

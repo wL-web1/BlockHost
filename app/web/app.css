@@ -1202,3 +1202,25 @@ body:not(.con-otras-pcs) .categoria[data-cat="otras"] { display: none; }
 .avance-pasos .ahora { color: var(--texto); font-weight: var(--p-semi); }
 .avance-pasos .hecho .paso-num { background: var(--ok-tenue); color: var(--ok); }
 .avance-pasos .ahora .paso-num { background: var(--acento); color: var(--sobre-acento); }
+
+/* ================================================================ Inicio a tu gusto (tarjetas.js, botones.js) */
+.inicio-tarjetas { display: flex; flex-wrap: wrap; gap: var(--e-4); }
+.inicio-tarjetas > * { flex: 1 1 100%; min-width: 0; }
+.inicio-tarjetas > .media { flex-basis: 420px; }          /* sola en su renglon, ocupa todo */
+.inicio-tarjetas > :empty { display: none; }
+.inicio-pie { display: flex; flex-wrap: wrap; gap: var(--e-2); }
+.lista-orden { margin: 0; list-style: none; }
+.lista-orden code { overflow-wrap: anywhere; font-family: var(--mono); }
+.botones-propios { flex-wrap: wrap; }
+.botones-propios .btn { max-width: 100%; white-space: normal; height: auto; min-height: var(--h-ctl); }
+
+/* ================================================================ Ajustes > Avisos */
+.avisos-tabla { font-size: var(--t-14); }
+.avisos-tabla :is(th, td) { position: static; padding: var(--e-3) 0; text-align: center; border-bottom: 1px solid var(--borde); }
+.avisos-tabla th:first-child { text-align: left; }
+.avisos-tabla :is(td, thead th:not(:first-child)) { width: 104px; }
+.avisos-tabla tbody th { font-weight: var(--p-medio); color: var(--texto); }
+.avisos-tabla tbody tr:last-child > * { border-bottom: 0; }
+.avisos-tabla .interruptor { vertical-align: middle; }
+.fila-enlace { display: flex; flex-wrap: wrap; gap: var(--e-2); }
+.fila-enlace input { flex: 1 1 260px; width: auto; }

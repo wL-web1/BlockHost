@@ -303,6 +303,12 @@ Asi no hacen falta reglas especiales por tema para cada caso.
   preguntar; con gente, una sola pregunta. Lo que borra o pierde datos pregunta siempre. Un trabajo largo
   sale en `conAvance()`: titulo, pasos y barra. La barra solo sale con un porcentaje medido de verdad
   (`/api/avance`); si no se puede medir, van solo los pasos.
+- **Inicio a tu gusto** (`js/tarjetas.js`): tu servidor y los problemas van siempre arriba; debajo,
+  `.inicio-tarjetas` con lo que la persona eligio y en su orden (`localStorage`, en esta PC). `.media` = cabe otra
+  al lado; sola, ocupa el renglon. Una tarjeta nueva se agrega a `TARJETAS` y a `Tarjetas.crear()`.
+  Las filas que se ordenan llevan flechas (`moverFila()`), no se arrastran: asi sirven con teclado.
+- **Tus botones** (`js/botones.js`): todos iguales y grises, con el nombre que les puso la persona (no se traduce).
+- **Avisos** (`js/panel-avisos.js`): una tabla de interruptores, que pasa contra donde se avisa.
 
 ## Apariencia (Ajustes > Apariencia)
 

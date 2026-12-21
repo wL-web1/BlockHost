@@ -1043,3 +1043,26 @@ IDIOMAS.agregar("en", {
   [/^No se encontró la cuenta de Xbox de (\S+)\. Revisa cómo se escribe\. Si su nombre lleva espacios, apaga la lista, que entre una vez y agrégalo\.$/, "Couldn't find the Xbox account $1. Check the spelling. If the name has spaces, turn off the list, let them join once and add them."],
   [/^Minecraft no encontró la cuenta '(.+)'\. Revisa cómo se escribe\. Si juega en consola o celular, activa su interruptor al agregarlo\.$/, "Minecraft couldn't find the account '$1'. Check the spelling. If they play on console or phone, turn on their switch when adding them."]
 ]);
+
+// fase 37: botones propios y avisos (app/botones.py, app/avisos.py)
+IDIOMAS.agregar("en", {
+  "Ese enlace no es de Discord. Empieza con https://discord.com/api/webhooks/": "That link isn't from Discord. It starts with https://discord.com/api/webhooks/",
+  "Discord ya no acepta ese enlace. Crea otro y conéctalo.": "Discord no longer accepts that link. Create another one and connect it.",
+  "Discord está ocupado. Prueba en un minuto.": "Discord is busy. Try again in a minute.",
+  "Discord no aceptó el aviso. Prueba otra vez.": "Discord didn't accept the notice. Try again.",
+  "No se pudo hablar con Discord. Revisa el internet de la PC del servidor.": "Couldn't reach Discord. Check the server PC's internet.",
+  "No se pudo guardar el enlace solo para tu usuario, así que no se guardó.": "Couldn't save the link for your user only, so it wasn't saved.",
+  "Primero conecta Discord.": "Connect Discord first.",
+  "Aviso de prueba mandado a Discord.": "Test notice sent to Discord.",
+  "Escribe el comando en una sola línea.": "Write the command on a single line.",
+  "Ese botón ya no existe. Vuelve a abrir Inicio.": "That button no longer exists. Open Home again.",
+  "Ese botón es solo del dueño del servidor.": "That button is only for the server owner.",
+  "Comando mandado.": "Command sent.",
+  "Usó un botón propio": "Used a custom button",
+  "Cambió los botones propios": "Changed the custom buttons",
+  "Cambió los avisos": "Changed the notices",
+  "Probó los avisos": "Tested the notices",
+}, [
+  [/^Ponle un nombre al botón, de hasta (\d+) letras\.$/, "Give the button a name, up to $1 letters."],
+  [/^Caben hasta (\d+) botones\. Borra alguno\.$/, "Up to $1 buttons fit. Delete one."],
+]);
