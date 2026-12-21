@@ -127,8 +127,13 @@ def poner(xms, xmx):
 
     nuevo = re.sub(r"^\s*ExecStart=.*java.*$", cambiar, texto, count=1, flags=re.M)
     shutil.copy2(f, f + ".novamc-anterior")
-    with open(f, "w") as h:
+    # se cambia de una vez: con medio archivo de servicio el servidor no volveria a prender
+    with open(f + ".nuevo", "w") as h:
         h.write(nuevo)
+        h.flush()
+        os.fsync(h.fileno())
+    shutil.copymode(f, f + ".nuevo")
+    os.replace(f + ".nuevo", f)
     subprocess.run(["systemctl", "daemon-reload"], check=False)
     salir({"ok": True, "mensaje": f"RAM de Minecraft: mínimo {xms} MB, máximo {xmx} MB."})
 

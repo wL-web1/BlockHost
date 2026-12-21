@@ -8,6 +8,7 @@ Carpetas (iguales que en Linux, para que los demas scripts funcionen sin cambios
   ~/BlockHost/arranque.json     como prenderlo: {"java", "xms", "xmx", "args"}
   ~/BlockHost/servidor.pid      {"pid", "inicio"} del Java que esta corriendo
   ~/BlockHost/parado            existe si el usuario lo apago a proposito (no es una caida)
+  ~/BlockHost/cambiando.json    {"pid", "inicio"} de quien esta cambiando el servidor: el vigilante no lo prende mientras
   ~/BlockHost/caidas.json       horas de las ultimas caidas (freno: 4 en 5 minutos)
   ~/BlockHost/opciones-windows.json  {"inicio", "no_dormir", "respaldo_diario", "hora_respaldo"}
   ~/BlockHost/guardian.pid      el vigilante en segundo plano (winsrv.py guardian)
@@ -29,6 +30,7 @@ ARRANQUE = os.path.join(NOVA, "arranque.json")
 PID_F = os.path.join(NOVA, "servidor.pid")
 PARADO_F = os.path.join(NOVA, "parado")
 CAIDAS_F = os.path.join(NOVA, "caidas.json")
+CAMBIANDO_F = os.path.join(NOVA, "cambiando.json")
 CONSOLA = os.path.join(DIR, "logs", "blockhost-consola.log")
 OPCIONES_F = os.path.join(NOVA, "opciones-windows.json")
 GUARDIAN_F = os.path.join(NOVA, "guardian.pid")
@@ -43,6 +45,7 @@ RUN_KEY = r"Software\Microsoft\Windows\CurrentVersion\Run"
 # el Java sigue vivo aunque se cierre BlockHost, y no abre ventana negra
 FLAGS = (0x00000008 | 0x00000200 | 0x08000000) if os.name == "nt" else 0     # DETACHED | NEW_PROCESS_GROUP | NO_WINDOW
 FRENO_CAIDAS, FRENO_SEGUNDOS = 4, 300
+MARCA_PRENDER = b"===== BlockHost: prendiendo"
 PASO_APAGADO_S = 1                  # cada cuanto se mira si ya se apago (las pruebas lo bajan)
 
 try:
@@ -63,6 +66,8 @@ def _guardar_json(ruta, datos):
     os.makedirs(os.path.dirname(ruta), exist_ok=True)
     with open(ruta + ".tmp", "w", encoding="utf-8") as f:
         json.dump(datos, f)
+        f.flush()
+        os.fsync(f.fileno())          # si se va la luz queda el archivo de antes o el nuevo, nunca medio
     os.replace(ruta + ".tmp", ruta)
 
 
@@ -103,6 +108,42 @@ def proceso():
         return None
 
 
+def _yo():
+    inicio = time.time()
+    if psutil is not None:
+        try:
+            inicio = psutil.Process(os.getpid()).create_time()
+        except psutil.Error:
+            pass
+    return {"pid": os.getpid(), "inicio": inicio}
+
+
+def _duenio_vivo(ruta):
+    """El pid anotado en `ruta` ({"pid", "inicio"}) si ese mismo proceso sigue vivo; si no, None."""
+    d = _leer_json(ruta)
+    if not isinstance(d, dict) or not isinstance(d.get("pid"), int):
+        return None
+    if psutil is None:
+        return d["pid"] if _vivo_win(d["pid"]) else None
+    try:
+        # que sea el mismo proceso: Windows reutiliza los numeros
+        return d["pid"] if abs(psutil.Process(d["pid"]).create_time() - float(d.get("inicio") or 0)) <= 5 else None
+    except (psutil.Error, ValueError):
+        return None
+
+
+def marcar_cambio(empieza):
+    """BlockHost avisa que esta cambiando el servidor. Si se cierra a mitad la marca deja de valer sola."""
+    if empieza:
+        _guardar_json(CAMBIANDO_F, _yo())
+    elif os.path.exists(CAMBIANDO_F):
+        os.remove(CAMBIANDO_F)
+
+
+def cambiando():
+    return _duenio_vivo(CAMBIANDO_F) is not None
+
+
 def puerto_abierto(puerto=None, espera=1.5):
     if puerto is None:
         puerto = _puerto_juego()
@@ -134,10 +175,16 @@ def _puerto_juego():
         return 25565
 
 
+def _ya_no_parado():
+    if os.path.exists(PARADO_F):
+        os.remove(PARADO_F)
+
+
 def prender():
     """Prende el servidor (si no esta prendido). Devuelve el PID."""
     p = proceso()
     if p:
+        _ya_no_parado()
         return p.pid if p is not True else _leer_json(PID_F, {}).get("pid")
     a = leer_arranque()
     if not a:
@@ -156,7 +203,7 @@ def prender():
     except OSError:
         pass
     salida = open(CONSOLA, "ab")
-    salida.write(f"\n===== BlockHost: prendiendo {time.strftime('%Y-%m-%d %H:%M:%S')} =====\n".encode())
+    salida.write(b"\n" + MARCA_PRENDER + f" {time.strftime('%Y-%m-%d %H:%M:%S')} =====\n".encode())
     salida.flush()
     cmd = [a["java"], f"-Xms{xms}M", f"-Xmx{xmx}M"] + [str(x) for x in a["args"]]
     hijo = subprocess.Popen(cmd, cwd=DIR, stdin=subprocess.DEVNULL, stdout=salida, stderr=subprocess.STDOUT,
@@ -169,11 +216,18 @@ def prender():
         except psutil.Error:
             pass
     _guardar_json(PID_F, {"pid": hijo.pid, "inicio": inicio})
-    try:
-        os.remove(PARADO_F)
-    except OSError:
-        pass
+    _ya_no_parado()
     return hijo.pid
+
+
+def termino_de_prender():
+    """True si Minecraft ya escribio "Done (" desde la ultima vez que se prendio (antes de eso todavia puede caerse)."""
+    try:
+        with open(CONSOLA, "rb") as f:
+            f.seek(max(0, os.path.getsize(CONSOLA) - 1_000_000))
+            return b"Done (" in f.read().rpartition(MARCA_PRENDER)[2]
+    except OSError:
+        return False
 
 
 def _rcon(cmd):
@@ -527,19 +581,7 @@ def abrir_firewall():
 
 # ------------------------------------------------------------------ vigilante en segundo plano
 def guardian_vivo():
-    d = _leer_json(GUARDIAN_F)
-    if not isinstance(d, dict) or not isinstance(d.get("pid"), int):
-        return None
-    pid = d["pid"]
-    if psutil is not None:
-        try:
-            p = psutil.Process(pid)
-            if abs(p.create_time() - float(d.get("inicio") or 0)) > 5:
-                return None
-            return pid
-        except (psutil.Error, ValueError):
-            return None
-    return pid if _vivo_win(pid) else None
+    return _duenio_vivo(GUARDIAN_F)
 
 
 def lanzar_guardian():
@@ -588,6 +630,8 @@ def jugadores_conectados():
 
 def vigilar_paso(estado_previo):
     """Una vuelta del vigilante. Devuelve el estado a guardar para la siguiente vuelta."""
+    if cambiando():          # apagado o caido a mitad de un cambio: de prenderlo se encarga quien lo esta cambiando
+        return estado_previo
     e = estado()
     if e["caido"] and not e["frenado"]:
         n = anotar_caida()
@@ -639,13 +683,7 @@ def _anotar(msg):
 def guardian(prender_al_inicio=False):
     if guardian_vivo():
         return
-    inicio = time.time()
-    if psutil is not None:
-        try:
-            inicio = psutil.Process(os.getpid()).create_time()
-        except psutil.Error:
-            pass
-    _guardar_json(GUARDIAN_F, {"pid": os.getpid(), "inicio": inicio})
+    _guardar_json(GUARDIAN_F, _yo())
     _anotar("vigilante iniciado")
     if prender_al_inicio and leer_arranque():
         try:

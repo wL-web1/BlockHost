@@ -23,6 +23,7 @@ import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
+import diario
 import nucleo   # noqa: F401   va antes que paramiko: avisa si falta una libreria
 import paramiko
 
@@ -30,7 +31,7 @@ from amigo import por_que_no_entra
 from acciones import abrir_eula, accion, prender
 from actualizar import SECCION_OK, aplicar_al_abrir, info_actualizacion
 from autoapagado import despertador_estado
-from cambios import ESTADO_CAMBIOS, _memoria, _nombre_mundo, _pendientes, vigilar_pendientes
+from cambios import ESTADO_CAMBIOS, REVISAR_YA, _nombre_mundo, _pendientes, vigilar_pendientes
 from conexion import (
     _aviso_ayudante_viejo, _olvidar_ultimo, _preparar_linux, activar_agente, activar_remoto_ssh, buscar_agentes,
     elegir_sesion_inicial, emparejar_agente, entrar_agente, prender_agente,
@@ -40,13 +41,14 @@ from diagnostico import diagnostico
 import internet
 from imagenes import cabeza_jugador, iconos_mods, imagen_modrinth
 from nucleo import (
-    CATEGORIAS_MODS, CONFIG, CONFIG_F, HOST_OK, LOCK_F, LOG_F, MINIPC, MUNDO_OK, OPCION_RARA, PROTOCOLO, PUEDE_LOCAL, PUEDE_WINDOWS,
+    CATEGORIAS_MODS, CONFIG, CONFIG_F, HOST_OK, LOCK_F, LOG_F, MINIPC, MUNDO_OK, OPCION_RARA, OPERACION, PROTOCOLO, PUEDE_LOCAL, PUEDE_WINDOWS,
     RESPALDO_OK, SISTEMA, TAREAS_F, TOKEN, USER_OK, USUARIO_LOCAL, WEB, anotar, cargar, guardar,
     para_la_persona,
 )
 from ordenes import _gm
 from pin import RUTAS_SIN_PIN, bloqueada, usar_pin
 from paso import mantener_paso, ver_paso
+from pasos import _memoria
 from proyecto import guardar_proyecto, proyecto
 from red import buscar_pcs
 from reporte import armar, guardar_reporte
@@ -175,6 +177,7 @@ class Manejador(BaseHTTPRequestHandler):
             SESION.guardar_macs()
         except Exception:
             pass
+        REVISAR_YA.set()          # si aqui quedo un cambio a medias, se arregla ahora
         return {"ok": True, "sincronizados": subidos}
 
     def _login_local(self, d):
@@ -528,7 +531,7 @@ def vigilante():
     """Cierra el servidor cuando la ventana lleva un rato cerrada."""
     while True:
         time.sleep(10)
-        if time.time() - ULTIMO_PING[0] > 60:
+        if time.time() - ULTIMO_PING[0] > 60 and not OPERACION.locked():
             SESION.cerrar()
             try:
                 os.remove(LOCK_F)
@@ -574,7 +577,8 @@ def main():
     threading.Thread(target=mantener_paso, daemon=True).start()
     if PUEDE_WINDOWS:
         threading.Thread(target=vigilar_windows, daemon=True).start()
-    if ventana_propia(url):           # al cerrar la ventana se cierra todo
+    if ventana_propia(url, esperar=diario.esperar):           # al cerrar la ventana se cierra todo
+        diario.esperar()
         SESION.cerrar()
         try:
             os.remove(LOCK_F)

@@ -43,7 +43,7 @@ class FalsaSesion:
             return self.codigos.pop(0) if len(self.codigos) > 1 else self.codigos[0]
         return 0, "", ""
 
-    def root(self, comando, extra=""):
+    def root(self, comando, extra="", timeout=60):
         self.roots.append(comando)
         return self.root_res
 
@@ -205,7 +205,7 @@ class PruebaActivarRemoto(unittest.TestCase):
 
     def test_error_de_sesion_no_se_escapa(self):
         class Rota(FalsaSesion):
-            def root(self, comando, extra=""):
+            def root(self, comando, extra="", timeout=60):
                 raise PermissionError("No hay sesion secreta")
         log = []
         r = activar(Rota(), anotar=log.append)

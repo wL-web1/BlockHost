@@ -5,6 +5,7 @@ import re
 import shlex
 import subprocess
 
+import diario
 from nucleo import anotar, cargar
 from ordenes import _texto
 from sesiones import SESION, _winsrv, script_cmd
@@ -18,13 +19,13 @@ def estado_instalacion():
     if SESION.modo == "windows":
         w = _winsrv()
         nova = w.NOVA
-        progreso = cargar(os.path.join(nova, "instalacion.json"), None)
+        progreso = cargar(os.path.join(nova, "instalacion.json"), {})
         cfg = cargar(os.path.join(nova, "config.json"), {}) or {}
         carpeta = os.path.isdir(w.DIR) and bool(os.listdir(w.DIR))
         servicio = w.leer_arranque() is not None
-        instalando = INSTALADOR[0] is not None and INSTALADOR[0].poll() is None
+        instalando = (INSTALADOR[0] is not None and INSTALADOR[0].poll() is None) or bool(progreso and not progreso.get("fin") and _instalando_windows())
         return {"instalado": carpeta and servicio, "carpeta": carpeta, "servicio": servicio, "instalando": instalando,
-                "apt": True, "windows": True, "progreso": progreso if isinstance(progreso, dict) else None,
+                "apt": True, "windows": True, "progreso": progreso or None,
                 "servidor": cfg.get("servidor") if isinstance(cfg.get("servidor"), dict) else None}
     _, out, _ = SESION.ejecutar("test -n \"$(ls -A ~/minecraft-server 2>/dev/null)\" && echo CARPETA; "
                                 "systemctl cat minecraft >/dev/null 2>&1 && echo SERVICIO; "
@@ -44,6 +45,37 @@ def estado_instalacion():
     return {"instalado": "CARPETA" in marcas and "SERVICIO" in marcas, "carpeta": "CARPETA" in marcas,
             "servicio": "SERVICIO" in marcas, "instalando": "INSTALANDO" in marcas, "apt": "APT" in marcas,
             "progreso": progreso, "servidor": servidor if isinstance(servidor, dict) else None}
+
+
+_MIRADA = [None]           # la sesion en la que ya se miro si quedo un reemplazo a medias
+
+
+def recuperar_reemplazo():
+    """Si se fue la luz mientras se cambiaba el servidor por otro, el de antes vuelve a quedar como estaba."""
+    if SESION._pw is None or SESION.modo == "agente" or _MIRADA[0] is SESION._actual:
+        return
+    _MIRADA[0] = SESION._actual
+    if SESION.modo == "windows":
+        if not os.path.isfile(os.path.join(_winsrv().NOVA, "reemplazo.json")) or _instalando_windows():
+            return
+        codigo, out, err = SESION.ejecutar("python3 ~/BlockHost/instalar_servidor.py --windows volver", timeout=300)
+    else:
+        _, out, _ = SESION.ejecutar("test -f ~/BlockHost/reemplazo.json && ! pgrep -f '[i]nstalar_servidor[.]py' >/dev/null && echo A_MEDIAS")
+        if "A_MEDIAS" not in out:
+            return
+        u = SESION.usuario
+        codigo, out, err = SESION.root(f"python3 /home/{u}/BlockHost/instalar_servidor.py {u} volver", timeout=300)
+    anotar(f"servidor nuevo a medias -> {'volvio el de antes' if codigo == 0 else 'error: ' + (err or out).strip()[-200:]}")
+
+
+def _instalando_windows():
+    """El instalador va aparte: sigue aunque se haya cerrado el BlockHost que lo empezo."""
+    import psutil
+    for p in psutil.process_iter(["cmdline"]):
+        orden = p.info["cmdline"] or []
+        if any(os.path.basename(x) == "instalar_servidor.py" for x in orden) and "volver" not in orden:
+            return True
+    return False
 
 
 def instalar_servidor(d):
@@ -79,7 +111,12 @@ def instalar_servidor(d):
         raise ValueError("Ya se está instalando. Espera a que termine.")
     if not est["apt"]:
         raise ValueError("Por ahora solo puedo crear servidores en Debian, Ubuntu o Linux Mint.")
-    if est["carpeta"] and op["reemplazar"]:
+    with diario.operacion():          # ni un cambio ni el guardian a la vez
+        return _empezar(op, est["carpeta"] and op["reemplazar"])
+
+
+def _empezar(op, respaldar):
+    if respaldar:
         # un mundo no se puede bajar de version: antes de cambiar de version o de tipo, siempre una copia
         codigo, out, err = SESION.ejecutar("python3 ~/BlockHost/respaldo.py", timeout=1800)
         anotar(f"respaldo antes de crear otro servidor -> {'ok' if codigo == 0 else 'error'}")
@@ -103,7 +140,7 @@ def instalar_servidor(d):
     codigo, out, err = SESION.root("setsid sh -c " + q(interno))
     if codigo:
         raise RuntimeError((err or out).strip()[-200:] or "No se pudo empezar. Revisa que tu usuario pueda usar sudo en esa PC.")
-    anotar(f"creacion de servidor iniciada: {tipo} {ver} {loader}".strip() + (" (el anterior se guarda aparte)" if op["reemplazar"] else ""))
+    anotar(f"creacion de servidor iniciada: {op['tipo']} {op['version']} {op['loader']}".strip() + (" (el anterior se guarda aparte)" if op["reemplazar"] else ""))
     return 0, "Empezó la instalación."
 
 

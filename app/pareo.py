@@ -48,6 +48,8 @@ def _escribir_secreto(ruta, datos: bytes) -> bool:
     fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
     with os.fdopen(fd, "wb") as f:
         f.write(datos)
+        f.flush()
+        os.fsync(f.fileno())
     ok = _solo_usuario(tmp)
     os.replace(tmp, ruta)
     return ok

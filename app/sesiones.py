@@ -53,9 +53,9 @@ class _Comun:
     """Lo que hacen igual la sesion remota (SSH) y la local: todo pasa por ejecutar()."""
     modo = None
 
-    def root(self, comando, extra=""):
+    def root(self, comando, extra="", timeout=60):
         """sudo -k obliga a pedir la contrasena siempre (asi stdin es predecible)."""
-        return self.ejecutar(f"sudo -k -S -p '' {comando}", entrada=self._pw + "\n" + extra)
+        return self.ejecutar(f"sudo -k -S -p '' {comando}", entrada=self._pw + "\n" + extra, timeout=timeout)
 
     def json_remoto(self, args):
         codigo, out, err = self.ejecutar(f"{REMOTO} {args}")
@@ -136,22 +136,34 @@ class Sesion(_Comun):
         if not self._pw:
             raise PermissionError("La sesión se cerró. Vuelve a entrar.")
         with self.lock:
-            for intento in range(2):
-                try:
-                    if not self.conectado:
-                        self.conectar(self.host, self.usuario, self._pw)
-                    i, o, e = self.cli.exec_command(comando, timeout=timeout)
-                    if entrada is not None:
-                        i.write(entrada)
-                        i.flush()
-                    i.channel.shutdown_write()
-                    salida = o.read().decode("utf-8", "replace")
-                    error = e.read().decode("utf-8", "replace")
-                    return o.channel.recv_exit_status(), salida, error
-                except (paramiko.SSHException, OSError, EOFError):
-                    self.cli = None
-                    if intento:
-                        raise
+            i, o, e = self._lanzar(comando, timeout)
+            # desde aqui el comando ya corre alla: si se corta no se repite (restaurar o instalar dos veces a la vez)
+            try:
+                if entrada is not None:
+                    i.write(entrada)
+                    i.flush()
+                i.channel.shutdown_write()
+                salida = o.read().decode("utf-8", "replace")
+                error = e.read().decode("utf-8", "replace")
+                return o.channel.recv_exit_status(), salida, error
+            except socket.timeout:
+                self.cli = None
+                raise TimeoutError(f"Tardó más de {timeout} segundos y se canceló. Prueba otra vez.") from None
+            except (paramiko.SSHException, OSError, EOFError):
+                self.cli = None
+                raise
+
+    def _lanzar(self, comando, timeout):
+        """Manda el comando; si la conexion estaba muerta, entra otra vez y lo manda."""
+        for intento in range(2):
+            try:
+                if not self.conectado:
+                    self.conectar(self.host, self.usuario, self._pw)
+                return self.cli.exec_command(comando, timeout=timeout)
+            except (paramiko.SSHException, OSError, EOFError):
+                self.cli = None
+                if intento:
+                    raise
 
     def _con_sftp(self, hacer):
         """Abre SFTP, ejecuta hacer(sftp, casa) y lo cierra. Las rutas relativas son desde la carpeta personal."""
@@ -349,7 +361,7 @@ class SesionWindows(_Comun):
             raise TimeoutError(f"Tardó más de {timeout} segundos y se canceló. Prueba otra vez.")
         return r.returncode, r.stdout.decode("utf-8", "replace"), r.stderr.decode("utf-8", "replace")
 
-    def root(self, comando, extra=""):
+    def root(self, comando, extra="", timeout=60):
         return 1, "", NO_WIN
 
     def json_remoto(self, args):

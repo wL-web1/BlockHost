@@ -6,6 +6,8 @@ Contesta el ping y RCON (solo en 127.0.0.1), escribe logs/latest.log, crea el mu
 BlockHost con los mismos textos que un servidor Fabric de verdad. `falso.json` en la carpeta del servidor:
 
     {"tardar": 2}            segundos antes de abrir el puerto
+    {"tardar_cargando": 2}   segundos con el puerto abierto antes de "Done"
+    {"caerse_cargando": true}  se cae ahi, con el puerto ya abierto
     {"caerse_a_los": 3}      se cae solo esos segundos despues de prender
     {"jugadores": ["Ana"]}   quien esta conectado (se vuelve a leer en cada `list`)
 
@@ -270,6 +272,9 @@ class Servidor:
         self.log(f"Default game type: {self.props['gamemode'].upper()}")
         juego = self._abrir_puerto(int(self.props["server-port"]))
         self.log(f"Preparing level \"{self.props['level-name']}\"")
+        time.sleep(self.opciones().get("tardar_cargando", 0))         # el puerto ya esta abierto, pero nadie puede entrar todavia
+        if self.opciones().get("caerse_cargando"):
+            self._romperse("java.lang.IllegalStateException: Failed to load the world")
         self.log('Done (0.412s)! For help, type "help"')
         self._atender(juego, self._ping)
         if self.props["enable-rcon"] == "true" and self.props["rcon.password"]:

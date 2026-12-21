@@ -1,25 +1,63 @@
 """La ventana de la app y las paginas que se abren en el navegador."""
+import json
 import os
 import shutil
 import subprocess
+import threading
 import urllib.request
 
 from hijos import entorno_hijo
-from nucleo import DATOS, LOCK_F, REPO, SISTEMA, anotar, cargar
+from nucleo import DATOS, LOCK_F, OPERACION, REPO, SISTEMA, anotar, cargar
 
 
 ES_VENTANA = [False]                  # True solo en el proceso de la ventana (no en el agente)
 
 
-def ventana_propia(url):
-    """Ventana de aplicacion propia (sin barra ni menus de navegador). Devuelve False si no se puede."""
+ESPERA_CERRAR = "Hay un cambio en curso. BlockHost se cierra solo cuando termine."
+
+
+class CierreConCuidado:
+    """Cerrar la ventana a mitad de un cambio: se avisa, se espera a que termine y entonces se cierra sola."""
+
+    def __init__(self, ventana, esperar):
+        self.ventana, self.esperar = ventana, esperar
+        self.esperando = self.ya = False
+
+    def al_cerrar(self):
+        """Evento `closing` de pywebview: False = no cerrar todavia."""
+        if self.ya or not OPERACION.locked():
+            return True
+        # en otro hilo: este es el de la ventana, y hablarle a la pagina desde aqui la congela
+        threading.Thread(target=self._avisar if self.esperando else self._cerrar_al_terminar, daemon=True).start()
+        self.esperando = True
+        return False
+
+    def _avisar(self):
+        self.ventana.run_js(f"typeof aviso === 'function' && aviso({json.dumps(ESPERA_CERRAR)}, 'mal')")
+
+    def _cerrar_al_terminar(self):
+        anotar("la ventana espera a que termine el cambio en curso para cerrarse")
+        try:
+            self._avisar()
+        except Exception as e:           # sin pagina que contestar: se espera igual
+            anotar(f"no se pudo avisar en la ventana: {type(e).__name__}")
+        self.esperar()
+        self.ya = True
+        self.ventana.destroy()
+
+
+def ventana_propia(url, esperar=None):
+    """Ventana de aplicacion propia (sin barra ni menus de navegador). Devuelve False si no se puede.
+    esperar: lo que hay que esperar si se cierra a mitad de un cambio (solo la ventana que hace los cambios)."""
     try:
         import webview
     except Exception:      # sin pywebview (o roto): navegador
         return False
     try:   # en Linux sin GTK ni Qt, pywebview lanza al arrancar: entonces se usa el navegador
-        webview.create_window("BlockHost", url, width=1380, height=900, min_size=(1040, 700),
-                              background_color="#0b2f57", text_select=True)
+        ventana = webview.create_window("BlockHost", url, width=1380, height=900, min_size=(1040, 700),
+                                        background_color="#0b2f57", text_select=True)
+        if esperar:
+            ventana.events.closing += CierreConCuidado(ventana, esperar).al_cerrar
         webview.start(private_mode=False, storage_path=os.path.join(DATOS, "app-web"))
     except Exception as e:
         anotar(f"la ventana propia no abrio ({type(e).__name__}); se usa el navegador")

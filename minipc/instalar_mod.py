@@ -2,14 +2,16 @@
 """
 BlockHost - instala un mod de Fabric desde Modrinth (con sus dependencias obligatorias)
 para la version del servidor. Verifica la firma SHA-512 de cada archivo.
-Uso: python3 instalar_mod.py ledger
+Uso: python3 instalar_mod.py ledger [--revisar] [--copia mods-respaldo-AAAAMMDD-HHMMSS]
+Antes de instalar guarda una copia de la carpeta mods (con el nombre de --copia, para que BlockHost sepa cual es
+aunque se corte a mitad).
 No reinicia el servidor: eso lo hace la app (o: sudo systemctl restart minecraft).
 """
 import hashlib, json, os, re, shutil, sys, urllib.parse, zipfile
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import internet  # noqa: E402
-from datetime import datetime
+from datetime import datetime, timedelta
 
 HOME = os.path.expanduser("~")
 MODS = os.path.join(HOME, "minecraft-server", "mods")
@@ -131,18 +133,39 @@ def instalar(proyecto, hechos):
 REVISAR = "--revisar" in sys.argv
 
 
+def copiar_mods(nombre=None):
+    """La copia solo existe con su nombre cuando esta entera: media copia seria perder mods al deshacer."""
+    srv = os.path.dirname(MODS)
+    if nombre is None:
+        cuando = datetime.now()
+        while os.path.exists(os.path.join(srv, f"mods-respaldo-{cuando:%Y%m%d-%H%M%S}")):
+            cuando += timedelta(seconds=1)
+        nombre = f"mods-respaldo-{cuando:%Y%m%d-%H%M%S}"
+    os.makedirs(MODS, exist_ok=True)
+    copia = os.path.join(srv, nombre)
+    shutil.rmtree(copia + ".copiando", ignore_errors=True)
+    shutil.copytree(MODS, copia + ".copiando")
+    os.rename(copia + ".copiando", copia)
+    return copia
+
+
 def main():
+    nombre = None
+    if "--copia" in sys.argv[:-1]:
+        i = sys.argv.index("--copia")
+        nombre = sys.argv[i + 1]
+        del sys.argv[i:i + 2]
+        if not re.fullmatch(r"mods-respaldo-\d{8}-\d{6}", nombre):
+            raise SystemExit("Uso: instalar_mod.py <proyecto-modrinth> [--revisar] [--copia mods-respaldo-AAAAMMDD-HHMMSS]")
     if "--revisar" in sys.argv:
         sys.argv.remove("--revisar")
     if len(sys.argv) < 2 or not re.fullmatch(r"[a-z0-9\-]{2,40}", sys.argv[1]):
-        raise SystemExit("Uso: instalar_mod.py <proyecto-modrinth> [--revisar]")
+        raise SystemExit("Uso: instalar_mod.py <proyecto-modrinth> [--revisar] [--copia mods-respaldo-AAAAMMDD-HHMMSS]")
     if REVISAR:     # solo comprobar que se puede instalar (no cambia nada)
         instalar(sys.argv[1], set())
         print("Se puede instalar.")
         return
-    copia = os.path.join(HOME, "minecraft-server", f"mods-respaldo-{datetime.now():%Y%m%d-%H%M}")
-    shutil.copytree(MODS, copia)
-    print(f"Copia de la carpeta mods en {copia}")
+    print(f"Copia de la carpeta mods en {copiar_mods(nombre)}")
     instalar(sys.argv[1], set())
     print("Listo. Reinicia el servidor para activarlo.")
 

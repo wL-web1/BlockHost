@@ -2,6 +2,7 @@
 # BlockHost - restaura el MUNDO desde un respaldo (el "Ctrl+Z" grande).
 # Se ejecuta como root desde la app:  restaurar.sh ~/respaldos/novamc-AAAA-MM-DD_HHMM.tar.gz
 # El mundo actual NO se borra: se guarda como world-antes-de-restaurar-FECHA.
+# Si algo falla a mitad, el mundo de antes vuelve a su sitio y el servidor se prende si estaba prendido.
 set -euo pipefail
 ARCHIVO="$1"
 # el usuario sale de la ruta del respaldo: /home/USUARIO/respaldos/novamc-....tar.gz
@@ -23,18 +24,38 @@ MUNDO=${MUNDO:-world}
 FECHA=$(date +%Y%m%d-%H%M%S)
 TMP=$(mktemp -d /home/$USUARIO/.restaurar-XXXXXX)
 chown $USUARIO:$USUARIO "$TMP"
+ANTES="$SRV/$MUNDO-antes-de-restaurar-$FECHA"
+ESTABA=""
+CAMBIANDO=""
+al_salir() {
+  local codigo=$?
+  trap '' HUP INT TERM PIPE      # nada interrumpe el arreglo
+  set +e
+  if [ -n "$CAMBIANDO" ]; then
+    if [ -e "$ANTES" ]; then rm -rf "$SRV/$MUNDO"; mv "$ANTES" "$SRV/$MUNDO"; fi
+    [ -z "$ESTABA" ] || systemctl start "$SERVICIO"
+    echo "No se pudo cambiar el mundo. Quedó el de antes."
+  fi
+  rm -rf "$TMP"
+  exit $codigo
+}
+trap al_salir EXIT
+trap 'exit 1' HUP INT TERM
 
 echo "1/4 Revisando el respaldo..."
 sudo -u $USUARIO tar xzf "$ARCHIVO" -C "$TMP" "minecraft-server/$MUNDO"
-[ -f "$TMP/minecraft-server/$MUNDO/level.dat" ] || { echo "El respaldo no tiene un mundo. No se cambió nada."; rm -rf "$TMP"; exit 1; }
+[ -f "$TMP/minecraft-server/$MUNDO/level.dat" ] || { echo "El respaldo no tiene un mundo. No se cambió nada."; exit 1; }
+sync -f "$TMP" 2>/dev/null || sync      # si se va la luz despues del cambio, el mundo restaurado ya esta en el disco
 
 echo "2/4 Apagando el servidor..."
+if systemctl is-active --quiet "$SERVICIO"; then ESTABA=1; fi
+CAMBIANDO=1
 systemctl stop "$SERVICIO"
 
 echo "3/4 Cambiando el mundo (el actual se guarda como $MUNDO-antes-de-restaurar-$FECHA)..."
-mv "$SRV/$MUNDO" "$SRV/$MUNDO-antes-de-restaurar-$FECHA"
+if [ -e "$SRV/$MUNDO" ]; then mv "$SRV/$MUNDO" "$ANTES"; fi
 mv "$TMP/minecraft-server/$MUNDO" "$SRV/$MUNDO"
-rm -rf "$TMP"
+CAMBIANDO=""
 
 echo "4/4 Prendiendo el servidor..."
 systemctl start "$SERVICIO"

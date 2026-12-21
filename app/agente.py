@@ -633,19 +633,19 @@ def SesionLocalAgente(app):
             super().__init__()
             self._pw = "-"      # ya conectada: el servicio corre como el usuario, sin contrasena
 
-        def root(self, comando, extra=""):
+        def root(self, comando, extra="", timeout=60):
             ordenes = raiz_cliente.traducir(comando)
             if not ordenes:
-                return self._root_con_pw(comando, extra)
+                return self._root_con_pw(comando, extra, timeout)
             codigo, salida, errores = 0, "", ""
             for orden in ordenes:
-                c, o, e = self.ejecutar(raiz_cliente.comando_sudo(orden))
+                c, o, e = self.ejecutar(raiz_cliente.comando_sudo(orden), timeout=timeout)
                 salida, errores = salida + o, errores + e
                 if c:
                     return c, salida, errores
             return codigo, salida, errores
 
-        def _root_con_pw(self, comando, extra=""):
+        def _root_con_pw(self, comando, extra="", timeout=60):
             """Lo que no tiene verbo fijo: pide la contrasena de Linux, y solo la usa en esta peticion (por stdin)."""
             caja = _caja()
             if caja is None:
@@ -653,7 +653,7 @@ def SesionLocalAgente(app):
             caja["pide"] = True
             if not caja["pw"]:
                 return 1, "", raiz_cliente.PIDE_PW
-            codigo, salida, errores = self.ejecutar(f"env LC_ALL=C sudo -k -S -p '' {comando}", entrada=caja["pw"] + "\n" + extra)
+            codigo, salida, errores = self.ejecutar(f"env LC_ALL=C sudo -k -S -p '' {comando}", entrada=caja["pw"] + "\n" + extra, timeout=timeout)
             if codigo and raiz_cliente.PW_MALA_SUDO.search(errores):
                 caja["mala"] = True
                 return 1, "", raiz_cliente.PW_MALA

@@ -19,6 +19,7 @@ SERVER = os.environ.get("NOVAMC_DIR", os.path.join(HOME, "minecraft-server"))
 DESTINO = os.path.join(HOME, "respaldos")
 WINDOWS = os.name == "nt"
 EXCLUIR = ["logs", "crash-reports", "debug", ".fabric", "libraries", "versions", "cache", ".paper-remapped"]
+INTENTOS_MOVER, PAUSA_MOVER_S = 10, 0.5
 NOMBRE_OK = re.compile(r"^novamc-\d{4}-\d{2}-\d{2}_\d{4}\.tar\.gz$")
 
 
@@ -207,6 +208,30 @@ def borrar(nombre):
     print("Respaldo borrado.")
 
 
+def _mover(origen, destino):
+    """Un antivirus puede tener la carpeta abierta un momento: se prueba varias veces."""
+    for intento in range(INTENTOS_MOVER):
+        try:
+            return os.rename(origen, destino)
+        except PermissionError:
+            if intento == INTENTOS_MOVER - 1:
+                raise
+            time.sleep(PAUSA_MOVER_S)
+
+
+def _cambiar_mundo(nuevo, actual, antes):
+    """`nuevo` queda en lugar de `actual`, que se guarda en `antes`. Si falla, `actual` sigue en su sitio."""
+    hubo = os.path.isdir(actual)
+    if hubo:
+        _mover(actual, antes)
+    try:
+        _mover(nuevo, actual)
+    except OSError:
+        if hubo:
+            _mover(antes, actual)
+        raise
+
+
 def restaurar_windows(nombre):
     """Igual que restaurar.sh: solo cambia la carpeta del mundo; el mundo actual se guarda aparte."""
     ruta = _ruta_valida(nombre)
@@ -216,10 +241,18 @@ def restaurar_windows(nombre):
     mundo = (props.get("level-name") or "world").strip() or "world"
     if not re.fullmatch(r"[A-Za-z0-9_\- ]{1,60}", mundo):
         print("El nombre del mundo en server.properties es raro. No se cambió nada."); sys.exit(1)
-    raiz = os.path.basename(SERVER)
-    tmp = os.path.join(HOME, "BlockHost", "restaurando")
+    tmp = SERVER + "-restaurando"          # en el mismo disco: cambiar el mundo es solo cambiar nombres
     shutil.rmtree(tmp, ignore_errors=True)
     os.makedirs(tmp)
+    try:
+        _restaurar_desde(ruta, mundo, tmp, winsrv)
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+    print(f"Mundo restaurado desde {nombre}.")
+
+
+def _restaurar_desde(ruta, mundo, tmp, winsrv):
+    raiz = os.path.basename(SERVER)
     print("1/4 Revisando el respaldo...", flush=True)
     prefijo = f"{raiz}/{mundo}/"
     with tarfile.open(ruta, "r:gz") as t:
@@ -227,24 +260,22 @@ def restaurar_windows(nombre):
         t.extractall(tmp, members=miembros, filter="data")
     nuevo = os.path.join(tmp, raiz, mundo)
     if not os.path.isfile(os.path.join(nuevo, "level.dat")):
-        shutil.rmtree(tmp, ignore_errors=True)
         print("El respaldo no tiene un mundo. No se cambió nada."); sys.exit(1)
     estaba = bool(winsrv.proceso())
     print("2/4 Apagando el servidor...", flush=True)
     if not winsrv.detener():
-        shutil.rmtree(tmp, ignore_errors=True)
         print("No se pudo apagar el servidor. No se cambió nada."); sys.exit(1)
     fecha = datetime.now().strftime("%Y%m%d-%H%M%S")
     actual = os.path.join(SERVER, mundo)
     print(f"3/4 Cambiando el mundo (el actual se guarda como {mundo}-antes-de-restaurar-{fecha})...", flush=True)
-    if os.path.isdir(actual):
-        os.replace(actual, f"{actual}-antes-de-restaurar-{fecha}")
-    shutil.move(nuevo, actual)
-    shutil.rmtree(tmp, ignore_errors=True)
-    if estaba:
-        print("4/4 Prendiendo el servidor...", flush=True)
-        winsrv.prender()
-    print(f"Mundo restaurado desde {nombre}.")
+    try:
+        _cambiar_mundo(nuevo, actual, f"{actual}-antes-de-restaurar-{fecha}")
+    except OSError as e:
+        print(f"No se pudo cambiar el mundo. Quedó el de antes. ({e})"); sys.exit(1)
+    finally:
+        if estaba:
+            print("4/4 Prendiendo el servidor...", flush=True)
+            winsrv.prender()
 
 
 if __name__ == "__main__":

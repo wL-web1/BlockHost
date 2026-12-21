@@ -10,6 +10,7 @@ import threading
 import time
 import urllib.request
 
+import diario
 import firma
 from nucleo import ASSET_WINDOWS, BASE, DATOS, LOCK_F, LOG_F, RAIZ, REPO, SISTEMA, VERSION, anotar, cargar, guardar
 from sesiones import SESION, _agente_local, _winsrv
@@ -449,7 +450,13 @@ def _preparar_windows(listo, relanzar, args_ventana):
 
 def _aplicar_paquete(listo, relanzar=None, seccion=None, al_abrir=False):
     """Lanza el script que cambia los archivos con el paquete `listo` (ya verificado) y cierra este BlockHost.
-    relanzar: argumentos del agente (None = es la ventana). al_abrir: la ventana aun no se abrio; quien llama sale."""
+    relanzar: argumentos del agente (None = es la ventana). al_abrir: la ventana aun no se abrio; quien llama sale.
+    El cambio de archivos cierra a la fuerza todo BlockHost: con un cambio del servidor en curso no se empieza."""
+    with diario.operacion():
+        return _lanzar_cambio_de_archivos(listo, relanzar, seccion, al_abrir)
+
+
+def _lanzar_cambio_de_archivos(listo, relanzar, seccion, al_abrir):
     args_ventana = ["--seccion", seccion] if seccion else []
     guardar(os.path.join(os.path.dirname(listo["ruta"]), "intento.json"), {"desde": VERSION, "hacia": listo["version"]})
     if SISTEMA == "linux":

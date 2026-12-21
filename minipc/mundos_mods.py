@@ -4,8 +4,10 @@ BlockHost - mundos y mods del servidor (lo usa el panel; responde en JSON).
 
   info                          mundos, mods activos/desactivados, disco libre
   props CLAVE=VALOR ...         cambia server.properties (solo level-name, level-seed, level-type)
+  props-ver CLAVE ...           valor tal como esta en el archivo (lo que despues recibe props-volver)
   props-volver JSON             pone los valores de antes tal como estaban (null = esa linea no existia)
   borrar-mundo NOMBRE           borra un mundo que NO es el activo
+  quitar-mundo-nuevo NOMBRE     deshace la creacion de un mundo: lo borra solo si nadie ha jugado en el
   duplicar ORIGEN DESTINO       copia un mundo
   renombrar ANTES DESPUES       cambia el nombre de la carpeta de un mundo (el panel apaga el servidor si es el activo)
   detalle NOMBRE                todos los datos de un mundo (version, semilla, reglas...) leidos de level.dat
@@ -18,20 +20,22 @@ BlockHost - mundos y mods del servidor (lo usa el panel; responde en JSON).
   reglas                        valor actual de las reglas del mundo (gamerules), por RCON
   mod ARCHIVO activar|desactivar   mueve el .jar entre mods/ y mods-desactivados/
   borrar-mod ARCHIVO            borra un .jar de mods-desactivados/
-  restaurar-mods CARPETA        vuelve a una copia mods-respaldo-* (la carpeta actual queda como mods-fallido-*)
+  restaurar-mods CARPETA [FALLIDO]  vuelve a una copia mods-respaldo-* (la carpeta actual queda como mods-fallido-*)
   mods-volver CARPETA           deshace lo anterior: mods-fallido-* vuelve a ser mods/
   buscar TEXTO [CATEGORIA]      busca mods de Fabric para el servidor en Modrinth
   buscar-texturas TEXTO         busca paquetes de texturas (resource packs) en Modrinth
   textura SLUG                  enlace de descarga y firma SHA-1 de un paquete de Modrinth
   loader                        version de Fabric Loader instalada y la ultima estable
+  loader-preparar               borra la copia de un cambio de Fabric Loader anterior (antes de anotar como deshacer este)
   loader-actualizar VERSION     instala otra version de Fabric Loader (servidor apagado; guarda copia para deshacer)
   loader-deshacer               vuelve al Fabric Loader anterior
   errores                       lineas de error del ultimo arranque (para saber por que no prendio)
 
-No reinicia el servidor: eso lo hace el panel.
+No reinicia el servidor: eso lo hace el panel. Las ordenes que deshacen algo se pueden repetir: si no hay nada que
+deshacer, contestan que todo esta bien (BlockHost las repite si se fue la luz a mitad).
 """
 import gzip, json, os, re, secrets, shutil, socket, struct, sys, urllib.parse, zipfile
-from datetime import datetime
+from datetime import datetime, timedelta
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import internet  # noqa: E402
@@ -63,7 +67,7 @@ def detectar_version(srv):
 VERSION_MC = detectar_version(SRV)
 MUNDO_OK = re.compile(r"^[A-Za-z0-9_\-]{1,40}$")
 JAR_OK = re.compile(r"^[\w.+\-]{1,120}\.jar$")
-RESPALDO_MODS_OK = re.compile(r"^mods-respaldo-\d{8}-\d{4}$")
+RESPALDO_MODS_OK = re.compile(r"^mods-respaldo-\d{8}-\d{4}(\d{2})?$")
 FALLIDO_MODS_OK = re.compile(r"^mods-fallido-\d{8}-\d{6}$")
 TIPOS = {"normal": "minecraft\\:normal", "plano": "minecraft\\:flat",
          "grandes": "minecraft\\:large_biomes", "amplificado": "minecraft\\:amplified"}
@@ -102,6 +106,18 @@ def error(texto):
     salir({"ok": False, "error": texto}, 1)
 
 
+def escribir_seguro(ruta, texto):
+    """Se escribe aparte y se cambia de una vez: si se va la luz queda el archivo de antes o el nuevo, nunca medio."""
+    tmp = ruta + ".nuevo"
+    with open(tmp, "w", encoding="utf-8") as f:
+        f.write(texto)
+        f.flush()
+        os.fsync(f.fileno())
+    if os.path.exists(ruta):
+        os.chmod(tmp, os.stat(ruta).st_mode & 0o777)
+    os.replace(tmp, ruta)
+
+
 def leer_props():
     res = {}
     with open(PROPS, encoding="utf-8") as f:
@@ -129,11 +145,7 @@ def escribir_props(cambios):
             lineas[i] = None if cambios[k] is None else f"{k}={cambios[k]}"
             vistos.add(k)
     lineas = [l for l in lineas if l is not None] + [f"{k}={v}" for k, v in cambios.items() if k not in vistos and v is not None]
-    tmp = PROPS + ".nuevo"
-    with open(tmp, "w", encoding="utf-8") as f:
-        f.write("\n".join(lineas) + "\n")
-    os.chmod(tmp, os.stat(PROPS).st_mode & 0o777)
-    os.replace(tmp, PROPS)
+    escribir_seguro(PROPS, "\n".join(lineas) + "\n")
 
 
 def tamano_mb(ruta):
@@ -243,13 +255,23 @@ def props(pares):
     salir({"ok": True, "antes": {k: anterior.get(k) for k in cambios}})
 
 
+def _clave_props(k):
+    return k in AJUSTES or k in ("level-name", "level-seed", "level-type")
+
+
+def props_ver(claves):
+    if not all(map(_clave_props, claves)):
+        error("Esos ajustes no son válidos. Revísalos y prueba otra vez.")
+    actual = leer_props()
+    salir({"ok": True, "antes": {k: actual.get(k) for k in claves}})
+
+
 def props_volver(texto):
     try:
         antes = json.loads(texto)
     except ValueError:
         antes = None
-    if not isinstance(antes, dict) or not all((k in AJUSTES or k in ("level-name", "level-seed", "level-type"))
-                                              and (v is None or isinstance(v, str) and not re.search(r"[\r\n]", v)) for k, v in antes.items()):
+    if not isinstance(antes, dict) or not all(_clave_props(k) and (v is None or isinstance(v, str) and not re.search(r"[\r\n]", v)) for k, v in antes.items()):
         error("Esos ajustes no son válidos. Revísalos y prueba otra vez.")
     escribir_props(antes)
     salir({"ok": True})
@@ -309,9 +331,7 @@ WHITELIST = os.path.join(SRV, "whitelist.json")
 
 
 def _escribir_json(ruta, datos):
-    with open(ruta + ".nuevo", "w", encoding="utf-8") as f:
-        json.dump(datos, f, ensure_ascii=False, indent=2)
-    os.replace(ruta + ".nuevo", ruta)
+    escribir_seguro(ruta, json.dumps(datos, ensure_ascii=False, indent=2))
 
 
 def _leer_lista(ruta):
@@ -579,6 +599,17 @@ def borrar_mundo(nombre):
     salir({"ok": True, "mensaje": f"Mundo '{nombre}' borrado."})
 
 
+def quitar_mundo_nuevo(nombre):
+    """El arranque fallido pudo dejarlo a medias; si se queda, no se puede volver a crear con ese nombre."""
+    r = ruta_mundo(nombre)
+    jugadores = os.path.join(r, "playerdata")
+    if os.path.isdir(jugadores) and any(a.endswith(".dat") for a in os.listdir(jugadores)):
+        salir({"ok": True, "borrado": False})          # alguien alcanzo a jugar: se queda en la lista de mundos
+    if not os.path.isdir(r):
+        salir({"ok": True, "borrado": False})
+    borrar_mundo(nombre)
+
+
 def duplicar(origen, destino):
     o, d = ruta_mundo(origen), ruta_mundo(destino)
     if not os.path.isfile(os.path.join(o, "level.dat")):
@@ -615,20 +646,45 @@ def borrar_mod(archivo):
     salir({"ok": True, "mensaje": "Mod borrado."})
 
 
-def restaurar_mods(carpeta):
+def _archivos(carpeta):
+    res = {}
+    for raiz, _, archivos in os.walk(carpeta):
+        for a in archivos:
+            st = os.stat(os.path.join(raiz, a))
+            res[os.path.relpath(os.path.join(raiz, a), carpeta)] = (st.st_size, int(st.st_mtime))
+    return res
+
+
+def _fallido_libre():
+    cuando = datetime.now()
+    while os.path.exists(os.path.join(SRV, f"mods-fallido-{cuando:%Y%m%d-%H%M%S}")):
+        cuando += timedelta(seconds=1)
+    return f"mods-fallido-{cuando:%Y%m%d-%H%M%S}"
+
+
+def restaurar_mods(carpeta, fallido=None):
     if not RESPALDO_MODS_OK.match(carpeta or "") or not os.path.isdir(os.path.join(SRV, carpeta)):
         error("Esa copia de mods no es válida. Elige otra de la lista.")
-    fallido = os.path.join(SRV, f"mods-fallido-{datetime.now():%Y%m%d-%H%M%S}")
-    os.rename(MODS, fallido)
-    shutil.copytree(os.path.join(SRV, carpeta), MODS)
-    salir({"ok": True, "mensaje": f"Mods devueltos a la copia {carpeta}.", "fallido": os.path.basename(fallido)})
+    fallido = fallido or _fallido_libre()
+    if not FALLIDO_MODS_OK.match(fallido) or os.path.exists(os.path.join(SRV, fallido)):
+        error("Esa copia de mods no es válida. Elige otra de la lista.")
+    copia, nueva = os.path.join(SRV, carpeta), MODS + ".copiando"
+    if os.path.isdir(MODS) and _archivos(MODS) == _archivos(copia):
+        salir({"ok": True, "mensaje": f"Los mods ya estaban como en la copia {carpeta}.", "fallido": None})
+    shutil.rmtree(nueva, ignore_errors=True)
+    shutil.copytree(copia, nueva)          # primero la copia entera: si no cabe, la carpeta de mods sigue intacta
+    if os.path.isdir(MODS):
+        os.rename(MODS, os.path.join(SRV, fallido))
+    os.rename(nueva, MODS)
+    salir({"ok": True, "mensaje": f"Mods devueltos a la copia {carpeta}.", "fallido": fallido})
 
 
 def mods_volver(carpeta):
-    if not FALLIDO_MODS_OK.match(carpeta or "") or not os.path.isdir(os.path.join(SRV, carpeta)):
+    if not FALLIDO_MODS_OK.match(carpeta or ""):
         error("Esa copia de mods no es válida. Elige otra de la lista.")
-    shutil.rmtree(MODS, ignore_errors=True)
-    os.rename(os.path.join(SRV, carpeta), MODS)
+    if os.path.isdir(os.path.join(SRV, carpeta)):          # si no esta, los mods no se llegaron a cambiar
+        shutil.rmtree(MODS, ignore_errors=True)
+        os.rename(os.path.join(SRV, carpeta), MODS)
     salir({"ok": True})
 
 
@@ -797,10 +853,11 @@ def loader_actualizar(version):
     tmp = os.path.join(SRV, ".fabric-installer.jar")
     with open(tmp, "wb") as f:
         f.write(datos)
-    for n in ("fabric-server-launch.jar", "fabric-server-launcher.properties"):
+    for n in ARCHIVOS_LOADER:
         r = os.path.join(SRV, n)
         if os.path.isfile(r):
-            shutil.copy2(r, r + ".anterior")
+            shutil.copy2(r, r + ".copiando")
+            os.replace(r + ".copiando", r + ".anterior")
     import subprocess
     try:
         p = subprocess.run(["java", "-jar", tmp, "server", "-mcversion", VERSION_MC, "-loader", version, "-dir", SRV],
@@ -813,17 +870,25 @@ def loader_actualizar(version):
     salir({"ok": True, "mensaje": f"Fabric Loader {version} instalado."})
 
 
+ARCHIVOS_LOADER = ("fabric-server-launch.jar", "fabric-server-launcher.properties")
+
+
+def loader_preparar():
+    for n in ARCHIVOS_LOADER:
+        if os.path.isfile(os.path.join(SRV, n + ".anterior")):
+            os.remove(os.path.join(SRV, n + ".anterior"))
+    salir({"ok": True})
+
+
 def _volver_loader():
-    for n in ("fabric-server-launch.jar", "fabric-server-launcher.properties"):
+    for n in ARCHIVOS_LOADER:
         r = os.path.join(SRV, n)
         if os.path.isfile(r + ".anterior"):
             shutil.copy2(r + ".anterior", r)
 
 
 def loader_deshacer():
-    if not os.path.isfile(LANZADOR + ".anterior"):
-        error("No hay una versión anterior guardada.")
-    _volver_loader()
+    _volver_loader()          # sin copia no se llego a instalar nada: no hay nada que deshacer
     salir({"ok": True, "mensaje": f"Se volvió a Fabric Loader {version_loader()}."})
 
 
@@ -848,12 +913,16 @@ def main():
         info()
     elif orden == "props" and len(a) >= 2:
         props(a[1:])
+    elif orden == "props-ver" and len(a) >= 2:
+        props_ver(a[1:])
     elif orden == "props-volver" and len(a) == 2:
         props_volver(a[1])
     elif orden == "clave-consola" and len(a) == 1:
         clave_consola()
     elif orden == "borrar-mundo" and len(a) == 2:
         borrar_mundo(a[1])
+    elif orden == "quitar-mundo-nuevo" and len(a) == 2:
+        quitar_mundo_nuevo(a[1])
     elif orden == "duplicar" and len(a) == 3:
         duplicar(a[1], a[2])
     elif orden == "renombrar" and len(a) == 3:
@@ -878,8 +947,8 @@ def main():
         mover_mod(a[1], a[2])
     elif orden == "borrar-mod" and len(a) == 2:
         borrar_mod(a[1])
-    elif orden == "restaurar-mods" and len(a) == 2:
-        restaurar_mods(a[1])
+    elif orden == "restaurar-mods" and len(a) in (2, 3):
+        restaurar_mods(*a[1:])
     elif orden == "mods-volver" and len(a) == 2:
         mods_volver(a[1])
     elif orden == "buscar" and 2 <= len(a) <= 3:
@@ -890,6 +959,8 @@ def main():
         textura(a[1])
     elif orden == "loader":
         loader()
+    elif orden == "loader-preparar":
+        loader_preparar()
     elif orden == "loader-actualizar" and len(a) == 2:
         loader_actualizar(a[1])
     elif orden == "loader-deshacer":

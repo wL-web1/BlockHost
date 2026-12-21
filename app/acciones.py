@@ -8,7 +8,7 @@ import time
 
 from actualizar import buscar_actualizacion, descargar_actualizacion, instalar_actualizacion, poner_actualiza_sola, reiniciar_actualizacion
 from autoapagado import despertador_poner
-from cambios import accion_mundos_mods
+from cambios import accion_mundos_mods, turno
 from crear import instalar_servidor
 from nucleo import (
     CONFIG, CONFIG_F, COPIAS_PC, DIMENSIONES, MODOS_JUEGO, NO_WIN, NOMBRE_OK, OPCION_RARA, OPERACION, REGLAS_OK, RESPALDO_OK, SERVICIOS,
@@ -100,19 +100,20 @@ def accion(d):
         anotar(f"teletransporte: {cmd}")
         return 0, _rcon(cmd)
     if tipo == "respaldo_ahora":
-        codigo, out, err = SESION.ejecutar("python3 ~/BlockHost/respaldo.py", timeout=1800)
+        with turno():
+            codigo, out, err = SESION.ejecutar("python3 ~/BlockHost/respaldo.py", timeout=1800)
         anotar(f"respaldo manual -> {'ok' if codigo == 0 else 'error'}")
         return codigo, (out + err).strip()[-500:]
     if tipo == "restaurar":
         archivo = d.get("archivo")
         if not (isinstance(archivo, str) and RESPALDO_OK.match(archivo)):
             raise ValueError("Ese respaldo no es válido. Elige otro de la lista.")
-        if SESION.modo == "windows":
-            codigo, out, err = SESION.ejecutar(f"python3 ~/BlockHost/respaldo.py --restaurar {archivo}", timeout=900)
-            anotar(f"MUNDO RESTAURADO desde {archivo} -> {'ok' if codigo == 0 else 'error'}")
-            return codigo, (out + err).strip()[-600:]
-        ruta = f"/home/{SESION.usuario}/respaldos/{archivo}"
-        codigo, out, err = SESION.root(f"bash /home/{SESION.usuario}/BlockHost/restaurar.sh {shlex.quote(ruta)}")
+        with turno():
+            if SESION.modo == "windows":
+                codigo, out, err = SESION.ejecutar(f"python3 ~/BlockHost/respaldo.py --restaurar {archivo}", timeout=1800)
+            else:
+                ruta = f"/home/{SESION.usuario}/respaldos/{archivo}"
+                codigo, out, err = SESION.root(f"bash /home/{SESION.usuario}/BlockHost/restaurar.sh {shlex.quote(ruta)}", timeout=1800)
         anotar(f"MUNDO RESTAURADO desde {archivo} -> {'ok' if codigo == 0 else 'error'}")
         return codigo, (out + err).strip()[-600:]
     if tipo == "borrar_respaldo":

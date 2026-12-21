@@ -14,6 +14,9 @@ En Windows (la app corre el servidor en esta misma PC, sin Linux):
   Java se descarga de Adoptium a ~/BlockHost/java, el servidor queda en ~/minecraft-server
   y en vez de un servicio se escribe ~/BlockHost/arranque.json (lo prende winsrv.py).
 
+Con "reemplazar", el servidor de antes se aparta cuando ya se sabe que el nuevo se puede instalar; si algo falla despues,
+vuelve a quedar como estaba (reemplazo.py). Si se fue la luz a mitad:  instalar_servidor.py USUARIO|--windows volver
+
 opciones.json: {"tipo": "paper", "version": "1.21.11", "loader": "", "motd": "...", "jugador": "Steve",
                 "dificultad": "easy", "modo": "survival", "max_jugadores": 10, "ram_mb": 4096,
                 "mods": ["fabric-api"], "eula": true, "reemplazar": false}
@@ -35,6 +38,7 @@ import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import internet  # noqa: E402
+from reemplazo import Reemplazo  # noqa: E402
 
 TIPOS = ("vanilla", "paper", "purpur", "fabric", "quilt", "forge", "neoforge")
 NOMBRES = {"vanilla": "Vanilla", "paper": "Paper", "purpur": "Purpur", "fabric": "Fabric", "quilt": "Quilt",
@@ -99,12 +103,27 @@ def estado(paso, texto, **extra):
     tmp = ESTADO + ".tmp"
     with open(tmp, "w", encoding="utf-8") as f:
         json.dump(d, f)
+        f.flush()
+        os.fsync(f.fileno())
     de_usuario(tmp)
     os.replace(tmp, ESTADO)
     log(f"[{paso}/{len(PASOS)}] {texto}")
 
 
+def reemplazo():
+    return Reemplazo(DIR, NOVA, SYSTEMD, WINDOWS, correr, log)
+
+
 def fallar(paso, texto):
+    r = reemplazo()
+    if r.a_medias():
+        estado(paso, "Dejando tu servidor como estaba...")
+        try:
+            r.volver()
+            texto += "\nTu servidor de antes quedó como estaba."
+        except Exception as e:
+            log(f"no se pudo volver al servidor de antes: {e}")
+            texto += "\nNo se pudo dejar tu servidor como estaba. Abre BlockHost otra vez para que lo intente de nuevo."
     estado(paso, texto, fin=True, ok=False, error=texto)
     sys.exit(1)
 
@@ -616,17 +635,30 @@ def _script(nombre, *args):
 def _arranque_windows(java, xms, xmx, arranque, tipo, version, loader):
     """En Windows no hay servicio: la app prende el servidor con estos datos."""
     import winsrv
-    with open(winsrv.ARRANQUE, "w", encoding="utf-8") as f:
-        json.dump({"java": java, "xms": xms, "xmx": xmx, "args": arranque, "tipo": tipo, "version": version, "loader": loader}, f, indent=2)
+    winsrv._guardar_json(winsrv.ARRANQUE, {"java": java, "xms": xms, "xmx": xmx, "args": arranque, "tipo": tipo, "version": version, "loader": loader})
     winsrv.quitar_freno()
     winsrv.prender()
 
 
+# el puerto se abre antes de terminar de crear el mundo: se espera el "Done (", o esto si el registro no lo dice
+PUERTO_SIN_DONE_S = 150
+
+
+def _listo(puerto_abierto, done, abierto_desde):
+    """-> (ya prendio, desde cuando esta abierto el puerto)"""
+    if not puerto_abierto:
+        return False, None
+    abierto_desde = abierto_desde or time.time()
+    return done or time.time() - abierto_desde > PUERTO_SIN_DONE_S, abierto_desde
+
+
 def _esperar_windows():
     import winsrv
+    desde = None
     for _ in range(180):
         time.sleep(5)
-        if winsrv.puerto_abierto(25565):
+        listo, desde = _listo(winsrv.puerto_abierto(), winsrv.termino_de_prender(), desde)
+        if listo:
             return True
         if not winsrv.proceso():
             break
@@ -636,6 +668,14 @@ def _esperar_windows():
     except OSError:
         fin = ""
     fallar(7, "El servidor no prendió. Últimas líneas:\n" + fin)
+
+
+def _dijo_done():
+    try:
+        with open(os.path.join(DIR, "logs", "latest.log"), encoding="utf-8", errors="replace") as f:
+            return "Done (" in f.read()
+    except OSError:
+        return False
 
 
 def guardar_config(tipo, version, loader):
@@ -651,6 +691,8 @@ def guardar_config(tipo, version, loader):
     tmp = ruta + ".tmp"
     with open(tmp, "w", encoding="utf-8") as f:
         json.dump(cfg, f, indent=2)
+        f.flush()
+        os.fsync(f.fileno())
     de_usuario(tmp)
     os.replace(tmp, ruta)
 
@@ -678,6 +720,7 @@ def main():
 
     # 1. revisar
     estado(1, "Revisando la PC...")
+    reemplazo().volver()          # si el intento anterior se corto, primero se arregla
     if not SIMULAR and not WINDOWS:
         if not shutil.which("apt-get"):
             fallar(1, "Esta PC no usa apt (Debian, Ubuntu o Linux Mint). El instalador solo funciona en esos sistemas.")
@@ -689,18 +732,6 @@ def main():
     if hay_carpeta or hay_servicio:
         if op.get("reemplazar") is not True:
             fallar(1, f"Ya hay un servidor en {DIR}. No se tocó nada.")
-        estado(1, "Guardando el servidor anterior...")
-        if WINDOWS:
-            import winsrv
-            winsrv.detener()
-        else:
-            correr(["systemctl", "disable", "--now", "minecraft"], timeout=180)
-        if hay_carpeta:
-            anterior = f"{DIR}-anterior-{time.strftime('%Y-%m-%d_%H%M')}"
-            os.rename(DIR, anterior)
-            log(f"servidor anterior movido a {anterior}")
-        if hay_servicio:
-            shutil.copy2(os.path.join(SYSTEMD, "minecraft.service"), os.path.join(SYSTEMD, "minecraft.service.anterior"))
     libre = shutil.disk_usage(HOME).free // (1024 ** 3)
     if libre < 3:
         fallar(1, f"Hay muy poco espacio libre ({libre} GB). Se necesitan al menos 3 GB.")
@@ -724,6 +755,10 @@ def main():
             pass
     log(f"Java necesario: {java_n}")
     java, java_n = preparar_java(java_n)
+
+    if hay_carpeta or hay_servicio:          # hasta aqui el de antes siguio prendido
+        estado(3, "Guardando el servidor anterior...")
+        anterior = reemplazo().apartar()
 
     # 3. descargar
     estado(3, f"Descargando {NOMBRES[tipo]} para Minecraft {version}...")
@@ -796,6 +831,7 @@ def main():
         estado(7, "Minecraft está creando el mundo. Puede tardar unos minutos...")
         _arranque_windows(java, xms, xmx, arranque, tipo, version, loader)
         _esperar_windows()
+        reemplazo().terminar()
         return _terminar(tipo, version, loader, java_n, xmx, instalados, fallidos, anterior, jugador)
     estado(6, "Haciendo que el servidor se prenda solo...")
     os.makedirs(SYSTEMD, exist_ok=True)
@@ -849,19 +885,20 @@ WantedBy=multi-user.target
     # 7. primer arranque
     estado(7, "Minecraft está creando el mundo. En PCs lentas tarda hasta 10 minutos...")
     if not SIMULAR:
-        listo = False
+        listo, desde = False, None
         for _ in range(180):
             time.sleep(5)
             with socket.socket() as s:
                 s.settimeout(2)
-                if s.connect_ex(("127.0.0.1", 25565)) == 0:
-                    listo = True
-                    break
+                listo, desde = _listo(s.connect_ex(("127.0.0.1", 25565)) == 0, _dijo_done(), desde)
+            if listo:
+                break
             if subprocess.run(["systemctl", "is-failed", "--quiet", "minecraft"]).returncode == 0:
                 break
         if not listo:
             _, j = correr(["journalctl", "-u", "minecraft", "-n", "25", "--no-pager", "-o", "cat"])
             fallar(7, "El servidor no prendió. Últimas líneas:\n" + j[-1200:])
+    reemplazo().terminar()
 
     # 8. respaldos
     estado(8, "Programando un respaldo diario a las 4:00...")
@@ -896,8 +933,9 @@ if __name__ == "__main__":
         if hasattr(_s, "reconfigure"):
             _s.reconfigure(encoding="utf-8", errors="replace")
     os.makedirs(NOVA, exist_ok=True)
-    if WINDOWS:
-        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    if OPCIONES == "volver":
+        print("Tu servidor de antes quedó como estaba." if reemplazo().volver() else "No había nada a medias.")
+        sys.exit(0)
     try:
         main()
     except SystemExit:

@@ -46,6 +46,9 @@ ARMADOS = {
                                                          "Lista blanca apagada. Se aplica al prender el servidor."],
     "Lista blanca 7, pero falta reiniciar el servidor para que se note. (7)": [
         "Lista blanca prendida, pero falta reiniciar el servidor para que se note. (La consola del servidor no contestó. Prueba otra vez.)"],
+    "7 No se cambió nada.": ["No se pudo apagar el servidor. Prueba otra vez. No se cambió nada."],
+    "7 Los cambios se deshicieron.": ["No hay un servidor creado en esta PC. Los cambios se deshicieron."],
+    "7 Siguen pendientes.": ["No hay un servidor creado en esta PC. Los cambios se deshicieron. Siguen pendientes."],
     "No se pudo 7 el servidor: 7": [f"No se pudo {v} el servidor: x" for v in ("prender", "apagar", "reiniciar")],
 }
 

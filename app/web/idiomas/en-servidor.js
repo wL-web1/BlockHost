@@ -331,6 +331,18 @@ IDIOMAS.agregar("en", {
   // ---------------------------------------------------------------- cambios, mundos, mods y respaldos (cambios.py, mundos_mods.py, instalar_mod.py, respaldo.py, restaurar.sh)
   "Se están aplicando cambios al servidor. Espera a que terminen.": "Changes are being applied to the server. Wait until they finish.",
   "Ya se están aplicando cambios. Espera a que terminen.": "Changes are already being applied. Wait until they finish.",
+  "Dejando tu servidor como estaba...": "Putting your server back as it was...",
+  "Tu servidor de antes quedó como estaba.": "Your previous server is back as it was.",
+  "No se pudo dejar tu servidor como estaba. Abre BlockHost otra vez para que lo intente de nuevo.": "Couldn't put your server back as it was. Open BlockHost again so it can retry.",
+  "No había nada a medias.": "Nothing was left halfway.",
+  "Hay un cambio en curso. BlockHost se cierra solo cuando termine.": "A change is in progress. BlockHost will close by itself when it finishes.",
+  "No se pudo deshacer un cambio que quedó a medias. Prueba otra vez en unos minutos.": "Couldn't undo a change that was left halfway. Try again in a few minutes.",
+  "No se pudo deshacer todo. BlockHost lo intenta otra vez solo.": "Couldn't undo everything. BlockHost will try again by itself.",
+  "BlockHost se cerró a mitad de un cambio. El servidor ya prendió con los cambios.": "BlockHost closed in the middle of a change. The server is already on with the changes.",
+  "BlockHost se cerró a mitad de un cambio. Todo quedó como estaba.": "BlockHost closed in the middle of a change. Everything is back as it was.",
+  "BlockHost se cerró a mitad de un cambio. Todo quedó como estaba y el servidor volvió a prender.": "BlockHost closed in the middle of a change. Everything is back as it was and the server is on again.",
+  "BlockHost se cerró a mitad de un cambio. Todo quedó como estaba, pero el servidor sigue sin prender. Mira por qué en Inicio.": "BlockHost closed in the middle of a change. Everything is back as it was, but the server still won't turn on. See why in Home.",
+  "BlockHost se cerró a mitad de un cambio y no se pudo deshacer todo. Revisa tus mundos y mods. Si algo falta, restaura un respaldo.": "BlockHost closed in the middle of a change and not everything could be undone. Check your worlds and mods. If something is missing, restore a backup.",
   "Todo quedó como estaba y el servidor volvió a prender.": "Everything is back as it was and the server is on again.",
   "Todo quedó como estaba, pero el servidor sigue sin prender. Mira por qué en Inicio.": "Everything is back as it was, but the server still won't turn on. See why in Home.",
   "Tienes demasiados cambios pendientes. Aplícalos o quita algunos.": "You have too many pending changes. Apply them or remove some.",
@@ -609,7 +621,11 @@ IDIOMAS.agregar("en", {
   "No dijo por qué.": "It didn't say why."
 }, [
   // ---------------------------------------------------------------- cambios con reinicio (mensajes armados por partes)
-  [/^El servidor no prendió con los cambios\. (Todo quedó como estaba y el servidor volvió a prender\.|Todo quedó como estaba, pero el servidor sigue sin prender\. Mira por qué en Inicio\.) ?(.*)$/, "The server didn't turn on with the changes. $t1 $t2"],
+  [/^(.+) Siguen pendientes\.$/, "$t1 They're still pending."],
+  [/^(.+) Los cambios se deshicieron\.$/, "$t1 The changes were undone."],
+  [/^(.+) No se cambió nada\.$/, "$t1 Nothing was changed."],
+  [/^Los mods ya estaban como en la copia (\S+)\.$/, "The mods were already like the copy $1."],
+  [/^El servidor no prendió con los cambios\. (No se pudo deshacer todo\. BlockHost lo intenta otra vez solo\.|Todo quedó como estaba y el servidor volvió a prender\.|Todo quedó como estaba, pero el servidor sigue sin prender\. Mira por qué en Inicio\.) ?(.*)$/, "The server didn't turn on with the changes. $t1 $t2"],
   [/^Tu PC tiene permiso de (.+)\. Pídele esto al dueño del servidor\.$/, "Your PC has $t1 permission. Ask the server's owner for this."],
   [/^(.+) no contesta\. Prueba otra vez en unos minutos\.$/, "$t1 isn't answering. Try again in a few minutes."],
   [/^(.+) no tiene Minecraft (.+)\. Elige otra versión\.$/, "$1 doesn't have Minecraft $2. Choose another version."],
@@ -686,6 +702,7 @@ IDIOMAS.agregar("en", {
   [/^Copiado a (.+)$/, "Copied to $1"],
   [/^Listo: el puerto (.+) está abierto para tus amigos\.$/, "Done: port $1 is open for your friends."],
   [/^2\/3 Cambiando el mundo \(el actual se guarda como (.+)\)\.\.\.$/, "2/3 Switching the world (the current one is saved as $1)..."],
+  [/^No se pudo cambiar el mundo\. Quedó el de antes\.( \(.*\))?$/, "Couldn't change the world. The previous one stayed.$1"],
   [/^Mundo restaurado desde (.+)\.$/, "World restored from $1."],
   // ---------------------------------------------------------------- energia / auto-apagado
   [/^No existe el usuario (.+)\.$/, "The user $1 doesn't exist."],

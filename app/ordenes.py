@@ -128,28 +128,39 @@ def _jugador(v):
 PASO_ARRANQUE_WIN_S, PASO_ARRANQUE_S, AVISO_S = 4, 8, 10
 
 
+# Minecraft abre el puerto ANTES de cargar el mundo y puede caerse ahi: hasta que escribe "Done (" no esta prendido.
+# Si el puerto lleva este rato abierto sin esa linea (un registro cambiado a mano), se da por bueno.
+PUERTO_SIN_DONE_S = 150
+
+
+def _mirar_arranque_windows():
+    """-> (se cayo, puerto abierto, ya escribio Done)"""
+    w = _winsrv()
+    if not w.proceso():
+        return True, False, False
+    return False, w.puerto_abierto(), w.termino_de_prender()
+
+
+def _mirar_arranque_linux():
+    _, out, _ = SESION.ejecutar("systemctl show minecraft -p ActiveState -p SubState --value; "
+                                "p=$(sed -n 's/^server-port=//p' ~/minecraft-server/server.properties 2>/dev/null | tr -dc 0-9); "
+                                "ss -ltn \"sport = :${p:-25565}\" | grep -c LISTEN; "
+                                "grep -c 'Done (' ~/minecraft-server/logs/latest.log 2>/dev/null || echo 0")
+    r = [*out.split(), "", "", "", ""]
+    return r[0] in ("failed", "inactive") or r[1] == "auto-restart", r[2] not in ("", "0"), r[3] not in ("", "0")
+
+
 def servidor_arranca(espera=420):
-    """Espera a que Minecraft abra su puerto despues de reiniciar (la PC del servidor tarda 1-3 min).
-    Devuelve False en cuanto systemd ve que el servidor se cayo."""
-    limite = time.time() + espera
-    if SESION.modo == "windows":
-        w = _winsrv()
-        while time.time() < limite:
-            time.sleep(PASO_ARRANQUE_WIN_S)
-            if not w.proceso():
-                return False
-            if w.puerto_abierto():
-                return True
-        return False
+    """Espera a que Minecraft termine de prender (la PC del servidor tarda 1-3 min). False en cuanto se cae."""
+    windows = SESION.modo == "windows"
+    limite, abierto_desde = time.time() + espera, None
     while time.time() < limite:
-        time.sleep(PASO_ARRANQUE_S)
-        _, out, _ = SESION.ejecutar("systemctl show minecraft -p ActiveState -p SubState --value; "
-                                    "p=$(sed -n 's/^server-port=//p' ~/minecraft-server/server.properties 2>/dev/null | tr -dc 0-9); "
-                                    "ss -ltn \"sport = :${p:-25565}\" | grep -c LISTEN")
-        lineas = out.split()
-        if len(lineas) >= 2 and (lineas[0] in ("failed", "inactive") or lineas[1] == "auto-restart"):
+        time.sleep(PASO_ARRANQUE_WIN_S if windows else PASO_ARRANQUE_S)
+        caido, puerto, done = _mirar_arranque_windows() if windows else _mirar_arranque_linux()
+        if caido:
             return False
-        if len(lineas) >= 3 and lineas[-1].isdigit() and int(lineas[-1]) > 0:
+        abierto_desde = (abierto_desde or time.time()) if puerto else None
+        if puerto and (done or time.time() - abierto_desde > PUERTO_SIN_DONE_S):
             return True
     return False
 
@@ -184,11 +195,14 @@ def _mc_windows(accion):
         w.prender()
 
 
+TIMEOUT_SERVICIO_S = 240            # systemd le da 90 s a Minecraft para guardar el mundo antes de cerrarlo
+
+
 def _mc(accion_systemd):
     if SESION.modo == "windows":
         return _mc_windows(accion_systemd)
     previo = "systemctl reset-failed minecraft 2>/dev/null; " if accion_systemd in ("start", "restart") else ""
-    codigo, out, err = SESION.root(f"sh -c '{previo}systemctl {accion_systemd} minecraft'")
+    codigo, out, err = SESION.root(f"sh -c '{previo}systemctl {accion_systemd} minecraft'", timeout=TIMEOUT_SERVICIO_S)
     if codigo:
         verbo = {"start": "prender", "stop": "apagar"}.get(accion_systemd, "reiniciar")
         raise RuntimeError(f"No se pudo {verbo} el servidor: " + (out + err).strip()[-200:])

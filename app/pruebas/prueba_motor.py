@@ -3,15 +3,21 @@
 Motor        usa el Minecraft de mentira (falso/minecraft.py) como proceso de verdad. Solo en Windows, donde BlockHost lo
              maneja directo; en Linux lo haria systemd.
 Reglas       la logica (validar_cambio, aplicar_paso, ejecutar_cambios) con una PC Linux de mentira. En los dos sistemas.
+NadaAMedias  cortes, fallos y archivos dañados a mitad de un cambio. En los dos sistemas.
 Falso        que el Minecraft de mentira hable el protocolo de verdad. En los dos sistemas.
 """
+import contextlib
+import io
 import json
 import os
 import re
+import runpy
 import shlex
 import shutil
 import subprocess
 import sys
+import tarfile
+import textwrap
 import time
 import unittest
 from unittest import mock
@@ -102,7 +108,7 @@ class Motor(Base):
 
     def test_si_se_cae_solo_el_vigilante_lo_vuelve_a_prender(self):
         casa.falso(caerse_a_los=0.3)
-        self.prender()
+        self.S.accion({"tipo": "servicio", "nombre": "minecraft", "accion": "start"})
         casa.esperar(lambda: self.W.estado()["caido"])
         self.assertEqual(self.S.diagnostico()["servicio"]["activo"], "failed")
         casa.falso()
@@ -282,10 +288,133 @@ class Motor(Base):
         self.assertTrue(self.S.servidor_arranca(20))
         self.assertTrue(self.en_linea())
 
+    def cortar(self, codigo):
+        """Otro BlockHost empieza un cambio y su proceso muere de golpe a mitad (os._exit, como un corte de luz)."""
+        programa = f"import sys, os; sys.path[:0] = [{APP!r}]\n" + textwrap.dedent("""
+            import servidor, cambios, diario, ordenes, sesiones
+            sesiones.SESION.usar(sesiones.SesionWindows())
+            ordenes.PASO_ARRANQUE_WIN_S, ordenes.AVISO_S = 0.2, 0
+            sesiones._winsrv().PASO_APAGADO_S = 0.05
+        """) + textwrap.dedent(codigo)
+        r = subprocess.run([sys.executable, "-c", programa], capture_output=True, timeout=60, env=casa.entorno)
+        self.assertEqual(r.returncode, 9, r.stderr.decode("utf-8", "replace"))
+
+    def test_al_cortar_en_medio_de_un_cambio_vuelve_como_antes_y_prendido(self):
+        escribir_lista("whitelist.json", "Ana")
+        casa.poner_mod("lithium")
+        self.prender()
+        self.S._gm("lista-guardar", "world")
+        antes = {k: casa.prop(k) for k in ("level-name", "difficulty", "level-seed")}
+        self.cortar("""
+            original = cambios.aplicar_paso
+            def aplicar(tipo, d, apuntar):
+                original(tipo, d, apuntar)
+                if tipo == "mod_estado":
+                    os._exit(9)
+            cambios.aplicar_paso = aplicar
+            lista = [cambios.validar_cambio(t, d) + (t,) for t, d in (
+                ("ajustes_servidor", {"cambios": {"difficulty": "hard"}}), ("mundo_crear", {"nombre": "Nuevo", "semilla": "5", "lista": "vacia"}),
+                ("mod_estado", {"archivo": "lithium-1.0.jar", "accion": "activar"}))]
+            with cambios.turno():
+                cambios.ejecutar_cambios([{"tipo": t, "datos": d, "desc": desc} for d, desc, t in lista])
+        """)
+        self.assertEqual((casa.vivos(), casa.prop("level-name"), casa.mods()), ([], "Nuevo", ["lithium-1.0.jar"]))
+        self.S.recuperar_cambio()                              # lo que hace BlockHost al abrirse, y el agente al arrancar
+        self.assertTrue(self.en_linea())
+        self.assertEqual({k: casa.prop(k) or "" for k in antes}, {k: v or "" for k, v in antes.items()})
+        self.assertEqual((nombres("whitelist.json"), casa.mods(), casa.mods("mods-desactivados")), (["Ana"], [], ["lithium-1.0.jar"]))
+        self.assertIn("Todo quedó como estaba y el servidor volvió a prender.", self.S.ESTADO_CAMBIOS["ultimo"]["mensaje"])
+        self.assertFalse(self.S.hay())
+        self.assertFalse(self.W.cambiando())
+
+    def test_cortado_mientras_prendia_se_termina_y_no_se_pierde_el_mundo_nuevo(self):
+        self.prender()
+        self.cambiar("mundo_crear", nombre="Nuevo", cuando="manual")
+        self.cortar("""
+            cambios.servidor_arranca = lambda *a: os._exit(9)
+            cambios.aplicar_pendientes()
+        """)
+        self.assertEqual(len(self.S._pendientes()), 1)
+        self.S.recuperar_cambio()
+        self.assertTrue(self.en_linea())
+        self.assertEqual((casa.prop("level-name"), self.S._pendientes(), self.S.hay()), ("Nuevo", [], False))
+        self.assertTrue(os.path.exists(casa.ruta("Nuevo", LISTA)))
+
+    def test_con_el_puerto_abierto_todavia_no_ha_prendido(self):
+        casa.falso(tardar_cargando=1)
+        self.S.accion({"tipo": "servicio", "nombre": "minecraft", "accion": "start"})
+        casa.esperar(self.W.puerto_abierto)
+        self.assertFalse(self.W.termino_de_prender())
+        self.assertTrue(self.S.servidor_arranca(20))
+        self.assertTrue(self.W.termino_de_prender())
+        self.S.accion({"tipo": "servicio", "nombre": "minecraft", "accion": "stop"})
+        casa.falso(tardar_cargando=0.5, caerse_cargando=True)
+        self.S.accion({"tipo": "servicio", "nombre": "minecraft", "accion": "start"})
+        self.assertFalse(self.S.servidor_arranca(20))          # el "Done" de la vez anterior no cuenta
+
+    def test_si_falta_java_los_pendientes_se_quedan(self):
+        self.prender()
+        self.cambiar("ajustes_servidor", cambios={"pvp": "false"}, cuando="vacio")
+        props = casa.leer("server.properties")
+        with open(self.W.ARRANQUE, encoding="utf-8") as f:
+            arranque = f.read()
+        with open(self.W.ARRANQUE, "w", encoding="utf-8") as f:
+            f.write(arranque.replace("java.exe", "no-esta.exe"))
+        with self.assertRaisesRegex(RuntimeError, "No se encontró Java.*Siguen pendientes"):
+            self.S.aplicar_si_vacio()
+        self.assertEqual((casa.leer("server.properties"), self.S.hay()), (props, False))
+        self.assertEqual([p["cuando"] for p in self.S._pendientes()], ["manual"])       # no se reintenta cada 30 segundos
+        with open(self.W.ARRANQUE, "w", encoding="utf-8") as f:
+            f.write(arranque)
+        self.assertEqual(self.cambiar("pendientes_aplicar")[0], 0)
+        self.assertEqual((casa.prop("pvp"), self.S._pendientes()), ("false", []))
+
+    def test_el_vigilante_no_prende_a_mitad_de_un_cambio(self):
+        casa.falso(caerse_a_los=0.2)
+        self.S.accion({"tipo": "servicio", "nombre": "minecraft", "accion": "start"})
+        casa.esperar(lambda: self.W.estado()["caido"])
+        opciones = {**self.W.OPCIONES_DEF, "no_dormir": False, "respaldo_diario": False}
+        with mock.patch.object(self.W, "opciones", return_value=opciones), mock.patch.object(self.W, "prender") as prender:
+            with self.S.operacion():
+                self.W.vigilar_paso({"despierta": False})
+                self.assertFalse(prender.called)
+            self.W._guardar_json(self.W.CAMBIANDO_F, {"pid": os.getpid(), "inicio": 1})      # BlockHost murio y ese numero es de otro
+            self.W.vigilar_paso({"despierta": False})
+            self.assertTrue(prender.called)
+
+    def test_si_restaurar_falla_vuelve_el_mundo_y_se_prende(self):
+        self.prender()
+        nombre = "novamc-2026-01-02_0304.tar.gz"
+        os.makedirs(os.path.join(casa.raiz, "respaldos"))
+        with tarfile.open(os.path.join(casa.raiz, "respaldos", nombre), "w:gz") as t:
+            t.add(casa.ruta("world", "level.dat"), "minecraft-server/world/level.dat")
+        casa.escribir("world/marca.txt", "de ahora")
+        programa = """if 1:
+            import os, runpy, sys
+            rename = os.rename
+            def falla(a, b):
+                if "restaurando" in a:
+                    raise OSError("disco")
+                rename(a, b)
+            os.rename = falla
+            sys.argv = sys.argv[1:]
+            runpy.run_path(sys.argv[0], run_name="__main__")"""
+        script = os.path.join(os.path.dirname(APP), "minipc", "respaldo.py")
+        r = subprocess.run([sys.executable, "-c", programa, script, "--restaurar", nombre], capture_output=True, timeout=60, env=casa.entorno)
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("Quedó el de antes.", r.stdout.decode("utf-8"))
+        self.assertEqual(casa.leer("world/marca.txt"), "de ahora")
+        self.assertEqual([n for n in os.listdir(casa.raiz) if "restaurando" in n], [])
+        casa.esperar(self.en_linea)
+
     def test_ram_en_el_siguiente_arranque(self):
         self.prender()
         self.assertEqual(self.cambiar("memoria_servidor", xmx=1536)[0], 0)
         self.assertIn("-Xmx1536M", casa.vivos()[0].cmdline())
+
+
+class Corte(BaseException):
+    """Se fue la luz."""
 
 
 class PcLinux:
@@ -296,22 +425,54 @@ class PcLinux:
         self.estado = "inactive"
         self.encendidos = 0
         self.nunca_prende = False
+        self.no_puede = ()              # "stop", "start": systemctl contesta que no
+        self.llamadas, self.cortar_en = 0, None
+
+    def _contar(self, respuesta):
+        """BlockHost se cierra justo despues de la llamada numero cortar_en (Corte no lo atrapa ningun except)."""
+        self.llamadas += 1
+        if self.llamadas == self.cortar_en:
+            raise Corte
+        return respuesta
 
     def ejecutar(self, comando, entrada=None, timeout=60):
+        return self._contar(self._ejecutar(comando, timeout))
+
+    def root(self, comando, extra="", timeout=60):
+        return self._contar(self._root(comando))
+
+    def _ejecutar(self, comando, timeout):
         if comando.startswith("systemctl show minecraft"):
-            return 0, f"{self.estado}\n{'running' if self.estado == 'active' else 'dead'}\n{int(self.estado == 'active')}\n", ""
+            si = int(self.estado == "active")
+            return 0, f"{self.estado}\n{'running' if si else 'dead'}\n{si}\n{si}\n", ""
         if comando.endswith("printf '[]' > whitelist.json"):
             casa.escribir("whitelist.json", "[]")
             return 0, "", ""
         partes = shlex.split(comando)
         if partes[0] != "python3" or partes[1].endswith("novamc.py"):
             return 1, "", "Connection refused" if partes[0] == "python3" else f"no esperaba: {comando}"
-        r = subprocess.run([sys.executable, os.path.join(os.path.dirname(APP), "minipc", os.path.basename(partes[1])), *partes[2:]],
+        script = os.path.join(os.path.dirname(APP), "minipc", os.path.basename(partes[1]))
+        if partes[1].endswith("mundos_mods.py"):
+            return self._aqui_mismo(script, partes[2:])
+        r = subprocess.run([sys.executable, script, *partes[2:]],
                            capture_output=True, timeout=timeout, env={**os.environ, "PYTHONIOENCODING": "utf-8"})
         return r.returncode, r.stdout.decode("utf-8"), r.stderr.decode("utf-8", "replace")
 
-    def root(self, comando, extra=""):
+    @staticmethod
+    def _aqui_mismo(script, args):
+        """Sin abrir otro Python: hay pruebas que hacen cientos de llamadas."""
+        salida, codigo = io.StringIO(), 0
+        with mock.patch.object(sys, "argv", [script, *args]), contextlib.redirect_stdout(salida):
+            try:
+                runpy.run_path(script, run_name="__main__")
+            except SystemExit as e:
+                codigo = e.code or 0
+        return codigo, salida.getvalue(), ""
+
+    def _root(self, comando):
         orden = re.search(r"systemctl (start|stop) minecraft", comando)
+        if orden and orden.group(1) in self.no_puede:
+            return 1, "", "Job for minecraft.service failed."
         if orden:
             self.estado = "inactive" if orden.group(1) == "stop" else self._arrancar()
         return 0, "", ""
@@ -326,7 +487,7 @@ class PcLinux:
         return "failed" if any(m["id"] == "rompe" for m in mods) else "active"
 
 
-class Reglas(Base):
+class ConPcLinux(Base):
     def setUp(self):
         super().setUp()
         self.pc = PcLinux()
@@ -339,6 +500,8 @@ class Reglas(Base):
         limpio, desc = self.S.validar_cambio(tipo, datos)
         return {"tipo": tipo, "datos": limpio, "desc": desc}
 
+
+class Reglas(ConPcLinux):
     def test_validar_rechaza_lo_que_no_vale(self):
         malos = [("mundo_crear", {"nombre": "../fuera"}), ("mundo_crear", {"nombre": "a", "tipo_mundo": "raro"}),
                  ("mundo_crear", {"nombre": "a", "semilla": "x;y"}), ("mundo_cambiar", {}), ("mundo_renombrar_activo", {"nombre": "a", "nuevo": "b c"}),
@@ -377,9 +540,12 @@ class Reglas(Base):
                 ("mod_estado", {"archivo": activo, "accion": "desactivar"}), ("mod_estado", {"archivo": apagado, "accion": "activar"}),
                 ("mods_restaurar", {"carpeta": "mods-respaldo-20260101-0000"})):
             with self.subTest(tipo=tipo):
-                deshacer = self.S.aplicar_paso(tipo, self.S.validar_cambio(tipo, datos)[0])
+                pasos = []
+                self.S.aplicar_paso(tipo, self.S.validar_cambio(tipo, datos)[0], pasos.append)
                 self.assertNotEqual(foto(casa.srv), antes, "el cambio no hizo nada")
-                deshacer()
+                for _ in range(2):                              # si se corta deshaciendo, se repite: no debe estropear nada
+                    for paso in reversed(json.loads(json.dumps(pasos))):
+                        self.S.deshacer_paso(paso)
                 self.assertEqual(foto(casa.srv), antes)
 
     def test_un_mundo_nuevo_no_pisa_otra_carpeta(self):
@@ -387,7 +553,7 @@ class Reglas(Base):
         for nombre in ("mods", "World", "logs"):
             os.makedirs(casa.ruta("logs"), exist_ok=True)
             with self.subTest(nombre=nombre), self.assertRaisesRegex(ValueError, "Ya existe"):
-                self.S.aplicar_paso("mundo_crear", self.S.validar_cambio("mundo_crear", {"nombre": nombre})[0])
+                self.S.aplicar_paso("mundo_crear", self.S.validar_cambio("mundo_crear", {"nombre": nombre})[0], self.fail)
         self.assertEqual(casa.prop("level-name"), "world")
 
     def test_lo_que_no_se_puede_aplicar_se_salta(self):
@@ -423,6 +589,187 @@ class Reglas(Base):
         ident = self.S._pendientes()[0]["id"]
         self.S.accion({"tipo": "pendientes_quitar", "id": ident})
         self.assertEqual((self.S._pendientes(), self.pc.encendidos), ([], 0))
+
+
+class NadaAMedias(ConPcLinux):
+    """Si BlockHost se cierra o la PC del servidor falla a mitad, nada queda a medias."""
+
+    def setUp(self):
+        super().setUp()
+        self.pc.estado = "active"
+        self.S.ESTADO_CAMBIOS["ultimo"] = None
+        self.addCleanup(self.S.ESTADO_CAMBIOS.update, ultimo=None)
+        escribir_lista("whitelist.json", "Ana")
+        self.S._gm("lista-guardar", "world")
+        self.addCleanup(self.quitar_diarios)
+
+    def quitar_diarios(self):
+        for n in os.listdir(self.S.DATOS):
+            if n.startswith("cambio_en_curso"):
+                os.remove(os.path.join(self.S.DATOS, n))
+
+    def aplicar(self, *items):
+        with self.S.turno():
+            return self.S.ejecutar_cambios(list(items))
+
+    def cortar_en(self, n, *items):
+        """-> la fase en que estaba el diario al cortarse, o None si no habia empezado (o ya habia terminado)."""
+        self.pc.llamadas, self.pc.cortar_en = 0, n
+        with contextlib.suppress(Corte):
+            self.aplicar(*items)
+        self.pc.cortar_en = None
+        self.S.ESTADO_CAMBIOS["aplicando"] = None
+        return self.S.leer().datos["fase"] if self.S.hay() else None
+
+    def test_cortar_en_cualquier_punto_deja_todo_como_estaba(self):
+        extra = casa.poner_mod("extra")
+        casa.poner_mod("lithium", carpeta="mods")
+        shutil.copytree(casa.ruta("mods"), casa.ruta("mods-respaldo-20260101-0000"))
+        casa.poner_mod("nuevo", carpeta="mods")
+        antes, fases = foto(casa.srv), []
+        for n in range(1, 60):
+            fase = self.cortar_en(n, self.cambio("ajustes_servidor", cambios={"motd": "Otro", "pvp": "false"}),
+                                  self.cambio("mundo_crear", nombre="Isla", lista="vacia"), self.cambio("mod_estado", archivo=extra, accion="activar"),
+                                  self.cambio("mods_restaurar", carpeta="mods-respaldo-20260101-0000"))
+            fases.append(fase)
+            if fase == "prendiendo":
+                break
+            with self.subTest(corte=n, fase=fase):
+                self.S.recuperar_cambio()
+                self.assertEqual((foto(casa.srv), self.pc.estado, self.S.hay()), (antes, "active", False))
+        self.assertGreater(fases.count("aplicando"), 11)
+        self.assertEqual(fases[-1], "prendiendo")
+        self.S.recuperar_cambio()                              # ya estaba todo puesto: se queda
+        self.assertEqual((casa.prop("level-name"), casa.prop("pvp"), self.pc.estado, self.S.hay()), ("Isla", "false", "active", False))
+
+    def test_si_se_corta_deshaciendo_se_sigue_la_proxima_vez(self):
+        antes = foto(casa.srv)
+        items = (self.cambio("ajustes_servidor", cambios={"pvp": "false"}), self.cambio("mundo_crear", nombre="Isla", lista="vacia"))
+        self.assertEqual(self.cortar_en(10, *items), "aplicando")
+        for n in range(1, 6):
+            self.pc.llamadas, self.pc.cortar_en = 0, n
+            with contextlib.suppress(Corte):
+                self.S.recuperar_cambio()
+            self.assertTrue(self.S.hay())
+        self.pc.cortar_en = None
+        self.S.recuperar_cambio()
+        self.assertEqual((foto(casa.srv), self.pc.estado, self.S.hay()), (antes, "active", False))
+
+    def test_si_estaba_apagado_apagado_se_queda(self):
+        self.pc.estado = "inactive"
+        self.assertEqual(self.cortar_en(5, self.cambio("ajustes_servidor", cambios={"pvp": "false"})), "aplicando")
+        self.S.recuperar_cambio()
+        self.assertEqual((casa.prop("pvp"), self.pc.estado, self.pc.encendidos, self.S.hay()), (None, "inactive", 0, False))
+
+    def test_un_cambio_nuevo_primero_arregla_el_que_quedo_a_medias(self):
+        self.assertEqual(self.cortar_en(5, self.cambio("ajustes_servidor", cambios={"pvp": "false"})), "aplicando")
+        self.assertEqual(self.aplicar(self.cambio("ajustes_servidor", cambios={"difficulty": "hard"}))[0], 0)
+        self.assertEqual((casa.prop("pvp"), casa.prop("difficulty"), self.S.hay()), (None, "hard", False))
+
+    def test_un_mundo_nuevo_donde_ya_jugaron_no_se_borra(self):
+        crear_mundo("Isla")
+        os.makedirs(casa.ruta("Isla", "playerdata"))
+        casa.escribir("Isla/playerdata/ana.dat", "")
+        self.S.deshacer_paso(["mundo_nuevo", "Isla"])
+        self.assertTrue(os.path.exists(casa.ruta("Isla", "level.dat")))
+
+    def test_si_no_se_puede_deshacer_se_reintenta_y_al_final_se_dice(self):
+        self.assertEqual(self.cortar_en(5, self.cambio("ajustes_servidor", cambios={"pvp": "false"})), "aplicando")
+        with mock.patch.object(self.S, "deshacer_paso", side_effect=RuntimeError("x")):
+            for _ in range(2):
+                with self.assertRaisesRegex(RuntimeError, "quedó a medias"):
+                    self.S.recuperar_cambio()
+                self.assertTrue(self.S.hay())
+            self.S.recuperar_cambio()
+        self.assertEqual((self.S.hay(), self.pc.estado), (False, "active"))
+        self.assertIn("restaura un respaldo", self.S.ESTADO_CAMBIOS["ultimo"]["mensaje"])
+        self.assertTrue([n for n in os.listdir(self.S.DATOS) if n.endswith(".sin-deshacer")])      # se guarda para poder mirarlo
+
+    def test_un_diario_ajeno_o_danado_no_estorba(self):
+        for texto in ('{"version": 99, "fase": "aplicando"}', "{a medias", "[]"):
+            with self.subTest(texto=texto):
+                with open(self.S._ruta(), "w", encoding="utf-8") as f:
+                    f.write(texto)
+                self.S.recuperar_cambio()
+                self.assertEqual((self.S.hay(), self.pc.encendidos), (False, 0))
+
+    def test_uno_malo_no_se_lleva_a_los_buenos(self):
+        bueno, malo, pide = casa.poner_mod("lithium"), casa.poner_mod("rompe"), casa.poner_mod("mapa", pide=["libreria"])
+        libreria = casa.poner_mod("libreria")
+        codigo, msg = self.aplicar(*(self.cambio("mod_estado", archivo=a, accion="activar") for a in (pide, bueno, malo, libreria)))
+        self.assertEqual((codigo, casa.mods(), casa.mods("mods-desactivados")), (1, sorted((bueno, pide, libreria)), [malo]), msg)
+        self.assertIn(malo, msg.split("No se aplicó:")[1])
+        self.assertEqual(self.pc.estado, "active")
+
+    def test_el_que_nombra_el_error_se_quita_primero(self):
+        items = [self.cambio("mod_estado", archivo=a + "-1.0.jar", accion="activar") for a in ("lithium", "mapa", "rompe")]
+        orden = self.S._que_quitar(items, ["Mod 'Mapa' (mapa) 1.0 requires libreria"])
+        self.assertEqual([[it["datos"]["archivo"][:4] for it in g] for g in orden], [["mapa"], ["lith"], ["romp"]])
+        self.assertEqual(self.S._que_quitar(items[:1], []), [])          # quitar el unico cambio es deshacerlo
+
+    def test_si_no_se_puede_apagar_o_prender_no_se_pierde_nada(self):
+        antes = foto(casa.srv)
+        for orden in ("stop", "start"):
+            with self.subTest(orden=orden):
+                self.S.accion({"tipo": "ajustes_servidor", "cambios": {"pvp": "false"}, "cuando": "manual"})
+                self.pc.no_puede = (orden,)
+                with self.assertRaisesRegex(RuntimeError, "Siguen pendientes"):
+                    self.S.accion({"tipo": "pendientes_aplicar"})
+                self.pc.no_puede = ()
+                self.assertEqual((foto(casa.srv), len(self.S._pendientes()), self.S.hay()), (antes, 1, False))
+                self.S.accion({"tipo": "pendientes_quitar", "id": "todos"})
+
+    def test_otro_blockhost_de_esta_pc_tiene_el_turno(self):
+        with open(os.path.join(self.S.DATOS, "cambio.lock"), "a+b") as f:
+            self.S._bloquear(f)
+            with self.assertRaisesRegex(ValueError, "Ya se están aplicando"):
+                self.aplicar(self.cambio("ajustes_servidor", cambios={"pvp": "false"}))
+        self.assertFalse(self.S.OPERACION.locked())
+
+
+class CerrarBlockHost(Base):
+    def test_la_ventana_espera_a_que_termine_el_cambio(self):
+        ventana, pedidos = mock.Mock(), []
+        c = self.S.CierreConCuidado(ventana, self.S.esperar)
+        self.assertTrue(c.al_cerrar())                         # sin nada en curso se cierra ya
+        with self.S.OPERACION:
+            self.assertFalse(c.al_cerrar())
+            self.assertFalse(c.al_cerrar())                    # insistir solo repite el aviso
+            casa.esperar(lambda: ventana.run_js.call_count == 2)
+            pedidos.append(ventana.destroy.called)
+        casa.esperar(lambda: ventana.destroy.called)
+        self.assertEqual(pedidos, [False])
+        self.assertIn("se cierra solo cuando termine", json.loads("[" + ventana.run_js.call_args[0][0].split("aviso(")[1].split(", 'mal'")[0] + "]")[0])
+        self.assertTrue(c.al_cerrar())
+
+    def test_no_espera_para_siempre(self):
+        with self.S.OPERACION:
+            self.assertFalse(self.S.esperar(0.05))
+
+
+class ArchivosDeEstado(Base):
+    def setUp(self):
+        super().setUp()
+        self.ruta = os.path.join(self.S.DATOS, "prueba.json")
+        self.addCleanup(lambda: [os.remove(os.path.join(self.S.DATOS, n)) for n in os.listdir(self.S.DATOS) if n.startswith("prueba.json")])
+
+    def test_uno_danado_se_aparta_y_no_tira_la_app(self):
+        for texto in ("", '[{"id": "a', '{"no": "es una lista"}', "\x00\x00\x00"):
+            with self.subTest(texto=texto):
+                with open(self.ruta, "w", encoding="utf-8") as f:
+                    f.write(texto)
+                self.assertEqual(self.S.cargar(self.ruta, []), [])
+                self.S.guardar(self.ruta, ["nuevo"])
+                with open(self.ruta + ".danado", encoding="utf-8") as f:
+                    self.assertEqual(f.read(), texto)          # lo que habia no se pierde
+                self.assertEqual(self.S.cargar(self.ruta, []), ["nuevo"])
+
+    def test_si_no_se_puede_guardar_queda_el_de_antes(self):
+        self.S.guardar(self.ruta, ["antes"])
+        with mock.patch("os.fsync", side_effect=OSError("disco lleno")), self.assertRaises(OSError):
+            self.S.guardar(self.ruta, ["despues"])
+        self.assertEqual(self.S.cargar(self.ruta, []), ["antes"])
+        self.assertEqual([n for n in os.listdir(self.S.DATOS) if n.startswith("prueba.json")], ["prueba.json"])
 
 
 class Falso(Base):

@@ -1,21 +1,25 @@
-"""Cambios que necesitan reiniciar el servidor: se aplican juntos con un solo reinicio y, si no prende, se deshacen."""
+"""Cambios que necesitan reiniciar el servidor: se aplican juntos con un solo reinicio y, si no prende, se deshacen.
+
+Como se hace y se deshace cada uno esta en pasos.py; el diario para no dejar nada a medias, en diario.py.
+"""
 import base64
-import json
+import contextlib
 import os
 import re
 import secrets
-import shlex
-import shutil
 import struct
 import threading
 import time
 
+import diario
+from crear import recuperar_reemplazo
 from nucleo import (
     AJUSTES_OK, DATOS, JAR_OK, MODOS_JUEGO, MUNDO_OK, NOMBRE_OK, OPCION_RARA, OPERACION, SEMILLA_OK, SLUG_OK, TIPOS_MUNDO, anotar, cargar,
     guardar,
     para_la_persona,
 )
 from ordenes import _avisar, _errores_log, _gm, _lista_agregar, _lista_quitar, _mc, _rcon, _texto_errores, servidor_arranca
+from pasos import _poner_props, aplicar_paso, deshacer_paso, guardar_listas_nuevas
 from sesiones import SESION, _winsrv
 
 
@@ -27,6 +31,10 @@ CON_REINICIO = ("mundo_crear", "mundo_cambiar", "mundo_renombrar_activo", "ajust
                 "mod_estado", "mod_instalar", "mods_restaurar", "loader_actualizar", "icono_servidor", "memoria_servidor")
 # cambios que pueden impedir que el servidor prenda: si falla el arranque, se prueba sin ellos
 RIESGOSOS = ("mod_estado", "mod_instalar", "mods_restaurar", "loader_actualizar", "memoria_servidor")
+MAX_POR_SEPARADO = 4             # cuantos se prueban a quitar de uno en uno: cada intento es prender el servidor
+LIMITE_PROBANDO_S = 900
+MAX_RECUPERAR = 3                # veces que se intenta deshacer un cambio cortado antes de darlo por perdido
+REVISAR_YA = threading.Event()   # alguien acaba de entrar: vigilar_pendientes no espera a su siguiente vuelta
 ESTADO_CAMBIOS = {"aplicando": None, "ultimo": None}
 
 
@@ -77,7 +85,7 @@ def validar_cambio(tipo, d):
         return {"slug": slug}, f"Instalar el mod {titulo}"
     if tipo == "mods_restaurar":
         carpeta = d.get("carpeta")
-        if not (isinstance(carpeta, str) and re.fullmatch(r"mods-respaldo-\d{8}-\d{4}", carpeta)):
+        if not (isinstance(carpeta, str) and re.fullmatch(r"mods-respaldo-\d{8}-\d{4}(\d{2})?", carpeta)):
             raise ValueError("Esa copia de mods no es válida. Elige otra de la lista.")
         return {"carpeta": carpeta}, f"Volver los mods a la copia {carpeta}"
     if tipo == "loader_actualizar":
@@ -105,162 +113,6 @@ def validar_cambio(tipo, d):
     raise ValueError(OPCION_RARA)
 
 
-def _poner_props(cambios):
-    antes = _gm("props", *[f"{k}={v}" for k, v in cambios.items()])["antes"]
-    # el valor de antes vuelve tal cual, sin validarlo: pudo ponerlo Minecraft (motd=\u00a1Hola\!) o alguien a mano
-    return lambda: _gm("props-volver", json.dumps(antes))
-
-
-def _entrar_a_mundo(nombre, extra_props, lista):
-    """Guarda la lista blanca del mundo que sale, cambia level-name y carga la lista del que entra."""
-    actual = _gm("info")["mundo_activo"]
-    try:
-        _gm("lista-guardar", actual)
-    except Exception:
-        actual = None          # el mundo actual no existe (todavia): no hay lista que guardar
-    deshacer_props = _poner_props({"level-name": nombre, **extra_props})
-    try:
-        _gm("lista-cargar", nombre, lista)
-    except Exception:
-        deshacer_props()
-        raise
-
-    def deshacer():
-        deshacer_props()
-        if actual:
-            _gm("lista-cargar", actual, "copiar")
-    return deshacer
-
-
-def aplicar_paso(tipo, d):
-    """Aplica UN cambio con el servidor apagado. Devuelve la funcion que lo deshace."""
-    if tipo == "mundo_crear":
-        info = _gm("info")
-        if any(m["nombre"].lower() == d["nombre"].lower() for m in info["mundos"]):
-            raise ValueError(f"Ya existe un mundo llamado '{d['nombre']}'. Elige otro nombre.")
-        if d["nombre"].lower() in (c.lower() for c in info["carpetas"]):       # "mods", "logs"...: no es sitio para un mundo
-            raise ValueError(f"Ya existe algo llamado '{d['nombre']}'. Elige otro nombre.")
-        if info["disco_libre_mb"] < 1500:
-            raise ValueError("Queda menos de 1.5 GB en el disco. Borra algo y prueba otra vez.")
-        actual = info["mundo_activo"]
-        try:
-            _gm("lista-guardar", actual)
-        except Exception:
-            actual = None
-        deshacer_props = _poner_props({"level-name": d["nombre"], "level-seed": d["semilla"], "level-type": d["tipo_mundo"]})
-        # el mundo nuevo aun no existe: su lista se crea al arrancar (ver _lista_mundo_nuevo)
-        PEND_MUNDO_NUEVO[d["nombre"]] = d["lista"]
-
-        def deshacer():
-            PEND_MUNDO_NUEVO.pop(d["nombre"], None)
-            deshacer_props()
-            if actual:
-                _gm("lista-cargar", actual, "copiar")
-            # el arranque fallido pudo dejarlo a medias; si se queda, no se puede volver a crear con ese nombre
-            if d["nombre"] in _gm("info")["carpetas"]:
-                _gm("borrar-mundo", d["nombre"])
-        if d["lista"] == "vacia" and SESION.modo == "windows":     # en Windows no hay shell para printf
-            SESION.escribir_bytes("minecraft-server/whitelist.json", b"[]")
-        elif d["lista"] == "vacia":
-            SESION.ejecutar("cd ~/minecraft-server && printf '[]' > whitelist.json")
-        return deshacer
-    if tipo == "mundo_cambiar":
-        info = _gm("info")
-        if not any(m["nombre"] == d["nombre"] for m in info["mundos"]):
-            raise ValueError(f"El mundo '{d['nombre']}' no existe.")
-        if info["mundo_activo"] == d["nombre"]:
-            return lambda: None
-        return _entrar_a_mundo(d["nombre"], {}, "copiar")
-    if tipo == "mundo_renombrar_activo":
-        a, b = d["nombre"], d["nuevo"]
-        era_activo = _gm("info")["mundo_activo"] == a
-        _gm("renombrar", a, b)
-        if not era_activo:
-            return lambda: _gm("renombrar", b, a)
-        try:
-            deshacer_props = _poner_props({"level-name": b})
-        except Exception:
-            _gm("renombrar", b, a)
-            raise
-
-        def deshacer():
-            deshacer_props()
-            _gm("renombrar", b, a)
-        return deshacer
-    if tipo == "ajustes_servidor":
-        return _poner_props(d["cambios"])
-    if tipo == "mod_estado":
-        _gm("mod", d["archivo"], d["accion"])
-        contrario = "desactivar" if d["accion"] == "activar" else "activar"
-        return lambda: _gm("mod", d["archivo"], contrario)
-    if tipo == "mod_instalar":
-        codigo, out, err = SESION.ejecutar(f"python3 ~/BlockHost/instalar_mod.py {d['slug']}", timeout=400)
-        texto = (out + err).strip()
-        m = re.search(r"Copia de la carpeta mods en \S*/(mods-respaldo-\d{8}-\d{4})", texto)
-        copia = m.group(1) if m else None
-        if codigo:
-            if copia and "+ instalado" in texto:
-                _gm("restaurar-mods", copia)
-            raise RuntimeError("No se pudo instalar: " + texto[-300:])
-        if "+ instalado" not in texto or not copia:
-            return lambda: None
-        return lambda: _gm("restaurar-mods", copia)
-    if tipo == "loader_actualizar":
-        _gm("loader-actualizar", d["version"], timeout=900)
-        return lambda: _gm("loader-deshacer")
-    if tipo == "memoria_servidor":
-        r = _memoria("poner", str(d["xms"]), str(d["xmx"]))
-        if not r.get("ok"):
-            raise RuntimeError(r.get("error", "No se pudo cambiar la RAM. Prueba otra vez."))
-        return lambda: _memoria("deshacer")
-    if tipo == "icono_servidor":
-        _, out, _ = SESION.ejecutar("cd ~/minecraft-server && if [ -f server-icon.png ]; then cp -p server-icon.png server-icon.png.anterior "
-                                    "&& echo HABIA; fi; base64 -d > server-icon.png.nuevo && mv server-icon.png.nuevo server-icon.png "
-                                    "&& echo LISTO", entrada=d["png"])
-        if "LISTO" not in out:
-            raise RuntimeError("No se pudo guardar la imagen en la PC del servidor. Prueba otra vez.")
-        if "HABIA" in out:
-            return lambda: SESION.ejecutar("cd ~/minecraft-server && mv server-icon.png.anterior server-icon.png")
-        return lambda: SESION.ejecutar("rm -f ~/minecraft-server/server-icon.png")
-    if tipo == "mods_restaurar":
-        fallido = _gm("restaurar-mods", d["carpeta"])["fallido"]
-        return lambda: _gm("mods-volver", fallido)
-    raise ValueError(OPCION_RARA)
-
-
-PEND_MUNDO_NUEVO = {}
-
-
-def _lista_mundo_nuevo():
-    """Despues de que el servidor crea un mundo nuevo, guarda su lista blanca dentro de el."""
-    for nombre in list(PEND_MUNDO_NUEVO):
-        try:
-            _gm("lista-guardar", nombre)
-        except Exception:
-            pass
-        PEND_MUNDO_NUEVO.pop(nombre, None)
-
-
-def _aplicar_lista(items):
-    deshacer, hechos, fallidos = [], [], []
-    for it in items:
-        try:
-            deshacer.append(aplicar_paso(it["tipo"], it["datos"]))
-            hechos.append(it)
-        except Exception as e:
-            fallidos.append((it, para_la_persona(e)))
-    return deshacer, hechos, fallidos
-
-
-def _deshacer_todo(deshacer):
-    for f in reversed(deshacer):
-        try:
-            f()
-        except Exception:
-            pass
-    PEND_MUNDO_NUEVO.clear()
-
-
 def _resumen(hechos, fallidos):
     partes = []
     if hechos:
@@ -270,64 +122,266 @@ def _resumen(hechos, fallidos):
     return "\n\n".join(partes) or "No había nada que aplicar."
 
 
-def ejecutar_cambios(items):
-    """Apaga el servidor, aplica los cambios, prende y comprueba.
+class NoSePudo(RuntimeError):
+    """No fue culpa de los cambios (no se pudo apagar, falta Java...): no se aplico nada y siguen pendientes."""
+
+
+def _servidor_prendido():
+    if SESION.modo == "windows":
+        e = _winsrv().estado()
+        return e["activo"] or e["caido"]
+    _, out, _ = SESION.ejecutar("systemctl show minecraft -p ActiveState --value")
+    return out.split()[:1] != ["inactive"]
+
+
+def _aplicar_lista(items, diario_):
+    """Aplica uno por uno; el que no se pueda se deshace solo y se salta. -> (hechos, fallidos)"""
+    hechos, fallidos = [], []
+    diario_.fase("aplicando")
+    for it in items:
+        antes = len(diario_.pasos)
+        try:
+            aplicar_paso(it["tipo"], it["datos"], diario_.apuntar)
+            hechos.append(it)
+        except Exception as e:
+            fallidos.append((it, para_la_persona(e)))
+            if not _deshacer(diario_, desde=antes):          # recuperar_cambio() lo intenta otra vez, con todo lo demas
+                raise RuntimeError("No se pudo deshacer un cambio que quedó a medias. Prueba otra vez en unos minutos.") from e
+    return hechos, fallidos
+
+
+def _deshacer(diario_, desde=0):
+    """Deshace lo apuntado, de lo ultimo a lo primero. Lo que no se pueda sigue apuntado. -> True si se deshizo todo."""
+    pasos, quedan = diario_.pasos[desde:], []
+    diario_.fase("aplicando")
+    for paso in reversed(pasos):
+        try:
+            deshacer_paso(paso)
+        except Exception as e:
+            anotar(f"no se pudo deshacer {paso[0]}: {str(e)[:200]}")
+            quedan.insert(0, paso)
+    diario_.quedan(diario_.pasos[:desde] + quedan)
+    return not quedan
+
+
+def _prende(diario_):
+    """Prende con lo que haya puesto y espera a que Minecraft conteste."""
+    diario_.fase("prendiendo")
+    _mc("start")
+    return servidor_arranca(600)
+
+
+def _terminar(diario_):
+    try:
+        guardar_listas_nuevas(diario_.pasos)
+    except Exception as e:           # el servidor ya prendio: la lista se guarda otra vez al cambiar de mundo
+        anotar(f"no se pudo guardar la lista blanca del mundo nuevo: {str(e)[:200]}")
+    diario_.cerrar()
+
+
+def _sospechosos(riesgosos, errores):
+    """Los que el servidor nombra en sus errores."""
+    texto = "\n".join(errores).lower()
+    nombres = [re.split(r"[-_+.]?\d", (it["datos"].get("archivo") or it["datos"].get("slug") or "").lower())[0] for it in riesgosos]
+    return [it for it, n in zip(riesgosos, nombres) if len(n) >= 3 and n in texto]
+
+
+def _que_quitar(hechos, errores):
+    """Que cambios quitar en cada nuevo intento, para que uno malo no se lleve a los buenos: los que nombra el error,
+    cada uno por separado (un mod puede necesitar a otro del mismo grupo) y al final todos los que suelen fallar."""
+    riesgosos = [it for it in hechos if it["tipo"] in RIESGOSOS]
+    culpables = _sospechosos(riesgosos, errores)
+    solos = [[it] for it in culpables + [it for it in riesgosos if it not in culpables]]
+    res = []
+    for grupo in (culpables, *solos[:MAX_POR_SEPARADO], riesgosos):
+        if grupo and len(grupo) < len(hechos) and not any(_mismos(grupo, g) for g in res):
+            res.append(grupo)
+    return res
+
+
+def _mismos(a, b):
+    return len(a) == len(b) and all(it in b for it in a)
+
+
+def _probar_sin_algunos(hechos, errores, diario_):
+    """El servidor no prendio: deshace todo y prueba otra vez con menos cambios. -> (quitados, hechos, fallidos) o None."""
+    limite = time.time() + LIMITE_PROBANDO_S
+    for grupo in _que_quitar(hechos, errores):
+        if time.time() > limite and not _mismos(grupo, [it for it in hechos if it["tipo"] in RIESGOSOS]):
+            continue
+        hechos2, fallidos2 = _aplicar_lista([it for it in hechos if it not in grupo], diario_)
+        if _prende(diario_):
+            return grupo, hechos2, fallidos2
+        _mc("stop")
+        if not _deshacer(diario_):
+            return None
+    return None
+
+
+def ejecutar_cambios(items, pendientes=()):
+    """Apaga el servidor, aplica los cambios, prende y comprueba. Se llama con el turno tomado (operacion()).
     - Si un cambio no se puede aplicar, se salta y se aplican los demas.
-    - Si el servidor no prende, se deshace todo y se vuelve a probar SIN los mods/loader (lo que suele fallar).
-    - Si aun asi no prende, se deja todo como estaba."""
+    - Si el servidor no prende, se deshace todo y se prueba otra vez sin el que parece culpable.
+    - Si aun asi no prende, se deja todo como estaba.
+    - Si no se pudo apagar o falta Java, NoSePudo: no se aplico nada.
+    Lo hecho queda en el diario: si BlockHost se cierra a mitad, recuperar_cambio() deja el servidor como estaba."""
     ESTADO_CAMBIOS["aplicando"] = [it["desc"] for it in items]
     try:
+        d = diario.abrir(_servidor_prendido(), ESTADO_CAMBIOS["aplicando"], pendientes)
         _avisar("El servidor se reinicia en 10 segundos para aplicar cambios.")
-        _mc("stop")
-        deshacer, hechos, fallidos = _aplicar_lista(items)
-        _mc("start")
-        if servidor_arranca(600):
-            _lista_mundo_nuevo()
+        _apagar_para_cambiar(d)
+        hechos, fallidos = _aplicar_lista(items, d)
+        try:
+            prendio = _prende(d)
+        except RuntimeError as e:
+            raise _no_prende_ni_sin_cambios(d, e) from e
+        if prendio:
+            _terminar(d)
             return (0 if not fallidos else 1), ("Listo, el servidor ya prendió.\n\n" + _resumen(hechos, fallidos))
         errores = _errores_log()
         _mc("stop")
-        _deshacer_todo(deshacer)
-        seguros = [it for it in hechos if it["tipo"] not in RIESGOSOS]
-        riesgosos = [it for it in hechos if it["tipo"] in RIESGOSOS]
-        if seguros and riesgosos:
-            deshacer2, hechos2, fallidos2 = _aplicar_lista(seguros)
-            _mc("start")
-            if servidor_arranca(600):
-                _lista_mundo_nuevo()
-                fallidos += fallidos2 + [(it, "el servidor no prendió con este cambio, así que se quitó") for it in riesgosos]
-                return 1, "El servidor prendió, pero sin algunos cambios.\n\n" + _resumen(hechos2, fallidos) + _texto_errores(errores)
-            _mc("stop")
-            _deshacer_todo(deshacer2)
-        _mc("start")
-        extra = "Todo quedó como estaba y el servidor volvió a prender." if servidor_arranca() else \
-                "Todo quedó como estaba, pero el servidor sigue sin prender. Mira por qué en Inicio."
-        return 1, "El servidor no prendió con los cambios. " + extra + "\n\n" + \
+        r = _probar_sin_algunos(hechos, errores, d) if _deshacer(d) else None
+        if r:
+            _terminar(d)
+            quitados, hechos2, fallidos2 = r
+            fallidos += fallidos2 + [(it, "el servidor no prendió con este cambio, así que se quitó") for it in quitados]
+            return 1, "El servidor prendió, pero sin algunos cambios.\n\n" + _resumen(hechos2, fallidos) + _texto_errores(errores)
+        return 1, "El servidor no prendió con los cambios. " + _dejar_como_estaba(d) + "\n\n" + \
             _resumen([], fallidos + [(it, "se deshizo") for it in hechos]) + _texto_errores(errores)
     finally:
         ESTADO_CAMBIOS["aplicando"] = None
 
 
+def _apagar_para_cambiar(d):
+    try:
+        _mc("stop")
+    except Exception as e:
+        if d.datos["prendido"]:
+            _mc("start")             # pudo quedar a medio apagar
+        d.cerrar()
+        raise NoSePudo(f"{e} No se cambió nada.") from e
+
+
+def _no_prende_ni_sin_cambios(d, e):
+    """`start` ni siquiera se pudo pedir: no es por los cambios. Se deshacen y se intenta dejar prendido."""
+    if _deshacer(d):
+        d.cerrar()
+        try:
+            _mc("start")
+        except RuntimeError as otro:
+            anotar(f"el servidor sigue sin prender: {str(otro)[:200]}")
+    return NoSePudo(f"{e} Los cambios se deshicieron.")
+
+
+def _dejar_como_estaba(d):
+    """Ya sin los cambios, prende otra vez y dice como quedo."""
+    if not d.pasos:
+        d.cerrar()
+    else:
+        return "No se pudo deshacer todo. BlockHost lo intenta otra vez solo."
+    _mc("start")
+    return "Todo quedó como estaba y el servidor volvió a prender." if servidor_arranca() else \
+        "Todo quedó como estaba, pero el servidor sigue sin prender. Mira por qué en Inicio."
+
+
+# ---------------------------------------------------------------- un cambio que se quedo a medias
+def _recuperar():
+    """Con el turno tomado: si quedo un cambio cortado, termina de comprobarlo o lo deshace."""
+    d = diario.leer()
+    if d is None:
+        return
+    ESTADO_CAMBIOS["aplicando"] = d.datos["cambios"]
+    anotar(f"habia un cambio a medias ({d.datos['fase']}): {'; '.join(map(str, d.datos['cambios']))}")
+    try:
+        if d.datos["fase"] == "prendiendo" and _prende(d):
+            _terminar(d)
+            _quitar_pendientes(d.datos["pendientes"])
+            return _avisar_recuperado(True, "BlockHost se cerró a mitad de un cambio. El servidor ya prendió con los cambios.", d)
+        _recuperar_deshaciendo(d)
+    finally:
+        ESTADO_CAMBIOS["aplicando"] = None
+
+
+def _recuperar_deshaciendo(d):
+    if d.pasos:
+        _avisar("El servidor se reinicia en 10 segundos para aplicar cambios.")
+        _mc("stop")
+    intento = d.otro_intento()          # se cuenta solo si la PC del servidor contesto
+    entero = _deshacer(d)
+    if not entero and intento < MAX_RECUPERAR:
+        raise RuntimeError("No se pudo deshacer un cambio que quedó a medias. Prueba otra vez en unos minutos.")
+    if d.datos["prendido"]:
+        _mc("start")
+    d.cerrar() if entero else d.apartar()
+    if not entero:
+        texto = ("BlockHost se cerró a mitad de un cambio y no se pudo deshacer todo. "
+                 "Revisa tus mundos y mods. Si algo falta, restaura un respaldo.")
+    elif not d.datos["prendido"]:
+        texto = "BlockHost se cerró a mitad de un cambio. Todo quedó como estaba."
+    elif servidor_arranca():
+        texto = "BlockHost se cerró a mitad de un cambio. Todo quedó como estaba y el servidor volvió a prender."
+    else:
+        texto = "BlockHost se cerró a mitad de un cambio. Todo quedó como estaba, pero el servidor sigue sin prender. Mira por qué en Inicio."
+    _avisar_recuperado(False, texto, d)
+
+
+def _avisar_recuperado(bien, texto, d):
+    ESTADO_CAMBIOS["ultimo"] = {"ok": bien, "mensaje": texto + "\n\n" + "\n".join(f"- {c}" for c in d.datos["cambios"]),
+                                "hora": int(time.time())}
+    anotar("cambio a medias: " + ("terminado" if bien else "deshecho"))
+
+
+def recuperar_cambio():
+    """Al abrir, al entrar y cada tanto: si quedo un cambio cortado de este servidor y nadie lo esta haciendo, lo arregla."""
+    if SESION._pw is None or SESION.modo == "agente" or not diario.hay():
+        return
+    try:
+        with diario.operacion():
+            _recuperar()
+    except ValueError:           # otro BlockHost de esta PC lo esta haciendo
+        pass
+
+
+@contextlib.contextmanager
+def turno():
+    """El turno para cambiar el servidor. Antes de empezar otra cosa se arregla lo que haya quedado a medias."""
+    with diario.operacion():
+        _recuperar()
+        yield
+
+
 def _pendientes():
-    return cargar(PENDIENTES_F, [])
+    return [p for p in cargar(PENDIENTES_F, []) if isinstance(p, dict) and all(p.get(k) for k in ("id", "tipo", "datos", "desc"))]
+
+
+def _quitar_pendientes(ids):
+    with PEND_LOCK:
+        guardar(PENDIENTES_F, [p for p in _pendientes() if p["id"] not in ids])
+
+
+def _dejar_a_mano(ids):
+    """No se pudo ni empezar: siguen guardados, pero los de "cuando no haya nadie" no se reintentan solos cada 30 segundos."""
+    with PEND_LOCK:
+        guardar(PENDIENTES_F, [{**p, "cuando": "manual"} if p["id"] in ids else p for p in _pendientes()])
 
 
 def aplicar_pendientes(filtro=None):
     """Aplica los pendientes (todos o los que cumplan el filtro). Quita de la lista los que se intentaron."""
-    if not OPERACION.acquire(blocking=False):
-        raise ValueError("Ya se están aplicando cambios. Espera a que terminen.")
-    try:
+    with turno():
         with PEND_LOCK:
-            lista = _pendientes()
-            elegidos = [p for p in lista if filtro is None or filtro(p)]
-            if not elegidos:
-                return 0, "No hay cambios pendientes."
-            guardar(PENDIENTES_F, [p for p in lista if p not in elegidos])
-        codigo, msg = ejecutar_cambios(elegidos)
+            elegidos = [p for p in _pendientes() if filtro is None or filtro(p)]
+        if not elegidos:
+            return 0, "No hay cambios pendientes."
+        ids = [p["id"] for p in elegidos]
+        try:
+            codigo, msg = ejecutar_cambios(elegidos, ids)
+        except NoSePudo as e:
+            _dejar_a_mano(ids)
+            raise NoSePudo(f"{e} Siguen pendientes.") from e
+        _quitar_pendientes(ids)
         anotar(f"cambios aplicados ({len(elegidos)}): {'; '.join(p['desc'] for p in elegidos)} -> {'ok' if codigo == 0 else 'error (deshecho)'}")
         ESTADO_CAMBIOS["ultimo"] = {"ok": codigo == 0, "mensaje": msg, "hora": int(time.time())}
         return codigo, msg
-    finally:
-        OPERACION.release()
 
 
 def aplicar_si_vacio():
@@ -341,55 +395,17 @@ def aplicar_si_vacio():
 
 
 def vigilar_pendientes():
-    """Si hay cambios para 'cuando no haya nadie', los aplica en cuanto el servidor se queda vacio."""
+    """Arregla un cambio que se haya quedado a medias y, si hay cambios para 'cuando no haya nadie', los aplica en
+    cuanto el servidor se queda vacio."""
     while True:
-        time.sleep(30)
-        try:
-            aplicar_si_vacio()
-        except Exception:
-            pass
-
-
-def _memoria_windows(orden, xms=None, xmx=None):
-    """RAM del servidor en Windows: esta en ~/BlockHost/arranque.json (se aplica al reiniciar)."""
-    import psutil
-    w = _winsrv()
-    a = w.leer_arranque()
-    if not a:
-        return {"ok": False, "error": "No hay un servidor creado en esta PC."}
-    total = psutil.virtual_memory().total // 1048576
-    anterior = w.ARRANQUE + ".anterior"
-    if orden == "ver":
-        rec = max(1024, min(4096, total // 2 // 256 * 256))
-        return {"ok": True, "total_mb": total, "swap_mb": psutil.swap_memory().total // 1048576, "otros_mb": 0,
-                "xmx_mb": int(a.get("xmx") or 0), "xms_mb": int(a.get("xms") or 0), "recomendado_mb": rec,
-                "maximo_mb": max(1024, total - 2048), "archivo": w.ARRANQUE, "hay_copia": os.path.isfile(anterior)}
-    if orden == "deshacer":
-        if os.path.isfile(anterior):
-            os.replace(anterior, w.ARRANQUE)
-        return {"ok": True}
-    xms, xmx = int(xms), int(xmx)
-    if not 512 <= xmx <= max(1024, total - 1024) or not 256 <= xms <= xmx:
-        return {"ok": False, "error": f"Esa RAM no sirve: esta PC tiene {total} MB y Windows necesita al menos 1 GB."}
-    shutil.copyfile(w.ARRANQUE, anterior)
-    a.update(xms=xms, xmx=xmx)
-    with open(w.ARRANQUE + ".tmp", "w", encoding="utf-8") as f:
-        json.dump(a, f, indent=2)
-    os.replace(w.ARRANQUE + ".tmp", w.ARRANQUE)
-    return {"ok": True}
-
-
-def _memoria(*args):
-    """memoria.py en la PC del servidor ('ver' como usuario; 'poner'/'deshacer' como root)."""
-    if SESION.modo == "windows":
-        return _memoria_windows(*args)
-    ruta = f"/home/{SESION.usuario}/BlockHost/memoria.py"
-    cmd = "python3 " + shlex.quote(ruta) + " " + " ".join(shlex.quote(a) for a in args)
-    _, out, err = SESION.ejecutar(cmd) if args[0] == "ver" else SESION.root(cmd)
-    try:
-        return json.loads(out.strip().splitlines()[-1])
-    except (ValueError, IndexError):
-        raise RuntimeError((err or out or "La PC del servidor no contestó. Prueba otra vez.").strip()[-300:])
+        for paso in (recuperar_cambio, recuperar_reemplazo, aplicar_si_vacio):
+            try:
+                paso()
+            except Exception as e:
+                if paso is not aplicar_si_vacio:          # con el servidor apagado, la consola no contesta cada vez
+                    anotar(f"{paso.__name__}: {str(e)[:200]}")
+        REVISAR_YA.wait(30)
+        REVISAR_YA.clear()
 
 
 # ajustes que Minecraft deja cambiar con un comando, sin reiniciar
@@ -425,12 +441,8 @@ def cambio_con_reinicio(tipo, d):
     if cuando not in ("ahora", "vacio", "manual"):
         raise ValueError(OPCION_RARA)
     if cuando == "ahora":
-        if not OPERACION.acquire(blocking=False):
-            raise ValueError("Ya se están aplicando cambios. Espera a que terminen.")
-        try:
+        with turno():
             codigo, msg = ejecutar_cambios([{"tipo": tipo, "datos": datos, "desc": desc}])
-        finally:
-            OPERACION.release()
         anotar(f"{desc} -> {'ok' if codigo == 0 else 'error (deshecho)'}")
         return codigo, msg
     with PEND_LOCK:

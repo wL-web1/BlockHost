@@ -1,5 +1,5 @@
 """Lo que usan todos los modulos de la app: version, carpetas, configuracion, validaciones y registro de acciones."""
-import getpass, json, os, re, secrets, shutil, sys, threading
+import getpass, json, os, re, secrets, shutil, sys, threading, time
 from datetime import datetime
 
 VERSION = "1.3.0"
@@ -64,7 +64,7 @@ NOMBRE_OK = re.compile(r"^\.?[A-Za-z0-9_]{1,16}$")
 HOST_OK = re.compile(r"^[A-Za-z0-9.\-:]{1,100}$")
 USER_OK = re.compile(r"^[a-z_][a-z0-9_-]{0,31}$")
 REMOTO = "python3 ~/BlockHost/novamc.py"
-ARCHIVOS_REMOTOS = ("novamc.py", "respaldo.py", "seguridad.sh", "instalar-respaldos.sh", "instalar_mod.py", "restaurar.sh", "mundos_mods.py", "memoria.py", "instalar_servidor.py", "despertador.py", "alerta_discord.py", "rcon_local.py", "fluidez.py", "internet.py", "router.py")
+ARCHIVOS_REMOTOS = ("novamc.py", "respaldo.py", "seguridad.sh", "instalar-respaldos.sh", "instalar_mod.py", "restaurar.sh", "mundos_mods.py", "memoria.py", "instalar_servidor.py", "reemplazo.py", "despertador.py", "alerta_discord.py", "rcon_local.py", "fluidez.py", "internet.py", "router.py")
 PUEDE_LOCAL = SISTEMA == "linux" and os.path.isdir("/run/systemd/system")     # la app corre en la PC del servidor
 PUEDE_WINDOWS = SISTEMA == "windows"          # el servidor corre en esta misma PC con Windows (sin Linux)
 NO_WIN = "Esto todavía no funciona cuando el servidor está en Windows."
@@ -94,27 +94,55 @@ REGLAS_OK = {"keep_inventory", "keepInventory", "mob_griefing", "mobGriefing", "
              "fall_damage", "fallDamage", "immediate_respawn", "doImmediateRespawn",
              "players_sleeping_percentage", "playersSleepingPercentage"}
 MODOS_JUEGO = ("survival", "creative", "adventure", "spectator")
-OPERACION = threading.Lock()     # un solo cambio grande (mundo o mods) a la vez
+OPERACION = threading.Lock()     # un solo cambio grande (mundo, mods, respaldo...) a la vez: se toma con diario.operacion()
 COPIAS_PC = _carpeta_copias()
 DEFAULT = {"host": "", "usuario": "", "nombre_mensajes": "Servidor", "modo": "remoto"}
 
 
+def _con_paciencia(hacer):
+    """En Windows el antivirus u otra ventana puede tener el archivo un instante: se insiste un poco."""
+    for _ in range(9):
+        try:
+            return hacer()
+        except PermissionError:
+            time.sleep(0.05)
+    return hacer()
+
+
 def cargar(ruta, defecto):
-    try:
+    """Lo guardado, o `defecto`. Un archivo dañado se aparta (ruta.danado) para no escribir encima de el."""
+    def leer():
         with open(ruta, encoding="utf-8") as f:
             return json.load(f)
-    except (OSError, ValueError):
+    try:
+        datos = _con_paciencia(leer)
+        if defecto is None or isinstance(datos, type(defecto)):
+            return datos
+    except OSError:
         return defecto
+    except ValueError:
+        pass
+    try:
+        os.replace(ruta, ruta + ".danado")
+        anotar(f"{os.path.basename(ruta)} estaba dañado: se aparto como {os.path.basename(ruta)}.danado")
+    except OSError as e:
+        anotar(f"{os.path.basename(ruta)} esta dañado y no se pudo apartar: {e}")
+    return defecto
 
 
 def guardar(ruta, datos):
-    tmp = ruta + ".tmp"
-    with open(tmp, "w", encoding="utf-8") as f:
-        json.dump(datos, f, indent=2, ensure_ascii=False)
-    os.replace(tmp, ruta)
-
-
-CONFIG = {**DEFAULT, **cargar(CONFIG_F, {})}
+    """Se escribe aparte, se manda al disco y se cambia de una vez: si se va la luz queda entero el de antes o el nuevo."""
+    tmp = f"{ruta}.{os.getpid()}-{threading.get_ident()}.tmp"
+    try:
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump(datos, f, indent=2, ensure_ascii=False)
+            f.flush()
+            os.fsync(f.fileno())
+        _con_paciencia(lambda: os.replace(tmp, ruta))
+    except BaseException:
+        if os.path.exists(tmp):
+            os.remove(tmp)
+        raise
 
 
 MAX_LOG = 1_000_000
@@ -143,3 +171,6 @@ def anotar(texto):
     rotar(LOG_F)
     with open(LOG_F, "a", encoding="utf-8") as f:
         f.write(f"{datetime.now():%Y-%m-%d %H:%M:%S}  {texto}\n")
+
+
+CONFIG = {**DEFAULT, **cargar(CONFIG_F, {})}
