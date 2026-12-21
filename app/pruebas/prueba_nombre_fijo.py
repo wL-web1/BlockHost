@@ -1,5 +1,6 @@
 """Un nombre fijo gratis (DuckDNS o Dynu) que sigue a la direccion de la casa. Aqui los servicios son de mentira."""
 import hashlib
+import http.client
 import json
 import os
 import shutil
@@ -76,7 +77,7 @@ class PruebaGuardar(ConServicio):
             self.assertNotIn(CLAVE, f.read())
 
     def test_si_no_lo_acepta_no_se_guarda(self):
-        for d, texto in ((DUCK, "KO"), (DYNU, "badauth"), (DYNU, "nohost"), (DYNU, "911"), (DUCK, "<html>")):
+        for d, texto in ((DUCK, "KO"), (DYNU, "badauth"), (DYNU, "nohost"), (DYNU, "abuse"), (DYNU, "911"), (DUCK, "<html>")):
             self.contesta = (200, texto)
             with self.subTest(texto), self.assertRaises((ValueError, RuntimeError)):
                 N.guardar(d, IP)
@@ -86,6 +87,12 @@ class PruebaGuardar(ConServicio):
         self.assertFalse(os.path.exists(self.archivo))
         self.assertNotIn("/robado", self.pedidos)
         self.assertIsNone(N.ver())
+
+    def test_una_respuesta_cortada_no_rompe_nada(self):
+        for error in (http.client.BadStatusLine(""), http.client.IncompleteRead(b"")):
+            with self.subTest(error), mock.patch.object(N.urllib.request, "build_opener") as abre, self.assertRaises(RuntimeError):
+                abre.return_value.open.side_effect = error
+                N.guardar(DUCK, IP)
 
     def test_lo_mal_escrito_no_sale_de_aqui(self):
         for d in ({}, {**DUCK, "servicio": "otro"}, {**DUCK, "nombre": "a b"}, {**DUCK, "nombre": "a.b.duckdns.org"}, {**DUCK, "nombre": ""}, {**DUCK, "nombre": 5}, {**DUCK, "codigo": "corto"},

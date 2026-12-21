@@ -393,6 +393,7 @@ RE_NO_LISTA = re.compile(
     r"\[(?:\S+ )?(\d\d):(\d\d):(\d\d)(?:\.\d+)?\] \[[^\]]*/(?:INFO|WARN)\](?: \[[^\]]*\])?: (?:Disconnecting )?"
     r"(?:(\.?\w{1,16})|[\w.$]*GameProfile\S*?\bname=(\.?\w{1,16})[,\]]\S*) \((?:/[^\s()]+|IP address withheld)\)(?: lost connection)?: You are not white-?listed\b", re.A)
 MAX_QUIEREN = 20
+RE_HORA = re.compile(r"\[(?:\S+ )?(\d\d):(\d\d):(\d\d)")
 QUIEREN_S = 12 * 3600          # un intento mas viejo ya no se ensena
 
 
@@ -400,13 +401,22 @@ def quieren_entrar(texto, lista, ahora):
     """Los que el registro dice que no estan en la lista blanca, uno por persona y el ultimo primero."""
     dentro, vistos = {str(n).lower() for n in lista}, {}
     t = time.localtime(ahora)
+    ya = despues = t.tm_hour * 3600 + t.tm_min * 60 + t.tm_sec
+    dias = 0
     for linea in reversed(texto.splitlines()):
+        m = RE_HORA.match(linea)
+        if not m:
+            continue
+        h, mi, s = (int(x) for x in m.groups())
+        hora = h * 3600 + mi * 60 + s
+        dias, despues = dias + (hora > despues + 60), hora          # el registro solo dice la hora: si hacia atras sube, es del dia anterior
+        if dias > 1:
+            break
         m = RE_NO_LISTA.match(linea)
         nombre = m and (m.group(4) or m.group(5))
         if not m or nombre.lower() in dentro or nombre.lower() in vistos:
             continue
-        h, mi, s = (int(x) for x in m.group(1, 2, 3))
-        hace = (t.tm_hour * 3600 + t.tm_min * 60 + t.tm_sec - h * 3600 - mi * 60 - s) % 86400
+        hace = max(0, dias * 86400 + ya - hora)
         if hace <= QUIEREN_S:
             vistos[nombre.lower()] = {"nombre": nombre, "hace_s": hace}
     return {"lista": list(vistos.values())[:MAX_QUIEREN], "total": len(vistos)}
@@ -430,7 +440,7 @@ def info_minecraft():
         tocado, ahora = os.path.getmtime(os.path.join(d, "logs", "latest.log")), time.time()
         res["log_modificado"] = datetime.fromtimestamp(tocado).isoformat(timespec="seconds")
         if props.get("white-list") == "true" and ahora - tocado < QUIEREN_S:
-            res["quieren"] = quieren_entrar(log, [o.get("name") for o in _leer_json("whitelist.json")], ahora)
+            res["quieren"] = quieren_entrar(log, _en_la_lista(), ahora)
         else:
             res["quieren"] = {"lista": [], "total": 0}
     res["estado"] = ping_minecraft()
@@ -784,6 +794,11 @@ def _leer_json(nombre):
         return []
 
 
+def _en_la_lista():
+    lista = _leer_json("whitelist.json")
+    return [o.get("name") for o in lista if isinstance(o, dict)] if isinstance(lista, list) else []
+
+
 def estadisticas_jugadores():
     """Estadisticas guardadas por Minecraft en world/stats/<uuid>.json."""
     mundo = os.path.join(CONFIG["server_dir"], _props_servidor().get("level-name", "world"))
@@ -849,7 +864,7 @@ def info_jugadores():
         finally:
             rcon.cerrar()
     res["operadores"] = [o.get("name") for o in _leer_json("ops.json")]
-    res["lista_blanca"] = [o.get("name") for o in _leer_json("whitelist.json")]
+    res["lista_blanca"] = _en_la_lista()
     res["baneados"] = [{"nombre": o.get("name"), "razon": o.get("reason")} for o in _leer_json("banned-players.json")]
     res["whitelist_activa"] = _props_servidor().get("white-list") == "true"
     res["estadisticas"] = estadisticas_jugadores()

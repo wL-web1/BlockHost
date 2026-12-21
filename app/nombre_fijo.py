@@ -4,6 +4,7 @@ La persona crea el nombre en DuckDNS o Dynu y pega aqui el nombre y su codigo. B
 El codigo es un secreto: se guarda solo para este usuario, y no se devuelve ni se anota nunca. Solo se manda por HTTPS a su servicio.
 """
 import hashlib
+import http.client
 import os
 import re
 import threading
@@ -70,13 +71,14 @@ def _mandar(c, ip):
     try:
         with urllib.request.build_opener(_SinDesvios).open(p, timeout=12) as r:
             dice = r.read(200).decode("utf-8", "replace").split()[:1]
-    except OSError as e:          # el error no se anota entero: la direccion lleva el codigo
+    except (OSError, http.client.HTTPException) as e:          # el error no se anota entero: la direccion lleva el codigo
         anotar(f"nombre fijo: no se pudo avisar ({type(e).__name__})")
         return NO_CONTESTA
     if dice in (["OK"], ["good"], ["nochg"]):
         return ""
-    anotar("nombre fijo: " + ("el servicio no acepta el nombre o el codigo" if dice in (["KO"], ["badauth"], ["nohost"], ["notfqdn"]) else "el servicio contesto algo raro"))
-    return NO_SIRVE if dice in (["KO"], ["badauth"], ["nohost"], ["notfqdn"]) else NO_CONTESTA
+    rechazado = dice in (["KO"], ["badauth"], ["nohost"], ["notfqdn"], ["abuse"])          # ya no se insiste
+    anotar("nombre fijo: " + ("el servicio no acepta el nombre o el codigo" if rechazado else "el servicio contesto algo raro"))
+    return NO_SIRVE if rechazado else NO_CONTESTA
 
 
 def revisar(d):

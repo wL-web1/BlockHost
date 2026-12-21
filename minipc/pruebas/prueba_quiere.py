@@ -53,6 +53,16 @@ class PruebaRechazados(unittest.TestCase):
         r = novamc.quieren_entrar(f"[23:59:00] [Server thread/INFO]: Disconnecting Ana (/1.2.3.4:5): {NO}", [], ahora("00:01:00"))
         self.assertEqual(r["lista"], [{"nombre": "Ana", "hace_s": 120}])
 
+    def test_un_intento_de_hace_mas_de_un_dia_ya_no_sale(self):
+        self.assertEqual(self.nombres(f"[17:00:00] [Server thread/INFO]: Disconnecting Ana (/1.2.3.4:5): {NO}", "[12:00:00] [Server thread/INFO]: hola", "[17:30:00] [Server thread/INFO]: hola"), [])
+
+    def test_una_lista_blanca_escrita_a_mano_y_mal(self):
+        with tempfile.TemporaryDirectory() as d, mock.patch.dict(novamc.CONFIG, {"server_dir": d}):
+            for texto, sale in (('["Ana", {"name": "Beto"}]', ["Beto"]), ('{"name": "Ana"}', []), ("no", [])):
+                with open(os.path.join(d, "whitelist.json"), "w", encoding="utf-8") as f:
+                    f.write(texto)
+                self.assertEqual(novamc._en_la_lista(), sale)
+
     def test_un_programa_con_cien_nombres(self):
         r = novamc.quieren_entrar("\n".join(f"[17:00:{i % 60:02d}] [Server thread/INFO]: Disconnecting Bot{i} (/1.2.3.4:5): {NO}" for i in range(100)), [], ahora())
         self.assertEqual((len(r["lista"]), r["total"], r["lista"][0]["nombre"]), (novamc.MAX_QUIEREN, 100, "Bot99"))
