@@ -17,7 +17,7 @@ import cambio_version  # noqa: E402
 import prueba_interfaz as pi  # noqa: E402
 from prueba_traer import ConEjemplos, I, mundo  # noqa: E402
 
-EN_CAMBIO = (pi.menu("ajustes"), ".categoria[data-cat=version]")
+EN_CAMBIO = (*pi.ajuste("version"), "[data-cat=version] .ctl-boton")
 
 
 class Mods(ConEjemplos):
@@ -216,7 +216,7 @@ class Pantallas(pi.ConNavegador):
             g.tocar(".inst-tipo[data-tipo=vanilla]")
             g.p.locator(".alerta.CRITICO", has_text="Tus mods dejan de funcionar").wait_for()
             self.assertTrue(g.p.locator(".inst-pie .btn.grande").is_enabled())
-            pi.andar(g, (pi.menu("inicio"), pi.menu("ajustes"), ".categoria[data-cat=crear]"))          # el asistente de crear no se queda en "cambiar"
+            pi.andar(g, (pi.menu("inicio"), *pi.ajuste("version"), "[data-cat=version] .ctl-boton:nth-child(2)"))          # el asistente de crear no se queda en "cambiar"
             g.p.locator(".inst-jugar").wait_for()
 
 

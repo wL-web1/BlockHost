@@ -1,5 +1,5 @@
 # revisar: 1 por proceso
-"""El recorrido de primera vez: sale solo una vez, se salta, se repite desde Ajustes y sirve con teclado y en ventana angosta."""
+"""El recorrido de primera vez: sale solo una vez, se salta, se repite desde Ayuda y sirve con teclado y en ventana angosta."""
 import os, sys, unittest
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -50,7 +50,7 @@ class PruebaRecorrido(pi.ConNavegador):
                         g.p.keyboard.press("Shift+Tab")
                         self.assertTrue(g.p.evaluate(MEDIR)["foco"])
                         g.p.keyboard.press("Enter")
-                    self.assertEqual(vistos, ["Tu servidor", "Prender y apagar", "Cómo entrar", "Invitar", "Jugadores", "Contenido", "Respaldos", "Consola", "Ayuda", "Ajustes"])
+                    self.assertEqual(vistos, ["Tu servidor", "Prender y apagar", "Cómo entrar", "Invitar", "Jugadores", "Mundo", "Contenido", "Respaldos", "Servidor", "Ayudantes", "Ayuda", "Ajustes"])
                     self.assertEqual(g.p.evaluate("document.activeElement.dataset.pag"), "inicio")
                     self.assertEqual(g.problemas(), [])
 

@@ -27,7 +27,7 @@ const notaDir = d => esPropia(d) ? tr(d.nota) : d.nota;
 
 definir("invitar", {
   crear(r) {
-    this.tab = "pc"; this.bedrock = null;
+    this.tab = "pc"; this.bedrock = null; this.estado = el("div"); this.salida = nuevaSalida();
     this.tabs = pestanas([["pc", "En PC"], ["celular", "En celular o consola"]], v => this.abrir(v), "Dónde juega tu amigo", () => "panelInvitar");
     this.dirs = el("div", { class: "columna" }); this.fuera = el("div", { class: "columna" }); this.causas = el("div", { class: "columna" });
     this.necesitan = tarjeta(0, 0, "Tus amigos necesitan esto", el("div", { class: "columna", id: "paraJugar" })); this.necesitan.classList.add("oculto");
@@ -37,10 +37,12 @@ definir("invitar", {
     this.otraCasa = tarjeta(0, 0, "Para amigos de otras casas", this.fuera); this.otraCasa.id = "otraCasa";
     this.panel = el("div", { class: "columna panel-invitar", id: "panelInvitar", role: "tabpanel" },
       this.entrar = tarjeta(0, 0, "Lo que escribe tu amigo", this.dirs),
+      this.cajaBedrock = tarjeta(0, 0, "Consola y celular", Bedrock.panel()),
       this.necesitan,
       this.otraCasa,
       this.noEntra = tarjeta(0, 0, "¿Tu amigo no puede entrar?", el("p", { class: "muted" }, "Escribe su nombre y BlockHost busca la causa."), el("div", { class: "fila-tunel", id: "porQue" }, this.amigo, btnAmigo), this.causas));
-    vaciar(r, el("div", { class: "cab-invitar" }, boton("Volver", "volver", "gris", () => irA("inicio")), this.tabs), this.panel);
+    this.cajaBedrock.classList.add("cat-panel"); this.cajaBedrock.dataset.cat = "bedrock";
+    vaciar(r, this.estado, this.tabs, this.panel, resultado(this.salida));
     this.marcar();
   },
   marcar() { this.tabs.marcar(this.tab); this.panel.setAttribute("aria-labelledby", "tab-" + this.tab); },
@@ -54,29 +56,23 @@ definir("invitar", {
     const tab = this.tab, sigue = () => tab === this.tab;
     this.p = await api("/api/proyecto");
     if (!this.enCelular()) {
-      this.pintarDirs(); ParaJugar.cargar(this.necesitan);
+      this.cuales("pc"); this.pintarDirs(); ParaJugar.cargar(this.necesitan);
     } else {
       this.necesitan.classList.add("oculto");
-      if (!this.bedrock) { this.soloPrimera(true); vaciar(this.dirs, el("p", { class: "muted" }, el("span", { class: "girando" }), " Revisando...")); }
-      let d;
-      try { d = await api("/api/bedrock"); }
-      catch (e) { if (sigue()) { this.soloPrimera(true); vaciar(this.dirs, noCargo("No se pudo revisar", e.message, () => this.cargar())); } return; }
+      if (!this.bedrock || !this.bedrock.puesto) this.cuales("activar");
+      const d = await Bedrock.cargar();
       if (!sigue()) return;
+      if (!d) return this.cuales("activar");
       this.bedrock = d;
-      if (!d.puesto) return this.pintarApagado(d);
-      this.pintarDirs();
+      if (!d.puesto) return this.cuales("activar");
+      this.cuales("celular"); this.pintarDirs();
     }
-    this.soloPrimera(false);
     await this.revisar(sigue);
   },
-  // sin consola y celular activado no hay nada mas que hacer en esa pestana
-  soloPrimera(si) { this.entrar.querySelector("h2").textContent = tr(si ? "Consola y celular" : "Lo que escribe tu amigo"); this.otraCasa.classList.toggle("oculto", si); this.noEntra.classList.toggle("oculto", si); },
-  pintarApagado(d) {
-    this.soloPrimera(true);
-    if (d.sin_revisar) return vaciar(this.dirs, noCargo("No se pudo revisar", d.motivo, () => this.cargar()));
-    if (!d.puede) return vaciar(this.dirs, alerta("AVISO", "En este servidor no se puede", d.motivo));
-    vaciar(this.dirs, el("p", {}, "En celular, Xbox, PlayStation y Switch se juega Minecraft Bedrock. Para que entren a tu servidor hay que activarlo una vez."),
-      pie(boton("Activar consola y celular", "juego", "solo-dueno", () => irA("ajustes/bedrock"))));
+  // que tarjetas van: sin consola y celular activado, en esa pestana solo esta el interruptor
+  cuales(vista) {
+    for (const c of [this.entrar, this.otraCasa, this.noEntra]) c.classList.toggle("oculto", vista === "activar");
+    this.cajaBedrock.classList.toggle("oculto", vista === "pc");
   },
   // las de esta pestana: primero la que sirve desde cualquier lado
   direcciones() {
@@ -94,7 +90,7 @@ definir("invitar", {
     const completa = d => cel ? d.direccion : d.direccion + (d.puerto && d.puerto !== "25565" ? ":" + d.puerto : "");
     const lista = el("div", { class: "lista-dirs" }, todas.map(d => el("div", { class: "fila-dir" },
       el("div", { class: "dir-txt" }, el("b", { "data-no-tr": "" }, nombreDir(d)), d.nota ? crudo(notaDir(d), "muted peq") : null),
-      cel ? el("span", { class: "muted peq dir-puerto" }, "Puerto ", el("b", {}, deBedrock(d))) : null,
+      cel ? el("span", { class: "muted peq dir-puerto" }, "Puerto ", el("b", {}, deBedrock(d)), botonCopiar(deBedrock(d))) : null,
       el("code", { class: "dir-valor" }, completa(d)), botonCopiar(completa(d)))));
     const ayuda = el("p", { class: "muted peq" }, cel ? "En Minecraft: Jugar, Servidores, Agregar servidor. Escribe la dirección y el puerto." : "En Minecraft: Multijugador, Agregar servidor, y pega la dirección.");
     const invita = boton("Copiar invitación", "copiar", "", () => this.copiarInvitacion(completa(todas[0]), cel ? deBedrock(todas[0]) : ""));
@@ -113,7 +109,7 @@ definir("invitar", {
   },
   deConsola() {
     return el("p", { class: "muted peq" }, "Xbox, PlayStation y Switch necesitan un paso más. Míralo en ",
-      el("button", { type: "button", class: "enlace-btn", onclick: () => irA("ajustes/bedrock") }, "Consola y celular"));
+      el("button", { type: "button", class: "enlace-btn", onclick: () => Bedrock.verConsolas() }, "Consola y celular"));
   },
   async copiarInvitacion(dir, puerto) {
     const v = ((ultimoEstado || {}).minecraft || {}).estado || {}, nombre = (PAGINAS.inicio.p || {}).nombre;

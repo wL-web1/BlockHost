@@ -22,7 +22,7 @@ setInterval(async () => {
     infoLogin = s;
     elegirModoLogin(localStorage.getItem("modoLogin") || (s.ultimo_modo === "windows" ? "local" : s.ultimo_modo) || (s.puede_local ? "local" : "remoto"));
     if (pagInicial) {
-      const [sec, sub] = resolver(pagInicial);
+      const [sec, ...resto] = resolver(pagInicial), sub = resto.join("/");
       if (PAGINAS[sec] && TITULOS[sec]) { actual = sec; if (sub && PAGINAS[sec].abrir) PAGINAS[sec].abrir(sub, true); }
     }
     if (!s.conectado && s.puede_windows && s.ultimo_modo === "windows") return entrarWindows();

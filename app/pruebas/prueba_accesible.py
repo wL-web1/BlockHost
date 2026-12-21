@@ -59,6 +59,9 @@ def con_axe():
     return datos.decode("utf-8")
 
 
+CONSOLA = (menu("servidor"), "#pag-servidor .categoria[data-cat=consola]")
+
+
 class PruebaAxe(ConNavegador):
     """Una prueba por tema y zona: `revisar.py` corre cada una en su proceso."""
 
@@ -134,7 +137,7 @@ class PruebaTeclado(ConNavegador):
 
     def test_una_ventana_guarda_el_foco_y_lo_devuelve(self):
         casos = (((), ".hero [data-foco=prender-apagar]"), ((menu("deshacer"),), "#pag-deshacer .fila-item .btn"),
-                 ((menu("contenido"), "#tab-mundos"), "#pag-mundos .barra-pag .btn:last-child"))
+                 ((menu("mundo"),), "#pag-mundos .barra-pag .btn:last-child"))
         for pasos, abre in casos:
             with self.subTest(abre), Panel() as panel, self.navegador.abrir(panel) as g:
                 andar(g, pasos)
@@ -178,7 +181,7 @@ class PruebaTeclado(ConNavegador):
 
     def test_un_comando_se_elige_con_el_teclado(self):
         with Panel() as panel, self.navegador.abrir(panel) as g:
-            g.tocar(menu("consola"))
+            andar(g, CONSOLA)
             segundo = g.p.locator(".cmds button").nth(1)
             segundo.focus()
             g.p.keyboard.press("Enter")
@@ -190,7 +193,7 @@ class PruebaLector(ConNavegador):
     """Lo que oye quien usa un lector de pantalla: lo que cambia, una sola vez, y cada error con su campo."""
 
     CREAR = (menu("instalar"), "[data-jugar=plugins]")
-    NUEVO_MUNDO = (menu("contenido"), "#tab-mundos", "#pag-mundos .barra-pag .btn:last-child")
+    NUEVO_MUNDO = (menu("mundo"), "#pag-mundos .barra-pag .btn:last-child")
     ENLACE = (menu("contenido"), "#tab-texturas", "#pag-texturas summary")
     # panel, pasos, campo, lo que se escribe, boton (None: el error sale al escribir), lo que tiene que decir
     ERRORES = (
@@ -289,7 +292,7 @@ class PruebaMismoSitio(ConNavegador):
 
     PRINCIPALES = ((ajuste("chat"), "[data-cat=chat]", {}), (ajuste("ram"), "[data-cat=ram]", {}), (ajuste("mundo"), "[data-cat=mundo]", {}),
                    (ajuste("otras"), "[data-cat=otras]", {"modo": "agente"}), (ajuste("seguridad"), "#pag-seguridad .tarjeta.solo-linux", {"modo": "remoto"}),
-                   ((menu("consola"),), ".asistente .tarjeta:last-child", {}), ((menu("contenido"), "#tab-texturas", "#pag-texturas summary"), "#pag-texturas .mas-cuerpo", {}))
+                   (CONSOLA, ".asistente .tarjeta:last-child", {}), ((menu("contenido"), "#tab-texturas", "#pag-texturas summary"), "#pag-texturas .mas-cuerpo", {}))
 
     def test_el_boton_principal_va_abajo_a_la_derecha(self):
         for pasos, caja, conf in self.PRINCIPALES:

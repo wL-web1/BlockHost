@@ -26,8 +26,11 @@ PANTALLAS_ROTAS = (
     ("buscar mods", "/api/mods/buscar", (menu("contenido"), TIENDA.format("mods")), {}),
     ("texturas", "/api/mundos", (menu("contenido"), "#tab-texturas"), {}),
     ("buscar texturas", "/api/texturas/buscar", (menu("contenido"), "#tab-texturas", TIENDA.format("texturas")), {}),
-    ("mundos", "/api/mundos", (menu("contenido"), "#tab-mundos"), {}),
-    ("reglas del mundo", "/api/reglas", (menu("contenido"), "#tab-mundos"), {}),
+    ("mundos", "/api/mundos", (menu("mundo"),), {}),
+    ("reglas del mundo", "/api/reglas", ajuste("mundo"), {}),
+    ("modpack puesto", "/api/para_jugar", (menu("contenido"), "#tab-modpacks"), {}),
+    ("como se ve en Minecraft", "/api/mundos", ajuste("identidad"), {}),
+    ("hasta donde se ve", "/api/mundos", ajuste("distancias"), {}),
     ("invitar amigos", "/api/paso", (pi.INVITAR,), {}),
     ("por que no entra", "/api/amigo", (pi.INVITAR, "#porQue .btn"), {}),
     ("respaldos", "/api/respaldos", (menu("deshacer"),), {}),
@@ -40,12 +43,12 @@ PANTALLAS_ROTAS = (
     ("fabric loader", "/api/loader", ajuste("loader"), {"modo": "remoto"}),
     ("rendimiento", "/api/procesos", ajuste("rendimiento"), {"modo": "remoto"}),
     ("seguridad", "/api/seguridad", ajuste("seguridad"), {"modo": "remoto"}),
-    ("cambiar la version", "/api/version/revisar", ajuste("version"), {}),
+    ("cambiar la version", "/api/version/revisar", (*ajuste("version"), "[data-cat=version] .ctl-boton"), {}),
     ("esta PC", "/api/windows", ajuste("pc"), {}),
     ("avisos", "/api/avisos", ajuste("avisos"), {}),
     ("avisos de esta PC", "/api/avisos/pc", ajuste("avisos"), {}),
     ("otras PCs", "/api/agente/pcs", ajuste("otras"), {"modo": "agente"}),
-    ("quien hizo que", "/api/agente/bitacora", (*ajuste("otras"), "[data-cat=otras] summary"), {"modo": "agente"}),
+    ("quien hizo que", "/api/agente/bitacora", ajuste("otras"), {"modo": "agente"}),
     ("versiones", "/api/instalar/versiones", pi.CON_PLUGINS, {"servidor": "sin crear", "vacio": True}),
     ("una version", "/api/instalar/detalle", pi.CON_PLUGINS, {"servidor": "sin crear", "vacio": True}),
 )
@@ -53,7 +56,7 @@ PANTALLAS_ROTAS = (
 ACCIONES_ROTAS = (
     ("apagar", "/api/accion", (".hero [data-foco=prender-apagar]", "#modal .botones .btn:last-child"), {}),
     ("reporte", "/api/reporte", (menu("ayuda"), *REPORTAR), {}),
-    ("datos de un mundo", "/api/mundos/detalle", (menu("contenido"), "#tab-mundos", ".c-mundo .carta-acciones .btn-solo"), {}),
+    ("datos de un mundo", "/api/mundos/detalle", (menu("mundo"), ".c-mundo .carta-acciones .btn-solo"), {}),
     ("elegir texturas", "/api/texturas/elegir", (menu("contenido"), "#tab-texturas", TIENDA.format("texturas"), "#pag-texturas .c-tienda .carta-acciones .btn"), {}),
     ("dar un codigo", "/api/agente/codigo", (*ajuste("otras"), "[data-cat=otras] .pie-cat .btn:last-child"), {"modo": "agente"}),
     ("probar Discord", "/api/accion", (*ajuste("avisos"), ".cat-panel[data-cat=avisos] .tarjeta-cab .btn"), {"discord": True}),
@@ -117,13 +120,14 @@ class PruebaErrores(pi.ConNavegador):
     def test_todas_las_secciones_tienen_su_error(self):
         with Panel() as panel, self.navegador.abrir(panel) as g:
             secciones = set(g.p.evaluate("Object.keys(TITULOS)")) - {"consola", "ayuda", "ajustes"}      # esas no leen nada al abrirse
-            categorias = set(g.p.evaluate("CATEGORIAS.map(c => c[0])")) - {"apariencia", "chat", "sesion", "energia", "crear", "recorrido"}
+            grupos = g.p.evaluate("Object.entries(GRUPOS).flatMap(([s, gs]) => gs.map(x => [s, x[0]]))")
         pasos = " ".join(str(x) for fila in PANTALLAS_ROTAS for x in fila[2])
         self.assertIn(pi.INVITAR, pasos)
         for s in secciones - {"instalar", "invitar"}:                    # a estas no se llega por el menu
             self.assertIn(f"data-pag={s}]", pasos)
-        for c in categorias:
-            self.assertIn(f"data-cat={c}]", pasos)
+        for seccion, grupo in grupos:
+            if grupo not in ("apariencia", "sesion", "consola"):                # esos tampoco leen nada
+                self.assertIn(f"#pag-{seccion} .categoria[data-cat={grupo}]", pasos)
 
 
 class PruebaAvisos(pi.ConNavegador):

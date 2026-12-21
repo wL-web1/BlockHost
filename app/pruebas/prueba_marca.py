@@ -8,7 +8,7 @@ from prueba_interfaz import ConNavegador, ajuste, andar, menu  # noqa: E402
 
 RAIZ = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 CONFIRMAR = "#modal .botones .btn:last-child"
-MUNDO = "[data-cat=mundo]"
+MUNDO, REGLAS = "[data-cat=identidad]", "#pag-reglas"
 CAMPO = MUNDO + " .mensaje input"
 VISTA = MUNDO + " .juego-mensaje"
 # los 16 colores de Minecraft (codigo -> color), como estan en el juego
@@ -41,7 +41,7 @@ class PruebaPlantillas(ConNavegador):
     def test_cada_plantilla_escribe_los_ajustes_esperados(self):
         for nombre, esperado in PLANTILLAS.items():
             with self.subTest(nombre), Panel() as panel, self.navegador.abrir(panel) as g:
-                andar(g, (*ajuste("mundo"), f"{MUNDO} [data-plantilla={nombre}]", CONFIRMAR))
+                andar(g, (*ajuste("mundo"), f"{REGLAS} [data-plantilla={nombre}]", CONFIRMAR))
                 enviado = panel.enviadas("/api/accion")
                 self.assertEqual(len(enviado), 1)
                 self.assertEqual((enviado[0]["tipo"], enviado[0]["cuando"]), ("ajustes_servidor", "ahora"))      # un solo reinicio
@@ -54,8 +54,8 @@ class PruebaPlantillas(ConNavegador):
     def test_si_ya_esta_asi_lo_dice_y_no_reinicia(self):
         with Panel() as panel, self.navegador.abrir(panel) as g:
             panel.ajustes = {**panel.ajustes, **PLANTILLAS["peques"]}
-            andar(g, (*ajuste("mundo"), f"{MUNDO} [data-plantilla=peques]"))
-            self.assertEqual(g.p.locator(f"{MUNDO} [data-plantilla] .pill.ok:visible").count(), 1)
+            andar(g, (*ajuste("mundo"), f"{REGLAS} [data-plantilla=peques]"))
+            self.assertEqual(g.p.locator(f"{REGLAS} [data-plantilla] .pill.ok:visible").count(), 1)
             self.assertFalse(g.p.locator("#modal").is_visible())
             self.assertEqual(panel.enviadas("/api/accion"), [])
 
@@ -73,16 +73,16 @@ class PruebaMensaje(ConNavegador):
 
     def test_la_vista_previa_usa_los_colores_del_juego(self):
         with Panel() as panel, self.navegador.abrir(panel) as g:
-            andar(g, ajuste("mundo"))
+            andar(g, ajuste("identidad"))
             self.assertEqual(self.trozos(g), [(AJUSTES["motd"], DEL_JUEGO["7"])])          # sin color, el juego lo pone gris
             for codigo, color in DEL_JUEGO.items():
                 self.pintar(g, codigo)
                 self.assertEqual(self.trozos(g), [(AJUSTES["motd"], color)], codigo)
-                self.assertEqual(g.p.evaluate("PAGINAS.ajustes.cambios.motd"), f"§{codigo}{AJUSTES['motd']}")
+                self.assertEqual(g.p.evaluate("PAGINAS.servidor.mensaje.cambios.motd"), f"§{codigo}{AJUSTES['motd']}")
 
     def test_pintar_una_palabra_y_guardar(self):
         with Panel() as panel, self.navegador.abrir(panel) as g:
-            andar(g, ajuste("mundo"))
+            andar(g, ajuste("identidad"))
             g.escribir(CAMPO, "Casa de Ana")
             self.pintar(g, "6", 0, 4)
             self.pintar(g, "b", 8, 11)
@@ -105,25 +105,25 @@ class PruebaMensaje(ConNavegador):
     def test_abre_lo_que_ya_tenia_y_quitar_colores_lo_limpia(self):
         with Panel() as panel, self.navegador.abrir(panel) as g:
             panel.ajustes = {**panel.ajustes, "motd": "§6§lHola §Rtodos §x§kraro"}
-            andar(g, ajuste("mundo"))
+            andar(g, ajuste("identidad"))
             self.assertEqual(g.p.locator(CAMPO).input_value(), "Hola todos raro")
             self.assertEqual(self.trozos(g)[:2], [("Hola ", DEL_JUEGO["6"]), ("todos ", DEL_JUEGO["7"])])
             self.assertIn("700", g.p.locator(VISTA + " > span").first.evaluate("s => getComputedStyle(s).fontWeight"))
-            self.assertEqual(g.p.evaluate("PAGINAS.ajustes.cambios"), {})
+            self.assertEqual(g.p.evaluate("PAGINAS.servidor.mensaje.cambios"), {})
             g.tocar(MUNDO + " .mensaje .btn:has-text('Quitar colores')")
-            self.assertEqual(g.p.evaluate("PAGINAS.ajustes.cambios.motd"), "Hola todos raro")
+            self.assertEqual(g.p.evaluate("PAGINAS.servidor.mensaje.cambios.motd"), "Hola todos raro")
 
 
     def test_el_mensaje_se_puede_vaciar_y_quedar_igual_no_cuenta(self):
         with Panel() as panel, self.navegador.abrir(panel) as g:
-            andar(g, ajuste("mundo"))
+            andar(g, ajuste("identidad"))
             for texto, esperado in (("Otro", {"motd": "Otro"}), ("", {"motd": ""}), (AJUSTES["motd"], {})):
                 g.escribir(CAMPO, texto)
-                self.assertEqual(g.p.evaluate("PAGINAS.ajustes.cambios"), esperado)
+                self.assertEqual(g.p.evaluate("PAGINAS.servidor.mensaje.cambios"), esperado)
             g.tocar(MUNDO + " .mensaje .btn:has-text('Negrita')")
-            self.assertEqual(g.p.evaluate("PAGINAS.ajustes.cambios.motd"), "§l" + AJUSTES["motd"])
+            self.assertEqual(g.p.evaluate("PAGINAS.servidor.mensaje.cambios.motd"), "§l" + AJUSTES["motd"])
             g.tocar(MUNDO + " .mensaje .btn:has-text('Negrita')")
-            self.assertEqual(g.p.evaluate("PAGINAS.ajustes.cambios"), {})
+            self.assertEqual(g.p.evaluate("PAGINAS.servidor.mensaje.cambios"), {})
 
 
 class PruebaLimites(unittest.TestCase):
@@ -144,7 +144,7 @@ class PruebaMarca(ConNavegador):
     def test_el_color_se_ve_en_inicio_y_en_la_lista_y_se_puede_quitar(self):
         with Panel(modo="agente", guardados=("a1b2", "dormida")) as panel, self.navegador.abrir(panel) as g:
             self.assertEqual(g.p.locator(".srv-img[data-acento], #infoConexion[data-acento]").count(), 0)
-            andar(g, (*ajuste("mundo"), f"{MUNDO} .muestra[data-valor=morado]"))
+            andar(g, (*ajuste("identidad"), f"{MUNDO} .muestra[data-valor=morado]"))
             self.assertEqual(g.p.locator("#infoConexion").get_attribute("data-acento"), "morado")
             andar(g, (menu("inicio"),))
             self.assertEqual(g.p.locator(".srv-img").get_attribute("data-acento"), "morado")
@@ -152,14 +152,14 @@ class PruebaMarca(ConNavegador):
             self.assertEqual(g.p.locator("#modal .bv-ico[data-acento=morado]").count(), 1)      # solo ese servidor
             self.assertEqual(g.p.locator("#modal .bv-ico img").count(), 1)                      # con su imagen, no un dibujo cualquiera
             g.tocar(CONFIRMAR)
-            andar(g, (menu("ajustes"), f"{MUNDO} .btn:has-text('Quitar color')"))
+            andar(g, (menu("servidor"), f"{MUNDO} .btn:has-text('Quitar color')"))
             self.assertIsNone(g.p.locator("#infoConexion").get_attribute("data-acento"))
             self.assertEqual(panel.enviadas("/api/accion"), [])
             self.assertEqual(g.problemas(), [])
 
     def test_un_dibujo_como_imagen_del_servidor(self):
         with Panel() as panel, self.navegador.abrir(panel) as g:
-            andar(g, (*ajuste("mundo"), f"{MUNDO} .fila-icono .btn:has-text('Cambiar imagen')", "#modal [data-imagen=trofeo]", CONFIRMAR))
+            andar(g, (*ajuste("identidad"), f"{MUNDO} .fila-icono .btn:has-text('Cambiar imagen')", "#modal [data-imagen=trofeo]", CONFIRMAR))
             enviado = panel.enviadas("/api/accion")[0]
             self.assertEqual(enviado["tipo"], "icono_servidor")
             png = base64.b64decode(enviado["png"])

@@ -41,8 +41,6 @@ function mostrarApp(info) {
   const local = info.modo === "local" || info.modo === "windows" || (!!ag && ag.id === "local");
   document.body.classList.toggle("modo-windows", real === "windows");
   document.body.classList.toggle("modo-agente", !!ag);
-  // Ajustes > Otras PCs: con codigo, o si esta PC puede ser servidor (alli se da el codigo para otra PC)
-  document.body.classList.toggle("con-otras-pcs", !!ag || estaPCDaCodigos() || (local && puedeDarCodigos()));
   sesionInfo = { modo: local ? "local" : "remoto", windows: real === "windows", agente: ag,
                  host: local ? "esta PC" : ag ? (ag.nombre || "PC del servidor") : (info.host || ""),
                  usuario: ag ? "" : (local ? info.usuario_local : info.usuario) || info.usuario || "" };
@@ -57,6 +55,7 @@ function mostrarApp(info) {
     sesionInfo.modo === "local" ? "Esta PC" : sesionInfo.host || "conectado", ico("abajo"));
   Marca.pintar(); aplicarPermiso(); PCNueva.empezar();
   if (PAGINAS.ajustes) PAGINAS.ajustes.pintarSesion();
+  repasarGrupos();
   irA(actual);
   Servidores.alEntrar();
   Pendientes.cargar();

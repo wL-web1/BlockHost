@@ -1,22 +1,24 @@
-/* Contenido: Mods (o Plugins, ver mods.js), Texturas y Mundos en pestanas */
+/* Contenido: Mods (o Plugins, ver mods.js), Modpacks y Texturas en pestanas */
 "use strict";
 
-const TABS_CONTENIDO = ["mods", "texturas", "mundos"];
 definir("contenido", {
-  cada: null, tab: "mods",
+  ...paginaPestanas([["mods", "Mods"], ["modpacks", "Modpacks"], ["texturas", "Texturas"]], "Tipo de contenido"),
+  alCrear() { if (PAGINAS.mods.t) PAGINAS.mods.nombrar(); }
+});
+
+// el modpack que tiene este servidor, y crear uno con otro
+definir("modpacks", {
+  cada: null,
   crear(r) {
-    this.tabs = pestanas([["mods", "Mods"], ["texturas", "Texturas"], ["mundos", "Mundos"]], v => this.abrir(v), "Tipo de contenido", v => "pag-" + v);
-    r.prepend(barraPag(this.tabs));
-    if (PAGINAS.mods.t) PAGINAS.mods.nombrar();
-    this.abrir(sessionStorage.getItem("pestanaContenido") || "mods", true);
+    this.puesto = el("div", { class: "columna" });
+    vaciar(r, el("section", { class: "tarjeta" }, h3(0, 0, "En este servidor"), this.puesto),
+      el("section", { class: "tarjeta" }, h3(0, 0, "Jugar un modpack"), el("p", { class: "muted" }, "Un modpack trae muchos mods ya juntos, con su versión de Minecraft. Se juega en un servidor nuevo: el que ya tienes se guarda aparte."),
+        pie(boton("Elegir un modpack", "buscar", "solo-dueno", () => PAGINAS.servidor.crearOtro(3)))));
   },
-  abrir(v, sinCargar) {
-    if (!TABS_CONTENIDO.includes(v)) v = "mods";
-    const cambio = this.tab !== v; this.tab = v;
-    sessionStorage.setItem("pestanaContenido", v);
-    this.tabs.marcar(v);
-    for (const k of TABS_CONTENIDO) $("#pag-" + k).classList.toggle("visible", k === v);
-    if (!sinCargar && cambio && actual === "contenido") programar();
-  },
-  cargar() { return PAGINAS[this.tab].cargar(); }
+  async cargar() {
+    let d;
+    try { d = await api("/api/para_jugar", {}); } catch (e) { return vaciar(this.puesto, noCargo("No se pudo revisar", e.message, () => this.cargar())); }
+    vaciar(this.puesto, d.modpack ? el("div", { class: "lista-dirs" }, ParaJugar.fila(d.modpack.nombre, d.modpack.version, d.modpack.slug && ParaJugar.enlace("modpack", d.modpack.slug)))
+      : el("p", { class: "muted" }, "Este servidor no usa un modpack."));
+  }
 });

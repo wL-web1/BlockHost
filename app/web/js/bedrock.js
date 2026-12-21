@@ -1,4 +1,4 @@
-/* Ajustes > Consola y celular: que entren desde Minecraft Bedrock (app/consolas.py). Y "Juega en consola o celular" al agregar un amigo. */
+/* Jugadores > Invitar amigos > En celular o consola: que entren desde Minecraft Bedrock (app/consolas.py). Y "Juega en consola o celular" al agregar un amigo. */
 "use strict";
 
 // asi queda su nombre en el servidor: Floodgate le pone un punto y cambia los espacios por guiones bajos
@@ -25,17 +25,17 @@ const Bedrock = {
   async cargar() {
     let d;
     try { d = await api("/api/bedrock"); }
-    catch (e) { return vaciar(this.caja, noCargo("No se pudo revisar", e.message, () => this.cargar())); }
+    catch (e) { return void vaciar(this.caja, noCargo("No se pudo revisar", e.message, () => programar())); }
     this.datos = d;
-    if (!d.puesto && d.sin_revisar) return vaciar(this.caja, noCargo("No se pudo revisar", d.motivo, () => this.cargar()));
+    if (!d.puesto && d.sin_revisar) return void vaciar(this.caja, noCargo("No se pudo revisar", d.motivo, () => programar()));
     const cambia = soyDueno(), pendiente = Pendientes.de("bedrock").length > 0;
     vaciar(this.caja,
       cambia ? null : alerta("INFO", `Tu PC tiene permiso de ${nombrePermiso(miPermiso())}`, "Solo el dueño cambia esto."),
       pendiente ? alerta("INFO", "Hay un cambio pendiente", "Aplícalo o quítalo en la barra de arriba.") : null,
       !d.puesto && !d.puede ? alerta("AVISO", "En este servidor no se puede", d.motivo) : this.interruptor(d, cambia && !pendiente),
       d.puesto ? this.avisos(d, cambia && !pendiente) : null,
-      d.puesto ? this.comoEntran(d) : null,
       d.puesto || d.puede ? this.consolas() : null);
+    return d;
   },
   interruptor(d, cambia) {
     const sw = interruptor(d.puesto, { "aria-label": "Entrar desde consola y celular", disabled: !cambia });
@@ -57,32 +57,25 @@ const Bedrock = {
       !d.abierto ? alerta("AVISO", "Falta abrir su puerto", lejos ? "Ábrelo desde la PC del servidor." : `Sin el puerto ${d.puerto} abierto, no pueden entrar.`,
         cambia && !lejos ? boton("Abrir el puerto", "candado", "mini", () => this.abrirPuerto()) : null) : null];
   },
-  comoEntran(d) {
-    const dato = (titulo, valor) => el("div", { class: "fila-dir" }, el("div", { class: "dir-txt" }, el("b", {}, titulo)), el("code", { class: "dir-valor" }, valor), botonCopiar(valor));
-    return [el("h3", { class: "sub-seccion" }, "Cómo entran"),
-      el("div", { class: "lista-dirs" }, d.casa ? dato("Dirección en tu casa", d.casa) : null, dato("Puerto", String(d.puerto))),
-      el("p", { class: "muted" }, "En celular o tableta: Jugar, Servidores, Agregar servidor. La primera vez, Minecraft pregunta si confían en el servidor."),
-      el("div", { class: "fila-icono" }, el("span", { class: "muted" }, "Desde otra casa usan la dirección de Invitar amigos, con este mismo puerto."),
-        el("span", { class: "espacio" }), boton("Invitar amigos", "jugadores", "mini gris", () => irA("invitar/celular")))];
-  },
   consolas() {
-    return masDetalles("Xbox, PlayStation y Switch",
+    return this.deConsolas = masDetalles("Xbox, PlayStation y Switch",
       el("p", { class: "muted" }, "Las consolas no dejan escribir la dirección de un servidor. Cada amigo necesita una app en su celular o cambiar el DNS de su consola."),
       el("p", { class: "muted" }, "Son programas de otras personas y pueden fallar. La guía de Geyser dice cuáles hay y cómo se usan."),
       el("div", {}, boton("Abrir la guía de Geyser", "enlace", "mini gris", () => hacer({ tipo: "abrir_guia_consolas" }))));
   },
+  verConsolas() { this.deConsolas.open = true; this.deConsolas.scrollIntoView({ block: "center" }); ponerFoco(this.deConsolas.querySelector("summary")); },
   async cambiar(activo) {
     const quitar = !activo, ya = this.datos.puesto;
-    const hecho = await cambioConReinicio(PAGINAS.ajustes, quitar ? "Quitar consola y celular" : ya ? "Actualizar consola y celular" : "Entrar desde consola y celular",
+    const hecho = await cambioConReinicio(PAGINAS.invitar, quitar ? "Quitar consola y celular" : ya ? "Actualizar consola y celular" : "Entrar desde consola y celular",
       quitar ? "Los que juegan en consola o celular ya no podrán entrar. El mundo no se toca." : "Se baja de sus páginas oficiales y se guarda una copia de lo que tienes.",
       quitar ? "Quitando Geyser y Floodgate..." : "Instalando Geyser y Floodgate...", { tipo: "bedrock", activo }, quitar);
-    await this.cargar();
+    await PAGINAS.invitar.cargar();
     // recien puesto en esta PC: lo unico que falta es el permiso de Windows
     if (hecho && activo && !ya && this.datos.puesto && !this.datos.abierto && this.datos.windows && !this.lejos()) await this.abrirPuerto();
   },
   async abrirPuerto() {
     if (this.datos.windows) aviso("Windows te va a pedir permiso: toca \"Sí\".");
     await hacer({ tipo: this.datos.windows ? "firewall_windows" : "puerto_bedrock" });
-    await this.cargar();
+    await PAGINAS.invitar.cargar();
   }
 };

@@ -22,7 +22,7 @@ VACIAS = (
     ("texturas", (menu("contenido"), "#tab-texturas"), "#pag-texturas", "cuadro", "#pag-texturas .c-tienda", {}),
     ("texturas que no hay", (menu("contenido"), "#tab-texturas", ("#pag-texturas input[type=search]", BUSCAR_NADA), "#pag-texturas .buscador .btn"),
      "#pag-texturas .tarjeta", "mapa", "#pag-texturas .c-tienda", {}),
-    ("mundos", (menu("contenido"), "#tab-mundos"), "#pag-mundos", "terreno", VENTANA, {}),
+    ("mundos", (menu("mundo"),), "#pag-mundos", "terreno", VENTANA, {}),
     ("respaldos", (menu("deshacer"),), "#pag-deshacer", "cofre", "#avisos .aviso.bien", {}),
     ("otras PCs", ajuste("otras"), ".cat-panel[data-cat=otras]", "casas", VENTANA, {}),
     ("otras PCs, con codigos", ajuste("otras"), ".cat-panel[data-cat=otras]", "casas", VENTANA, {"modo": "agente"}),
@@ -54,7 +54,7 @@ class PruebaVacias(pi.ConNavegador):
 
     def test_ninguna_pantalla_vacia_se_queda_sin_dibujo(self):
         """Tambien las que no estan en la lista de arriba: todo hueco a la vista, en toda la app."""
-        caminos = [()] + [(menu(m),) for m in ("jugadores", "contenido", "deshacer", "consola", "ayuda", "ajustes")] + [(pi.INVITAR,)]
+        caminos = [()] + [(menu(m),) for m in ("jugadores", "mundo", "contenido", "deshacer", "servidor", "ayudantes", "ayuda", "ajustes")] + [(pi.INVITAR,)]
         with Panel(vacio=True, modo="remoto") as p, self.navegador.abrir(p) as g:
             for pasos in caminos:
                 pi.andar(g, (menu("inicio"), *pasos))

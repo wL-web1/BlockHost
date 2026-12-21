@@ -65,7 +65,7 @@ definir("instalar", {
     titular("Cambiar la versión");
     this.btnCrear = boton("Cambiar la versión", "check", "grande", () => CambioVersion.aplicar(this));
     vaciar(this.cuerpo, el("div", { class: "inst-cab" }, el("p", { class: "muted" }, "Tu mundo, tus ajustes y tus jugadores se quedan.")), this.contenido,
-      el("div", { class: "inst-pie" }, boton("Atrás", "volver", "gris", () => { this.olvidar(); irA("ajustes"); }), el("span", { class: "espacio" }), this.btnCrear));
+      el("div", { class: "inst-pie" }, boton("Atrás", "volver", "gris", () => { this.olvidar(); irA("servidor/version"); }), el("span", { class: "espacio" }), this.btnCrear));
     CambioVersion.pintar(this);
   },
   eligiendo() { return this.paso === 2 || this.paso === 5; },

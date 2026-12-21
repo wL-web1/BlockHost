@@ -1,0 +1,91 @@
+/* Las dos formas de una seccion: con grupos (se elige uno y adentro esta todo lo de ese tema) o con pestanas */
+"use strict";
+
+const botonGrande = (icono, titulo, detalle, clase, fn) => el("button", { type: "button", class: "ctl ctl-boton " + (clase || ""), onclick: fn },
+  el("span", { class: "ctl-etq" }, ico(icono), el("span", {}, el("b", {}, titulo), el("span", { class: "muted peq" }, detalle))), ico("flecha", "categoria-flecha"));
+
+// La pagina da `piezas()`: id -> { titulo, clase, nodos, cargar, cada }. En que grupo va cada una lo dice GRUPOS (mapa.js).
+const PaginaGrupos = {
+  cat: null,
+  armar(r, arriba) {
+    this.estado = el("div"); this.salida = nuevaSalida(); this.leidas = new Set();
+    this.lista = this.piezas(); this.grupos = GRUPOS[this.nombre];
+    for (const [id, p] of Object.entries(this.lista)) p.nodo = el("section", { class: ("cat-panel pieza " + (p.clase || "")).trim(), "data-cat": id }, p.titulo ? el("h3", { class: "sub-seccion" }, p.titulo) : null, p.nodos);
+    this.cajas = Object.fromEntries(this.grupos.map(([g, , , , suyas]) => [g, el("div", { class: "vista-cat oculto", "data-grupo": g }, suyas.map(p => this.lista[p].nodo))]));
+    this.rejilla = el("div", { class: "categorias" }, this.grupos.map(([g, icono, titulo, texto]) => el("button", { type: "button", class: "categoria", "data-cat": g, onclick: () => this.abrir(g) },
+      el("span", { class: "categoria-ico" }, ico(icono)), el("span", { class: "categoria-txt" }, el("b", {}, titulo), el("span", {}, texto)), ico("flecha", "categoria-flecha"))));
+    this.titulo = el("h2", { class: "sub-titulo" });
+    this.vistaCat = el("div", { class: "vista-cat oculto" }, el("div", { class: "sub-cab" }, boton("Volver", "volver", "gris", () => this.abrir(null)), this.titulo),
+      this.estado, Object.values(this.cajas), resultado(this.salida));
+    this.menuCat = el("div", {}, arriba, this.rejilla);
+    vaciar(r, this.menuCat, this.vistaCat);
+    document.addEventListener("keydown", ev => {
+      if (ev.key === "Escape" && actual === this.nombre && this.cat && $("#cubiertaModal").classList.contains("oculto")) { this.abrir(null); ev.preventDefault(); }
+    });
+    this.repasar();
+    this.abrir(sessionStorage.getItem("grupo-" + this.nombre), true);
+  },
+  visibles(g) { return (this.grupos.find(x => x[0] === g) || [])[4].filter(p => getComputedStyle(this.lista[p].nodo).display !== "none"); },
+  // segun el permiso, la PC y el modo: un grupo sin nada adentro no sale, y con una sola pieza su titulo sobra
+  repasar() {
+    for (const [g, , , , suyas] of this.grupos) {
+      const vistas = this.visibles(g), quedan = suyas.length ? vistas.length : Modo.experto() && soyDueno() ? 1 : 0;
+      for (const p of suyas) this.lista[p].nodo.classList.toggle("primera", p === vistas[0]);
+      this.rejilla.querySelector(`[data-cat=${g}]`).classList.toggle("oculto", !quedan);
+      this.cajas[g].classList.toggle("una-pieza", quedan === 1);
+    }
+  },
+  alEntrar() { this.leidas.clear(); this.repasar(); if (this.cat && !this.visibles(this.cat).length) this.abrir(null, true); },
+  // `v`: un grupo, o una pieza (se abre su grupo y se baja hasta ella)
+  abrir(v, sinCargar) {
+    if (v === "consola" && this.cajas.consola) { if (!sinCargar) irA("consola"); return; }
+    const pieza = !this.cajas[v] && this.lista[v] ? v : null, g = pieza ? this.grupos.find(x => x[4].includes(pieza))[0] : this.cajas[v] ? v : null;
+    const antes = this.cat; this.cat = g; this.leidas.clear();
+    for (const p of Object.values(this.lista)) p.nodo.classList.remove("oculto");
+    this.repasar();
+    if (g) sessionStorage.setItem("grupo-" + this.nombre, g); else sessionStorage.removeItem("grupo-" + this.nombre);
+    this.menuCat.classList.toggle("oculto", !!g); this.vistaCat.classList.toggle("oculto", !g);
+    if (antes !== g && !sinCargar) animarEntrada(g ? this.vistaCat : this.menuCat, g ? "entra-der" : "entra-izq");
+    for (const [k, c] of Object.entries(this.cajas)) c.classList.toggle("oculto", k !== g);
+    this.titulo.textContent = g ? tr(this.grupos.find(x => x[0] === g)[2]) : "";
+    if (antes !== g) $(".contenido").scrollTop = 0;
+    if (!sinCargar && actual === this.nombre) {
+      programar().then(() => { if (pieza && this.cat === g && this.visibles(g)[0] !== pieza) this.lista[pieza].nodo.scrollIntoView({ block: "start" }); });
+      if (g) this.vistaCat.querySelector(".sub-cab .btn").focus();
+      else if (antes) this.rejilla.querySelector(`[data-cat=${antes}]`).focus();
+    } else if (pieza) this.alLlegar = pieza;
+  },
+  cada() { const vivas = this.cat ? this.visibles(this.cat).map(p => this.lista[p].cada).filter(Boolean) : []; return vivas.length ? vivas[0]() : null; },
+  // las que cambian solas se leen en cada vuelta; las demas, al entrar: leerlas otra vez borraria lo que se esta escribiendo
+  async cargar() {
+    if (!this.cat) return;
+    const suyas = this.visibles(this.cat), viva = suyas.some(p => this.lista[p].cada);
+    const toca = suyas.filter(p => this.lista[p].cargar && (!viva || this.lista[p].cada || !this.leidas.has(p)));
+    for (const p of toca) this.leidas.add(p);
+    await Promise.all(toca.map(p => this.lista[p].cargar()));
+    if (this.alLlegar) { const p = this.alLlegar; this.alLlegar = null; if (this.visibles(this.cat)[0] !== p) this.lista[p].nodo.scrollIntoView({ block: "start" }); }
+  }
+};
+
+// al cambiar de modo, de permiso o de servidor cambia lo que se ve
+const repasarGrupos = () => { for (const p of [PAGINAS.ajustes, PAGINAS.servidor]) p.alEntrar(); };
+
+// `defs`: (id de la subpagina, nombre). Cada subpagina es una pagina de definir() dentro de #pag-<id>
+const paginaPestanas = (defs, etiqueta) => ({
+  cada: null, tab: defs[0][0],
+  crear(r) {
+    this.tabs = pestanas(defs, v => this.abrir(v), etiqueta, v => "pag-" + v);
+    r.prepend(barraPag(this.tabs));
+    if (this.alCrear) this.alCrear();
+    this.abrir(sessionStorage.getItem("pestana-" + this.nombre), true);
+  },
+  abrir(v, sinCargar) {
+    if (!defs.some(d => d[0] === v)) v = defs[0][0];
+    const cambio = this.tab !== v; this.tab = v;
+    sessionStorage.setItem("pestana-" + this.nombre, v);
+    this.tabs.marcar(v);
+    for (const [k] of defs) $("#pag-" + k).classList.toggle("visible", k === v);
+    if (!sinCargar && cambio && actual === this.nombre) programar();
+  },
+  cargar() { return PAGINAS[this.tab].cargar(); }
+});

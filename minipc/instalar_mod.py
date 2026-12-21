@@ -61,7 +61,7 @@ def revisar_requisitos(proyecto, datos):
     regla = dep.get("fabricloader")
     if actual and regla and not cumple(actual, regla):
         raise SystemExit(f"FALTA_LOADER|{proyecto} necesita Fabric Loader {regla} y tu servidor tiene {actual}. "
-                         "No se instaló nada. Actualiza Fabric Loader en Contenido y prueba otra vez.")
+                         "No se instaló nada. Actualiza Fabric Loader en Servidor y prueba otra vez.")
     java = dep.get("java")
     if java:
         try:

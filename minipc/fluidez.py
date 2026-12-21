@@ -21,7 +21,7 @@ MS_LENTO, MS_JUSTO = 50, 40     # cada paso tiene 50 ms; pasados de ahi, el jueg
 VISION_ALTA, VISION_BIEN = 10, 8
 SIMULACION_ALTA, SIMULACION_BIEN = 8, 6
 MODS_MUCHOS = 30
-VERIFICAR = {"ir": "ajustes/rendimiento", "texto": "Ver programas"}
+VERIFICAR = {"ir": "servidor/rendimiento", "texto": "Ver programas"}
 RE_ATRASO = re.compile(r"^\[(\d\d):(\d\d):(\d\d)[^\]]*\].*Can't keep up!.*?(\d+) ticks? behind")
 RE_LINEA = re.compile(r"^\[(\d\d):(\d\d):(\d\d)")
 
@@ -46,15 +46,15 @@ def _causas(m):
     xmx, mods = m.get("xmx_mb") or 0, m.get("mods") or 0
     vision, simulacion = m.get("vision") or 0, m.get("simulacion") or 0
     programa = m.get("otro_programa")
-    yield m.get("sin_memoria"), "memoria_servidor", "Minecraft se quedó sin memoria", "Dale más RAM al servidor.", {"ir": "ajustes/ram", "texto": "Cambiar la RAM"}
+    yield m.get("sin_memoria"), "memoria_servidor", "Minecraft se quedó sin memoria", "Dale más RAM al servidor.", {"ir": "servidor/ram", "texto": "Cambiar la RAM"}
     yield (_pc_sin_memoria(m), "memoria_pc", "A la PC del servidor casi no le queda memoria",
-           "Cierra otros programas o dale menos RAM a Minecraft.", {"ir": "ajustes/ram", "texto": "Cambiar la RAM"})
+           "Cierra otros programas o dale menos RAM a Minecraft.", {"ir": "servidor/ram", "texto": "Cambiar la RAM"})
     yield (m.get("temp_c") or 0) >= 90, "calor", "La PC del servidor está muy caliente", "Se frena sola para no dañarse. Limpia el polvo y deja que le entre aire.", VERIFICAR
     yield ((m.get("otros_cpu_pct") or 0) >= 40 and (m.get("cpu_pct") or 0) >= 85, "otros_programas", "Otros programas usan el procesador",
            f"El que más usa es {programa}. Ciérralo si no lo necesitas." if programa else "Cierra los que no necesites en la PC del servidor.", VERIFICAR)
     yield (m.get("espera_disco_pct") or 0) >= 25, "disco", "El disco de la PC no da abasto", "Algo está leyendo o copiando mucho. Espera a que termine o ciérralo.", VERIFICAR
     yield (0 < xmx < (3072 if mods > MODS_MUCHOS else 1536), "memoria_servidor", "El servidor tiene poca RAM",
-           "Con más RAM va a ir mejor.", {"ir": "ajustes/ram", "texto": "Cambiar la RAM"})
+           "Con más RAM va a ir mejor.", {"ir": "servidor/ram", "texto": "Cambiar la RAM"})
     cambios = {k: str(v) for k, v, alta in (("view-distance", VISION_BIEN, vision > VISION_ALTA), ("simulation-distance", SIMULACION_BIEN, simulacion > SIMULACION_ALTA)) if alta}
     yield (bool(cambios), "distancia", "El mundo se carga muy lejos de cada jugador", "Bajar la distancia de visión casi no se nota y ayuda mucho.",
            {"cambio": {"tipo": "ajustes_servidor", "cambios": cambios}, "texto": "Bajar la distancia"})

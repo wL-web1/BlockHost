@@ -7,7 +7,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import pruebas.prueba_interfaz as pi  # noqa: E402
 from pruebas.falso.panel import Panel  # noqa: E402
 
-PANTALLAS = {"ajustes", "ajustes-ayudante", "ajustes-horarios", "ajustes-dormido", "ajustes-sesion", "ajustes-sesion-linux", "ayuda", "jugadores-conectados", "cambiar-version"}
+PANTALLAS = {"ajustes", "servidor", "servidor-version", "ajustes-ayudante", "ajustes-horarios", "ajustes-dormido", "ajustes-sesion", "ajustes-sesion-linux", "ayuda", "jugadores-conectados", "cambiar-version"}
 HUECOS = """() => [...document.querySelectorAll('.categorias, .ajustes-rejilla, .stats, .inst-tipos')].filter(g => g.checkVisibility()).flatMap(g => {
   const filas = {}, borde = g.getBoundingClientRect().right;
   for (const c of g.children) if (c.checkVisibility()) { const r = c.getBoundingClientRect(); (filas[Math.round(r.top)] ??= []).push(r.right); }

@@ -6,21 +6,18 @@ const PAGINAS = {};
 // el puerto del servidor que se maneja; el de siempre si todavia no se sabe
 const puertoJuego = () => ((((ultimoEstado || {}).minecraft || {}).propiedades || {})["server-port"]) || "25565";
 let actual = "inicio", reloj = null, ultimoEstado = null, ultimosJugadores = null;
-const TITULOS = { inicio: "Inicio", jugadores: "Jugadores", contenido: "Contenido", deshacer: "Respaldos", consola: "Consola", ajustes: "Ajustes", instalar: "Crear servidor", ayuda: "Ayuda", invitar: "Invitar amigos" };
-// nombres viejos de paginas -> [seccion, pestana o categoria]
-const ALIAS = { mods: ["contenido", "mods"], texturas: ["contenido", "texturas"], mundos: ["contenido", "mundos"],
-  tareas: ["ajustes", "rendimiento"], rendimiento: ["ajustes", "rendimiento"], seguridad: ["ajustes", "seguridad"],
-  proyecto: ["inicio"], respaldos: ["deshacer"] };
-const resolver = nombre => ALIAS[nombre] || String(nombre || "inicio").split("/");
 function irA(nombre) {
-  let [sec, sub] = resolver(nombre);
-  if (!PAGINAS[sec]) sec = "inicio";
+  let [sec, ...resto] = resolver(nombre);
+  const sub = resto.join("/");
+  if (!Object.hasOwn(PAGINAS, sec)) sec = "inicio";
   const cambio = sec !== actual;
   actual = sec;
   if (sub && PAGINAS[sec].abrir) PAGINAS[sec].abrir(sub, true);
-  document.querySelectorAll("#menu button[data-pag]").forEach(b => { const si = b.dataset.pag === sec; b.classList.toggle("activo", si); if (si) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current"); });
+  document.querySelectorAll("#menu button[data-pag]").forEach(b => { const si = b.dataset.pag === (sec === "consola" ? "servidor" : sec);      // la consola se abre desde Servidor
+     b.classList.toggle("activo", si); if (si) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current"); });
   titular(TITULOS[sec]);
   document.querySelectorAll(".pagina").forEach(p => p.classList.toggle("visible", p.id === "pag-" + sec));
+  if (cambio && PAGINAS[sec].alEntrar) PAGINAS[sec].alEntrar();
   if (cambio) { $(".contenido").scrollTop = 0; CargaMala.quitar(); }
   if (document.activeElement !== document.body && !document.activeElement.checkVisibility()) ponerFoco($("#tituloPag"));      // el boton que trajo aqui ya no se ve
   programar();

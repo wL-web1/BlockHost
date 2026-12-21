@@ -7,18 +7,10 @@ definir("seguridad", {
     this.estado = el("div"); this.salida = nuevaSalida();
     this.lista = el("div", { class: "columna" }); this.reg = el("div", { class: "lista registro" });
     this.pin = el("div", { class: "columna" });
-    this.pw1 = el("input", { type: "password", autocomplete: "off" }); this.pw2 = el("input", { type: "password", autocomplete: "off" });
     this.puntaje = el("span", { class: "pill gris" }, "…");
-    this.cajaPw = tarjeta(0, 0, "Contraseña de la PC del servidor",
-      el("label", { class: "campo" }, el("span", {}, "Contraseña nueva (mínimo 10 caracteres)"), this.pw1),
-      el("label", { class: "campo" }, el("span", {}, "Repítela"), this.pw2),
-      el("p", { class: "muted peq" }, "Una frase de 4 palabras es fácil de recordar y difícil de adivinar."),
-      pie(boton("Cambiar contraseña", "candado", "", () => this.cambiarPw())));
-    this.cajaPw.classList.add("solo-linux");
     vaciar(r, this.estado,
       el("section", { class: "tarjeta" }, h3(0, 0, "Tu servidor", this.puntaje, el("span", { class: "acciones" }, boton("Revisar de nuevo", "reiniciar", "mini gris", () => this.cargar()))), this.lista),
       el("section", { class: "tarjeta", id: "cajaPin" }, h3(0, 0, "Bloqueo con PIN"), this.pin),
-      this.cajaPw,
       masDetalles("Registro de acciones", this.reg), resultado(this.salida));
   },
   async cargar() {
@@ -54,12 +46,5 @@ definir("seguridad", {
       p.hay ? pie(boton("Quitar PIN", "x", "gris", () => Pin.quitar().then(() => this.cargarPin())), boton("Cambiar PIN", "lapiz", "gris", () => Pin.poner(true).then(() => this.cargarPin())),
         boton("Bloquear ahora", "candado", "", () => Pin.bloquear()))
         : pie(boton("Poner PIN", "candado", "", () => Pin.poner(false).then(() => this.cargarPin()))));
-  },
-  async cambiarPw() {
-    if (this.pw1.value.length < 10) return errorCampo(this.pw1, "Escribe una contraseña de 10 caracteres o más.");
-    if (this.pw1.value !== this.pw2.value) return errorCampo(this.pw2, "Las dos contraseñas no coinciden. Escríbelas otra vez.");
-    if (!await confirmar("Cambiar contraseña", "La próxima vez entras con la contraseña nueva.")) return;
-    const r = await hacer({ tipo: "password", nueva: this.pw1.value }, "Contraseña cambiada. Guárdala en un lugar seguro.");
-    if (r.ok) { this.pw1.value = this.pw2.value = ""; }
   }
 });

@@ -12,7 +12,7 @@ from falso.panel import Panel  # noqa: E402
 from prueba_interfaz import ConNavegador, ajuste, andar, menu  # noqa: E402
 from prueba_textos import palabras_tecnicas  # noqa: E402
 
-CONSOLA = menu("consola")
+CONSOLA = "#pag-servidor .categoria[data-cat=consola]"
 TODOS = ".categoria[data-cat=todos]"
 
 
@@ -22,16 +22,15 @@ class PruebaModo(ConNavegador):
 
     def test_el_que_llega_empieza_simple_y_puede_pasar_a_experto(self):
         with Panel() as panel, self.navegador.abrir(panel, experto=None) as g:
-            self.assertFalse(self.ve(g, CONSOLA))
-            g.tocar(menu("ajustes"))
-            self.assertFalse(self.ve(g, TODOS))
-            g.tocar(".modo-ver [data-valor=experto]")
+            g.tocar(menu("servidor"))
+            self.assertFalse(self.ve(g, TODOS) or self.ve(g, CONSOLA))
+            andar(g, (menu("ajustes"), ".modo-ver [data-valor=experto]", menu("servidor")))
             self.assertTrue(self.ve(g, TODOS) and self.ve(g, CONSOLA))
             g.p.reload()
             g.quieta()
+            g.tocar(menu("servidor"))
             self.assertTrue(self.ve(g, CONSOLA), "se le olvido al abrir otra vez")
-            g.tocar(menu("ajustes"))
-            g.tocar(".modo-ver [data-valor=simple]")
+            andar(g, (menu("ajustes"), ".modo-ver [data-valor=simple]", menu("servidor")))
             self.assertFalse(self.ve(g, TODOS) or self.ve(g, CONSOLA))
 
     def test_quien_ya_lo_usaba_no_pierde_la_consola(self):
@@ -39,11 +38,12 @@ class PruebaModo(ConNavegador):
             g.p.evaluate("localStorage.removeItem('modo'); localStorage.setItem('bienvenidaVista', '1')")
             g.p.reload()
             g.quieta()
+            g.tocar(menu("servidor"))
             self.assertTrue(self.ve(g, CONSOLA))
 
     def test_un_ayudante_no_ve_todos_los_ajustes(self):
         with Panel(modo="agente", permiso="ayudante") as panel, self.navegador.abrir(panel) as g:
-            g.tocar(menu("ajustes"))
+            g.tocar(menu("servidor"))
             self.assertFalse(self.ve(g, TODOS))
 
     def test_palabras_tecnicas(self):

@@ -27,12 +27,13 @@ IGNORAR = {
     "carta carta-rol rol-", "carta carta-jugador", "columna detalle-mundo", "gris mini volver", "multi-user.target",
     "time set day", "time set night", "time set noon", "weather clear", "weather rain", "weather thunder",
     "whitelist list", "tick query", "time set", "effect give", "effect clear", "xp add", "whitelist add",
-    "whitelist remove", "worldborder set", "locate structure", "NetworkManager", "ViaProxy", "Playit", "invitar/celular", "ajustes/bedrock",
+    "whitelist remove", "worldborder set", "locate structure", "NetworkManager", "ViaProxy", "Playit",
 }
 SELECTOR = r"""(?:button|input|select|textarea|summary|a\[href\]|\[[a-z-]+(?:=['"\w]+)?\])"""
 IGNORAR_RE = [
     re.compile(rf"^{SELECTOR}(, {SELECTOR})*$"),      # selectores de CSS
     re.compile(r"^[/#.]"),                       # rutas, selectores
+    re.compile(r"^[a-z]+(/[a-z]+)*/?$"),          # lugares de la app: servidor/ram
     re.compile(r"^(https?|minecraft):"),
     re.compile(r"^[\W\d_]*$"),                   # sin letras
     re.compile(r"^[a-z][a-zA-Z0-9_]*$"),         # identificadores, clases, iconos

@@ -30,6 +30,10 @@ function elegirPermiso(inicial, alCambiar) {
   return el("div", { class: "columna apretada" }, el("div", { class: "segmentos", role: "group", "aria-label": "Qué podrá hacer esa PC" }, botones), nota);
 }
 
+// por SSH, quien da los codigos es la PC del servidor y no esta
+const porSSH = () => sesionInfo.modo === "remoto" && !sesionInfo.agente;
+const darAccesoPC = alTerminar => porSSH() ? permitirConCodigo() : agregarOtraPC(alTerminar);
+
 // "Invitar a alguien a ayudar": dentro del juego (operador), o desde otra PC de la casa (codigo y permiso)
 async function invitarAyudante() {
   const camino = (icono, titulo, texto, valor) => el("button", { type: "button", class: "opcion", "data-camino": valor, onclick: () => $("#modal").cerrar(valor) },
@@ -41,11 +45,10 @@ async function invitarAyudante() {
     const n = await pedirJugador("Dar permiso en el juego", "Seguir");
     if (n) await PAGINAS.jugadores.cambiarRol(n, "jugador", { value: "admin" });
   }
-  // por SSH, quien da los codigos es la PC del servidor y no esta
-  if (cual === "pc") return sesionInfo.modo === "remoto" && !sesionInfo.agente ? permitirConCodigo() : agregarOtraPC(() => {});
+  if (cual === "pc") return darAccesoPC(() => { if (actual === "ayudantes") programar(); });
 }
 
-// Ajustes > Otras PCs: cambiar lo que puede hacer una PC que ya tiene acceso
+// Ayudantes: cambiar lo que puede hacer una PC que ya tiene acceso
 function selectorPermiso(pc, alCambiar) {
   const sel = el("select", { "aria-label": `Permiso de ${pc.nombre || "esa PC"}` }, PERMISOS.map(([v, t]) => el("option", { value: v, selected: v === pc.permiso }, t)));
   sel.addEventListener("change", async () => {
@@ -93,7 +96,7 @@ const PCNueva = {
     const caja = el("div", { id: "bannerPC", class: "banner-act", role: "status" }, orbe("pcs", ""),
       el("div", { class: "fila-item-txt" }, el("b", {}, `Entró una PC nueva: ${x.pc || "PC sin nombre"}`),
         el("span", { class: "muted peq" }, "Si no la conoces, quítale el acceso.")),
-      el("div", { class: "grupo-btn" }, boton("Ver PCs", "pcs", "mini", () => { caja.remove(); irASub("ajustes", "otras"); }),
+      el("div", { class: "grupo-btn" }, boton("Ver PCs", "pcs", "mini", () => { caja.remove(); irA("ayudantes"); }),
         botonIco("x", "mini gris", "Cerrar", () => caja.remove())));
     $("#esquina").append(caja);
   }

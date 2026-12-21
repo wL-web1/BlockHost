@@ -37,35 +37,12 @@ definir("mundos", {
     this.estado = el("div"); this.resumen = el("div", { class: "resumen-linea" }); this.tabla = el("div");
     this.salida = nuevaSalida();
     const ay = ayuda("Solo se juega un mundo a la vez. Los demás quedan guardados y puedes volver cuando quieras. Cada mundo tiene su lista blanca, sus casas y sus inventarios. Los operadores y los mods son los mismos en todos.");
-    this.reglas = el("div", { class: "ajustes-rejilla" }, el("p", { class: "muted" }, "Cargando..."));
     vaciar(r, barraPag(this.resumen, el("span", { class: "espacio" }), ay.boton,
         botonIco("reiniciar", "gris", "Actualizar", () => programar()),
         Modpacks.puedeArchivo() ? boton("Traer mundo", "carpeta", "gris no-mirar", () => Traer.mundo(this)) : null,
         boton("Crear mundo", "mas", "no-mirar", () => this.nuevo())),
       ay.texto, this.estado, this.tabla,
-      el("section", { class: "tarjeta" }, h3(0, 0, "Reglas del mundo activo", el("span", { class: "muted peq" }, "Se aplican al instante"),
-          el("span", { class: "acciones" }, boton("Ajustes del servidor", "engranaje", "mini gris", () => irA("ajustes/mundo")),
-            botonIco("reiniciar", "mini gris", "Volver a leer las reglas", () => this.cargarReglas()))),
-        this.reglas),
       resultado(this.salida));
-  },
-  async cargarReglas() {
-    vaciar(this.reglas, el("p", { class: "muted" }, "Cargando..."));
-    let r; try { r = await api("/api/reglas", {}); } catch (e) { return vaciar(this.reglas, noCargo("No se pudieron leer las reglas", e.message, () => this.cargarReglas())); }
-    const filas = Object.entries(REGLAS_INFO).filter(([k]) => r.reglas[k]).map(([k, t]) => {
-      const g = r.reglas[k];
-      if (g.tipo === "bool") {
-        const chk = interruptor(g.valor === "true");
-        chk.addEventListener("change", async () => {
-          const res = await hacer({ tipo: "regla", nombre: g.nombre, valor: chk.checked ? "true" : "false" }, `${t}: ${chk.checked ? "Sí" : "No"}`);
-          if (!res.ok) chk.checked = !chk.checked;
-        });
-        return control(t, chk);
-      }
-      const inp = el("input", { type: "number", min: 0, max: 100, value: g.valor, class: "corto", "aria-label": t });
-      return control(t, [inp, botonIco("check", "mini gris", "Aplicar", () => hacer({ tipo: "regla", nombre: g.nombre, valor: String(Math.max(0, Math.min(100, parseInt(inp.value) || 0))) }, "Regla cambiada."))], "div");
-    });
-    vaciar(this.reglas, filas.length ? filas : el("p", { class: "muted" }, "No se pudieron leer las reglas. Revisa que el servidor esté prendido."));
   },
   async detalles(m) {
     let d; try { d = await api("/api/mundos/detalle", { nombre: m.nombre }); } catch (e) { return aviso(e.message, "mal"); }
@@ -118,7 +95,6 @@ definir("mundos", {
   },
   async cargar() {
     const d = await api("/api/mundos"); this.datos = d;
-    if (!this.reglasCargadas) { this.reglasCargadas = true; this.cargarReglas(); }
     const libreGB = d.disco_libre_mb / 1024;
     vaciar(this.resumen, el("span", { class: "muted" }, "Jugando: "), el("b", {}, d.mundo_activo),
       el("span", { class: "muted" }, ` · ${d.mundos.length} mundos guardados · `),

@@ -10,7 +10,7 @@ const Modo = {
     this.aplicar();
   },
   aplicar() { document.body.classList.toggle("simple", !this.experto()); },
-  poner(modo) { localStorage.setItem("modo", modo); this.aplicar(); },
+  poner(modo) { localStorage.setItem("modo", modo); this.aplicar(); repasarGrupos(); },
   selector() {
     const texto = el("span", { class: "muted peq" });
     const caja = el("div", { class: "segmentos", role: "group", "aria-label": "Cuánto se ve" }, [["simple", "Simple"], ["experto", "Experto"]].map(([v, t]) =>

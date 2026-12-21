@@ -14,7 +14,7 @@ from pruebas.falso.panel import Panel  # noqa: E402
 import mundos_mods as M  # noqa: E402
 
 TIPOS = {"vanilla", "paper", "purpur", "fabric", "quilt", "forge", "neoforge"}
-CAMBIAR = (pi.menu("ajustes"), ".categoria[data-cat=version]", ".inst-ver.elegido")
+CAMBIAR = (*pi.ajuste("version"), "[data-cat=version] .ctl-boton", ".inst-ver.elegido")
 
 
 class PruebaVersiones(pi.ConNavegador):

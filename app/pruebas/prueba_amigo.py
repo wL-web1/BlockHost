@@ -31,7 +31,7 @@ class PruebaCausas(unittest.TestCase):
                 ({"baneados": ["BETO_99"]}, "bloqueado", {"tipo": "rol", "nombre": "Beto_99", "rol": "jugador"}),
                 ({"lista": ["Alex"]}, "lista", {"tipo": "whitelist", "op": "add", "nombre": "Beto_99"}),
                 ({"firewall": False}, "windows", {"tipo": "firewall_windows"}),
-                ({"maximo": 1}, "lleno", "ajustes/mundo"),
+                ({"maximo": 1}, "lleno", "mundo/reglas"),
                 ({"registro": ["version_distinta"]}, "version", None),
                 ({"registro": ["mods_amigo"]}, "mods", "contenido/mods"),
                 ({"registro": ["cuenta"]}, "cuenta", None),

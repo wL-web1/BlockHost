@@ -4,7 +4,7 @@
 const COLS_RANKING = [["nombre", "Jugador"], ["horas_jugadas", "Horas", 1], ["muertes", "Muertes", 1], ["mobs_matados", "Mobs", 1],
   ["jugadores_matados", "PvP", 1], ["bloques_minados", "Bloques", 1], ["km_caminados", "Km", 1], ["ultima_vez", "Última vez"]];
 definir("jugadores", {
-  cada: () => 6000,
+  cada() { return this.tab === "invitar" ? null : 6000; },
   crear(r) {
     this.res = el("div", { class: "stats" });
     this.conect = el("div"); this.sel = null;
@@ -27,17 +27,22 @@ definir("jugadores", {
         el("section", { class: "tarjeta" }, h3(0, 0, "Roles y permisos", el("span", { class: "acciones" }, ay.boton, boton("Actualizar", "reiniciar", "mini gris", () => this.cargarRoles()))),
           ay.texto, this.roles)),
       estadisticas: el("div", { class: "panel", id: "jp-estadisticas", role: "tabpanel", "aria-labelledby": "tab-estadisticas" },
-        el("section", { class: "tarjeta" }, h3(0, 0, "Ranking", el("span", { class: "muted peq" }, "Toca el título de una columna para ordenar")), this.cajaRk = el("div")))
+        el("section", { class: "tarjeta" }, h3(0, 0, "Ranking", el("span", { class: "muted peq" }, "Toca el título de una columna para ordenar")), this.cajaRk = el("div"))),
+      invitar: el("div", { class: "panel", id: "jp-invitar", role: "tabpanel", "aria-labelledby": "tab-invitar" }, PAGINAS.invitar.raiz)
     };
-    this.tabs = pestanas([["conectados", "Jugando"], ["lista", "Lista blanca"], ["roles", "Roles"], ["estadisticas", "Estadísticas"]],
+    this.tabs = pestanas([["conectados", "Jugando"], ["lista", "Lista blanca"], ["roles", "Roles"], ["estadisticas", "Estadísticas"], ["invitar", "Invitar amigos"]],
       v => this.abrir(v), "Secciones de jugadores", v => "jp-" + v);
-    vaciar(r, barraPag(this.tabs, el("span", { class: "espacio" }), boton("Invitar a alguien a ayudar", "llave", "gris solo-dueno", invitarAyudante)), Object.values(this.paneles));
-    this.abrir(sessionStorage.getItem("tabJug") || "conectados");
+    vaciar(r, barraPag(this.tabs), Object.values(this.paneles));
+    this.abrir(sessionStorage.getItem("tabJug") || "conectados", true);
   },
-  abrir(v) {
-    if (!this.paneles[v]) v = "conectados";
+  // "invitar/celular" abre tambien la pestana de adentro
+  abrir(v, sinCargar) {
+    const [cual, sub] = v.split("/"), antes = this.tab;
+    v = this.paneles[cual] ? cual : "conectados";
+    if (sub && v === "invitar") PAGINAS.invitar.abrir(sub, true);
     this.tab = v; sessionStorage.setItem("tabJug", v); this.tabs.marcar(v);
     for (const [k, p] of Object.entries(this.paneles)) p.classList.toggle("oculto", k !== v);
+    if (!sinCargar && antes !== v && actual === "jugadores") programar();
   },
   async cargarRoles() {
     let r; try { r = await api("/api/roles", {}); } catch (e) { return vaciar(this.roles, noCargo("No se pudieron leer los roles", e.message, () => this.cargarRoles())); }
@@ -71,6 +76,7 @@ definir("jugadores", {
     this.cargarRoles();
   },
   async cargar() {
+    if (this.tab === "invitar") return PAGINAS.invitar.cargar();
     const j = await api("/api/jugadores"); ultimosJugadores = j; this.datos = j;
     if (!this.rolesCargados) { this.rolesCargados = true; this.cargarRoles(); }
     const rd = j.rendimiento || {}, tps = rd.tps;

@@ -30,7 +30,7 @@ def causas(d):
         lista.append(_causa("windows", "Windows no deja entrar a otras PCs", "Hay que permitir Minecraft en el firewall de Windows.",
                             {"accion": {"tipo": "firewall_windows"}, "texto": "Permitir en Windows"}))
     if d.get("maximo") and len(d.get("conectados") or []) >= d["maximo"]:
-        lista.append(_causa("lleno", "El servidor está lleno", f"Caben {d['maximo']} jugadores. Puedes subir el número.", {"ir": "ajustes/mundo", "texto": "Cambiar el máximo"}))
+        lista.append(_causa("lleno", "El servidor está lleno", f"Caben {d['maximo']} jugadores. Puedes subir el número.", {"ir": "mundo/reglas", "texto": "Cambiar el máximo"}))
     version = d.get("version") or "la misma versión que el servidor"
     if "version_distinta" in intento:
         lista.append(_causa("version", "Tiene otra versión de Minecraft", f"En el launcher tiene que elegir {version} antes de jugar."))

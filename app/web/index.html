@@ -145,14 +145,6 @@
   <nav class="riel" id="menu" aria-label="Secciones">
     <img class="riel-logo" src="/icono.png" alt="BlockHost" width="36" height="36">
     <button type="button" data-pag="instalar" data-ico="descarga" class="oculto" id="menuInstalar" aria-label="Instalar servidor"><span class="tip" aria-hidden="true">Instalar servidor</span></button>
-    <button type="button" data-pag="inicio" data-ico="inicio" class="activo" aria-label="Inicio"><span class="tip" aria-hidden="true">Inicio</span></button>
-    <button type="button" data-pag="jugadores" data-ico="jugadores" aria-label="Jugadores"><span class="tip" aria-hidden="true">Jugadores</span></button>
-    <button type="button" data-pag="contenido" data-ico="cubo" aria-label="Contenido"><span class="tip" aria-hidden="true">Contenido</span></button>
-    <button type="button" data-pag="deshacer" data-ico="guardar" aria-label="Respaldos"><span class="tip" aria-hidden="true">Respaldos</span></button>
-    <button type="button" data-pag="consola" class="solo-dueno solo-experto" data-ico="consola" aria-label="Consola"><span class="tip" aria-hidden="true">Consola</span></button>
-    <span class="espacio"></span>
-    <button type="button" data-pag="ayuda" data-ico="ayuda" aria-label="Ayuda"><span class="tip" aria-hidden="true">Ayuda</span></button>
-    <button type="button" data-pag="ajustes" data-ico="engranaje" aria-label="Ajustes"><span class="tip" aria-hidden="true">Ajustes</span></button>
   </nav>
 
   <div class="principal con-hero">
@@ -168,20 +160,22 @@
     <main class="contenido" aria-labelledby="tituloPag">
       <section class="pagina" id="pag-instalar"></section>
       <section class="pagina visible" id="pag-inicio"></section>
-      <section class="pagina" id="pag-jugadores"></section>
+      <section class="pagina" id="pag-jugadores"><div class="subpagina visible" id="pag-invitar"></div></section>
+      <section class="pagina" id="pag-mundo">
+        <div class="subpagina" id="pag-mundos" role="tabpanel" aria-labelledby="tab-mundos"></div>
+        <div class="subpagina" id="pag-reglas" role="tabpanel" aria-labelledby="tab-reglas"></div>
+      </section>
       <section class="pagina" id="pag-contenido">
         <div class="subpagina" id="pag-mods" role="tabpanel" aria-labelledby="tab-mods"></div>
+        <div class="subpagina" id="pag-modpacks" role="tabpanel" aria-labelledby="tab-modpacks"></div>
         <div class="subpagina" id="pag-texturas" role="tabpanel" aria-labelledby="tab-texturas"></div>
-        <div class="subpagina" id="pag-mundos" role="tabpanel" aria-labelledby="tab-mundos"></div>
       </section>
       <section class="pagina" id="pag-deshacer"></section>
+      <section class="pagina" id="pag-servidor"><div id="pag-rendimiento"></div></section>
+      <section class="pagina" id="pag-ayudantes"></section>
       <section class="pagina" id="pag-consola"></section>
       <section class="pagina" id="pag-ayuda"></section>
-      <section class="pagina" id="pag-invitar"></section>
-      <section class="pagina" id="pag-ajustes">
-        <div id="pag-rendimiento"></div>
-        <div id="pag-seguridad"></div>
-      </section>
+      <section class="pagina" id="pag-ajustes"><div id="pag-seguridad"></div></section>
     </main>
   </div>
 </div>
@@ -206,6 +200,8 @@
 <script src="/js/apariencia.js"></script>
 <script src="/js/marca.js"></script>
 <script src="/js/navegacion.js"></script>
+<script src="/js/mapa.js"></script>
+<script src="/js/grupos.js"></script>
 <script src="/js/barra.js"></script>
 <script src="/js/tarjetas.js"></script>
 <script src="/js/botones.js"></script>
@@ -217,6 +213,8 @@
 <script src="/js/avance.js"></script>
 <script src="/js/cambios.js"></script>
 <script src="/js/mundos.js"></script>
+<script src="/js/editor-ajustes.js"></script>
+<script src="/js/mundo.js"></script>
 <script src="/js/mods.js"></script>
 <script src="/js/texturas.js"></script>
 <script src="/js/crear.js"></script>
@@ -233,6 +231,8 @@
 <script src="/js/bedrock.js"></script>
 <script src="/js/panel-avisos.js"></script>
 <script src="/js/ajustes.js"></script>
+<script src="/js/servidor.js"></script>
+<script src="/js/ayudantes.js"></script>
 <script src="/js/servidores.js"></script>
 <script src="/js/sesion.js"></script>
 <script src="/js/actualizar.js"></script>

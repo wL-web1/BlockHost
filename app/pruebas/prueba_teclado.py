@@ -115,8 +115,7 @@ class PruebaSoloTeclado(ConNavegador):
         t.usar("#btnInvitar").usar("#panelInvitar .btn:has-text('Copiar invitación')")
         self.assertIn("los-primos.gl.joinmc.link", g.p.evaluate("navigator.clipboard.readText()"))
         self.dice(g, "Invitación copiada")
-        t.usar("#pag-invitar .btn:has-text('Volver')")
-        self.assertTrue(g.p.locator("#pag-inicio").is_visible())
+        self.assertTrue(g.p.locator("#menu [data-pag=jugadores][aria-current=page]").is_visible())
 
     def test_4_lista_blanca(self):
         panel, g, t = self.abrir()
@@ -157,14 +156,14 @@ class PruebaSoloTeclado(ConNavegador):
 
     def test_8_cambiar_un_ajuste(self):
         panel, g, t = self.abrir()
-        t.seccion("ajustes").usar(".categoria[data-cat=mundo]")
-        t.escribir("[data-cat=mundo] [aria-label='Máximo de jugadores']", "15").usar("[data-cat=mundo] .pie-cat .btn:last-child")
+        t.seccion("mundo").ir("#tab-mundos").tecla("ArrowRight")
+        t.escribir("#pag-reglas [aria-label='Máximo de jugadores']", "15").usar("#pag-reglas .pie-cat .btn:last-child")
         t.usar("#modal .botones .btn:last-child")
         d = self.pedido(panel)
         self.assertEqual((d["tipo"], d["cambios"], d["cuando"]), ("ajustes_servidor", {"max-players": "15"}, "ahora"))
         t.ver("guardar los ajustes")
-        t.tecla("Escape")
-        self.assertTrue(t.en(".categoria[data-cat=mundo]"), "al volver, el foco no esta en la categoria")
+        t.seccion("servidor").usar(".categoria[data-cat=memoria]").tecla("Escape")
+        self.assertTrue(t.en(".categoria[data-cat=memoria]"), "al volver, el foco no esta en el grupo")
 
 
 if __name__ == "__main__":

@@ -38,10 +38,10 @@ SOLUCIONES = {
     "whitelist": {"texto": "Activar", "accion": {"tipo": "arreglar", "id": "whitelist"}, "aviso": "Solo entrarán los que estén en la lista blanca."},
     "online_mode": {"texto": "Arreglar", "accion": {"tipo": "ajustes_servidor", "cambios": {"online-mode": "true"}}, "reinicio": True,
                     "aviso": "Quien use una cuenta sin comprar ya no podrá entrar, y los demás podrían empezar sin sus cosas."},
-    "operadores": {"texto": "Ver jugadores", "ir": "jugadores"},
+    "operadores": {"texto": "Ver jugadores", "ir": "jugadores/roles"},
     "respaldos": {"texto": "Hacer un respaldo", "accion": {"tipo": "respaldo_ahora"}},
     "respaldo_usb": {"texto": "Ver respaldos", "ir": "deshacer"},
-    "otras_pcs": {"texto": "Ver PCs", "ir": "ajustes/otras"},
+    "otras_pcs": {"texto": "Ver PCs", "ir": "ayudantes"},
 }
 
 

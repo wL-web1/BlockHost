@@ -325,7 +325,7 @@ class Pantallas(pi.ConNavegador):
 
     def test_traer_un_mundo_desde_mundos(self):
         with Panel() as p, self.navegador.abrir(p) as g:
-            pi.andar(g, (pi.menu("contenido"), "#tab-mundos", ".btn:has-text('Traer mundo')", "#modal .btn:has-text('Elegir una carpeta')"))
+            pi.andar(g, (pi.menu("mundo"), ".btn:has-text('Traer mundo')", "#modal .btn:has-text('Elegir una carpeta')"))
             g.p.locator("#modal input[type=text]").wait_for()
             self.assertEqual(g.p.locator("#modal input[type=text]").input_value(), "Aldea_de_Ana")
             g.tocar("#modal .botones .btn:last-child")

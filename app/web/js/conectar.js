@@ -118,7 +118,7 @@ async function pantallaAyudanteViejo(error) {
 // --- en la otra PC: escribir el codigo que muestra la PC del servidor
 // donde sale el codigo en la otra PC: a la vista, no detras de un desplegable
 const AYUDA_CODIGO = () => el("div", { class: "bv-donde" },
-  el("p", {}, el("b", {}, "En esa PC: "), "abre BlockHost › Ajustes › Otras PCs › Agregar otra PC."),
+  el("p", {}, el("b", {}, "En esa PC: "), "abre BlockHost › Ayudantes › Agregar otra PC."),
   el("p", {}, el("b", {}, "En Linux sin pantalla: "), "el código sale en la terminal."));
 function pantallaControlar(volver) {
   volver = volver || volverBienvenida;
@@ -235,7 +235,7 @@ async function permitirConCodigo() {
     [{ texto: "Cerrar", clase: "gris", valor: false }].concat(r.emparejada && r.id ? [{ texto: "Entrar con código ahora", valor: true }] : []));
   if (entrar) entrarAgente(r.id, r.nombre);
 }
-// --- Ajustes -> Otras PCs -> "Agregar otra PC": el agente da un codigo nuevo (mismo diseno de 6 casillas)
+// --- Ayudantes -> "Agregar otra PC": el agente da un codigo nuevo (mismo diseno de 6 casillas)
 const estaPCDaCodigos = () => !!(infoLogin.agente_local && infoLogin.agente_local.activo);
 const puedeDarCodigos = () => !!(infoLogin.puede_windows || infoLogin.puede_local) && ["windows", "linux"].includes(infoLogin.sistema);
 // la primera vez, esta PC se prepara para dar codigos (en Linux pide la contrasena una sola vez)
@@ -247,7 +247,7 @@ async function prepararEstaPC() {
     pw = await pedirPwLinux(pw ? textoActivar(r.error) : "");
     if (pw === null) return null;
   }
-  if (r.ok && r.codigo) { infoLogin = { ...infoLogin, agente_local: { activo: true } }; document.body.classList.add("con-otras-pcs"); }
+  if (r.ok && r.codigo) { infoLogin = { ...infoLogin, agente_local: { activo: true } }; }
   return r.error ? { ...r, error: textoActivar(r.error) } : r;
 }
 // errores del backend al preparar esta PC -> texto corto para la persona (sin "agente")

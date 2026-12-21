@@ -128,9 +128,7 @@ img { display: block; }
 /* utilidades */
 .oculto { display: none !important; }
 /* lo que esta PC no puede hacer (js/permisos.js) */
-.no-dueno .solo-dueno, .solo-mirar .no-mirar, .simple .solo-experto, .simple .categoria:is([data-cat=loader], [data-cat=rendimiento], [data-cat=todos]) { display: none !important; }
-.no-dueno .categoria:is([data-cat=energia], [data-cat=ram], [data-cat=loader], [data-cat=pc], [data-cat=dormido], [data-cat=chat], [data-cat=crear], [data-cat=todos]),
-.solo-mirar .categoria:is([data-cat=mundo], [data-cat=seguridad]) { display: none; }
+.no-dueno .solo-dueno, .solo-mirar .no-mirar, .simple .solo-experto { display: none !important; }
 .muted { color: var(--suave); }
 .peq { font-size: var(--t-12); }
 .num { font-variant-numeric: tabular-nums; text-align: right; }
@@ -163,6 +161,15 @@ img { display: block; }
 .riel .tip { position: absolute; left: 54px; top: 50%; transform: translateY(-50%); white-space: nowrap; background: var(--sup3); color: var(--texto); font-size: var(--t-12); font-weight: var(--p-semi);
   padding: 5px 10px; border-radius: var(--r-chico); box-shadow: var(--sombra-2); opacity: 0; pointer-events: none; transition: opacity var(--rapido); z-index: 30; }
 .riel button:hover .tip, .riel button:focus-visible .tip { opacity: 1; }
+/* con lugar de sobra, cada seccion lleva su nombre al lado */
+@media (min-width: 1200px) {
+  .riel { width: 168px; align-items: stretch; padding-inline: var(--e-3); }
+  .riel-logo { margin-left: 4px; }
+  .riel button { width: 100%; grid-template-columns: 22px 1fr; justify-items: start; gap: var(--e-3); padding: 0 var(--e-3) 0 11px; }
+  .riel button.activo::before { left: calc(-1 * var(--e-3)); }
+  .riel .tip { position: static; transform: none; padding: 0; background: none; box-shadow: none; color: inherit; font-size: var(--t-14); opacity: 1; }
+}
+@media (max-height: 640px) { .riel { gap: 2px; padding-block: var(--e-2); } .riel button { height: 40px; } .riel-logo { margin-bottom: var(--e-1); } }
 
 .principal { --barra: 68px; flex: 1; min-width: 0; display: flex; flex-direction: column; position: relative; }
 /* encima del contenido, que pasa por debajo: arriba del todo no se nota; al bajar se vuelve un vidrio casi opaco (js/barra.js) */
@@ -319,6 +326,8 @@ label.ctl:hover, .ctl-boton:hover { border-color: var(--borde-fuerte); }
 .ctl-boton.peligro .ctl-etq .icono { color: var(--peligro); }
 .ctl-boton:hover { background: var(--sup2); }
 .categoria-flecha { color: var(--tenue); }
+.una-pieza > .pieza > .sub-seccion { display: none; }
+.pieza:not(.primera) { padding-top: var(--e-6); border-top: 1px solid var(--borde); }
 .pie-cat { display: flex; align-items: center; gap: 10px; }
 
 /* categorias de Ajustes */
@@ -831,7 +840,7 @@ body { background: var(--cielo-fondo); background-attachment: fixed; }
 @media (prefers-reduced-transparency: reduce) { .riel { background: var(--riel); } .barra-sup::before { background: var(--fondo); } .riel, .barra-sup::before { backdrop-filter: none; -webkit-backdrop-filter: none; } }
 
 /* ================================================================ servidor en Windows: se esconde lo que es solo de Linux */
-body.modo-windows .categoria[data-cat="energia"], body.modo-windows .solo-linux { display: none; }
+body.modo-windows .solo-linux { display: none; }
 .campo-pin { max-width: 200px; text-align: center; letter-spacing: .3em; }
 #formPin .campo-pin { align-self: center; }
 
@@ -844,7 +853,7 @@ body.modo-windows .categoria[data-cat="energia"], body.modo-windows .solo-linux 
 .bv-opcion.abierto { border-color: var(--acento); opacity: 1; cursor: default; }
 
 /* ---- v8: esta computadora (solo Windows), respaldo diario y aviso de actualizacion */
-body:not(.modo-windows) .categoria[data-cat="pc"] { display: none; }
+body:not(.modo-windows) .solo-windows, body.modo-agente .solo-aqui { display: none; }
 .opcion-pc { display: flex; flex-direction: column; gap: 4px; margin-bottom: 10px; }
 .opcion-pc > p { margin: 0 2px; }
 .fila-diario { margin-bottom: 4px; }
@@ -894,7 +903,6 @@ body:not(.modo-windows) .categoria[data-cat="pc"] { display: none; }
 .sel-fila .bv-opcion { flex: 1; min-width: 0; }
 /* Ajustes -> Otras PCs */
 .pc-nombre { display: flex; align-items: center; gap: var(--e-2); flex-wrap: wrap; }
-body:not(.con-otras-pcs) .categoria[data-cat="otras"] { display: none; }
 @media (max-width: 420px) { .codigo .casilla { width: 40px; height: 52px; font-size: var(--t-24); } .codigo { gap: var(--e-1); } }
 
 /* ================================================================ entrada: "¿Donde esta tu servidor de Minecraft?" (ver docs/DISENO.md)
@@ -1010,8 +1018,8 @@ body:not(.con-otras-pcs) .categoria[data-cat="otras"] { display: none; }
 .ctl-boton .ctl-etq .muted { white-space: normal; }
 /* categorias de Ajustes: crecen con el texto en vez de cortarlo */
 .categorias { grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)); }
-#pag-ajustes .categorias { display: flex; flex-wrap: wrap; }
-#pag-ajustes .categoria { flex: 1 1 min(100%, 380px); }
+#pag-ajustes .categorias, #pag-servidor .categorias { display: flex; flex-wrap: wrap; }
+#pag-ajustes .categoria, #pag-servidor .categoria { flex: 1 1 min(100%, 380px); }
 .categoria { height: auto; min-height: 76px; padding-top: var(--e-3); padding-bottom: var(--e-3); }
 /* "Como entrar": nombre y nota arriba de la direccion cuando la tarjeta es angosta */
 .fila-dir { flex-wrap: wrap; row-gap: var(--e-2); }

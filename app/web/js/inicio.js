@@ -33,7 +33,7 @@ definir("inicio", {
     this.alFinal = el("div", { class: "inicio-pie" }, boton("Ordenar Inicio", "lista", "gris mini", () => Tarjetas.cambiar()),
       boton("Crear un botón", "mas", "gris mini solo-dueno", () => Botones.editar()));
     this.hero = el("section", { class: "tarjeta hero" },
-      el("div", { class: "hero-fila" }, this.iconoSrv, el("div", { class: "hero-txt" }, this.cajaNombre, this.datosSrv), el("span", { class: "espacio" }), this.accionesSrv),
+      el("div", { class: "hero-fila" }, this.iconoSrv, el("div", { class: "hero-txt" }, this.cajaNombre, this.datosSrv), el("span", { class: "espacio" }), el("div", { class: "hero-acciones" }, this.accionesSrv)),
       this.notaSrv);
     this.tarjetaDirs = el("section", { class: "tarjeta" }, h3(0, 0, "Cómo entrar", el("span", { class: "acciones" }, this.btnEditar, invitar)), this.dirs);
     vaciar(r,

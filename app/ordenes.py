@@ -102,7 +102,7 @@ ESPERA_CONSOLA_S, INTENTOS_CONSOLA = 1, 8        # Floodgate pregunta por la cue
 def _agregar_de_consola(nombre):
     """Una cuenta de Xbox que nunca ha entrado: Minecraft no la conoce, Floodgate si."""
     if re.search(r"Unknown or incomplete|Unknown command", _rcon(f"fwhitelist add {nombre[1:]}"), re.I):
-        return 1, "Este servidor no deja entrar desde consola ni celular. Actívalo en Ajustes, Consola y celular."
+        return 1, "Este servidor no deja entrar desde consola ni celular. Actívalo en Jugadores, Invitar amigos."
     for _ in range(INTENTOS_CONSOLA):
         time.sleep(ESPERA_CONSOLA_S)
         if nombre.lower() in re.split(r"[\s,:]+", _rcon("whitelist list").lower()):

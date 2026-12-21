@@ -30,7 +30,7 @@ definir("ayuda", {
     this.filas = this.temas().map(t => ({ ...t, fila: el("button", { type: "button", class: "categoria", "data-tema": t.id, onclick: () => this.abrir(t.id) },
       el("span", { class: "categoria-ico" }, ico(t.icono)), el("span", { class: "categoria-txt" }, el("b", {}, t.titulo), el("span", {}, t.resumen)), ico("flecha", "categoria-flecha")) }));
     this.nada = el("div", { class: "oculto" });
-    this.lista = el("div", { class: "columna panel-ayuda" }, el("div", { class: "buscar-ayuda" }, this.q, this.abrirGuia),
+    this.lista = el("div", { class: "columna panel-ayuda" }, el("div", { class: "buscar-ayuda" }, this.q, boton("Ver el recorrido", "play", "gris", () => Recorrido.empezar()), this.abrirGuia),
       el("div", { class: "categorias", id: "temasAyuda" }, this.filas.map(t => t.fila)), this.nada);
     this.titulo = el("h2", { class: "sub-titulo" });
     this.cuerpo = el("section", { class: "tarjeta tema-ayuda", id: "temaAyuda" });
@@ -103,8 +103,8 @@ definir("ayuda", {
         cuerpo: () => pasos("Abre Cambiar la versión.", "Elige el tipo y la versión.", "BlockHost hace un respaldo antes, y tu mundo se queda."),
         botones: () => [boton("Cambiar la versión", "reiniciar", "solo-dueno", () => CambioVersion.abrir(PAGINAS.instalar))] },
       { id: "ayudante", icono: "llave", titulo: "Quiero que alguien me ayude", resumen: "Dale permiso en el juego o desde otra PC", claves: "administrar operador moderador comandos",
-        cuerpo: () => pasos("Abre Jugadores.", "Toca Invitar a alguien a ayudar.", "Elige si ayuda dentro del juego o desde otra PC de tu casa."),
-        botones: () => [boton("Invitar a alguien a ayudar", "llave", "solo-dueno", () => { irA("jugadores"); invitarAyudante(); })] },
+        cuerpo: () => pasos("Abre Ayudantes.", "Toca Invitar a alguien a ayudar.", "Elige si ayuda dentro del juego o desde otra PC de tu casa."),
+        botones: () => [boton("Invitar a alguien a ayudar", "llave", "solo-dueno", () => { irA("ayudantes"); invitarAyudante(); })] },
       { id: "reporte", icono: "registro", titulo: "Quiero pedir ayuda", resumen: "Arma un archivo para quien te ayuda", claves: "reporte informe soporte problema",
         cuerpo: () => texto("El archivo lleva lo que hace falta para ayudarte. Sin IPs, nombres, carpetas ni contraseñas, y tú decides a quién dárselo."),
         botones: () => [reportar("")] },

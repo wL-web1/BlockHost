@@ -32,30 +32,30 @@ REGLAS_DIAG = [
                  "confirmar": "Al aceptar, confirmas que leíste y aceptas la licencia de Minecraft (EULA) de Mojang: https://aka.ms/MinecraftEULA . El servidor se prende después."})),
     ("puerto", "mal", re.compile(r"(FAILED TO BIND TO PORT|Address already in use|java\.net\.BindException)"),
      lambda m: ("El puerto del servidor ya está ocupado", "Otro programa está usando el puerto de Minecraft (normalmente 25565). Casi siempre es una copia del servidor que se quedó abierta. "
-                "Reiniciar la PC del servidor lo arregla.", {"ir": "ajustes", "texto": "Ir a Energía"})),
+                "Reiniciar la PC del servidor lo arregla.", {"ir": "servidor/energia", "texto": "Ir a Energía"})),
     ("ram_config", "mal", re.compile(r"(Could not reserve enough space for object heap|Invalid (?:maximum|initial) heap size|Initial heap size set to a larger value than the maximum)"),
-     lambda m: ("La memoria RAM está mal configurada", "Le diste al servidor más RAM de la que la PC puede darle, o un número no válido. Bájala un poco en Ajustes > Memoria RAM.",
-                {"ir": "ajustes", "texto": "Cambiar la RAM"})),
+     lambda m: ("La memoria RAM está mal configurada", "Le diste al servidor más RAM de la que la PC puede darle, o un número no válido. Bájala un poco en Servidor, Memoria RAM.",
+                {"ir": "servidor/ram", "texto": "Cambiar la RAM"})),
     ("sin_ram", "mal", re.compile(r"java\.lang\.OutOfMemoryError"),
-     lambda m: ("El servidor se quedó sin memoria", "Minecraft usó toda la RAM que tenía. Dale un poco más en Ajustes > Memoria RAM, baja la distancia de visión o quita mods pesados.",
-                {"ir": "ajustes", "texto": "Cambiar la RAM"})),
+     lambda m: ("El servidor se quedó sin memoria", "Minecraft usó toda la RAM que tenía. Dale un poco más en Servidor, Memoria RAM, baja la distancia de visión o quita mods pesados.",
+                {"ir": "servidor/ram", "texto": "Cambiar la RAM"})),
     ("oom_linux", "mal", re.compile(r"(oom-kill|Out of memory: Killed process|status=9/KILL|code=killed, signal=KILL)"),
      lambda m: ("Linux cerró el servidor por falta de memoria", "La PC entera se quedó sin RAM y Linux cerró Minecraft a la fuerza. Dale menos RAM al servidor "
-                "(deja 1 GB libre para la PC) o cierra otros programas.", {"ir": "ajustes", "texto": "Cambiar la RAM"})),
+                "(deja 1 GB libre para la PC) o cierra otros programas.", {"ir": "servidor/ram", "texto": "Cambiar la RAM"})),
     ("mod_falta", "mal", re.compile(r"Mod '([^']+)' \(([\w\-.]+)\)[^\n]*? requires [^\n]*?of '?([^',\n]+?)'? ?(?:\(([\w\-.]+)\))?, which is missing"),
      lambda m: ("Falta un mod que otro necesita", f"El mod {m.group(1)} necesita {m.group(3).strip()} para funcionar y no está instalado. "
-                f"Búscalo en Contenido e instálalo, o desactiva {m.group(1)}.", {"ir": "contenido", "texto": "Ir a Mods"})),
+                f"Búscalo en Contenido e instálalo, o desactiva {m.group(1)}.", {"ir": "contenido/mods", "texto": "Ir a Mods"})),
     ("mod_version", "mal", re.compile(r"Mod '([^']+)' \(([\w\-.]+)\)[^\n]*? requires [^\n]*?of (?:'Minecraft'|minecraft)[^\n]*?, but only the wrong version is present"),
      lambda m: ("Un mod es para otra versión de Minecraft", f"El mod {m.group(1)} no es para la versión de tu servidor. Desactívalo o instala la versión correcta desde Contenido.",
-                {"ir": "contenido", "texto": "Ir a Mods"})),
+                {"ir": "contenido/mods", "texto": "Ir a Mods"})),
     ("mod_conflicto", "mal", re.compile(r"Mod '([^']+)' \(([\w\-.]+)\)[^\n]*? (?:is incompatible with|breaks) [^\n]*?'([^']+)'"),
-     lambda m: ("Dos mods no se llevan bien", f"{m.group(1)} no funciona junto con {m.group(3)}. Desactiva uno de los dos en Contenido.", {"ir": "contenido", "texto": "Ir a Mods"})),
+     lambda m: ("Dos mods no se llevan bien", f"{m.group(1)} no funciona junto con {m.group(3)}. Desactiva uno de los dos en Contenido.", {"ir": "contenido/mods", "texto": "Ir a Mods"})),
     ("mod_cliente", "mal", re.compile(r"(attempted to load class net/minecraft/client|Environment type CLIENT|EnvType\.CLIENT|net/minecraft/client/[\w/$]+|is a client-only mod)"),
      lambda m: ("Hay un mod que es solo para el juego, no para servidores", "Un mod solo sirve en el Minecraft de los jugadores (minimapas, shaders, menús) y no deja prender el servidor. "
-                "Quítalo en Contenido.", {"ir": "contenido", "texto": "Ir a Mods"})),
+                "Quítalo en Contenido.", {"ir": "contenido/mods", "texto": "Ir a Mods"})),
     ("mods_incompatibles", "mal", re.compile(r"(Incompatible mods? found|Mod resolution failed|Mod discovery failed)"),
      lambda m: ("Los mods no son compatibles", "Hay mods que no funcionan juntos o con esta versión. Abajo está lo que dijo el servidor. Desactiva el último mod que instalaste o vuelve a una copia de los mods.",
-                {"ir": "contenido", "texto": "Ir a Mods"})),
+                {"ir": "contenido/mods", "texto": "Ir a Mods"})),
     ("jar", "mal", re.compile(r"(Unable to access jarfile|Could not find or load main class|Error: Invalid or corrupt jarfile)"),
      lambda m: ("Falta el archivo del servidor", "No se encontró el programa del servidor (el archivo .jar). Tal vez se borró o se movió. Restaura un respaldo o crea el servidor de nuevo.",
                 {"ir": "deshacer", "texto": "Ver respaldos"})),
@@ -167,7 +167,7 @@ def _armar_diagnostico(activo, sub, resultado, reinicios, log, crash, journal):
                              "texto": (f"El motivo que dio: \"{desc.group(1).strip()[:120]}\"." if desc else "No dijo por qué.") +
                                       (" Puede ser culpa de: " + ", ".join(s.strip() for s in sosp) + "." if sosp else
                                        " Si pasa seguido, desactiva el último mod que instalaste."),
-                             "arreglo": {"ir": "contenido", "texto": "Ir a Mods"} if sosp else None})
+                             "arreglo": {"ir": "contenido/mods", "texto": "Ir a Mods"} if sosp else None})
     # lo que se copia para pedir ayuda: lo importante del crash + el final del registro, sin datos privados
     registro = limpiar(((crash[:6000] + "\n...\n") if crash else "") + "\n".join(log.splitlines()[-120:]))
     return {"servicio": {"activo": activo, "sub": sub, "resultado": resultado, "reinicios": int(reinicios) if reinicios.isdigit() else 0},

@@ -132,7 +132,7 @@ class PruebaPunto(ConPc):
         codigo, texto = self.agregar(".Steve")
         self.assertEqual((codigo, texto.split(".")[0]), (1, "No se encontró la cuenta de Xbox de Steve"))
         self.hay = False
-        self.assertIn("Actívalo en Ajustes", self.agregar(".Steve123")[1])
+        self.assertIn("Actívalo en Jugadores", self.agregar(".Steve123")[1])
 
 
 class PruebaPantalla(pi.ConNavegador):
@@ -143,11 +143,11 @@ class PruebaPantalla(pi.ConNavegador):
             pi.andar(g, pi.ajuste("bedrock"))
             g.tocar(self.INTERRUPTOR)
             g.tocar("#modal .botones .btn:last-child")
-            g.p.locator("[data-cat=bedrock] .lista-dirs").wait_for(state="visible")
+            g.p.locator("#panelInvitar .lista-dirs").first.wait_for(state="visible")
             g.quieta()
             self.assertEqual([a for a in panel.enviadas("/api/accion")], [{"tipo": "bedrock", "activo": True, "cuando": "ahora"}, {"tipo": "firewall_windows"}])
             self.assertEqual((panel.bedrock["puesto"], g.p.locator(self.INTERRUPTOR).is_checked()), (True, True))
-            self.assertIn("19132", g.p.locator("[data-cat=bedrock] .lista-dirs").inner_text())
+            self.assertIn("19132", g.p.locator("#panelInvitar .lista-dirs").first.inner_text())
             self.assertEqual(g.problemas(), [])
 
     def test_si_se_arrepiente_el_interruptor_vuelve(self):
@@ -162,7 +162,7 @@ class PruebaPantalla(pi.ConNavegador):
         with Panel(modo="agente", permiso="ayudante") as panel, self.navegador.abrir(panel) as g:
             panel.bedrock.update(puesto=True, floodgate=True, novedad=True)
             pi.andar(g, pi.ajuste("bedrock"))
-            g.p.locator("[data-cat=bedrock] .lista-dirs").wait_for(state="visible")
+            g.p.locator("#panelInvitar .lista-dirs").first.wait_for(state="visible")
             self.assertEqual(g.p.locator("[data-cat=bedrock] input:enabled, [data-cat=bedrock] .alerta .btn").count(), 0)
 
     def test_juega_en_consola_pone_el_punto(self):

@@ -79,7 +79,7 @@ definir("consola", {
       else if (ev.key === "ArrowUp" && this.historial.length) { this.pos = Math.max(0, this.pos - 1); this.libre.value = this.historial[this.pos]; ev.preventDefault(); }
       else if (ev.key === "ArrowDown" && this.historial.length) { this.pos = Math.min(this.historial.length, this.pos + 1); this.libre.value = this.historial[this.pos] || ""; ev.preventDefault(); }
     });
-    vaciar(r,
+    vaciar(r, barraPag(boton("Volver", "volver", "gris", () => irA("servidor"))),
       el("datalist", { id: "sugerencias" }, BASICOS.map(b => el("option", { value: b }))),
       el("datalist", { id: "objetos" }, OBJETOS.map(o => el("option", { value: o }))),
       el("section", { class: "tarjeta consola" },

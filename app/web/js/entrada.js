@@ -123,6 +123,10 @@ vaciar($("#btnPrender"), ico("energia"), "Prender PC");
 $("#btnPrender").addEventListener("click", prenderPC);
 document.querySelectorAll("#menu button[data-pag]").forEach(b => {
   b.prepend(ico(b.dataset.ico));
-  b.addEventListener("click", () => irA(b.dataset.pag));
+  b.addEventListener("click", () => {
+    const p = PAGINAS[b.dataset.pag];
+    if (p.grupos) p.abrir(null, true);      // desde el menu se llega al principio de la seccion, no a lo ultimo que se abrio
+    irA(b.dataset.pag);
+  });
 });
 ["mousemove", "keydown", "click", "wheel"].forEach(t => document.addEventListener(t, () => { ultimaActividad = Date.now(); }, { passive: true }));

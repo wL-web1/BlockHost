@@ -49,11 +49,11 @@ class PruebaAyuda(pi.ConNavegador):
 
 
 class PruebaInvitarAyudante(pi.ConNavegador):
-    ABRIR = "#pag-jugadores .barra-pag > .btn"
+    ABRIR = "#pag-ayudantes .barra-pag > .btn"
 
     def test_en_simple_se_llega_en_dos_toques_y_sale_el_codigo(self):
         with Panel(modo="agente") as panel, self.navegador.abrir(panel) as g:
-            g.tocar(pi.menu("jugadores"))
+            g.tocar(pi.menu("ayudantes"))
             g.tocar(self.ABRIR)
             g.tocar("[data-camino=pc]")
             g.p.locator("#modal .codigo").wait_for()
@@ -63,7 +63,7 @@ class PruebaInvitarAyudante(pi.ConNavegador):
 
     def test_dentro_del_juego_avisa_antes_de_dar_el_permiso(self):
         with Panel() as panel, self.navegador.abrir(panel) as g:
-            g.tocar(pi.menu("jugadores"))
+            g.tocar(pi.menu("ayudantes"))
             g.tocar(self.ABRIR)
             g.tocar("[data-camino=juego]")
             g.p.locator("#modal input[type=text]").fill("Primo_7")
@@ -77,8 +77,9 @@ class PruebaInvitarAyudante(pi.ConNavegador):
     def test_solo_el_dueno_lo_ve(self):
         for permiso in ("ayudante", "mirar"):
             with self.subTest(permiso), Panel(modo="agente", permiso=permiso) as panel, self.navegador.abrir(panel) as g:
-                g.tocar(pi.menu("jugadores"))
-                g.p.locator(self.ABRIR).wait_for(state="attached")
+                self.assertFalse(g.p.locator(pi.menu("ayudantes")).is_visible())
+                g.p.evaluate("irA('ayudantes')")                             # aunque llegue por un atajo
+                g.quieta()
                 self.assertFalse(g.p.locator(self.ABRIR).is_visible())
 
 

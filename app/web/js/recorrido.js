@@ -1,4 +1,4 @@
-/* Recorrido de primera vez: senala cada boton de verdad y dice para que sirve. Se salta cuando se quiera y se repite desde Ajustes */
+/* Recorrido de primera vez: senala cada boton de verdad y dice para que sirve. Se salta cuando se quiera y se repite desde Ayuda */
 "use strict";
 
 // lo que no se ve (sin permiso, sin servidor, ventana chica) se brinca
@@ -7,12 +7,14 @@ const PARADAS = [
   [".hero .grupo-btn", "Prender y apagar", "Préndelo para jugar. Al apagarlo, el mundo se guarda solo."],
   ["#pag-inicio .lista-dirs, #pag-inicio .tarjeta:has(#btnInvitar) .vacio", "Cómo entrar", "Aquí está la dirección que tus amigos escriben en Minecraft."],
   ["#btnInvitar", "Invitar", "Copia la invitación y mándala. Si alguien no puede entrar, aquí ves por qué."],
-  ["#menu [data-pag=jugadores]", "Jugadores", "Decide quién puede entrar con la lista blanca."],
-  ["#menu [data-pag=contenido]", "Contenido", "Aquí pones mods, texturas y otros mundos."],
+  ["#menu [data-pag=jugadores]", "Jugadores", "Quién puede entrar, qué rol tiene y cómo invitar a alguien."],
+  ["#menu [data-pag=mundo]", "Mundo", "Tus mundos y las reglas del juego: dificultad, modo, PvP."],
+  ["#menu [data-pag=contenido]", "Contenido", "Aquí pones mods, plugins, modpacks y texturas."],
   ["#menu [data-pag=deshacer]", "Respaldos", "Si algo sale mal, vuelve a como estaba otro día."],
-  ["#menu [data-pag=consola]", "Consola", "Para escribir comandos. Casi nunca la vas a necesitar."],
-  ["#menu [data-pag=ayuda]", "Ayuda", "Qué hacer cuando algo no funciona, paso a paso."],
-  ["#menu [data-pag=ajustes]", "Ajustes", "Aquí cambias la RAM o los colores, y repites este recorrido."],
+  ["#menu [data-pag=servidor]", "Servidor", "La versión, la RAM, los horarios y cómo se ve en Minecraft."],
+  ["#menu [data-pag=ayudantes]", "Ayudantes", "Dale permiso a otra persona para que te ayude a manejarlo."],
+  ["#menu [data-pag=ayuda]", "Ayuda", "Qué hacer cuando algo no funciona, y repetir este recorrido."],
+  ["#menu [data-pag=ajustes]", "Ajustes", "Los colores, los avisos, el PIN y el idioma."],
 ];
 const REC_VISTO = "recorridoVisto", REC_AIRE = 6, REC_MARGEN = 16;
 const visible = selector => [...document.querySelectorAll(selector)].find(e => e.checkVisibility() && e.offsetWidth);
@@ -46,6 +48,7 @@ const Recorrido = {
     // Inicio se repinta solo cada pocos segundos: el marco sigue al boton. Si se abre otra cosa (PIN, una pregunta), se quita
     this.reloj = setInterval(() => this.estorba() ? this.quitar() : this.colocar(), 300);
     this.alMover = () => this.colocar();
+    this.tamano = new ResizeObserver(this.alMover);      // lo senalado crecio al llegar sus datos: el marco va con el en el mismo cuadro
     addEventListener("resize", this.alMover);
     this.ir(0);
     this.sigue.focus();
@@ -56,7 +59,8 @@ const Recorrido = {
     if (n >= this.paradas.length) return this.cerrar();
     this.n = n;
     const [donde, titulo, texto] = this.paradas[n], ultimo = n === this.paradas.length - 1, objeto = visible(donde);
-    if (objeto) objeto.scrollIntoView({ block: "center" });
+    this.tamano.disconnect();
+    if (objeto) { objeto.scrollIntoView({ block: "center" }); this.tamano.observe(objeto); }
     vaciar(this.texto, el("h2", {}, titulo), el("p", { class: "muted" }, texto), el("span", { class: "visualmente-oculto" }, `${n + 1} de ${this.paradas.length}`));
     vaciar(this.cuadros, this.paradas.map((_, i) => el("span", { class: i <= n ? "hecho" : "" })));
     vaciar(this.sigue, ultimo ? "Entendido" : "Siguiente");
@@ -88,7 +92,7 @@ const Recorrido = {
   },
   cerrar() { localStorage.setItem(REC_VISTO, "1"); this.quitar(); $("#menu [data-pag=inicio]").focus(); },
   quitar() {
-    clearInterval(this.reloj); removeEventListener("resize", this.alMover);
+    clearInterval(this.reloj); this.tamano.disconnect(); removeEventListener("resize", this.alMover);
     this.caja.remove(); this.caja = null;
     $("#esquina").inert = false;
     if (!ventanaAbierta()) $("#app").inert = false;

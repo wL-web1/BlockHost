@@ -61,7 +61,7 @@ class PruebaFlujos(pi.ConNavegador):
 
     def test_solo_mirar_no_ve_los_botones_que_cambian_algo(self):
         with Panel(modo="agente", permiso="mirar") as panel, self.navegador.abrir(panel) as g:
-            for paso, ocultos in ((pi.menu("inicio"), (".hero [data-foco=prender-apagar]", "#menu button[data-pag=consola]")),
+            for paso, ocultos in ((pi.menu("inicio"), (".hero [data-foco=prender-apagar]", "#menu button[data-pag=ayudantes]")),
                                   (pi.menu("deshacer"), ("#pag-deshacer .btn.solo-dueno", "#pag-deshacer .btn.no-mirar"))):
                 g.tocar(paso)
                 for selector in ocultos:
@@ -212,8 +212,7 @@ class PruebaFlujos(pi.ConNavegador):
             for paso in pi.CELULAR:
                 g.tocar(paso)
             self.assertEqual(g.p.locator("#panelInvitar .qr").count(), 0)
-            g.tocar("#panelInvitar .btn:has-text('Activar consola y celular')")
-            g.p.locator("[data-cat=bedrock] .opcion-pc").wait_for()
+            g.p.locator("[data-cat=bedrock] .opcion-pc input").wait_for()                  # se activa ahi mismo
 
     def test_por_que_no_entra_y_arreglarlo(self):
         with Panel(paso="abierto") as panel, self.navegador.abrir(panel) as g:

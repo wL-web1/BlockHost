@@ -1,4 +1,4 @@
-/* Ajustes > Rendimiento: servicios, red, memoria y procesos */
+/* Servidor > Memoria y rendimiento: servicios, red, memoria y procesos */
 "use strict";
 
 const COLS = [["nombre", "Nombre"], ["pid", "PID", 1], ["usuario", "Usuario"], ["cpu_pct", "CPU %", 1], ["ram_mb", "RAM", 1], ["pss_mb", "RAM real", 1],
@@ -21,7 +21,7 @@ definir("rendimiento", {
     this.btnPausa = boton("Pausar", "pausa", "gris mini", () => { this.pausado = !this.pausado; vaciar(this.btnPausa, ico(this.pausado ? "play" : "pausa"), this.pausado ? "Reanudar" : "Pausar"); });
     this.thead = el("tr"); this.tbody = el("tbody"); this.cuenta = el("span", { class: "muted peq" });
     this.det = el("div", { class: "detalle" }, el("p", { class: "muted peq" }, "Toca un proceso para ver todos sus datos."));
-    document.addEventListener("keydown", ev => { if (actual === "ajustes" && PAGINAS.ajustes.cat === "rendimiento" && ev.key === "Delete" && this.sel.size && $("#cubiertaModal").classList.contains("oculto") && ev.target.tagName !== "INPUT") this.matar(15); });
+    document.addEventListener("keydown", ev => { if (actual === "servidor" && PAGINAS.servidor.cat === "memoria" && ev.key === "Delete" && this.sel.size && $("#cubiertaModal").classList.contains("oculto") && ev.target.tagName !== "INPUT") this.matar(15); });
     this.fluidez = el("div", { class: "columna" }); this.estado = el("div"); this.salida = nuevaSalida();
     vaciar(r,
       this.estado, this.fluidez, resultado(this.salida),
