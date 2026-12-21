@@ -944,28 +944,49 @@ def _info_proceso(pid, j, rb, wb, antes, total, seg, uptime, mem_total, usuarios
 
 
 # ---------------------------------------------------------------- seguridad (sin sudo)
-def revisar_seguridad():
-    """Revisiones que no necesitan permisos de administrador."""
+def _punto(id_, ok, titulo, detalle, arreglo=None):
+    return {"id": id_, "ok": ok, "titulo": titulo, "detalle": detalle, "arreglo": arreglo}
+
+
+def revisar_servidor():
+    """Lo que depende solo de los archivos del servidor: igual en Windows y en Linux."""
     r = []
-    def chk(id_, ok, titulo, detalle, arreglo=None):
-        r.append({"id": id_, "ok": ok, "titulo": titulo, "detalle": detalle, "arreglo": arreglo})
+    def chk(*a):
+        r.append(_punto(*a))
 
     p = _props_servidor()
     chk("whitelist", p.get("white-list") == "true", "Lista blanca",
         "Solo entran los jugadores de la lista." if p.get("white-list") == "true"
         else "Cualquiera con la dirección puede entrar.", "whitelist")
-    chk("online_mode", p.get("online-mode") == "true", "Cuentas oficiales (online-mode)",
-        "Nadie puede entrar con cuentas piratas." if p.get("online-mode") == "true"
-        else "Se permiten cuentas sin verificar.")
+    chk("online_mode", p.get("online-mode") == "true", "Cuentas oficiales",
+        "Solo entran cuentas compradas de Minecraft." if p.get("online-mode") == "true"
+        else "Cualquiera puede entrar con el nombre de otro jugador.", "online_mode")
     rc = p.get("rcon.password", "")
     chk("rcon", p.get("enable-rcon") != "true" or len(rc) >= 12, "Contraseña de la consola",
-        f"Tiene {len(rc)} caracteres." if rc else "La consola está apagada.")
+        "Es larga y difícil de adivinar." if len(rc) >= 12 else "Es muy corta." if rc else "La consola está apagada.", "rcon")
+    ops = [o.get("name") for o in _leer_json("ops.json")]
+    chk("operadores", len(ops) <= 3, "Operadores del juego",
+        f"Pueden usar todos los comandos: {', '.join(ops)}." if ops else "Nadie puede usar comandos dentro del juego.", "operadores")
+    rp = respaldos()
+    dias = rp["dias_desde_ultimo"]
+    chk("respaldos", rp["cantidad"] > 0 and (99 if dias is None else dias) <= 2, "Respaldos recientes",
+        "No hay ningún respaldo." if not rp["cantidad"] else "El último es de hoy." if not dias or dias < 1 else f"El último es de hace {int(dias)} días.", "respaldos")
+    return r
+
+
+def revisar_seguridad():
+    """Revisiones de Linux que no necesitan permisos de administrador."""
+    r = revisar_servidor()
+    def chk(*a):
+        r.append(_punto(*a))
+
     ssh_conf = "".join(leer(f, "") or "" for f in glob.glob("/etc/ssh/sshd_config.d/*.conf"))
     chk("ssh_ajustes", "PermitRootLogin no" in ssh_conf and "X11Forwarding no" in ssh_conf,
-        "Ajustes seguros de SSH", "Root no puede entrar y X11 está apagado." if "PermitRootLogin no" in ssh_conf
-        else "Root podría entrar con llave y X11 está activo.", "ssh_ajustes")
+        "Entrada a distancia protegida", "Nadie puede entrar como administrador desde la red." if "PermitRootLogin no" in ssh_conf
+        else "Alguien podría entrar como administrador desde la red.", "ssh_ajustes")
     auto = leer("/etc/apt/apt.conf.d/20auto-upgrades", "") or ""
-    chk("auto_updates", 'Unattended-Upgrade "1"' in auto, "Actualizaciones de seguridad automáticas",
+    if shutil.which("apt-get"):
+        chk("auto_updates", 'Unattended-Upgrade "1"' in auto, "Actualizaciones de seguridad automáticas",
         "Se instalan solas cada día." if 'Unattended-Upgrade "1"' in auto else "Hay que actualizar a mano.",
         "auto_updates")
     malos = []
@@ -976,17 +997,10 @@ def revisar_seguridad():
             malos.append(f)
     chk("permisos", not malos, "Archivos con contraseñas protegidos",
         "Solo tu usuario puede leerlos." if not malos else "Otros pueden leer: " + ", ".join(malos), "permisos")
-    rp = respaldos()
-    chk("respaldos", rp["cantidad"] > 0 and (rp["dias_desde_ultimo"] or 99) <= 2, "Respaldos recientes",
-        f"{rp['cantidad']} respaldos, el último hace {rp['dias_desde_ultimo']} días." if rp["cantidad"]
-        else "No hay respaldos.")
     usb = glob.glob(f"/media/{os.environ.get('USER', '')}/*/novamc-respaldos") + glob.glob("/mnt/*/novamc-respaldos")
     chk("respaldo_usb", bool(usb), "Respaldo en una USB",
         "Hay una USB con respaldos." if usb else "Los respaldos están solo en este disco. Conecta una USB "
         "con una carpeta llamada novamc-respaldos.")
-    ops = [o.get("name") for o in _leer_json("ops.json")]
-    chk("operadores", len(ops) <= 3, "Operadores del servidor",
-        f"{len(ops)} con permisos totales: {', '.join(ops) or 'ninguno'}. Revisa que sean de confianza.")
     return r
 
 

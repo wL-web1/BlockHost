@@ -117,6 +117,35 @@ class PruebaFlujos(pi.ConNavegador):
             g.p.locator("#pag-invitar .alerta.OK", has_text="Tu servidor está bien").wait_for()
             self.assertEqual(g.problemas(), [])
 
+    def test_seguridad_se_arregla_con_su_boton(self):
+        with Panel() as panel, self.navegador.abrir(panel) as g:
+            for paso in pi.ajuste("seguridad"):
+                g.tocar(paso)
+            g.tocar("#pag-seguridad .alerta.AVISO .btn")
+            self.assertEqual(panel.enviadas("/api/accion")[-1], {"tipo": "arreglar", "id": "firewall_prender"})
+            g.p.locator("#pag-seguridad .alerta.OK", has_text="Firewall de Windows").wait_for(state="attached")
+            self.assertEqual(g.problemas(), [])
+
+    def test_poner_el_pin_bloquear_y_abrir(self):
+        with Panel() as panel, self.navegador.abrir(panel) as g:
+            for paso in pi.ajuste("seguridad"):
+                g.tocar(paso)
+            g.tocar("#cajaPin .btn")
+            for campo in g.p.locator("#modal .campo-pin").all():
+                campo.fill("4821")
+            g.tocar(CONFIRMAR)
+            g.tocar("#cajaPin .btn:has-text('Bloquear ahora')")
+            g.p.locator("#formPin").wait_for()
+            self.assertFalse(g.p.locator("#app").is_visible())
+            g.p.locator("#pinCampo").fill("0000")
+            g.tocar("#pinBtn")
+            g.p.locator("#pinError", has_text="no es").wait_for()
+            g.p.locator("#pinCampo").fill("4821")
+            g.tocar("#pinBtn")
+            g.p.locator("#app").wait_for()
+            self.assertEqual(panel.el_pin, "4821")
+            self.assertEqual(g.problemas(), [])
+
 
 if __name__ == "__main__":
     unittest.main()

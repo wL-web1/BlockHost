@@ -45,6 +45,7 @@ from nucleo import (
     para_la_persona,
 )
 from ordenes import _gm
+from pin import RUTAS_SIN_PIN, bloqueada, usar_pin
 from paso import mantener_paso, ver_paso
 from proyecto import guardar_proyecto, proyecto
 from red import buscar_pcs
@@ -79,7 +80,7 @@ PUERTO = [0]
 RUTAS_LOCALES = {"/api/ping", "/api/actualizacion", "/api/sesion", "/api/proyecto", "/api/proyecto/guardar",
                  "/api/login", "/api/logout", "/api/imagen", "/api/cabeza", "/api/agente/buscar",
                  "/api/agente/emparejar", "/api/agente/prender", "/api/agente/olvidar", "/api/agente/activar",
-                 "/api/agente/estado_local", "/api/agente/activar_remoto", "/api/abrir_descargas", "/api/reporte"}
+                 "/api/agente/estado_local", "/api/agente/activar_remoto", "/api/abrir_descargas", "/api/reporte", "/api/pin"}
 REPORTE = [""]                      # el ultimo reporte que vio la persona
 ACCIONES_LOCALES = ("copiar_respaldo", "actualizar_blockhost", "reiniciar_actualizacion", "descargar_actualizacion", "actualizar_solo",
                     "abrir_pagina_blockhost", "abrir_tunel")
@@ -121,6 +122,10 @@ class Manejador(BaseHTTPRequestHandler):
 
     def _api_ok(self):
         return self._permitido() and hmac.compare_digest(self.headers.get("X-Token", ""), TOKEN)
+
+    def _con_pin(self, ruta):
+        """True si falta el PIN de esta PC. Las otras PCs entran por el agente, con su propio permiso."""
+        return self._ventana() and bloqueada() and ruta not in RUTAS_SIN_PIN
 
     def _ventana(self):
         """True si la llamada viene de la ventana de esta PC (no de otra PC a traves del agente)."""
@@ -219,6 +224,8 @@ class Manejador(BaseHTTPRequestHandler):
         if not ruta.startswith("/api/") or not self._api_ok():
             return self._json({"error": "prohibido"}, 403)
         ULTIMO_PING[0] = time.time()
+        if self._con_pin(ruta):
+            return self._json({"error": "sin_pin"}, 423)
         if self._reenviable(ruta):
             return self._reenviar()
         try:
@@ -304,6 +311,8 @@ class Manejador(BaseHTTPRequestHandler):
             return self._json({"error": "Faltan datos o están mal escritos. Revísalos y prueba otra vez."}, 400)
         ULTIMO_PING[0] = time.time()
         ruta = self.path
+        if self._con_pin(ruta):
+            return self._json({"error": "sin_pin"}, 423)
         if ruta.startswith("/api/") and self._reenviable(ruta.split("?")[0]) and not (ruta == "/api/accion" and d.get("tipo") in ACCIONES_LOCALES):
             return self._reenviar(crudo or b"{}")
         try:
@@ -329,6 +338,10 @@ class Manejador(BaseHTTPRequestHandler):
                 return self._json({"ok": bool(ok)})
             if ruta == "/api/agente/activar":
                 return self._json(activar_agente(d))
+            if ruta == "/api/pin":
+                if not self._ventana():
+                    return self._json({"error": "BlockHost no encontró eso. Actualízalo en todas tus PCs."}, 404)
+                return self._json(usar_pin(d))
             if ruta == "/api/reporte":             # "Reportar un problema": primero se ve, y luego se guarda ese mismo texto
                 if not self._ventana():
                     return self._json({"error": "BlockHost no encontró eso. Actualízalo en todas tus PCs."}, 404)

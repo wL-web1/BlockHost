@@ -30,7 +30,7 @@ BlockHost - mundos y mods del servidor (lo usa el panel; responde en JSON).
 
 No reinicia el servidor: eso lo hace el panel.
 """
-import gzip, json, os, re, shutil, struct, sys, urllib.parse, zipfile
+import gzip, json, os, re, secrets, shutil, socket, struct, sys, urllib.parse, zipfile
 from datetime import datetime
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -77,6 +77,7 @@ AJUSTES = {
     "max-players": ("numero", 1, 100), "spawn-protection": ("numero", 0, 64),
     "view-distance": ("numero", 3, 16), "simulation-distance": ("numero", 3, 16),
     "player-idle-timeout": ("numero", 0, 240),
+    "online-mode": ("opcion", ("true",)),          # solo se puede poner seguro, nunca al reves
     "resource-pack": ("url",), "resource-pack-sha1": ("sha1",), "require-resource-pack": ("si_no",),
 }
 # reglas del mundo: nombre nuevo (1.21.11) y nombre viejo
@@ -279,6 +280,18 @@ def valor_ajuste(k, v):
     if not re.fullmatch(r"\d{1,3}", v) or not tipo[1] <= int(v) <= tipo[2]:
         error(f"{k} debe estar entre {tipo[1]} y {tipo[2]}.")
     return v
+
+
+def clave_consola():
+    """Contrasena nueva para la consola interna. Con el servidor prendido no: seguiria usando la de antes."""
+    p = leer_props()
+    puerto = p.get("server-port", "25565").strip()
+    try:
+        socket.create_connection(("127.0.0.1", int(puerto) if puerto.isdigit() else 25565), timeout=1.5).close()
+    except OSError:
+        escribir_props({"rcon.password": secrets.token_urlsafe(18)})
+        salir({"ok": True, "mensaje": "La consola tiene una contraseña nueva."})
+    error("Apaga el servidor y toca Arreglar otra vez.")
 
 
 def renombrar(antes, despues):
@@ -837,6 +850,8 @@ def main():
         props(a[1:])
     elif orden == "props-volver" and len(a) == 2:
         props_volver(a[1])
+    elif orden == "clave-consola" and len(a) == 1:
+        clave_consola()
     elif orden == "borrar-mundo" and len(a) == 2:
         borrar_mundo(a[1])
     elif orden == "duplicar" and len(a) == 3:

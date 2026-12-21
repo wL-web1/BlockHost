@@ -145,7 +145,7 @@ const CATEGORIAS = [
   ["mundo", "varita", "Mundo y reglas del servidor", "Dificultad, PVP, jugadores, imagen"],
   ["loader", "engranaje", "Fabric Loader", "El programa que carga los mods"],
   ["rendimiento", "tareas", "Rendimiento", "Memoria, red y programas de la PC"],
-  ["seguridad", "seguridad", "Seguridad", "Revisión y contraseña"],
+  ["seguridad", "seguridad", "Seguridad", "Revisión y bloqueo con PIN"],
   ["pc", "monitor", "Esta PC", "Prender con Windows, no dormir, abrir el puerto"],
   ["otras", "pcs", "Otras PCs", "Quién puede manejar este servidor"],
   ["crear", "mas", "Crear otro servidor", "Paper, Fabric, Forge... en la versión que quieras"]];     // abre el asistente "instalar"

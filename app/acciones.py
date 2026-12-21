@@ -14,10 +14,10 @@ from nucleo import (
     CONFIG, CONFIG_F, COPIAS_PC, DIMENSIONES, MODOS_JUEGO, NO_WIN, NOMBRE_OK, OPCION_RARA, OPERACION, REGLAS_OK, RESPALDO_OK, SERVICIOS,
     anotar, guardar,
 )
-from ordenes import _ints, _jugador, _lista_agregar, _lista_blanca_activa, _lista_quitar, _mc, _mc_windows, _num, _rcon, _texto
+from ordenes import _gm, _ints, _jugador, _lista_agregar, _lista_blanca_activa, _lista_quitar, _mc, _mc_windows, _num, _rcon, _texto
 from paso import TUNEL_URL, cambiar_paso
 from red import _wol, red_casa
-from seguridad import ARREGLOS
+from seguridad import ARREGLOS, arreglar_windows
 from sesiones import SESION, _winsrv
 from ventanas import abrir_url
 from versiones import EULA_URL
@@ -256,7 +256,13 @@ def accion(d):
         if clave == "whitelist":
             anotar("lista blanca on (desde seguridad)")
             return 0, _lista_blanca_activa(True)
-        if clave not in ARREGLOS:
+        if clave == "rcon":
+            r = _gm("clave-consola")
+            anotar("contrasena nueva de la consola interna")
+            return 0, r["mensaje"]
+        if SESION.modo == "windows" and clave in ("firewall_prender", "consola_windows"):
+            return arreglar_windows(clave)
+        if clave not in ARREGLOS or SESION.modo == "windows":
             raise ValueError(OPCION_RARA)
         titulo, cmd, como_root = ARREGLOS[clave]
         if "{RED}" in cmd:

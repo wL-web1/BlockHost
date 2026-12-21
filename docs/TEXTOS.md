@@ -16,7 +16,8 @@ Sin punto final en botones, titulos ni etiquetas; con punto en frases completas.
 | "dirección para entrar" | IP publica, host, hostname (en la pantalla principal) |
 | permisos de administrador del juego: "operador" | op, admin, OP |
 | va lento / va bien | lag, TPS, tick, ms por tick (solo en modo experto y en Rendimiento) |
-| contraseña, código | password, pin, clave, token |
+| contraseña, código | password, clave, token |
+| PIN (solo el bloqueo de esta PC) | |
 | "abrir el puerto" solo donde se hace; explicado una vez | port forwarding, NAT, firewall sin explicar (Firewall de Windows si es su nombre) |
 | Guardar, Cancelar, Cerrar, Volver, Entendido | Aceptar, OK, Ok, Continuar, Sí continuar, Hecho (como boton) |
 | "No se pudo ..." + que hacer | Error, Fallo, Excepcion, Operacion fallida |

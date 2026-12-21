@@ -141,11 +141,18 @@ REGISTRO_BIEN = "[18:20:12] [Server thread/INFO]: Disconnecting Griefer99 (/192.
 
 SEGURIDAD = [
     {"id": "firewall", "ok": True, "titulo": "Puertos cerrados a desconocidos", "detalle": "El cortafuegos de Linux bloquea todo lo que no hace falta."},
-    {"id": "ssh_lan", "ok": False, "titulo": "SSH solo desde tu casa", "detalle": "Se puede intentar entrar por SSH desde cualquier lugar.", "arreglo": "ssh_lan"},
+    {"id": "ssh_lan", "ok": False, "titulo": "Entrada a distancia solo desde tu casa", "detalle": "Alguien de fuera podría intentar entrar a la PC del servidor.", "arreglo": "ssh_lan"},
     {"id": "whitelist", "ok": True, "titulo": "Lista blanca", "detalle": "Solo entran los jugadores de la lista.", "arreglo": "whitelist"},
     {"id": "respaldo_usb", "ok": False, "titulo": "Respaldo en una USB",
-     "detalle": "Los respaldos están solo en este disco. Conecta una USB con una carpeta llamada novamc-respaldos.", "arreglo": None},
-    {"id": "ssh_pw", "ok": None, "titulo": "Entrada por contraseña", "detalle": "SSH acepta contraseña: usa una larga y única. Puedes cambiarla abajo."}]
+     "detalle": "Los respaldos están solo en este disco. Conecta una USB con una carpeta llamada novamc-respaldos.", "arreglo": "respaldo_usb"},
+    {"id": "ssh_pw", "ok": None, "titulo": "Contraseña de la PC del servidor", "detalle": "Usa una larga que no uses en otro sitio. Puedes cambiarla abajo."}]
+
+SEGURIDAD_WINDOWS = [
+    {"id": "whitelist", "ok": True, "titulo": "Lista blanca", "detalle": "Solo entran los jugadores de la lista.", "arreglo": "whitelist"},
+    {"id": "online_mode", "ok": True, "titulo": "Cuentas oficiales", "detalle": "Solo entran cuentas compradas de Minecraft.", "arreglo": "online_mode"},
+    {"id": "firewall", "ok": False, "titulo": "Firewall de Windows", "detalle": "Está apagado y no bloquea a nadie.", "bien": "Bloquea a los desconocidos.", "arreglo": "firewall_prender"},
+    {"id": "respaldos", "ok": False, "titulo": "Respaldos recientes", "detalle": "El último es de hace 6 días.", "arreglo": "respaldos"},
+    {"id": "otras_pcs", "ok": None, "titulo": "Otras PCs con todos los permisos", "detalle": "Pueden hacer todo: PC-DE-JUAN.", "arreglo": "otras_pcs"}]
 
 REGLAS = {"keep_inventory": ("keepInventory", "false", "bool"), "mob_griefing": ("mobGriefing", "true", "bool"),
           "advance_time": ("doDaylightCycle", "true", "bool"), "advance_weather": ("doWeatherCycle", "true", "bool"),
@@ -171,7 +178,7 @@ class Panel:
     """Un BlockHost de mentira con su estado en memoria. Se usa con `with` o con cerrar()."""
     ahora = AHORA
 
-    def __init__(self, modo="windows", servidor="prendido", vacio=False, guardados=(), linux=None, actualizacion=None, pendientes=(), puerto=0, otra_red=False, permiso="dueno", fluidez="bien", sin_internet=False, paso="cerrado"):
+    def __init__(self, modo="windows", servidor="prendido", vacio=False, guardados=(), linux=None, actualizacion=None, pendientes=(), puerto=0, otra_red=False, permiso="dueno", fluidez="bien", sin_internet=False, paso="cerrado", pin=None):
         if modo not in MODOS or servidor not in SERVIDOR:
             raise ValueError(f"modo {MODOS} y servidor {SERVIDOR}")
         self.modo = None if modo == "entrada" else modo
@@ -182,6 +189,7 @@ class Panel:
             {"hora": AHORA - 300, "id": "b2", "pc": "PC-DE-JUAN", "tipo": "whitelist", "bien": True, "dato": "Beto_99", "frase": "Cambió la lista blanca"},
             {"hora": AHORA - 7200, "id": "local", "pc": "PC-SALA", "tipo": "respaldo_ahora", "bien": True, "dato": "", "frase": "Hizo un respaldo"},
             {"hora": AHORA - 9000, "id": "b2", "pc": "PC-DE-JUAN", "tipo": "pc_nueva", "bien": True, "dato": "Ayudante", "frase": "Entró una PC nueva"}]
+        self.arreglados, self.el_pin, self.bloqueada = set(), pin, pin is not None
         self.agente = "a1b2" if modo == "agente" else None
         self.servidor, self.vacio, self.actualizacion = servidor, vacio, actualizacion
         self.guardados = tuple(guardados) or (("a1b2",) if modo == "agente" else ())     # "a1b2", "dormida", "huella" o "ip"
@@ -236,8 +244,10 @@ class Panel:
             if ruta in self.errores:
                 codigo, texto = self.errores[ruta]
                 return codigo, {"error": texto}
-            if self.modo is None and ruta not in SIN_SESION and not ruta.startswith("/api/agente/"):
+            if self.modo is None and not self.bloqueada and ruta not in {*SIN_SESION, *S.RUTAS_SIN_PIN} and not ruta.startswith("/api/agente/"):
                 return 401, {"error": "sin_sesion"}
+            if self.bloqueada and ruta not in S.RUTAS_SIN_PIN:
+                return 423, {"error": "sin_pin"}
             hacer = RUTAS.get((metodo, ruta))
             if not hacer:
                 return 404, {"error": "no encontrado"}
@@ -457,6 +467,20 @@ class Panel:
         return {"version": "Minecraft " + MC, "causas": S.causas({"nombre": d.get("nombre"), "prendido": on, "conectados": [c["nombre"] for c in j["conectados"]], "maximo": 10,
                 "lista_activa": self.lista_activa, "lista": j["lista_blanca"], "baneados": [b["nombre"] for b in j["baneados"]], "version": "Minecraft " + MC, "firewall": True})}
 
+    def ver_seguridad(self, d):
+        puntos = SEGURIDAD if self.modo == "remoto" else SEGURIDAD_WINDOWS
+        return {"revisiones": [S._con_solucion({**p, "ok": True, "detalle": p.get("bien", p["detalle"])} if p["id"] in self.arreglados else p) for p in puntos]}
+
+    def _a_arreglar(self, d):
+        self.arreglados.add(d["id"].replace("firewall_prender", "firewall"))
+
+    def pin(self, d):
+        if d["op"] in ("abrir", "quitar") and self.el_pin and d.get("pin") != self.el_pin:
+            return 500, {"error": "Ese PIN no es. Prueba otra vez."}
+        self.el_pin = {"poner": d.get("nuevo"), "quitar": None}.get(d["op"], self.el_pin)
+        self.bloqueada = {"bloquear": bool(self.el_pin), "abrir": False}.get(d["op"], self.bloqueada)
+        return {"hay": self.el_pin is not None, "bloqueada": self.bloqueada}
+
     def ver_paso(self, d):
         abierto = self.paso == "abierto"
         return {"estado": self.paso, "texto": S.PASO_MENSAJES.get(self.paso, "") if self.paso in ("sin_router", "proveedor", "ocupado") else "",
@@ -536,7 +560,7 @@ RUTAS = {
     ("GET", "/api/jugadores"): Panel.ver_jugadores,
     ("GET", "/api/respaldos"): Panel.ver_respaldos,
     ("GET", "/api/mundos"): Panel.ver_mundos,
-    ("GET", "/api/seguridad"): _fijo({"revisiones": SEGURIDAD}),
+    ("GET", "/api/seguridad"): Panel.ver_seguridad,
     ("GET", "/api/diagnostico"): Panel.diagnostico,
     ("GET", "/api/despertador"): Panel.despertador,
     ("GET", "/api/windows"): Panel.ver_windows,
@@ -574,6 +598,7 @@ RUTAS = {
     ("POST", "/api/iconos_mods"): lambda p, d: {"iconos": {m["archivo"]: ICONO_MOD for m in p.mods[:3]}, "sin_verificar": [m["archivo"] for m in p.mods[3:4]]},
     ("POST", "/api/roles"): Panel.roles,
     ("POST", "/api/amigo"): Panel.amigo,
+    ("POST", "/api/pin"): Panel.pin,
     ("POST", "/api/reglas"): _fijo({"ok": True, "reglas": {k: {"nombre": n, "valor": v, "tipo": t} for k, (n, v, t) in REGLAS.items()}}),
     ("POST", "/api/mundos/detalle"): Panel.detalle_mundo,
     ("POST", "/api/mundos/lista"): Panel.lista_mundo,

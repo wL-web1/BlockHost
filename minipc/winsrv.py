@@ -452,6 +452,56 @@ def firewall_agente_ok():
     return r is None or (r[0] and r[1] == 0)          # si no se pudo leer, no se insiste con el permiso
 
 
+def _como_administrador(ps):
+    """Corre `ps` en PowerShell con el permiso que Windows le pide a la persona. Devuelve lo que salio mal, si algo."""
+    import base64
+    interno = base64.b64encode(ps.encode("utf-16-le")).decode()
+    orden = ("Start-Process powershell -Verb RunAs -Wait -WindowStyle Hidden -ArgumentList "
+             "'-NoProfile','-EncodedCommand','" + interno + "'")
+    r = subprocess.run(["powershell", "-NoProfile", "-Command", orden], capture_output=True, creationflags=0x08000000, timeout=180)
+    return r.stderr.decode("utf-8", "replace").strip()
+
+
+_PERFILES_FW = r"SYSTEM\CurrentControlSet\Services\SharedAccess\Parameters\FirewallPolicy"
+
+
+def firewall_encendido():
+    """True si el firewall de Windows esta prendido en casa y en redes publicas; None si no se pudo leer."""
+    import winreg
+    try:
+        for perfil in ("StandardProfile", "PublicProfile"):
+            with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, _PERFILES_FW + "\\" + perfil) as k:
+                if not winreg.QueryValueEx(k, "EnableFirewall")[0]:
+                    return False
+        return True
+    except OSError:
+        return None
+
+
+def prender_firewall():
+    _como_administrador("netsh advfirewall set allprofiles state on")
+    if firewall_encendido() is False:
+        raise RuntimeError("Windows no lo prendió. Toca \"Sí\" cuando Windows pida permiso.")
+
+
+def consola_cerrada():
+    """True si nadie de la red llega a la consola interna (RCON)."""
+    p = _props()
+    if p.get("enable-rcon") != "true":
+        return True
+    tipo = ((_leer_json(os.path.join(NOVA, "config.json"), {}) or {}).get("servidor") or {}).get("tipo")
+    if tipo in ("paper", "purpur") and p.get("rcon.ip") == "127.0.0.1":
+        return True
+    return _puerto_rcon() in reglas_firewall((REGLA_FW_RCON,))
+
+
+def cerrar_consola():
+    _como_administrador(f'netsh advfirewall firewall delete rule name="{REGLA_FW_RCON}" >$null; '
+                        f'netsh advfirewall firewall add rule name="{REGLA_FW_RCON}" dir=in action=block protocol=TCP localport={_puerto_rcon()} profile=any')
+    if not consola_cerrada():
+        raise RuntimeError("No se pudo cerrar. Toca \"Sí\" cuando Windows pida permiso.")
+
+
 def abrir_firewall():
     """Crea las reglas (TCP+UDP del puerto del juego y UDP de Bedrock si hay Geyser) y deja pasar al agente
     (sus puertos y su .exe, en red privada y publica, quitando bloqueos viejos). Windows pide permiso una vez."""
@@ -467,14 +517,9 @@ def abrir_firewall():
     base += f'netsh advfirewall firewall delete rule name="{REGLA_FW_RCON}" >$null; '
     cmds.append(f'netsh advfirewall firewall add rule name="{REGLA_FW_RCON}" dir=in action=block protocol=TCP localport={_puerto_rcon()} profile=any')
     cmds.append(f"{_PS_BLOQUEOS} | Remove-NetFirewallRule")
-    import base64
-    interno = base64.b64encode((base + "; ".join(cmds)).encode("utf-16-le")).decode()
-    ps = ("Start-Process powershell -Verb RunAs -Wait -WindowStyle Hidden -ArgumentList "
-          "'-NoProfile','-EncodedCommand','" + interno + "'")
-    r = subprocess.run(["powershell", "-NoProfile", "-Command", ps], capture_output=True, creationflags=0x08000000, timeout=180)
+    detalle = _como_administrador(base + "; ".join(cmds))
     e = estado_firewall()
     if not e["abierto"]:
-        detalle = r.stderr.decode("utf-8", "replace").strip()
         raise RuntimeError("No se abrió el puerto. Toca \"Sí\" cuando Windows pida permiso."
                            + (" (" + detalle[-150:] + ")" if detalle and "cancel" not in detalle.lower() else ""))
     return e

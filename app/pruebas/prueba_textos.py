@@ -37,7 +37,7 @@ GLOSARIO = (
     (_re(r"\b(desconect\w+|loguear\w*|log ?in|jugador(es)? (ya )?conectad\w+|nadie (est[aá] )?conectado|conectados ahora)\b"), "se dice entrar, salir o jugando"),
     (_re(r"\b(ips? p[uú]blicas?|host(name)?s?)\b"), "se dice dirección para entrar"),
     (_re(r"\b(ops?|admins?)\b|\b(?<!permisos de )(?<!permiso de )(?<!como )administrador(es)?\b(?! de tareas)"), "se dice operador"),
-    (_re(r"\b(passwords?|pin|tokens?|claves?)\b"), "se dice contraseña o código"),
+    (_re(r"\b(passwords?|tokens?|claves?)\b"), "se dice contraseña o código"),
     (_re(r"\b(port forwarding|nat)\b|\bfirewall\b(?! de windows)"), "explica: abrir el puerto, o Firewall de Windows"),
     (_re(r"^fall(o|ó) |^(fallo|atenci[oó]n)[.:!]?$|\b(error(es)?|excepci[oó]n(es)?|fallid[oa]s?)\b"), 'se dice "No se pudo..." y que hacer'),
     (_re(r"\b(por favor|simplemente|f[aá]cilmente|de forma|correctamente|exitosamente|con [eé]xito)\b"), "relleno: quitalo"),
@@ -95,7 +95,7 @@ FRASES_SIN_TILDE = tuple((re.compile(p), bien) for p, bien in (
 _SIN_TILDE = re.compile(r"\b(" + "|".join(SIN_TILDE) + r")\b", re.I)
 
 # ---------------------------------------------------------------- mayusculas, botones
-SIGLAS = set("""PC IP QR RAM CPU GB MB KB TB PVP EULA USB LAN BIOS SHA URL PNG HTTPS HTTP SSH UUID TPS RCON PID PSS TLS
+SIGLAS = set("""PC IP QR PIN RAM CPU GB MB KB TB PVP EULA USB LAN BIOS SHA URL PNG HTTPS HTTP SSH UUID TPS RCON PID PSS TLS
     DHCP AC UDP TCP DNS UTC II III IV""".split())
 FRASES_GENERICAS = {"aceptar", "ok", "si, continuar", "sí, continuar", "continuar", "confirmar", "hecho", "atención", "error", "aviso", "¿seguro?", "¿estás seguro?",
                     "trabajando...", "trabajando…", "procesando...", "espera...", "operación fallida"}

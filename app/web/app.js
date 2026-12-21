@@ -30,5 +30,5 @@ setInterval(async () => {
     else if (s.conectado && s.modo === "windows") mostrarApp({ modo: "windows", host: "", usuario: s.usuario_local });
     else if (s.conectado) mostrarApp(s.modo === "local" ? { modo: "local", host: "", usuario: s.usuario_local || s.usuario } : { modo: "remoto", host: s.host, usuario: s.usuario });
     else mostrarBienvenida();     // inicio: tus servidores y las formas de empezar
-  } catch (e) { $("#pantallaLogin").classList.remove("oculto"); $("#loginMsg").textContent = e.message; }
+  } catch (e) { if (!$("#pantallaPin").classList.contains("oculto")) return; $("#pantallaLogin").classList.remove("oculto"); $("#loginMsg").textContent = e.message; }
 })();

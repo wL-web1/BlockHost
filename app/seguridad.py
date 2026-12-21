@@ -1,9 +1,12 @@
 """Revision de seguridad de la PC del servidor y sus arreglos."""
+import os
 import re
 
 from crear import estado_instalacion
-from red import red_casa
-from sesiones import SESION
+from nucleo import DATOS, anotar
+from pareo import PCsConAcceso
+from permisos import DUENO
+from sesiones import SESION, _winsrv
 
 
 ARREGLOS = {
@@ -30,17 +33,64 @@ ARREGLOS = {
 }
 
 
+# lo que ofrece el boton de cada punto: una accion, o la pantalla donde se arregla
+SOLUCIONES = {
+    "whitelist": {"texto": "Activar", "accion": {"tipo": "arreglar", "id": "whitelist"}, "aviso": "Solo entrarán los que estén en la lista blanca."},
+    "online_mode": {"texto": "Arreglar", "accion": {"tipo": "ajustes_servidor", "cambios": {"online-mode": "true"}}, "reinicio": True,
+                    "aviso": "Quien use una cuenta sin comprar ya no podrá entrar, y los demás podrían empezar sin sus cosas."},
+    "operadores": {"texto": "Ver jugadores", "ir": "jugadores"},
+    "respaldos": {"texto": "Hacer un respaldo", "accion": {"tipo": "respaldo_ahora"}},
+    "respaldo_usb": {"texto": "Ver respaldos", "ir": "deshacer"},
+    "otras_pcs": {"texto": "Ver PCs", "ir": "ajustes/otras"},
+}
+
+
+def _con_solucion(p):
+    clave = p.get("arreglo")
+    return {**p, "arreglo": SOLUCIONES.get(clave) or {"texto": "Arreglar", "accion": {"tipo": "arreglar", "id": clave}} if clave else None}
+
+
+def _otras_pcs():
+    """Las otras PCs que pueden hacer todo en este servidor (solo se sabe en la PC del servidor)."""
+    duenos = [p["nombre"] or "?" for p in PCsConAcceso(os.path.join(DATOS, "agente-pcs.json")).lista() if p["id"] != "local" and p["permiso"] == DUENO]
+    return {"id": "otras_pcs", "ok": None if duenos else True, "titulo": "Otras PCs con todos los permisos", "arreglo": "otras_pcs",
+            "detalle": f"Pueden hacer todo: {', '.join(duenos)}." if duenos else "Solo esta PC puede hacer todo."}
+
+
+def _puntos_windows():
+    w = _winsrv()
+    prendido, cerrada = w.firewall_encendido(), w.consola_cerrada()
+    return [{"id": "firewall", "ok": prendido, "titulo": "Firewall de Windows", "arreglo": "firewall_prender",
+             "detalle": "Bloquea a los desconocidos." if prendido else "No se pudo leer." if prendido is None else "Está apagado y no bloquea a nadie."},
+            {"id": "rcon_local", "ok": cerrada, "titulo": "Consola interna solo desde esta PC", "arreglo": "consola_windows",
+             "detalle": "Nadie de la red puede usar la consola de Minecraft." if cerrada else "Otra PC de la red podría intentar entrar a la consola de Minecraft."}]
+
+
+def arreglar_windows(clave):
+    w = _winsrv()
+    {"firewall_prender": w.prender_firewall, "consola_windows": w.cerrar_consola}[clave]()
+    anotar(f"seguridad: {clave} arreglado")
+    return 0, "Listo, quedó arreglado."
+
+
 def seguridad_completa():
-    lista = SESION.json_remoto("--seguridad")
+    lista = SESION.json_remoto("--seguridad") + (_puntos_windows() if SESION.modo == "windows" else _puntos_linux())
+    if SESION.modo in ("windows", "local"):
+        lista.append(_otras_pcs())
+    return [_con_solucion(p) for p in lista]
+
+
+def _puntos_linux():
+    lista = []
     codigo, ufw, _ = SESION.root("ufw status")
     if codigo == 0:
         activo = "Status: active" in ufw or "Estado: activo" in ufw
         abierto = bool(re.search(r"^22/tcp\s+ALLOW( IN)?\s+(Anywhere|En cualquier)", ufw, re.M))
-        lista.insert(0, {"id": "firewall", "ok": activo, "titulo": "Puertos cerrados a desconocidos",
+        lista.append({"id": "firewall", "ok": activo, "titulo": "Puertos cerrados a desconocidos",
                          "detalle": "El cortafuegos de Linux bloquea todo lo que no hace falta." if activo else "El cortafuegos de Linux está apagado y no bloquea a nadie."})
-        lista.insert(1, {"id": "ssh_lan", "ok": not abierto, "titulo": "SSH solo desde tu casa",
-                         "detalle": f"Solo se puede entrar desde la red {red_casa() or 'de casa'}." if not abierto
-                         else "Se puede intentar entrar por SSH desde cualquier lugar.", "arreglo": "ssh_lan"})
+        lista.append({"id": "ssh_lan", "ok": not abierto, "titulo": "Entrada a distancia solo desde tu casa",
+                         "detalle": "Solo se puede entrar desde tu red." if not abierto
+                         else "Alguien de fuera podría intentar entrar a la PC del servidor.", "arreglo": "ssh_lan"})
     _, out, _ = SESION.ejecutar("systemctl show minecraft -p Restart -p StartLimitBurst -p StartLimitIntervalUSec 2>/dev/null")
     p = dict(l.split("=", 1) for l in out.splitlines() if "=" in l)
     if p.get("Restart"):
@@ -60,7 +110,7 @@ def seguridad_completa():
     codigo, sshd, _ = SESION.root("sshd -T")
     if codigo == 0:
         pw = "passwordauthentication yes" in sshd
-        lista.append({"id": "ssh_pw", "ok": True if not pw else None, "titulo": "Entrada por contraseña",
-                      "detalle": "SSH acepta contraseña: usa una larga y única. Puedes cambiarla abajo." if pw
-                      else "Solo se entra con llave SSH."})
+        lista.append({"id": "ssh_pw", "ok": True if not pw else None, "titulo": "Contraseña de la PC del servidor",
+                      "detalle": "Usa una larga que no uses en otro sitio. Puedes cambiarla abajo." if pw
+                      else "Solo se entra con una llave, sin contraseña."})
     return lista

@@ -80,6 +80,21 @@
   <div class="login bienvenida conectar" id="cajaConectar"></div>
 </div>
 
+<!-- bloqueo con PIN (opcional): tapa todo hasta escribirlo -->
+<div class="pantalla-login oculto" id="pantallaPin">
+  <form class="login" id="formPin" autocomplete="off">
+    <div class="login-cab">
+      <img src="/icono.png" alt="" width="40" height="40">
+      <h1 id="pinTitulo">Escribe tu PIN</h1>
+    </div>
+    <input id="pinCampo" class="campo-pin" type="password" inputmode="numeric" maxlength="8" autocomplete="off" aria-labelledby="pinTitulo">
+    <p class="error" id="pinError" role="alert"></p>
+    <button type="submit" class="btn grande" id="pinBtn">Entrar</button>
+    <p class="centro"><button type="button" class="enlace-btn" id="pinOlvido">Olvidé mi PIN</button></p>
+    <p class="muted peq oculto" id="pinAyuda">Cierra BlockHost, borra el archivo pin.json de su carpeta de datos y ábrelo otra vez. Tu servidor sigue igual.</p>
+  </form>
+</div>
+
 <!-- entrar: contrasena de Linux de esta PC, o IP + usuario + contrasena de otra -->
 <div class="pantalla-login oculto" id="pantallaLogin">
   <form class="login" id="formLogin" autocomplete="off">
@@ -198,6 +213,7 @@
 <script src="/js/texturas.js"></script>
 <script src="/js/crear.js"></script>
 <script src="/js/rendimiento.js"></script>
+<script src="/js/pin.js"></script>
 <script src="/js/seguridad.js"></script>
 <script src="/js/contenido.js"></script>
 <script src="/js/ajustes.js"></script>

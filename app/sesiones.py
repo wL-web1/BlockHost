@@ -359,6 +359,10 @@ class SesionWindows(_Comun):
             _winsrv()
             import novamc
             return novamc.info_jugadores()
+        if args == "--seguridad":
+            _winsrv()
+            import novamc
+            return novamc.revisar_servidor()
         raise RuntimeError(NO_WIN)
 
     def _ruta(self, ruta):
