@@ -123,6 +123,7 @@ PANTALLAS = (
     Pantalla("inicio", "inicio-por-dormirse", "#franja .btn", modo="local", dormir_en=350),
     Pantalla("inicio", "buscador", ".buscador-res", "#buscarTodo", ("#modal .buscador input", "memoria"), angosta=True),
     Pantalla("inicio", "buscador-nada", ".buscador-lista .btn", "#buscarTodo", ("#modal .buscador input", "zzqq")),
+    Pantalla("inicio", "inicio-quieren", "#bannerQuieren", quieren=("Leo_22", ".Mateo2011x", "NombreMuyLargo17", "Bot_1", "Bot_2"), angosta=True),
     Pantalla("inicio", "inicio-dormido", ".nota-dormido", modo="local", servidor="durmiendo"),
     Pantalla("inicio", "inicio-con-codigo", ".lista-dirs", modo="agente"),
     Pantalla("inicio", "inicio-pendientes", ".pend-caja", pendientes=PENDIENTES, actualizacion="lista", angosta=True),

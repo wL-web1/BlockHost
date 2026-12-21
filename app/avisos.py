@@ -32,10 +32,12 @@ DISCORD_OK = re.compile(r"https://discord\.com/api/webhooks/\d{15,25}/[A-Za-z0-9
 CADA_S = 15
 OYENTE_S = 90                    # una ventana que pregunto hace menos de esto sigue ahi
 YA_DICHO_S = 600                 # quien se cae y vuelve a entrar no se anuncia otra vez
+QUIERE_S = 12 * 3600             # quien quiere entrar y no esta en la lista: una vez por persona en este rato
+MAX_QUIERE = 3                   # y de estos, los que se avisan en una hora: un programa puede probar cien nombres
 RECIEN_DIAS = 0.1                # un respaldo de hoy, no uno viejo que quedo de primero al borrar otro
-EVENTOS = ("prendio", "apago", "cayo", "entro", "respaldo")
+EVENTOS = ("prendio", "apago", "cayo", "entro", "quiere", "respaldo")
 TEXTOS = idiomas.de("avisos")        # ahi no traduce la pantalla
-DE_FABRICA = ("prendio", "cayo", "entro")
+DE_FABRICA = ("prendio", "cayo", "entro", "quiere")
 
 VEZ = secrets.token_hex(4)       # cambia si el programa se reinicia: los numeros de evento empiezan de nuevo
 ULTIMOS = deque(maxlen=40)
@@ -50,6 +52,7 @@ class Vigia:
         self.antes = self.pid = None
         self.prendido = self.caido = self.dudando = False
         self.vistos = {}          # nombre -> ultima vez que se le vio dentro
+        self.pidieron, self.avisados = {}, []          # nombre -> ultima vez que se le vio pidiendo entrar; cuando se aviso de alguno
 
     def mirar(self, e, ahora):
         srv, mc = e["servicios"]["minecraft"], (e.get("minecraft") or {}).get("estado") or {}
@@ -63,8 +66,9 @@ class Vigia:
         if b is None:
             self.prendido, self.caido = a["dentro"], a["roto"]
             self._quienes(a, mc, ahora, True)
+            self._quieren(e, ahora)
             return []
-        return [*self._servidor(a, b), *self._quienes(a, mc, ahora, False), *self._nuevo_respaldo(a, b)]
+        return [*self._servidor(a, b), *self._quienes(a, mc, ahora, False), *self._quieren(e, ahora), *self._nuevo_respaldo(a, b)]
 
     def _servidor(self, a, b):
         salida = []
@@ -92,6 +96,16 @@ class Vigia:
         nuevos = [] if primera else [n for n in nombres if ahora - self.vistos.get(n, -YA_DICHO_S) >= YA_DICHO_S]
         self.vistos.update(dict.fromkeys(nombres, ahora))
         return [("entro", n) for n in nuevos]
+
+    def _quieren(self, e, ahora):
+        lista = ((e.get("minecraft") or {}).get("quieren") or {}).get("lista") or []
+        nombres = [x["nombre"] for x in lista if isinstance(x, dict) and isinstance(x.get("nombre"), str) and NOMBRE_OK.match(x["nombre"])]
+        nuevos = [n for n in nombres if n.lower() not in self.pidieron]
+        self.pidieron = {n: t for n, t in {**self.pidieron, **{n.lower(): ahora for n in nombres}}.items() if ahora - t < QUIERE_S}
+        self.avisados = [t for t in self.avisados if ahora - t < 3600]
+        avisar = nuevos[:MAX_QUIERE - len(self.avisados)] if len(self.avisados) < MAX_QUIERE else []
+        self.avisados += [ahora] * len(avisar)
+        return [("quiere", n) for n in avisar]
 
     @staticmethod
     def _respaldo(e):

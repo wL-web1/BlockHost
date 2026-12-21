@@ -388,6 +388,30 @@ def analizar_log(texto):
     }
 
 
+# quien quiso entrar sin estar en la lista blanca. Desde el principio de la linea: lo que alguien escribe en el chat no engana
+RE_NO_LISTA = re.compile(
+    r"\[(?:\S+ )?(\d\d):(\d\d):(\d\d)(?:\.\d+)?\] \[[^\]]*/(?:INFO|WARN)\](?: \[[^\]]*\])?: (?:Disconnecting )?"
+    r"(?:(\.?\w{1,16})|[\w.$]*GameProfile\S*?\bname=(\.?\w{1,16})[,\]]\S*) \((?:/[^\s()]+|IP address withheld)\)(?: lost connection)?: You are not white-?listed\b", re.A)
+MAX_QUIEREN = 20
+QUIEREN_S = 12 * 3600          # un intento mas viejo ya no se ensena
+
+
+def quieren_entrar(texto, lista, ahora):
+    """Los que el registro dice que no estan en la lista blanca, uno por persona y el ultimo primero."""
+    dentro, vistos = {str(n).lower() for n in lista}, {}
+    t = time.localtime(ahora)
+    for linea in reversed(texto.splitlines()):
+        m = RE_NO_LISTA.match(linea)
+        nombre = m and (m.group(4) or m.group(5))
+        if not m or nombre.lower() in dentro or nombre.lower() in vistos:
+            continue
+        h, mi, s = (int(x) for x in m.group(1, 2, 3))
+        hace = (t.tm_hour * 3600 + t.tm_min * 60 + t.tm_sec - h * 3600 - mi * 60 - s) % 86400
+        if hace <= QUIEREN_S:
+            vistos[nombre.lower()] = {"nombre": nombre, "hace_s": hace}
+    return {"lista": list(vistos.values())[:MAX_QUIEREN], "total": len(vistos)}
+
+
 def info_minecraft():
     d = CONFIG["server_dir"]
     res = {"carpeta": d, "existe": os.path.isdir(d)}
@@ -403,8 +427,12 @@ def info_minecraft():
     log = leer(os.path.join(d, "logs", "latest.log"))
     if log is not None:
         res["log"] = analizar_log(log)
-        res["log_modificado"] = datetime.fromtimestamp(
-            os.path.getmtime(os.path.join(d, "logs", "latest.log"))).isoformat(timespec="seconds")
+        tocado, ahora = os.path.getmtime(os.path.join(d, "logs", "latest.log")), time.time()
+        res["log_modificado"] = datetime.fromtimestamp(tocado).isoformat(timespec="seconds")
+        if props.get("white-list") == "true" and ahora - tocado < QUIEREN_S:
+            res["quieren"] = quieren_entrar(log, [o.get("name") for o in _leer_json("whitelist.json")], ahora)
+        else:
+            res["quieren"] = {"lista": [], "total": 0}
     res["estado"] = ping_minecraft()
     if res["estado"].get("version") == "Durmiendo" or _despertador_estado() == "durmiendo":
         # lo que responde en el puerto es el despertador de BlockHost, no Minecraft

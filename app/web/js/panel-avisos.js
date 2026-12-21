@@ -2,7 +2,7 @@
 "use strict";
 
 const COSAS_QUE_AVISAR = [["prendio", "El servidor se prende"], ["apago", "El servidor se apaga"], ["cayo", "El servidor se cae"],
-  ["entro", "Alguien entra a jugar"], ["respaldo", "Se hace un respaldo"]];
+  ["entro", "Alguien entra a jugar"], ["quiere", "Alguien quiere entrar y no está en la lista"], ["respaldo", "Se hace un respaldo"]];
 
 const PanelAvisos = {
   crear() { return this.caja = el("div", { class: "columna" }, el("p", { class: "muted" }, "Revisando...")); },

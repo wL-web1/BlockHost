@@ -4,6 +4,7 @@
     "apago": "The server turned off.",
     "cayo": "The server crashed.",
     "entro": "{} joined the game.",
+    "quiere": "{} wants to join and is not on the whitelist. You can let them in from BlockHost.",
     "respaldo": "There is a new backup.",
     "prueba": "This is how BlockHost notices will reach you."
   },

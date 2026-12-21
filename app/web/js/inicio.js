@@ -68,7 +68,7 @@ definir("inicio", {
     let e;
     try { e = await api("/api/estado"); vaciar(this.noResponde); }
     catch (err) { if (err.message !== "Sin sesion") { this.pintarNoResponde(); Franja.fallo(); err.yaSeVe = actual === "inicio"; } throw err; }
-    ultimoEstado = e; Franja.leido();
+    ultimoEstado = e; Franja.leido(); Quieren.mirar(e);
     vaciar($("#infoHora"), new Date().toLocaleTimeString(IDIOMAS.local, { hour: "2-digit", minute: "2-digit" }));
     const mem = e.memoria, cpu = e.cpu.uso_pct ?? 0, temp = e.temperatura.max_c, disco = e.disco.usado_pct ?? 0;
     histCPU.push(cpu); histRAM.push(mem.usada_pct); if (histCPU.length > 60) { histCPU.shift(); histRAM.shift(); }
@@ -111,7 +111,8 @@ definir("inicio", {
   },
   visibles() {
     const ocultos = JSON.parse(sessionStorage.getItem("diagOcultos") || "[]");
-    return ((this.d || {}).problemas || []).filter(p => !ocultos.includes(p.id + "|" + p.titulo));
+    // quien quiere entrar ya sale en su propio aviso, con su boton
+    return ((this.d || {}).problemas || []).filter(p => !ocultos.includes(p.id + "|" + p.titulo) && !(p.id === "no_lista" && Quieren.sabe(ultimoEstado)));
   },
   pintarDiag() {
     const lista = this.visibles();

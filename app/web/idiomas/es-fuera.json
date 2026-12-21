@@ -4,6 +4,7 @@
     "apago": "El servidor se apagó.",
     "cayo": "El servidor se cayó.",
     "entro": "{} entró a jugar.",
+    "quiere": "{} quiere entrar y no está en la lista blanca. Puedes dejarlo entrar desde BlockHost.",
     "respaldo": "Hay un respaldo nuevo.",
     "prueba": "Así te van a llegar los avisos de BlockHost."
   },

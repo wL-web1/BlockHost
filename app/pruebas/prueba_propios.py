@@ -20,11 +20,12 @@ SECRETO = "Abc-123_" * 8 + "XyZ9"
 ENLACE = "https://discord.com/api/webhooks/123456789012345678/" + SECRETO
 
 
-def estado(activo=True, dentro=None, caidas=0, hace=100, jugadores=(), servicio="", respaldo="novamc-2026-01-01_0400.tar.gz", dias=0.0, pid=70):
+def estado(activo=True, dentro=None, caidas=0, hace=100, jugadores=(), servicio="", quieren=(), respaldo="novamc-2026-01-01_0400.tar.gz", dias=0.0, pid=70):
     dentro = activo if dentro is None else dentro
     return {"servicios": {"minecraft": {"activo": activo, "estado": servicio or ("active (running)" if activo else "inactive (dead)"), "reinicios": caidas,
                                         "activo_s": hace if activo else None, "pid": pid if activo else None}},
-            "minecraft": {"estado": {"en_linea": dentro, "jugadores": len(jugadores), "nombres": list(jugadores)}},
+            "minecraft": {"estado": {"en_linea": dentro, "jugadores": len(jugadores), "nombres": list(jugadores)},
+                          "quieren": {"lista": [{"nombre": n, "hace_s": 5} for n in quieren], "total": len(quieren)}},
             "respaldos": {"ultimo": "/home/ana/respaldos/" + respaldo, "dias_desde_ultimo": dias}}
 
 
@@ -78,6 +79,11 @@ class PruebaVigia(unittest.TestCase):
             "entra alguien": ([estado(), estado(jugadores=["Ana"]), estado(jugadores=["Ana"]), estado(jugadores=["Ana", ".Beto"])], [nada, ["entro Ana"], nada, ["entro .Beto"]]),
             "sale y vuelve enseguida": ([estado(jugadores=["Ana"]), estado(), estado(jugadores=["Ana"])], [nada, nada, nada]),
             "un nombre raro": ([estado(), estado(jugadores=["Anonymous Player", "@everyone"])], [nada, nada]),
+            "quiere entrar y no esta en la lista": ([estado(), estado(quieren=["Leo"]), estado(quieren=["Leo"]), estado(), estado(quieren=["LEO", "Ana"])], [nada, ["quiere Leo"], nada, nada, ["quiere Ana"]]),
+            "quiso entrar antes de que se vigilara": ([estado(quieren=["Leo"]), estado(quieren=["Leo"])], [nada, nada]),
+            "un programa prueba cien nombres": ([estado(), estado(quieren=[f"Bot{i}" for i in range(50)]), estado(quieren=[f"Bot{i}" for i in range(50, 100)])], [nada, ["quiere Bot0", "quiere Bot1", "quiere Bot2"], nada]),
+            "un nombre que no es de Minecraft": ([estado(), estado(quieren=["@everyone", "a b", "x" * 17])], [nada, nada]),
+            "un BlockHost anterior no lo dice": ([estado(), {**estado(), "minecraft": {"estado": estado()["minecraft"]["estado"]}}], [nada, nada]),
             "respaldo": ([estado(), estado(respaldo="novamc-2026-01-02_0400.tar.gz"), estado(respaldo="novamc-2026-01-02_0400.tar.gz")], [nada, ["respaldo"], nada]),
             "borrar el ultimo respaldo": ([estado(respaldo="novamc-2026-01-02_0400.tar.gz"), estado(dias=1.0)], [nada, nada]),
         }

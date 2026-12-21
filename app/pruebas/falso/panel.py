@@ -201,7 +201,7 @@ class Panel:
     """Un BlockHost de mentira con su estado en memoria. Se usa con `with` o con cerrar()."""
     ahora = AHORA
 
-    def __init__(self, modo="windows", servidor="prendido", vacio=False, guardados=(), linux=None, actualizacion=None, pendientes=(), puerto=0, otra_red=False, permiso="dueno", fluidez="bien", sin_internet=False, paso="cerrado", pin=None, tipo="fabric", novedades=(), con_modpack=False, varios=False, trabajo=None, bedrock=None, botones=(), discord=False, guia=False, fabric_viejo=False, dormir_en=None):
+    def __init__(self, modo="windows", servidor="prendido", vacio=False, guardados=(), linux=None, actualizacion=None, pendientes=(), puerto=0, otra_red=False, permiso="dueno", fluidez="bien", sin_internet=False, paso="cerrado", pin=None, quieren=(), tipo="fabric", novedades=(), con_modpack=False, varios=False, trabajo=None, bedrock=None, botones=(), discord=False, guia=False, fabric_viejo=False, dormir_en=None):
         self.fabric_viejo = fabric_viejo
         if modo not in MODOS or servidor not in SERVIDOR:
             raise ValueError(f"modo {MODOS} y servidor {SERVIDOR}")
@@ -231,6 +231,7 @@ class Panel:
         self.errores, self.llamadas, self._cerrojo = {}, [], threading.Lock()
         self.jugadores = {k: [] for k in _jugadores()} if vacio else _jugadores()
         self.lista_activa = not vacio
+        self.quieren = list(quieren)            # nombres que quisieron entrar sin estar en la lista blanca
         self.mods, self.apagados = ([], []) if vacio or tipo == "vanilla" else _plugins() if tipo == "paper" else _mods()
         self.mundos = [] if vacio else _mundos()
         self.ajustes = {k: "" if k.startswith("resource") and vacio else v for k, v in AJUSTES.items()}
@@ -384,7 +385,7 @@ class Panel:
              "memoria": {"total_mb": 16021.0, "disponible_mb": 9310.0, "usada_mb": 6711.0, "usada_pct": 41.9, "cache_mb": 2100.0,
                          "swap_total_mb": 2048.0, "swap_usada_mb": 120.0, "swap_pct": 5.9},
              "temperatura": {"sensores": {}, "max_c": None}, "disco": {"total_gb": 511.0, "libre_gb": 187.3, "usado_pct": 63.3},
-             "servicios": {"minecraft": servicio(on)}, "minecraft": {"carpeta": "C:/Users/walter/minecraft-server", "existe": True, "estado": mc},
+             "servicios": {"minecraft": servicio(on)}, "minecraft": {"carpeta": "C:/Users/walter/minecraft-server", "existe": True, "estado": mc, **self._quieren()},
              "respaldos": {"cantidad": len(self.respaldos), "ultimo": None, "dias_desde_ultimo": .6}}
         java = [{"pid": 1201, "es": "minecraft", "rss_mb": 2610.0, "xmx": "3072M", "xms": "1024M", "hilos": 61}] if on else []
         r["procesos"] = {"java": java, "sistema_rss_mb": 1420.0, "java_rss_mb": 2610.0, "top": [], "cantidad": 212}
@@ -399,6 +400,11 @@ class Panel:
         r["red"] = {"ips": ["192.168.1.60", "fe80::1"], "interfaces": {}, "puertos": {"25565/tcp (Java)": on, "19132/udp (Bedrock)": False, "22/tcp (SSH)": True}}
         r["minecraft"]["carpeta"] = "/home/walter/minecraft-server"
         return r
+
+    def _quieren(self):
+        """Sin nadie esperando contesta como un BlockHost anterior: la pantalla de siempre no cambia."""
+        faltan = [n for n in self.quieren if n not in self.jugadores["lista_blanca"]]
+        return {"quieren": {"lista": [{"nombre": n, "hace_s": 40} for n in faltan[:20]], "total": len(faltan)}} if self.quieren else {}
 
     def ver_procesos(self, d):
         return {"fecha": "2026-01-15T18:30:00", "cpu_total_pct": 24.0, "nucleos": [31.0, 18.0, 27.0, 20.0], "carga": [0.62, 0.48, 0.41],

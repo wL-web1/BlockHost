@@ -126,7 +126,7 @@ class PruebaAvisos(pi.ConNavegador):
     def test_quien_no_es_dueno_solo_elige_los_de_su_pc(self):
         with Panel(modo="agente", permiso="mirar") as panel, self.navegador.abrir(panel) as g:
             pi.andar(g, ajuste("avisos"))
-            self.assertEqual((g.p.locator("[data-aviso^=discord]").count(), g.p.locator("[data-aviso^=pc]").count()), (0, 5))
+            self.assertEqual((g.p.locator("[data-aviso^=discord]").count(), g.p.locator("[data-aviso^=pc]").count()), (0, 6))
             self.assertEqual(panel.enviadas("/api/avisos"), [])
 
     def test_con_un_blockhost_anterior_en_la_pc_del_servidor(self):
