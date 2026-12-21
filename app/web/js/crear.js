@@ -57,12 +57,12 @@ definir("instalar", {
   pintar() {
     if (this.paso === 5) return this.pintarCambio();
     const nuevo = !this.hayServidor(), puede = !this.est || this.est.puede;
+    titular(nuevo ? "Crear servidor" : "Crear otro servidor");
     this.contenido = el("div", { class: "inst-contenido" });
     this.btnCrear = boton("Crear servidor", "check", "grande", () => this.crearServidor());
     vaciar(this.cuerpo,
       el("div", { class: "inst-cab" },
-        el("h2", { "data-foco": "titulo", tabindex: "-1" }, nuevo ? "Crea tu servidor" : "Crear otro servidor"),
-        el("p", { class: "muted" }, nuevo ? "Todo se descarga de las páginas oficiales." : "El servidor que ya tienes se guarda aparte, no se borra.")),
+        el("p", { class: "muted", "data-foco": "titulo", tabindex: "-1" }, nuevo ? "Todo se descarga de las páginas oficiales." : "El servidor que ya tienes se guarda aparte, no se borra.")),
       puede ? null : alerta("CRITICO", "Aquí no se puede crear un servidor", "Este Linux no usa systemd, y BlockHost lo necesita."),
       this.contenido,
       this.paso > 1 ? el("div", { class: "inst-pie" }, boton("Atrás", "volver", "gris", () => this.ir(this.paso !== 2 ? 1 : this.esPack() ? 3 : this.sel.traido ? 4 : 1)), el("span", { class: "espacio" }), this.paso === 2 ? this.btnCrear : null) : null);
@@ -88,7 +88,7 @@ definir("instalar", {
   revisar() { this.btnCrear.disabled = !this.listo(); },
   // ---- primera pantalla: que quieres jugar
   pasoJugar() {
-    vaciar(this.contenido, el("h3", { class: "inst-titulo" }, "¿Qué quieres jugar?"),
+    vaciar(this.contenido, el("h2", { class: "inst-titulo" }, "¿Qué quieres jugar?"),
       el("div", { class: "inst-jugar", role: "group", "aria-label": "Qué quieres jugar" }, PARA_JUGAR.map(j =>
         el("button", { type: "button", class: "inst-tarjeta", "data-jugar": j.id, onclick: () => this.elegir(j) },
           dibujo(j.dibujo), el("b", {}, j.titulo), el("span", { class: "muted peq" }, j.texto)))),
@@ -212,7 +212,7 @@ definir("instalar", {
     this.revisar(); this.pintarResumen(); vaciar(this.avisoVer);
     const clave = `${s.tipo}|${v}`;
     if (!this.detalles[clave]) {
-      vaciar(this.detalle, el("h3", { class: "inst-sub" }, `Minecraft ${v}`), el("p", { class: "muted inst-cargando" }, el("span", { class: "girando" }), "Revisando..."));
+      vaciar(this.detalle, el("h2", { class: "inst-sub" }, `Minecraft ${v}`), el("p", { class: "muted inst-cargando" }, el("span", { class: "girando" }), "Revisando..."));
       try { this.detalles[clave] = await api("/api/instalar/detalle", { tipo: s.tipo, version: v }); }
       catch (e) { this.detalles[clave] = { error: e.message }; }
     }
@@ -229,7 +229,7 @@ definir("instalar", {
       filas.unshift(el("label", { class: "campo" }, el("span", {}, `Versión de ${NOMBRE_TIPO[s.tipo]}`), sel));
     }
     if (d.build) filas.unshift(fila("Build", `${d.build.id}${d.build.estable ? "" : " (experimental)"}`));
-    vaciar(this.detalle, el("h3", { class: "inst-sub" }, `Minecraft ${v}`), filas);
+    vaciar(this.detalle, el("h2", { class: "inst-sub" }, `Minecraft ${v}`), filas);
     vaciar(this.avisoVer, d.aviso ? alerta("AVISO", d.aviso, null) : null,
       (this.listas[`${s.tipo}|${s.snapshots}`].versiones.find(x => x.id === v) || {}).snapshot
         ? alerta("AVISO", "Es una versión de prueba", "Puede romper el mundo. Mejor no la uses para jugar en serio.") : null);

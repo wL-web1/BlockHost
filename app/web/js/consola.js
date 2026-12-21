@@ -83,7 +83,7 @@ definir("consola", {
       el("datalist", { id: "sugerencias" }, BASICOS.map(b => el("option", { value: b }))),
       el("datalist", { id: "objetos" }, OBJETOS.map(o => el("option", { value: o }))),
       el("section", { class: "tarjeta consola" },
-        h3(0, 0, "Consola del servidor", el("span", { class: "acciones" }, el("span", { class: "muted peq" }, "Flechas: comandos anteriores"),
+        h3(0, 0, "En vivo", el("span", { class: "acciones" }, el("span", { class: "muted peq" }, "Flechas: comandos anteriores"),
           boton("Limpiar", "basura", "mini gris", () => { this.salida.textContent = ""; }))),
         this.salida,
         el("div", { class: "consola-entrada" }, el("span", { class: "prompt", "aria-hidden": "true" }, "/"), this.libre, boton("Ejecutar", "enviar", "", () => this.libreEjecutar()))),

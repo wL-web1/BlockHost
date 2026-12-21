@@ -725,7 +725,6 @@ input, select, textarea { transition: border-color var(--rapido) var(--ease), bo
 
 /* ================================================================ asistente "Crear servidor" (pagina instalar) */
 .inst { display: flex; flex-direction: column; gap: var(--e-6); max-width: 1100px; }
-.inst-cab h2 { font-size: var(--t-24); font-weight: var(--p-negrita); line-height: var(--i-titulo); letter-spacing: -.02em; margin: 0 0 var(--e-1); }
 .inst-cab p { margin: 0; }
 .inst-contenido { display: flex; flex-direction: column; gap: var(--e-4); min-width: 0; }
 .inst-titulo { font-size: var(--t-20); font-weight: var(--p-negrita); line-height: var(--i-titulo); letter-spacing: -.01em; margin: 0; }

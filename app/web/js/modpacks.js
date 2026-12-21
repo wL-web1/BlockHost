@@ -9,7 +9,7 @@ const Modpacks = {
     this.resultados = el("div", { class: "columna" });
     const archivo = el("input", { type: "file", accept: ".mrpack", class: "oculto", "aria-label": "Archivo del modpack" });
     archivo.addEventListener("change", () => { if (archivo.files[0]) this.abrir(pag, archivo.files[0]); archivo.value = ""; });
-    vaciar(pag.contenido, el("h3", { class: "inst-titulo" }, "Elige un modpack"),
+    vaciar(pag.contenido, el("h2", { class: "inst-titulo" }, "Elige un modpack"),
       el("section", { class: "buscador" }, el("div", { class: "buscador-fila" }, el("label", { class: "buscador-caja" }, ico("buscar"), this.q), boton("Buscar", null, "", () => this.buscar(pag)))),
       this.puedeArchivo() ? el("div", { class: "inst-herr" }, archivo, boton("Usar un archivo .mrpack", "carpeta", "gris", () => archivo.click()),
         el("span", { class: "muted peq" }, "Si ya lo descargaste o lo hiciste tú.")) : null,

@@ -26,7 +26,7 @@ const Traer = {
   // ---- en el asistente de crear
   elegir(pag) {
     const donde = el("div", { class: "columna" });
-    vaciar(pag.contenido, el("h3", { class: "inst-titulo" }, "Trae lo que ya tienes"),
+    vaciar(pag.contenido, el("h2", { class: "inst-titulo" }, "Trae lo que ya tienes"),
       el("p", { class: "muted" }, "Un servidor de otro programa o de Aternos, o un mundo tuyo o de Realms. Se copia: el original no se toca."),
       this.botones(donde, info => this.usar(pag, info)), donde);
   },

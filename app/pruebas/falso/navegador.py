@@ -58,6 +58,26 @@ DESBORDES = """() => {
 BOTONES = """() => [...document.querySelectorAll("[data-foco=prender-apagar]")].filter(e => { const c = e.getBoundingClientRect();
   return e.checkVisibility() && (e.closest(".barra-sup") || c.top >= document.querySelector(".barra-sup").getBoundingClientRect().bottom && c.bottom <= innerHeight); }).length"""
 
+# titulos que dicen lo mismo en una pantalla ("Consola" y "Consola del servidor"), y subtitulos que solo repiten su titulo
+REPETIDOS = """() => {
+  const MUDAS = new Set("de del la las el los un una tu tus tu su sus mi en con sin para por y o a que the your of in to a and with my its servidor server".split(" "));
+  const claves = t => [...new Set(t.toLowerCase().match(/[\\p{L}\\p{N}.]+/gu) || [])].filter(p => !MUDAS.has(p)).map(p => p.slice(0, 5).replace(/r$/, "")).sort();
+  const ventana = document.querySelector("#cubiertaModal"), raiz = ventana.checkVisibility() ? ventana : document;
+  const seVe = e => e.checkVisibility() && e.getBoundingClientRect().width > 2, decir = e => (e.innerText || "").trim();
+  const titulos = [...raiz.querySelectorAll("h1, h2, h3, .fila-dir b, .paso-tunel b")].filter(e => seVe(e) && !e.closest("[data-no-tr]")), malos = [], vistos = new Map();
+  for (const e of titulos) {
+    const c = claves(decir(e)).join(" ");
+    if (c && vistos.has(c)) malos.push(`dos titulos dicen lo mismo: "${vistos.get(c)}" y "${decir(e)}"`); else vistos.set(c, decir(e));
+  }
+  for (const e of raiz.querySelectorAll("h1, h2, h3, b")) {
+    const s = e.nextElementSibling;
+    if (!s || !s.matches("p, span, .muted") || s.children.length || !seVe(e) || !seVe(s) || e.closest("[data-no-tr], .carta") || s.closest("[data-no-tr]")) continue;
+    const t = claves(decir(e)), sub = claves(decir(s));
+    if (sub.length && sub.length <= t.length && sub.every(p => t.includes(p))) malos.push(`el subtitulo repite su titulo: "${decir(e)}" y "${decir(s)}"`);
+  }
+  return malos;
+}"""
+
 # cuantas capturas hacen falta para ver la pantalla entera (con una ventana encima, una)
 TRAMOS = """async () => {
   // se repinta todo de una vez: una imagen que llego despues del primer cuadro deja un borde un poco distinto
@@ -180,6 +200,7 @@ class Pagina:
         malos = self.errores + [f"se sale a lo ancho: {x}" for x in self.p.evaluate(DESBORDES)]
         if self.p.evaluate(BOTONES) > 1:
             malos.append("hay dos botones de Prender o Apagar a la vista")
+        malos += self.p.evaluate(REPETIDOS)
         for linea in self.p.evaluate(TEXTOS).splitlines():
             if BASURA.search(linea):
                 malos.append(f"texto roto: {linea.strip()[:120]}")

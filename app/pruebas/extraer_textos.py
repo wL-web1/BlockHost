@@ -37,6 +37,7 @@ IGNORAR_RE = [
     re.compile(r"^[\W\d_]*$"),                   # sin letras
     re.compile(r"^[a-z][a-zA-Z0-9_]*$"),         # identificadores, clases, iconos
     re.compile(r"^[A-Z0-9_]+$"),                 # CONSTANTES
+    re.compile(r"^(--[a-z-]+|-?7(px)?( 0px)*)$"),  # variables de CSS y medidas
     re.compile(r"^-?[a-z0-9]+(-[a-z0-9]*)+$"),   # atributos aria-*, data-*, claves de server.properties
     re.compile(r"^[a-z]+ 7( 7)*$"),              # clases con variables
     re.compile(r"^[a-z0-9_-]+(=|:)"),            # atributos / estilos

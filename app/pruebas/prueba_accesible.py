@@ -262,7 +262,7 @@ class PruebaLector(ConNavegador):
     def test_crear_un_servidor_no_repite_el_titulo(self):
         with Panel(servidor="creando", vacio=True) as panel, self.navegador.abrir(panel) as g:
             g.p.locator(".inst [role=progressbar]").wait_for()
-            g.p.evaluate("() => { window.titulo = document.querySelector('.inst-cab h2'); titulo.focus(); }")
+            g.p.evaluate("() => { window.titulo = document.querySelector('.inst-cab [data-foco=titulo]'); titulo.focus(); }")
             g.p.evaluate(OIR)
             for _ in range(2):
                 g.p.evaluate("PAGINAS.instalar.cargar()")

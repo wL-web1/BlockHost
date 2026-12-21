@@ -26,4 +26,7 @@ Sin punto final en botones, titulos ni etiquetas; con punto en frases completas.
 Hay modo simple y modo experto (Ajustes, arriba). En simple no sale ninguna palabra tecnica: la lista esta en `TECNICAS_SIMPLE` de `prueba_textos.py`,
 y `prueba_interfaz.py` la busca en cada pantalla. "IP" y "RAM" si se dicen: quien juega Minecraft las conoce.
 
+Cada tarjeta lleva un titulo, una linea de ayuda si hace falta, el contenido y los botones abajo a la derecha. En una pantalla no hay dos titulos
+que digan lo mismo, y un subtitulo dice algo que su titulo no dijo: lo revisa `problemas()` (`falso/navegador.py`) en cada pantalla.
+
 Los comandos de Minecraft, los nombres de archivos, los nombres propios (Fabric Loader, Modrinth, Paper) y lo que devuelve Minecraft no se traducen ni se corrigen.

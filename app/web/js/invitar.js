@@ -36,13 +36,12 @@ definir("invitar", {
     await this.revisar();
   },
   pintarDirs(p) {
-    const guardadas = p.direcciones || [], casa = guardadas.some(d => !esDirInternet(d)) ? [] : (p.sugeridas || []).slice(0, 1).map(d => ({ ...d, para: tr(d.para) }));
+    const guardadas = p.direcciones || [], casa = guardadas.some(d => !esDirInternet(d)) ? [] : (p.sugeridas || []).slice(0, 1).map(d => ({ ...d, para: tr(d.para), nota: tr(d.nota) }));
     const todas = [...guardadas.filter(esDirInternet), ...guardadas.filter(d => !esDirInternet(d)), ...casa];
     const mejor = todas.find(d => !/bedrock/i.test(d.para)) || todas[0], completaDe = d => d.direccion + (d.puerto && d.puerto !== "25565" ? ":" + d.puerto : "");
     const otras = el("div", { class: "lista-dirs" }, todas.map(d => {
       const completa = completaDe(d);
-      return el("div", { class: "fila-dir" }, el("div", { class: "dir-txt" }, el("b", {}, esDirInternet(d) ? "Desde otra casa" : "En tu casa"),
-        crudo(d.para, "muted peq")), el("code", { class: "dir-valor" }, completa), botonCopiar(completa));
+      return el("div", { class: "fila-dir" }, el("div", { class: "dir-txt" }, el("b", { "data-no-tr": "" }, d.para), d.nota ? crudo(d.nota, "muted peq") : null), el("code", { class: "dir-valor" }, completa), botonCopiar(completa));
     }));
     if (!mejor) return vaciar(this.dirs, vacioBonito("letrero", "Sin direcciones", "Agrega lo que tus amigos escriben en Minecraft para entrar.",
       boton("Agregar direcciones", "mas", "mini no-mirar", async () => { await PAGINAS.inicio.editarDirs(true); this.pintarDirs(await api("/api/proyecto")); })));
