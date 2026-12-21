@@ -10,6 +10,7 @@ import sys
 import tempfile
 import threading
 import types
+import time
 import unittest
 from unittest import mock
 from http.server import BaseHTTPRequestHandler
@@ -175,10 +176,16 @@ class PruebaRootConPw(unittest.TestCase):
         self.assertNotIn("pide_pw_root", r)
         self.assertEqual(r["mensaje"], "E: algo fallo")
 
+    def _quedo_borrada(self):
+        self.assertEqual(len(self.cajas), 1)
+        fin = time.monotonic() + 3              # se borra justo despues de contestar: la respuesta puede llegar antes
+        while self.cajas[0]["pw"] is not None and time.monotonic() < fin:
+            time.sleep(0.01)
+        self.assertIsNone(self.cajas[0]["pw"])
+
     def test_pw_se_borra_tras_peticion(self):
         self._post({"tipo": "x", "pw_root": self.PW})
-        self.assertEqual(len(self.cajas), 1)
-        self.assertIsNone(self.cajas[0]["pw"])
+        self._quedo_borrada()
 
     def test_pw_se_borra_si_la_accion_lanza_excepcion(self):
         self.fallar = True
@@ -186,8 +193,7 @@ class PruebaRootConPw(unittest.TestCase):
             self._post({"tipo": "x", "pw_root": self.PW})
         except Exception:
             pass                                              # el servidor corta la conexion; lo que importa es el borrado
-        self.assertEqual(len(self.cajas), 1)
-        self.assertIsNone(self.cajas[0]["pw"])
+        self._quedo_borrada()
 
     def test_pw_no_en_log(self):
         self.sesion.respuesta = (1, "", "sudo: Sorry, try again.")

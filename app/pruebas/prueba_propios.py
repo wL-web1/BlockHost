@@ -165,7 +165,7 @@ class PruebaDiscord(ConCopia):
         self.addCleanup(lambda: avisos.ESTADO["lock"] and avisos.ESTADO["lock"].close())
         mios = self.A.una_vuelta({})
         self.assertEqual(avisos.una_vuelta({}), {})
-        self.S.SESION.usar(mock.Mock(modo="agente", _pw="", id="x1", id_servidor="principal"))
+        self.S.SESION.usar(mock.Mock(modo="agente", _pw="", ip="192.168.1.50", id="x1", id_servidor="principal"))
         self.assertEqual(self.A.una_vuelta(mios), {})
         suyos = {}
         for self.vistazo in (estado(False), estado()):
@@ -257,7 +257,7 @@ class PruebaEstaPC(ConCopia):
         self.A.usar_avisos_pc({"cuando": ["cayo"], "idioma": "en"})
         r = {"vez": "a", "n": 7, "eventos": [{"n": 7, "tipo": "cayo", "dato": ""}]}
         pedidos = []
-        self.S.SESION.usar(mock.Mock(modo="agente", _pw="", id="x1", id_servidor="principal", pedir=lambda m, ruta, timeout: (pedidos.append(ruta), (200, "", json.dumps(r)))[1]))
+        self.S.SESION.usar(mock.Mock(modo="agente", _pw="", ip="192.168.1.50", id="x1", id_servidor="principal", pedir=lambda m, ruta, timeout: (pedidos.append(ruta), (200, "", json.dumps(r)))[1]))
         visto = self.A.mostrar_nuevos(None)          # lo de antes de abrir no se cuenta
         self.assertEqual((visto, self.globos), (("a", 7), []))
         r.update(n=8, eventos=[*r["eventos"], {"n": 8, "tipo": "cayo", "dato": ""}])

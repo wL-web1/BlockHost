@@ -15,7 +15,7 @@ PROYECTO_F = os.path.join(DATOS, "proyecto.json")
 CERROJO = threading.RLock()          # la pantalla lee mientras otra parte guarda: sin esto, uno borra lo del otro
 CASA_JAVA = {"para": "Java (en casa)", "nota": "Solo conectado a la misma red"}
 # como la guardaba BlockHost cuando habia que agregarla a mano (en el idioma de cada quien)
-NOTAS_CASA = (CASA_JAVA["nota"], "Only when connected to the same network", "Só conectado à mesma rede")
+NOTA_CASA = re.compile(r".*\b(misma red|same network|mesma rede)")
 DIR_OK = re.compile(r"^[A-Za-z0-9.\-:_@\[\]]{1,100}$")
 
 
@@ -109,7 +109,7 @@ def _con_la_de_casa(direcciones, ip, puerto):
     casa = {"direccion": ip, "puerto": puerto, "auto": True}
     mia = next((i for i, x in enumerate(direcciones) if x.get("auto")), None)
     if mia is None:                    # la que se agrego con el boton de antes, sin cambiarle nada
-        mia = next((i for i, x in enumerate(direcciones) if x.get("nota") in NOTAS_CASA and _es_casa(x)), None)
+        mia = next((i for i, x in enumerate(direcciones) if NOTA_CASA.fullmatch(str(x.get("nota", ""))) and _es_casa(x)), None)
     if mia is not None:
         return [{**x, **casa} if i == mia else x for i, x in enumerate(direcciones)]
     if any(_es_casa(x) and "@" not in x["direccion"] and "bedrock" not in str(x.get("para", "")).lower() for x in direcciones) or len(direcciones) >= 12:

@@ -18,9 +18,10 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import novamc  # noqa: E402
+import perfil  # noqa: E402
 
 DIRECCION = re.compile(r"(?=.{4,100}\Z)[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)+\Z")
-JAVA, BEDROCK = 25565, 19132
+JAVA, BEDROCK = perfil.PUERTO, perfil.PUERTO_BEDROCK
 CLAVE = re.compile(r"(?m)^\s*secret_key\s*=\s*[\"']?\w{8}")
 SIN_VENTANA = 0x08000000 if os.name == "nt" else 0
 DNS_DE_RESPALDO = ("1.1.1.1", "8.8.8.8")
@@ -97,7 +98,7 @@ def _nombre_dns(m, i):
             i += n + 1
         else:
             return ".".join(partes).lower(), fin or i + 1
-    raise ValueError("nombre sin fin")
+    raise ValueError
 
 
 def leer_srv(m):
@@ -194,6 +195,9 @@ def main(args):
 
 
 if __name__ == "__main__":
+    for _s in (sys.stdout, sys.stderr):
+        if hasattr(_s, "reconfigure"):
+            _s.reconfigure(encoding="utf-8", errors="replace")
     _r = main(sys.argv[1:])
     if _r is None:
         sys.exit(2)

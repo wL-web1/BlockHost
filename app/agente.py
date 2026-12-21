@@ -264,6 +264,12 @@ def _clase_manejador(app, estado):
         def _anotar_quien(self, tipo, datos=None, bien=True):
             estado["bitacora"].anotar(self._quien, self._pc, tipo, datos, bien)
 
+        def _tirar_cuerpo(self):
+            """Contestar sin leer lo que mando corta la conexion en Windows, y la otra PC no alcanza a ver que tiene que esperar."""
+            largo = self.headers.get("Content-Length") or ""
+            if largo.isdecimal() and int(largo) <= MAX_CUERPO_PAREO:
+                self.rfile.read(int(largo))
+
         def _cuerpo(self, maximo):
             if not (self.headers.get("Content-Type") or "").startswith("application/json"):
                 raise ValueError
@@ -476,6 +482,7 @@ def _clase_manejador(app, estado):
         def _pareo_inicio(self):
             ip = self.client_address[0]
             if estado["intentos"].bloqueada(ip):
+                self._tirar_cuerpo()
                 return self._enviar({"error": "espera"}, 429)
             try:
                 d = self._cuerpo(MAX_CUERPO_PAREO)
