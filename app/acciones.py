@@ -20,6 +20,7 @@ from red import _wol, red_casa
 from respaldos import poner_opciones
 from seguridad import ARREGLOS, arreglar_windows
 from sesiones import SESION, _winsrv
+from traidos import traer_mundo
 from ventanas import abrir_url
 from versiones import EULA_URL
 
@@ -64,6 +65,8 @@ def accion(d):
         e = _winsrv().abrir_firewall()
         anotar(f"firewall: puertos {e['puertos']} abiertos")
         return 0, "Listo: el puerto " + ", ".join(map(str, e["puertos"])) + " está abierto para tus amigos."
+    if tipo == "mundo_traer":
+        return traer_mundo(d)
     if tipo.startswith(("mundo_", "mod_", "mods_", "ajustes_", "pendientes_", "lista_mundo", "loader_", "icono_", "memoria_")) if isinstance(tipo, str) else False:
         if tipo in ("mundo_borrar", "mundo_duplicar", "mod_borrar") and OPERACION.locked():
             raise ValueError("Se están aplicando cambios al servidor. Espera a que terminen.")

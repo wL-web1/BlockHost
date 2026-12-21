@@ -6,7 +6,7 @@ import shlex
 import time
 
 import perfil
-from nucleo import CONFIG, GM, NOMBRE_OK, REMOTO, anotar
+from nucleo import CONFIG, NOMBRE_OK, REMOTO, anotar
 from sesiones import SESION, _winsrv
 
 
@@ -187,7 +187,12 @@ def servidor_arranca(espera=420):
 
 
 def _gm(*args, timeout=120):
-    codigo, out, err = SESION.ejecutar(GM + " " + " ".join(shlex.quote(str(a)) for a in args), timeout=timeout)
+    return _json_de("mundos_mods.py", *args, timeout=timeout)
+
+
+def _json_de(programa, *args, timeout=120):
+    """Corre un programa de minipc/ que contesta {"ok": ...} en su ultima linea."""
+    codigo, out, err = SESION.ejecutar(f"python3 ~/BlockHost/{programa} " + " ".join(shlex.quote(str(a)) for a in args), timeout=timeout)
     try:
         r = json.loads(out.strip().splitlines()[-1])
     except (ValueError, IndexError):

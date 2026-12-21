@@ -53,7 +53,7 @@ definir("instalar", {
   },
   hayServidor() { return !!(this.est && (this.est.carpeta || this.est.servicio)); },
   esPack() { return !!this.sel.para && this.sel.para.id === "modpack"; },
-  // ---- armazon: cabecera, contenido y pie. Pantallas: 1 que quieres jugar, 2 crear, 3 elegir el modpack
+  // ---- armazon: cabecera, contenido y pie. Pantallas: 1 que quieres jugar, 2 crear, 3 elegir el modpack, 4 traer lo que ya tienes
   pintar() {
     const nuevo = !this.hayServidor(), puede = !this.est || this.est.puede;
     this.contenido = el("div", { class: "inst-contenido" });
@@ -64,8 +64,8 @@ definir("instalar", {
         el("p", { class: "muted" }, nuevo ? "Todo se descarga de las páginas oficiales." : "El servidor que ya tienes se guarda aparte, no se borra.")),
       puede ? null : alerta("CRITICO", "Aquí no se puede crear un servidor", "Este Linux no usa systemd, y BlockHost lo necesita."),
       this.contenido,
-      this.paso > 1 ? el("div", { class: "inst-pie" }, boton("Atrás", "volver", "gris", () => this.ir(this.paso === 2 && this.esPack() ? 3 : 1)), el("span", { class: "espacio" }), this.paso === 2 ? this.btnCrear : null) : null);
-    if (this.paso === 1) this.pasoJugar(); else if (this.paso === 3) Modpacks.elegir(this); else this.pasoCrear();
+      this.paso > 1 ? el("div", { class: "inst-pie" }, boton("Atrás", "volver", "gris", () => this.ir(this.paso !== 2 ? 1 : this.esPack() ? 3 : this.sel.traido ? 4 : 1)), el("span", { class: "espacio" }), this.paso === 2 ? this.btnCrear : null) : null);
+    if (this.paso === 1) this.pasoJugar(); else if (this.paso === 3) Modpacks.elegir(this); else if (this.paso === 4) Traer.elegir(this); else this.pasoCrear();
   },
   ir(n) { this.paso = n; this.pintar(); animarEntrada(this.contenido, "entra-der"); $(".contenido").scrollTop = 0; },
   listo() {     // ya se puede crear?
@@ -80,11 +80,12 @@ definir("instalar", {
     vaciar(this.contenido, el("h3", { class: "inst-titulo" }, "¿Qué quieres jugar?"),
       el("div", { class: "inst-jugar", role: "group", "aria-label": "Qué quieres jugar" }, PARA_JUGAR.map(j =>
         el("button", { type: "button", class: "inst-tarjeta", "data-jugar": j.id, onclick: () => this.elegir(j) },
-          dibujo(j.dibujo), el("b", {}, j.titulo), el("span", { class: "muted peq" }, j.texto)))));
+          dibujo(j.dibujo), el("b", {}, j.titulo), el("span", { class: "muted peq" }, j.texto)))),
+      Modpacks.puedeArchivo() ? el("div", { class: "inst-herr" }, boton("Traer un servidor o un mundo que ya tengo", "carpeta", "gris", () => this.ir(4))) : null);
   },
   elegir(j) {
     if (this.sel.para !== j) { this.sel.suya = false; this.ponerTipo(j.tipos[0]); }
-    this.sel.para = j;
+    Object.assign(this.sel, { para: j, traido: null });
     this.ir(this.esPack() ? 3 : 2);
   },
   // la version que eligio la persona se queda si ese programa tambien la tiene; si no eligio, va la recomendada
@@ -102,15 +103,20 @@ definir("instalar", {
     vaciar(this.contenido, this.sinRed,
       el("section", { class: "tarjeta inst-ficha" }, dibujo(s.para.dibujo), el("div", { class: "columna" },
         el("label", { class: "campo" }, el("span", {}, "Nombre del servidor"), nombre), this.resumen)),
-      this.avisoVer, this.avisoOpc, this.guardarAparte(),
+      s.traido ? Traer.avisos(s.traido) : null, this.avisoVer, this.avisoOpc, this.guardarAparte(),
       el("div", { class: "inst-eula" }, el("label", { class: "fila-chk", for: "instEula" }, eula, el("span", {}, "Acepto la licencia de Minecraft (EULA) de Mojang")), leerEula),
-      this.esPack() ? Modpacks.versiones(this) : masDetalles("Cambiar la versión", this.motor, this.versiones()),
+      this.esPack() ? Modpacks.versiones(this) : this.cambiarVersion(),
       masDetalles("Más opciones", this.opciones),
       el("p", { class: "muted peq" }, document.body.classList.contains("modo-windows") ? "Tarda de 5 a 15 minutos."
         : "Tarda de 5 a 15 minutos. Linux te va a pedir tu contraseña."));
     this.revisar(); this.pintarOpciones();
     if (this.esPack()) return this.pintarResumen();
     this.pintarMotor(); this.cargarVersiones();
+  },
+  // un servidor que se trae sigue con su programa y su version
+  cambiarVersion() {
+    const lista = this.versiones(), t = this.sel.traido;
+    return t && t.clase === "servidor" ? null : masDetalles("Cambiar la versión", this.motor, lista);
   },
   guardarAparte() {
     if (!this.hayServidor()) return null;
@@ -137,7 +143,7 @@ definir("instalar", {
     if (this.esPack()) return vaciar(this.resumen, Modpacks.resumen(s.pack));
     if (!d) return vaciar(this.resumen, el("p", { class: "muted" }, el("span", { class: "girando" }), " Buscando la última versión..."));
     vaciar(this.resumen, el("b", {}, `Minecraft ${s.version}`), el("span", { class: "muted" }, NOMBRE_TIPO[s.tipo]),
-      s.version === (this.listas[`${s.tipo}|${s.snapshots}`] || {}).recomendada ? el("span", { class: "pill ok" }, "Recomendada") : null);
+      s.version === (this.listas[`${s.tipo}|${s.snapshots}`] || {}).recomendada ? el("span", { class: "pill ok" }, "Recomendada") : null, s.traido ? Traer.resumen(s.traido) : null);
   },
   versiones() {
     const s = this.sel;
@@ -149,7 +155,7 @@ definir("instalar", {
     this.detalle = el("div", { class: "columna" });
     return el("div", { class: "inst-dos" },
       el("div", { class: "columna" }, el("div", { class: "inst-herr" }, this.buscar,
-        el("label", { class: "fila-interruptor peq" }, sw, el("span", {}, "Mostrar versiones de prueba"))), this.lista),
+        s.traido ? null : el("label", { class: "fila-interruptor peq" }, sw, el("span", {}, "Mostrar versiones de prueba"))), this.lista),
       this.detalle);
   },
   async cargarVersiones() {
@@ -164,7 +170,11 @@ definir("instalar", {
     const r = this.listas[clave];
     vaciar(this.sinRed, r.guardada ? alerta("AVISO", "No hay internet", `La lista se guardó el ${new Date(r.guardada * 1000).toLocaleDateString(IDIOMAS.local, { day: "numeric", month: "long" })}. Para crear el servidor hace falta internet.`,
       boton("Reintentar", "reiniciar", "mini", () => { delete this.listas[clave]; this.cargarVersiones(); })) : null);
-    if (!s.version || !r.versiones.some(v => v.id === s.version)) s.version = r.recomendada;
+    const hay = r.versiones.some(v => v.id === s.version);
+    if (s.traido && !hay) {
+      if (s.traido.clase === "servidor") { s.version = null; this.revisar(); return this.pintarResumen(el("p", { class: "muted" }, `${NOMBRE_TIPO[s.tipo]} ya no se puede descargar para Minecraft ${s.traido.version}.`)); }
+      s.version = (r.versiones.filter(v => Traer.sirve(s.traido, v.id)).pop() || {}).id;          // la mas parecida a la del mundo
+    } else if (!hay) s.version = r.recomendada;
     this.pintarLista(true);
     if (s.version) this.elegirVersion(s.version);
     else this.pintarResumen(el("p", { class: "muted" }, "No hay versiones para esto. Elige otro programa en Cambiar la versión."));
@@ -173,7 +183,7 @@ definir("instalar", {
     const s = this.sel, r = this.listas[`${s.tipo}|${s.snapshots}`];
     if (!r) return;
     const q = this.buscar.value.trim().toLowerCase();
-    const vs = r.versiones.filter(v => !q || v.id.toLowerCase().includes(q));
+    const vs = r.versiones.filter(v => (!q || v.id.toLowerCase().includes(q)) && (!s.traido || Traer.sirve(s.traido, v.id)));
     if (!vs.length) return vaciar(this.lista, el("p", { class: "muted inst-cargando" }, q ? `Ninguna versión tiene "${q}".` : "No hay versiones."));
     vaciar(this.lista, vs.map(v => el("button", { type: "button", "aria-pressed": String(v.id === s.version),
       class: "inst-ver" + (v.id === s.version ? " elegido" : ""), "data-v": v.id, onclick: () => { s.suya = true; this.elegirVersion(v.id); } },
@@ -196,7 +206,7 @@ definir("instalar", {
     if (this.paso !== 2 || `${s.tipo}|${s.version}` !== clave) return;
     const d = this.detalles[clave];
     if (d.error) { this.revisar(); vaciar(this.detalle); return this.pintarResumen(noCargo("No se pudo revisar esta versión", d.error, () => { delete this.detalles[clave]; return this.elegirVersion(v); })); }
-    if (CON_LOADER.has(s.tipo) && !s.loader) s.loader = d.loader;
+    if (CON_LOADER.has(s.tipo) && !d.loaders.some(x => x.version === s.loader)) s.loader = d.loader;
     if (["paper", "purpur"].includes(s.tipo)) s.loader = d.build ? d.build.id : null;
     const filas = [fila("Java que necesita", `Java ${d.java}`), el("p", { class: "muted peq" }, "Si falta, se instala solo.")];
     if (CON_LOADER.has(s.tipo) && d.loaders.length) {
@@ -236,11 +246,12 @@ definir("instalar", {
     max.addEventListener("input", () => { s.max = Number(max.value); this.revisar(); });
     const jugador = el("input", { type: "text", maxlength: "16", value: s.jugador, placeholder: "Opcional", spellcheck: "false", "aria-label": "Tu nombre en Minecraft Java" });
     jugador.addEventListener("input", () => { s.jugador = jugador.value.trim(); this.revisar(); });
+    const suyo = s.traido && s.traido.clase === "servidor";          // como se juega ya lo trae
     vaciar(this.opciones, el("div", { class: "ajustes-rejilla" },
         control(el("span", {}, el("b", {}, "Memoria RAM"), el("span", { class: "muted peq" }, m.total_mb ? `La PC tiene ${gbTxt(m.total_mb)}. Recomendado: ${gbTxt(m.recomendado_mb)}` : `Recomendado: ${gbTxt(m.recomendado_mb)}`)), [numero, unidad, consejo], "div"),
-        control("Máximo de jugadores", max),
-        control("Modo de juego", sel(MODOS_TXT, s.modo, "Modo de juego", "modo")),
-        control("Dificultad", sel(DIFICULTAD_TXT, s.dificultad, "Dificultad", "dificultad")),
+        suyo ? null : [control("Máximo de jugadores", max),
+          control("Modo de juego", sel(MODOS_TXT, s.modo, "Modo de juego", "modo")),
+          control("Dificultad", sel(DIFICULTAD_TXT, s.dificultad, "Dificultad", "dificultad"))],
         control(el("span", {}, el("b", {}, "Tu nombre en Minecraft"), el("span", { class: "muted peq" }, "Te hace operador. Solo Java.")), jugador, "label", "ancho")));
     pintarRam(); this.revisar();
   },
@@ -256,7 +267,7 @@ definir("instalar", {
     const s = this.sel;
     let r;
     try {
-      r = await api("/api/accion", { tipo: "instalar_servidor", ...(this.esPack() ? Modpacks.pedido(s.pack) : { servidor: s.tipo, version: s.version, loader: s.loader || "" }), motd: s.motd.trim(), jugador: s.jugador,
+      r = await api("/api/accion", { tipo: "instalar_servidor", ...(this.esPack() ? Modpacks.pedido(s.pack) : { servidor: s.tipo, version: s.version, loader: s.loader || "", ...(s.traido ? Traer.pedido(s.traido) : {}) }), motd: s.motd.trim(), jugador: s.jugador,
         dificultad: s.dificultad, modo: s.modo, max_jugadores: Number(s.max), ram_mb: s.ram, eula: s.eula, reemplazar: s.reemplazar });
     } catch (e) { return aviso(e.message, "mal"); }
     if (r && r.cancelado) return;
@@ -281,7 +292,7 @@ definir("instalar", {
         fila("Lista blanca", p.jugador_agregado ? "Ya estás en la lista y eres operador" : "Agrega a tus amigos en Jugadores > Lista blanca"),
         p.anterior ? fila("Servidor anterior", p.anterior.split(/[\\/]/).pop()) : null,
         document.body.classList.contains("modo-windows") ? el("p", { class: "muted peq" }, "Si Windows pregunta, toca \"Permitir acceso\" para que tus amigos puedan entrar.") : null,
-        p.mods_fallidos && p.mods_fallidos.length ? fila("Mods que no se instalaron", p.mods_fallidos.join(", ")) : null,
+        p.mods_fallidos && p.mods_fallidos.length ? fila("Mods apagados o sin instalar", p.mods_fallidos.join(", ")) : null,
         el("p", { class: "muted peq" }, `Para que tus amigos entren por internet, instala Playit (playit.gg) en esta PC. Luego crea ahí un túnel Minecraft Java al puerto ${p.puerto || 25565}.`),
         pie(boton("Ir a Inicio", "inicio", "", () => this.terminar(true)))));
     else if (p.fin) final = el("div", { class: "columna" }, alerta("CRITICO", "No se pudo terminar la instalación", sinTecnico(tr(p.error || p.texto))),
@@ -295,7 +306,7 @@ definir("instalar", {
   },
   terminar(aInicio) {
     this.mirando = false; this.vista = null; this.paso = 1;
-    Object.assign(this.sel, { para: null, pack: null, tipo: null, version: null, suya: false, loader: null, eula: false, reemplazar: false });
+    Object.assign(this.sel, { para: null, pack: null, traido: null, tipo: null, version: null, suya: false, loader: null, eula: false, reemplazar: false });
     if (aInicio) { $("#menuInstalar").classList.add("oculto"); irA("inicio"); } else programar();
   }
 });

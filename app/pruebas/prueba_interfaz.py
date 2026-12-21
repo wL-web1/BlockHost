@@ -59,6 +59,7 @@ OTRA_PC = ("#bvOtraPC",)
 CON_CODIGO = (*OTRA_PC, "#bvSi")
 CON_PLUGINS = (".inst-tarjeta:nth-child(2)",)
 CON_MODS = (".inst-tarjeta:nth-child(3)",)
+TRAER = ".inst-jugar + .inst-herr .btn"
 CON_MODPACK = ".inst-tarjeta[data-jugar=modpack]"
 VENTANA = "#cubiertaModal .modal"
 PENDIENTES = ({"id": "p1", "tipo": "mod_instalar", "datos": {"slug": "ferrite-core"}, "desc": "Instalar el mod FerriteCore", "cuando": "vacio"},
@@ -159,6 +160,8 @@ PANTALLAS = (
     # ---- el asistente Crear servidor
     Pantalla("crear", "crear-tipo", ".inst-jugar", servidor="sin crear", vacio=True, angosta=True),
     Pantalla("crear", "crear-modpack", ".c-tienda", CON_MODPACK, servidor="sin crear", vacio=True, angosta=True),
+    Pantalla("crear", "crear-traer", ".inst-herr", TRAER, servidor="sin crear", vacio=True, angosta=True),
+    Pantalla("crear", "crear-traer-listo", "#traerConfio", TRAER, ".inst-herr .btn.gris", servidor="sin crear", vacio=True, angosta=True),
     Pantalla("crear", "crear-modpack-listo", ".inst-pack", CON_MODPACK, ".c-tienda .btn", "#pag-instalar summary", servidor="sin crear", vacio=True, angosta=True),
     Pantalla("crear", "crear-listo", ".inst-resumen .pill", *CON_PLUGINS, "#instEula", servidor="sin crear", vacio=True, angosta=True),
     Pantalla("crear", "crear-version", ".inst-ver.elegido", *CON_PLUGINS, "#pag-instalar summary", servidor="sin crear", vacio=True, angosta=True),

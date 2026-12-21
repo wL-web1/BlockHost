@@ -12,6 +12,9 @@ IDIOMAS.agregar("en", {
   "English": "English"
 }, [
   [/^Automático usa el idioma de esta PC \((.+)\)\.$/, "Automatic uses this PC's language ($1)."],
+  [/^(\d+) mundos$/, "$1 worlds"],
+  [/^(\d+) plugins$/, "$1 plugins"],
+  [/^(.+) ya no se puede descargar para Minecraft (.+)\.$/, "$1 can no longer be downloaded for Minecraft $2."]
 ]);
 
 // app.js / index.html -> English (part 1)
@@ -1697,4 +1700,26 @@ IDIOMAS.agregar("en", {
   "Borrar servidor": "Delete server",
   "Borrando el servidor. Puede tardar unos minutos.": "Deleting the server. It may take a few minutes.",
   "En otras PCs": "On other PCs",
+  "Traer un servidor o un mundo que ya tengo": "Bring a server or world I already have",
+  "Trae lo que ya tienes": "Bring what you already have",
+  "Un servidor de otro programa o de Aternos, o un mundo tuyo o de Realms. Se copia: el original no se toca.": "A server from another program or from Aternos, or a world of yours or from Realms. It's copied: the original isn't touched.",
+  "Archivo .zip": ".zip file",
+  "Elegir un .zip": "Choose a .zip",
+  "Elegir una carpeta": "Choose a folder",
+  "Viendo qué hay dentro. Si es grande, tarda un poco.": "Looking inside. If it's big, it takes a while.",
+  "Eso no se puede traer": "That can't be brought over",
+  "1 mundo": "1 world",
+  "Hay archivos que no están en Modrinth": "Some files aren't on Modrinth",
+  "BlockHost no puede revisarlos, así que se copian apagados. Sin ellos, algunas cosas del mundo pueden desaparecer.": "BlockHost can't check them, so they're copied turned off. Without them, some things in the world may disappear.",
+  "Sé de dónde salieron. Déjalos prendidos.": "I know where they came from. Leave them on.",
+  "Aquí hay que tener Minecraft comprado": "Here you need to own Minecraft",
+  "En tu servidor de antes podía entrar cualquiera con cualquier nombre. Esos jugadores no van a poder entrar.": "On your old server anyone could join with any name. Those players won't be able to join.",
+  "Solo entra quien tú digas": "Only the people you choose can join",
+  "Tu servidor de antes no tenía lista blanca. Agrega a tus amigos en Jugadores.": "Your old server had no whitelist. Add your friends in Players.",
+  "Traer un mundo": "Bring a world",
+  "Traer mundo": "Bring world",
+  "Copiando el mundo...": "Copying the world...",
+  "De tu Minecraft, de Aternos o de Realms. Se copia: el original no se toca.": "From your Minecraft, Aternos or Realms. It's copied: the original isn't touched.",
+  "Mods apagados o sin instalar": "Mods turned off or not installed",
+  "Lo que ya tienes": "What you already have",
 });

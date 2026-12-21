@@ -679,7 +679,28 @@ IDIOMAS.agregar("en", {
   "Ya tienes muchos servidores en esta PC. Borra uno para crear otro.": "You already have many servers on this PC. Delete one to create another.",
   "No se pudo hacer el último respaldo, así que no se borró nada.": "Couldn't make the last backup, so nothing was deleted.",
   "Otro programa está usando la carpeta del servidor. Ciérralo y prueba otra vez.": "Another program is using the server's folder. Close it and try again.",
-  "Apaga el servidor antes de borrarlo.": "Turn off the server before deleting it."
+  "Apaga el servidor antes de borrarlo.": "Turn off the server before deleting it.",
+  "Trajo un mundo": "Brought a world",
+  "No se pudo leer ese archivo. Revisa que haya espacio en el disco.": "Couldn't read that file. Check that there's space on the drive.",
+  "Elige otra vez el archivo o la carpeta.": "Choose the file or folder again.",
+  "Ese archivo está vacío. Elige otro.": "That file is empty. Choose another.",
+  "No hay espacio en esta PC para abrir ese archivo. Borra algo y prueba otra vez.": "There's no space on this PC to open that file. Delete something and try again.",
+  "Aquí no se puede elegir una carpeta. Comprímela en un .zip y elige ese archivo.": "You can't choose a folder here. Compress it into a .zip and choose that file.",
+  "Ya no está lo que elegiste para traer. Elígelo otra vez.": "What you chose to bring is no longer there. Choose it again.",
+  "Copiando lo que ya tenías...": "Copying what you already had...",
+  "No se pudo copiar lo que ya tenías. Prueba otra vez.": "Couldn't copy what you already had. Try again.",
+  "Tus mods ya están puestos.": "Your mods are already in place.",
+  "Ahí no hay un servidor ni un mundo de Minecraft Java. Elige otro.": "There's no Minecraft Java server or world there. Choose another.",
+  "Ese archivo no es seguro: quiere escribir fuera de su carpeta. No se copió nada.": "That file isn't safe: it tries to write outside its folder. Nothing was copied.",
+  "Ahí hay demasiados archivos. Elige solo la carpeta del servidor o del mundo.": "There are too many files there. Choose only the server's or world's folder.",
+  "Ese archivo no es un .zip o está dañado. Descárgalo otra vez.": "That file isn't a .zip or it's damaged. Download it again.",
+  "Ese .zip tiene contraseña. Quítasela y prueba otra vez.": "That .zip has a password. Remove it and try again.",
+  "Ahí hay varios servidores. Elige solo la carpeta de uno.": "There are several servers there. Choose just one server's folder.",
+  "Ahí hay varios mundos. Elige solo la carpeta de uno.": "There are several worlds there. Choose just one world's folder.",
+  "Ese mundo es de Bedrock. BlockHost solo puede traer mundos de Minecraft Java.": "That world is from Bedrock. BlockHost can only bring Minecraft Java worlds.",
+  "Ese mundo está dañado: no se pudo leer su level.dat.": "That world is damaged: its level.dat couldn't be read.",
+  "Ese mundo es de una versión muy vieja y no dice cuál. Ábrelo una vez en tu Minecraft, guárdalo y prueba otra vez.": "That world is from a very old version and doesn't say which. Open it once in your Minecraft, save it and try again.",
+  "Ese .zip está dañado. Descárgalo otra vez.": "That .zip is damaged. Download it again.",
 }, [
   // ---------------------------------------------------------------- cambios con reinicio (mensajes armados por partes)
   [/^(.+) Siguen pendientes\.$/, "$t1 They're still pending."],
@@ -926,5 +947,12 @@ IDIOMAS.agregar("en", {
   [/^(El motivo que dio: ".*"\.|No dijo por qué\.) Puede ser culpa de: (.+)\.$/, "$t1 It may be caused by: $2."],
   [/^(El motivo que dio: ".*"\.|No dijo por qué\.) Si pasa seguido, desactiva el último mod que instalaste\.$/, "$t1 If it keeps happening, turn off the last mod you installed."],
   [/^El motivo que dio: "(.*)"\.$/, "The reason it gave: \"$1\"."],
-  [/^Servidor borrado\. Sus respaldos siguen en (.+)$/, "Server deleted. Its backups are still in $1"]
+  [/^Servidor borrado\. Sus respaldos siguen en (.+)$/, "Server deleted. Its backups are still in $1"],
+  [/^Copiando lo que ya tenías: (\d+)%\.\.\.$/, "Copying what you already had: $1%..."],
+  [/^Ese mundo es de una versión de prueba de Minecraft \((.+)\)\. BlockHost solo puede traer versiones terminadas\.$/, "That world is from a Minecraft test version ($1). BlockHost can only bring finished versions."],
+  [/^No hay espacio para copiarlo\. Se necesitan ([\d.]+) GB libres\.$/, "There's no space to copy it. You need $1 GB free."],
+  [/^Ese mundo es de Minecraft (\S+) y no se puede abrir en (\S+)\. Un mundo no se puede bajar de versión\.$/, "That world is from Minecraft $1 and can't be opened in $2. A world can't go back to an older version."],
+  [/^Mundo '(.+)' listo\. Es de Minecraft (\S+): al jugarlo pasa a la (\S+) y ya no se puede abrir en la de antes\.$/, "World '$1' is ready. It's from Minecraft $2: playing it moves it to $3 and it can't be opened in the old one again."],
+  [/^Mundo '(.+)' listo\. Toca Jugar para abrirlo\.$/, "World '$1' is ready. Tap Play to open it."],
+  [/^No se pudo copiar: (.+)$/, "Couldn't copy: $1"]
 ]);

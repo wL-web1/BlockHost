@@ -40,6 +40,7 @@ from crear import estado_instalacion
 from diagnostico import diagnostico
 import internet
 import modpacks
+import traidos
 from imagenes import cabeza_jugador, iconos_mods, imagen_modrinth
 from para_jugar import para_jugar
 from lugar import EN_USO
@@ -91,6 +92,9 @@ RUTAS_LOCALES = {"/api/ping", "/api/actualizacion", "/api/sesion", "/api/proyect
 REPORTE = [""]                      # el ultimo reporte que vio la persona
 ACCIONES_LOCALES = ("copiar_respaldo", "actualizar_blockhost", "reiniciar_actualizacion", "descargar_actualizacion", "actualizar_solo",
                     "abrir_pagina_blockhost", "abrir_tunel")
+
+
+RECIBEN = {"/api/modpack/archivo": modpacks.recibir, "/api/traer/archivo": traidos.recibir}          # rutas que reciben un archivo tal cual
 
 
 class ServidorLocal(ThreadingHTTPServer):
@@ -321,8 +325,8 @@ class Manejador(BaseHTTPRequestHandler):
         except Exception as e:
             return self._json({"error": para_la_persona(e)}, 500)
 
-    def _recibir_modpack(self):
-        """El .mrpack llega tal cual, sin JSON. Solo en la PC donde esta el servidor: es grande para mandarlo por la red."""
+    def _recibir_archivo(self):
+        """Un .mrpack o un .zip llega tal cual, sin JSON. No va a una PC con codigo: es grande para mandarlo por la red."""
         if not self._api_ok() or self.headers.get("Content-Type") != "application/octet-stream":
             return self._json({"error": "prohibido"}, 403)
         if self._con_pin(self.path):
@@ -332,18 +336,18 @@ class Manejador(BaseHTTPRequestHandler):
         if SESION.modo == "agente":
             return self._json({"error": "Para usar un archivo, abre BlockHost en la PC del servidor."}, 400)
         try:
-            return self._json(modpacks.recibir(self.rfile, int(self.headers.get("Content-Length") or 0)))
+            return self._json(RECIBEN[self.path](self.rfile, int(self.headers.get("Content-Length") or 0)))
         except ValueError as e:
             self.close_connection = True          # lo que falte por llegar no se lee
             return self._json({"error": str(e)}, 400)
         except OSError as e:
-            anotar(f"modpack: {type(e).__name__}: {e}")
+            anotar(f"{self.path}: {type(e).__name__}: {e}")
             self.close_connection = True
-            return self._json({"error": "No se pudo guardar el modpack. Revisa que haya espacio en el disco."}, 500)
+            return self._json({"error": internet.motivo(e, "No se pudo leer ese archivo. Revisa que haya espacio en el disco.")}, 500)
 
     def do_POST(self):
-        if self.path == "/api/modpack/archivo":
-            return self._recibir_modpack()
+        if self.path in RECIBEN:
+            return self._recibir_archivo()
         if not self._api_ok() or not (self.headers.get("Content-Type") or "").startswith("application/json"):
             return self._json({"error": "prohibido"}, 403)
         largo = int(self.headers.get("Content-Length") or 0)
@@ -506,7 +510,7 @@ class Manejador(BaseHTTPRequestHandler):
                 if SESION._pw is None:
                     return self._json({"error": "sin_sesion"}, 401)
                 return self._json(_gm("lista-ver", _nombre_mundo(d.get("nombre"))))
-            if ruta in ("/api/instalado", "/api/instalar/versiones", "/api/instalar/detalle", "/api/instalar/eula", "/api/modpack/buscar", "/api/modpack/versiones"):
+            if ruta in ("/api/instalado", "/api/instalar/versiones", "/api/instalar/detalle", "/api/instalar/eula", "/api/modpack/buscar", "/api/modpack/versiones", "/api/traer/carpeta"):
                 if SESION._pw is None:
                     return self._json({"error": "sin_sesion"}, 401)
                 if ruta == "/api/instalado":
@@ -514,6 +518,8 @@ class Manejador(BaseHTTPRequestHandler):
                 if ruta == "/api/instalar/eula":
                     return self._json(abrir_eula())
                 try:
+                    if ruta == "/api/traer/carpeta":
+                        return self._json(traidos.carpeta())
                     if ruta == "/api/modpack/buscar":
                         return self._json(modpacks.buscar_modpacks(d.get("texto", "")))
                     if ruta == "/api/modpack/versiones":
@@ -629,6 +635,7 @@ def main():
     if instancia_existente():
         return
     ES_VENTANA[0] = True
+    traidos.limpiar()
     if aplicar_al_abrir():                # hay una version nueva ya bajada: se aplica y se vuelve a abrir sola
         return
     _preparar_linux()

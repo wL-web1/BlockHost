@@ -20,7 +20,7 @@ RUTAS_MIRAR = {
 RUTAS_AYUDANTE = RUTAS_MIRAR | {"/api/mods/buscar", "/api/mods/novedades", "/api/texturas/buscar", "/api/texturas/elegir", "/api/registro", "/api/seguridad", "/api/agente/bajar"}
 ACCIONES_AYUDANTE = {
     "servidor_abrir", "servicio", "mensaje", "expulsar", "teleport", "modo_jugador", "whitelist", "lista_mundo", "regla", "respaldo_ahora", "ajustes_vivo",
-    "ajustes_servidor", "mod_instalar", "mods_actualizar", "mod_estado", "mundo_crear", "mundo_cambiar", "mundo_duplicar", "mundo_renombrar", "mundo_renombrar_activo", "icono_servidor", "pendientes_aplicar", "pendientes_quitar",
+    "ajustes_servidor", "mod_instalar", "mods_actualizar", "mod_estado", "mundo_crear", "mundo_traer", "mundo_cambiar", "mundo_duplicar", "mundo_renombrar", "mundo_renombrar_activo", "icono_servidor", "pendientes_aplicar", "pendientes_quitar",
 }
 # lo que queda escrito en "Quien hizo que": tipo -> (frase, dato que la acompana)
 FRASES = {
@@ -34,7 +34,7 @@ FRASES = {
     "borrar_respaldo": ("Borró un respaldo", "archivo"), "opciones_respaldos": ("Cambió las opciones de los respaldos", None), "ajustes_vivo": ("Cambió los ajustes del servidor", None), "ajustes_servidor": ("Cambió los ajustes del servidor", None),
     "mod_instalar": ("Instaló un mod o plugin", "slug"), "mods_actualizar": ("Actualizó mods o plugins", None), "mod_estado": ("Activó o desactivó un mod o plugin", "archivo"), "mod_borrar": ("Borró un mod o plugin", "archivo"),
     "mods_restaurar": ("Restauró los mods o plugins de antes", None), "loader_actualizar": ("Actualizó Fabric Loader", "version"), "memoria_servidor": ("Cambió la memoria del servidor", None),
-    "mundo_crear": ("Creó un mundo", "nombre"), "mundo_cambiar": ("Cambió de mundo", "nombre"), "mundo_duplicar": ("Duplicó un mundo", "origen"),
+    "mundo_crear": ("Creó un mundo", "nombre"), "mundo_traer": ("Trajo un mundo", "nombre"), "mundo_cambiar": ("Cambió de mundo", "nombre"), "mundo_duplicar": ("Duplicó un mundo", "origen"),
     "mundo_renombrar": ("Cambió el nombre de un mundo", "nombre"), "mundo_renombrar_activo": ("Cambió el nombre de un mundo", "nombre"), "mundo_borrar": ("Borró un mundo", "nombre"),
     "icono_servidor": ("Cambió la imagen del servidor", None), "pendientes_aplicar": ("Aplicó los cambios pendientes", None), "pendientes_quitar": ("Quitó un cambio pendiente", None),
     "energia": ("Apagó la PC del servidor", "modo"), "instalar_servidor": ("Creó un servidor", "version"), "aceptar_eula": ("Aceptó la licencia de Minecraft", None),

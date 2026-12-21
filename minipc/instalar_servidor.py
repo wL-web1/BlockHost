@@ -42,6 +42,7 @@ import modpack  # noqa: E402
 import perfil  # noqa: E402
 import respaldo_diario  # noqa: E402
 import servidores  # noqa: E402
+import traer  # noqa: E402
 from reemplazo import Reemplazo  # noqa: E402
 
 TIPOS = ("vanilla", "paper", "purpur", "fabric", "quilt", "forge", "neoforge")
@@ -733,6 +734,38 @@ def poner_modpack(ruta, pack):
     return [os.path.basename(x) for x in r["omitidos"]]
 
 
+def donde_traer(t):
+    """Lo que eligio la persona: su carpeta o su .zip en esta PC, o el .zip que mando BlockHost."""
+    ruta = str(t.get("ruta") or "") or os.path.join(NOVA, "traer.zip")
+    if not os.path.exists(ruta):
+        fallar(1, "Ya no está lo que elegiste para traer. Elígelo otra vez.")
+    return ruta
+
+
+def poner_traido(ruta, tipo, version, confio):
+    """Copia sus mundos, mods, configuracion y listas. -> lo que dice traer.poner()"""
+    estado(4, "Copiando lo que ya tenías...")
+    try:
+        r = traer.poner(ruta, DIR, tipo, version, confio, lambda pct: pct % 5 == 0 and estado(4, f"Copiando lo que ya tenías: {pct}%..."))
+    except (ValueError, OSError) as e:
+        log(f"traer: {type(e).__name__}: {e}")
+        fallar(4, _frase(e, "No se pudo copiar lo que ya tenías. Prueba otra vez."))
+    log(f"traido: {r['clase']}, mundo {r['mundo']}; apagados por no estar en Modrinth: {r['apartados']}")
+    return r
+
+
+def anotar_jugador(archivo, entrada):
+    """Agrega al jugador sin quitar a los que ya estaban en la lista."""
+    ruta = os.path.join(DIR, archivo)
+    try:
+        with open(ruta, encoding="utf-8") as f:
+            lista = [x for x in json.load(f) if isinstance(x, dict) and x.get("uuid") != entrada["uuid"]]
+    except (OSError, ValueError, TypeError):
+        lista = []
+    with open(ruta, "w", encoding="utf-8") as f:
+        json.dump([*lista, entrada], f, indent=2)
+
+
 def _frase(e, si_no):
     """Lo que dice el error si esta escrito para la persona; si no, la frase de siempre."""
     return str(e) if type(e) in (ValueError, internet.SinInternet) else si_no
@@ -784,6 +817,8 @@ def main():
     if not SIMULAR and not WINDOWS:
         if not shutil.which("systemctl"):
             fallar(1, "Esta PC no usa systemd y no puedo crear el servidor en ella.")
+    traigo = op.get("traer") if isinstance(op.get("traer"), dict) else None
+    ruta_traer, traido = donde_traer(traigo) if traigo else "", None
     pack, mrpack = None, op.get("modpack")
     if isinstance(mrpack, dict):          # el modpack manda: dice el tipo, la version y el cargador
         ruta_pack, pack = abrir_modpack(mrpack)
@@ -850,6 +885,8 @@ def main():
         maximo = max(1, min(int(op.get("max_jugadores") or 10), 100))
     except (TypeError, ValueError):
         maximo = 10
+    if traigo:
+        traido = poner_traido(ruta_traer, tipo, version, traigo.get("confio") is True)
     puerto, puerto_rcon = perfil.puertos_para(PERFIL.id, HOME)
     props = {
         "motd": motd, "difficulty": op.get("dificultad") if op.get("dificultad") in ("peaceful", "easy", "normal", "hard") else "easy",
@@ -862,18 +899,22 @@ def main():
     }
     if pack:
         props.update(pack["ajustes"])          # como se juega (tipo de mundo, volar...); nunca puertos ni claves
+    if traido:
+        suyos = traido["ajustes"]
+        if motd != traido["nombre"]:           # la persona le cambio el nombre
+            suyos = {k: v for k, v in suyos.items() if k != "motd"}
+        props.update({**suyos, "level-name": traido["mundo"]})
     if os.environ.get("BLOCKHOST_PRUEBA_LOCAL") == "1":      # pruebas: solo escucha en esta PC (sin aviso del firewall)
         props["server-ip"] = "127.0.0.1"
-    with open(os.path.join(DIR, "server.properties"), "w") as f:
-        f.write("# Creado por BlockHost\n" + "".join(f"{k}={v}\n" for k, v in props.items()))
+    with open(os.path.join(DIR, "server.properties"), "w", encoding="ascii") as f:
+        f.write("# Creado por BlockHost\n" + "".join(f"{k}={traer.escapar(v)}\n" for k, v in props.items()))
     os.chmod(os.path.join(DIR, "server.properties"), 0o600)
     if jugador:
         u, nombre = uuid_de(jugador)
         if u:
             for archivo, entrada in (("whitelist.json", {"uuid": u, "name": nombre}),
                                      ("ops.json", {"uuid": u, "name": nombre, "level": 4, "bypassesPlayerLimit": True})):
-                with open(os.path.join(DIR, archivo), "w") as f:
-                    json.dump([entrada], f, indent=2)
+                anotar_jugador(archivo, entrada)
         else:
             log(f"No se encontro la cuenta {jugador}; se agrega despues desde el panel.")
     todo_del_usuario(DIR)
@@ -883,6 +924,9 @@ def main():
     instalados, fallidos = [], []
     if pack:
         fallidos = poner_modpack(ruta_pack, pack)
+    elif traido and traido["clase"] == "servidor":
+        estado(5, "Tus mods ya están puestos.")
+        fallidos = traido["apartados"]
     elif not mods:
         estado(5, "Sin mods por ahora (los puedes agregar después).")
     for i, m in enumerate(mods, 1):
@@ -899,6 +943,7 @@ def main():
         _arranque_windows(java, xms, xmx, arranque, tipo, version, loader)
         _esperar_windows()
         reemplazo().terminar()
+        _borrar_traido(op)
         return _terminar(tipo, version, loader, java_n, xmx, instalados, fallidos, anterior, jugador)
     estado(6, "Haciendo que el servidor se prenda solo...")
     os.makedirs(SYSTEMD, exist_ok=True)
@@ -974,7 +1019,18 @@ WantedBy=multi-user.target
         if error:
             log(error)
 
+    _borrar_traido(op)
     _terminar(tipo, version, loader, java_n, xmx, instalados, fallidos, anterior, jugador)
+
+
+def _borrar_traido(op):
+    """El .zip que se mando para traerlo ya no hace falta. Lo que la persona tenia en su carpeta no se toca."""
+    t = op.get("traer")
+    if isinstance(t, dict) and t.get("borrar") is True:
+        try:
+            os.remove(donde_traer(t))
+        except OSError as e:
+            log(f"no se borro la copia de lo traido: {e}")
 
 
 def _terminar(tipo, version, loader, java_n, xmx, instalados, fallidos, anterior, jugador):

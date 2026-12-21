@@ -42,7 +42,7 @@ def versiones_modpack(slug):
     return {"ok": True, "versiones": sorted(res, key=lambda v: not v["terminada"])[:25]}
 
 
-def _guardar(flujo, largo, ruta):
+def guardar_flujo(flujo, largo, ruta):
     with open(ruta, "wb") as f:
         while largo:
             trozo = flujo.read(min(largo, TROZO))
@@ -58,7 +58,7 @@ def recibir(flujo, largo):
         raise ValueError("Ese archivo es demasiado grande para ser un modpack.")
     parcial = SUBIDO + ".part"
     try:
-        _guardar(flujo, largo, parcial)
+        guardar_flujo(flujo, largo, parcial)
         d = modpack.leer(parcial)
     except (ValueError, OSError):
         if os.path.exists(parcial):

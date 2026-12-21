@@ -184,6 +184,10 @@ class Sesion(_Comun):
     def bajar(self, ruta, destino_local):
         self._con_sftp(lambda s, casa: s.get(self._ruta(casa, ruta), destino_local))
 
+    def subir(self, origen_local, ruta):
+        """Como escribir_bytes, sin tener el archivo entero en la memoria."""
+        self._con_sftp(lambda s, casa: s.put(origen_local, self._ruta(casa, ruta)))
+
     def leer_bytes(self, ruta):
         def leer(s, casa):
             with s.file(self._ruta(casa, ruta), "rb") as f:

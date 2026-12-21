@@ -38,6 +38,7 @@ definir("mundos", {
     this.reglas = el("div", { class: "ajustes-rejilla" }, el("p", { class: "muted" }, "Cargando..."));
     vaciar(r, barraPag(this.resumen, el("span", { class: "espacio" }), ay.boton,
         botonIco("reiniciar", "gris", "Actualizar", () => programar()),
+        Modpacks.puedeArchivo() ? boton("Traer mundo", "carpeta", "gris no-mirar", () => Traer.mundo(this)) : null,
         boton("Crear mundo", "mas", "no-mirar", () => this.nuevo())),
       ay.texto, this.estado, this.tabla,
       el("section", { class: "tarjeta" }, h3(0, 0, "Reglas del mundo activo", el("span", { class: "muted peq" }, "Se aplican al instante"),

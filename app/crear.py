@@ -8,6 +8,7 @@ import subprocess
 import diario
 import modpacks
 import perfil
+import traidos
 from nucleo import anotar, cargar
 from ordenes import _texto
 from sesiones import SESION, _winsrv, script_cmd
@@ -108,6 +109,9 @@ def instalar_servidor(d):
           "max_jugadores": max(1, min(maximo, 100)), "ram_mb": ram,
           "mods": list(MODS_FABRIC) if tipo == "fabric" else [], "reemplazar": d.get("reemplazar") is True,
           **({"modpack": m} if (m := modpacks.validar(d)) else {})}
+    t = traidos.validar(d)
+    if t and traidos.ELEGIDO[0]["info"]["clase"] == "servidor":
+        op["mods"] = []          # trae los suyos
     est = estado_instalacion()
     if (est["carpeta"] or est["servicio"]) and not op["reemplazar"]:
         raise ValueError("Ya hay un servidor en esta PC. Marca la casilla para guardarlo aparte y crear uno nuevo.")
@@ -118,6 +122,9 @@ def instalar_servidor(d):
     if op.get("modpack", {}).get("archivo"):
         with open(modpacks.SUBIDO, "rb") as f:
             SESION.escribir_bytes(SESION.en_casa(perfil.DATOS, "modpack.mrpack"), f.read())
+    if t:
+        ruta = traidos.mandar()
+        op["traer"] = {**t, "ruta": ruta, "borrar": ruta in ("", traidos.SUBIDO)}
     with diario.operacion():          # ni un cambio ni el guardian a la vez
         return _empezar(op, est["carpeta"] and op["reemplazar"])
 

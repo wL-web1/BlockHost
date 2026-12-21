@@ -13,6 +13,7 @@ from nucleo import DATOS, LOCK_F, OPERACION, REPO, SISTEMA, anotar, cargar
 ES_VENTANA = [False]                  # True solo en el proceso de la ventana (no en el agente)
 
 
+SIN_VENTANA = "Aquí no se puede elegir una carpeta. Comprímela en un .zip y elige ese archivo."
 ESPERA_CERRAR = "Hay un cambio en curso. BlockHost se cierra solo cuando termine."
 
 
@@ -63,6 +64,18 @@ def ventana_propia(url, esperar=None):
         anotar(f"la ventana propia no abrio ({type(e).__name__}); se usa el navegador")
         return False
     return True
+
+
+def elegir_carpeta():
+    """La ventana del sistema para elegir una carpeta de esta PC. "" si no se eligio."""
+    if not ES_VENTANA[0]:
+        raise ValueError(SIN_VENTANA)
+    import webview
+    if not webview.windows:          # la app se abrio en el navegador
+        raise ValueError(SIN_VENTANA)
+    tipo = webview.FileDialog.FOLDER if hasattr(webview, "FileDialog") else webview.FOLDER_DIALOG
+    elegido = webview.windows[0].create_file_dialog(tipo)
+    return str(elegido[0]) if elegido else ""
 
 
 def _navegadores():

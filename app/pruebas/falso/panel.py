@@ -52,7 +52,7 @@ SIN_SESION = ("/api/ping", "/api/sesion", "/api/actualizacion", "/api/proyecto",
               "/api/prender", "/api/pendientes", "/api/cabeza", "/api/imagen", "/api/abrir_descargas", "/api/reporte")
 ACCIONES = {*S.ACCIONES_VARIOS, "servicio", "whitelist", "rol", "modo_jugador", "rcon", "mensaje", "expulsar", "teleport", "respaldo_ahora", "borrar_respaldo",
             "copiar_respaldo", "restaurar", "opciones_respaldos", "opciones_windows", "firewall_windows", "despertador", "aceptar_eula", "energia", "matar", "prioridad",
-            "regla", "arreglar", "password", "nombre_mensajes", "ajustes_vivo", "lista_mundo", "mundo_renombrar", "mundo_borrar", "mundo_duplicar",
+            "regla", "arreglar", "password", "nombre_mensajes", "ajustes_vivo", "lista_mundo", "mundo_renombrar", "mundo_borrar", "mundo_duplicar", "mundo_traer",
             "mod_borrar", "mods_actualizar", "pendientes_aplicar", "pendientes_quitar", "instalar_servidor", "abrir_pagina_blockhost", "reiniciar_actualizacion", "actualizar_solo", "descargar_actualizacion", "paso", "abrir_tunel",
             *S.CON_REINICIO}
 
@@ -442,6 +442,11 @@ class Panel:
     def recibir_modpack(self, d):
         return {"ok": True, "nombre": "Aldea de Ana", "version": "2.0", "tipo": "neoforge", "minecraft": MC, "loader": "21.4.1", "mods": 34, "solo_jugador": 12}
 
+    def traer(self, d):
+        """Lo que diria de un servidor de Aternos; en Mundos da igual que sea un servidor: solo se trae su mundo."""
+        return {"ok": True, "clase": "servidor", "nombre": "Aldea de Ana", "tipo": "paper", "version": "1.20.4", "loader": "", "version_mundo": "1.20.4", "mundos": ["world"], "mods": 14,
+                "sin_revisar": ["MiPlugin-1.0.jar"], "mb": 412.5, "sin_cuenta": False, "abierto": True}
+
     def detalle_version(self, d):
         t = d.get("tipo")
         if d["version"] not in [*VERSIONES[t], "25w02a"]:
@@ -662,6 +667,8 @@ RUTAS = {
     ("POST", "/api/modpack/versiones"): _fijo({"ok": True, "versiones": [
         {"id": "VERS0002", "nombre": "1.6.1", "tipo": "fabric", "minecraft": MC, "terminada": True}, {"id": "VERS0001", "nombre": "1.5.0", "tipo": "fabric", "minecraft": "1.20.1", "terminada": True}]}),
     ("POST", "/api/modpack/archivo"): Panel.recibir_modpack,
+    ("POST", "/api/traer/archivo"): Panel.traer,
+    ("POST", "/api/traer/carpeta"): Panel.traer,
     ("POST", "/api/para_jugar"): Panel.para_jugar,
     ("POST", "/api/memoria"): _fijo(MEMORIA),
     ("POST", "/api/loader"): _fijo({"ok": True, "actual": "0.16.9", "ultima": "0.16.14", "hay_copia": False, "desactualizado": True}),
