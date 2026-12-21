@@ -37,6 +37,7 @@ import sys
 import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import cambio_version  # noqa: E402
 import internet  # noqa: E402
 import modpack  # noqa: E402
 import perfil  # noqa: E402
@@ -103,9 +104,12 @@ def de_usuario(ruta):
         pass
 
 
+EXTRA = {}          # lo que va en todos los avisos: {"cambio": True} si es el servidor de siempre con otra version
+
+
 def estado(paso, texto, **extra):
     PASO[0] = paso
-    d = {"paso": paso, "total": len(PASOS), "pasos": PASOS, "texto": texto, "hora": time.time(), **extra}
+    d = {"paso": paso, "total": len(PASOS), "pasos": PASOS, "texto": texto, "hora": time.time(), **EXTRA, **extra}
     tmp = ESTADO + ".tmp"
     with open(tmp, "w", encoding="utf-8") as f:
         json.dump(d, f)
@@ -790,6 +794,83 @@ def guardar_config(tipo, version, loader, pack=None):
     os.replace(tmp, ruta)
 
 
+def configurar_nuevo(op, tipo, version, jugador, pack):
+    """La licencia, los ajustes y quien entra en un servidor nuevo. -> (puerto, lo que se trajo de otro o None)"""
+    traigo, traido = op.get("traer"), None
+    with open(os.path.join(DIR, "eula.txt"), "w") as f:      # solo llega aqui si el usuario marco la casilla
+        f.write("# Aceptada por el usuario en BlockHost: https://aka.ms/MinecraftEULA\neula=true\n")
+    with open(os.path.join(DIR, ".novamc-version"), "w") as f:
+        f.write(version + "\n")
+    motd = re.sub(r"[\r\n\\]", "", str(op.get("motd") or "Mi servidor de Minecraft"))[:59]
+    try:
+        maximo = max(1, min(int(op.get("max_jugadores") or 10), 100))
+    except (TypeError, ValueError):
+        maximo = 10
+    if traigo:
+        traido = poner_traido(donde_traer(traigo), tipo, version, traigo.get("confio") is True)
+    puerto, puerto_rcon = perfil.puertos_para(PERFIL.id, HOME)
+    props = {
+        "motd": motd, "difficulty": op.get("dificultad") if op.get("dificultad") in ("peaceful", "easy", "normal", "hard") else "easy",
+        "gamemode": op.get("modo") if op.get("modo") in ("survival", "creative", "adventure") else "survival",
+        "max-players": str(maximo),
+        "white-list": "true", "enforce-whitelist": "true", "spawn-protection": "0", "view-distance": "8",
+        "simulation-distance": "6", "server-port": str(puerto), "enable-rcon": "true", "rcon.port": str(puerto_rcon), "rcon.password": secrets.token_urlsafe(24),
+        "rcon.ip": "127.0.0.1",          # solo Paper y Purpur lo leen; en los demas lo corta rcon_local.py
+        "broadcast-rcon-to-ops": "false", "level-name": "world", "online-mode": "true", "sync-chunk-writes": "false",
+    }
+    if pack:
+        props.update(pack["ajustes"])          # como se juega (tipo de mundo, volar...); nunca puertos ni claves
+    if traido:
+        suyos = traido["ajustes"]
+        if motd != traido["nombre"]:           # la persona le cambio el nombre
+            suyos = {k: v for k, v in suyos.items() if k != "motd"}
+        props.update({**suyos, "level-name": traido["mundo"]})
+    if os.environ.get("BLOCKHOST_PRUEBA_LOCAL") == "1":      # pruebas: solo escucha en esta PC (sin aviso del firewall)
+        props["server-ip"] = "127.0.0.1"
+    with open(os.path.join(DIR, "server.properties"), "w", encoding="ascii") as f:
+        f.write("# Creado por BlockHost\n" + "".join(f"{k}={traer.escapar(v)}\n" for k, v in props.items()))
+    os.chmod(os.path.join(DIR, "server.properties"), 0o600)
+    if jugador:
+        u, nombre = uuid_de(jugador)
+        if u:
+            for archivo, entrada in (("whitelist.json", {"uuid": u, "name": nombre}),
+                                     ("ops.json", {"uuid": u, "name": nombre, "level": 4, "bypassesPlayerLimit": True})):
+                anotar_jugador(archivo, entrada)
+        else:
+            log(f"No se encontro la cuenta {jugador}; se agrega despues desde el panel.")
+    return puerto, traido
+
+
+def cambiar_de_version(antes, tipo, version):
+    """Todo lo de la persona pasa a la version nueva: mundo, ajustes, listas y permisos. -> su puerto"""
+    estado(4, "Copiando tu mundo...")
+    cambio_version.copiar(antes, DIR, tipo, lambda pct: pct % 5 == 0 and estado(4, f"Copiando tu mundo: {pct}%..."))
+    with open(os.path.join(DIR, ".novamc-version"), "w") as f:
+        f.write(version + "\n")
+    return perfil.puerto(perfil.leer_props(DIR))
+
+
+def preparar_cambio(tipo, version):
+    """Antes de apagar nada: que se pueda, que quepa y que pasa con cada mod."""
+    estado(1, "Revisando tus mods y plugins...")
+    try:
+        return cambio_version.preparar(DIR, tipo, version)
+    except (ValueError, OSError) as e:
+        log(f"cambio de version: {type(e).__name__}: {e}")
+        fallar(1, _frase(e, "No se pudo revisar tu servidor. Prueba otra vez."))
+
+
+def _ram_de_antes():
+    """La RAM que ya tenia Minecraft; 0 si no se sabe."""
+    ruta = os.path.join(NOVA, "arranque.json") if WINDOWS else os.path.join(SYSTEMD, PERFIL.servicio + ".service")
+    try:
+        with open(ruta, encoding="utf-8") as f:
+            texto = f.read()
+        return int(json.loads(texto)["xmx"]) if WINDOWS else int(re.search(r"-Xmx(\d+)M", texto).group(1))
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        return 0
+
+
 def main():
     with open(OPCIONES, encoding="utf-8") as f:
         op = json.load(f)
@@ -804,7 +885,10 @@ def main():
         fallar(1, "Esa versión no es válida. Elige otra de la lista.")
     if loader and not LOADER_OK.match(loader):
         fallar(1, "Esa versión no es válida. Elige otra de la lista.")
-    if op.get("eula") is not True:
+    cambiar = op.get("cambiar") is True          # el mismo servidor, con otra version o de otro tipo
+    if cambiar:
+        EXTRA["cambio"] = True
+    elif op.get("eula") is not True:
         fallar(1, "Acepta la licencia de Minecraft (EULA) para seguir.")
     jugador = op.get("jugador") or ""
     if jugador and not re.fullmatch(r"[A-Za-z0-9_]{3,16}", jugador):
@@ -818,7 +902,8 @@ def main():
         if not shutil.which("systemctl"):
             fallar(1, "Esta PC no usa systemd y no puedo crear el servidor en ella.")
     traigo = op.get("traer") if isinstance(op.get("traer"), dict) else None
-    ruta_traer, traido = donde_traer(traigo) if traigo else "", None
+    if traigo:
+        donde_traer(traigo)
     pack, mrpack = None, op.get("modpack")
     if isinstance(mrpack, dict):          # el modpack manda: dice el tipo, la version y el cargador
         ruta_pack, pack = abrir_modpack(mrpack)
@@ -832,6 +917,12 @@ def main():
     libre = shutil.disk_usage(HOME).free // (1024 ** 3)
     if libre < 3:
         fallar(1, f"Hay muy poco espacio libre ({libre} GB). Se necesitan al menos 3 GB.")
+
+    ram = op.get("ram_mb")
+    if cambiar:
+        cambio, ram = preparar_cambio(tipo, version), _ram_de_antes()
+    else:
+        cambio = None
 
     # 2. java (la version la dice Mojang: javaVersion.majorVersion)
     estado(2, f"Viendo qué Java necesita Minecraft {version}...")
@@ -876,47 +967,10 @@ def main():
 
     # 4. configurar
     estado(4, "Configurando el servidor...")
-    with open(os.path.join(DIR, "eula.txt"), "w") as f:      # solo llega aqui si el usuario marco la casilla
-        f.write("# Aceptada por el usuario en BlockHost: https://aka.ms/MinecraftEULA\neula=true\n")
-    with open(os.path.join(DIR, ".novamc-version"), "w") as f:
-        f.write(version + "\n")
-    motd = re.sub(r"[\r\n\\]", "", str(op.get("motd") or "Mi servidor de Minecraft"))[:59]
-    try:
-        maximo = max(1, min(int(op.get("max_jugadores") or 10), 100))
-    except (TypeError, ValueError):
-        maximo = 10
-    if traigo:
-        traido = poner_traido(ruta_traer, tipo, version, traigo.get("confio") is True)
-    puerto, puerto_rcon = perfil.puertos_para(PERFIL.id, HOME)
-    props = {
-        "motd": motd, "difficulty": op.get("dificultad") if op.get("dificultad") in ("peaceful", "easy", "normal", "hard") else "easy",
-        "gamemode": op.get("modo") if op.get("modo") in ("survival", "creative", "adventure") else "survival",
-        "max-players": str(maximo),
-        "white-list": "true", "enforce-whitelist": "true", "spawn-protection": "0", "view-distance": "8",
-        "simulation-distance": "6", "server-port": str(puerto), "enable-rcon": "true", "rcon.port": str(puerto_rcon), "rcon.password": secrets.token_urlsafe(24),
-        "rcon.ip": "127.0.0.1",          # solo Paper y Purpur lo leen; en los demas lo corta rcon_local.py
-        "broadcast-rcon-to-ops": "false", "level-name": "world", "online-mode": "true", "sync-chunk-writes": "false",
-    }
-    if pack:
-        props.update(pack["ajustes"])          # como se juega (tipo de mundo, volar...); nunca puertos ni claves
-    if traido:
-        suyos = traido["ajustes"]
-        if motd != traido["nombre"]:           # la persona le cambio el nombre
-            suyos = {k: v for k, v in suyos.items() if k != "motd"}
-        props.update({**suyos, "level-name": traido["mundo"]})
-    if os.environ.get("BLOCKHOST_PRUEBA_LOCAL") == "1":      # pruebas: solo escucha en esta PC (sin aviso del firewall)
-        props["server-ip"] = "127.0.0.1"
-    with open(os.path.join(DIR, "server.properties"), "w", encoding="ascii") as f:
-        f.write("# Creado por BlockHost\n" + "".join(f"{k}={traer.escapar(v)}\n" for k, v in props.items()))
-    os.chmod(os.path.join(DIR, "server.properties"), 0o600)
-    if jugador:
-        u, nombre = uuid_de(jugador)
-        if u:
-            for archivo, entrada in (("whitelist.json", {"uuid": u, "name": nombre}),
-                                     ("ops.json", {"uuid": u, "name": nombre, "level": 4, "bypassesPlayerLimit": True})):
-                anotar_jugador(archivo, entrada)
-        else:
-            log(f"No se encontro la cuenta {jugador}; se agrega despues desde el panel.")
+    if cambio:
+        puerto, traido = cambiar_de_version(anterior, tipo, version), None
+    else:
+        puerto, traido = configurar_nuevo(op, tipo, version, jugador, pack)
     todo_del_usuario(DIR)
     guardar_config(tipo, version, loader, {"nombre": pack["nombre"], "version": pack["version"], "slug": mrpack.get("slug") or ""} if pack else None)
 
@@ -927,6 +981,14 @@ def main():
     elif traido and traido["clase"] == "servidor":
         estado(5, "Tus mods ya están puestos.")
         fallidos = traido["apartados"]
+    elif cambio:
+        estado(5, "Poniendo tus mods y plugins para esa versión...")
+        try:
+            fallidos = cambio_version.poner_mods(DIR, tipo, *cambio, lambda n, de: estado(5, f"Instalando mods: {n} de {de}..."))
+        except (ValueError, OSError) as e:
+            log(f"mods: {type(e).__name__}: {e}")
+            fallar(5, _frase(e, "No se pudieron cambiar tus mods. Prueba otra vez."))
+        todo_del_usuario(DIR)
     elif not mods:
         estado(5, "Sin mods por ahora (los puedes agregar después).")
     for i, m in enumerate(mods, 1):
@@ -935,7 +997,7 @@ def main():
         (instalados if c == 0 else fallidos).append(m)
 
     # 6. servicio (ExecStart lleva "java ... -Xmx": asi lo entiende Ajustes > Memoria RAM)
-    xmx = ram_mb(op.get("ram_mb"))
+    xmx = ram_mb(ram)
     xms = max(512, xmx // 2 // 256 * 256)
     if WINDOWS:
         estado(6, "Dejándolo listo para prender...")

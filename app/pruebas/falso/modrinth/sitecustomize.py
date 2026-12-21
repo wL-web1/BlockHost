@@ -32,7 +32,10 @@ def _versiones_por_huella(proyectos, cuerpo, ruta):
         for v in p["versiones"]:
             h = v["files"][0]["hashes"][cuerpo["algorithm"]]
             if h in cuerpo["hashes"]:
-                sirven = [x for x in p["versiones"] if set(cuerpo.get("loaders", x["loaders"])) & set(x["loaders"])]
+                sirven = [x for x in p["versiones"] if set(cuerpo.get("loaders", x["loaders"])) & set(x["loaders"])
+                          and set(cuerpo.get("game_versions", x["game_versions"])) & set(x["game_versions"])]
+                if not sirven:
+                    continue
                 res[h] = max(sirven, key=lambda x: x["date_published"]) if ruta.endswith("/update") else v
     return res
 

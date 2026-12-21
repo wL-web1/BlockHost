@@ -8,6 +8,7 @@ import time
 
 from actualizar import buscar_actualizacion, descargar_actualizacion, instalar_actualizacion, poner_actualiza_sola, reiniciar_actualizacion
 from autoapagado import despertador_poner
+from cambiar import cambiar_version
 from cambios import accion_mundos_mods, turno
 from crear import instalar_servidor
 from nucleo import (
@@ -34,6 +35,8 @@ def accion(d):
     tipo = d.get("tipo")
     if tipo == "instalar_servidor":
         return instalar_servidor(d)
+    if tipo == "cambiar_version":
+        return cambiar_version(d)
     if tipo == "actualizar_blockhost":
         return instalar_actualizacion()
     if tipo == "descargar_actualizacion":

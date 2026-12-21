@@ -45,6 +45,7 @@ SERVIDOR = ("prendido", "apagado", "durmiendo", "sin crear", "creando")
 MC = "1.21.4"
 # no todos los programas tienen todas las versiones: la primera es la recomendada
 _TODAS = [MC, "1.21.3", "1.21.1", "1.20.6", "1.20.4", "1.20.1", "1.19.4", "1.18.2", "1.16.5", "1.12.2", "1.8.9"]
+MC_VIEJA = "1.20.4"          # la que dice tener al cambiar de version
 VERSIONES = {"vanilla": _TODAS, "paper": _TODAS, "purpur": _TODAS[:9], "fabric": _TODAS[:10], "quilt": _TODAS[:8], "forge": _TODAS[5:], "neoforge": _TODAS[:5]}
 AGENTES = {"a1b2": "PC-SALA", "dormida": "PC-CUARTO", "huella": "PC-RARA"}
 # rutas que contestan aunque no haya un servidor abierto
@@ -53,7 +54,7 @@ SIN_SESION = ("/api/ping", "/api/sesion", "/api/actualizacion", "/api/proyecto",
 ACCIONES = {*S.ACCIONES_VARIOS, "servicio", "whitelist", "rol", "modo_jugador", "rcon", "mensaje", "expulsar", "teleport", "respaldo_ahora", "borrar_respaldo",
             "copiar_respaldo", "restaurar", "opciones_respaldos", "opciones_windows", "firewall_windows", "despertador", "aceptar_eula", "energia", "matar", "prioridad",
             "regla", "arreglar", "password", "nombre_mensajes", "ajustes_vivo", "lista_mundo", "mundo_renombrar", "mundo_borrar", "mundo_duplicar", "mundo_traer",
-            "mod_borrar", "mods_actualizar", "pendientes_aplicar", "pendientes_quitar", "instalar_servidor", "abrir_pagina_blockhost", "reiniciar_actualizacion", "actualizar_solo", "descargar_actualizacion", "paso", "abrir_tunel",
+            "mod_borrar", "mods_actualizar", "pendientes_aplicar", "pendientes_quitar", "instalar_servidor", "cambiar_version", "abrir_pagina_blockhost", "reiniciar_actualizacion", "actualizar_solo", "descargar_actualizacion", "paso", "abrir_tunel",
             *S.CON_REINICIO}
 
 
@@ -447,6 +448,13 @@ class Panel:
         return {"ok": True, "clase": "servidor", "nombre": "Aldea de Ana", "tipo": "paper", "version": "1.20.4", "loader": "", "version_mundo": "1.20.4", "mundos": ["world"], "mods": 14,
                 "sin_revisar": ["MiPlugin-1.0.jar"], "mb": 412.5, "sin_cuenta": False, "abierto": True}
 
+    def revisar_version(self, d):
+        base = {"ok": True, "tipo": self.tipo, "version": MC_VIEJA}
+        if not d.get("version"):
+            return base
+        return {**base, "usa": "mods", "pierde": "" if d["servidor"] in ("fabric", "quilt", "forge", "neoforge") else "mods", "sumar": 1, "mods": [
+            {"archivo": "fabric-api-0.115.0.jar", "estado": "cambia", "a": "0.140.0"}, {"archivo": "lithium-0.14.3.jar", "estado": "sigue", "a": ""}, {"archivo": "mi-mod-1.0.jar", "estado": "apaga", "a": ""}]}
+
     def detalle_version(self, d):
         t = d.get("tipo")
         if d["version"] not in [*VERSIONES[t], "25w02a"]:
@@ -667,6 +675,7 @@ RUTAS = {
     ("POST", "/api/modpack/versiones"): _fijo({"ok": True, "versiones": [
         {"id": "VERS0002", "nombre": "1.6.1", "tipo": "fabric", "minecraft": MC, "terminada": True}, {"id": "VERS0001", "nombre": "1.5.0", "tipo": "fabric", "minecraft": "1.20.1", "terminada": True}]}),
     ("POST", "/api/modpack/archivo"): Panel.recibir_modpack,
+    ("POST", "/api/version/revisar"): Panel.revisar_version,
     ("POST", "/api/traer/archivo"): Panel.traer,
     ("POST", "/api/traer/carpeta"): Panel.traer,
     ("POST", "/api/para_jugar"): Panel.para_jugar,

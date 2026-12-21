@@ -726,6 +726,10 @@ input, select, textarea { transition: border-color var(--rapido) var(--ease), bo
 .inst-ficha > .columna { flex: 1 1 280px; }
 .inst-contenido > div:empty { display: none; }
 .inst-resumen { display: flex; align-items: center; flex-wrap: wrap; gap: var(--e-2) var(--e-3); min-height: var(--h-mini); }
+.version-grupo { display: flex; gap: var(--e-3); align-items: flex-start; padding: var(--e-2) 0; }
+.version-grupo > .icono { margin-top: 2px; flex: none; }
+.version-textos { display: grid; gap: 2px; }
+.version-grupo[data-estado=apaga] > .icono { color: var(--aviso); }
 .inst-pack { font-weight: var(--p-semi); }
 .inst-tipos { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: var(--e-3); }
 .inst-tipo { position: relative; display: flex; align-items: center; gap: var(--e-4); min-height: 92px; padding: var(--e-4) var(--e-5) var(--e-4) var(--e-4);

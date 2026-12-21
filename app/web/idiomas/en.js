@@ -14,7 +14,8 @@ IDIOMAS.agregar("en", {
   [/^Automático usa el idioma de esta PC \((.+)\)\.$/, "Automatic uses this PC's language ($1)."],
   [/^(\d+) mundos$/, "$1 worlds"],
   [/^(\d+) plugins$/, "$1 plugins"],
-  [/^(.+) ya no se puede descargar para Minecraft (.+)\.$/, "$1 can no longer be downloaded for Minecraft $2."]
+  [/^(.+) ya no se puede descargar para Minecraft (.+)\.$/, "$1 can no longer be downloaded for Minecraft $2."],
+  [/^Se agregan los que hacen falta para los demás: (\d+)\.$/, "The ones the others need are added: $1."]
 ]);
 
 // app.js / index.html -> English (part 1)
@@ -1722,4 +1723,24 @@ IDIOMAS.agregar("en", {
   "De tu Minecraft, de Aternos o de Realms. Se copia: el original no se toca.": "From your Minecraft, Aternos or Realms. It's copied: the original isn't touched.",
   "Mods apagados o sin instalar": "Mods turned off or not installed",
   "Lo que ya tienes": "What you already have",
+  "Otra versión de Minecraft u otro tipo": "Another Minecraft version or another type",
+  "Tu mundo, tus ajustes y tus jugadores se quedan.": "Your world, settings and players stay.",
+  "Ahora tienes ": "You have ",
+  "¿A cuál quieres cambiar?": "Which one do you want to change to?",
+  "Primero se hace un respaldo. Si el servidor no prende, todo vuelve a quedar como estaba. Tarda de 5 a 15 minutos y nadie puede jugar mientras tanto.": "A backup is made first. If the server doesn't turn on, everything goes back to how it was. It takes 5 to 15 minutes and nobody can play meanwhile.",
+  "Es la que ya tienes. Elige otra versión u otro tipo.": "It's the one you already have. Choose another version or another type.",
+  "Revisando tus mods y plugins...": "Checking your mods and plugins...",
+  "Tus mods dejan de funcionar": "Your mods stop working",
+  "Tus plugins dejan de funcionar": "Your plugins stop working",
+  "Ese tipo de servidor no usa mods. Lo que pusieron en el mundo desaparece.": "That type of server doesn't use mods. What they added to the world disappears.",
+  "Ese tipo de servidor no usa plugins. Sus protecciones y comandos dejan de servir.": "That type of server doesn't use plugins. Their protections and commands stop working.",
+  "Tus plugins": "Your plugins",
+  "Tus mods": "Your mods",
+  "Se cambian por los de esa versión": "Replaced with the ones for that version",
+  "Se apagan: no hay para esa versión, o no están en Modrinth": "Turned off: not available for that version, or not on Modrinth",
+  "Siguen igual": "Stay the same",
+  "Los apagados no se borran: están en Contenido. Sin un mod, lo que puso en el mundo puede desaparecer.": "The ones turned off aren't deleted: they're in Content. Without a mod, what it added to the world may disappear.",
+  "Versión cambiada": "Version changed",
+  "No se pudo cambiar la versión": "Couldn't change the version",
+  "Cambiando la versión...": "Changing the version...",
 });

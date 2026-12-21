@@ -701,6 +701,15 @@ IDIOMAS.agregar("en", {
   "Ese mundo está dañado: no se pudo leer su level.dat.": "That world is damaged: its level.dat couldn't be read.",
   "Ese mundo es de una versión muy vieja y no dice cuál. Ábrelo una vez en tu Minecraft, guárdalo y prueba otra vez.": "That world is from a very old version and doesn't say which. Open it once in your Minecraft, save it and try again.",
   "Ese .zip está dañado. Descárgalo otra vez.": "That .zip is damaged. Download it again.",
+  "Cambió la versión del servidor": "Changed the server's version",
+  "Tu servidor ya es así. Elige otra versión u otro tipo.": "Your server is already like that. Choose another version or another type.",
+  "Todavía no hay un servidor. Crea uno primero.": "There's no server yet. Create one first.",
+  "El servidor se apaga en 10 segundos para cambiar de versión.": "The server turns off in 10 seconds to change versions.",
+  "No se pudo revisar tu servidor. Prueba otra vez.": "Couldn't check your server. Try again.",
+  "Copiando tu mundo...": "Copying your world...",
+  "Revisando tus mods y plugins...": "Checking your mods and plugins...",
+  "Poniendo tus mods y plugins para esa versión...": "Setting up your mods and plugins for that version...",
+  "No se pudieron cambiar tus mods. Prueba otra vez.": "Couldn't change your mods. Try again.",
 }, [
   // ---------------------------------------------------------------- cambios con reinicio (mensajes armados por partes)
   [/^(.+) Siguen pendientes\.$/, "$t1 They're still pending."],
@@ -954,5 +963,7 @@ IDIOMAS.agregar("en", {
   [/^Ese mundo es de Minecraft (\S+) y no se puede abrir en (\S+)\. Un mundo no se puede bajar de versión\.$/, "That world is from Minecraft $1 and can't be opened in $2. A world can't go back to an older version."],
   [/^Mundo '(.+)' listo\. Es de Minecraft (\S+): al jugarlo pasa a la (\S+) y ya no se puede abrir en la de antes\.$/, "World '$1' is ready. It's from Minecraft $2: playing it moves it to $3 and it can't be opened in the old one again."],
   [/^Mundo '(.+)' listo\. Toca Jugar para abrirlo\.$/, "World '$1' is ready. Tap Play to open it."],
-  [/^No se pudo copiar: (.+)$/, "Couldn't copy: $1"]
+  [/^No se pudo copiar: (.+)$/, "Couldn't copy: $1"],
+  [/^Tu servidor ya usa Minecraft (\S+) y un mundo no se puede bajar a (\S+)\. Para volver atrás, restaura un respaldo de antes\.$/, "Your server already uses Minecraft $1 and a world can't go back to $2. To go back, restore an earlier backup."],
+  [/^Copiando tu mundo: (\d+)%\.\.\.$/, "Copying your world: $1%..."]
 ]);

@@ -160,6 +160,7 @@ PANTALLAS = (
     # ---- el asistente Crear servidor
     Pantalla("crear", "crear-tipo", ".inst-jugar", servidor="sin crear", vacio=True, angosta=True),
     Pantalla("crear", "crear-modpack", ".c-tienda", CON_MODPACK, servidor="sin crear", vacio=True, angosta=True),
+    Pantalla("crear", "cambiar-version", ".version-grupo", menu("ajustes"), ".categoria[data-cat=version]", angosta=True),
     Pantalla("crear", "crear-traer", ".inst-herr", TRAER, servidor="sin crear", vacio=True, angosta=True),
     Pantalla("crear", "crear-traer-listo", "#traerConfio", TRAER, ".inst-herr .btn.gris", servidor="sin crear", vacio=True, angosta=True),
     Pantalla("crear", "crear-modpack-listo", ".inst-pack", CON_MODPACK, ".c-tienda .btn", "#pag-instalar summary", servidor="sin crear", vacio=True, angosta=True),

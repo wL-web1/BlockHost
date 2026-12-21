@@ -32,7 +32,7 @@ const Traer = {
   },
   usar(pag, info) {
     const s = pag.sel, propio = info.clase === "servidor";
-    Object.assign(s, { para: { ...this.PARA, tipos: propio ? [info.tipo] : TIPOS_SRV.map(t => t[0]) }, traido: { ...info, confio: false },
+    Object.assign(s, { para: { ...this.PARA, tipos: propio ? [info.tipo] : TIPOS_SRV.map(t => t[0]) }, traido: { ...info, confio: false }, cambio: null,
       tipo: info.tipo, version: info.version, suya: true, snapshots: false, loader: info.loader || null, motd: info.nombre || s.motd });
     pag.ir(2);
   },

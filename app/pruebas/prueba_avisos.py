@@ -37,6 +37,7 @@ PANTALLAS_ROTAS = (
     ("fabric loader", "/api/loader", ajuste("loader"), {"modo": "remoto"}),
     ("rendimiento", "/api/procesos", ajuste("rendimiento"), {"modo": "remoto"}),
     ("seguridad", "/api/seguridad", ajuste("seguridad"), {"modo": "remoto"}),
+    ("cambiar la version", "/api/version/revisar", ajuste("version"), {}),
     ("esta PC", "/api/windows", ajuste("pc"), {}),
     ("otras PCs", "/api/agente/pcs", ajuste("otras"), {"modo": "agente"}),
     ("quien hizo que", "/api/agente/bitacora", (*ajuste("otras"), "[data-cat=otras] summary"), {"modo": "agente"}),

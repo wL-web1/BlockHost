@@ -37,7 +37,7 @@ FRASES = {
     "mundo_crear": ("Creó un mundo", "nombre"), "mundo_traer": ("Trajo un mundo", "nombre"), "mundo_cambiar": ("Cambió de mundo", "nombre"), "mundo_duplicar": ("Duplicó un mundo", "origen"),
     "mundo_renombrar": ("Cambió el nombre de un mundo", "nombre"), "mundo_renombrar_activo": ("Cambió el nombre de un mundo", "nombre"), "mundo_borrar": ("Borró un mundo", "nombre"),
     "icono_servidor": ("Cambió la imagen del servidor", None), "pendientes_aplicar": ("Aplicó los cambios pendientes", None), "pendientes_quitar": ("Quitó un cambio pendiente", None),
-    "energia": ("Apagó la PC del servidor", "modo"), "instalar_servidor": ("Creó un servidor", "version"), "aceptar_eula": ("Aceptó la licencia de Minecraft", None),
+    "energia": ("Apagó la PC del servidor", "modo"), "instalar_servidor": ("Creó un servidor", "version"), "cambiar_version": ("Cambió la versión del servidor", "version"), "aceptar_eula": ("Aceptó la licencia de Minecraft", None),
     "actualizar_blockhost": ("Actualizó BlockHost en la PC del servidor", None), "despertador": ("Cambió el apagado automático", None),
     "opciones_windows": ("Cambió las opciones de la PC del servidor", None), "firewall_windows": ("Abrió los puertos en Windows", None), "arreglar": ("Arregló un punto de seguridad", None),
     "matar": ("Cerró un programa de la PC del servidor", None), "prioridad": ("Cambió la prioridad de un programa", None), "password": ("Cambió la contraseña de la PC del servidor", None),

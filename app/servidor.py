@@ -31,6 +31,7 @@ from amigo import por_que_no_entra
 from acciones import abrir_eula, accion, prender
 from actualizar import SECCION_OK, aplicar_al_abrir, info_actualizacion
 from autoapagado import despertador_estado
+from cambiar import revisar_cambio
 from cambios import ESTADO_CAMBIOS, REVISAR_YA, _nombre_mundo, _pendientes, vigilar_pendientes
 from conexion import (
     _aviso_ayudante_viejo, _olvidar_ultimo, _preparar_linux, activar_agente, activar_remoto_ssh, buscar_agentes,
@@ -530,6 +531,10 @@ class Manejador(BaseHTTPRequestHandler):
                 except (OSError, KeyError, IndexError, TypeError) as e:
                     anotar(f"versiones: {type(e).__name__}: {str(e)[:200]}")
                     return self._json({"error": internet.motivo(e, "La página de versiones contestó algo raro. Prueba otra vez.")}, 502)
+            if ruta == "/api/version/revisar":
+                if SESION._pw is None:
+                    return self._json({"error": "sin_sesion"}, 401)
+                return self._json(revisar_cambio(d))
             if ruta == "/api/memoria":
                 if SESION._pw is None:
                     return self._json({"error": "sin_sesion"}, 401)

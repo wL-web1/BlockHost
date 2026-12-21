@@ -156,6 +156,7 @@ const CATEGORIAS = [
   ["seguridad", "seguridad", "Seguridad", "Revisión y bloqueo con PIN"],
   ["pc", "monitor", "Esta PC", "Prender con Windows, no dormir, abrir el puerto"],
   ["otras", "pcs", "Otras PCs", "Quién puede manejar este servidor"],
+  ["version", "reiniciar", "Cambiar la versión", "Otra versión de Minecraft u otro tipo"],
   ["crear", "mas", "Crear otro servidor", "Normal, con plugins o con mods"],     // abre el asistente "instalar"
   ["recorrido", "ayuda", "Ver el recorrido", "Qué hace cada botón de BlockHost"]];
 definir("ajustes", {
@@ -225,7 +226,8 @@ definir("ajustes", {
     this.abrir(sessionStorage.getItem("catAjustes"), true);
   },
   abrir(v, sinCargar) {
-    if (v === "crear") { if (!sinCargar) return irA("instalar"); v = null; }     // no es un panel: lleva al asistente
+    if (v === "crear") { if (!sinCargar) { if (PAGINAS.instalar.sel && PAGINAS.instalar.sel.cambio) PAGINAS.instalar.olvidar(); return irA("instalar"); } v = null; }     // no es un panel: lleva al asistente
+    if (v === "version") { if (!sinCargar) return CambioVersion.abrir(PAGINAS.instalar); v = null; }
     if (v === "recorrido") { if (!sinCargar) return Recorrido.empezar(); v = null; }
     if (v && !this.paneles[v]) v = null;
     const antes = this.cat; this.cat = v || null;
