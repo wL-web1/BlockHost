@@ -274,40 +274,39 @@ async function confiarEnRed() {
   } catch (e) { aviso(e.message, "mal"); }
   return false;
 }
-async function pedirCodigo(cuerpo = {}) {
-  try { return await api("/api/agente/codigo", cuerpo); }
-  catch (e) {
-    if (!(e.datos && e.datos.otra_red)) throw e;
-    if (!await confirmar(TITULO_OTRA_RED, TEXTO_OTRA_RED, false, "Esta también es mi red") || !await confiarEnRed()) return null;
-    return api("/api/agente/codigo", cuerpo);
-  }
+// antes de abrir la ventana del codigo: solo cabe una ventana a la vez
+async function enMiRed() {
+  const r = await api("/api/agente/red").catch(() => ({ casa: true }));       // un BlockHost de antes no lo dice
+  return r.casa || await confirmar(TITULO_OTRA_RED, TEXTO_OTRA_RED, false, "Esta también es mi red") && await confiarEnRed();
 }
 async function agregarOtraPC(alTerminar) {
-  let r;
-  try { r = sesionInfo.agente || estaPCDaCodigos() ? await pedirCodigo() : await prepararEstaPC(); }
-  catch (e) { if (e.message !== "Sin sesion") aviso(e.message, "mal"); return; }
-  if (!r) return;
-  if (!r.codigo) return aviso(r.error || "No se pudo crear el código.", "mal");
-  const cuerpo = el("div", { class: "columna" });
-  let parar = null, permiso = "dueno";
+  if (!sesionInfo.agente && !estaPCDaCodigos()) {          // la primera vez esta PC se prepara
+    const r = await prepararEstaPC();
+    if (!r) return;
+    if (!r.codigo) return aviso(r.error || "No se pudo crear el código.", "mal");
+  }
+  if (!await enMiRed()) return;
+  const cuerpo = el("div", { class: "columna" }), { caja: elegir, eleccion } = elegirPermiso("ayudante");
+  let parar = null;
   const nuevo = async () => {
-    try { const n = await pedirCodigo({ permiso }); if (!n) return; if (n.codigo) pintar(n); else aviso(n.error || "No se pudo crear el código.", "mal"); }
+    try { const n = await api("/api/agente/codigo", datosPermiso(eleccion)); if (n.codigo) pintar(n); else aviso(n.error || "No se pudo crear el código.", "mal"); }
     catch (e) { if (e.message !== "Sin sesion") aviso(e.message, "mal"); }
   };
-  const elegir = elegirPermiso(permiso, v => { permiso = v; nuevo(); });
+  // primero que podra hacer, y luego el codigo: asi no hay un codigo dando vueltas con otro permiso
+  const preguntar = () => vaciar(cuerpo, el("h3", {}, "¿Qué podrá hacer?"), elegir, pie(boton("Crear el código", "llave", "", nuevo)));
   const pintar = r => {
-    const cuenta = el("p", { class: "cuenta" }), codigo = casillasCodigo(r.codigo), pie = el("div", { class: "grupo-btn centrado" });
+    const cuenta = el("p", { class: "cuenta" }), codigo = casillasCodigo(r.codigo), abajo = el("div", { class: "grupo-btn centrado" });
     if (parar) parar();
-    vaciar(cuerpo, elegir, codigo, el("p", { class: "centro" }, PASO_OTRA_PC), cuenta, pie);
+    vaciar(cuerpo, codigo, el("p", { class: "centro" }, PASO_OTRA_PC), cuenta, abajo);
     parar = vigilarCodigo(r.expira_s || 300, { cuenta, vivo: () => cuerpo.isConnected && !$("#cubiertaModal").classList.contains("oculto"),
       alConectar: nombre => { vaciar(cuerpo, alerta("OK", `Listo, ${nombre} ya puede manejar este servidor.`)); alTerminar(); },
       alVencer: () => {
         codigo.classList.add("vencido"); cuenta.textContent = "El código venció.";
-        vaciar(pie, boton("Nuevo código", "reiniciar", "mini", nuevo));
+        vaciar(abajo, boton("Nuevo código", "reiniciar", "mini", nuevo));
       } });
   };
   const abierto = modal([orbe("pcs"), "Agregar otra PC"], cuerpo, [{ texto: "Cerrar", clase: "gris", valor: null }]);
-  pintar(r);     // despues de abrir: la vigilancia se para sola cuando la ventana ya no esta
+  preguntar();
   await abierto;
   if (parar) parar();
   alTerminar();

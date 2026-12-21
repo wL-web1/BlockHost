@@ -17,6 +17,7 @@ from urllib.parse import parse_qsl
 
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..")))
 sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "..", "minipc")))
+import permisos
 from fluidez import veredicto
 
 
@@ -211,7 +212,7 @@ class Panel:
     """Un BlockHost de mentira con su estado en memoria. Se usa con `with` o con cerrar()."""
     ahora = AHORA
 
-    def __init__(self, modo="windows", servidor="prendido", vacio=False, guardados=(), linux=None, actualizacion=None, pendientes=(), puerto=0, otra_red=False, permiso="dueno", fluidez="bien", sin_internet=False, paso="cerrado", pin=None, quieren=(), afuera="si", fijo=None, casa_antes="", tipo="fabric", novedades=(), con_modpack=False, varios=False, trabajo=None, bedrock=None, botones=(), discord=False, guia=False, preparar=None, fabric_viejo=False, dormir_en=None):
+    def __init__(self, modo="windows", servidor="prendido", vacio=False, guardados=(), linux=None, actualizacion=None, pendientes=(), puerto=0, otra_red=False, permiso="dueno", fluidez="bien", sin_internet=False, paso="cerrado", pin=None, quieren=(), afuera="si", fijo=None, casa_antes="", tipo="fabric", novedades=(), con_modpack=False, varios=False, trabajo=None, bedrock=None, botones=(), discord=False, guia=False, preparar=None, fabric_viejo=False, dormir_en=None, medida=()):
         self.fabric_viejo = fabric_viejo
         self.preparar = {"tamano": "mediano", "mundo": "world", "pedido": "correr", "estado": "avanza", "pct": 34.6, "falta_s": 2160, "motivo": "", **preparar} if preparar else None
         if modo not in MODOS or servidor not in SERVIDOR:
@@ -219,7 +220,7 @@ class Panel:
         self.modo = None if modo == "entrada" else modo
         self.linux = modo == "local" if linux is None else linux      # sistema de ESTA PC (no el de la PC del servidor)
         self.fluidez, self.sin_internet, self.paso = fluidez, sin_internet, paso
-        self.otra_red, self.permiso = otra_red, permiso
+        self.otra_red, self.permiso, self.medida = otra_red, permiso, list(medida)
         self.con_modpack = con_modpack
         # los servidores de esa PC; con varios=True hay dos y el abierto es el primero
         self.servidores = [{"id": "principal", "nombre": "" if vacio else "Los primos", "instalado": servidor not in ("sin crear", "creando"), "prendido": servidor == "prendido", "puerto": 25565, "pendientes": 0}]
@@ -315,11 +316,18 @@ class Panel:
                 return 401, {"error": "sin_sesion"}
             if self.bloqueada and ruta not in S.RUTAS_SIN_PIN:
                 return 423, {"error": "sin_pin"}
+            if self.agente and not self._alcanza(ruta, d):
+                return 403, {"ok": False, "error": "Tu PC no tiene permiso para esto.", "sin_permiso": True}
             hacer = RUTAS.get((metodo, ruta))
             if not hacer:
                 return 404, {"error": "no encontrado"}
             r = hacer(self, d)
             return r if isinstance(r, tuple) else (200, r)
+
+    def _alcanza(self, ruta, d):
+        """Como la PC del servidor de verdad: lo que contesta esta PC pasa, y lo demas segun el permiso."""
+        tipo = (d or {}).get("tipo") if ruta == "/api/accion" else None
+        return ruta in S.RUTAS_LOCALES or tipo in S.ACCIONES_LOCALES or permisos.puede(self.permiso, ruta, tipo, self.medida)
 
     # ---- quien esta conectado
     @property
@@ -329,7 +337,7 @@ class Panel:
 
     def sesion(self, d):
         ip = "ip" in self.guardados or self.modo == "remoto"
-        ag = {"id": self.agente, "nombre": AGENTES[self.agente], "modo_real": "windows", "permiso": self.permiso, "protocolo_ok": True} if self.agente else None
+        ag = {"id": self.agente, "nombre": AGENTES[self.agente], "modo_real": "windows", "permiso": self.permiso, "medida": self.medida, "protocolo_ok": True} if self.agente else None
         return {"conectado": self.modo is not None, "modo": self.modo, "puede_local": self.linux, "puede_windows": not self.linux, "guia": self.guia,
                 "host": "192.168.1.60" if ip else "", "usuario": "walter" if ip else "", "usuario_local": "walter", "nombre_mensajes": "Servidor",
                 "macs": [], "sistema": "linux" if self.linux else "windows", "protocolo": S.PROTOCOLO,
@@ -362,7 +370,7 @@ class Panel:
         return {"ok": True, "id": id_ag, "nombre": AGENTES[id_ag]}
 
     def poner_permiso(self, d):
-        self.pcs = [{**p, "permiso": d["permiso"]} if p["id"] == d["id"] else p for p in self.pcs]
+        self.pcs = [{**p, "permiso": d["permiso"], "puede": d.get("puede", [])} if p["id"] == d["id"] else p for p in self.pcs]
         return {"ok": True}
 
     def pausar_pc(self, d):

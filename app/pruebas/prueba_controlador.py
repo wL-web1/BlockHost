@@ -184,7 +184,7 @@ class PruebaControlador(unittest.TestCase):
         self.assertEqual(r, {"ok": True, "mensaje": "eco respaldo_ahora"})
         st, r = self._llamar("GET", "/api/sesion")
         self.assertEqual(r["modo"], "agente")
-        self.assertEqual(r["agente"], {"id": id_ag, "nombre": self.estado["nombre"], "modo_real": "windows", "permiso": "dueno", "protocolo_ok": True})
+        self.assertEqual(r["agente"], {"id": id_ag, "nombre": self.estado["nombre"], "modo_real": "windows", "permiso": "dueno", "medida": [], "protocolo_ok": True})
         self.assertEqual(r["protocolo"], S.PROTOCOLO)
         self.assertEqual(r["ultimo_agente"], {"id": id_ag, "nombre": self.estado["nombre"]})
         self.assertEqual(r["agente_local"], {"activo": False})

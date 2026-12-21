@@ -257,12 +257,12 @@ class PCsConAcceso:
         d = _leer_json(self.ruta, [])
         return d if isinstance(d, list) else []
 
-    def agregar(self, id_pc: str, nombre: str, permiso: str = "dueno") -> str:
+    def agregar(self, id_pc: str, nombre: str, permiso: str = "dueno", puede=()) -> str:
         cred = secrets.token_urlsafe(32)
         ahora = int(time.time())
         with self._lock:
             pcs = [p for p in self._cargar() if p.get("id") != id_pc]
-            pcs.append({"id": id_pc, "nombre": nombre, "hash": _sha(cred), "desde": ahora, "visto": ahora, "permiso": permiso})
+            pcs.append({"id": id_pc, "nombre": nombre, "hash": _sha(cred), "desde": ahora, "visto": ahora, "permiso": permiso, "puede": list(puede)})
             _guardar_json(self.ruta, pcs)
         return cred
 
@@ -294,7 +294,8 @@ class PCsConAcceso:
     def lista(self):
         with self._lock:
             # sin "permiso": PCs de antes de que hubiera permisos, que ya podian hacer todo
-            return [{**{k: p.get(k) for k in ("id", "nombre", "desde", "visto")}, "permiso": p.get("permiso", "dueno"), "pausada": bool(p.get("pausada"))} for p in self._cargar()]
+            return [{**{k: p.get(k) for k in ("id", "nombre", "desde", "visto")}, "permiso": p.get("permiso", "dueno"), "pausada": bool(p.get("pausada")),
+                 **({"puede": p.get("puede") or []} if p.get("permiso") == "medida" else {})} for p in self._cargar()]
 
     def _cambiar(self, id_pc: str, **datos) -> bool:
         with self._lock:
@@ -304,8 +305,8 @@ class PCsConAcceso:
             _guardar_json(self.ruta, [{**p, **datos} if p.get("id") == id_pc else p for p in pcs])
             return True
 
-    def poner_permiso(self, id_pc: str, permiso: str) -> bool:
-        return self._cambiar(id_pc, permiso=permiso)
+    def poner_permiso(self, id_pc: str, permiso: str, puede=()) -> bool:
+        return self._cambiar(id_pc, permiso=permiso, puede=list(puede))
 
     def pausar(self, id_pc: str, si: bool) -> bool:
         return self._cambiar(id_pc, pausada=si)

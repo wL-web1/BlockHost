@@ -5,7 +5,7 @@ const Botones = {
   lista: [], caja: null,
   crear() { return this.caja = el("div"); },
   async cargar() {
-    if (miPermiso() === "mirar") return;
+    if (!puedo("botones")) return;
     try { this.lista = (await api("/api/botones")).botones || []; }
     catch { this.lista = []; }                // esa PC tiene un BlockHost anterior: no hay botones propios
     this.pintar();

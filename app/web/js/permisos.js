@@ -1,35 +1,78 @@
-/* Que puede hacer cada PC con acceso: Dueño, Ayudante o Solo mirar. Quien manda es el programa (app/permisos.py); aqui solo se
-   esconde lo que no se puede tocar: .solo-dueno y .no-mirar (ver app.css). */
+/* Que puede hacer cada PC con acceso: Dueño, Ayudante, Solo mirar o A medida. Quien manda es el programa (app/permisos.py); aqui solo
+   se esconde lo que no se puede tocar: .solo-dueno, .no-mirar y .pide-<interruptor> (ver app.css). */
 "use strict";
 
 const PERMISOS = [
   ["dueno", "Dueño", "Puede hacer todo, también dar acceso, restaurar y borrar."],
   ["ayudante", "Ayudante", "Prende, apaga, invita jugadores y cambia mods. No borra, no restaura y no da acceso."],
-  ["mirar", "Solo mirar", "Ve cómo va el servidor, sin cambiar nada."]];
-const quePuede = v => (PERMISOS.find(p => p[0] === v) || PERMISOS[0])[2];
-const nombrePermiso = v => (PERMISOS.find(p => p[0] === v) || PERMISOS[0])[1];
+  ["mirar", "Solo mirar", "Ve cómo va el servidor, sin cambiar nada."],
+  ["medida", "A medida", "Tú eliges qué puede hacer."]];
+// los de "A medida": (id, nombre, que deja hacer, aviso si es peligroso)
+const INTERRUPTORES = [
+  ["prender", "Prender y apagar", "El servidor, y pasar a otro que ya tengas."],
+  ["jugadores", "Jugadores", "Mensajes, expulsar, mover y la lista blanca."],
+  ["consola", "Consola", "Escribir comandos y hacer operadores.", "Con la consola puede hacer cualquier cosa en el juego."],
+  ["contenido", "Mods y plugins", "Instalar, actualizar y desactivar. No borra.", "Los mods son programas: corren en la PC del servidor."],
+  ["mundos", "Mundos", "Crear, traer, copiar y cambiar de mundo. No borra."],
+  ["respaldos", "Respaldos", "Hacer uno y copiarlo a su PC. No restaura."],
+  ["ajustes", "Ajustes del juego", "Reglas, dificultad, texturas, mensaje e imagen."],
+  ["horarios", "Horarios y descanso", "Reiniciar, prender, apagar y dormir solo."]];
+const AYUDANTE_PUEDE = ["prender", "jugadores", "contenido", "mundos", "respaldos", "ajustes", "botones", "revisar"];
+// lo que hacen los botones "Arreglar", y a quien se le muestran. Lo que no esta es solo del dueño
+const PIDE = { servicio: "prender", whitelist: "jugadores", rol: "consola", respaldo_ahora: "respaldos", ajustes_servidor: "ajustes" };
+
+const dePermiso = v => PERMISOS.find(p => p[0] === v) || PERMISOS[2];
+const nombrePermiso = v => dePermiso(v)[1];
 const miPermiso = () => (sesionInfo.agente && sesionInfo.agente.permiso) || "dueno";
 const soyDueno = () => miPermiso() === "dueno";
+const puedo = que => {
+  const p = miPermiso(), medida = (sesionInfo.agente || {}).medida || [];
+  return p === "dueno" || (p === "ayudante" ? AYUDANTE_PUEDE.includes(que) : p === "medida" && medida.includes(que === "botones" ? "consola" : que));
+};
+const puedoHacer = accion => PIDE[accion.tipo] ? puedo(PIDE[accion.tipo]) : soyDueno();
+// que puede, en una linea. A medida: los nombres de lo que tiene prendido
+function quePuede(permiso, medida) {
+  if (permiso !== "medida") return dePermiso(permiso)[2];
+  const suyos = INTERRUPTORES.filter(i => (medida || []).includes(i[0]));
+  return suyos.length ? crudo(suyos.map(i => tr(i[1])).join(" · ")) : PERMISOS[2][2];
+}
 
 function aplicarPermiso() {
   const p = miPermiso();
   document.body.classList.toggle("no-dueno", p !== "dueno");
   document.body.classList.toggle("solo-mirar", p === "mirar");
+  for (const que of [...INTERRUPTORES.map(i => i[0]), "revisar"]) document.body.classList.toggle("sin-" + que, !puedo(que));
   const viejo = $("#miPermiso"); if (viejo) viejo.remove();
-  if (p !== "dueno") $("#infoConexion").after(el("span", { id: "miPermiso", class: "pill", title: PERMISOS.find(x => x[0] === p)[2] }, nombrePermiso(p)));
+  if (p !== "dueno") $("#infoConexion").after(el("span", { id: "miPermiso", class: "pill" }, nombrePermiso(p)));
 }
 
-// al dar un codigo: "¿Qué podrá hacer?"
-function elegirPermiso(inicial, alCambiar) {
-  const nota = el("p", { class: "muted peq centro" });
-  const botones = PERMISOS.map(([v, t]) => el("button", { type: "button", class: "segmento", "data-permiso": v, onclick: () => { marcar(v); alCambiar(v); } }, t));
+// los interruptores de "A medida". `suyos` es un Set y se va cambiando
+function cajaMedida(suyos) {
+  return el("div", { class: "columna medida" }, INTERRUPTORES.map(([id, nombre, texto, ojo]) => {
+    const sw = interruptor(suyos.has(id), { "aria-label": nombre, "data-puede": id });
+    const nota = ojo ? el("p", { class: "etiqueta-peligro peq" + (suyos.has(id) ? "" : " oculto") }, ico("alerta"), ojo) : null;
+    sw.addEventListener("change", () => { if (sw.checked) suyos.add(id); else suyos.delete(id); if (nota) nota.classList.toggle("oculto", !sw.checked); });
+    return el("div", { class: "opcion-pc" }, control(el("span", {}, el("b", {}, nombre), el("span", { class: "muted peq" }, texto)), sw), nota);
+  }));
+}
+// lo de cada permiso, para empezar "A medida" desde ahi
+const medidaDe = pc => new Set(pc.permiso === "medida" ? pc.puede : pc.permiso === "mirar" ? [] : AYUDANTE_PUEDE.filter(q => INTERRUPTORES.some(i => i[0] === q)));
+
+// al invitar: "¿Qué podrá hacer?". alCambiar(permiso, lista de interruptores)
+function elegirPermiso(inicial) {
+  const nota = el("p", { class: "muted peq centro" }), suyos = medidaDe({}), medida = cajaMedida(suyos), eleccion = { permiso: inicial, puede: suyos };
+  const botones = PERMISOS.map(([v, t]) => el("button", { type: "button", class: "segmento", "data-permiso": v, onclick: () => marcar(v) }, t));
   const marcar = v => {
+    eleccion.permiso = v;
     for (const b of botones) { const si = b.dataset.permiso === v; b.classList.toggle("activo", si); b.setAttribute("aria-pressed", String(si)); }
-    nota.textContent = PERMISOS.find(p => p[0] === v)[2];
+    nota.textContent = dePermiso(v)[2];
+    medida.classList.toggle("oculto", v !== "medida");
   };
   marcar(inicial);
-  return el("div", { class: "columna apretada" }, el("div", { class: "segmentos", role: "group", "aria-label": "Qué podrá hacer esa PC" }, botones), nota);
+  return { eleccion, caja: el("div", { class: "columna apretada" }, el("div", { class: "segmentos varios", role: "group", "aria-label": "Qué podrá hacer esa PC" }, botones), nota, medida) };
 }
+// lo que se manda: los interruptores solo van con "A medida"
+const datosPermiso = e => ({ permiso: e.permiso, ...(e.permiso === "medida" ? { puede: [...e.puede] } : {}) });
 
 // por SSH, quien da los codigos es la PC del servidor y no esta
 const porSSH = () => sesionInfo.modo === "remoto" && !sesionInfo.agente;
@@ -51,18 +94,21 @@ async function invitarAyudante() {
 
 // Ayudantes: cambiar lo que puede hacer una PC que ya tiene acceso
 function selectorPermiso(pc, alCambiar) {
-  const sel = el("select", { "aria-label": `Permiso de ${pc.nombre || "esa PC"}` }, PERMISOS.map(([v, t]) => el("option", { value: v, selected: v === pc.permiso }, t)));
-  sel.addEventListener("change", async () => {
-    const v = sel.value, volver = () => { sel.value = pc.permiso; };
-    if (v === "dueno" && !await confirmar("Hacer dueño", `${pc.nombre || "Esa PC"} podrá hacer todo: dar y quitar acceso, restaurar y borrar.`, false, "Hacer dueño")) return volver();
+  const actual = dePermiso(pc.permiso)[0], quien = pc.nombre || "Esa PC";
+  const sel = el("select", { "aria-label": `Permiso de ${pc.nombre || "esa PC"}` }, PERMISOS.map(([v, t]) => el("option", { value: v, selected: v === actual }, t)));
+  const cambiar = async permiso => {
+    const suyos = medidaDe(pc);
+    if (permiso === "dueno" && !await confirmar("Hacer dueño", `${quien} podrá hacer todo: dar y quitar acceso, restaurar y borrar.`, false, "Hacer dueño")
+      || permiso === "medida" && !await modal(["Qué puede hacer ", crudo(quien)], cajaMedida(suyos), [{ texto: "Cancelar", clase: "gris", valor: false }, { texto: "Guardar", icono: "check", valor: true }])) return void (sel.value = actual);
     try {
-      const r = await api("/api/agente/permiso", { id: pc.id, permiso: v });
+      const r = await api("/api/agente/permiso", { id: pc.id, ...datosPermiso({ permiso, puede: suyos }) });
       if (!r.ok) throw new Error(r.error || "Esa PC ya no tiene acceso.");
       aviso("Permiso cambiado.");
-    } catch (e) { volver(); aviso(e.message, "mal"); }
+    } catch (e) { sel.value = actual; aviso(e.message, "mal"); }
     alCambiar();
-  });
-  return sel;
+  };
+  sel.addEventListener("change", () => cambiar(sel.value));
+  return [sel, actual === "medida" ? botonIco("lapiz", "mini gris", `Cambiar lo que puede hacer ${pc.nombre || "esa PC"}`, () => cambiar("medida")) : null];
 }
 
 // "Quién hizo qué": lo ultimo que se hizo desde cada PC, de todas o de una
@@ -96,7 +142,7 @@ function miAcceso() {
   const ag = sesionInfo.agente;
   if (!ag || ag.id === "local" || soyDueno()) return null;
   return el("div", { class: "lista-filas", id: "miAcceso" }, el("div", { class: "fila-item" }, orbe("llave", ""),
-    el("div", { class: "fila-item-txt" }, el("b", {}, `Tu permiso: ${nombrePermiso(miPermiso())}`), el("span", { class: "muted peq" }, quePuede(miPermiso()))),
+    el("div", { class: "fila-item-txt" }, el("b", {}, `Tu permiso: ${nombrePermiso(miPermiso())}`), el("span", { class: "muted peq" }, quePuede(miPermiso(), ag.medida))),
     boton("Dejar de ayudar", "salir", "mini rojo", dejarDeAyudar)));
 }
 async function dejarDeAyudar() {

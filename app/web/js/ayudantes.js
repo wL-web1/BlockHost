@@ -34,7 +34,7 @@ definir("ayudantes", {
         return el("div", { class: "fila-item", "data-pc": p.id }, orbe("monitor", yo ? "" : "gris"),
           el("div", { class: "fila-item-txt" }, el("span", { class: "pc-nombre" }, p.nombre ? el("b", { "data-no-tr": "" }, p.nombre) : el("b", {}, "PC sin nombre"),
             yo ? el("span", { class: "pill ok" }, "Esta PC") : null, p.pausada ? el("span", { class: "pill aviso" }, "En pausa") : null),
-            el("span", { class: "peq" }, quePuede(p.permiso)),
+            el("span", { class: "peq" }, quePuede(p.permiso, p.puede)),
             el("span", { class: "muted peq" }, `Tiene acceso desde el ${fechaTxt(p.desde)} · Última vez: ${haceTxt(p.visto)}`)),
           el("div", { class: "grupo-btn" }, yo ? el("span", { class: "muted peq" }, nombrePermiso(p.permiso)) : selectorPermiso(p, () => this.cargar()),
             yo ? null : boton(p.pausada ? "Reanudar" : "Pausar", p.pausada ? "play" : "pausa", "mini gris", () => this.pausarPC(p)),

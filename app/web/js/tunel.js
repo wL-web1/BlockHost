@@ -18,7 +18,7 @@ const Tunel = {
     return el("div", { class: "columna" }, motivo ? el("p", {}, motivo) : null, ...guia());
   },
   listo(d, cel, r) {
-    const b = boton("Probar", "red", "mini no-mirar", () => this.probar(d, cel));
+    const b = boton("Probar", "red", "mini pide-revisar", () => this.probar(d, cel));
     if (!r) return alerta("OK", "Ya tienes una dirección para otras casas", "Prueba si contesta antes de mandarla.", b);
     return alerta(r.contesta ? "OK" : r.dudoso ? "INFO" : "AVISO", r.contesta ? "La dirección funciona" : r.dudoso ? "Falta probarla con un amigo" : "La dirección no funciona", r.texto, b);
   },

@@ -48,14 +48,14 @@ const Buscador = {
   seVe(ruta, nodo) {
     const [sec, sub] = ruta.split("/"), menu = $(`#menu [data-pag=${sec}]`);
     if (menu && getComputedStyle(menu).display === "none") return false;
-    if (sec === "consola") return Modo.experto() && soyDueno();
+    if (sec === "consola") return Modo.experto() && puedo("consola");
     const p = PAGINAS[sec];
     if (GRUPOS[sec] && sub) {
       const pieza = p.lista[sub];
       if (p.cajas[sub] ? !p.visibles(sub).length : getComputedStyle(pieza.nodo).display === "none") return false;
     }
     for (let e = nodo; e && !e.classList.contains("pagina"); e = e.parentElement)
-      if (/(^|\s)(solo-|no-mirar)/.test(e.className) && getComputedStyle(e).display === "none") return false;
+      if (/(^|\s)(solo-|no-mirar|pide-)/.test(e.className) && getComputedStyle(e).display === "none") return false;
     return true;
   },
   // { ruta, icono, nombre, donde, claves, nodo }
@@ -83,7 +83,7 @@ const Buscador = {
       if (!Modo.experto() && AJUSTES_EXPERTOS.includes(clave)) continue;
       if (clave === "motd") poner("servidor/identidad", "varita", nombre, seccion("servidor"));
       else if (DISTANCIAS.includes(clave)) poner("servidor/distancias", "ram", nombre, seccion("servidor"));
-      else if (miPermiso() !== "mirar") poner("mundo/reglas", "tareas", nombre, reglas);
+      else if (puedo("ajustes")) poner("mundo/reglas", "tareas", nombre, reglas);
     }
     for (const nombre of Object.values(REGLAS_INFO)) poner("mundo/reglas", "tareas", nombre, reglas);
     // la misma opcion por dos caminos sale una vez

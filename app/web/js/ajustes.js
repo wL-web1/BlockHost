@@ -15,7 +15,7 @@ definir("ajustes", {
     return {
       apariencia: { nodos: panelApariencia(tema) },
       avisos: { nodos: PanelAvisos.crear(), cargar: () => PanelAvisos.cargar() },
-      seguridad: { clase: "no-mirar", nodos: $("#pag-seguridad"), cargar: () => PAGINAS.seguridad.cargar() },
+      seguridad: { clase: "pide-revisar", nodos: $("#pag-seguridad"), cargar: () => PAGINAS.seguridad.cargar() },
       sesion: { nodos: this.sesion, cargar: () => this.pintarSesion() }
     };
   },

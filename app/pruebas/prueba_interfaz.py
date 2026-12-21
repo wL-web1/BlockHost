@@ -273,7 +273,9 @@ PANTALLAS = (
     Pantalla("invitar", "invitar-celular-tunel", ".pasos-tunel", *CELULAR, paso="sin_router", vacio=True, bedrock=BEDROCK, angosta=True),
     Pantalla("inicio", "inicio-solo-mirar", "#miPermiso", modo="agente", permiso="mirar"),
     Pantalla("ajustes", "ajustes-otras-red", "[data-cat=otras] .alerta.AVISO", menu("ayudantes"), modo="agente", otra_red=True),
-    Pantalla("ajustes", "ajustes-otras-codigo", VENTANA + " .codigo", menu("ayudantes"), "[data-cat=otras] .pie-cat .btn:last-child", modo="agente"),
+    Pantalla("ajustes", "ajustes-otras-permiso", VENTANA + " .medida .interruptor", menu("ayudantes"), "[data-cat=otras] .pie-cat .btn:last-child", "#modal [data-permiso=medida]", modo="agente", angosta=True),
+    Pantalla("ajustes", "ajustes-otras-codigo", VENTANA + " .codigo", menu("ayudantes"), "[data-cat=otras] .pie-cat .btn:last-child", "#modal .pie-cat .btn", modo="agente"),
+    Pantalla("ajustes", "ayudantes-medida", "#miPermiso", menu("servidor"), modo="agente", permiso="medida", medida=("horarios", "consola")),
     # ---- el asistente Crear servidor
     Pantalla("crear", "crear-tipo", ".inst-jugar", servidor="sin crear", vacio=True, angosta=True),
     Pantalla("crear", "crear-modpack", ".c-tienda", CON_MODPACK, servidor="sin crear", vacio=True, angosta=True),

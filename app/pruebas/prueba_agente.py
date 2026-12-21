@@ -349,8 +349,8 @@ class PruebaAgente(unittest.TestCase):
         self.assertTrue(b.ultimas()[0]["dato"].startswith("say 22"))
         self.assertLessEqual(len(b.ultimas()[0]["dato"]), permisos.MAX_DATO)
 
-    def test_todas_las_acciones_tienen_frase_y_las_de_ayudante_existen(self):
-        """Una accion nueva tiene que decidir su frase; una del ayudante mal escrita no serviria de nada."""
+    def test_todas_las_acciones_tienen_frase(self):
+        """Una accion nueva tiene que decidir su frase (y su permiso: prueba_permisos)."""
         app_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
         texto = ""
         for n in ("acciones.py", "cambios.py", "varios.py"):
@@ -361,7 +361,46 @@ class PruebaAgente(unittest.TestCase):
         tipos |= set(re.findall(r'"([a-z_]+)":', re.search(r"^PROPIAS = \{(.*?)\}", texto, re.S | re.M).group(1)))
         solo_locales = {"abrir_guia_consolas", "abrir_pagina_blockhost", "abrir_tunel", "actualizar_solo", "copiar_respaldo", "descargar_actualizacion", "reiniciar_actualizacion"}
         self.assertEqual(tipos - solo_locales - set(permisos.FRASES), set())
-        self.assertEqual(permisos.ACCIONES_AYUDANTE - tipos, set())
+
+    # ---------- a medida ----------
+    def _medida(self, *puede, id_pc="pc1"):
+        cred = self._con_permiso("mirar", id_pc)
+        self.assertEqual(self._local("/api/agente/permiso", id=id_pc, permiso="medida", puede=list(puede)), (200, {"ok": True}))
+        return cred
+
+    def test_cada_interruptor_lo_hace_cumplir_el_servidor(self):
+        """Todas las acciones y rutas que existen, por la red: las de otro interruptor dan 403 aunque la pantalla las mandara."""
+        cred = self._medida()
+        pasan = lambda m: m._enviar({"ok": True})
+        with mock.patch.object(self.app.Manejador, "do_POST", pasan), mock.patch.object(self.app.Manejador, "do_GET", pasan), \
+             mock.patch.object(self.app, "puede_tocar", lambda permiso, i: permiso == "ayudante", create=True):
+            for uno in permisos.INTERRUPTORES:
+                self._local("/api/agente/permiso", id="pc1", permiso="medida", puede=[uno])
+                pueden = {uno} | ({"botones"} if uno == "consola" else set())
+                for grupo, tipos in permisos.ACCIONES.items():
+                    for tipo in sorted(tipos):
+                        with self.subTest(interruptor=uno, accion=tipo):
+                            self.assertEqual(self._accion(cred, tipo)[0], 200 if grupo in pueden else 403)
+                for ruta in ("/api/mods/buscar", "/api/texturas/buscar", "/api/agente/permiso", "/api/agente/codigo", "/api/algo_nuevo"):
+                    with self.subTest(interruptor=uno, ruta=ruta):
+                        self.assertEqual(self._llamar("POST", ruta, {}, cred=cred)[0], 200 if permisos.puede("medida", ruta, medida=[uno]) else 403)
+
+    def test_a_medida_se_guarda_se_ve_y_una_app_de_antes_lo_toma_como_mirar(self):
+        cred = self._medida("mundos", "consola")
+        pc, = self.estado["pcs"].lista()
+        self.assertEqual((pc["permiso"], pc["puede"]), ("medida", ["consola", "mundos"]))
+        r = self._llamar("GET", "/api/sesion", cred=cred)[1]
+        self.assertEqual((r["permiso"], r["medida"]), ("mirar", ["consola", "mundos"]))
+        for mal in ({"puede": ["todo"]}, {"puede": "consola"}, {}):
+            self.assertEqual(self._local("/api/agente/permiso", id="pc1", permiso="medida", **mal)[0], 400)
+        self._local("/api/agente/permiso", id="pc1", permiso="mirar")
+        self.assertEqual((self._accion(cred, "rcon", comando="list")[0], "medida" in self._llamar("GET", "/api/sesion", cred=cred)[1]), (403, False))
+
+    def test_un_permiso_guardado_que_no_se_conoce_es_mirar(self):
+        cred = self._con_permiso("ayudante")
+        self.estado["pcs"].poner_permiso("pc1", "capitan")
+        self.assertEqual(self._llamar("GET", "/api/sesion", cred=cred)[1]["permiso"], "mirar")
+        self.assertEqual((self._accion(cred, "servicio")[0], self._llamar("GET", "/api/ping", cred=cred)[0]), (403, 200))
 
     # ---------- pausar, quitar y salirse ----------
     def _local(self, ruta, **datos):
@@ -405,9 +444,9 @@ class PruebaAgente(unittest.TestCase):
         """Entre mirar la credencial y empezar no queda hueco: o se corta la conexion o la peticion no pasa."""
         cred = self._con_permiso("ayudante")
         entrar = self.estado["conexiones"].entrar
-        def en_medio(id_pc, sock):
+        def en_medio(id_pc, *resto):
             self.estado["pcs"].pausar(id_pc, True)             # la pausa llega despues de la primera mirada
-            entrar(id_pc, sock)
+            entrar(id_pc, *resto)
         with mock.patch.object(self.estado["conexiones"], "entrar", en_medio):
             self.assertEqual(self._llamar("GET", "/api/ping", cred=cred)[0], 401)
 

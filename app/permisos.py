@@ -1,30 +1,61 @@
 """Que puede hacer cada PC con acceso, y quien hizo que.
 
-Todo lo que no esta en las listas de abajo es solo del dueno: algo nuevo nace cerrado hasta que alguien decide lo contrario.
-No importa `servidor`: lo usa el agente.
+Cada ruta y cada accion esta en UN grupo de las dos tablas de abajo. Lo que no esta en ninguna es solo del dueno: algo nuevo nace
+cerrado, y prueba_permisos falla hasta que alguien decide en que grupo va. No importa `servidor`: lo usa el agente.
 """
 import json
 import os
 import threading
 import time
 
-DUENO, AYUDANTE, MIRAR = "dueno", "ayudante", "mirar"
-PERMISOS = (DUENO, AYUDANTE, MIRAR)
-NOMBRES = {DUENO: "Dueño", AYUDANTE: "Ayudante", MIRAR: "Solo mirar"}
+DUENO, AYUDANTE, MIRAR, MEDIDA = "dueno", "ayudante", "mirar", "medida"
+PERMISOS = (DUENO, AYUDANTE, MIRAR, MEDIDA)
+NOMBRES = {DUENO: "Dueño", AYUDANTE: "Ayudante", MIRAR: "Solo mirar", MEDIDA: "A medida"}
 MAX_ACCION = 2_500_000          # lo que puede medir lo que se manda a /api/accion: un archivo de texto de 1 MB, escrito en JSON
 
-RUTAS_MIRAR = {
-    "/api/ping", "/api/sesion", "/api/servidores", "/api/estado", "/api/avance", "/api/avisos/eventos", "/api/jugadores", "/api/respaldos", "/api/mundos", "/api/diagnostico", "/api/fluidez", "/api/paso", "/api/tunel", "/api/amigo", "/api/despertador", "/api/horarios", "/api/bedrock",
-    "/api/pendientes", "/api/mundos/lista", "/api/mundos/detalle", "/api/datapacks", "/api/preparar", "/api/roles", "/api/reglas", "/api/loader", "/api/icono", "/api/memoria",
-    "/api/instalado", "/api/cabeza", "/api/iconos_mods", "/api/para_jugar", "/api/paquete", "/api/imagen", "/api/windows", "/api/procesos",
-    "/api/agente/salir",
+# los interruptores de "A medida" (sus textos estan en web/js/permisos.js)
+INTERRUPTORES = ("prender", "jugadores", "consola", "contenido", "mundos", "respaldos", "ajustes", "horarios")
+# estos grupos no se eligen: "ver" lo tienen todos; "botones" son los que el dueno marco (botones.py); "revisar", mirar a fondo la PC
+VER, BOTONES, REVISAR = "ver", "botones", "revisar"
+AYUDANTE_PUEDE = ("prender", "jugadores", "contenido", "mundos", "respaldos", "ajustes")
+
+RUTAS = {
+    VER: {"/api/ping", "/api/sesion", "/api/servidores", "/api/estado", "/api/avance", "/api/avisos/eventos", "/api/jugadores", "/api/respaldos", "/api/mundos",
+          "/api/diagnostico", "/api/fluidez", "/api/paso", "/api/tunel", "/api/amigo", "/api/despertador", "/api/horarios", "/api/bedrock", "/api/pendientes",
+          "/api/mundos/lista", "/api/mundos/detalle", "/api/datapacks", "/api/preparar", "/api/roles", "/api/reglas", "/api/loader", "/api/icono", "/api/memoria", "/api/instalado", "/api/cabeza",
+          "/api/iconos_mods", "/api/para_jugar", "/api/paquete", "/api/imagen", "/api/windows", "/api/procesos", "/api/agente/salir"},
+    "contenido": {"/api/mods/buscar", "/api/mods/novedades"},
+    "respaldos": {"/api/agente/bajar"},
+    "ajustes": {"/api/texturas/buscar", "/api/texturas/elegir"},
+    BOTONES: {"/api/botones"},
+    REVISAR: {"/api/registro", "/api/seguridad", "/api/tunel/probar"},
+    DUENO: {"/api/ajustes_todos", "/api/avisos", "/api/instalar/detalle", "/api/instalar/eula", "/api/instalar/versiones", "/api/modpack/archivo", "/api/modpack/buscar",
+            "/api/modpack/versiones", "/api/traer/archivo", "/api/traer/carpeta", "/api/version/revisar",
+            "/api/agente/bitacora", "/api/agente/codigo", "/api/agente/codigo_estado", "/api/agente/pausar", "/api/agente/pcs", "/api/agente/permiso", "/api/agente/quitar", "/api/agente/red",
+            # cada PC las contesta ella misma, sin pasar por el agente: desde otra no hacen falta
+            "/api/abrir_descargas", "/api/abrir_guia", "/api/actualizacion", "/api/agente/activar", "/api/agente/activar_remoto", "/api/agente/buscar", "/api/agente/emparejar",
+            "/api/agente/estado_local", "/api/agente/olvidar", "/api/agente/prender", "/api/avisos/pc", "/api/buscar", "/api/login", "/api/logout", "/api/pin", "/api/prender",
+            "/api/proyecto", "/api/proyecto/guardar", "/api/proyecto/tarea", "/api/reporte"},
 }
-RUTAS_AYUDANTE = RUTAS_MIRAR | {"/api/tunel/probar", "/api/botones", "/api/mods/buscar", "/api/mods/novedades", "/api/texturas/buscar", "/api/texturas/elegir", "/api/registro", "/api/seguridad", "/api/agente/bajar"}
-ACCIONES_AYUDANTE = {
-    "boton",                 # solo los que el dueno marco para el Ayudante (ver botones.py)
-    "servidor_abrir", "servicio", "seguir_despierto", "mensaje", "expulsar", "teleport", "modo_jugador", "whitelist", "lista_mundo", "regla", "respaldo_ahora", "ajustes_vivo",
-    "ajustes_servidor", "mod_instalar", "mods_actualizar", "mod_estado", "mundo_crear", "mundo_traer", "mundo_cambiar", "mundo_duplicar", "mundo_renombrar", "mundo_renombrar_activo", "icono_servidor", "pendientes_aplicar", "pendientes_quitar",
+ACCIONES = {
+    "prender": {"servicio", "seguir_despierto", "servidor_abrir", "pendientes_aplicar", "pendientes_quitar"},
+    "jugadores": {"mensaje", "expulsar", "teleport", "modo_jugador", "whitelist", "lista_mundo"},
+    "consola": {"rcon", "rol"},                                  # un operador usa los mismos comandos
+    "contenido": {"mod_instalar", "mods_actualizar", "mod_estado"},
+    "mundos": {"mundo_crear", "mundo_traer", "mundo_cambiar", "mundo_duplicar", "mundo_renombrar", "mundo_renombrar_activo"},
+    "respaldos": {"respaldo_ahora"},
+    "ajustes": {"ajustes_vivo", "ajustes_servidor", "regla", "icono_servidor"},
+    "horarios": {"horarios", "despertador"},
+    BOTONES: {"boton"},
+    DUENO: {"servidor_crear", "servidor_nombrar", "servidor_borrar", "instalar_servidor", "cambiar_version", "aceptar_eula", "loader_actualizar", "memoria_servidor", "ajustes_todos",
+            "mod_borrar", "mods_restaurar", "mundo_borrar", "restaurar", "borrar_respaldo", "opciones_respaldos", "botones_guardar", "nombre_mensajes",
+            "paso", "bedrock", "puerto_bedrock", "firewall_windows", "opciones_windows", "energia", "password", "arreglar", "matar", "prioridad",
+            "avisos_guardar", "avisos_probar", "actualizar_blockhost",
+            # de cada PC, sin pasar por el agente
+            "copiar_respaldo", "reiniciar_actualizacion", "descargar_actualizacion", "actualizar_solo", "abrir_pagina_blockhost", "abrir_tunel", "abrir_guia_consolas"},
 }
+_GRUPO_RUTA = {r: g for g, rutas in RUTAS.items() for r in rutas}
+_GRUPO_ACCION = {a: g for g, acciones in ACCIONES.items() for a in acciones}
 # lo que queda escrito en "Quien hizo que": tipo -> (frase, dato que la acompana)
 FRASES = {
     "paso": ("Abrió o cerró la entrada para amigos", None),
@@ -68,13 +99,27 @@ def _legible(dato):
     return texto if len(texto) <= MAX_DATO else texto[:MAX_DATO - 1] + "…"
 
 
-def puede(permiso, ruta, tipo=None):
-    """True si una PC con `permiso` puede llamar a `ruta` (y, en /api/accion, hacer `tipo`)."""
+def grupos(permiso, medida=()):
+    """Los grupos que tiene un permiso. Uno que no se conoce (de un BlockHost mas nuevo) es solo mirar."""
     if permiso == DUENO:
-        return True
-    if ruta == "/api/accion":
-        return permiso == AYUDANTE and tipo in ACCIONES_AYUDANTE
-    return ruta in (RUTAS_AYUDANTE if permiso == AYUDANTE else RUTAS_MIRAR if permiso == MIRAR else ())
+        return {*RUTAS, *ACCIONES}
+    if permiso == AYUDANTE:
+        return {VER, BOTONES, REVISAR, *AYUDANTE_PUEDE}
+    suyos = set(INTERRUPTORES) & set(medida or ()) if permiso == MEDIDA else set()
+    return {VER, *suyos, *((BOTONES,) if "consola" in suyos else ())}
+
+
+def puede(permiso, ruta, tipo=None, medida=()):
+    """True si una PC con `permiso` (y, si es a medida, esos interruptores) puede llamar a `ruta` y, en /api/accion, hacer `tipo`."""
+    grupo = _GRUPO_ACCION.get(tipo, DUENO) if ruta == "/api/accion" else _GRUPO_RUTA.get(ruta, DUENO)
+    return grupo in grupos(permiso, medida)
+
+
+def medida_valida(permiso, medida):
+    """Los interruptores en su orden, o ValueError. Solo "A medida" los lleva."""
+    if permiso not in PERMISOS or permiso == MEDIDA and not (isinstance(medida, list) and all(isinstance(m, str) and m in INTERRUPTORES for m in medida)):
+        raise ValueError("Faltan datos o están mal escritos. Revísalos y prueba otra vez.")
+    return [i for i in INTERRUPTORES if i in medida] if permiso == MEDIDA else []
 
 
 class Bitacora:

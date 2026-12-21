@@ -4,10 +4,12 @@ import os, sys, unittest
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from falso.panel import Panel  # noqa: E402
+import permisos  # noqa: E402
 import prueba_interfaz as pi  # noqa: E402
 from prueba_interfaz import ajuste  # noqa: E402
 
 CONFIRMAR = "#modal .botones .btn:last-child"
+CREAR = "#modal .pie-cat .btn"
 
 
 class PruebaFlujos(pi.ConNavegador):
@@ -111,7 +113,8 @@ class PruebaFlujos(pi.ConNavegador):
                 g.tocar(paso)
             self.assertEqual((confiadas(), panel.codigo), ([], None))
             g.tocar(CONFIRMAR)
-            self.assertEqual(confiadas(), [{}])
+            self.assertEqual((confiadas(), panel.codigo), ([{}], None))
+            g.tocar(CREAR)
             g.p.locator("#modal .codigo").wait_for(state="visible")
             self.assertEqual(g.problemas(), [])
 
@@ -119,7 +122,9 @@ class PruebaFlujos(pi.ConNavegador):
         with Panel(modo="agente") as panel, self.navegador.abrir(panel) as g:
             for paso in (*ajuste("otras"), "[data-cat=otras] .pie-cat .btn:last-child", "#modal .segmento[data-permiso=mirar]"):
                 g.tocar(paso)
-            self.assertEqual(panel.enviadas("/api/agente/codigo"), [{}, {"permiso": "mirar"}])
+            self.assertEqual(panel.enviadas("/api/agente/codigo"), [])         # sin elegir todavia no hay codigo
+            g.tocar(CREAR)
+            self.assertEqual(panel.enviadas("/api/agente/codigo"), [{"permiso": "mirar"}])
             g.tocar(CONFIRMAR)
             g.p.locator("[data-cat=otras] .fila-item select").first.select_option("mirar")
             g.quieta()
@@ -150,11 +155,43 @@ class PruebaFlujos(pi.ConNavegador):
     def test_solo_mirar_no_ve_los_botones_que_cambian_algo(self):
         with Panel(modo="agente", permiso="mirar") as panel, self.navegador.abrir(panel) as g:
             for paso, ocultos in ((pi.menu("inicio"), (".hero [data-foco=prender-apagar]", "#menu button[data-pag=ayudantes]")),
-                                  (pi.menu("deshacer"), ("#pag-deshacer .btn.solo-dueno", "#pag-deshacer .btn.no-mirar"))):
+                                  (pi.menu("deshacer"), ("#pag-deshacer .btn.solo-dueno", "#pag-deshacer .btn.pide-respaldos"))):
                 g.tocar(paso)
                 for selector in ocultos:
                     self.assertGreater(g.p.locator(selector).count(), 0, selector)
                     self.assertEqual(g.p.locator(selector + ":visible").count(), 0, selector)
+
+    def test_a_medida_se_elige_con_interruptores_y_avisa_lo_peligroso(self):
+        with Panel(modo="agente") as panel, self.navegador.abrir(panel) as g:
+            g.tocar(pi.menu("ayudantes"))
+            g.p.locator("[data-pc=b2] select").select_option("medida")
+            ojo = g.p.locator("#modal .etiqueta-peligro:visible")
+            self.assertEqual(ojo.count(), 1)                                   # un Ayudante ya cambia mods
+            g.tocar("#modal [data-puede=consola]")
+            self.assertIn("cualquier cosa en el juego", ojo.first.inner_text())
+            for quitar in ("contenido", "mundos", "ajustes"):
+                g.tocar(f"#modal [data-puede={quitar}]")
+            g.tocar(CONFIRMAR)
+            self.assertEqual(panel.enviadas("/api/agente/permiso"), [{"id": "b2", "permiso": "medida", "puede": ["prender", "jugadores", "respaldos", "consola"]}])
+            self.assertIn("Consola", g.p.locator("[data-pc=b2]").inner_text())
+            g.tocar("[data-pc=b2] .btn[aria-label^='Cambiar lo que puede']")       # y se vuelve a cambiar desde ahi
+            self.assertTrue(g.p.locator("#modal [data-puede=consola]").is_checked())
+            g.tocar("#modal .botones .btn.gris")
+            self.assertEqual((len(panel.enviadas("/api/agente/permiso")), g.problemas()), (1, []))
+
+    def test_cada_interruptor_ensena_lo_suyo_y_nada_mas(self):
+        """La PC falsa contesta 403 como la de verdad (permisos.py): ninguna pantalla pide ni ofrece lo que esa persona no puede."""
+        for uno in permisos.INTERRUPTORES:
+            with self.subTest(uno), Panel(modo="agente", permiso="medida", medida=[uno]) as panel, self.navegador.abrir(panel, experto=True) as g:
+                visto = set()
+                for pagina in ("inicio", "jugadores/conectados", "jugadores/lista", "jugadores/roles", "jugadores/invitar", "mundo/mundos", "mundo/reglas", "contenido/mods",
+                               "contenido/texturas", "deshacer", "servidor/horarios", "servidor/identidad"):
+                    g.p.evaluate("p => irA(p)", pagina)
+                    g.quieta()
+                    visto |= set(g.p.evaluate("""() => [...document.querySelectorAll('[class*=pide-]')].filter(e => e.checkVisibility())
+                        .flatMap(e => [...e.classList].filter(c => c.startsWith('pide-')))"""))
+                self.assertEqual(visto, {"pide-" + uno})
+                self.assertEqual(g.problemas(), [])
 
     def test_elegir_como_se_hacen_los_respaldos(self):
         with Panel() as panel, self.navegador.abrir(panel, experto=False) as g:

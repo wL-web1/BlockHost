@@ -44,9 +44,9 @@ class PruebaTunelApp(unittest.TestCase):
                 paso.pagina_tunel(raro)
 
     def test_solo_mirar_ve_pero_no_prueba(self):
-        self.assertIn("/api/tunel", permisos.RUTAS_MIRAR)
-        self.assertNotIn("/api/tunel/probar", permisos.RUTAS_MIRAR)
-        self.assertIn("/api/tunel/probar", permisos.RUTAS_AYUDANTE)
+        self.assertTrue(permisos.puede("mirar", "/api/tunel"))
+        self.assertFalse(permisos.puede("mirar", "/api/tunel/probar"))
+        self.assertTrue(permisos.puede("ayudante", "/api/tunel/probar"))
 
 
 if __name__ == "__main__":

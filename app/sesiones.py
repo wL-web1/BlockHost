@@ -22,6 +22,7 @@ from datetime import datetime
 import paramiko
 
 import pareo
+import permisos
 import perfil          # de minipc/: nucleo pone esa carpeta en la ruta
 import progreso
 from hijos import entorno_hijo
@@ -441,7 +442,7 @@ class SesionAgente(_Comun):
         self.host, self.usuario, self._pw = self.ip, "", None
         self.modo_real = None
         self.protocolo = None
-        self.permiso = "dueno"
+        self.permiso, self.medida = "dueno", []
 
     @property
     def conectado(self):
@@ -516,6 +517,11 @@ class SesionAgente(_Comun):
             info = json.loads(cuerpo)
             self.modo_real, self.protocolo = info.get("modo"), info.get("protocolo")
             self.permiso = info.get("permiso") or "dueno"      # un BlockHost de antes no manda permiso: podia hacer todo
+            self.medida = [m for m in info.get("medida") or [] if isinstance(m, str)]
+            if isinstance(info.get("medida"), list):
+                self.permiso = permisos.MEDIDA
+            elif self.permiso not in permisos.PERMISOS:        # de un BlockHost mas nuevo
+                self.permiso = permisos.MIRAR
         except (ValueError, AttributeError):
             raise ConnectionError("La PC del servidor contestó algo raro. Actualiza BlockHost en las dos PCs.")
         self._pw = ""                            # los chequeos de siempre (SESION._pw is None) pasan

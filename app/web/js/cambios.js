@@ -71,12 +71,12 @@ const Pendientes = {
         d.ultimo.mensaje, boton("Entendido", "check", "mini gris", () => { localStorage.setItem("pendVisto", String(Date.now())); this.pintar(); })));
     if (lista.length && !d.aplicando) partes.push(el("div", { class: "tarjeta pend-caja" },
       h3("reloj", "naranja", `Cambios pendientes (${lista.length})`, el("span", { class: "acciones" },
-        boton("Aplicar ahora", "play", "mini", () => this.aplicar()),
-        boton("Descartar todos", "basura", "mini gris", () => this.quitar("todos")))),
+        boton("Aplicar ahora", "play", "mini pide-prender", () => this.aplicar()),
+        boton("Descartar todos", "basura", "mini gris pide-prender", () => this.quitar("todos")))),
       el("div", { class: "lista" }, lista.map(p => el("div", { class: "item" },
         ico(p.cuando === "vacio" ? "jugadores" : "reloj"), el("span", {}, p.desc),
         el("span", { class: "der grupo-btn" }, el("span", { class: "muted peq" }, p.cuando === "vacio" ? "cuando no haya nadie" : "cuando toques Aplicar ahora"),
-          botonIco("basura", "mini gris", "Quitar este cambio", () => this.quitar(p.id)))))),
+          botonIco("basura", "mini gris pide-prender", "Quitar este cambio", () => this.quitar(p.id)))))),
       this.hayEsperaVacio() ? el("p", { class: "muted peq" }, "Deja el programa abierto. Mientras espera a que no haya nadie, la sesión no se cierra.") : null));
     vaciar(this.caja, partes);
   },

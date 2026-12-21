@@ -14,7 +14,7 @@ definir("inicio", {
     this.btnNombre = botonIco("lapiz", "mini gris btn-nombre", "Cambiar el nombre", () => this.editarNombre());
     this.cajaNombre = el("div", { class: "srv-nombre-fila" }, this.nombreSrv, this.btnNombre);
     this.datosSrv = el("div", { class: "srv-datos" });
-    this.accionesSrv = el("div", { class: "grupo-btn no-mirar" });
+    this.accionesSrv = el("div", { class: "grupo-btn pide-prender" });
     this.notaSrv = el("div");
     this.stats = el("div", { class: "stats" });
     this.dirs = el("div");
@@ -128,7 +128,7 @@ definir("inicio", {
         boton("Copiar para pedir ayuda", "copiar", "gris mini", () => this.copiarAyuda()),
         boton("Ver registro", "registro", "gris mini", () => this.verRegistro()))),
       el("div", { class: "columna" }, lista.map(p => alerta(NIVEL[p.nivel] || "INFO", p.titulo, p.texto,
-        p.arreglo ? boton(p.arreglo.texto || "Arreglar", p.arreglo.accion ? "varita" : "flecha", "mini", () => this.arreglar(p)) : null,
+        p.arreglo && (p.arreglo.ir || puedoHacer(p.arreglo.accion)) ? boton(p.arreglo.texto || "Arreglar", p.arreglo.accion ? "varita" : "flecha", "mini", () => this.arreglar(p)) : null,
         p.nivel !== "mal" ? botonIco("x", "mini gris", "Ocultar", () => this.ocultar(p)) : null)))));
   },
   ocultar(p) {

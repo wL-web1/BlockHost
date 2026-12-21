@@ -34,7 +34,7 @@ definir("copias", {
     this.salida = nuevaSalida(); this.resp = el("div"); this.avisos = el("div", { class: "columna" }); this.estado = el("div");
     const ay = ayuda("BlockHost comprueba cada respaldo al hacerlo y nunca borra el último bueno. También hace uno antes de crear otro servidor. Restaurar devuelve el mundo a ese día; el de ahora se guarda aparte.");
     vaciar(r, barraPag(el("p", { class: "muted" }, "Para volver atrás si algo sale mal."), el("span", { class: "espacio" }),
-        ay.boton, boton("Crear respaldo ahora", "mas", "no-mirar", () => this.respaldoAhora())),
+        ay.boton, boton("Crear respaldo ahora", "mas", "pide-respaldos", () => this.respaldoAhora())),
       ay.texto, this.estado, this.avisos, this.resp, resultado(this.salida));
   },
   pintarAvisos(rs) {
@@ -49,7 +49,7 @@ definir("copias", {
     this.buenos = rs.respaldos.filter(b => b.bien !== false).length; this.varios = !!rs.lugares; this.fijados = new Set(rs.fijados || []);
     vaciar(this.resp, todos.length ? el("div", { class: "lista-filas" }, todos.map((b, i) => this.fila(b, i === 0)))
       : el("section", { class: "tarjeta" }, vacioBonito("cofre", "No hay respaldos todavía", "Cada día se hace uno automático. También puedes crear uno ahora.",
-        boton("Crear respaldo ahora", "mas", "mini no-mirar", () => this.respaldoAhora()))));
+        boton("Crear respaldo ahora", "mas", "mini pide-respaldos", () => this.respaldoAhora()))));
   },
   fila(b, nuevo) {
     const f = new Date(b.fecha * 1000), fijo = this.fijados.has(b.archivo);
@@ -66,7 +66,7 @@ definir("copias", {
       el("div", { class: "grupo-btn" },
         boton("Restaurar", "historial", "mini gris solo-dueno", () => this.restaurar(b)),
         this.varios ? botonIco("candado", "mini solo-dueno " + (fijo ? "" : "gris"), fijo ? "Dejar que se borre solo" : "Guardar para siempre", () => this.fijar(b, !fijo)) : null,
-        b.aqui ? botonIco("descarga", "mini gris no-mirar", "Copiar a esta PC", () => this.copiar(b)) : null,
+        b.aqui ? botonIco("descarga", "mini gris pide-respaldos", "Copiar a esta PC", () => this.copiar(b)) : null,
         b.aqui ? botonIco("basura", "mini rojo solo-dueno", "Borrar respaldo", () => this.borrar(b)) : null));
   },
   async respaldoAhora() {

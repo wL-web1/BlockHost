@@ -27,7 +27,7 @@ const Franja = {
     if (faltan > FRANJA_AVISO_DORMIR_S) return null;
     const min = Math.max(1, Math.ceil(faltan / 60));
     return el("span", { class: "franja-dato aviso" }, ico("luna"), el("span", {}, `Se duerme en ${min} min`),
-      d.seguir ? boton("Seguir despierto", null, "mini gris no-mirar", () => this.seguir()) : null);
+      d.seguir ? boton("Seguir despierto", null, "mini gris pide-prender", () => this.seguir()) : null);
   },
   async seguir() {
     const r = await hacer({ tipo: "seguir_despierto" });

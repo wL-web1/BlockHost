@@ -12,8 +12,8 @@ definir("reglas", {
     this.reglas = el("div", { class: "ajustes-rejilla" }, el("p", { class: "muted" }, "Cargando..."));
     const ay = ayuda("Dificultad, modo de juego y expulsar inactivos cambian al instante. Lo demás reinicia el servidor (1 a 3 minutos). Si hay gente jugando, te pregunta cuándo.");
     vaciar(r, this.estado,
-      el("section", { class: "tarjeta no-mirar" }, h3(0, 0, "Plantillas"), this.plantillas),
-      el("section", { class: "tarjeta no-mirar" }, h3(0, 0, "Cómo se juega", el("span", { class: "acciones" }, ay.boton)), ay.texto, this.editor.caja),
+      el("section", { class: "tarjeta pide-ajustes" }, h3(0, 0, "Plantillas"), this.plantillas),
+      el("section", { class: "tarjeta pide-ajustes" }, h3(0, 0, "Cómo se juega", el("span", { class: "acciones" }, ay.boton)), ay.texto, this.editor.caja),
       el("section", { class: "tarjeta" }, h3(0, 0, "Reglas del mundo activo", el("span", { class: "muted peq" }, "Se aplican al instante"),
           el("span", { class: "acciones" }, botonIco("reiniciar", "mini gris", "Volver a leer las reglas", () => this.cargarReglas()))),
         this.reglas),
@@ -31,15 +31,15 @@ definir("reglas", {
     const filas = Object.entries(REGLAS_INFO).filter(([k]) => r.reglas[k]).map(([k, t]) => {
       const g = r.reglas[k];
       if (g.tipo === "bool") {
-        const chk = interruptor(g.valor === "true");
+        const chk = interruptor(g.valor === "true", { disabled: !puedo("ajustes") });
         chk.addEventListener("change", async () => {
           const res = await hacer({ tipo: "regla", nombre: g.nombre, valor: chk.checked ? "true" : "false" }, `${t}: ${chk.checked ? "Sí" : "No"}`);
           if (!res.ok) chk.checked = !chk.checked;
         });
         return control(t, chk);
       }
-      const inp = el("input", { type: "number", min: 0, max: 100, value: g.valor, class: "corto", "aria-label": t });
-      return control(t, [inp, botonIco("check", "mini gris", "Aplicar", () => hacer({ tipo: "regla", nombre: g.nombre, valor: String(Math.max(0, Math.min(100, parseInt(inp.value) || 0))) }, "Regla cambiada."))], "div");
+      const inp = el("input", { type: "number", min: 0, max: 100, value: g.valor, class: "corto", "aria-label": t, disabled: !puedo("ajustes") });
+      return control(t, [inp, botonIco("check", "mini gris pide-ajustes", "Aplicar", () => hacer({ tipo: "regla", nombre: g.nombre, valor: String(Math.max(0, Math.min(100, parseInt(inp.value) || 0))) }, "Regla cambiada."))], "div");
     });
     this.leidas = r.reglas; this.sinRepetir();
     filas.forEach(f => { f.dataset.regla = ""; });

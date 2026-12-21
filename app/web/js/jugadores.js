@@ -14,14 +14,14 @@ definir("jugadores", {
     this.rkCab = el("tr"); this.tablaRk = el("div", { class: "tabla-caja" }, el("table", {}, el("thead", {}, this.rkCab), this.rk));
     const ay = ayuda("Operador: puede usar todos los comandos. Jugador: juega normal. Bloqueado: no puede entrar. El modo de juego solo se cambia a quien está jugando.");
     const ayWl = ayuda("Con la lista activada solo entran los que estén en ella. Cada mundo tiene la suya. Los que juegan en consola o celular llevan un punto antes del nombre.");
-    this.wlBoton = boton("…", "candado", "mini gris", () => this.wlCambiar());
+    this.wlBoton = boton("…", "candado", "mini gris pide-jugadores", () => this.wlCambiar());
     this.paneles = {
       conectados: el("div", { class: "panel", id: "jp-conectados", role: "tabpanel", "aria-labelledby": "tab-conectados" }, this.res,
         el("section", { class: "tarjeta" }, h3(0, 0, "Jugando ahora", el("span", { class: "acciones" },
-          boton("Mensaje a todos", "mensaje", "mini gris", () => this.mensaje(true)), boton("Comandos", "consola", "mini gris solo-experto", () => irA("consola")))), this.conect),
+          boton("Mensaje a todos", "mensaje", "mini gris pide-jugadores", () => this.mensaje(true)), boton("Comandos", "consola", "mini gris solo-experto pide-consola", () => irA("consola")))), this.conect),
         this.cajaAct = el("section", { class: "tarjeta oculto" }, h3(0, 0, "Entradas y salidas de hoy"), this.act)),
       lista: el("div", { class: "panel", id: "jp-lista", role: "tabpanel", "aria-labelledby": "tab-lista" },
-        el("section", { class: "tarjeta" }, h3(0, 0, "Lista blanca", el("span", { class: "acciones" }, ayWl.boton, this.wlBoton, boton("Agregar", "mas", "mini", () => this.wlAgregar()))),
+        el("section", { class: "tarjeta" }, h3(0, 0, "Lista blanca", el("span", { class: "acciones" }, ayWl.boton, this.wlBoton, boton("Agregar", "mas", "mini pide-jugadores", () => this.wlAgregar()))),
           ayWl.texto, this.wlEstado, this.wl)),
       roles: el("div", { class: "panel", id: "jp-roles", role: "tabpanel", "aria-labelledby": "tab-roles" },
         el("section", { class: "tarjeta" }, h3(0, 0, "Roles y permisos", el("span", { class: "acciones" }, ay.boton, boton("Actualizar", "reiniciar", "mini gris", () => this.cargarRoles()))),
@@ -55,17 +55,17 @@ definir("jugadores", {
     const ROLES = [["jugador", "Jugador"], ["admin", "Operador"], ["baneado", "Bloqueado"]];
     vaciar(this.roles, cartas(nombres.map(n => {
       const rol = rolDe(n), conectado = online.has(n.toLowerCase());
-      const modo = el("select", { disabled: !conectado, "aria-label": `Modo de juego de ${n}` }, [["", conectado ? "Modo de juego..." : "No está jugando"], ["survival", "Supervivencia"], ["creative", "Creativo"], ["adventure", "Aventura"], ["spectator", "Espectador"]].map(([v, t]) => el("option", { value: v }, t)));
+      const modo = el("select", { class: "pide-jugadores", disabled: !conectado, "aria-label": `Modo de juego de ${n}` }, [["", conectado ? "Modo de juego..." : "No está jugando"], ["survival", "Supervivencia"], ["creative", "Creativo"], ["adventure", "Aventura"], ["spectator", "Espectador"]].map(([v, t]) => el("option", { value: v }, t)));
       modo.addEventListener("change", async () => { if (modo.value) { await hacer({ tipo: "modo_jugador", nombre: n, modo: modo.value }, `Modo de ${n} cambiado.`); modo.value = ""; } });
       return el("div", { class: "carta carta-rol rol-" + rol },
         el("div", { class: "carta-cab" }, avatar(n), el("div", { class: "columna apretada" }, el("b", { class: "carta-titulo" }, n),
           el("span", { class: "grupo-chips" }, el("span", { class: "pill " + PILL[rol][0] }, PILL[rol][1]), conectado ? chip("jugando", null, "verde") : null,
             !r.lista_blanca.some(w => w.toLowerCase() === n.toLowerCase()) ? chip("fuera de la lista", null, "gris") : null))),
-        el("div", { class: "segmentos", role: "group", "aria-label": `Rol de ${n}` }, ROLES.map(([v, t]) => el("button", { type: "button", class: "segmento" + (v === rol ? " activo" : ""), "aria-pressed": String(v === rol),
+        el("div", { class: "segmentos pide-consola", role: "group", "aria-label": `Rol de ${n}` }, ROLES.map(([v, t]) => el("button", { type: "button", class: "segmento" + (v === rol ? " activo" : ""), "aria-pressed": String(v === rol),
           onclick: () => v !== rol && this.cambiarRol(n, rol, { value: v }) }, t))),
         modo);
     }), ["puerta", "Todavía no hay jugadores", "Salen aquí cuando alguien entra o lo agregas a la lista blanca.",
-      boton("Agregar a un amigo", "mas", "mini no-mirar", () => this.wlAgregar())], "c-rol"));
+      boton("Agregar a un amigo", "mas", "mini pide-jugadores", () => this.wlAgregar())], "c-rol"));
   },
   async cambiarRol(n, antes, sel) {
     const nuevo = sel.value;
@@ -92,7 +92,7 @@ definir("jugadores", {
         el("span", { class: "grupo-chips" }, chip(c.bedrock ? "Bedrock" : "Java"), c.modo ? chip(delJuego(c.modo)) : null))),
       medidor("Vida", c.vida, 20, "rojo", "vida-" + c.nombre), medidor("Comida", c.comida, 20, "naranja", "comida-" + c.nombre),
       el("div", { class: "grupo-chips" }, chip(`Nivel ${num(c.nivel)}`, "trofeo"), chip(c.dimension || "?", "red"), chip((c.pos || []).join(" "), "pin")),
-      el("div", { class: "carta-acciones" },
+      el("div", { class: "carta-acciones pide-jugadores" },
         botonIco("mensaje", "mini gris", `Mensaje privado a ${c.nombre}`, con(() => this.mensaje(false), c)),
         botonIco("tp", "mini gris", `Teletransportar a ${c.nombre}`, con(() => this.teletransportar(), c)),
         botonIco("puerta", "mini rojo", `Expulsar a ${c.nombre}`, con(() => this.expulsar(), c))))),
@@ -102,9 +102,9 @@ definir("jugadores", {
     vaciar(this.wlBoton, ico("candado"), activa ? "Desactivar lista" : "Activar lista");
     vaciar(this.wl, (j.lista_blanca || []).length ? el("div", { class: "chips-jug" }, (j.lista_blanca || []).sort((a, b) => a.localeCompare(b)).map(n =>
       el("span", { class: "chip-jug" + ((this.online || []).includes(n) ? " en-linea" : "") + (esNuevo("lista", n) ? " entra" : ""), title: n.startsWith(".") ? "Bedrock" : "Java" }, avatar(n), el("span", {}, n),
-        botonIco("x", "quitar", `Quitar a ${n} de la lista blanca`, () => this.wlQuitar(n)))))
+        botonIco("x", "quitar pide-jugadores", `Quitar a ${n} de la lista blanca`, () => this.wlQuitar(n)))))
       : vacioBonito("puerta", "La lista está vacía", "Agrega a tus amigos para que puedan entrar.",
-        boton("Agregar a un amigo", "mas", "mini no-mirar", () => this.wlAgregar())));
+        boton("Agregar a un amigo", "mas", "mini pide-jugadores", () => this.wlAgregar())));
     this.pintarRanking();
     this.cajaAct.classList.toggle("oculto", !(j.actividad_hoy || []).length);
     vaciar(this.act, (j.actividad_hoy || []).slice().reverse().map(a => el("div", { class: "item" },

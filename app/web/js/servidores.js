@@ -57,7 +57,7 @@ const Servidores = {
   },
   fila(x) {
     const abierto = x.id === servidorAbierto;
-    const op = el("button", { type: "button", class: "bv-opcion" + (abierto ? " abierto" : ""), disabled: abierto || miPermiso() === "mirar" ? "" : null,
+    const op = el("button", { type: "button", class: "bv-opcion" + (abierto ? " abierto" : ""), disabled: abierto || !puedo("prender") ? "" : null,
       onclick: () => $("#modal").cerrar({ abrir: x.id }) },
       Marca.caja(this.clave(x), "servidor"), el("span", { class: "bv-txt" }, el("b", { "data-no-tr": "" }, this.nombre(x)), el("span", {}, this.estado(x))));
     return el("div", { class: "sel-fila" }, op, abierto && soyDueno() ? botonIco("basura", "gris", `Borrar ${this.nombre(x)}`, () => $("#modal").cerrar({ borrar: x.id })) : null);

@@ -92,22 +92,22 @@ def info_anuncio(app, estado):
 class Conexiones:
     """Las peticiones que estan corriendo, por PC: al pausar o quitar a alguien se cortan en ese momento."""
     def __init__(self):
-        self._de, self._lock = {}, threading.Lock()
+        self._de, self._lock = {}, threading.Lock()          # id -> {conexion: su ruta}
 
-    def entrar(self, id_pc, sock):
+    def entrar(self, id_pc, sock, ruta):
         with self._lock:
-            self._de.setdefault(id_pc, set()).add(sock)
+            self._de.setdefault(id_pc, {})[sock] = ruta
 
     def salir(self, id_pc, sock):
         with self._lock:
-            suyas = self._de.get(id_pc, set())
-            suyas.discard(sock)
+            suyas = self._de.get(id_pc, {})
+            suyas.pop(sock, None)
             if not suyas:
                 self._de.pop(id_pc, None)
 
-    def cortar(self, id_pc, salvo=None):
+    def cortar(self, id_pc, salvo=None, sigue=lambda ruta: False):
         with self._lock:
-            suyas = [s for s in self._de.get(id_pc, ()) if s is not salvo]
+            suyas = [s for s, ruta in self._de.get(id_pc, {}).items() if s is not salvo and not sigue(ruta)]
         for s in suyas:
             cortar(s)
 
@@ -228,6 +228,7 @@ def _clase_manejador(app, estado):
         timeout = 60
         _quien = None                     # id de la PC que llama ("local" = esta PC), o None
         _permiso = None                   # lo que puede hacer (permisos.py)
+        _medida = ()                      # y, si es a medida, sus interruptores
         _pc = ""                          # su nombre
         _bien = True                      # si la accion salio bien (para "Quien hizo que")
         _anotada = None                   # con que id esta en estado["conexiones"]
@@ -255,7 +256,7 @@ def _clase_manejador(app, estado):
             if isinstance(datos, dict):
                 self._bien = codigo == 200 and datos.get("ok") is not False
                 if self.path.split("?")[0] == "/api/sesion":
-                    datos = {**datos, "permiso": self._permiso}
+                    datos = {**datos, **self._mi_permiso()}
             if caja and caja["pide"] and isinstance(datos, dict):
                 datos = {k: v for k, v in datos.items() if k != "error"}
                 datos.update({"ok": False, "pide_pw_root": True})
@@ -285,11 +286,11 @@ def _clase_manejador(app, estado):
             pc = estado["pcs"].validar(cred)
             if pc and not self._anotada:      # primero se anota y luego se vuelve a mirar: si la pausan en medio, o se corta o no pasa
                 self._anotada = pc["id"]
-                estado["conexiones"].entrar(pc["id"], self.connection)
+                estado["conexiones"].entrar(pc["id"], self.connection, self.path.split("?")[0])
                 pc = estado["pcs"].validar(cred)
             if not pc:
                 return None
-            self._permiso, self._pc = pc.get("permiso", permisos.DUENO), str(pc.get("nombre") or "")
+            self._permiso, self._medida, self._pc = pc.get("permiso", permisos.DUENO), pc.get("puede") or (), str(pc.get("nombre") or "")
             ahora = time.time()
             if ahora - estado["visto"].get(pc["id"], 0) > TOCAR_CADA_S:
                 estado["visto"][pc["id"]] = ahora
@@ -302,11 +303,18 @@ def _clase_manejador(app, estado):
                 self._tirar_cuerpo()
             return self._enviar({"error": "sin_acceso", **({"motivo": motivo} if motivo else {})}, 401)
 
+        def _mi_permiso(self):
+            """Lo que esta PC puede, para su pantalla. Un BlockHost de antes no conoce "A medida": para el es solo mirar."""
+            if self._permiso == permisos.MEDIDA:
+                return {"permiso": permisos.MIRAR, "medida": list(self._medida)}
+            return {"permiso": self._permiso if self._permiso in permisos.PERMISOS else permisos.MIRAR}
+
         def _no_puede(self, ruta, tipo=None):
             """True (y ya contesto) si el permiso de esta PC no alcanza."""
-            if permisos.puede(self._permiso, ruta, tipo):
+            if permisos.puede(self._permiso, ruta, tipo, self._medida):
                 return False
-            texto = f"Tu PC tiene permiso de {permisos.NOMBRES.get(self._permiso, 'Solo mirar')}. Pídele esto al dueño del servidor."
+            texto = "Tu PC no tiene permiso para esto. Pídeselo al dueño del servidor." if self._permiso == permisos.MEDIDA else \
+                f"Tu PC tiene permiso de {permisos.NOMBRES.get(self._permiso, 'Solo mirar')}. Pídele esto al dueño del servidor."
             self._enviar({"ok": False, "error": texto, "mensaje": texto, "sin_permiso": True}, 403)
             return True
 
@@ -353,8 +361,12 @@ def _clase_manejador(app, estado):
             if ruta == "/api/agente/bajar":
                 return self._bajar()
             if ruta == "/api/botones":
-                return self._enviar(app.ver_botones(self._permiso))
+                return self._enviar(app.ver_botones(self._para_botones()))
             return super().do_GET()
+
+        def _para_botones(self):
+            """Con la consola a medida se tocan los mismos botones que un Ayudante: los que marco el dueno."""
+            return permisos.AYUDANTE if self._permiso == permisos.MEDIDA and permisos.BOTONES in permisos.grupos(self._permiso, self._medida) else self._permiso
 
         def _bajar(self):
             q = urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query)
@@ -438,14 +450,14 @@ def _clase_manejador(app, estado):
                 return self._enviar({"error": OTRA_RED, "otra_red": True}, 409)
             if ruta == "/api/agente/codigo":
                 try:
-                    permiso = self._cuerpo(2000).get("permiso", permisos.DUENO)
+                    d = self._cuerpo(2000)
+                    permiso = d.get("permiso", permisos.DUENO)
+                    medida = permisos.medida_valida(permiso, d.get("puede"))
                 except ValueError:
-                    permiso = None
-                if permiso not in permisos.PERMISOS:
                     return self._enviar({"error": "Faltan datos o están mal escritos. Revísalos y prueba otra vez."}, 400)
                 with estado["lock"]:                      # el permiso va con ese codigo, no con el siguiente
                     codigo = estado["codigos"].nuevo()
-                    estado["permiso_codigo"] = permiso
+                    estado["oferta"] = {"permiso": permiso, "puede": medida}
                 estado["conectada"] = None
                 self._anotar_quien("codigo")
                 app.anotar(f"agente: codigo para emparejar creado (pedido por {self._quien})")
@@ -515,10 +527,15 @@ def _clase_manejador(app, estado):
             except ValueError:
                 d = {}
             id_pc, permiso = d.get("id"), d.get("permiso")
-            if not isinstance(id_pc, str) or permiso not in permisos.PERMISOS:
+            try:
+                medida = permisos.medida_valida(permiso, d.get("puede"))
+                if not isinstance(id_pc, str):
+                    raise ValueError
+            except (ValueError, TypeError):
                 return self._enviar({"error": "Faltan datos o están mal escritos. Revísalos y prueba otra vez."}, 400)
-            ok = estado["pcs"].poner_permiso(id_pc, permiso)
+            ok = estado["pcs"].poner_permiso(id_pc, permiso, medida)
             if ok:
+                estado["conexiones"].cortar(id_pc, salvo=self.connection, sigue=lambda ruta: ruta == "/api/accion" or permisos.puede(permiso, ruta, medida=medida))
                 app.anotar(f"agente: la PC {id_pc} ahora es {permiso} (por {self._quien})")
                 self._anotar_quien("permiso", {"nombre": f"{self._nombre_de(id_pc)}: {permisos.NOMBRES[permiso]}"})
             return self._enviar({"ok": ok})
@@ -539,6 +556,8 @@ def _clase_manejador(app, estado):
                 d, tipo = {}, None
             if not isinstance(tipo, str):
                 return self._enviar({"error": "Faltan datos o están mal escritos. Revísalos y prueba otra vez."}, 400)
+            if self._autenticar() is None:                # mandar el cuerpo pudo tardar: cuenta el permiso de ahora
+                return self._sin_acceso()
             if self._no_puede("/api/accion", tipo):
                 return None
             self._bien = False
@@ -548,7 +567,7 @@ def _clase_manejador(app, estado):
                 self._anotar_quien(tipo, d, self._bien)
 
         def _hacer_accion(self, tipo, cuerpo):
-            if tipo == "boton" and not app.puede_tocar(self._permiso, json.loads(cuerpo).get("id")):
+            if tipo == "boton" and not app.puede_tocar(self._para_botones(), json.loads(cuerpo).get("id")):
                 return self._enviar({"ok": False, "error": "Ese botón es solo del dueño del servidor.", "sin_permiso": True}, 403)
             if tipo == "abrir_pagina_blockhost":
                 return self._enviar({"error": "Esto se abre en tu PC, no en la del servidor."}, 400)
@@ -626,9 +645,9 @@ def _clase_manejador(app, estado):
                     else:
                         cod.usar()
                         estado["intentos"].bien(self.client_address[0])
-                        permiso = estado["permiso_codigo"]
-                        cred = estado["pcs"].agregar(s["id_pc"], s["nombre"], permiso)
-                        estado["bitacora"].anotar(s["id_pc"], s["nombre"], "pc_nueva", {"permiso": permisos.NOMBRES[permiso]})
+                        oferta = estado["oferta"]
+                        cred = estado["pcs"].agregar(s["id_pc"], s["nombre"], **oferta)
+                        estado["bitacora"].anotar(s["id_pc"], s["nombre"], "pc_nueva", {"permiso": permisos.NOMBRES[oferta["permiso"]]})
                         estado["conectada"] = s["nombre"]
             if vencido:
                 return self._enviar({"error": "sin_codigo"}, 409)
@@ -660,7 +679,7 @@ def crear_servidor(app, datos, puerto=PUERTO_TLS, host="0.0.0.0", casa=None):
     yo = _identidad(datos)
     estado = {"codigos": pareo.Codigos(), "intentos": pareo.IntentosPorPC(), "pcs": pareo.PCsConAcceso(os.path.join(datos, "agente-pcs.json")),
               "huella": huella, "id": yo["id"], "nombre": yo["nombre"], "credencial_local": _credencial_local(datos),
-              "casa": casa, "permiso_codigo": permisos.DUENO, "conectada": None,
+              "casa": casa, "oferta": {"permiso": permisos.DUENO, "puede": []}, "conectada": None,
               "bitacora": permisos.Bitacora(os.path.join(datos, "quien-hizo.jsonl")), "sesiones": {}, "visto": {}, "conexiones": Conexiones(), "lock": threading.Lock()}
     ctx = _contexto_tls(cert, llave)
     manejador = _clase_manejador(app, estado)

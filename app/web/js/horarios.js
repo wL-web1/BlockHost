@@ -20,9 +20,9 @@ const Horarios = {
     try { d = await api("/api/horarios"); }
     catch (e) { return vaciar(this.caja, noCargo("No se pudieron leer los horarios", e.message, () => this.cargar())); }
     this.datos = d.horarios;
-    const cambia = soyDueno();
+    const cambia = puedo("horarios");
     vaciar(this.caja,
-      cambia ? null : alerta("INFO", `Tu PC tiene permiso de ${nombrePermiso(miPermiso())}`, "Solo el dueño cambia los horarios."),
+      cambia ? null : alerta("INFO", "Tu PC no cambia los horarios", "Pídeselo al dueño del servidor."),
       d.hay && !d.programado ? alerta("AVISO", "Los horarios no están corriendo", "Están guardados, pero la PC del servidor no los está mirando.",
         cambia ? boton("Reintentar", "reiniciar", "mini gris", () => this.guardar({})) : null) : null,
       this.problema(d.ultimo),

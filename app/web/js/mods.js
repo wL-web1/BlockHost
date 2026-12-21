@@ -51,7 +51,7 @@ definir("mods", {
     this.cajaRes = el("section", { class: "tarjeta oculto" }, h3(0, 0, "Resultados", el("span", { class: "acciones" },
       botonIco("x", "mini gris", "Cerrar resultados", () => this.cajaRes.classList.add("oculto")))), this.resultados);
     vaciar(r,
-      el("section", { class: "buscador" },
+      el("section", { class: "buscador pide-contenido" },
         el("div", { class: "buscador-fila" }, el("label", { class: "buscador-caja" }, ico("buscar"), this.q),
           boton("Buscar", null, "", () => this.verResultados()), ayAgregar.boton),
         chips, ayAgregar.texto),
@@ -101,7 +101,7 @@ definir("mods", {
     vaciar(this.estado, faltan.length ? alerta("AVISO", this.t.falta,
       faltan.map(m => `${m.nombre} necesita: ${m.falta.join(", ")}`).join(" · ")) : null);
     const carta = (m, activo) => {
-      const sw = interruptor(activo, { "data-foco": "mod " + m.archivo, "aria-label": (activo ? "Desactivar " : "Activar ") + m.nombre, title: activo ? "Activo" : "Desactivado" });
+      const sw = interruptor(activo, { "data-foco": "mod " + m.archivo, disabled: !puedo("contenido"), "aria-label": (activo ? "Desactivar " : "Activar ") + m.nombre, title: activo ? "Activo" : "Desactivado" });
       sw.addEventListener("change", () => { sw.checked = activo; this.estadoMod(m, activo ? "desactivar" : "activar"); });
       const tam = m.kb >= 1024 ? num(m.kb / 1024, 1) + " MB" : m.kb + " KB";
       return el("div", { class: "carta carta-mod" + (activo ? "" : " apagado") },
@@ -139,13 +139,13 @@ definir("mods", {
       const f = c.match(/(\d{4})(\d{2})(\d{2})-(\d{2})(\d{2})/);
       return el("div", { class: "fila-item" }, orbe("carpeta", "gris"),
         el("div", { class: "fila-item-txt" }, el("b", {}, f ? `${f[3]}/${f[2]}/${f[1]} ${f[4]}:${f[5]}` : c)),
-        boton("Volver a esta copia", "historial", "mini gris", () => this.restaurar(c)));
+        boton("Volver a esta copia", "historial", "mini gris solo-dueno", () => this.restaurar(c)));
     }), ["carpeta", "Todavía no hay copias", this.t.sinCopias], "lista-filas"));
   },
   // versiones nuevas: se pregunta una vez por cada lista de archivos, no en cada recarga
   buscarNovedades(archivos) {
     const clave = archivos.slice().sort().join("|");
-    if (clave === this.novedadesClave || document.body.classList.contains("solo-mirar")) return;
+    if (clave === this.novedadesClave || !puedo("contenido")) return;
     this.novedadesClave = clave;
     if (!archivos.length) return vaciar(this.nuevas);
     api("/api/mods/novedades", {}).then(r => this.verNovedades(r.novedades || [])).catch(() => { this.novedadesClave = null; });

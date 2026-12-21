@@ -22,7 +22,7 @@ definir("texturas", {
     this.cajaRes = el("section", { class: "tarjeta oculto" }, h3(0, 0, "Resultados", el("span", { class: "acciones" },
       botonIco("x", "mini gris", "Cerrar resultados", () => this.cajaRes.classList.add("oculto")))), this.resultados);
     vaciar(r,
-      el("section", { class: "buscador" },
+      el("section", { class: "buscador pide-ajustes" },
         el("div", { class: "buscador-fila" }, el("label", { class: "buscador-caja" }, ico("buscar"), this.q),
           boton("Buscar", null, "", () => this.verResultados()), ayInfo.boton),
         el("div", { class: "chips" }, el("button", { type: "button", class: "chip filtro", onclick: () => { this.q.value = ""; this.verResultados(); } }, "Populares")),
@@ -32,11 +32,11 @@ definir("texturas", {
       el("div", { class: "seccion-cab" }, el("h2", {}, "Instalado"), el("span", { class: "espacio" }),
         botonIco("reiniciar", "mini gris", "Actualizar", () => programar())),
       this.actual,
-      masDetalles("Usar un enlace propio",
+      el("div", { class: "pide-ajustes" }, masDetalles("Usar un enlace propio",
         el("p", { class: "muted peq" }, "El enlace tiene que descargar el .zip directamente. Dropbox funciona cambiando el final a ?dl=1. Google Drive y MediaFire no funcionan."),
         el("label", { class: "campo" }, el("span", {}, "Enlace de descarga directa"), this.url),
         el("label", { class: "campo solo-experto" }, el("span", {}, "Firma SHA-1 (opcional)"), this.sha),
-        pie(boton("Usar este enlace", "check", "", () => this.usarEnlace()))),
+        pie(boton("Usar este enlace", "check", "", () => this.usarEnlace())))),
       resultado(this.salida));
   },
   verResultados() { this.cajaRes.classList.remove("oculto"); return this.buscar(); },
@@ -62,14 +62,14 @@ definir("texturas", {
         : el("div", { class: "pendiente-nota peq" }, ico("reloj"), "Se quitará el paquete actual. " + Pendientes.textoCuando(p)));
     }
     if (url) {
-      const sw = interruptor(obligatorio, { "aria-label": "Obligatorio", title: "Obligatorio" });
+      const sw = interruptor(obligatorio, { disabled: !puedo("ajustes"), "aria-label": "Obligatorio", title: "Obligatorio" });
       sw.addEventListener("change", () => { sw.checked = obligatorio; this.cambiar({ "require-resource-pack": obligatorio ? "false" : "true" },
         obligatorio ? "Cada jugador podrá elegir si usa el paquete." : "Quien rechace el paquete no podrá entrar al servidor."); });
       lista.push(this.cartaPaquete(url, { pill: el("span", { class: "pill ok" }, ico("check"), "En uso"), cuerpo: [
         el("label", { class: "fila-interruptor peq" }, el("span", {}, "Obligatorio para entrar"), el("span", { class: "espacio" }), sw),
         el("span", { class: "muted peq" }, aj["resource-pack-sha1"] ? "Con firma: el juego lo descarga una sola vez." : "Sin firma: el juego lo puede descargar cada vez."),
         el("div", { class: "carta-acciones" }, el("span", { class: "espacio" }),
-          boton("Quitar", "basura", "mini rojo", () => this.cambiar({ "resource-pack": "", "resource-pack-sha1": "", "require-resource-pack": "false" }, "El servidor dejará de mandar el paquete de texturas.")))] }));
+          boton("Quitar", "basura", "mini rojo pide-ajustes", () => this.cambiar({ "resource-pack": "", "resource-pack-sha1": "", "require-resource-pack": "false" }, "El servidor dejará de mandar el paquete de texturas.")))] }));
     }
     vaciar(this.actual, cartas(lista, ["cuadro", "Sin paquete de texturas", "Elige uno y tus amigos lo ven al entrar.", verPopulares()], "c-mod"));
   },

@@ -56,8 +56,8 @@ class PruebaInvitarAyudante(pi.ConNavegador):
             g.tocar(pi.menu("ayudantes"))
             g.tocar(self.ABRIR)
             g.tocar("[data-camino=pc]")
-            g.p.locator("#modal .codigo").wait_for()
             g.tocar("#modal [data-permiso=ayudante]")
+            g.tocar("#modal .pie-cat .btn")
             g.p.locator("#modal .codigo").wait_for()
             self.assertEqual([c[2] for c in panel.llamadas if c[1] == "/api/agente/codigo"][-1], {"permiso": "ayudante"})
 

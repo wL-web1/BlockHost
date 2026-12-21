@@ -129,7 +129,7 @@ definir("invitar", {
     catch (e) { return vaciar(this.causas, noCargo("No se pudo revisar", e.message, () => this.porQue())); }
     const nivel = c => c.id === "dentro" ? "OK" : "AVISO";
     if (r.causas.length) return vaciar(this.causas, r.causas.map(c => alerta(nivel(c), c.titulo, c.texto,
-      c.arreglo ? boton(c.arreglo.texto, c.arreglo.ir ? "flecha" : "varita", "mini no-mirar", () => this.arreglar(c.arreglo)) : null)));
+      c.arreglo && (c.arreglo.ir || puedoHacer(c.arreglo.accion)) ? boton(c.arreglo.texto, c.arreglo.ir ? "flecha" : "varita", "mini", () => this.arreglar(c.arreglo)) : null)));
     vaciar(this.causas, alerta("OK", "Tu servidor está bien", "Pídele que revise estas cosas:"),
       el("ul", { class: "lista-simple" }, [r.version && !this.enCelular() ? ["Que use ", crudo(r.version), "."] : null, "Que copie la dirección completa, sin espacios.",
         "Si está en otra casa, que no use la dirección de tu casa."].filter(Boolean).map(x => el("li", {}, x))));

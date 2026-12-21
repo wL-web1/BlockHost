@@ -29,7 +29,7 @@ const PaginaGrupos = {
   // segun el permiso, la PC y el modo: un grupo sin nada adentro no sale, y con una sola pieza su titulo sobra
   repasar() {
     for (const [g, , , , suyas] of this.grupos) {
-      const vistas = this.visibles(g), quedan = suyas.length ? vistas.length : Modo.experto() && soyDueno() ? 1 : 0;
+      const vistas = this.visibles(g), quedan = suyas.length ? vistas.length : Modo.experto() && puedo("consola") ? 1 : 0;
       for (const p of suyas) this.lista[p].nodo.classList.toggle("primera", p === vistas[0]);
       this.rejilla.querySelector(`[data-cat=${g}]`).classList.toggle("oculto", !quedan);
       this.cajas[g].classList.toggle("una-pieza", quedan === 1);

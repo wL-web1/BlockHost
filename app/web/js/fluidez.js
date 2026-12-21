@@ -19,9 +19,9 @@ const Fluidez = {
   causa(pagina, otraVez) {
     const d = this.datos;
     if (!this.hay() || d.estado === "bien") return null;
-    const puede = d.arreglo;
+    const puede = d.arreglo && (d.arreglo.ir || puedoHacer(d.arreglo.accion || d.arreglo.cambio));
     return alerta("AVISO", d.titulo, d.texto,
-      puede ? boton(d.arreglo.texto, d.arreglo.ir ? "flecha" : "varita", "mini no-mirar", () => this.arreglar(pagina, d, otraVez)) : null);
+      puede ? boton(d.arreglo.texto, d.arreglo.ir ? "flecha" : "varita", "mini", () => this.arreglar(pagina, d, otraVez)) : null);
   },
   async arreglar(pagina, d, otraVez) {
     const a = d.arreglo;

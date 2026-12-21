@@ -39,8 +39,8 @@ definir("mundos", {
     const ay = ayuda("Solo se juega un mundo a la vez. Los demás quedan guardados y puedes volver cuando quieras. Cada mundo tiene su lista blanca, sus casas y sus inventarios. Los operadores y los mods son los mismos en todos.");
     vaciar(r, barraPag(this.resumen, el("span", { class: "espacio" }), ay.boton,
         botonIco("reiniciar", "gris", "Actualizar", () => programar()),
-        Modpacks.puedeArchivo() ? boton("Traer mundo", "carpeta", "gris no-mirar", () => Traer.mundo(this)) : null,
-        boton("Crear mundo", "mas", "no-mirar", () => this.nuevo())),
+        Modpacks.puedeArchivo() ? boton("Traer mundo", "carpeta", "gris pide-mundos", () => Traer.mundo(this)) : null,
+        boton("Crear mundo", "mas", "pide-mundos", () => this.nuevo())),
       ay.texto, this.estado, this.tabla, this.preparar = Preparar.panel(this),
       resultado(this.salida));
   },
@@ -110,14 +110,14 @@ definir("mundos", {
         m.activo ? el("span", { class: "pill ok" }, "Jugando") : m.copia ? el("span", { class: "pill gris" }, "Copia") : null),
       el("span", { class: "muted peq" }, m.copia ? "Se guardó sola al restaurar un respaldo." : "Jugado: " + fechaCorta(m.jugado)),
       el("div", { class: "carta-acciones" },
-        m.activo ? null : boton("Jugar", "play", "mini no-mirar", () => this.cambiar(m)),
+        m.activo ? null : boton("Jugar", "play", "mini pide-mundos", () => this.cambiar(m)),
         el("span", { class: "espacio" }),
         botonIco("info", "mini gris", "Ver todos los datos del mundo", () => this.detalles(m)),
-        botonIco("lista", "mini gris", "Lista blanca de este mundo", () => this.listaBlanca(m)),
-        botonIco("lapiz", "mini gris no-mirar", "Cambiar nombre", () => this.renombrar(m)),
-        botonIco("copiar", "mini gris no-mirar", "Hacer una copia", () => this.duplicar(m)),
+        botonIco("lista", "mini gris pide-jugadores", "Lista blanca de este mundo", () => this.listaBlanca(m)),
+        botonIco("lapiz", "mini gris pide-mundos", "Cambiar nombre", () => this.renombrar(m)),
+        botonIco("copiar", "mini gris pide-mundos", "Hacer una copia", () => this.duplicar(m)),
         m.activo ? null : botonIco("basura", "mini rojo solo-dueno", "Borrar mundo", () => this.borrar(m))))),
-      ["terreno", "Aquí falta un mundo", "Crea uno normal, plano o con la semilla que quieras.", boton("Crear el primero", "mas", "mini no-mirar", () => this.nuevo())], "c-mundo"));
+      ["terreno", "Aquí falta un mundo", "Crea uno normal, plano o con la semilla que quieras.", boton("Crear el primero", "mas", "mini pide-mundos", () => this.nuevo())], "c-mundo"));
   },
   async nuevo() {
     const nombre = el("input", { type: "text", placeholder: "ej: survival2", maxlength: 40 });
