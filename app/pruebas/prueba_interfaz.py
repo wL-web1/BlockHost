@@ -78,6 +78,7 @@ PENDIENTES = ({"id": "p1", "tipo": "mod_instalar", "datos": {"slug": "ferrite-co
 
 NUEVAS = ({"archivo": "LuckPerms-5.4.150.jar", "nombre": "LuckPerms", "de": "5.4.150", "a": "5.5.95"}, {"archivo": "Vault-1.7.3.jar", "nombre": "Vault", "de": "1.7.3", "a": "1.7.4"})
 INVITAR = "#btnInvitar"
+REPORTAR = ("[data-tema=reporte]", "#temaAyuda .btn")
 CELULAR = (INVITAR, "#tab-celular")
 BOTONES = ({"nombre": "Hacer de día", "comando": "time set day", "ayudante": True}, {"nombre": "Quitar la lluvia", "comando": "weather clear"},
            {"nombre": "A dormir", "comando": "say A dormir, ya es tarde", "confirmar": True})
@@ -119,8 +120,10 @@ PANTALLAS = (
     Pantalla("inicio", "servidores", VENTANA, "#infoConexion", modo="agente", guardados=("a1b2", "dormida")),
     Pantalla("inicio", "servidores-varios", VENTANA, "#infoConexion", modo="windows", varios=True, guardados=("a1b2",)),
     Pantalla("inicio", "consola", ".consola", menu("consola"), angosta=True, experto=True),
-    Pantalla("inicio", "ayuda-reporte", VENTANA, menu("ayuda"), "#ayuda-reporte .btn"),
-    Pantalla("inicio", "ayuda", ".ayuda-rejilla", menu("ayuda"), angosta=True),
+    Pantalla("inicio", "ayuda-reporte", VENTANA, menu("ayuda"), *REPORTAR),
+    Pantalla("inicio", "ayuda", "#temasAyuda", menu("ayuda"), angosta=True),
+    Pantalla("inicio", "ayuda-tema", "#temaAyuda", menu("ayuda"), "[data-tema=amigo]", angosta=True),
+    Pantalla("inicio", "ayuda-nada", "#pag-ayuda .vacio", menu("ayuda"), ("#pag-ayuda input", "zzz")),
     # ---- Jugadores, Contenido y Respaldos
     Pantalla("contenido", "jugadores-conectados", ".c-jug", menu("jugadores"), angosta=True),
     Pantalla("contenido", "jugadores-lista", "#jp-lista .chip-jug", menu("jugadores"), "#tab-lista"),

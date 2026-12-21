@@ -6,7 +6,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from falso.panel import Panel  # noqa: E402
 import extraer_textos  # noqa: E402
 import prueba_interfaz as pi  # noqa: E402
-from prueba_interfaz import ajuste, menu  # noqa: E402
+from prueba_interfaz import REPORTAR, ajuste, menu  # noqa: E402
 
 # lo que manda Python cuando algo truena de verdad
 TRUENO = "No se pudo leer level.dat: [Errno 5] Input/output error (OSError)"
@@ -52,7 +52,7 @@ PANTALLAS_ROTAS = (
 # lo que la persona toca y no sale: el aviso dice que hacer (el boton para repetirlo ya esta ahi)
 ACCIONES_ROTAS = (
     ("apagar", "/api/accion", (".hero [data-foco=prender-apagar]", "#modal .botones .btn:last-child"), {}),
-    ("reporte", "/api/reporte", (menu("ayuda"), "#ayuda-reporte .btn"), {}),
+    ("reporte", "/api/reporte", (menu("ayuda"), *REPORTAR), {}),
     ("datos de un mundo", "/api/mundos/detalle", (menu("contenido"), "#tab-mundos", ".c-mundo .carta-acciones .btn-solo"), {}),
     ("elegir texturas", "/api/texturas/elegir", (menu("contenido"), "#tab-texturas", TIENDA.format("texturas"), "#pag-texturas .c-tienda .carta-acciones .btn"), {}),
     ("dar un codigo", "/api/agente/codigo", (*ajuste("otras"), "[data-cat=otras] .pie-cat .btn:last-child"), {"modo": "agente"}),

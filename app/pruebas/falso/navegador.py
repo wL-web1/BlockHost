@@ -60,7 +60,7 @@ BOTONES = """() => [...document.querySelectorAll("[data-foco=prender-apagar]")].
 
 # titulos que dicen lo mismo en una pantalla ("Consola" y "Consola del servidor"), y subtitulos que solo repiten su titulo
 REPETIDOS = """() => {
-  const MUDAS = new Set("de del la las el los un una tu tus tu su sus mi en con sin para por y o a que the your of in to a and with my its servidor server".split(" "));
+  const MUDAS = new Set("de del la las el los un una tu tus tu su sus mi en con sin para por y o a que se me the your of in to a and with my its servidor server".split(" "));
   const claves = t => [...new Set(t.toLowerCase().match(/[\\p{L}\\p{N}.]+/gu) || [])].filter(p => !MUDAS.has(p)).map(p => p.slice(0, 5).replace(/r$/, "")).sort();
   const ventana = document.querySelector("#cubiertaModal"), raiz = ventana.checkVisibility() ? ventana : document;
   const seVe = e => e.checkVisibility() && e.getBoundingClientRect().width > 2, decir = e => (e.innerText || "").trim();

@@ -1093,9 +1093,10 @@ body:not(.con-otras-pcs) .categoria[data-cat="otras"] { display: none; }
 .rec-cuadros span { width: 8px; height: 8px; border-radius: var(--r-pixel); background: var(--pista); }
 .rec-cuadros .hecho { background: var(--pasto); }
 /* pagina Ayuda */
-.ayuda-rejilla { grid-template-columns: repeat(auto-fill, minmax(min(100%, 400px), 1fr)); align-items: start; }
-.ayuda-caso .grupo-btn { margin-top: auto; }
-.ayuda-caso .tarjeta-cab h2 .orbe { margin-right: 2px; }
+.panel-ayuda { gap: var(--e-6); }
+.buscar-ayuda { display: flex; flex-wrap: wrap; gap: var(--e-3); }
+.buscar-ayuda input { flex: 1 1 260px; }
+#temasAyuda { grid-auto-rows: 1fr; }
 .ayuda-pasos { margin: 0; padding-left: 22px; display: flex; flex-direction: column; gap: 6px; }
 .ayuda-pasos li::marker { color: var(--acento); font-weight: var(--p-semi); }
 .ayuda-revisar { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
@@ -1135,7 +1136,7 @@ body:not(.con-otras-pcs) .categoria[data-cat="otras"] { display: none; }
 /* con la letra grande los nombres largos bajan a otra linea en vez de cortarse */
 [data-letra] :is(.carta-titulo, .stat-det, .dir-valor, .act-error, td.cmd, .bv-entrar .bv-txt b) { white-space: normal; overflow-wrap: anywhere; overflow: visible; }
 [data-letra] .recorte { -webkit-line-clamp: none; overflow: visible; }
-[data-letra] .ayuda-caso .btn { height: auto; min-height: var(--h-ctl); white-space: normal; }
+[data-letra] .tema-ayuda .btn { height: auto; min-height: var(--h-ctl); white-space: normal; }
 /* espacio entre cosas */
 [data-espacio=junto] { --e-2: 6px; --e-3: 8px; --e-4: 12px; --e-5: 14px; --e-6: 16px; --e-8: 24px; --e-10: 28px; }
 [data-espacio=amplio] { --e-2: 10px; --e-3: 16px; --e-4: 20px; --e-5: 26px; --e-6: 32px; --e-8: 40px; --e-10: 52px; }
