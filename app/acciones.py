@@ -6,7 +6,7 @@ import shlex
 import threading
 import time
 
-from actualizar import buscar_actualizacion, instalar_actualizacion, reiniciar_actualizacion
+from actualizar import buscar_actualizacion, descargar_actualizacion, instalar_actualizacion, poner_actualiza_sola, reiniciar_actualizacion
 from autoapagado import despertador_poner
 from cambios import accion_mundos_mods
 from crear import instalar_servidor
@@ -33,6 +33,10 @@ def accion(d):
         return instalar_servidor(d)
     if tipo == "actualizar_blockhost":
         return instalar_actualizacion()
+    if tipo == "descargar_actualizacion":
+        return descargar_actualizacion()
+    if tipo == "actualizar_solo":
+        return poner_actualiza_sola(d.get("activo"))
     if tipo == "reiniciar_actualizacion":
         return reiniciar_actualizacion(d.get("seccion"))
     if tipo == "abrir_pagina_blockhost":

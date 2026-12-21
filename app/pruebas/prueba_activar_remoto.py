@@ -15,6 +15,7 @@ import activar_remoto as A  # noqa: E402
 
 CASA = "/home/ana"
 EXE = CASA + "/.local/share/BlockHost/app/BlockHost"
+HUELLAS = {"BlockHost-linux-x86_64.tar.gz": "a" * 64, "BlockHost-linux-arm64.tar.gz": "b" * 64}
 CODIGO = {"codigo": "123456", "nombre": "minipc", "expira_s": 300, "puerto": 25591, "huella": "ab"}
 
 
@@ -53,7 +54,7 @@ class FalsaSesion:
 def activar(s, emparejar=None, **kw):
     emparejar = emparejar or (lambda ip, puerto, codigo: {"ok": True, "id": "a" * 32, "nombre": "minipc"})
     with mock.patch.object(A, "_dormir", lambda s: None):
-        return A.activar(s, "1.2.0", "dueno/Repo", emparejar=emparejar, **kw)
+        return A.activar(s, "1.2.0", "dueno/Repo", emparejar=emparejar, **{"huellas": lambda v: HUELLAS, **kw})
 
 
 class PruebaActivarRemoto(unittest.TestCase):
@@ -88,10 +89,18 @@ class PruebaActivarRemoto(unittest.TestCase):
         self.assertIn("https://github.com/dueno/Repo/releases/download/v1.2.0/BlockHost-linux-x86_64.tar.gz", c)
         self.assertIn("curl -fsSL", c)
         self.assertIn("wget -q", c)
-        self.assertIn(".sha256", c)
+        self.assertIn("H=" + "a" * 64, c)                    # la huella viene de la firma, no de internet
+        self.assertNotIn(".sha256", c)
         # se verifica antes de tocar la copia fija
         self.assertLess(c.index("sha256sum -c"), c.index('mv "$T/x/BlockHost"'))
         self.assertLess(c.index("tar -xzf"), c.index('mv "$T/x/BlockHost"'))
+
+    def test_sin_firma_buena_no_se_instala(self):
+        def mala(version):
+            raise ValueError("no tiene la firma")
+        s = FalsaSesion()
+        self.assertEqual(activar(s, huellas=mala), {"ok": False, "error": "no tiene la firma"})
+        self.assertEqual((s.roots, self.descargas(s)), ([], []))
 
     def test_no_descarga_si_misma_version(self):
         s = FalsaSesion(version_remota="1.2.0")

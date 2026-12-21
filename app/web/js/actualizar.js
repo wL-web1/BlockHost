@@ -9,7 +9,9 @@ var Actualizacion = {     // var: pintarSesion la puede leer aunque se llame ant
     catch (e) { if (aMano) aviso(e.message, "mal"); return; }
     this.info = i;
     if (PAGINAS.ajustes && PAGINAS.ajustes.cat === "sesion") PAGINAS.ajustes.pintarSesion();
-    if (i.hay && i.puede_instalar) {          // se baja sola: indicador / "Reiniciar para actualizar" arriba
+    if (i.hay && i.puede_instalar && !i.sola && !i.descargando && !i.lista && !i.error) {     // la persona apago "se actualiza solo"
+      this.pintarBarra(); this.mostrar(aMano);
+    } else if (i.hay && i.puede_instalar) {   // se baja sola: indicador / "Reiniciar para actualizar" arriba
       this.pintarBarra();
       if (aMano && !i.error) aviso(i.lista ? "La actualización está lista." : "Descargando actualización…");
     } else if (i.hay) this.mostrar(aMano);     // no se puede instalar sola (carpeta protegida...): "Descargar" abre la pagina
@@ -17,7 +19,7 @@ var Actualizacion = {     // var: pintarSesion la puede leer aunque se llame ant
     clearTimeout(this.sondeo);
     if (i.descargando) this.sondeo = setTimeout(() => this.revisar(false), 3000);
     // otro proceso tenia la actualizacion ocupada: se vuelve a probar en un rato
-    else if (i.hay && i.puede_instalar && !i.lista && !i.error) this.sondeo = setTimeout(() => this.revisar(false), 60000);
+    else if (i.hay && i.puede_instalar && i.sola && !i.lista && !i.error) this.sondeo = setTimeout(() => this.revisar(false), 60000);
   },
   // arriba, junto al nombre del servidor: discreto mientras baja; boton cuando esta lista
   pintarBarra() {
@@ -34,6 +36,19 @@ var Actualizacion = {     // var: pintarSesion la puede leer aunque se llame ant
     }
     else caja.remove();
   },
+  // Ajustes > Sesión: "Actualizar BlockHost solo"
+  interruptor() {
+    const sw = interruptor(!this.info || this.info.sola !== false, { "aria-label": "Actualizar BlockHost solo" });
+    sw.addEventListener("change", async () => {
+      sw.disabled = true;
+      const r = await hacer({ tipo: "actualizar_solo", activo: sw.checked });
+      if (!r.ok) sw.checked = !sw.checked;
+      else if (this.info) this.info.sola = sw.checked;
+      sw.disabled = false;
+      if (r.ok && sw.checked) this.revisar(false);
+    });
+    return sw;
+  },
   mostrar(aMano) {
     if (this.mostrada && !aMano) return;
     this.mostrada = true;
@@ -46,7 +61,11 @@ var Actualizacion = {     // var: pintarSesion la puede leer aunque se llame ant
       el("div", { class: "grupo-btn" },
         i.notas ? boton("Novedades", "lista", "mini gris", () => modal([orbe("info", ""), "Novedades de la " + i.nueva],
           el("pre", { class: "notas-version" }, i.notas), [{ texto: "Cerrar", valor: null }])) : null,
-        boton("Descargar", "descarga", "mini", () => hacer({ tipo: "abrir_pagina_blockhost" }, "Abriendo la página de descarga...")),
+        boton("Descargar", "descarga", "mini", async () => {
+          if (!i.puede_instalar) return hacer({ tipo: "abrir_pagina_blockhost" }, "Abriendo la página de descarga...");
+          const r = await hacer({ tipo: "descargar_actualizacion" });
+          if (r.ok) { caja.remove(); this.revisar(false); }
+        }),
         botonIco("x", "mini gris", "Más tarde", () => caja.remove())));
     document.body.append(caja);
   },

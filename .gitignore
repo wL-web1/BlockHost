@@ -27,6 +27,7 @@
 !/build/BlockHost.spec
 !/build/empaquetar.py
 !/build/revisar.py
+!/build/firmar.py
 
 __pycache__/
 *.pyc

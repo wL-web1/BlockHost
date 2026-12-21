@@ -1037,6 +1037,7 @@ IDIOMAS.agregar("en", {
   "20 min sin uso": "20 min without use",
   "Versión de BlockHost": "BlockHost version",
   "Buscar actualizaciones": "Check for updates",
+  "Actualizar BlockHost solo": "Update BlockHost automatically",
   "Cambiar de servidor": "Switch server",
   "Cerrar sesión": "Log out",
   "BlockHost no es un producto oficial de Minecraft. No está aprobado ni asociado con Mojang ni Microsoft.": "BlockHost is not an official Minecraft product. It is not approved by or associated with Mojang or Microsoft.",

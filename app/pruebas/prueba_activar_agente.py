@@ -181,43 +181,43 @@ class PruebaPedirCodigo(unittest.TestCase):
 
 
 class PruebaScriptActualizar(unittest.TestCase):
+    """Que el script de verdad copia y vuelve atras se prueba en prueba_actualizacion.PruebaVolverAtras."""
+    ABRIR = "\nStart-Process -FilePath 'C:/Mi App/app/BlockHost.exe'"
+
     def gen(self, **kw):
         a = dict(pid=42, raiz_nueva="C:/t m/it's/nuevo", base="C:/Mi App/app", raiz="C:/Mi App", exe="C:/Mi App/app/BlockHost.exe")
         a.update(kw)
         return S._script_actualizar(**a)
 
+    def pasos(self, s):
+        """Lo que corre, sin las funciones del principio."""
+        return s[s.index("\nWait-Process"):]
+
     def test_relanzar_con_comillas(self):
         s = self.gen(relanzar=["--agente", "a b", "it's"])
-        self.assertIn("Start-Process -FilePath 'C:/Mi App/app/BlockHost.exe' -ArgumentList @('--agente', 'a b', 'it''s')", s)
+        self.assertIn(self.ABRIR + " -ArgumentList @('--agente', 'a b', 'it''s')\n", s)
         self.assertIn("'C:/t m/it''s/nuevo'", s)
-        self.assertEqual(s.count("Start-Process"), 1)
+        self.assertEqual(self.pasos(s).count("Start-Process"), 1)
 
     def test_sin_relanzar_abre_normal(self):
         s = self.gen()
-        self.assertTrue(s.rstrip().endswith("Start-Process -FilePath 'C:/Mi App/app/BlockHost.exe'"))
+        self.assertIn(self.ABRIR + "\n", s)
         self.assertNotIn("--agente", s)
 
     def test_agente_activo_se_para_y_se_relanza(self):
-        s = self.gen(agente_vivo=True)
-        self.assertIn("Stop-Process", s)
-        self.assertTrue(s.rstrip().endswith("-ArgumentList @('--agente')"))
-        self.assertLess(s.index("Stop-Process"), s.index("robocopy"))
+        s = self.pasos(self.gen(agente_vivo=True))
+        self.assertIn(self.ABRIR + "\n" + self.ABRIR[1:] + " -ArgumentList @('--agente')\n", s)
 
-    def test_para_todo_blockhost_de_la_carpeta(self):
-        s = self.gen(relanzar=["--agente"])
+    def test_para_todo_blockhost_antes_de_copiar(self):
+        s = self.gen()
         self.assertIn("$_.ExecutablePath -eq 'C:/Mi App/app/BlockHost.exe'", s)
-        self.assertLess(s.index("Stop-Process"), s.index("robocopy"))
-        self.assertLess(s.index("Wait-Process"), s.index("Stop-Process"))
+        p = self.pasos(s)
+        self.assertLess(p.index("Wait-Process"), p.index("\nParar"))
+        self.assertLess(p.index("\nParar"), p.index("Copiar"))
 
-    def test_robocopy_fallido_no_relanza(self):
-        s = self.gen(log="C:/datos/acciones.log")
-        self.assertEqual(s.count("$LASTEXITCODE"), 2)
-        i = s.index("if ($r1 -ge 8 -or $r2 -ge 8)")
-        self.assertLess(s.rindex("/NJS"), i)
-        self.assertLess(i, s.index("Start-Process"))
-        bloque = s[i:s.index("Start-Process")]
-        self.assertIn("'C:/datos/acciones.log'", bloque)
-        self.assertIn("exit 1", bloque)
+    def test_si_no_puede_volver_atras_no_abre_nada(self):
+        p = self.pasos(self.gen())
+        self.assertLess(p.index("reinstala BlockHost'; exit 1"), p.index("Start-Process"))
 
 
 class PruebaVentanaAbierta(unittest.TestCase):

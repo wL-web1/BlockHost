@@ -10,6 +10,7 @@ import threading
 import time
 import urllib.request
 
+import firma
 from nucleo import ASSET_WINDOWS, BASE, DATOS, LOCK_F, LOG_F, RAIZ, REPO, SISTEMA, VERSION, anotar, cargar, guardar
 from sesiones import SESION, _agente_local, _winsrv
 from ventanas import ES_VENTANA
@@ -50,11 +51,12 @@ def buscar_actualizacion(forzar=False):
         info.update(nueva=nueva, notas=str(rel.get("body") or "")[:2000])
         if str(rel.get("html_url") or "").startswith(f"https://github.com/{REPO}/"):
             info["url"] = rel["html_url"]
-        info["hay"] = bool(nueva) and _version_tupla(nueva) > _version_tupla(VERSION)
         assets = {a.get("name"): a.get("browser_download_url") for a in rel.get("assets") or [] if isinstance(a, dict)}
+        # sin firmar todavia (build/firmar.py) es como si no estuviera publicada
+        info["hay"] = bool(nueva) and _version_tupla(nueva) > _version_tupla(VERSION) and bool(assets.get(firma.ARCHIVO))
         paquete = ASSET_WINDOWS if SISTEMA == "windows" else _paquete_linux() if SISTEMA == "linux" else None
-        info["puede_instalar"] = bool(paquete and getattr(sys, "frozen", False)
-                                      and assets.get(paquete) and assets.get(paquete + ".sha256")
+        info["puede_instalar"] = bool(info["hay"] and paquete and getattr(sys, "frozen", False)
+                                      and assets.get(paquete)
                                       and _se_puede_escribir())     # carpeta protegida: "Descargar" abre la pagina
         _ACT["assets"] = assets
         info["assets"] = assets           # la descarga usa los de esta misma version (no los de una revision posterior)
@@ -65,11 +67,9 @@ def buscar_actualizacion(forzar=False):
 
 
 def _script_actualizar(pid, raiz_nueva, base, raiz, exe, relanzar=None, agente_vivo=False, log=None):
-    """Texto del .ps1 que cambia los archivos cuando BlockHost se cierra y lo vuelve a abrir."""
+    """Texto del .ps1 que cambia los archivos cuando BlockHost se cierra y lo vuelve a abrir.
+    Antes guarda la version que habia: si no se pueden copiar los archivos o la nueva no arranca, la deja como estaba."""
     q = lambda t: "'" + str(t).replace("'", "''") + "'"
-    # todo BlockHost.exe de esta carpeta (agente, vigilante, otra ventana) tiene los archivos abiertos: se cierra
-    parar = (f"Get-CimInstance Win32_Process -Filter \"Name='BlockHost.exe'\" | Where-Object {{ $_.ExecutablePath -eq {q(exe)} }}"
-             " | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }\nStart-Sleep -Seconds 1\n")
     # relanzar: argumentos del agente (--agente) o de la ventana (--seccion x); agente_vivo: tambien se vuelve a abrir el agente
     if relanzar:
         abrir = f"Start-Process -FilePath {q(exe)} -ArgumentList @(" + ", ".join(q(a) for a in relanzar) + ")\n"
@@ -77,19 +77,41 @@ def _script_actualizar(pid, raiz_nueva, base, raiz, exe, relanzar=None, agente_v
         abrir = f"Start-Process -FilePath {q(exe)}\n"
     if agente_vivo:
         abrir += f"Start-Process -FilePath {q(exe)} -ArgumentList @('--agente')\n"
-    # robocopy: 8 o mas = fallo; con archivos mezclados no se vuelve a abrir
-    fallo = (f"if ($r1 -ge 8 -or $r2 -ge 8) {{\n"
-             f"  Add-Content -LiteralPath {q(log or LOG_F)} -Value ((Get-Date -Format 'yyyy-MM-dd HH:mm:ss') + "
-             f"\"  la actualizacion fallo (robocopy $r1/$r2): BlockHost quedo a medias, reinstalalo\")\n"
-             f"  exit 1\n}}\n")
+    anterior = os.path.join(os.path.dirname(raiz_nueva.rstrip("\\/")), "anterior")
     return f"""$ErrorActionPreference = 'SilentlyContinue'
+function Nota($t) {{ Add-Content -LiteralPath {q(log or LOG_F)} -Encoding UTF8 -Value ((Get-Date -Format 'yyyy-MM-dd HH:mm:ss') + '  ' + $t) }}
+# robocopy: 8 o mas = fallo
+function Copiar($de, $a) {{ robocopy $de $a /MIR /R:10 /W:1 /NFL /NDL /NJH /NJS | Out-Null; return $LASTEXITCODE -lt 8 }}
+# todo BlockHost.exe de esta carpeta (agente, vigilante, otra ventana) tiene los archivos abiertos: se cierra
+function Parar {{
+  Get-CimInstance Win32_Process -Filter "Name='BlockHost.exe'" | Where-Object {{ $_.ExecutablePath -eq {q(exe)} }} | ForEach-Object {{ Stop-Process -Id $_.ProcessId -Force }}
+  Start-Sleep -Seconds 1
+}}
+function Arranca {{
+  try {{ $p = Start-Process -FilePath {q(exe)} -ArgumentList '--version' -WindowStyle Hidden -PassThru -ErrorAction Stop }} catch {{ return $false }}
+  $null = $p.Handle
+  if (-not $p.WaitForExit(60000)) {{ $p.Kill(); return $false }}
+  return $p.ExitCode -eq 0
+}}
 Wait-Process -Id {pid} -Timeout 60
 Start-Sleep -Seconds 1
-{parar}robocopy {q(os.path.join(raiz_nueva, 'app', '_internal'))} {q(os.path.join(base, '_internal'))} /MIR /R:10 /W:1 /NFL /NDL /NJH /NJS | Out-Null
-$r1 = $LASTEXITCODE
-robocopy {q(raiz_nueva)} {q(raiz)} /E /XD _internal /R:10 /W:1 /NFL /NDL /NJH /NJS | Out-Null
-$r2 = $LASTEXITCODE
-{fallo}{abrir}"""
+Parar
+$bien = $false
+if (-not (Copiar {q(base)} {q(anterior)})) {{ Nota 'la actualizacion no se aplico: no se pudo guardar la version anterior' }}
+else {{
+  $r1 = Copiar {q(os.path.join(raiz_nueva, 'app', '_internal'))} {q(os.path.join(base, '_internal'))}
+  robocopy {q(raiz_nueva)} {q(raiz)} /E /XD _internal /R:10 /W:1 /NFL /NDL /NJH /NJS | Out-Null
+  $r2 = $LASTEXITCODE -lt 8
+  $bien = $r1 -and $r2 -and (Arranca)
+  if (-not $bien) {{
+    Parar
+    if (Copiar {q(anterior)} {q(base)}) {{ Nota 'la actualizacion fallo: se dejo la version anterior' }}
+    else {{ Nota 'la actualizacion fallo y no se pudo dejar la version anterior: reinstala BlockHost'; exit 1 }}
+  }}
+}}
+Remove-Item -LiteralPath {q(anterior)} -Recurse -Force
+{abrir}if (-not $bien) {{ exit 1 }}
+"""
 
 
 # La ventana baja la version nueva sola (segundo plano) y la deja en DATOS/actualizacion con listo.json.
@@ -99,6 +121,24 @@ _DESC = {"descargando": False, "lista": False, "error": None, "intentado": None}
 _DESC_LOCK = threading.Lock()
 CERROJO_VENCE_S = 600
 SECCION_OK = re.compile(r"[a-z]{1,20}(/[a-z]{1,20})?")
+
+
+def _auto_f():
+    # aparte de config.json: la ventana y el agente lo leen a la vez, y cada uno tiene su copia de CONFIG en memoria
+    return os.path.join(DATOS, "actualizar.json")
+
+
+def actualiza_sola():
+    """False si la persona apago la actualizacion automatica en esta PC."""
+    d = cargar(_auto_f(), {})
+    return not (isinstance(d, dict) and d.get("sola") is False)
+
+
+def poner_actualiza_sola(si):
+    if not isinstance(si, bool):
+        raise ValueError("Falta decir si se actualiza sola o no.")
+    guardar(_auto_f(), {"sola": si})
+    return 0, "BlockHost se actualiza solo." if si else "BlockHost ya no se actualiza solo. Te avisa cuando haya una versión nueva."
 
 
 def _carpeta_act():
@@ -186,44 +226,59 @@ def _sha_archivo(ruta):
 
 
 def _paquete_listo():
-    """{"version","paquete","sha256","sistema","ruta"} si hay un paquete bajado, de este sistema y con la huella bien."""
+    """{"version","paquete","sha256","sistema","ruta"} si hay un paquete bajado, de este sistema y con la firma bien.
+    La firma se revisa otra vez: el archivo pudo cambiar en el disco desde que se bajo."""
     try:
         with open(os.path.join(_carpeta_act(), "listo.json"), encoding="utf-8") as f:
             d = json.load(f)
         paquete = str(d.get("paquete") or "")
-        if d.get("sistema") != SISTEMA or paquete != _paquete_actual() or not re.fullmatch(r"[0-9a-f]{64}", str(d.get("sha256"))):
+        version = str(d.get("version") or "")
+        if d.get("sistema") != SISTEMA or paquete != _paquete_actual():
             return None
+        with open(os.path.join(_carpeta_act(), firma.ARCHIVO), "rb") as f:
+            esperado = firma.comprobar(f.read(firma.MAX_BYTES + 1), version).get(paquete)
         ruta = os.path.join(_carpeta_act(), paquete)
-        if _sha_archivo(ruta) != d["sha256"]:
+        if not esperado or _sha_archivo(ruta) != esperado:
             return None
-        return {"version": str(d.get("version") or ""), "paquete": paquete, "sha256": d["sha256"], "sistema": SISTEMA, "ruta": ruta}
+        return {"version": version, "paquete": paquete, "sha256": esperado, "sistema": SISTEMA, "ruta": ruta}
     except (OSError, ValueError, TypeError, AttributeError):
         return None
 
 
+def huellas_publicadas(version):
+    """{paquete: sha256} de una version ya publicada, segun su firma (para instalarla en otra PC)."""
+    datos = _github(f"https://github.com/{REPO}/releases/download/v{version}/{firma.ARCHIVO}", binario=True)
+    return firma.comprobar(datos, version)
+
+
 def _descargar_paquete(info):
-    """Baja el paquete de `info["nueva"]` y su huella; lo deja en DATOS/actualizacion solo si la huella coincide."""
+    """Baja el paquete de `info["nueva"]` y lo deja en DATOS/actualizacion solo si es el que dice la firma."""
     assets = info.get("assets") or _ACT.get("assets") or {}
     paquete = _paquete_actual()
-    url, url_sha = assets.get(paquete), assets.get(str(paquete) + ".sha256")
-    if not all(str(u).startswith(f"https://github.com/{REPO}/releases/download/") for u in (url, url_sha)):
+    url, url_firma = assets.get(paquete), assets.get(firma.ARCHIVO)
+    if not all(str(u).startswith(f"https://github.com/{REPO}/releases/download/") for u in (url, url_firma)):
         raise RuntimeError("La descarga no viene de la página de BlockHost. No se cambió nada.")
     carpeta = _carpeta_act()
     shutil.rmtree(carpeta, ignore_errors=True)
     os.makedirs(carpeta)
-    esperado = _github(url_sha, binario=True).decode("ascii", "replace").split()[0].lower()
+    firmado = _github(url_firma, binario=True)
+    esperado = firma.comprobar(firmado, info["nueva"]).get(paquete)      # antes de bajar 40 MB
+    if not esperado:
+        raise firma.FirmaMala("La versión nueva no tiene la firma de BlockHost. No se instaló.")
     parar = _mantener_cerrojo_act()       # una descarga lenta no debe parecer un cerrojo abandonado
     try:
         datos = _github(url, binario=True, timeout=300)
     finally:
         parar.set()
-    if not re.fullmatch(r"[0-9a-f]{64}", esperado) or hashlib.sha256(datos).hexdigest() != esperado:
+    if hashlib.sha256(datos).hexdigest() != esperado:
         shutil.rmtree(carpeta, ignore_errors=True)
         raise RuntimeError("La descarga llegó dañada y no se usó. Prueba otra vez más tarde.")
     ruta = os.path.join(carpeta, paquete)
     with open(ruta + ".parte", "wb") as f:
         f.write(datos)
     os.replace(ruta + ".parte", ruta)
+    with open(os.path.join(carpeta, firma.ARCHIVO), "wb") as f:
+        f.write(firmado)
     listo = {"version": info["nueva"], "paquete": paquete, "sha256": esperado, "sistema": SISTEMA}
     with open(os.path.join(carpeta, "listo.json"), "w", encoding="utf-8") as f:
         json.dump(listo, f)
@@ -235,8 +290,11 @@ def _estado_actualizacion():
         return {"descargando": _DESC["descargando"], "lista": _DESC["lista"], "error": _DESC["error"]}
 
 
-def descargar_en_fondo(info, iniciar=None):
-    """Si hay version nueva que se instala sola, la baja una vez en segundo plano (solo la ventana). True si empezo."""
+def descargar_en_fondo(info, iniciar=None, pedida=False):
+    """Si hay version nueva que se instala sola, la baja una vez en segundo plano (solo la ventana). True si empezo.
+    pedida: la persona la pidio, aunque tenga apagada la actualizacion automatica."""
+    if not (pedida or actualiza_sola()):
+        return False
     if not (ES_VENTANA[0] and info.get("hay") and info.get("puede_instalar") and info.get("nueva")):
         return False
     nueva = info["nueva"]
@@ -258,7 +316,7 @@ def descargar_en_fondo(info, iniciar=None):
             lista = True
             anotar(f"actualizacion {nueva} descargada")
         except Exception as e:
-            error = "No se pudo descargar la actualización. Revisa tu internet."
+            error = str(e) if isinstance(e, firma.FirmaMala) else "No se pudo descargar la actualización. Revisa tu internet."
             anotar(f"no se pudo descargar la actualizacion {nueva}: {str(e)[:150]}")
         finally:
             _soltar_cerrojo_act()
@@ -267,6 +325,15 @@ def descargar_en_fondo(info, iniciar=None):
 
     (iniciar or (lambda f: threading.Thread(target=f, daemon=True).start()))(bajar)
     return True
+
+
+def descargar_actualizacion():
+    """Boton "Descargar" cuando la actualizacion automatica esta apagada."""
+    info = buscar_actualizacion()
+    if not (info["hay"] and info["puede_instalar"]):
+        raise ValueError("No hay una versión nueva para descargar.")
+    descargar_en_fondo(info, pedida=True)
+    return 0, "Descargando actualización…"
 
 
 def info_actualizacion(forzar):
@@ -279,7 +346,7 @@ def info_actualizacion(forzar):
     descargar_en_fondo(info)
     est = _estado_actualizacion()
     publico = {k: v for k, v in info.items() if k != "assets"}
-    return {**publico, **est, "error": info.get("error") or est["error"]}
+    return {**publico, **est, "sola": actualiza_sola(), "error": info.get("error") or est["error"]}
 
 
 def instalar_actualizacion(relanzar=None):
@@ -328,6 +395,10 @@ def aplicar_al_abrir():
         if os.path.isdir(carpeta) and _tomar_cerrojo_act():     # restos de una descarga a medias o vieja
             shutil.rmtree(carpeta, ignore_errors=True)
             _soltar_cerrojo_act()
+        return False
+    if not actualiza_sola() and _version_tupla(listo["version"]) > _version_tupla(VERSION) and not _fallo_antes(listo["version"]):
+        with _DESC_LOCK:                  # se queda bajada: se instala con "Reiniciar para actualizar"
+            _DESC.update(lista=True, intentado=listo["version"])
         return False
     ya_fallo = _fallo_antes(listo["version"])
     if ya_fallo:                          # aviso y sin reintento sola, aunque el cerrojo siga tomado

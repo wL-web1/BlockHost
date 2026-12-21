@@ -34,6 +34,8 @@ class PruebaNombre(unittest.TestCase):
 
 @unittest.skipUnless(HAY_SH, "hace falta sh")
 class PruebaScript(unittest.TestCase):
+    NUEVA = b"#!/bin/sh\necho nueva\n"
+
     def setUp(self):
         self.tmp = tempfile.mkdtemp(prefix="bh act ")
         self.addCleanup(shutil.rmtree, self.tmp, True)
@@ -45,7 +47,7 @@ class PruebaScript(unittest.TestCase):
         self.tar = _p(self.base, "BlockHost-linux-x86_64.tar.gz")
         buf = io.BytesIO()
         with tarfile.open(fileobj=buf, mode="w:gz") as t:
-            for nombre, dato in (("BlockHost/app/BlockHost", b"nueva"), ("BlockHost/LEEME.txt", b"hola")):
+            for nombre, dato in (("BlockHost/app/BlockHost", self.NUEVA), ("BlockHost/LEEME.txt", b"hola")):
                 i = tarfile.TarInfo(nombre)
                 i.size = len(dato)
                 i.mode = 0o755
@@ -84,7 +86,7 @@ class PruebaScript(unittest.TestCase):
     def test_script_cita_rutas_y_actualiza(self):
         r = self._correr(al.script(self.tar, self.sha, self.destino, False, True, self.log))
         self.assertEqual(r.returncode, 0, r.stderr)
-        self.assertEqual(self._leer(_p(self.destino, "app", "BlockHost")), "nueva")
+        self.assertEqual(self._leer(_p(self.destino, "app", "BlockHost")), self.NUEVA.decode())
         self.assertFalse(os.path.exists(self.destino + ".viejo"))
         self.assertFalse(os.path.exists(self.destino + ".nuevo"))
         self.assertIn("servicio restart blockhost-agente", self._leer(self.llamadas))
@@ -104,6 +106,21 @@ class PruebaScript(unittest.TestCase):
         self.assertFalse(os.path.exists(self.destino + ".nuevo"))
         self.assertIn("servicio restart blockhost-agente", self._leer(self.llamadas))   # el agente vuelve a arrancar
         self.assertIn("huella", self._leer(self.log))
+
+    def test_si_la_nueva_no_arranca_vuelve_la_anterior(self):
+        buf = io.BytesIO()
+        with tarfile.open(fileobj=buf, mode="w:gz") as t:
+            i = tarfile.TarInfo("BlockHost/app/BlockHost")
+            i.size, i.mode = 17, 0o755
+            t.addfile(i, io.BytesIO(b"#!/bin/sh\nexit 3\n"))
+        with open(self.tar, "wb") as f:
+            f.write(buf.getvalue())
+        r = self._correr(al.script(self.tar, hashlib.sha256(buf.getvalue()).hexdigest(), self.destino, False, True, self.log))
+        self.assertNotEqual(r.returncode, 0)
+        self.assertEqual(self._leer(_p(self.destino, "app", "BlockHost")), "vieja")
+        self.assertEqual([x for x in os.listdir(self.base) if x.startswith("BlockHost.")], [])
+        self.assertIn("no arranca", self._leer(self.log))
+        self.assertIn("servicio restart blockhost-agente", self._leer(self.llamadas))
 
     def test_script_vuelve_atras_si_mv_falla(self):
         # mv falla solo al poner la carpeta nueva en su lugar; los demas pasan al mv real
@@ -186,14 +203,14 @@ class PruebaBuscar(unittest.TestCase):
             return servidor.buscar_actualizacion(forzar=True)
 
     def test_buscar_sin_asset_linux_no_ofrece(self):
-        info = self._buscar(["BlockHost-windows.zip", "BlockHost-windows.zip.sha256"])
+        info = self._buscar(["BlockHost-windows.zip", "BlockHost-firmas.json"])
         self.assertTrue(info["hay"])
         self.assertFalse(info["puede_instalar"])
-        info = self._buscar(["BlockHost-linux-x86_64.tar.gz"])          # sin .sha256
-        self.assertFalse(info["puede_instalar"])
+        info = self._buscar(["BlockHost-linux-x86_64.tar.gz"])          # sin firmar: como si no estuviera
+        self.assertFalse(info["hay"] or info["puede_instalar"])
 
     def test_buscar_con_asset_linux_ofrece(self):
-        info = self._buscar(["BlockHost-linux-x86_64.tar.gz", "BlockHost-linux-x86_64.tar.gz.sha256"])
+        info = self._buscar(["BlockHost-linux-x86_64.tar.gz", "BlockHost-firmas.json"])
         self.assertTrue(info["puede_instalar"])
 
 

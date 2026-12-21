@@ -64,6 +64,10 @@ if ! mv "$destino.nuevo" "$destino"; then
   mv "$destino.viejo" "$destino"
   volver "la actualizacion fallo: se dejo la version anterior"
 fi
+if ! timeout 60 "$exe" --version >/dev/null 2>&1 < /dev/null; then
+  rm -rf "$destino.malo"; mv "$destino" "$destino.malo" && mv "$destino.viejo" "$destino" && rm -rf "$destino.malo"
+  volver "la actualizacion fallo: la version nueva no arranca y se dejo la version anterior"
+fi
 rm -rf "$destino.viejo"
 {abrir}{reiniciar}exit 0
 """

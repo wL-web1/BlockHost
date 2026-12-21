@@ -1,0 +1,136 @@
+"""Firma una version ya publicada, para que BlockHost la acepte. Se corre en la PC de quien publica, nunca en GitHub.
+
+    python build/firmar.py --crear-llaves     una sola vez: crea las dos llaves en ~/.blockhost-llaves
+    python build/firmar.py v1.4.0             baja los paquetes del Release, revisa sus huellas, los firma y sube la firma
+    python build/firmar.py v1.4.0 --carpeta X firma los paquetes de una carpeta y deja ahi la firma, sin subir nada
+
+Hasta que se firma, las copias instaladas no ofrecen la version nueva. Guarda una copia de ~/.blockhost-llaves en una
+memoria USB: sin esas llaves no se puede publicar ninguna actualizacion mas.
+"""
+import argparse
+import base64
+import glob
+import hashlib
+import json
+import os
+import re
+import subprocess
+import sys
+import tempfile
+import urllib.request
+
+RAIZ = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
+sys.path.insert(0, os.path.join(RAIZ, "app"))
+import firma  # noqa: E402
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey  # noqa: E402
+
+CARPETA_LLAVES = os.path.join(os.path.expanduser("~"), ".blockhost-llaves")
+REPO = "wL-web1/BlockHost"
+PAQUETES = ("BlockHost-windows.zip", "BlockHost-linux-x86_64.tar.gz", "BlockHost-linux-arm64.tar.gz")
+
+
+def publica(llave):
+    return llave.public_key().public_bytes_raw().hex()
+
+
+def crear_llaves(carpeta):
+    """Dos llaves nuevas. Nunca pisa las que haya. Devuelve las publicas."""
+    os.makedirs(carpeta, mode=0o700, exist_ok=True)
+    if glob.glob(os.path.join(glob.escape(carpeta), "firma-*.llave")):
+        sys.exit(f"Ya hay llaves en {carpeta}. No se tocaron.")
+    if os.name == "nt":              # solo esta persona puede leer la carpeta
+        subprocess.run(["icacls", carpeta, "/inheritance:r", "/grant:r", f"{os.environ['USERNAME']}:(OI)(CI)F"], check=True, capture_output=True)
+    publicas = []
+    for n in (1, 2):
+        llave = Ed25519PrivateKey.generate()
+        with open(os.open(os.path.join(carpeta, f"firma-{n}.llave"), os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600), "w") as f:
+            f.write(llave.private_bytes_raw().hex() + "\n")
+        publicas.append(publica(llave))
+    return publicas
+
+
+def leer_llave(carpeta):
+    for ruta in sorted(glob.glob(os.path.join(glob.escape(carpeta), "firma-*.llave"))):
+        with open(ruta) as f:
+            llave = Ed25519PrivateKey.from_private_bytes(bytes.fromhex(f.read().strip()))
+        if publica(llave) in firma.LLAVES:
+            return llave
+    sys.exit(f"No hay en {carpeta} una llave que la app reconozca (app/firma.py, LLAVES).")
+
+
+def firmar_carpeta(carpeta, version, llave):
+    """Escribe BlockHost-firmas.json con las huellas de los paquetes de `carpeta`. Devuelve su ruta."""
+    huellas = {}
+    for nombre in PAQUETES:
+        ruta = os.path.join(carpeta, nombre)
+        if not os.path.isfile(ruta):
+            sys.exit(f"Falta {nombre}: la version tiene que traer los {len(PAQUETES)} paquetes.")
+        with open(ruta, "rb") as f:
+            huellas[nombre] = hashlib.sha256(f.read()).hexdigest()
+        with open(ruta + ".sha256", encoding="ascii") as f:
+            if f.read().split()[0].lower() != huellas[nombre]:
+                sys.exit(f"{nombre} no coincide con su .sha256. No se firmo nada.")
+    texto = firma.mensaje(version, huellas)
+    datos = json.dumps({"mensaje": texto, "firma": base64.b64encode(llave.sign(texto.encode("utf-8"))).decode("ascii")}, indent=1)
+    firma.comprobar(datos.encode("utf-8"), version)
+    destino = os.path.join(carpeta, firma.ARCHIVO)
+    with open(destino, "w", encoding="utf-8") as f:
+        f.write(datos)
+    return destino
+
+
+def _token():
+    """El permiso de GitHub que ya usa git en esta PC."""
+    r = subprocess.run(["git", "credential", "fill"], input="protocol=https\nhost=github.com\n\n", capture_output=True, text=True, timeout=60)
+    clave = re.search(r"^password=(.+)$", r.stdout, re.M)
+    if not clave:
+        sys.exit("Git no tiene guardado el permiso de GitHub en esta PC. Haz un git push y prueba otra vez.")
+    return clave.group(1)
+
+
+def _pedir(url, token, datos=None, tipo="application/json", crudo=False):
+    cab = {"Authorization": f"Bearer {token}", "User-Agent": "BlockHost", "Accept": "application/octet-stream" if crudo else "application/vnd.github+json"}
+    if datos is not None:
+        cab["Content-Type"] = tipo
+    with urllib.request.urlopen(urllib.request.Request(url, data=datos, headers=cab), timeout=300) as r:
+        cuerpo = r.read()
+    return cuerpo if crudo else json.loads(cuerpo or b"{}")
+
+
+def firmar_release(etiqueta, llave):
+    token = _token()
+    rel = _pedir(f"https://api.github.com/repos/{REPO}/releases/tags/{etiqueta}", token)
+    if any(a["name"] == firma.ARCHIVO for a in rel["assets"]):
+        sys.exit(f"{etiqueta} ya esta firmada.")
+    with tempfile.TemporaryDirectory() as tmp:
+        for a in rel["assets"]:
+            if a["name"].removesuffix(".sha256") in PAQUETES:
+                print("Bajando", a["name"])
+                with open(os.path.join(tmp, a["name"]), "wb") as f:
+                    f.write(_pedir(a["url"], token, crudo=True))
+        ruta = firmar_carpeta(tmp, etiqueta.lstrip("v"), llave)
+        with open(ruta, "rb") as f:
+            _pedir(rel["upload_url"].split("{")[0] + "?name=" + firma.ARCHIVO, token, f.read())
+    print(f"Listo: {etiqueta} esta firmada y las copias instaladas ya la pueden bajar.")
+
+
+def main():
+    p = argparse.ArgumentParser(description="Firma una version de BlockHost.")
+    p.add_argument("etiqueta", nargs="?")
+    p.add_argument("--crear-llaves", action="store_true")
+    p.add_argument("--carpeta")
+    a = p.parse_args()
+    if a.crear_llaves:
+        print("Copia estas dos lineas en LLAVES de app/firma.py:\n" + "\n".join(f'    "{x}",' for x in crear_llaves(CARPETA_LLAVES)))
+        return
+    if not re.fullmatch(r"v\d+\.\d+\.\d+", a.etiqueta or ""):
+        p.error("falta la version, por ejemplo v1.4.0")
+    llave = leer_llave(CARPETA_LLAVES)
+    if a.carpeta:
+        print(firmar_carpeta(a.carpeta, a.etiqueta.lstrip("v"), llave))
+    else:
+        firmar_release(a.etiqueta, llave)
+
+
+if __name__ == "__main__":
+    main()

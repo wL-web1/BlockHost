@@ -48,7 +48,7 @@ SIN_SESION = ("/api/ping", "/api/sesion", "/api/actualizacion", "/api/proyecto",
 ACCIONES = {"servicio", "whitelist", "rol", "modo_jugador", "rcon", "mensaje", "expulsar", "teleport", "respaldo_ahora", "borrar_respaldo",
             "copiar_respaldo", "restaurar", "opciones_windows", "firewall_windows", "despertador", "aceptar_eula", "energia", "matar", "prioridad",
             "regla", "arreglar", "password", "nombre_mensajes", "ajustes_vivo", "lista_mundo", "mundo_renombrar", "mundo_borrar", "mundo_duplicar",
-            "mod_borrar", "pendientes_aplicar", "pendientes_quitar", "instalar_servidor", "abrir_pagina_blockhost", "reiniciar_actualizacion",
+            "mod_borrar", "pendientes_aplicar", "pendientes_quitar", "instalar_servidor", "abrir_pagina_blockhost", "reiniciar_actualizacion", "actualizar_solo", "descargar_actualizacion",
             *S.CON_REINICIO}
 
 
@@ -404,10 +404,10 @@ class Panel:
             _de_tienda("fresh-animations", "Fresh Animations", "FreshLX", 41_000_000, "Dynamic animated entity models.", versiones=["1.21.3", MC])]}
 
     def ver_actualizacion(self, d):
-        """actualizacion: None (al dia), "descargando", "lista", "manual" o "error"."""
+        """actualizacion: None (al dia), "descargando", "lista", "manual", "preguntar" (no se actualiza sola) o "error"."""
         a = self.actualizacion
         return {"actual": "1.3.0", "nueva": "1.4.0" if a else "1.3.0", "hay": bool(a), "notas": "- Textos mas claros\n- Arreglos" if a else "", "url": "",
-                "puede_instalar": bool(a) and a != "manual", "descargando": a == "descargando", "lista": a == "lista",
+                "puede_instalar": bool(a) and a != "manual", "descargando": a == "descargando", "lista": a == "lista", "sola": a != "preguntar",
                 "error": "No se pudo descargar la actualización." if a == "error" else None}
 
     def ver_proyecto(self, d):
@@ -429,6 +429,12 @@ class Panel:
             return {"ok": True, "mensaje": "Guardado como pendiente."}
         cambio = getattr(self, "_a_" + tipo, None)
         return {"ok": True, "mensaje": (cambio(d) if cambio else None) or "Hecho."}
+
+    def _a_actualizar_solo(self, d):
+        self.actualizacion = None if d["activo"] else "preguntar"
+
+    def _a_descargar_actualizacion(self, d):
+        self.actualizacion = "descargando"
 
     def _a_servicio(self, d):
         if d["nombre"] == "minecraft":

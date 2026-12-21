@@ -42,21 +42,22 @@ def _guion_instalar(casa, origen):
     )
 
 
-def _guion_descarga(paquete, url):
+def _guion_descarga(paquete, url, sha):
+    """La huella sale de la firma, revisada en ESTA PC: la otra solo compara."""
     q = shlex.quote
     return (
-        f"P={q(paquete)}; U={q(url)}; "
+        f"P={q(paquete)}; U={q(url)}; H={q(sha)}; "
         'if command -v curl >/dev/null 2>&1; then '
-        'curl -fsSL -o "$T/$P" "$U" && curl -fsSL -o "$T/$P.sha256" "$U.sha256"; '
+        'curl -fsSL -o "$T/$P" "$U"; '
         'elif command -v wget >/dev/null 2>&1; then '
-        'wget -q -O "$T/$P" "$U" && wget -q -O "$T/$P.sha256" "$U.sha256"; '
+        'wget -q -O "$T/$P" "$U"; '
         'else exit 3; fi; '
-        '(cd "$T" && sha256sum -c "$P.sha256" >/dev/null); '
+        'printf "%s  %s\\n" "$H" "$T/$P" | sha256sum -c - >/dev/null; '
         'mv "$T/$P" "$T/paquete.tar.gz"; '
     )
 
 
-def _instalar_paquete(sesion, casa, paquete, version, repo):
+def _instalar_paquete(sesion, casa, paquete, version, repo, huellas):
     local = os.environ.get("BLOCKHOST_PAQUETE_LINUX")
     if local:
         with open(local, "rb") as f:
@@ -65,7 +66,7 @@ def _instalar_paquete(sesion, casa, paquete, version, repo):
         origen = f"mv {shlex.quote(casa + '/.bh-paquete-linux.tar.gz')} \"$T/paquete.tar.gz\"; "
     else:
         url = f"https://github.com/{repo}/releases/download/v{version}/{paquete}"
-        origen = _guion_descarga(paquete, url)
+        origen = _guion_descarga(paquete, url, huellas(version)[paquete])
     cod, _, _ = sesion.ejecutar("sh -c " + shlex.quote(_guion_instalar(casa, origen)), timeout=600)
     return cod == 0
 
@@ -84,7 +85,7 @@ def _pedir_codigo(sesion, exe):
     return None
 
 
-def _activar(sesion, version, repo, emparejar=None):
+def _activar(sesion, version, repo, emparejar=None, huellas=None):
     """-> {"ok": True, "codigo", "nombre", "emparejada": bool, "id"?} o {"ok": False, "error"}."""
     if not (REPO_OK.match(repo or "") and VERSION_OK.match(version or "")):
         return _fallo("No se pudo preparar la PC del servidor. Prueba otra vez.")
@@ -102,7 +103,7 @@ def _activar(sesion, version, repo, emparejar=None):
 
     cod, out, _ = sesion.ejecutar(f"{shlex.quote(exe)} --version")
     if cod != 0 or out.strip() != version:
-        if not _instalar_paquete(sesion, casa, paquete, version, repo):
+        if not _instalar_paquete(sesion, casa, paquete, version, repo, huellas):
             return _fallo("No se pudo descargar BlockHost en esa PC. Revisa que tenga internet.")
 
     instalador = f"{casa}/{DESTINO}/minipc/instalar_agente.py"
@@ -133,10 +134,13 @@ def _activar(sesion, version, repo, emparejar=None):
     return res
 
 
-def activar(sesion, version, repo, emparejar=None, anotar=None):
-    """Igual que _activar, pero un fallo de la sesion se devuelve como mensaje corto (solo se anota el tipo)."""
+def activar(sesion, version, repo, emparejar=None, anotar=None, huellas=None):
+    """Igual que _activar, pero un fallo de la sesion se devuelve como mensaje corto (solo se anota el tipo).
+    huellas(version) -> {paquete: sha256}, ya con la firma revisada."""
     try:
-        return _activar(sesion, version, repo, emparejar)
+        return _activar(sesion, version, repo, emparejar, huellas)
+    except ValueError as e:               # firma.FirmaMala: el mensaje es para la persona
+        return _fallo(str(e))
     except Exception as e:
         if anotar:
             anotar("conectar con codigo: fallo " + type(e).__name__)

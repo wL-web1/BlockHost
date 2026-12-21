@@ -466,11 +466,12 @@ class PruebaAgente(unittest.TestCase):
         self.assertNotEqual(estado3["credencial_local"], "corta")
         self.assertGreaterEqual(len(estado3["credencial_local"]), 43)
 
-    def _actualizar_una_vez(self, ventana):
+    def _actualizar_una_vez(self, ventana, sola=True):
         class Fin(Exception):
             pass
         self.app.buscar_actualizacion = mock.Mock(return_value={"hay": True, "puede_instalar": True})
         self.app.ventana_abierta = mock.Mock(return_value=ventana)
+        self.app.actualiza_sola = mock.Mock(return_value=sola)
         self.app.SESION.json_remoto = mock.Mock(return_value={"en_linea": 0})
         def dormir(seg):
             if seg == 0.002:                                     # fin de la primera vuelta
@@ -481,6 +482,11 @@ class PruebaAgente(unittest.TestCase):
 
     def test_no_se_actualiza_con_ventana_abierta(self):
         self._actualizar_una_vez(True)
+        self.app.instalar_actualizacion.assert_not_called()
+
+    def test_no_se_actualiza_si_la_persona_lo_apago(self):
+        self._actualizar_una_vez(False, sola=False)
+        self.app.buscar_actualizacion.assert_not_called()
         self.app.instalar_actualizacion.assert_not_called()
 
     def test_se_actualiza_sin_ventana(self):

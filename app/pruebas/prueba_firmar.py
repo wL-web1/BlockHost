@@ -1,0 +1,79 @@
+"""build/firmar.py: lo que se firma es lo que la app acepta, y nunca se firma algo a medias."""
+import contextlib
+import hashlib
+import io
+import os
+import shutil
+import sys
+import tempfile
+import unittest
+from unittest import mock
+
+APP = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path[:0] = [APP, os.path.join(APP, "..", "build")]
+import firma  # noqa: E402
+import firmar  # noqa: E402
+
+
+class PruebaFirmar(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.tmp, True)
+        self.llaves = os.path.join(self.tmp, "llaves")
+        with mock.patch.object(firmar.subprocess, "run"):          # sin tocar permisos de verdad
+            self.publicas = firmar.crear_llaves(self.llaves)
+        p = mock.patch.object(firma, "LLAVES", tuple(self.publicas))
+        p.start()
+        self.addCleanup(p.stop)
+        for n in firmar.PAQUETES:
+            self._poner(n, n.encode())
+
+    def _poner(self, nombre, datos, sha=None):
+        with open(os.path.join(self.tmp, nombre), "wb") as f:
+            f.write(datos)
+        with open(os.path.join(self.tmp, nombre + ".sha256"), "w") as f:
+            f.write(f"{sha or hashlib.sha256(datos).hexdigest()}  {nombre}\n")
+
+    def _sale(self, f, *a):
+        with self.assertRaises(SystemExit) as e:
+            f(*a)
+        return str(e.exception)
+
+    def test_firma_que_la_app_acepta(self):
+        ruta = firmar.firmar_carpeta(self.tmp, "9.9.9", firmar.leer_llave(self.llaves))
+        with open(ruta, "rb") as f:
+            huellas = firma.comprobar(f.read(), "9.9.9")
+        self.assertEqual(huellas, {n: hashlib.sha256(n.encode()).hexdigest() for n in firmar.PAQUETES})
+
+    def test_la_segunda_llave_tambien_sirve(self):
+        os.remove(os.path.join(self.llaves, "firma-1.llave"))
+        firmar.firmar_carpeta(self.tmp, "9.9.9", firmar.leer_llave(self.llaves))
+
+    def test_llave_que_la_app_no_conoce(self):
+        with mock.patch.object(firma, "LLAVES", ("0" * 64,)):
+            self.assertIn("llave", self._sale(firmar.leer_llave, self.llaves))
+
+    def test_paquete_que_falta_o_no_coincide(self):
+        llave = firmar.leer_llave(self.llaves)
+        self._poner(firmar.PAQUETES[0], b"x", sha="0" * 64)
+        self.assertIn("no coincide", self._sale(firmar.firmar_carpeta, self.tmp, "9.9.9", llave))
+        os.remove(os.path.join(self.tmp, firmar.PAQUETES[0]))
+        self.assertIn("Falta", self._sale(firmar.firmar_carpeta, self.tmp, "9.9.9", llave))
+        self.assertFalse(os.path.exists(os.path.join(self.tmp, firma.ARCHIVO)))
+
+    def test_nunca_pisa_las_llaves(self):
+        self.assertIn("Ya hay llaves", self._sale(firmar.crear_llaves, self.llaves))
+
+    def test_los_paquetes_son_los_que_busca_la_app(self):
+        import actualizar_linux
+        import nucleo
+        self.assertEqual(set(firmar.PAQUETES), {nucleo.ASSET_WINDOWS, actualizar_linux.nombre_paquete("x86_64"), actualizar_linux.nombre_paquete("arm64")})
+        self.assertEqual(firmar.REPO, nucleo.REPO)
+
+    def test_pide_la_version(self):
+        with mock.patch.object(sys, "argv", ["firmar.py", "1.4"]), contextlib.redirect_stderr(io.StringIO()):
+            self._sale(firmar.main)
+
+
+if __name__ == "__main__":
+    unittest.main()

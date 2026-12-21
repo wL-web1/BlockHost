@@ -53,7 +53,7 @@ from ventanas import DESCARGAS_URL, ES_VENTANA, abrir_url, abrir_ventana, instan
 from versiones import detalle_version, versiones_minecraft
 
 # agente.py y linux_agente.py no importan servidor: reciben este modulo como `app` y tambien usan esto
-from actualizar import buscar_actualizacion, instalar_actualizacion   # noqa: F401
+from actualizar import actualiza_sola, buscar_actualizacion, instalar_actualizacion   # noqa: F401
 from conexion import _pedir_codigo_local                              # noqa: F401
 from nucleo import DATOS, RAIZ, VERSION                               # noqa: F401
 from ventanas import ventana_abierta                                  # noqa: F401
@@ -75,7 +75,8 @@ RUTAS_LOCALES = {"/api/ping", "/api/actualizacion", "/api/sesion", "/api/proyect
                  "/api/login", "/api/logout", "/api/imagen", "/api/cabeza", "/api/agente/buscar",
                  "/api/agente/emparejar", "/api/agente/prender", "/api/agente/olvidar", "/api/agente/activar",
                  "/api/agente/estado_local", "/api/agente/activar_remoto", "/api/abrir_descargas"}
-ACCIONES_LOCALES = ("copiar_respaldo", "actualizar_blockhost", "reiniciar_actualizacion", "abrir_pagina_blockhost")
+ACCIONES_LOCALES = ("copiar_respaldo", "actualizar_blockhost", "reiniciar_actualizacion", "descargar_actualizacion", "actualizar_solo",
+                    "abrir_pagina_blockhost")
 
 
 class ServidorLocal(ThreadingHTTPServer):

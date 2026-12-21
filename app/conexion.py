@@ -12,6 +12,7 @@ import time
 import activar_remoto
 import descubrir
 import pareo
+from actualizar import huellas_publicadas
 from nucleo import CONFIG, CONFIG_F, DATOS, HOST_OK, MAC_OK, RAIZ, REPO, SISTEMA, VERSION, anotar, cargar, guardar
 from red import _wol
 from sesiones import (
@@ -325,7 +326,7 @@ def activar_remoto_ssh():
     """POST /api/agente/activar_remoto: deja listo el Linux al que estamos conectados por SSH y da su codigo."""
     if SESION.modo != "remoto" or not SESION.conectado:
         return {"ok": False, "error": "Para esto, entra primero a la PC del servidor con su usuario y contraseña de Linux."}
-    r = activar_remoto.activar(SESION, VERSION, REPO, emparejar=_emparejar_con, anotar=anotar)
+    r = activar_remoto.activar(SESION, VERSION, REPO, emparejar=_emparejar_con, anotar=anotar, huellas=huellas_publicadas)
     anotar("conectar con codigo: " + ("activado en " + str(SESION.host) if r.get("ok") else "no se pudo (" + r.get("error", "") + ")"))
     return r
 

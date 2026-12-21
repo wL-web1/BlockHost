@@ -1,8 +1,11 @@
 """Actualizar como Modrinth: se baja sola en segundo plano, "Reiniciar para actualizar", o se aplica al abrir."""
+import base64
 import hashlib
 import json
 import os
+import re
 import shutil
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -10,11 +13,21 @@ import zipfile
 from unittest import mock
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+import firma
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from pruebas.programa import S as servidor
 
 REL = f"https://github.com/{servidor.REPO}/releases/download/v9.9.9/"
 DATOS_PAQUETE = b"paquete de prueba"
 SHA = hashlib.sha256(DATOS_PAQUETE).hexdigest()
+
+
+LLAVE, AJENA = Ed25519PrivateKey.generate(), Ed25519PrivateKey.generate()
+
+
+def _firmas(version="9.9.9", sha=SHA, llave=LLAVE, paquete=servidor.ASSET_WINDOWS):
+    texto = firma.mensaje(version, {paquete: sha})
+    return json.dumps({"mensaje": texto, "firma": base64.b64encode(llave.sign(texto.encode())).decode()}).encode()
 
 
 def _info(nueva="9.9.9", puede=True):
@@ -27,24 +40,25 @@ class Base(unittest.TestCase):
         self.addCleanup(shutil.rmtree, self.tmp, True)
         for p in (mock.patch.object(servidor, "DATOS", self.tmp), mock.patch.object(servidor, "anotar"),
                   mock.patch.object(servidor, "SISTEMA", "windows"),
+                  mock.patch.object(firma, "LLAVES", (LLAVE.public_key().public_bytes_raw().hex(),)),
                   mock.patch.dict(servidor._ACT, {"assets": {servidor.ASSET_WINDOWS: REL + servidor.ASSET_WINDOWS,
-                                                             servidor.ASSET_WINDOWS + ".sha256": REL + servidor.ASSET_WINDOWS + ".sha256"}}),
+                                                             firma.ARCHIVO: REL + firma.ARCHIVO}}),
                   mock.patch.dict(servidor._DESC, {"descargando": False, "lista": False, "error": None, "intentado": None})):
             p.start()
             self.addCleanup(p.stop)
         self.carpeta = os.path.join(self.tmp, "actualizacion")
 
-    def _github(self, sha=SHA, datos=DATOS_PAQUETE):
+    def _github(self, firmas=None, datos=DATOS_PAQUETE):
         def g(url, binario=False, timeout=20):
-            if url.endswith(".sha256"):
-                return (sha + "  " + servidor.ASSET_WINDOWS + "\n").encode()
-            return datos
+            return (firmas or _firmas()) if url.endswith(firma.ARCHIVO) else datos
         return mock.patch.object(servidor, "_github", side_effect=g)
 
     def _dejar_listo(self, version="9.9.9", datos=DATOS_PAQUETE, sha=None):
         os.makedirs(self.carpeta, exist_ok=True)
         with open(os.path.join(self.carpeta, servidor.ASSET_WINDOWS), "wb") as f:
             f.write(datos)
+        with open(os.path.join(self.carpeta, firma.ARCHIVO), "wb") as f:
+            f.write(_firmas(version, sha or hashlib.sha256(datos).hexdigest()))
         with open(os.path.join(self.carpeta, "listo.json"), "w", encoding="utf-8") as f:
             json.dump({"version": version, "paquete": servidor.ASSET_WINDOWS, "sha256": sha or hashlib.sha256(datos).hexdigest(),
                        "sistema": "windows"}, f)
@@ -66,7 +80,7 @@ class PruebaDescargaEnFondo(Base):
         self.assertEqual(g.call_count, 2)
 
     def test_huella_distinta_borra_y_da_error(self):
-        with self._github(sha="0" * 64), mock.patch.object(servidor, "ES_VENTANA", [True]):
+        with self._github(_firmas(sha="0" * 64)), mock.patch.object(servidor, "ES_VENTANA", [True]):
             servidor.descargar_en_fondo(_info(), iniciar=lambda f: f())
         est = servidor._estado_actualizacion()
         self.assertFalse(est["lista"])
@@ -80,7 +94,7 @@ class PruebaDescargaEnFondo(Base):
 
     def test_sin_permiso_de_escritura_no_descarga(self):
         rel = {"tag_name": "v9.9.9", "body": "", "html_url": "",
-               "assets": [{"name": n, "browser_download_url": REL + n} for n in (servidor.ASSET_WINDOWS, servidor.ASSET_WINDOWS + ".sha256")]}
+               "assets": [{"name": n, "browser_download_url": REL + n} for n in (servidor.ASSET_WINDOWS, firma.ARCHIVO)]}
         with mock.patch.object(servidor.sys, "frozen", True, create=True), mock.patch.object(servidor, "_github", return_value=rel), \
                 mock.patch.object(servidor, "_se_puede_escribir", return_value=False):
             info = servidor.buscar_actualizacion(forzar=True)
@@ -159,7 +173,7 @@ class PruebaReiniciar(Base):
         with open(os.path.join(self.carpeta, "actualizar.ps1"), encoding="utf-8-sig") as f:
             ps = f.read()
         self.assertNotIn("--seccion", ps)
-        self.assertNotIn("Remove-Item", ps)
+        self.assertNotIn("Remove-Item C:", ps)
 
     def test_sin_paquete_listo_no_hace_nada(self):
         with mock.patch.object(servidor, "ES_VENTANA", [True]), mock.patch.object(servidor.subprocess, "Popen") as popen:
@@ -179,6 +193,8 @@ class PruebaReiniciar(Base):
         tar = os.path.join(self.carpeta, "BlockHost-linux-x86_64.tar.gz")
         with open(tar, "wb") as f:
             f.write(DATOS_PAQUETE)
+        with open(os.path.join(self.carpeta, firma.ARCHIVO), "wb") as f:
+            f.write(_firmas(paquete=os.path.basename(tar)))
         with open(os.path.join(self.carpeta, "listo.json"), "w", encoding="utf-8") as f:
             json.dump({"version": "9.9.9", "paquete": os.path.basename(tar), "sha256": SHA, "sistema": "linux"}, f)
         with mock.patch.object(servidor, "SISTEMA", "linux"), mock.patch.object(servidor, "ES_VENTANA", [True]), \
@@ -286,14 +302,115 @@ class PruebaAgente(Base):
         g.assert_not_called()
 
     def test_descarga_usa_los_assets_de_su_info(self):
-        info = {**_info(), "assets": {servidor.ASSET_WINDOWS: REL + "propio.zip", servidor.ASSET_WINDOWS + ".sha256": REL + "propio.zip.sha256"}}
+        info = {**_info(), "assets": {servidor.ASSET_WINDOWS: REL + "propio.zip", firma.ARCHIVO: REL + firma.ARCHIVO}}
         urls = []
         def g(url, binario=False, timeout=20):
             urls.append(url)
-            return (SHA + "\n").encode() if url.endswith(".sha256") else DATOS_PAQUETE
+            return _firmas() if url.endswith(firma.ARCHIVO) else DATOS_PAQUETE
         with mock.patch.object(servidor, "_github", side_effect=g):
             servidor._descargar_paquete(info)
-        self.assertEqual(urls, [REL + "propio.zip.sha256", REL + "propio.zip"])
+        self.assertEqual(urls, [REL + firma.ARCHIVO, REL + "propio.zip"])
+
+
+class PruebaFirma(Base):
+    def _bajar(self, firmas):
+        with self._github(firmas) as g, self.assertRaises(firma.FirmaMala):
+            servidor._descargar_paquete(_info())
+        self.assertEqual(g.call_count, 1)                    # el paquete ni se baja
+        self.assertIsNone(servidor._paquete_listo())
+
+    def test_firma_ajena_se_rechaza(self):
+        self._bajar(_firmas(llave=AJENA))
+
+    def test_firma_buena_de_otra_version_se_rechaza(self):
+        self._bajar(_firmas(version="1.0.0"))                # un paquete viejo presentado como nuevo
+
+    def test_huellas_cambiadas_despues_de_firmar(self):
+        d = json.loads(_firmas())
+        self._bajar(json.dumps({**d, "mensaje": d["mensaje"].replace(SHA, "0" * 64)}).encode())
+
+    def test_archivo_roto_se_rechaza(self):
+        for datos in (b"x", b"[]", b"{}", b'{"mensaje": 1, "firma": "a"}', b'{"mensaje": "{}", "firma": "%"}', b" " * 30000):
+            self._bajar(datos)
+
+    def test_firma_sin_el_paquete_de_este_sistema(self):
+        self._bajar(_firmas(paquete="otro.zip"))
+
+    def test_firma_cambiada_en_el_disco_no_se_aplica(self):
+        self._dejar_listo()
+        self.assertIsNotNone(servidor._paquete_listo())
+        with open(os.path.join(self.carpeta, firma.ARCHIVO), "wb") as f:
+            f.write(_firmas(llave=AJENA))
+        self.assertIsNone(servidor._paquete_listo())
+
+    def test_version_menor_o_sin_firmar_no_se_ofrece(self):
+        for etiqueta, nombres in (("v0.0.1", [servidor.ASSET_WINDOWS, firma.ARCHIVO]), ("v9.9.9", [servidor.ASSET_WINDOWS])):
+            rel = {"tag_name": etiqueta, "assets": [{"name": n, "browser_download_url": REL + n} for n in nombres]}
+            with mock.patch.object(servidor, "_github", return_value=rel):
+                self.assertFalse(servidor.buscar_actualizacion(forzar=True)["hay"], etiqueta)
+
+    def test_las_llaves_de_verdad_estan_bien(self):
+        mock.patch.stopall()
+        with open(firma.__file__, encoding="utf-8") as f:
+            llaves = re.findall(r'"([0-9a-f]{64})"', f.read())
+        self.assertEqual(len(set(llaves)), 2)
+
+
+class PruebaApagarla(Base):
+    def test_apagada_no_baja_ni_aplica_sola_pero_a_mano_si(self):
+        self.assertTrue(servidor.actualiza_sola())
+        servidor.accion({"tipo": "actualizar_solo", "activo": False})
+        self.assertFalse(servidor.actualiza_sola())
+        with self._github() as g, mock.patch.object(servidor, "ES_VENTANA", [True]):
+            self.assertFalse(servidor.descargar_en_fondo(_info(), iniciar=lambda f: f()))
+            g.assert_not_called()
+            self.assertTrue(servidor.descargar_en_fondo(_info(), iniciar=lambda f: f(), pedida=True))
+        with mock.patch.object(servidor, "_aplicar_paquete") as ap:
+            self.assertFalse(servidor.aplicar_al_abrir())
+        ap.assert_not_called()
+        self.assertTrue(servidor._estado_actualizacion()["lista"])       # sigue el boton "Reiniciar para actualizar"
+        servidor.accion({"tipo": "actualizar_solo", "activo": True})
+        self.assertTrue(servidor.actualiza_sola())
+
+    def test_valor_raro(self):
+        with self.assertRaises(ValueError):
+            servidor.accion({"tipo": "actualizar_solo", "activo": "no"})
+
+
+@unittest.skipUnless(os.name == "nt", "es el script de Windows")
+class PruebaVolverAtras(unittest.TestCase):
+    """Corre de verdad el .ps1 con un BlockHost.exe de mentira (copias de programas de Windows)."""
+    BUENA, NO = (os.path.join(os.environ.get("SystemRoot", ""), "System32", x) for x in ("curl.exe", "where.exe"))
+
+    def _correr(self, nuevo):
+        tmp = tempfile.mkdtemp(prefix="bh ñ' ")
+        self.addCleanup(shutil.rmtree, tmp, True)
+        raiz, paquete = os.path.join(tmp, "BlockHost"), os.path.join(tmp, "act", "nuevo", "BlockHost")
+        for d, exe, marca in ((raiz, self.BUENA, "vieja"), (paquete, nuevo, "nueva")):
+            os.makedirs(os.path.join(d, "app", "_internal"))
+            if exe:
+                shutil.copy(exe, os.path.join(d, "app", "BlockHost.exe"))
+            with open(os.path.join(d, "app", "_internal", marca + ".txt"), "w") as f:
+                f.write(marca)
+        base = os.path.join(raiz, "app")
+        texto = servidor._script_actualizar(999999, paquete, base, raiz, os.path.join(base, "BlockHost.exe"), ["--x"], False, os.path.join(tmp, "log.txt"))
+        texto = texto.replace("function Arranca {", "function Start-Sleep {}\nfunction Arranca {").replace("/R:10 /W:1", "/R:1 /W:1")
+        ps = os.path.join(tmp, "a.ps1")
+        with open(ps, "w", encoding="utf-8-sig") as f:
+            f.write(texto)
+        r = subprocess.run(["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", ps], capture_output=True, text=True, timeout=90)
+        log = os.path.join(tmp, "log.txt")
+        self.assertFalse(os.path.exists(os.path.join(tmp, "act", "nuevo", "anterior")))
+        return r.returncode, os.listdir(os.path.join(base, "_internal")), open(log, encoding="utf-8").read() if os.path.exists(log) else ""
+
+    def test_version_buena_se_queda(self):
+        codigo, dentro, log = self._correr(self.BUENA)
+        self.assertEqual((codigo, dentro, log), (0, ["nueva.txt"], ""))
+
+    def test_si_la_nueva_no_arranca_vuelve_la_anterior(self):
+        codigo, dentro, log = self._correr(self.NO)
+        self.assertEqual((codigo, dentro), (1, ["vieja.txt"]))
+        self.assertIn("se dejo la version anterior", log)
 
 
 class PruebaApi(Base):
