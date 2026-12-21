@@ -200,7 +200,7 @@ class Instalar(ConEjemplos):
         for nombre, valor in (("DIR", self.dir), ("NOVA", self.nova), ("COMUN", self.nova), ("HOME", self.tmp), ("LOG", os.path.join(self.nova, "i.log")), ("ESTADO", os.path.join(self.nova, "e.json")),
                               ("OPCIONES", os.path.join(self.nova, "o.json")), ("PW", None), ("SYSTEMD", os.path.join(self.tmp, "systemd")), ("java_de_mojang", lambda v: (21, {})), ("preparar_java", lambda n: ("java", n)),
                               ("descargar_vanilla", lambda v, i: (["server.jar"], "")), ("descargar_paper", lambda v, l: (["paper.jar"], "232")), ("leer_json", mock.Mock(side_effect=OSError)),
-                              ("_arranque_windows", nada), ("_esperar_windows", nada), ("uuid_de", lambda n: ("u-" + n.lower(), n))):
+                              ("_arranque_windows", nada), ("_esperar_windows", nada), ("_ram_total_windows", lambda: 16384), ("uuid_de", lambda n: ("u-" + n.lower(), n))):
             p = mock.patch.object(I, nombre, valor)
             p.start()
             self.addCleanup(p.stop)

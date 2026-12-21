@@ -36,11 +36,10 @@ DATOS = {"servicio": {"nombre": "minecraft", "accion": "stop"}, "whitelist": {"o
 ENTRADA = b"\x10\x00\xfd\x05\x09localhost\x63\xdd\x02" + b"\x05\x00\x03Ana"          # saludo y nombre de quien toca Unirse
 
 
+@unittest.skipUnless(WINDOWS, "solo en Windows")          # cada prueba cuenta como saltada, no como que no corrio
 class ConCasa(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        if not WINDOWS:
-            raise unittest.SkipTest("solo en Windows")
         cls.casa = Casa()
         cls.addClassCleanup(cls.casa.borrar)
 
@@ -149,7 +148,7 @@ class TodoFunciona(ConCasa):
 
 class Programas(ConCasa):
     def nuevo(self):
-        p = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)"], creationflags=0x08000000)
+        p = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)"], creationflags=0x08000000 | 0x20)          # prioridad normal, aunque quien prueba tenga otra
         self.addCleanup(p.wait)
         self.addCleanup(p.kill)
         return psutil.Process(p.pid)

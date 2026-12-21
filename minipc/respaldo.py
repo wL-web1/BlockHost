@@ -346,6 +346,7 @@ def _comprimir_linux(archivo):
     # tar devuelve 1 si un archivo cambio mientras copiaba: el respaldo sigue siendo util
     if p.returncode > 1:
         raise RuntimeError("".join(errores).strip()[:500])
+    medidor.hasta(medidor.total)          # tar avisa cada 1 MB: lo ultimo no lo dice
 
 
 def _comprimir_windows(archivo):
