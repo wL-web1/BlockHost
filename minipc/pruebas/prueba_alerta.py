@@ -157,26 +157,26 @@ class PruebaMensaje(unittest.TestCase):
 
     def test_embed_normal(self):
         e = A.embed_caida(["ERROR uno"], {"Result": "exit-code", "NRestarts": "2"}, 0)
-        self.revisar_forma(e, "\U0001F534 Servidor caido", 0xE5484D)
+        self.revisar_forma(e, "Servidor caído", 0xE5484D)
         self.assertEqual(e["timestamp"], "1970-01-01T00:00:00Z")
         self.assertEqual(e["description"],
-                         "Motivo: Error al salir \u00b7 Reintentando\n```\nERROR uno\n```")
+                         "Motivo: Se cerró por un problema \u00b7 Prendiendo otra vez\n```\nERROR uno\n```")
 
     def test_embed_freno(self):
         e = A.embed_caida([], {"Result": "start-limit-hit"}, 0)
-        self.revisar_forma(e, "\U0001F534 Servidor caido", 0xE5484D)
-        self.assertEqual(e["description"], "Se cayo varias veces seguidas y se dejo apagado.\n"
-                         "Motivo: Demasiadas caidas seguidas \u00b7 Apagado")
+        self.revisar_forma(e, "Servidor caído", 0xE5484D)
+        self.assertEqual(e["description"], "Se cayó varias veces seguidas y se quedó apagado.\n"
+                         "Motivo: Se cayó demasiadas veces seguidas \u00b7 Se quedó apagado")
 
     def test_embed_prueba(self):
         e = A.embed_prueba(0)
-        self.revisar_forma(e, "\u2705 Alertas activadas", 0x30A46C)
-        self.assertEqual(e["description"], "Este canal recibira un aviso si el servidor se cae.")
+        self.revisar_forma(e, "Alertas activadas", 0x30A46C)
+        self.assertEqual(e["description"], "Este canal recibirá un aviso si el servidor se cae.")
 
     def test_motivos(self):
-        for r, t in (("exit-code", "Error al salir"), ("signal", "Cerrado por senal"),
-                     ("core-dump", "Fallo grave (core dump)"), ("timeout", "No respondio a tiempo"),
-                     ("start-limit-hit", "Demasiadas caidas seguidas"), ("oom-kill", "Sin memoria (RAM)"),
+        for r, t in (("exit-code", "Se cerró por un problema"), ("signal", "Otro programa lo cerró"),
+                     ("core-dump", "Se cerró de golpe"), ("timeout", "No contestó a tiempo"),
+                     ("start-limit-hit", "Se cayó demasiadas veces seguidas"), ("oom-kill", "Se quedó sin RAM"),
                      ("watchdog", "watchdog"), ("", "Desconocido"), ("success", "Desconocido")):
             self.assertEqual(A.traducir_motivo(r), t)
 
@@ -230,7 +230,7 @@ class PruebaCaida(Base):
         self.f.t += 60
         rc, out = self.correr(["--caida", "nova", "minecraft"])
         self.assertEqual(rc, 0)
-        self.assertIn("omitida", out)
+        self.assertIn("No se mandó otra alerta", out)
         self.assertEqual(len(self.f.posts), 1)
         self.f.t += 61
         self.correr(["--caida", "nova", "minecraft"])
@@ -333,8 +333,8 @@ class PruebaBot(Base):
 
     def test_errores_bot(self):
         self.poner_config({"canal_id": CANAL, "bot_env": ENV})
-        for codigo, texto in ((401, "token invalido"), (403, "no puede escribir"),
-                              (404, "canal no existe"), (204, "codigo 204")):
+        for codigo, texto in ((401, "la contraseña del bot no sirve"), (403, "no puede escribir"),
+                              (404, "canal no existe"), (204, "código 204")):
             self.f.codigo = codigo
             rc, out = self.correr(["--probar", "nova"])
             self.assertEqual(rc, 1)
@@ -346,7 +346,7 @@ class PruebaBot(Base):
         self.f.journal = "[ERROR]: boom\n"
         self.assertEqual(self.correr(["--caida", "nova", "minecraft.service"])[0], 0)
         cuerpo = self.f.posts[0][1]
-        self.assertEqual(cuerpo["embeds"][0]["title"], "\U0001F534 Servidor caido")
+        self.assertEqual(cuerpo["embeds"][0]["title"], "Servidor caído")
         texto = json.dumps(cuerpo, ensure_ascii=False)
         self.assertNotIn("BlockHost", texto)
         self.assertNotIn("NovaMC", texto)
@@ -357,7 +357,7 @@ class PruebaBot(Base):
         self.poner_config({"canal_id": CANAL, "bot_env": ENV})
         rc, out = self.correr(["--probar", "nova"])
         self.assertEqual(rc, 1)
-        self.assertIn("token", out)
+        self.assertIn("no tiene su contraseña", out)
         self.assertEqual(self.f.posts, [])
 
     def test_configurar_bot(self):
@@ -428,7 +428,7 @@ class PruebaInstalar(Base):
         self.ent.es_root = False
         rc, out = self.correr(["--instalar", "nova", "minecraft"])
         self.assertEqual(rc, 1)
-        self.assertIn("root", out)
+        self.assertIn("Falta permiso de administrador", out)
         self.ent.es_root = True
         self.assertEqual(self.correr(["--instalar", "Nova", "minecraft"])[0], 1)
         self.assertEqual(self.correr(["--instalar", "nova", "../etc"])[0], 1)

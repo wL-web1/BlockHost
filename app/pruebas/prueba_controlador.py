@@ -229,7 +229,7 @@ class PruebaControlador(unittest.TestCase):
                 mock.patch.object(S.SesionAgente, "_conexion", side_effect=AssertionError("no debe conectar")):
             for malo in ("48291", "48291a", "1234567", 482913):
                 st, r = self._llamar("POST", "/api/agente/emparejar", {"codigo": malo})
-                self.assertEqual((st, r), (400, {"error": "El código son 6 números"}))
+                self.assertEqual((st, r), (400, {"error": "El código tiene 6 números."}))
 
     def test_codigo_equivocado(self):
         self.estado["codigos"].nuevo()
@@ -267,7 +267,7 @@ class PruebaControlador(unittest.TestCase):
         self.estado["pcs"].validar = lambda c: intentos.append(c) or validar(c)
         st, r = self._llamar("POST", "/api/login", {"modo": "agente", "id": id_ag})
         self.assertTrue(r.get("huella"), r)
-        self.assertTrue(r["error"].startswith("PELIGRO"))
+        self.assertTrue(r["error"].startswith("Peligro"))
         self.assertEqual(intentos, [])                            # la credencial nunca salio
         self.assertIsNone(S.SESION._pw)
 
@@ -387,7 +387,7 @@ class PruebaControlador(unittest.TestCase):
         self._emparejar_y_entrar()
         with mock.patch.object(S.SesionAgente, "pedir", side_effect=AttributeError("otra sesion")):
             st, r = self._llamar("GET", "/api/estado")
-        self.assertEqual((st, r), (502, {"error": "No se pudo hablar con la PC del servidor."}))
+        self.assertEqual((st, r), (502, {"error": "La PC del servidor no contesta. Revisa que esté prendida y en la misma red."}))
 
     def test_agentes_solo_para_la_ventana(self):
         self._emparejar_y_entrar()
@@ -402,7 +402,7 @@ class PruebaControlador(unittest.TestCase):
         with mock.patch.object(http.client.HTTPSConnection, "connect", side_effect=AssertionError("no debe conectar")), \
                 mock.patch.object(S, "buscar_agentes", side_effect=AssertionError("no debe buscar")):
             st, r = self._llamar("POST", "/api/agente/emparejar", {"codigo": "12 345", "ip": "127.0.0.1", "puerto": self.puerto})
-        self.assertEqual((st, r), (400, {"error": "El código son 6 números"}))
+        self.assertEqual((st, r), (400, {"error": "El código tiene 6 números."}))
 
     def test_sin_agente_local(self):
         self.assertIsNone(S.elegir_sesion_inicial())
@@ -508,7 +508,7 @@ class PruebaRootRealPorAgente(unittest.TestCase):
 
     def test_error_normal_sin_root_sigue_igual(self):
         st, r = self._post({"tipo": "despertador", "activo": "si"})
-        self.assertEqual((st, r), (400, {"error": "Opcion no valida"}))
+        self.assertEqual((st, r), (400, {"error": S.OPCION_RARA}))
 
 
 if __name__ == "__main__":

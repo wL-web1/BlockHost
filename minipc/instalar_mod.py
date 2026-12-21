@@ -61,7 +61,7 @@ def version_para(proyecto):
     versiones = json.loads(get(f"{API}/project/{proyecto}/version?{q}"))
     estables = [v for v in versiones if v.get("version_type") == "release"] or versiones
     if not estables:
-        raise SystemExit(f"No hay version de '{proyecto}' para Fabric {VERSION_MC}.")
+        raise SystemExit(f"{proyecto} no tiene versión para Minecraft {VERSION_MC} con Fabric. Elige otro.")
     return estables[0]
 
 
@@ -79,7 +79,7 @@ def revisar_requisitos(proyecto, datos):
     regla = dep.get("fabricloader")
     if actual and regla and not cumple(actual, regla):
         raise SystemExit(f"FALTA_LOADER|{proyecto} necesita Fabric Loader {regla} y tu servidor tiene {actual}. "
-                         f"Actualiza Fabric Loader en la pestana Mods y vuelve a intentarlo. No se instalo nada.")
+                         "No se instaló nada. Actualiza Fabric Loader en Contenido y prueba otra vez.")
     java = dep.get("java")
     if java:
         try:
@@ -87,7 +87,7 @@ def revisar_requisitos(proyecto, datos):
             v = subprocess.run(["java", "-version"], capture_output=True, text=True).stderr
             m = re.search(r'version "(\d+)', v)
             if m and not cumple(m.group(1), java):
-                raise SystemExit(f"{proyecto} necesita Java {java} y el servidor tiene Java {m.group(1)}. No se instalo nada.")
+                raise SystemExit(f"{proyecto} necesita Java {java} y el servidor tiene Java {m.group(1)}. No se instaló nada.")
         except OSError:
             pass
 
@@ -103,7 +103,7 @@ def instalar(proyecto, hechos):
             instalar(slug, hechos)
     archivo = next((f for f in v["files"] if f.get("primary")), v["files"][0])
     if not re.fullmatch(r"[\w.+\-]+\.jar", archivo["filename"]):
-        raise SystemExit("Nombre de archivo sospechoso: " + archivo["filename"])
+        raise SystemExit("Ese mod tiene un archivo con nombre raro y no se instaló: " + archivo["filename"])
     instalados = mods_instalados()
     if REVISAR:
         if proyecto not in instalados:
@@ -111,11 +111,11 @@ def instalar(proyecto, hechos):
             print(f"OK {proyecto} {v['version_number']}")
         return
     if proyecto in instalados:
-        print(f"= {proyecto} ya esta instalado ({instalados[proyecto]})")
+        print(f"= {proyecto} ya está instalado ({instalados[proyecto]})")
         return
     datos = get(archivo["url"])
     if hashlib.sha512(datos).hexdigest() != archivo["hashes"]["sha512"]:
-        raise SystemExit(f"La firma de {archivo['filename']} no coincide. No se instalo.")
+        raise SystemExit(f"La firma de {archivo['filename']} no coincide. No se instaló. Prueba otra vez.")
     revisar_requisitos(proyecto, datos)
     destino = os.path.join(MODS, archivo["filename"])
     with open(destino + ".part", "wb") as f:
@@ -144,4 +144,7 @@ def main():
 
 
 if __name__ == "__main__":
+    for _s in (sys.stdout, sys.stderr):        # con LANG=C los acentos romperian la salida
+        if hasattr(_s, "reconfigure"):
+            _s.reconfigure(encoding="utf-8", errors="replace")
     main()

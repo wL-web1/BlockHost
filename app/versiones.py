@@ -96,7 +96,7 @@ def _paper_builds(v):
 def versiones_minecraft(tipo="vanilla", snapshots=False):
     """Versiones de Minecraft para un tipo de servidor, la mas nueva primero, con la recomendada marcada."""
     if tipo not in TIPOS_SERVIDOR:
-        raise ValueError("Tipo de servidor no valido")
+        raise ValueError("Elige qué tipo de servidor quieres.")
     moj, ultima_release = _mojang()
     recomendada = None
     if tipo == "vanilla":
@@ -172,9 +172,9 @@ def _red_o_vacio(url, vacio):
 def detalle_version(tipo, version):
     """Lo que hace falta saber de una version: Java, versiones del loader (o build) y la recomendada."""
     if tipo not in TIPOS_SERVIDOR:
-        raise ValueError("Tipo de servidor no valido")
+        raise ValueError("Elige qué tipo de servidor quieres.")
     if not (isinstance(version, str) and VERSION_MC_OK.match(version)):
-        raise ValueError("Version no valida")
+        raise ValueError("Esa versión no es válida. Elige otra de la lista.")
     java, de_mojang = _java_de(version)
     loaders, rec, aviso, build = [], None, "", None
     if tipo == "fabric":
@@ -199,7 +199,7 @@ def detalle_version(tipo, version):
         if b:
             build = {"id": str(b["id"]), "estable": b.get("channel") == "STABLE"}
             if not build["estable"]:
-                aviso = "Esta version de Paper todavia es experimental."
+                aviso = "Esta versión de Paper todavía es experimental."
         try:
             minimo = int(_red(f"https://fill.papermc.io/v3/projects/paper/versions/{version}")["version"]["java"]["version"]["minimum"])
             java = max(java, minimo)
@@ -209,13 +209,13 @@ def detalle_version(tipo, version):
         b = _red_o_vacio(f"https://api.purpurmc.org/v2/purpur/{version}/latest", {})
         build = {"id": str(b.get("build", "")), "estable": (b.get("metadata") or {}).get("type") != "experimental"} if b else None
         if build and not build["estable"]:
-            aviso = "Esta version de Purpur todavia es experimental."
+            aviso = "Esta versión de Purpur todavía es experimental."
     if loaders and not rec:
         rec = next((x["version"] for x in loaders if x["estable"]), loaders[0]["version"])
     if tipo in ("fabric", "quilt", "forge", "neoforge") and not loaders:
-        aviso = f"{tipo.capitalize() if tipo != 'neoforge' else 'NeoForge'} todavia no tiene soporte para esta version. Elige otra."
+        aviso = f"{tipo.capitalize() if tipo != 'neoforge' else 'NeoForge'} todavía no funciona con esta versión. Elige otra."
     if tipo in ("paper", "purpur") and not build:
-        aviso = "No hay ninguna descarga para esta version. Elige otra."
+        aviso = "No hay ninguna descarga para esta versión. Elige otra."
     if java == 16:
         java = 17
     return {"tipo": tipo, "version": version, "java": java, "java_de_mojang": de_mojang, "loaders": loaders,

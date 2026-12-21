@@ -55,9 +55,9 @@ RE_UNIDAD = re.compile(r"^[A-Za-z0-9_.@-]{1,60}$")
 RE_ERROR = re.compile(r"ERROR|Exception|Caused by|FATAL|OutOfMemory")
 RE_IPV4 = re.compile(r"\b(\d{1,3})\.(\d{1,3})\.\d{1,3}\.\d{1,3}\b")
 
-MSG_PRUEBA = "Este canal recibira un aviso si el servidor se cae."
-MSG_CAIDA = "Minecraft se cerro de forma inesperada."
-MSG_FRENO = "Se cayo varias veces seguidas y se dejo apagado."
+MSG_PRUEBA = "Este canal recibirá un aviso si el servidor se cae."
+MSG_CAIDA = "Minecraft se cerró solo."
+MSG_FRENO = "Se cayó varias veces seguidas y se quedó apagado."
 COLOR_CAIDA = 0xE5484D
 COLOR_PRUEBA = 0x30A46C
 LIMITE_DESCRIPCION = 4096
@@ -118,19 +118,19 @@ class Entorno:
 # ------------------------------------------------------------------ validacion
 def validar_usuario(usuario):
     if not isinstance(usuario, str) or not RE_USUARIO.match(usuario):
-        raise ErrorAlerta("Usuario de Linux no valido.")
+        raise ErrorAlerta("BlockHost no puede usar ese nombre de usuario de Linux.")
     return usuario
 
 
 def validar_webhook(url):
     if not isinstance(url, str) or not RE_WEBHOOK.match(url):
-        raise ErrorAlerta("El webhook de Discord no es valido (debe ser https://discord.com/api/webhooks/...).")
+        raise ErrorAlerta("El webhook de Discord no es válido. Empieza por https://discord.com/api/webhooks/")
     return url
 
 
 def validar_canal(canal):
     if not isinstance(canal, str) or not RE_CANAL.match(canal):
-        raise ErrorAlerta("canal_id no valido (son 15 a 22 numeros).")
+        raise ErrorAlerta("El canal_id no es válido: son de 15 a 22 números.")
     return canal
 
 
@@ -139,7 +139,7 @@ def validar_bot_env(usuario, ruta):
     casa = "/root/" if usuario == "root" else "/home/" + usuario + "/"
     if (not isinstance(ruta, str) or not ruta.startswith(casa) or ".." in ruta.split("/")
             or "\0" in ruta or "\n" in ruta or len(ruta) > 300 or ruta.endswith("/")):
-        raise ErrorAlerta("bot_env debe ser una ruta absoluta dentro de " + casa + " (sin '..').")
+        raise ErrorAlerta("bot_env tiene que ser una ruta completa dentro de " + casa + ", sin '..'.")
     return ruta
 
 
@@ -175,20 +175,20 @@ def leer_token(ruta_env, ent):
         with open(ent.ruta(ruta_env), encoding="utf-8") as f:
             token = extraer_token(f.read())
     except OSError:
-        raise ErrorAlerta("No se pudo leer el .env del bot (bot_env).")
+        raise ErrorAlerta("No se pudo leer el archivo .env del bot. Revisa la ruta de bot_env.")
     if not token or any(c in token for c in "\r\n "):
-        raise ErrorAlerta("No se encontro el token del bot en el .env (una variable con TOKEN).")
+        raise ErrorAlerta("El archivo .env del bot no tiene su contraseña (DISCORD_TOKEN).")
     return token
 
 
 def normalizar_unidad(unidad):
     """Acepta 'minecraft' o 'minecraft.service' y devuelve 'minecraft'."""
     if not isinstance(unidad, str) or not RE_UNIDAD.match(unidad):
-        raise ErrorAlerta("Nombre de unidad no valido.")
+        raise ErrorAlerta("Ese nombre de programa no es válido.")
     if unidad.endswith(".service"):
         unidad = unidad[:-len(".service")]
     if not unidad or not RE_UNIDAD.match(unidad) or unidad in (".", ".."):
-        raise ErrorAlerta("Nombre de unidad no valido.")
+        raise ErrorAlerta("Ese nombre de programa no es válido.")
     return unidad
 
 
@@ -206,9 +206,9 @@ def leer_config(usuario, ent):
     except FileNotFoundError:
         raise ErrorAlerta("No existe ~/BlockHost/alertas.json de " + usuario + ".")
     except (OSError, ValueError):
-        raise ErrorAlerta("No se pudo leer ~/BlockHost/alertas.json (JSON invalido).")
+        raise ErrorAlerta("No se pudo leer ~/BlockHost/alertas.json. Revisa que no le falten comas ni comillas.")
     if not isinstance(datos, dict):
-        raise ErrorAlerta("alertas.json debe ser un objeto JSON.")
+        raise ErrorAlerta("A alertas.json le faltan las llaves { } del principio y del final.")
     canal = datos.get("canal_id")
     bot_env = datos.get("bot_env")
     if canal and bot_env:
@@ -218,7 +218,7 @@ def leer_config(usuario, ent):
         cfg = {"modo": "webhook",
                "discord_webhook": validar_webhook(str(datos["discord_webhook"]).strip())}
     else:
-        raise ErrorAlerta("alertas.json necesita canal_id + bot_env (modo bot) o discord_webhook.")
+        raise ErrorAlerta("A alertas.json le falta canal_id y bot_env, o discord_webhook.")
     nombre = datos.get("nombre") or "Minecraft"
     if not isinstance(nombre, str):
         nombre = "Minecraft"
@@ -248,12 +248,12 @@ def leer_estado_unidad(salida_show):
 
 
 MOTIVOS = {
-    "exit-code": "Error al salir",
-    "signal": "Cerrado por senal",
-    "core-dump": "Fallo grave (core dump)",
-    "timeout": "No respondio a tiempo",
-    "start-limit-hit": "Demasiadas caidas seguidas",
-    "oom-kill": "Sin memoria (RAM)",
+    "exit-code": "Se cerró por un problema",
+    "signal": "Otro programa lo cerró",
+    "core-dump": "Se cerró de golpe",
+    "timeout": "No contestó a tiempo",
+    "start-limit-hit": "Se cayó demasiadas veces seguidas",
+    "oom-kill": "Se quedó sin RAM",
 }
 
 
@@ -277,12 +277,12 @@ def embed_caida(errores, estado, ahora):
     resultado = estado.get("Result", "")
     freno = resultado == "start-limit-hit"
     linea = "Motivo: " + traducir_motivo(resultado) + " \u00b7 " + (
-        "Apagado" if freno else "Reintentando")
+        "Se quedó apagado" if freno else "Prendiendo otra vez")
     desc = (MSG_FRENO + "\n" + linea) if freno else linea
     if errores:
         desc += "\n" + bloque_errores(errores)
     return {
-        "title": "\U0001F534 Servidor caido",
+        "title": "Servidor caído",
         "color": COLOR_CAIDA,
         "description": desc[:LIMITE_DESCRIPCION],
         "timestamp": marca_tiempo(ahora),
@@ -291,7 +291,7 @@ def embed_caida(errores, estado, ahora):
 
 def embed_prueba(ahora):
     return {
-        "title": "\u2705 Alertas activadas",
+        "title": "Alertas activadas",
         "color": COLOR_PRUEBA,
         "description": MSG_PRUEBA,
         "timestamp": marca_tiempo(ahora),
@@ -322,9 +322,9 @@ def marcar_envio(ent):
 
 
 ERRORES_BOT = {
-    401: "token invalido",
+    401: "la contraseña del bot no sirve",
     403: "el bot no puede escribir en ese canal",
-    404: "canal no existe",
+    404: "ese canal no existe",
 }
 
 
@@ -336,7 +336,7 @@ def enviar_webhook(url, embed, ent):
     codigo = ent.http_post(url, cuerpo_mensaje(embed), 15)
     if 200 <= codigo < 300:
         return True
-    print("Discord respondio con codigo %d." % codigo if codigo else "Sin conexion con Discord.")
+    print("Discord no aceptó el mensaje (código %d)." % codigo if codigo else "No se pudo conectar con Discord. Revisa el internet.")
     return False
 
 
@@ -350,7 +350,7 @@ def enviar_bot(canal_id, token, embed, ent):
     if codigo in ERRORES_BOT:
         print("Discord: " + ERRORES_BOT[codigo] + ".")
     else:
-        print("Discord respondio con codigo %d." % codigo if codigo else "Sin conexion con Discord.")
+        print("Discord no aceptó el mensaje (código %d)." % codigo if codigo else "No se pudo conectar con Discord. Revisa el internet.")
     return False
 
 
@@ -364,7 +364,7 @@ def cmd_caida(usuario, unidad, ent):
     unidad = normalizar_unidad(unidad)
     cfg = leer_config(usuario, ent)
     if not puede_enviar(ent):
-        print("Alerta omitida: ya se mando una hace menos de %d s." % ESPERA_ENTRE_ALERTAS)
+        print("No se mandó otra alerta: ya salió una hace menos de %d segundos." % ESPERA_ENTRE_ALERTAS)
         return 0
     journal = ent.correr(["journalctl", "-u", unidad + ".service", "-n", "40",
                           "--no-pager", "-o", "cat"])
@@ -384,7 +384,7 @@ def cmd_probar(usuario, ent):
     if enviar(cfg, embed_prueba(ent.reloj()), ent):
         print("Mensaje de prueba enviado. Mira tu canal de Discord.")
         return 0
-    print("No se pudo enviar el mensaje de prueba (revisa la config o la conexion).")
+    print("No se pudo enviar el mensaje de prueba. Revisa alertas.json y el internet.")
     return 1
 
 
@@ -456,7 +456,7 @@ def cmd_instalar(usuario, unidad, ent, origen=None):
     validar_usuario(usuario)
     unidad = normalizar_unidad(unidad)
     if not ent.es_root:
-        raise ErrorAlerta("Hay que correrlo como root (sudo).")
+        raise ErrorAlerta("Falta permiso de administrador. Escribe el comando con sudo.")
     origen = origen or os.path.abspath(__file__)
     # 1) copia de este programa, de root y 755
     destino = ent.ruta(RUTA_LIB)
@@ -485,7 +485,7 @@ def cmd_instalar(usuario, unidad, ent, origen=None):
 def cmd_desinstalar(unidad, ent):
     unidad = normalizar_unidad(unidad)
     if not ent.es_root:
-        raise ErrorAlerta("Hay que correrlo como root (sudo).")
+        raise ErrorAlerta("Falta permiso de administrador. Escribe el comando con sudo.")
     dropin = ent.ruta(ruta_dropin(unidad))
     for ruta in (dropin, ent.ruta(RUTA_PLANTILLA), ent.ruta(RUTA_LIB)):
         try:
@@ -520,11 +520,14 @@ def main(argv=None, ent=None):
         if len(argv) == 2 and argv[0] == "--desinstalar":
             return cmd_desinstalar(argv[1], ent)
     except ErrorAlerta as e:
-        print("Error: " + str(e))
+        print(str(e))
         return 1
     print("Uso:" + USO)
     return 2
 
 
 if __name__ == "__main__":
+    for _s in (sys.stdout, sys.stderr):        # con LANG=C los acentos romperian la salida
+        if hasattr(_s, "reconfigure"):
+            _s.reconfigure(encoding="utf-8", errors="replace")
     sys.exit(main())

@@ -62,7 +62,7 @@ class _Comun:
         try:
             return json.loads(out)
         except ValueError:
-            raise RuntimeError((err or out or f"codigo {codigo}").strip()[:300])
+            raise RuntimeError((err or out or f"No se pudo hacer (código {codigo}).").strip()[:300])
 
     def sincronizar(self):
         """Copia a ~/BlockHost de la PC del servidor la version actual de los scripts si cambiaron."""
@@ -134,7 +134,7 @@ class Sesion(_Comun):
 
     def ejecutar(self, comando, entrada=None, timeout=60):
         if not self._pw:
-            raise PermissionError("No hay sesion")
+            raise PermissionError("La sesión se cerró. Vuelve a entrar.")
         with self.lock:
             for intento in range(2):
                 try:
@@ -206,11 +206,11 @@ class SesionLocal(_Comun):
             r = subprocess.run(["sudo", "-k", "-S", "-p", "", "true"], input=(pw + "\n").encode("utf-8"),
                                capture_output=True, timeout=30, cwd=self.casa, env=entorno_hijo())
         except FileNotFoundError:
-            raise PermissionError("Este equipo no tiene sudo.")
+            raise PermissionError("A esta PC le falta sudo. Instálalo y prueba otra vez.")
         if r.returncode:
             if b"sudoers" in r.stderr:
-                raise PermissionError(f"El usuario {self.usuario} no puede usar sudo (no es administrador).")
-            raise PermissionError("Contrasena incorrecta")
+                raise PermissionError(f"El usuario {self.usuario} no tiene permiso de administrador (sudo). Entra con otro.")
+            raise PermissionError("La contraseña no es correcta.")
         self._pw = pw
 
     def cerrar(self):
@@ -218,12 +218,12 @@ class SesionLocal(_Comun):
 
     def ejecutar(self, comando, entrada=None, timeout=60):
         if not self._pw:
-            raise PermissionError("No hay sesion")
+            raise PermissionError("La sesión se cerró. Vuelve a entrar.")
         try:
             r = subprocess.run(["bash", "-c", comando], input=(entrada or "").encode("utf-8"),
                                capture_output=True, timeout=timeout, cwd=self.casa, env=entorno_hijo())
         except subprocess.TimeoutExpired:
-            raise TimeoutError(f"El comando tardo mas de {timeout} s")
+            raise TimeoutError(f"Tardó más de {timeout} segundos y se canceló. Prueba otra vez.")
         return r.returncode, r.stdout.decode("utf-8", "replace"), r.stderr.decode("utf-8", "replace")
 
     def _ruta(self, ruta):
@@ -337,7 +337,7 @@ class SesionWindows(_Comun):
 
     def ejecutar(self, comando, entrada=None, timeout=60):
         if self._pw is None:
-            raise PermissionError("No hay sesion")
+            raise PermissionError("La sesión se cerró. Vuelve a entrar.")
         m = re.match(r"^python3 ~/BlockHost/([A-Za-z0-9_]+\.py)((?:\s.*)?)$", comando.strip(), re.S)
         if not m or not os.path.isfile(os.path.join(MINIPC, m.group(1))):
             return 1, "", NO_WIN
@@ -346,7 +346,7 @@ class SesionWindows(_Comun):
                                capture_output=True, timeout=timeout, cwd=self.casa, creationflags=0x08000000,
                                env={**os.environ, "PYTHONIOENCODING": "utf-8"})      # sin esto los acentos llegan rotos
         except subprocess.TimeoutExpired:
-            raise TimeoutError(f"El comando tardo mas de {timeout} s")
+            raise TimeoutError(f"Tardó más de {timeout} segundos y se canceló. Prueba otra vez.")
         return r.returncode, r.stdout.decode("utf-8", "replace"), r.stderr.decode("utf-8", "replace")
 
     def root(self, comando, extra=""):
@@ -383,7 +383,7 @@ class SesionWindows(_Comun):
 class HuellaCambiada(Exception):
     """El certificado de la PC del servidor no es el que se guardo al emparejar (como la llave SSH cambiada)."""
     def __init__(self, huella):
-        super().__init__("la huella cambio")
+        super().__init__("la PC del servidor no es la misma de antes")
         self.huella = huella
 
 
@@ -449,7 +449,7 @@ class SesionAgente(_Comun):
             r = con.getresponse()
             return r.status, r.getheader("Content-Type") or "application/json; charset=utf-8", r.read()
         except (OSError, http.client.HTTPException) as e:
-            raise ConnectionError(f"La PC del servidor no contesto: {e}") from e
+            raise ConnectionError(f"La PC del servidor no contestó: {e}") from e
         finally:
             con.close()
 
@@ -468,12 +468,12 @@ class SesionAgente(_Comun):
         if self.sin_acceso(codigo, cuerpo):
             raise PermissionError("sin_acceso")
         if codigo != 200:
-            raise ConnectionError(f"La PC del servidor respondio con error {codigo}")
+            raise ConnectionError(f"La PC del servidor no pudo contestar (código {codigo}). Prueba otra vez.")
         try:
             info = json.loads(cuerpo)
             self.modo_real, self.protocolo = info.get("modo"), info.get("protocolo")
         except (ValueError, AttributeError):
-            raise ConnectionError("La PC del servidor dio una respuesta rara")
+            raise ConnectionError("La PC del servidor contestó algo raro. Actualiza BlockHost en las dos PCs.")
         self._pw = ""                            # los chequeos de siempre (SESION._pw is None) pasan
 
     def cerrar(self):
@@ -495,7 +495,7 @@ class SesionAgente(_Comun):
                     error = json.loads(cuerpo).get("error")
                 except (ValueError, AttributeError):
                     error = None
-                raise RuntimeError(error or f"No se pudo copiar el respaldo (error {r.status}).")
+                raise RuntimeError(error or f"No se pudo copiar el respaldo (código {r.status}). Prueba otra vez.")
             with open(destino_local, "wb") as f:
                 shutil.copyfileobj(r, f, 1 << 20)
         finally:
@@ -510,7 +510,7 @@ class SesionAgente(_Comun):
 
     def ejecutar(self, comando, entrada=None, timeout=60):
         if self._pw is None:
-            raise PermissionError("No hay sesion")
+            raise PermissionError("La sesión se cerró. Vuelve a entrar.")
         return 1, "", NO_AGENTE
 
     def json_remoto(self, args):
@@ -557,14 +557,14 @@ def estado_windows():
          "servicios": {"minecraft": srv}, "minecraft": mc, "respaldos": novamc.respaldos()}
     a = []
     if e["frenado"]:
-        a.append({"nivel": "CRITICO", "mensaje": "El servidor se cayo varias veces seguidas y se dejo apagado. Mira 'Que paso'."})
+        a.append({"nivel": "CRITICO", "mensaje": "El servidor se cayó varias veces seguidas y se quedó apagado. Mira 'Qué pasó'."})
     elif e["caido"]:
-        a.append({"nivel": "CRITICO", "mensaje": "El servidor se cerro solo. BlockHost lo vuelve a prender."})
+        a.append({"nivel": "CRITICO", "mensaje": "El servidor se cerró solo. BlockHost lo vuelve a prender."})
     log = mc.get("log") or {}
     if log.get("cant_keep_up", 0) > 5:
-        a.append({"nivel": "AVISO", "mensaje": f"{log['cant_keep_up']} avisos de lag en el registro (peor: {log.get('peor_lag_ms')} ms)"})
+        a.append({"nivel": "AVISO", "mensaje": f"El servidor se atrasó {log['cant_keep_up']} veces (la peor, {log.get('peor_lag_ms')} ms)."})
     if d.percent > 90:
-        a.append({"nivel": "CRITICO", "mensaje": f"Disco al {d.percent:.0f}%"})
+        a.append({"nivel": "CRITICO", "mensaje": f"El disco está casi lleno ({d.percent:.0f}%). Borra respaldos o mundos viejos."})
     r["alertas"] = a
     r["salud"] = "CRITICO" if any(x["nivel"] == "CRITICO" for x in a) else "AVISO" if a else "OK"
     return r

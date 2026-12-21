@@ -44,7 +44,7 @@ class Rcon:
         self.s = socket.create_connection(("127.0.0.1", puerto), timeout=10)
         self._enviar(3, clave)
         if self._recibir()[0] == -1:
-            raise PermissionError("contrasena RCON incorrecta")
+            raise PermissionError("contraseña de la consola incorrecta")
 
     def _enviar(self, tipo, texto):
         cuerpo = struct.pack("<ii", 1, tipo) + texto.encode("utf-8") + b"\x00\x00"
@@ -61,7 +61,7 @@ class Rcon:
         while len(b) < n:
             parte = self.s.recv(n - len(b))
             if not parte:
-                raise ConnectionError("RCON cerro la conexion")
+                raise ConnectionError("la consola cerró la conexión")
             b += parte
         return b
 
@@ -81,21 +81,21 @@ def conectar_rcon():
     try:
         return Rcon(int(props.get("rcon.port", 25575)), props["rcon.password"])
     except Exception as e:
-        log(f"No se pudo usar RCON ({e}); se respalda sin pausar el guardado.")
+        log(f"La consola no contesta ({e}). Hago el respaldo sin pausar el guardado.")
         return None
 
 
 def main():
     if not os.path.isdir(SERVER):
-        log(f"No existe {SERVER}"); sys.exit(1)
+        log(f"No encontré la carpeta del servidor: {SERVER}"); sys.exit(1)
     os.makedirs(DESTINO, exist_ok=True)
     archivo = os.path.join(DESTINO, f"novamc-{datetime.now():%Y-%m-%d_%H%M}.tar.gz")
 
     rcon = conectar_rcon()
     if rcon:
-        rcon.cmd("say Respaldo del mundo en curso, puede haber un poco de lag...")
+        rcon.cmd("say Respaldo del mundo en curso, puede ir un poco lento...")
         rcon.cmd("save-off")
-        log("save-all flush: " + rcon.cmd("save-all flush").strip())
+        log("Minecraft guardó el mundo: " + rcon.cmd("save-all flush").strip())
         time.sleep(3)
 
     t0 = time.time()
@@ -109,7 +109,7 @@ def main():
                                 "-C", os.path.dirname(SERVER), os.path.basename(SERVER)], capture_output=True, text=True)
             # tar devuelve 1 si un archivo cambio mientras copiaba: el respaldo sigue siendo util
             if r.returncode > 1:
-                log("ERROR en tar: " + r.stderr.strip()[:500])
+                log("No se pudo comprimir el respaldo: " + r.stderr.strip()[:500])
                 if os.path.exists(archivo):
                     os.remove(archivo)
                 sys.exit(1)
@@ -120,7 +120,7 @@ def main():
                 rcon.cmd("say Respaldo terminado.")
                 rcon.cerrar()
             except OSError as e:   # p.ej. el despertador apago Minecraft mientras se copiaba
-                log(f"RCON ya no responde ({e}); el servidor se apago durante el respaldo.")
+                log(f"El servidor se apagó durante el respaldo ({e}).")
 
     tam = os.path.getsize(archivo) / 1e6
     log(f"Respaldo creado: {archivo} ({tam:.1f} MB en {time.time() - t0:.0f} s)")
@@ -129,7 +129,7 @@ def main():
     todos = sorted(glob.glob(os.path.join(DESTINO, "novamc-*.tar.gz")), key=os.path.getmtime)
     for viejo in todos[:-CONSERVAR]:
         os.remove(viejo)
-        log(f"Borrado respaldo viejo: {os.path.basename(viejo)}")
+        log(f"Borré un respaldo viejo: {os.path.basename(viejo)}")
 
     # copia extra en USB si esta conectada (carpeta novamc-respaldos en la raiz de la memoria)
     usbs = [] if WINDOWS else glob.glob(f"/media/{os.environ.get('USER', '')}/*/novamc-respaldos") + glob.glob("/mnt/*/novamc-respaldos")
@@ -139,9 +139,9 @@ def main():
             en_usb = sorted(glob.glob(os.path.join(usb, "novamc-*.tar.gz")), key=os.path.getmtime)
             for viejo in en_usb[:-CONSERVAR]:
                 os.remove(viejo)
-            log(f"Copiado tambien a {usb}")
+            log(f"También lo copié a la USB: {usb}")
         except OSError as e:
-            log(f"No se pudo copiar a {usb}: {e}")
+            log(f"No se pudo copiar a la USB {usb}: {e}")
 
 
 
@@ -172,7 +172,7 @@ def _comprimir_windows(archivo):
                 try:
                     t.add(ruta, arcname=raiz + "/" + nombre, filter=filtro)
                 except (PermissionError, OSError) as e:       # un archivo en uso: se salta y se sigue
-                    log(f"Saltado {nombre}: {e}")
+                    log(f"No se pudo copiar {nombre}: {e}")
         os.replace(parcial, archivo)
     except BaseException:
         try:
@@ -195,10 +195,10 @@ def lista():
 
 def _ruta_valida(nombre):
     if not (isinstance(nombre, str) and NOMBRE_OK.match(nombre)):
-        log("Respaldo no valido"); sys.exit(2)
+        print("Ese respaldo no es válido. Elige otro de la lista."); sys.exit(2)
     ruta = os.path.join(DESTINO, nombre)
     if not os.path.isfile(ruta):
-        log("No existe ese respaldo"); sys.exit(1)
+        print("Ese respaldo ya no está. Elige otro de la lista."); sys.exit(1)
     return ruta
 
 
@@ -215,7 +215,7 @@ def restaurar_windows(nombre):
     props = winsrv._props()
     mundo = (props.get("level-name") or "world").strip() or "world"
     if not re.fullmatch(r"[A-Za-z0-9_\- ]{1,60}", mundo):
-        log("Nombre de mundo raro en server.properties"); sys.exit(1)
+        print("El nombre del mundo en server.properties es raro. No se cambió nada."); sys.exit(1)
     raiz = os.path.basename(SERVER)
     tmp = os.path.join(HOME, "BlockHost", "restaurando")
     shutil.rmtree(tmp, ignore_errors=True)
@@ -228,12 +228,12 @@ def restaurar_windows(nombre):
     nuevo = os.path.join(tmp, raiz, mundo)
     if not os.path.isfile(os.path.join(nuevo, "level.dat")):
         shutil.rmtree(tmp, ignore_errors=True)
-        log("El respaldo no tiene un mundo valido"); sys.exit(1)
+        print("El respaldo no tiene un mundo. No se cambió nada."); sys.exit(1)
     estaba = bool(winsrv.proceso())
-    print("2/4 Deteniendo el servidor...", flush=True)
+    print("2/4 Apagando el servidor...", flush=True)
     if not winsrv.detener():
         shutil.rmtree(tmp, ignore_errors=True)
-        log("No se pudo apagar el servidor"); sys.exit(1)
+        print("No se pudo apagar el servidor. No se cambió nada."); sys.exit(1)
     fecha = datetime.now().strftime("%Y%m%d-%H%M%S")
     actual = os.path.join(SERVER, mundo)
     print(f"3/4 Cambiando el mundo (el actual se guarda como {mundo}-antes-de-restaurar-{fecha})...", flush=True)
@@ -242,12 +242,15 @@ def restaurar_windows(nombre):
     shutil.move(nuevo, actual)
     shutil.rmtree(tmp, ignore_errors=True)
     if estaba:
-        print("4/4 Iniciando el servidor...", flush=True)
+        print("4/4 Prendiendo el servidor...", flush=True)
         winsrv.prender()
     print(f"Mundo restaurado desde {nombre}.")
 
 
 if __name__ == "__main__":
+    for _s in (sys.stdout, sys.stderr):        # con LANG=C los acentos romperian la salida
+        if hasattr(_s, "reconfigure"):
+            _s.reconfigure(encoding="utf-8", errors="replace")
     args = sys.argv[1:]
     if args[:1] == ["--lista"]:
         lista()

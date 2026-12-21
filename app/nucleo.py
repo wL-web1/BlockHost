@@ -14,7 +14,7 @@ try:
     import pareo                                # noqa: F401   (usa spake2)
 except ImportError as _e:
     _falta = "spake2" if "spake2" in str(_e) else "paramiko"
-    _aviso = f"Falta la libreria {_falta}.\n\nAbre la terminal y ejecuta:\npython -m pip install {_falta}"
+    _aviso = f"Falta la librería {_falta}.\n\nAbre la terminal y ejecuta:\npython -m pip install {_falta}"
     if SISTEMA == "windows":
         import ctypes
         ctypes.windll.user32.MessageBoxW(0, _aviso, "BlockHost", 0x10)
@@ -65,7 +65,9 @@ REMOTO = "python3 ~/BlockHost/novamc.py"
 ARCHIVOS_REMOTOS = ("novamc.py", "respaldo.py", "seguridad.sh", "instalar-respaldos.sh", "instalar_mod.py", "restaurar.sh", "mundos_mods.py", "memoria.py", "instalar_servidor.py", "despertador.py", "alerta_discord.py", "rcon_local.py")
 PUEDE_LOCAL = SISTEMA == "linux" and os.path.isdir("/run/systemd/system")     # la app corre en la PC del servidor
 PUEDE_WINDOWS = SISTEMA == "windows"          # el servidor corre en esta misma PC con Windows (sin Linux)
-NO_WIN = "Esto todavia no esta disponible cuando el servidor corre en Windows."
+NO_WIN = "Esto todavía no funciona cuando el servidor está en Windows."
+# algo que la pantalla de una version mas nueva pide y esta copia no conoce
+OPCION_RARA = "BlockHost no conoce esa opción. Actualízalo en todas tus PCs."
 try:
     USUARIO_LOCAL = getpass.getuser()
 except Exception:

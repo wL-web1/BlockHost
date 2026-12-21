@@ -42,7 +42,7 @@ function mostrarApp(info) {
   // Ajustes > Otras PCs: con codigo, o si esta PC puede ser servidor (alli se da el codigo para otra PC)
   document.body.classList.toggle("con-otras-pcs", !!ag || estaPCDaCodigos() || (local && puedeDarCodigos()));
   sesionInfo = { modo: local ? "local" : "remoto", windows: real === "windows", agente: ag,
-                 host: local ? "este equipo" : ag ? (ag.nombre || "PC del servidor") : (info.host || ""),
+                 host: local ? "esta PC" : ag ? (ag.nombre || "PC del servidor") : (info.host || ""),
                  usuario: ag ? "" : (local ? info.usuario_local : info.usuario) || info.usuario || "" };
   sesionActiva = true; usuarioActual = sesionInfo.usuario;
   agenteEnCurso = ag && ag.id && ag.id !== "local" ? { id: ag.id, nombre: ag.nombre } : null;
@@ -52,7 +52,7 @@ function mostrarApp(info) {
   Conectar.parar();
   $("#pantallaBienvenida").classList.add("oculto"); $("#pantallaLogin").classList.add("oculto"); $("#app").classList.remove("oculto");
   vaciar($("#infoConexion"), ico(sesionInfo.modo === "local" ? "monitor" : "enlace"),
-    sesionInfo.modo === "local" ? "Esta computadora" : sesionInfo.host || "conectado", ico("abajo"));
+    sesionInfo.modo === "local" ? "Esta PC" : sesionInfo.host || "conectado", ico("abajo"));
   if (PAGINAS.ajustes) PAGINAS.ajustes.pintarSesion();
   irA(actual);
   Pendientes.cargar();
@@ -69,7 +69,7 @@ async function cerrarSesion() { sesionActiva = false; await api("/api/logout", {
 // olvidar una PC con codigo (pide confirmar); true si se olvido
 async function olvidarPC(id, nombre) {
   nombre = nombre || "esta PC";
-  if (!await confirmar("Olvidar " + nombre, "Ya no va a salir en tu lista. Para volver a usarla vas a necesitar un código nuevo de esa PC.", true)) return false;
+  if (!await confirmar("Olvidar " + nombre, "Ya no va a salir en tu lista. Para volver a usarla vas a necesitar un código nuevo de esa PC.", true, "Olvidar")) return false;
   try { await api("/api/agente/olvidar", { id }); aviso(`Listo, se olvidó ${nombre}.`); return true; }
   catch (e) { aviso(e.message, "mal"); return false; }
 }
@@ -78,7 +78,7 @@ async function cambiarServidor(msg) {
   let s = infoLogin;
   try { s = infoLogin = await api("/api/sesion"); } catch { /* se usan los datos que ya habia */ }
   const abierto = sesionActiva ? claveAbierta : null, lista = [];
-  if (s.puede_windows || s.puede_local) lista.push({ clave: s.puede_windows ? "windows" : "local", ico: "monitor", t: "Esta computadora", d: "Está en esta PC" });
+  if (s.puede_windows || s.puede_local) lista.push({ clave: s.puede_windows ? "windows" : "local", ico: "monitor", t: "Esta PC", d: "Está en esta PC" });
   if (s.host) lista.push({ clave: "ip:" + s.host, ico: "red", t: s.host, d: `Por IP${s.usuario ? " · " + s.usuario : ""}` });
   const extras = [{ clave: "codigo", ico: "pcs", t: "Controlar un servidor con código", d: "Escribe el código que te muestra la otra PC." },
     { clave: "nuevo", ico: "mas", t: "Conectar por IP y contraseña", d: "Para servidores Linux sin pantalla." }];
@@ -123,12 +123,12 @@ function elegirModoLogin(m) {
   $("#bloqueLocal").classList.toggle("oculto", !local); $("#bloqueRemoto").classList.toggle("oculto", local);
   $("#lHost").disabled = $("#lUser").disabled = local;     // deshabilitados = no se validan
   $("#lPwEtq").textContent = local ? "Contraseña de Linux" : "Contraseña";
-  $("#notaLocal").textContent = win ? "El servidor corre en esta PC con Windows." : `Usuario: ${infoLogin.usuario_local || "—"}`;
+  $("#notaLocal").textContent = win ? "El servidor está en esta PC con Windows." : `Usuario: ${infoLogin.usuario_local || "—"}`;
   $("#lError").textContent = "";
   $("#loginTitulo").textContent = local ? "En esta PC" : "Entrar con IP y contraseña";
   $("#loginAyuda").classList.toggle("oculto", local); $("#btnPrender").classList.toggle("oculto", local);
   const msg = $("#loginMsg");      // el subtitulo cambia con el modo, salvo que muestre un aviso (ej. "Se cerro la sesion")
-  if (!msg.dataset.aviso) msg.textContent = win ? "El servidor corre en esta PC." : local ? "Escribe tu contraseña de Linux." : "Escribe los datos de la PC del servidor.";
+  if (!msg.dataset.aviso) msg.textContent = win ? "El servidor está en esta PC." : local ? "Escribe tu contraseña de Linux." : "Escribe los datos de la PC del servidor.";
 }
 document.querySelectorAll("#modoLogin .segmento").forEach(b => {
   b.addEventListener("click", () => { elegirModoLogin(b.dataset.modo); localStorage.setItem("modoLogin", modoLogin); $("#lPw").focus(); });
@@ -150,13 +150,13 @@ async function buscarEnRed() {
   if (!lista.length) return vaciar(caja, el("span", { class: "muted peq" }, "No se encontró nada. Escribe la IP."));
   const chips = el("div", { class: "chips" }, lista.map(x => el("button", {
     type: "button", class: "chip chip-pc" + (x.propia ? " propia" : "") + (x.ip === $("#lHost").value.trim() ? " activo" : ""),
-    title: x.propia ? "Es esta misma computadora" : "Usar esta IP",
+    title: x.propia ? "Es esta misma PC" : "Usar esta IP",
     onclick: ev => {
       $("#lHost").value = x.ip;
       chips.querySelectorAll(".chip").forEach(c => c.classList.toggle("activo", c === ev.currentTarget));
       ($("#lUser").value ? $("#lPw") : $("#lUser")).focus();
-    } }, ico(x.propia ? "monitor" : "servidor"), `${x.nombre || "Sin nombre"} · ${x.ip}`, x.propia ? el("span", { class: "etq-propia" }, "este equipo") : null)));
-  vaciar(caja, el("span", { class: "muted peq" }, lista.length === 1 ? "Encontré 1 equipo, tócalo para usarlo:" : `Encontré ${lista.length} equipos, toca uno para usarlo:`), chips);
+    } }, ico(x.propia ? "monitor" : "servidor"), `${x.nombre || "Sin nombre"} · ${x.ip}`, x.propia ? el("span", { class: "etq-propia" }, "esta PC") : null)));
+  vaciar(caja, el("span", { class: "muted peq" }, lista.length === 1 ? "Encontré 1 PC, tócala para usarla:" : `Encontré ${lista.length} PCs, toca una para usarla:`), chips);
 }
 $("#btnBuscar").addEventListener("click", buscarEnRed);
 vaciar($("#btnBuscar"), ico("buscar"), "Buscar");
@@ -172,7 +172,7 @@ $("#formLogin").addEventListener("submit", async ev => {
   try {
     let r = await api("/api/login", datos);
     if (r.huella_nueva && !local) {
-      const ok = await modal([orbe("llave", "naranja"), "Equipo nuevo"], el("div", {}, el("p", {}, `Es la primera vez que este programa se conecta a ${datos.host}. Esta es su huella digital:`),
+      const ok = await modal([orbe("llave", "naranja"), "PC nueva"], el("div", {}, el("p", {}, `Es la primera vez que este programa se conecta a ${datos.host}. Esta es su huella digital:`),
         el("div", { class: "mono" }, r.huella_nueva), el("p", { class: "muted peq" }, "Si es la PC de tu servidor, puedes confiar.")),
         [{ texto: "Cancelar", clase: "gris", valor: false }, { texto: "Confiar", valor: true }]);
       if (!ok) throw new Error("Conexión cancelada.");

@@ -27,7 +27,7 @@ import sys
 
 DIR_LIB = "/usr/local/lib/blockhost"
 PYTHON = "/usr/bin/python3"
-VERSION_AYUDANTE = 2
+VERSION_AYUDANTE = 3
 UNIDADES = ("minecraft", "playit", "viaproxy")
 UNIDAD_AGENTE = "blockhost-agente"
 SERVICIOS_PROCESOS = ("minecraft.service", "playit.service", "viaproxy.service")
@@ -85,12 +85,12 @@ def ruta_bin(nombre):
         r = os.path.join(c, nombre)
         if os.path.isfile(r):
             return r
-    raise Rechazo("Falta el programa " + nombre)
+    raise Rechazo("A esta PC le falta el programa " + nombre)
 
 
 def _entero(txt, patron, minimo, maximo, que):
     if not isinstance(txt, str) or not patron.match(txt) or not minimo <= int(txt) <= maximo:
-        raise Rechazo(que + " no valido.")
+        raise Rechazo("Ese número no es válido: " + que + ".")
     return int(txt)
 
 
@@ -99,7 +99,7 @@ def _quien_llama(env, sis):
     u = env.get("SUDO_USER", "")
     info = sis.usuario(u) if RE_USUARIO.match(u) else None
     if not info or info[0] == 0:
-        raise Rechazo("No se sabe quien llama.")
+        raise Rechazo("No se sabe qué usuario lo pide. Usa tu usuario normal, no root.")
     return (u, *info)
 
 
@@ -116,19 +116,19 @@ def _en_servicio_permitido(texto):
 
 def _pid(txt, env, sis):
     """PID permitido: con los tres UID (real, efectivo y guardado) del usuario que llamo, o de un servicio de BlockHost. Nunca el 1 ni procesos de root ajenos."""
-    pid = _entero(txt, RE_NUM, 2, 4194304, "PID")
+    pid = _entero(txt, RE_NUM, 2, 4194304, "programa")
     uids = sis.uids_de(pid)
     if uids is None:
-        raise Rechazo("No existe ese proceso.")
+        raise Rechazo("Ese programa ya se cerró.")
     _, uid, _, _ = _quien_llama(env, sis)
     if set(uids) == {uid} or _en_servicio_permitido(sis.cgroup_de(pid)):
         return pid
-    raise Rechazo("Ese proceso no es tuyo ni de un servicio de BlockHost.")
+    raise Rechazo("Ese programa no es tuyo ni de BlockHost.")
 
 
 def _unidad(txt):
     if txt not in UNIDADES:
-        raise Rechazo("Servicio no permitido.")
+        raise Rechazo("Ese programa no se puede tocar desde aquí.")
     return txt
 
 
@@ -143,11 +143,11 @@ def construir(argv, env=None, sis=None):
         return [("texto", str(VERSION_AYUDANTE))]
     if verbo == "servicio" and len(a) == 2 and a[1] == UNIDAD_AGENTE:
         if a[0] != "restart":
-            raise Rechazo("Accion no permitida.")
+            raise Rechazo("Eso no se puede hacer desde aquí.")
         return [("run", [ruta_bin("systemctl"), "--no-block", "restart", UNIDAD_AGENTE], False)]
     if verbo == "servicio" and len(a) == 2:
         if a[0] not in ACCIONES:
-            raise Rechazo("Accion no permitida.")
+            raise Rechazo("Eso no se puede hacer desde aquí.")
         u = _unidad(a[1])
         sc = ruta_bin("systemctl")
         pasos = []
@@ -160,18 +160,18 @@ def construir(argv, env=None, sis=None):
         return pasos
     if verbo == "registro" and len(a) == 2:
         u = _unidad(a[0])
-        n = _entero(a[1], RE_NUM, 1, 2000, "Cantidad de lineas")
+        n = _entero(a[1], RE_NUM, 1, 2000, "cantidad de líneas")
         return [("run", [ruta_bin("journalctl"), "-u", u, "-n", str(n), "--no-pager", "-o", "cat"], False)]
     if verbo == "matar" and len(a) == 2:
         pid = _pid(a[0], env, sis)
-        senal = _entero(a[1], RE_NUM, 1, 64, "Senal")
+        senal = _entero(a[1], RE_NUM, 1, 64, "señal")
         if senal not in SENALES:
-            raise Rechazo("Senal no permitida.")
+            raise Rechazo("Eso no se puede hacer desde aquí.")
         return [("kill", pid, senal)]
     if verbo == "prioridad" and len(a) == 2:
         pid = _pid(a[0], env, sis)
         if not RE_NICE.match(a[1]) or not -10 <= int(a[1]) <= 19:
-            raise Rechazo("Prioridad no valida.")
+            raise Rechazo("Esa prioridad no existe. Elige otra de la lista.")
         return [("run", [ruta_bin("renice"), "-n", str(int(a[1])), "-p", str(pid)], False)]
     if verbo == "energia" and len(a) == 1 and a[0] in ("reboot", "poweroff"):
         return [("run", [ruta_bin("systemd-run"), "--on-active=3", ruta_bin("systemctl"), a[0]], False)]
@@ -181,12 +181,12 @@ def construir(argv, env=None, sis=None):
             return [("run", [PYTHON, "-I", script, "deshacer"], False)]
         if len(a) == 3 and a[0] == "poner" and RE_NUM.match(a[1]) and RE_NUM.match(a[2]):
             return [("run", [PYTHON, "-I", script, "poner", str(int(a[1])), str(int(a[2]))], False)]
-        raise Rechazo("Memoria no valida.")
+        raise Rechazo("La RAM tiene que ser un número.")
     if verbo == "restaurar" and len(a) == 1:
         m = RE_RESPALDO.match(a[0])
         nombre, uid, gid, casa = _quien_llama(env, sis)
         if not m or m.group(1) != nombre or not a[0].startswith(casa + "/respaldos/"):
-            raise Rechazo("Respaldo no permitido.")
+            raise Rechazo("Ese respaldo no es válido. Elige otro de la lista.")
         sc = ruta_bin("systemctl")
         # root solo para/prende el servicio fijo; lo demas lo hace el usuario
         return [("run", [sc, "stop", "minecraft"], False),
@@ -207,9 +207,9 @@ def restaurar_como_usuario(archivo, casa, uid, fecha=None, salida=print):
     try:
         st = os.lstat(srv)
     except OSError:
-        raise Rechazo("No se encontro la carpeta del servidor.")
+        raise Rechazo("No se encontró la carpeta del servidor.")
     if os.path.islink(srv) or not os.path.isdir(srv) or st.st_uid != uid:
-        raise Rechazo("La carpeta del servidor no es valida.")
+        raise Rechazo("La carpeta del servidor no es tuya o es un enlace. No se cambió nada.")
     mundo = "world"
     try:
         with open(os.path.join(srv, "server.properties"), encoding="utf-8", errors="replace") as f:
@@ -220,12 +220,12 @@ def restaurar_como_usuario(archivo, casa, uid, fecha=None, salida=print):
     except OSError:
         pass
     if not RE_MUNDO.match(mundo):
-        raise Rechazo("El nombre del mundo no es valido.")
+        raise Rechazo("El nombre del mundo no es válido.")
     if os.path.islink(archivo) or not os.path.isfile(archivo):
-        raise Rechazo("No existe " + archivo)
+        raise Rechazo("Ese respaldo ya no está: " + archivo)
     destino_mundo = os.path.join(srv, mundo)
     if os.path.islink(destino_mundo):
-        raise Rechazo("La carpeta del mundo no es valida.")
+        raise Rechazo("La carpeta del mundo es un enlace. No se cambió nada.")
     prefijo = "minecraft-server/" + mundo
     tmp = tempfile.mkdtemp(prefix=".restaurar-", dir=casa)
     try:
@@ -237,7 +237,7 @@ def restaurar_como_usuario(archivo, casa, uid, fecha=None, salida=print):
                 if n != prefijo and not n.startswith(prefijo + "/"):
                     continue
                 if os.path.isabs(n) or ".." in n.split("/") or not (m.isreg() or m.isdir()):
-                    raise Rechazo("El respaldo tiene archivos no permitidos.")
+                    raise Rechazo("El respaldo tiene archivos raros. No se cambió nada.")
                 miembros.append(m)
             for m in miembros:
                 m.mode &= 0o777
@@ -247,7 +247,7 @@ def restaurar_como_usuario(archivo, casa, uid, fecha=None, salida=print):
                     tf.extract(m, tmp)
         nuevo = os.path.join(tmp, "minecraft-server", mundo)
         if not os.path.isfile(os.path.join(nuevo, "level.dat")):
-            raise Rechazo("El respaldo no tiene un mundo valido")
+            raise Rechazo("El respaldo no tiene un mundo. No se cambió nada.")
         fecha = fecha or time.strftime("%Y%m%d-%H%M%S")
         antes = destino_mundo + "-antes-de-restaurar-" + fecha
         salida("2/3 Cambiando el mundo (el actual se guarda como %s-antes-de-restaurar-%s)..." % (mundo, fecha))
@@ -300,7 +300,7 @@ def ejecutar(pasos, sis=None):
             kw = {"user": uid, "group": gid, "extra_groups": grupos}
             entorno.update(HOME=casa, USER=extra, LOGNAME=extra)
         try:
-            r = subprocess.run(args, capture_output=True, text=True, timeout=3600, stdin=subprocess.DEVNULL,
+            r = subprocess.run(args, capture_output=True, encoding="utf-8", errors="replace", timeout=3600, stdin=subprocess.DEVNULL,
                                cwd="/", env=entorno, **kw)
             salida, rc = r.stdout + r.stderr, r.returncode
         except (OSError, subprocess.TimeoutExpired) as e:
@@ -348,4 +348,7 @@ def main(argv):
 
 
 if __name__ == "__main__":
+    for _s in (sys.stdout, sys.stderr):        # con LANG=C los acentos romperian la salida
+        if hasattr(_s, "reconfigure"):
+            _s.reconfigure(encoding="utf-8", errors="replace")
     sys.exit(main(sys.argv[1:]))

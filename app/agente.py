@@ -249,7 +249,7 @@ def _clase_manejador(app, estado):
         def do_GET(self):
             ruta = self.path.split("?")[0]
             if not ruta.startswith("/api/"):
-                return self._enviar({"error": "no encontrado"}, 404)
+                return self._enviar({"error": "BlockHost no encontró eso. Actualízalo en todas tus PCs."}, 404)
             self._quien = self._autenticar()
             if self._quien is None:
                 return self._enviar({"error": "sin_acceso"}, 401)
@@ -266,14 +266,14 @@ def _clase_manejador(app, estado):
             q = urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query)
             archivo = (q.get("archivo") or [""])[0]
             if not app.RESPALDO_OK.fullmatch(archivo):
-                return self._enviar({"error": "Respaldo no valido"}, 400)
+                return self._enviar({"error": "Ese respaldo no es válido. Elige otro de la lista."}, 400)
             ruta_de = getattr(app.SESION, "_ruta", None)
             if ruta_de is None:
-                return self._enviar({"error": "No disponible en este modo"}, 400)
+                return self._enviar({"error": "Desde aquí no se puede copiar el respaldo. Hazlo en la PC del servidor."}, 400)
             try:
                 f = open(ruta_de(f"respaldos/{archivo}"), "rb")
             except OSError:
-                return self._enviar({"error": "no encontrado"}, 404)
+                return self._enviar({"error": "BlockHost no encontró eso. Actualízalo en todas tus PCs."}, 404)
             with f:
                 self.send_response(200)
                 self.send_header("Content-Type", "application/octet-stream")
@@ -326,12 +326,12 @@ def _clase_manejador(app, estado):
             if ruta == "/pareo/confirmar":
                 return self._pareo_confirmar()
             if not ruta.startswith("/api/"):
-                return self._enviar({"error": "no encontrado"}, 404)
+                return self._enviar({"error": "BlockHost no encontró eso. Actualízalo en todas tus PCs."}, 404)
             self._quien = self._autenticar()
             if self._quien is None:
                 return self._enviar({"error": "sin_acceso"}, 401)
             if ruta in ("/api/login", "/api/logout"):
-                return self._enviar({"error": "La PC del servidor mantiene su propia sesion."}, 400)
+                return self._enviar({"error": "La PC del servidor lleva su propia sesión."}, 400)
             if ruta == "/api/agente/codigo":
                 codigo = estado["codigos"].nuevo()
                 estado["conectada"] = None
@@ -341,7 +341,7 @@ def _clase_manejador(app, estado):
                 try:
                     d = self._cuerpo(2000)
                 except ValueError:
-                    return self._enviar({"error": "datos no validos"}, 400)
+                    return self._enviar({"error": "Faltan datos o están mal escritos. Revísalos y prueba otra vez."}, 400)
                 id_pc = d.get("id")
                 ok = isinstance(id_pc, str) and estado["pcs"].quitar(id_pc)
                 if ok:
@@ -359,24 +359,24 @@ def _clase_manejador(app, estado):
             except ValueError:
                 largo = -1
             if largo < 0 or largo > 150000:
-                return self._enviar({"error": "demasiado grande"}, 413)
+                return self._enviar({"error": "Eso es demasiado grande. Prueba con algo más pequeño."}, 413)
             cuerpo = self.rfile.read(largo)
             try:
                 tipo = json.loads(cuerpo or b"{}").get("tipo")
             except (ValueError, AttributeError):
                 tipo = None
             if tipo == "abrir_pagina_blockhost":
-                return self._enviar({"error": "Esto se abre en tu computadora, no en la del servidor."}, 400)
+                return self._enviar({"error": "Esto se abre en tu PC, no en la del servidor."}, 400)
             if tipo == "firewall_windows" and self._quien != ID_LOCAL:      # el permiso de Windows sale en la PC del servidor
                 return self._enviar({"error": "Hazlo en la PC del servidor."}, 400)
             if tipo == "actualizar_blockhost":
                 try:
                     codigo, msg = app.instalar_actualizacion(relanzar=["--agente"])
                 except ValueError as e:
-                    return self._enviar({"error": str(e) or "datos no validos"}, 400)
+                    return self._enviar({"error": str(e) or "Faltan datos o están mal escritos. Revísalos y prueba otra vez."}, 400)
                 except Exception as e:
                     return self._enviar({"error": str(e)[:300]}, 500)
-                return self._enviar({"ok": codigo == 0, "mensaje": msg or ("Hecho." if codigo == 0 else "Error")})
+                return self._enviar({"ok": codigo == 0, "mensaje": msg or ("Hecho." if codigo == 0 else "No se pudo hacer. Prueba otra vez.")})
             self.rfile = io.BytesIO(cuerpo)                   # el Manejador de siempre lo vuelve a leer
             return super().do_POST()
 
@@ -395,7 +395,7 @@ def _clase_manejador(app, estado):
                 if not nombre:
                     raise ValueError
             except (ValueError, binascii.Error):
-                return self._enviar({"error": "datos no validos"}, 400)
+                return self._enviar({"error": "Faltan datos o están mal escritos. Revísalos y prueba otra vez."}, 400)
             codigo = estado["codigos"].vigente()
             if codigo is None:
                 return self._enviar({"error": "sin_codigo"}, 409)
@@ -403,7 +403,7 @@ def _clase_manejador(app, estado):
             try:
                 msg_s = pa.paso1(msg)
             except Exception:
-                return self._enviar({"error": "datos no validos"}, 400)
+                return self._enviar({"error": "Faltan datos o están mal escritos. Revísalos y prueba otra vez."}, 400)
             sesion = secrets.token_urlsafe(16)
             ahora = time.time()
             with estado["lock"]:
@@ -422,7 +422,7 @@ def _clase_manejador(app, estado):
                 if not isinstance(sid, str):
                     raise ValueError
             except (ValueError, binascii.Error):
-                return self._enviar({"error": "datos no validos"}, 400)
+                return self._enviar({"error": "Faltan datos o están mal escritos. Revísalos y prueba otra vez."}, 400)
             cod = estado["codigos"]
             vencido, prueba_s, cred = False, None, None
             with estado["lock"]:

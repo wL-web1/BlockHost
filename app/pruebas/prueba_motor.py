@@ -127,7 +127,7 @@ class Motor(Base):
         malo = casa.poner_mod("minimapa", pide=["libreria-x"])
         codigo, msg = self.cambiar("mod_estado", archivo=malo, accion="activar")
         self.assertEqual(codigo, 1)
-        self.assertIn("volvio a prender", msg)
+        self.assertIn("volvió a prender", msg)
         self.assertIn("Activar el mod " + malo, msg)
         self.assertIn("requires any version of libreria-x, which is missing", msg)
         self.assertEqual((casa.mods(), casa.mods("mods-desactivados")), ([], [malo]))
@@ -140,7 +140,7 @@ class Motor(Base):
         self.assertFalse(self.S.servidor_arranca(20))
         d = self.S.diagnostico()
         self.assertEqual(d["problemas"][0]["titulo"], "Falta un mod que otro necesita")
-        self.assertIn("El mod Minimapa necesita libreria-x para funcionar y no esta instalado.", d["problemas"][0]["texto"])
+        self.assertIn("El mod Minimapa necesita libreria-x para funcionar y no está instalado.", d["problemas"][0]["texto"])
         self.assertEqual(d["servicio"]["activo"], "failed")
         self.assertNotIn(casa.raiz, d["registro"])
 
@@ -150,7 +150,7 @@ class Motor(Base):
         self.assertFalse(self.S.servidor_arranca(20))
         p = self.S.diagnostico()["problemas"][0]
         self.assertEqual(p["id"], "crash")
-        self.assertIn("Mods sospechosos: Rompe Todo", p["texto"])
+        self.assertIn("Puede ser culpa de: Rompe Todo", p["texto"])
 
     def test_varios_cambios_quedan_los_buenos_y_se_quita_el_malo(self):
         self.prender()
@@ -160,7 +160,7 @@ class Motor(Base):
             self.assertEqual(self.cambiar(tipo, cuando="manual", **datos)[0], 0)
         codigo, msg = self.cambiar("pendientes_aplicar")
         self.assertEqual(codigo, 1)
-        aplicado, no_aplicado = msg.split("NO se aplico:")
+        aplicado, no_aplicado = msg.split("No se aplicó:")
         self.assertIn("difficulty=hard", aplicado)
         self.assertIn("Crear el mundo 'Nuevo'", aplicado)
         self.assertIn(malo, no_aplicado)
@@ -213,7 +213,7 @@ class Motor(Base):
         self.prender()
         codigo, msg = self.cambiar("mundo_cambiar", nombre="Roto")
         self.assertEqual(codigo, 1)
-        self.assertIn("volvio a prender", msg)
+        self.assertIn("volvió a prender", msg)
         self.assertEqual((casa.prop("level-name"), nombres("whitelist.json")), ("world", ["Ana"]))
         self.assertTrue(self.en_linea())
 
@@ -223,7 +223,7 @@ class Motor(Base):
             f.write(b"esto no es un mundo")
         self.cambiar("servicio", nombre="minecraft", accion="start")
         self.assertFalse(self.S.servidor_arranca(20))
-        self.assertEqual(self.S.diagnostico()["problemas"][0]["titulo"], "El mundo parece danado")
+        self.assertEqual(self.S.diagnostico()["problemas"][0]["titulo"], "El mundo parece dañado")
 
     def test_renombrar_el_mundo_activo_y_duplicarlo_prendido(self):
         self.prender()
@@ -242,14 +242,14 @@ class Motor(Base):
         self.assertEqual(self.cambiar("whitelist", op="on"), (0, "Lista blanca prendida."))
         self.assertEqual(self.cambiar("whitelist", op="add", nombre="Ana"), (0, "Added Ana to the whitelist"))
         codigo, msg = self.cambiar("whitelist", op="add", nombre="NoExiste1")
-        self.assertEqual((codigo, "no encontro la cuenta 'NoExiste1'" in msg), (1, True))
+        self.assertEqual((codigo, "no encontró la cuenta 'NoExiste1'" in msg), (1, True))
         self.cambiar("whitelist", op="add", nombre="Beto")
         self.assertEqual(self.cambiar("whitelist", op="remove", nombre="Ana")[0], 0)
         self.assertIn("1 whitelisted player(s): Beto", self.S._rcon("whitelist list"))       # el servidor tambien se entero
         self.cambiar("servicio", nombre="minecraft", accion="stop")
         codigo, msg = self.cambiar("whitelist", op="off")
         self.assertEqual((codigo, casa.prop("white-list")), (0, "false"))
-        self.assertIn("se aplica al prender", msg)
+        self.assertIn("Se aplica al prender", msg)
         self.assertEqual(self.cambiar("whitelist", op="remove", nombre="Beto")[0], 0)
         with self.assertRaisesRegex(RuntimeError, "apagado"):
             self.cambiar("whitelist", op="add", nombre="Carla")
@@ -393,14 +393,14 @@ class Reglas(Base):
     def test_lo_que_no_se_puede_aplicar_se_salta(self):
         codigo, msg = self.S.ejecutar_cambios([self.cambio("mundo_cambiar", nombre="Fantasma"), self.cambio("ajustes_servidor", cambios={"pvp": "false"})])
         self.assertEqual((codigo, casa.prop("pvp"), casa.prop("level-name")), (1, "false", "world"))
-        self.assertIn("NO se aplico:\n- Cambiar al mundo 'Fantasma': El mundo 'Fantasma' no existe.", msg)
+        self.assertIn("No se aplicó:\n- Cambiar al mundo 'Fantasma': El mundo 'Fantasma' no existe.", msg)
         self.assertEqual((self.pc.estado, self.pc.encendidos), ("active", 1))
 
     def test_se_quita_el_mod_malo_y_queda_el_mundo_nuevo(self):
         malo = casa.poner_mod("rompe")
         codigo, msg = self.S.ejecutar_cambios([self.cambio("mundo_crear", nombre="Isla"), self.cambio("mod_estado", archivo=malo, accion="activar")])
         self.assertEqual((codigo, casa.prop("level-name"), casa.mods()), (1, "Isla", []), msg)
-        self.assertIn("el servidor no prendio con este cambio", msg)
+        self.assertIn("el servidor no prendió con este cambio", msg)
         self.assertEqual((self.pc.estado, self.pc.encendidos), ("active", 2))
         self.assertTrue(os.path.exists(casa.ruta("Isla", LISTA)))
 
@@ -418,7 +418,7 @@ class Reglas(Base):
         self.S.accion({"tipo": "ajustes_servidor", "cambios": {"pvp": "false"}, "cuando": "manual"})
         with self.S.OPERACION:
             for d in ({"tipo": "pendientes_aplicar"}, {"tipo": "ajustes_servidor", "cambios": {"pvp": "true"}}):
-                with self.subTest(d=d), self.assertRaisesRegex(ValueError, "Ya se estan aplicando"):
+                with self.subTest(d=d), self.assertRaisesRegex(ValueError, "Ya se están aplicando"):
                     self.S.accion(d)
         ident = self.S._pendientes()[0]["id"]
         self.S.accion({"tipo": "pendientes_quitar", "id": ident})

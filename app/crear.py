@@ -49,23 +49,23 @@ def estado_instalacion():
 def instalar_servidor(d):
     tipo, ver, loader = d.get("servidor") or "fabric", d.get("version"), d.get("loader") or ""     # d["tipo"] es la accion
     if tipo not in TIPOS_SERVIDOR:
-        raise ValueError("Tipo de servidor no valido")
+        raise ValueError("Elige qué tipo de servidor quieres.")
     if not (isinstance(ver, str) and VERSION_MC_OK.match(ver)):
-        raise ValueError("Version no valida")
+        raise ValueError("Esa versión no es válida. Elige otra de la lista.")
     if not (isinstance(loader, str) and (not loader or LOADER_MC_OK.match(loader))):
-        raise ValueError("Version del loader no valida")
+        raise ValueError("Esa versión no es válida. Elige otra de la lista.")
     if d.get("eula") is not True:
-        raise ValueError("Hay que aceptar la licencia de Minecraft (EULA).")
+        raise ValueError("Acepta la licencia de Minecraft (EULA) para seguir.")
     jugador = d.get("jugador") or ""
     if not isinstance(jugador, str) or jugador and not re.fullmatch(r"[A-Za-z0-9_]{3,16}", jugador):
-        raise ValueError("Tu nombre de jugador de Minecraft Java debe tener de 3 a 16 letras, numeros o _.")
+        raise ValueError("Tu nombre en Minecraft debe tener de 3 a 16 letras, números o _.")
     try:
         maximo = int(d.get("max_jugadores") or 10)
         ram = int(d.get("ram_mb") or 0)
     except (TypeError, ValueError):
-        raise ValueError("Numero no valido")
+        raise ValueError("La RAM y el máximo de jugadores tienen que ser números.")
     if ram and not 512 <= ram <= 262144:
-        raise ValueError("RAM fuera de rango")
+        raise ValueError("Elige entre 512 MB y 256 GB de RAM.")
     op = {"tipo": tipo, "version": ver, "loader": loader, "eula": True, "jugador": jugador,
           "motd": _texto(d.get("motd") or "Mi servidor de Minecraft", 59),
           "dificultad": d.get("dificultad") if d.get("dificultad") in ("peaceful", "easy", "normal", "hard") else "easy",
@@ -74,37 +74,37 @@ def instalar_servidor(d):
           "mods": list(MODS_FABRIC) if tipo == "fabric" else [], "reemplazar": d.get("reemplazar") is True}
     est = estado_instalacion()
     if (est["carpeta"] or est["servicio"]) and not op["reemplazar"]:
-        raise ValueError("Ya hay un servidor en esta computadora. Marca la casilla para guardarlo aparte y crear uno nuevo.")
+        raise ValueError("Ya hay un servidor en esta PC. Marca la casilla para guardarlo aparte y crear uno nuevo.")
     if est["instalando"]:
-        raise ValueError("Ya se esta instalando.")
+        raise ValueError("Ya se está instalando. Espera a que termine.")
     if not est["apt"]:
-        raise ValueError("El instalador solo funciona en Linux con apt (Debian, Ubuntu, Linux Mint).")
+        raise ValueError("Por ahora solo puedo crear servidores en Debian, Ubuntu o Linux Mint.")
     if est["carpeta"] and op["reemplazar"]:
         # un mundo no se puede bajar de version: antes de cambiar de version o de tipo, siempre una copia
         codigo, out, err = SESION.ejecutar("python3 ~/BlockHost/respaldo.py", timeout=1800)
         anotar(f"respaldo antes de crear otro servidor -> {'ok' if codigo == 0 else 'error'}")
         if codigo:
-            raise RuntimeError("No se pudo hacer la copia de seguridad del servidor actual, asi que no se cambio nada. "
+            raise RuntimeError("No se pudo respaldar el servidor que tienes, así que no se cambió nada. "
                                + ((out + err).strip()[-200:] or ""))
     if SESION.modo == "windows":
         return _instalar_windows(op)
     _, casa, _ = SESION.ejecutar('printf %s "$HOME"')
     casa = casa.strip()
     if not re.fullmatch(r"/[A-Za-z0-9._/\-]{1,200}", casa):
-        raise RuntimeError("No se pudo saber la carpeta personal del usuario.")
+        raise RuntimeError("No encontré tu carpeta personal en la PC del servidor. Prueba otra vez.")
     u = SESION.usuario
     codigo, _, err = SESION.ejecutar("mkdir -p ~/BlockHost && rm -f ~/BlockHost/instalacion.json ~/BlockHost/instalacion.log && "
                                      "umask 077 && cat > ~/BlockHost/opciones-instalacion.json", entrada=json.dumps(op))
     if codigo:
-        raise RuntimeError(err.strip()[-200:] or "No se pudo preparar la instalacion")
+        raise RuntimeError(err.strip()[-200:] or "No se pudo preparar la instalación. Prueba otra vez.")
     q = shlex.quote
     bh = casa + "/BlockHost/"
     interno = f"python3 {q(bh + 'instalar_servidor.py')} {q(u)} {q(bh + 'opciones-instalacion.json')} </dev/null >>{q(bh + 'instalacion.log')} 2>&1 &"
     codigo, out, err = SESION.root("setsid sh -c " + q(interno))
     if codigo:
-        raise RuntimeError((err or out).strip()[-200:] or "No se pudo empezar (revisa que tu usuario pueda usar sudo)")
+        raise RuntimeError((err or out).strip()[-200:] or "No se pudo empezar. Revisa que tu usuario pueda usar sudo en esa PC.")
     anotar(f"creacion de servidor iniciada: {tipo} {ver} {loader}".strip() + (" (el anterior se guarda aparte)" if op["reemplazar"] else ""))
-    return 0, "Instalacion iniciada."
+    return 0, "Empezó la instalación."
 
 
 def _instalar_windows(op):
@@ -123,4 +123,4 @@ def _instalar_windows(op):
                                      stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT, creationflags=0x08000000)
     log.close()
     anotar(f"creacion de servidor iniciada en Windows: {op['tipo']} {op['version']} {op['loader']}".strip())
-    return 0, "Instalacion iniciada."
+    return 0, "Empezó la instalación."

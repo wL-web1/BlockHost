@@ -82,7 +82,7 @@ def _jugadores():
                          fila(".Mateo2011", 36.5, 77, 640, 0, 12890, 98.3, "2026-01-15T18:20"), fila("Diego_Builds", 9.2, 3, 71, 0, 4102, 21.0, "2026-01-02T21:05"),
                          fila("NombreMuyLargo16", 0.4, 1, 0, 0, 12, 0.6, None)],
         "lista_blanca": ["Alex_MX", "SofiaCraft", ".Mateo2011", "Diego_Builds", "NombreMuyLargo16"],
-        "operadores": ["Alex_MX"], "baneados": [{"nombre": "Griefer99", "razon": "Rompio la casa de Sofia"}],
+        "operadores": ["Alex_MX"], "baneados": [{"nombre": "Griefer99", "razon": "Rompió la casa de Sofía"}],
         "actividad_hoy": [{"hora": "16:02:11", "nombre": "Alex_MX", "evento": "entro"}, {"hora": "16:40:53", "nombre": "Diego_Builds", "evento": "entro"},
                           {"hora": "17:15:08", "nombre": "Diego_Builds", "evento": "salio"}, {"hora": "17:31:40", "nombre": "SofiaCraft", "evento": "entro"}]}
 
@@ -138,20 +138,20 @@ Mod 'Chunky' (chunky) 1.4.23 requires any version of 'Cardinal Components' (card
 REGISTRO_BIEN = "[18:20:12] [Server thread/INFO]: Disconnecting Griefer99 (/192.168.1.80:51234): You are not white-listed on this server!"
 
 SEGURIDAD = [
-    {"id": "firewall", "ok": True, "titulo": "Firewall activo", "detalle": "Bloquea todo lo que no es necesario."},
-    {"id": "ssh_lan", "ok": False, "titulo": "SSH solo desde tu casa", "detalle": "El firewall permite SSH desde cualquier lugar.", "arreglo": "ssh_lan"},
+    {"id": "firewall", "ok": True, "titulo": "Puertos cerrados a desconocidos", "detalle": "El cortafuegos de Linux bloquea todo lo que no hace falta."},
+    {"id": "ssh_lan", "ok": False, "titulo": "SSH solo desde tu casa", "detalle": "Se puede intentar entrar por SSH desde cualquier lugar.", "arreglo": "ssh_lan"},
     {"id": "whitelist", "ok": True, "titulo": "Lista blanca", "detalle": "Solo entran los jugadores de la lista.", "arreglo": "whitelist"},
-    {"id": "respaldo_usb", "ok": False, "titulo": "Copia de respaldo en USB",
-     "detalle": "Los respaldos estan solo en el mismo disco. Conecta una USB con una carpeta llamada novamc-respaldos.", "arreglo": None},
-    {"id": "ssh_pw", "ok": None, "titulo": "Entrada por contrasena", "detalle": "SSH acepta contrasena: usa una larga y unica (puedes cambiarla abajo)."}]
+    {"id": "respaldo_usb", "ok": False, "titulo": "Respaldo en una USB",
+     "detalle": "Los respaldos están solo en este disco. Conecta una USB con una carpeta llamada novamc-respaldos.", "arreglo": None},
+    {"id": "ssh_pw", "ok": None, "titulo": "Entrada por contraseña", "detalle": "SSH acepta contraseña: usa una larga y única. Puedes cambiarla abajo."}]
 
 REGLAS = {"keep_inventory": ("keepInventory", "false", "bool"), "mob_griefing": ("mobGriefing", "true", "bool"),
           "advance_time": ("doDaylightCycle", "true", "bool"), "advance_weather": ("doWeatherCycle", "true", "bool"),
           "spawn_mobs": ("doMobSpawning", "true", "bool"), "fire_damage": ("fireDamage", "true", "bool"), "fall_damage": ("fallDamage", "true", "bool"),
           "players_sleeping_percentage": ("playersSleepingPercentage", "50", "int")}
 
-PASOS_INSTALAR = ["Revisar la computadora", "Descargar Java", "Descargar el servidor", "Configurar el servidor", "Instalar mods", "Preparar el arranque",
-                  "Primer arranque (crea el mundo)", "Listo"]
+PASOS_INSTALAR = ["Revisar la PC", "Descargar Java", "Descargar el servidor", "Configurar el servidor", "Instalar mods", "Dejarlo listo para prender",
+                  "Prenderlo y crear el mundo", "Listo"]
 MEMORIA = {"ok": True, "total_mb": 7821, "swap_mb": 2048, "otros_mb": 300, "xmx_mb": 3072, "xms_mb": 1024, "recomendado_mb": 4096, "maximo_mb": 6200, "hay_copia": False}
 
 
@@ -209,7 +209,7 @@ class Panel:
         self.http.shutdown()
         self.http.server_close()
 
-    def fallar(self, ruta, codigo=500, texto="Algo salio mal"):
+    def fallar(self, ruta, codigo=500, texto="Algo salió mal"):
         """Desde ahora esa ruta responde este error."""
         self.errores[ruta] = (codigo, texto)
 
@@ -251,9 +251,9 @@ class Panel:
         modo = d.get("modo") or "remoto"
         if modo == "agente":
             if d.get("id") == "dormida":
-                return {"error": "La PC del servidor esta apagada o en otra red.", "dormida": True, "puede_prender": True}
+                return {"error": "La PC del servidor está apagada o en otra red.", "dormida": True, "puede_prender": True}
             if d.get("id") == "huella":
-                return {"error": "PELIGRO: esta no parece tu PC del servidor", "huella": True}
+                return {"error": "Peligro: la PC del servidor no es la misma de antes. Podría ser otra haciéndose pasar por ella, y no me conecté.", "huella": True}
             self.agente = d.get("id")
         elif modo != "windows" and d.get("pw") != "bien":       # la contrasena buena de las pruebas
             return 401, {"error": "Usuario o contraseña incorrectos."}
@@ -266,7 +266,7 @@ class Panel:
 
     def emparejar(self, d):
         if d.get("codigo") == "000000":
-            return {"error": "El codigo no es correcto. Revisa los numeros."}
+            return {"error": "El código no es correcto. Revisa los números."}
         if d.get("codigo") == "111111" and not d.get("id"):
             return {"elegir": [{"id": "a1b2", "nombre": "PC-SALA"}, {"id": "dormida", "nombre": "PC-CUARTO"}]}
         id_ag = d.get("id") or "a1b2"
@@ -298,7 +298,7 @@ class Panel:
         def servicio(activo, **extra):
             return {"activo": activo, "estado": "active (running)" if activo else "inactive (dead)", "arranque_auto": True, "reinicios": 0,
                     "memoria_mb": 2610.0 if activo else 0, "activo_s": 26 * HORA + 12 * MIN if activo else None, "pid": 1201 if activo else None, **extra}
-        r = {"fecha": "2026-01-15T18:30:00", "salud": "OK", "alertas": [{"nivel": "AVISO", "mensaje": "7 avisos de lag en el registro (peor: 2410 ms)"}] if on else [],
+        r = {"fecha": "2026-01-15T18:30:00", "salud": "OK", "alertas": [{"nivel": "AVISO", "mensaje": "El servidor se atrasó 7 veces (la peor, 2410 ms)"}] if on else [],
              "sistema": {"hostname": "PC-SALA", "os": "Windows", "nucleos": 8, "carga": [0, 0, 0], "modo_arranque": ""}, "cpu": {"uso_pct": 23.0},
              "memoria": {"total_mb": 16021.0, "disponible_mb": 9310.0, "usada_mb": 6711.0, "usada_pct": 41.9, "cache_mb": 2100.0,
                          "swap_total_mb": 2048.0, "swap_usada_mb": 120.0, "swap_pct": 5.9},
@@ -324,7 +324,7 @@ class Panel:
     def ver_jugadores(self, d):
         j = {**self.jugadores, "fecha": "2026-01-15T18:30:00", "whitelist_activa": self.lista_activa}
         if self.servidor != "prendido":
-            return {**{k: v for k, v in j.items() if k != "conectados"}, "rcon_error": "El servidor esta apagado."}
+            return {**{k: v for k, v in j.items() if k != "conectados"}, "rcon_error": "El servidor está apagado."}
         return {**j, "en_linea": len(j["conectados"]), "maximo": 10, "rendimiento": {"tps": 19.8, "mspt": 21.4}, "hora_juego": "14:20", "dia_juego": 212,
                 "dificultad": "normal", "semilla": "-4172144997902289642", "borde_mundo": 59999968.0}
 
@@ -492,7 +492,7 @@ RUTAS = {
     ("GET", "/api/agente/codigo_estado"): lambda p, d: {"codigo": p.codigo, "expira_s": 300 if p.codigo else 0, "conectada": None},
     ("POST", "/api/login"): Panel.login,
     ("POST", "/api/logout"): Panel.logout,
-    ("POST", "/api/prender"): _fijo({"ok": True, "mensaje": "Se mando la señal para prender la PC."}),
+    ("POST", "/api/prender"): _fijo({"ok": True, "mensaje": "Se mandó la señal para prender la PC."}),
     ("POST", "/api/buscar"): _fijo({"encontrados": [{"ip": "192.168.1.60", "nombre": "mini-pc", "propia": False}, {"ip": "192.168.1.50", "nombre": "PC-SALA", "propia": True}]}),
     ("POST", "/api/abrir_descargas"): OK,
     ("POST", "/api/agente/buscar"): Panel.buscar_agentes,

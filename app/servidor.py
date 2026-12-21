@@ -38,7 +38,7 @@ from crear import estado_instalacion
 from diagnostico import diagnostico
 from imagenes import cabeza_jugador, iconos_mods, imagen_modrinth
 from nucleo import (
-    CATEGORIAS_MODS, CONFIG, CONFIG_F, HOST_OK, LOCK_F, LOG_F, MINIPC, MUNDO_OK, PROTOCOLO, PUEDE_LOCAL, PUEDE_WINDOWS,
+    CATEGORIAS_MODS, CONFIG, CONFIG_F, HOST_OK, LOCK_F, LOG_F, MINIPC, MUNDO_OK, OPCION_RARA, PROTOCOLO, PUEDE_LOCAL, PUEDE_WINDOWS,
     RESPALDO_OK, SISTEMA, TAREAS_F, TOKEN, USER_OK, USUARIO_LOCAL, WEB, anotar, cargar, guardar,
 )
 from ordenes import _gm
@@ -131,10 +131,10 @@ class Manejador(BaseHTTPRequestHandler):
         except HuellaCambiada:
             anotar("ALERTA: el certificado de la PC del servidor cambio durante la sesion; se cerro")
             SESION.cerrar()
-            return self._json({"error": "PELIGRO: la PC del servidor no es la misma de antes (su huella cambio). "
-                                        "No se conecto.", "huella": True}, 502)
+            return self._json({"error": "Peligro: la PC del servidor no es la misma de antes y cerré la conexión. "
+                                        "Podría ser otra haciéndose pasar por ella.", "huella": True}, 502)
         except Exception:                 # sin red, o la sesion cambio mientras tanto
-            return self._json({"error": "No se pudo hablar con la PC del servidor."}, 502)
+            return self._json({"error": "La PC del servidor no contesta. Revisa que esté prendida y en la misma red."}, 502)
         if SesionAgente.sin_acceso(codigo, datos):
             anotar("la PC del servidor quito el acceso a esta PC")
             _olvidar_ultimo(getattr(SESION, "id", None))
@@ -168,11 +168,11 @@ class Manejador(BaseHTTPRequestHandler):
         """La app corre en la PC del servidor: sin SSH, la contrasena de Linux se prueba con sudo."""
         pw = d.get("pw") or d.get("password") or ""
         if not isinstance(pw, str) or not pw or len(pw) > 200 or "\n" in pw or "\r" in pw:
-            return self._json({"error": "Escribe la contrasena."}, 400)
+            return self._json({"error": "Escribe la contraseña."}, 400)
         if not PUEDE_LOCAL:
-            return self._json({"error": "El modo local solo funciona en la PC Linux del servidor."}, 400)
+            return self._json({"error": "Esto solo funciona en la PC del servidor, con Linux."}, 400)
         if not USER_OK.match(USUARIO_LOCAL):
-            return self._json({"error": "El nombre de tu usuario de Linux no es valido para BlockHost."}, 400)
+            return self._json({"error": "BlockHost no puede usar ese nombre de usuario de Linux. Usa uno con minúsculas y números."}, 400)
         nueva = SesionLocal()
         try:
             nueva.conectar(pw)
@@ -180,7 +180,7 @@ class Manejador(BaseHTTPRequestHandler):
             anotar(f"intento de entrada local fallido ({USUARIO_LOCAL})")
             return self._json({"error": str(e)}, 401)
         except (OSError, subprocess.SubprocessError) as e:
-            return self._json({"error": f"No se pudo comprobar la contrasena: {e}"}, 502)
+            return self._json({"error": f"No se pudo comprobar la contraseña: {e}"}, 502)
         SESION.usar(nueva)
         CONFIG["modo"] = "local"
         guardar(CONFIG_F, CONFIG)
@@ -196,7 +196,7 @@ class Manejador(BaseHTTPRequestHandler):
             try:
                 datos = open(os.path.join(WEB, nombre), "rb").read()
             except OSError:
-                return self._json({"error": "no encontrado"}, 404)
+                return self._json({"error": "BlockHost no encontró eso. Actualízalo en todas tus PCs."}, 404)
             self._cabeceras(200, tipo, len(datos))
             return self.wfile.write(datos)
         fuente = FUENTE_RE.match(ruta)
@@ -204,7 +204,7 @@ class Manejador(BaseHTTPRequestHandler):
             try:
                 datos = open(os.path.join(WEB, "fuentes", fuente.group(1)), "rb").read()
             except OSError:
-                return self._json({"error": "no encontrado"}, 404)
+                return self._json({"error": "BlockHost no encontró eso. Actualízalo en todas tus PCs."}, 404)
             self._cabeceras(200, "font/woff2", len(datos), "public, max-age=31536000, immutable")
             return self.wfile.write(datos)
         if not ruta.startswith("/api/") or not self._api_ok():
@@ -264,10 +264,10 @@ class Manejador(BaseHTTPRequestHandler):
                 return self._json(despertador_estado())
             if ruta == "/api/windows":
                 if SESION.modo != "windows":
-                    return self._json({"error": "Solo en modo Windows"}, 400)
+                    return self._json({"error": "Esto solo se puede cuando el servidor está en esta PC."}, 400)
                 w = _winsrv()
                 return self._json({"opciones": w.opciones(), "firewall": w.estado_firewall(), "vigilante": bool(w.guardian_vivo())})
-            return self._json({"error": "no encontrado"}, 404)
+            return self._json({"error": "BlockHost no encontró eso. Actualízalo en todas tus PCs."}, 404)
         except Exception as e:
             return self._json({"error": str(e)[:300]}, 500)
 
@@ -276,21 +276,21 @@ class Manejador(BaseHTTPRequestHandler):
             return self._json({"error": "prohibido"}, 403)
         largo = int(self.headers.get("Content-Length") or 0)
         if largo > (150000 if self.path == "/api/accion" else 20000):
-            return self._json({"error": "demasiado grande"}, 413)
+            return self._json({"error": "Eso es demasiado grande. Prueba con algo más pequeño."}, 413)
         try:
             crudo = self.rfile.read(largo)
             d = json.loads(crudo or b"{}")
             if not isinstance(d, dict):
                 raise ValueError
         except ValueError:
-            return self._json({"error": "datos no validos"}, 400)
+            return self._json({"error": "Faltan datos o están mal escritos. Revísalos y prueba otra vez."}, 400)
         ULTIMO_PING[0] = time.time()
         ruta = self.path
         if ruta.startswith("/api/") and self._reenviable(ruta.split("?")[0]) and not (ruta == "/api/accion" and d.get("tipo") in ACCIONES_LOCALES):
             return self._reenviar(crudo or b"{}")
         try:
             if ruta.startswith("/api/agente/") and ruta in RUTAS_LOCALES and not self._ventana():
-                return self._json({"error": "no encontrado"}, 404)
+                return self._json({"error": "BlockHost no encontró eso. Actualízalo en todas tus PCs."}, 404)
             if ruta == "/api/agente/emparejar":
                 codigo, r = emparejar_agente(d)
                 return self._json(r, codigo)
@@ -322,7 +322,7 @@ class Manejador(BaseHTTPRequestHandler):
                 modo = d.get("modo") or "remoto"
                 if modo == "agente":
                     if not self._ventana():
-                        return self._json({"error": "Modo no valido"}, 400)
+                        return self._json({"error": OPCION_RARA}, 400)
                     codigo, r = entrar_agente(d.get("id"))
                     return self._json(r or self._despues_de_entrar(), codigo)
                 if modo in ("local", "windows") and self._ventana():
@@ -344,22 +344,22 @@ class Manejador(BaseHTTPRequestHandler):
                     anotar("sesion en esta PC (Windows)")
                     return self._json(self._despues_de_entrar())
                 if modo != "remoto":
-                    return self._json({"error": "Modo no valido"}, 400)
+                    return self._json({"error": OPCION_RARA}, 400)
                 host, usuario, pw = d.get("host", ""), d.get("usuario", ""), d.get("password") or d.get("pw") or ""
                 if not isinstance(host, str) or not isinstance(usuario, str) or not HOST_OK.match(host) \
                         or not USER_OK.match(usuario) or not isinstance(pw, str) or not pw:
-                    return self._json({"error": "Revisa la IP, el usuario y la contrasena."}, 400)
+                    return self._json({"error": "Revisa la IP, el usuario y la contraseña."}, 400)
                 try:
                     REMOTA.conectar(host, usuario, pw, d.get("huella"))
                 except HuellaNueva as h:
                     return self._json({"huella_nueva": h.huella})
                 except paramiko.BadHostKeyException:
                     anotar(f"ALERTA: llave de {host} cambio; conexion rechazada")
-                    return self._json({"error": "PELIGRO: la llave de la PC del servidor cambio. Podria ser otro equipo "
-                                                "haciendose pasar por ella. No se conecto."}, 400)
+                    return self._json({"error": "Peligro: la PC del servidor no es la misma de antes. Podría ser otra "
+                                                "haciéndose pasar por ella, y no me conecté."}, 400)
                 except paramiko.AuthenticationException:
                     anotar(f"intento de entrada fallido a {usuario}@{host}")
-                    return self._json({"error": "Usuario o contraseña incorrectos."}, 401)
+                    return self._json({"error": "El usuario o la contraseña no son correctos."}, 401)
                 except (OSError, paramiko.SSHException) as e:
                     return self._json({"error": f"No se pudo conectar con {host}: {e}"}, 502)
                 SESION.usar(REMOTA)
@@ -386,7 +386,7 @@ class Manejador(BaseHTTPRequestHandler):
             if ruta == "/api/proyecto/tarea":
                 tid, hecho = d.get("id"), d.get("hecho")
                 if not isinstance(tid, str) or len(tid) > 40 or not isinstance(hecho, bool):
-                    raise ValueError("Datos no validos")
+                    raise ValueError("Faltan datos o están mal escritos. Revísalos y prueba otra vez.")
                 t = cargar(TAREAS_F, {})
                 t[tid] = hecho
                 guardar(TAREAS_F, t)
@@ -397,7 +397,7 @@ class Manejador(BaseHTTPRequestHandler):
             if ruta == "/api/mundos/lista":
                 if SESION._pw is None:
                     return self._json({"error": "sin_sesion"}, 401)
-                return self._json(_gm("lista-ver", _nombre_mundo(d.get("nombre"), "Mundo")))
+                return self._json(_gm("lista-ver", _nombre_mundo(d.get("nombre"))))
             if ruta in ("/api/instalado", "/api/instalar/versiones", "/api/instalar/detalle", "/api/instalar/eula"):
                 if SESION._pw is None:
                     return self._json({"error": "sin_sesion"}, 401)
@@ -410,7 +410,7 @@ class Manejador(BaseHTTPRequestHandler):
                         return self._json(detalle_version(d.get("tipo"), d.get("version")))
                     return self._json(versiones_minecraft(d.get("tipo") or "vanilla", d.get("snapshots") is True))
                 except (OSError, KeyError, IndexError, TypeError) as e:
-                    return self._json({"error": f"No se pudo consultar la lista de versiones (revisa el internet): {e}"[:300]}, 502)
+                    return self._json({"error": f"No se pudo ver la lista de versiones. Revisa tu internet. ({e})"[:300]}, 502)
             if ruta == "/api/memoria":
                 if SESION._pw is None:
                     return self._json({"error": "sin_sesion"}, 401)
@@ -437,7 +437,7 @@ class Manejador(BaseHTTPRequestHandler):
                     return self._json(_gm("reglas"))
                 nombre = d.get("nombre")
                 if not (isinstance(nombre, str) and MUNDO_OK.match(nombre)):
-                    raise ValueError("Mundo no valido")
+                    raise ValueError("Ese mundo no es válido. Elige otro de la lista.")
                 return self._json(_gm("detalle", nombre))
             if ruta in ("/api/texturas/buscar", "/api/texturas/elegir"):
                 if SESION._pw is None:
@@ -445,11 +445,11 @@ class Manejador(BaseHTTPRequestHandler):
                 if ruta == "/api/texturas/buscar":
                     q = d.get("q") or ""
                     if not isinstance(q, str) or len(q) > 60 or "\n" in q:
-                        raise ValueError("Busqueda no valida")
+                        raise ValueError("Busca con menos palabras (hasta 60 letras).")
                     return self._json(_gm("buscar-texturas", q, timeout=60))
                 slug = d.get("slug")
                 if not (isinstance(slug, str) and re.fullmatch(r"[a-z0-9\-_]{2,64}", slug)):
-                    raise ValueError("Paquete no valido")
+                    raise ValueError("Ese paquete no es válido. Elige otro de la lista.")
                 return self._json(_gm("textura", slug, timeout=60))
             if ruta == "/api/cabeza":     # cabeza de la skin del jugador (Java)
                 return self._json({"img": cabeza_jugador(d.get("nombre"))})
@@ -464,18 +464,18 @@ class Manejador(BaseHTTPRequestHandler):
                     return self._json({"error": "sin_sesion"}, 401)
                 q, c = d.get("q") or "", d.get("categoria") or ""
                 if not isinstance(q, str) or len(q) > 60 or "\n" in q or c not in ("",) + CATEGORIAS_MODS:
-                    raise ValueError("Busqueda no valida")
+                    raise ValueError("Busca con menos palabras (hasta 60 letras).")
                 return self._json(_gm("buscar", q, c, timeout=60))
             if ruta == "/api/accion":
                 if SESION._pw is None:
                     return self._json({"error": "sin_sesion"}, 401)
                 codigo, msg = accion(d)
-                return self._json({"ok": codigo == 0, "mensaje": msg or ("Hecho." if codigo == 0 else "Error")})
-            return self._json({"error": "no encontrado"}, 404)
+                return self._json({"ok": codigo == 0, "mensaje": msg or ("Hecho." if codigo == 0 else "No se pudo hacer. Prueba otra vez.")})
+            return self._json({"error": "BlockHost no encontró eso. Actualízalo en todas tus PCs."}, 404)
         except ValueError as e:
-            return self._json({"error": str(e) or "datos no validos"}, 400)
+            return self._json({"error": str(e) or "Faltan datos o están mal escritos. Revísalos y prueba otra vez."}, 400)
         except Exception as e:
-            return self._json({"error": str(e)[:300] or f"Algo salio mal ({type(e).__name__})."}, 500)
+            return self._json({"error": str(e)[:300] or f"Algo salió mal ({type(e).__name__}). Prueba otra vez."}, 500)
 
 
 def vigilante():
@@ -557,7 +557,7 @@ def correr_script():
     nombre = sys.argv[2] if len(sys.argv) > 2 else ""
     ruta = os.path.join(MINIPC, nombre)
     if not re.fullmatch(r"[A-Za-z0-9_]+\.py", nombre) or not os.path.isfile(ruta):
-        print("script no valido", file=sys.stderr)
+        print("Ese programa no existe.", file=sys.stderr)
         sys.exit(2)
     sys.argv = [ruta] + sys.argv[3:]
     sys.path.insert(0, MINIPC)

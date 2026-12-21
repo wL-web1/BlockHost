@@ -11,35 +11,37 @@ from sesiones import SESION, _winsrv
 
 def _ints(lista, minimo=2):
     if not isinstance(lista, list) or not 0 < len(lista) <= 50:
-        raise ValueError("Lista de procesos no valida")
+        raise ValueError("Elige entre 1 y 50 programas de la lista.")
     res = []
     for x in lista:
         if not isinstance(x, int) or x < minimo:
-            raise ValueError("PID no valido")
+            raise ValueError("Ese programa no se puede tocar. Elige otro de la lista.")
         res.append(x)
     return res
 
 
 def _texto(v, maximo):
     if not isinstance(v, str) or not v.strip() or len(v) > maximo or "\n" in v or "\r" in v:
-        raise ValueError("Texto no valido")
+        raise ValueError("Escribe un texto corto, en una sola línea.")
     return v.strip()
 
 
-RCON_APAGADO = "El servidor esta apagado o dormido: prendelo y vuelve a intentar."
+RCON_APAGADO = "El servidor está apagado o dormido. Préndelo y prueba otra vez."
 
 
 def _error_rcon(texto):
-    """Traduce el error de la consola (RCON) a algo que se entienda; nunca devuelve vacio."""
+    """Traduce el error de la consola (RCON) a algo que se entienda; nunca devuelve vacio.
+
+    Acepta tambien los textos de antes, por si la PC del servidor aun tiene los programas viejos."""
     t = (texto or "").strip()
-    if re.search(r"Connection refused|ConnectionRefused|timed out|TimeoutError|No route|cerro la conexion|conexion cerrada", t, re.I):
+    if re.search(r"Connection refused|ConnectionRefused|timed out|TimeoutError|No route|cerr[oó] la conexi[oó]n|conexi[oó]n cerrada", t, re.I):
         return RCON_APAGADO
-    if "contrasena RCON incorrecta" in t:
-        return "La contrasena de la consola (RCON) no coincide. Reinicia el servidor e intenta otra vez."
-    if "RCON no esta activado" in t:
-        return "La consola (RCON) esta apagada en server.properties (enable-rcon=true la prende)."
+    if re.search(r"contrase[nñ]a (RCON|de la consola) incorrecta", t):
+        return "La contraseña de la consola no coincide. Reinicia el servidor y prueba otra vez."
+    if re.search(r"RCON no est[aá] activado|consola \(RCON\) está apagada", t):
+        return "La consola (RCON) está apagada. Pon enable-rcon=true en server.properties y reinicia."
     ultima = t.splitlines()[-1] if t else ""
-    return ("La consola del servidor dio un error: " + ultima[-250:]) if ultima else "La consola del servidor no contesto."
+    return ("La consola del servidor no pudo hacerlo: " + ultima[-250:]) if ultima else "La consola del servidor no contestó. Prueba otra vez."
 
 
 def _rcon(cmd):
@@ -82,22 +84,22 @@ def _lista_blanca_activa(activa):
             f"then sed -i 's/^white-list=.*/white-list={valor}/' server.properties; "
             f"else printf '\\nwhite-list={valor}\\n' >> server.properties; fi")
         if codigo:
-            raise RuntimeError("No se pudo guardar el cambio en server.properties: " + ((err or out).strip()[-200:] or "sin detalle"))
+            raise RuntimeError("No se pudo guardar el cambio: " + ((err or out).strip()[-200:] or "no dijo por qué"))
     estado = "prendida" if activa else "apagada"
     if fallo is None:
         return f"Lista blanca {estado}."
     if fallo == RCON_APAGADO:
-        return f"Lista blanca {estado}. El servidor esta apagado o dormido: se aplica al prender."
+        return f"Lista blanca {estado}. Se aplica al prender el servidor."
     # prendido pero la consola fallo (contrasena, RCON apagado...): quedo guardado, pero Minecraft no lo sabe todavia
-    return f"Lista blanca {estado} en la configuracion, pero la consola no respondio ({fallo}) Se aplica al reiniciar el servidor."
+    return f"Lista blanca {estado}, pero falta reiniciar el servidor para que se note. ({fallo})"
 
 
 def _lista_agregar(nombre):
     """whitelist add; Minecraft contesta sin error aunque el jugador no exista, asi que se revisa la respuesta."""
     r = _rcon(f"whitelist add {nombre}")
     if re.search(r"does not exist|Unknown player|No player was found|Incorrect argument", r, re.I):
-        return 1, (f"Minecraft no encontro la cuenta '{nombre}'. Revisa el nombre exacto; si es de Bedrock, "
-                   "ponle un punto antes (ej. .Steve123) y que entre una vez con la lista apagada.")
+        return 1, (f"Minecraft no encontró la cuenta '{nombre}'. Revisa cómo se escribe. "
+                   "Si juega en Bedrock, pon un punto antes (.Steve123) y que entre una vez con la lista apagada.")
     return 0, r
 
 
@@ -112,13 +114,13 @@ def _lista_quitar(nombre):
 
 def _num(v, minimo, maximo):
     if not isinstance(v, (int, float)) or isinstance(v, bool) or not minimo <= v <= maximo:
-        raise ValueError("Numero fuera de rango")
+        raise ValueError("Esa coordenada está demasiado lejos. Prueba con otra.")
     return v
 
 
 def _jugador(v):
     if not (isinstance(v, str) and NOMBRE_OK.match(v)):
-        raise ValueError("Jugador no valido")
+        raise ValueError("Ese nombre de jugador no es válido. Revisa cómo se escribe.")
     return v
 
 
@@ -157,9 +159,9 @@ def _gm(*args, timeout=120):
     try:
         r = json.loads(out.strip().splitlines()[-1])
     except (ValueError, IndexError):
-        raise RuntimeError((err or out or f"codigo {codigo}").strip()[-300:])
+        raise RuntimeError((err or out or f"No se pudo hacer (código {codigo}).").strip()[-300:])
     if not r.get("ok"):
-        raise RuntimeError(r.get("error") or "Error")
+        raise RuntimeError(r.get("error") or "No se pudo hacer. Prueba otra vez.")
     return r
 
 
@@ -176,7 +178,7 @@ def _mc_windows(accion):
     w = _winsrv()
     if accion in ("stop", "restart"):
         if not w.detener():
-            raise RuntimeError("El servidor no se pudo apagar.")
+            raise RuntimeError("No se pudo apagar el servidor. Prueba otra vez.")
     if accion in ("start", "restart"):
         w.quitar_freno()
         w.prender()
@@ -188,7 +190,8 @@ def _mc(accion_systemd):
     previo = "systemctl reset-failed minecraft 2>/dev/null; " if accion_systemd in ("start", "restart") else ""
     codigo, out, err = SESION.root(f"sh -c '{previo}systemctl {accion_systemd} minecraft'")
     if codigo:
-        raise RuntimeError(f"No se pudo hacer '{accion_systemd}' del servidor: " + (out + err).strip()[-200:])
+        verbo = {"start": "prender", "stop": "apagar"}.get(accion_systemd, "reiniciar")
+        raise RuntimeError(f"No se pudo {verbo} el servidor: " + (out + err).strip()[-200:])
 
 
 def _errores_log():

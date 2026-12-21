@@ -251,6 +251,12 @@ document.addEventListener("keydown", e => {
   if ((e.ctrlKey && /^[psufghjo]$/i.test(e.key)) || e.key === "F3" || e.key === "F7") e.preventDefault();
 });
 
+// como llaman Minecraft y el programa a los modos, dificultades y tipos de mundo -> como se le dicen a la persona
+const DEL_JUEGO = { survival: "Supervivencia", creative: "Creativo", creativo: "Creativo", adventure: "Aventura", aventura: "Aventura",
+  spectator: "Espectador", espectador: "Espectador", peaceful: "Pacífico", pacifico: "Pacífico", easy: "Fácil", facil: "Fácil",
+  normal: "Normal", hard: "Difícil", dificil: "Difícil", plano: "Plano", grandes: "Biomas grandes", amplificado: "Amplificado" };
+const delJuego = v => DEL_JUEGO[String(v).toLowerCase()] || v || "?";
+
 // ------------------------------------------------------------ token y API
 let TOKEN = sessionStorage.getItem("t");
 const m = location.hash.match(/t=([\w-]+)/);
@@ -259,7 +265,7 @@ const pagInicial = (location.hash.match(/p=([a-z]+(?:\/[a-z]+)?)/) || [])[1] || 
 localStorage.removeItem("seccionAlVolver");
 if (m) { TOKEN = m[1]; sessionStorage.setItem("t", TOKEN); history.replaceState(null, "", "/"); }
 
-// barra "Trabajando..." mientras el servidor hace un cambio
+// barra "Aplicando cambios..." mientras el servidor hace un cambio
 const Actividad = {
   n: 0, t: null, caja: null,
   empezar() {
@@ -298,7 +304,7 @@ async function pedirPwRoot(error) {
     el("div", {}, el("div", { class: "campo" }, el("label", {}, "Contraseña"), pw),
       el("p", { class: "muted peq" }, "Solo se usa para esto y no se guarda."),
       error ? el("div", { class: "error", role: "alert" }, error) : null),
-    [{ texto: "Cancelar", clase: "gris", valor: null }, { texto: "Seguir", valor: () => pw.value || null }]);
+    [{ texto: "Cancelar", clase: "gris", valor: null }, { texto: "Continuar", valor: () => pw.value || null }]);
   pw.value = "";
   return r;
 }
@@ -310,7 +316,7 @@ async function apiReal(ruta, cuerpo) {
   const j = await r.json().catch(() => ({}));
   if (r.status === 401 && j.error === "sin_sesion") { if (sesionActiva) sesionTerminada("La sesión se cerró. Vuelve a entrar."); throw new Error("Sin sesion"); }
   if (r.status === 401 && j.error === "sin_acceso") { sinAcceso(); throw Object.assign(new Error("Sin sesion"), { datos: j }); }
-  if (!r.ok) throw Object.assign(new Error(j.error || `Error ${r.status}`), { datos: j });
+  if (!r.ok) throw Object.assign(new Error(j.error || `No se pudo. Prueba otra vez (respuesta ${r.status}).`), { datos: j });
   return j;
 }
 // la PC del servidor le quito el acceso a esta PC: volver al inicio (con "Tus servidores")
@@ -334,7 +340,7 @@ async function hacer(datos, exito) {
   try {
     const r = await api("/api/accion", datos);
     if (r.cancelado) return r;
-    if (r.ok) aviso(exito || r.mensaje || "Hecho."); else aviso(r.mensaje || "No se pudo.", "mal");
+    if (r.ok) aviso(exito || r.mensaje || "Listo."); else aviso(r.mensaje || "No se pudo. Prueba otra vez.", "mal");
     if (r.ok) refrescarPronto();
     return r;
   } catch (e) { aviso(e.message, "mal"); return { ok: false, mensaje: e.message }; }
@@ -372,13 +378,14 @@ function modal(titulo, cuerpo, botones) {
     const primero = caja.querySelector("input,select"); if (primero) primero.focus();
   });
 }
-const confirmar = (titulo, texto, peligro) => modal([orbe(peligro ? "alerta" : "info", peligro ? "rojo" : ""), titulo], el("p", {}, texto),
-  [{ texto: "Cancelar", clase: "gris", valor: false }, { texto: "Sí, continuar", clase: peligro ? "rojo" : "", valor: true }]);
-async function pedir(titulo, etiqueta, valor = "", ayuda) {
+// el boton dice lo que hace: lo mismo que el titulo, o `accion` si el titulo no es una accion
+const confirmar = (titulo, texto, peligro, accion = titulo) => modal([orbe(peligro ? "alerta" : "info", peligro ? "rojo" : ""), titulo], el("p", {}, texto),
+  [{ texto: "Cancelar", clase: "gris", valor: false }, { texto: accion, clase: peligro ? "rojo" : "", valor: true }]);
+async function pedir(titulo, etiqueta, valor = "", ayuda = "", accion = "Guardar") {
   const inp = el("input", { type: "text", value: valor });
   inp.addEventListener("keydown", e => { if (e.key === "Enter") $("#modal").cerrar(inp.value); });
   const r = await modal(titulo, el("div", {}, el("div", { class: "campo" }, el("label", {}, etiqueta), inp), ayuda ? el("p", { class: "muted peq" }, ayuda) : null),
-    [{ texto: "Cancelar", clase: "gris", valor: null }, { texto: "Aceptar", valor: () => inp.value }]);
+    [{ texto: "Cancelar", clase: "gris", valor: null }, { texto: accion, valor: () => inp.value }]);
   return r === null ? null : String(r).trim();
 }
 

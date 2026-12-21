@@ -43,7 +43,7 @@ class Activar(Base):
         self.rcon.side_effect = RuntimeError(S.RCON_APAGADO)
         codigo, msg = S.accion({"tipo": "whitelist", "op": "off"})
         self.assertEqual(codigo, 0)
-        self.assertIn("se aplica al prender", msg)
+        self.assertIn("Se aplica al prender", msg)
         self.assertIn("white-list=false", self.ses.cmds[-1])
 
     def test_consola_rota_no_dice_apagado(self):

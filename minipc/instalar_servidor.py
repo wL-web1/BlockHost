@@ -38,8 +38,8 @@ UA = {"User-Agent": "BlockHost/2.0 (https://github.com/blockhost)"}
 TIPOS = ("vanilla", "paper", "purpur", "fabric", "quilt", "forge", "neoforge")
 NOMBRES = {"vanilla": "Vanilla", "paper": "Paper", "purpur": "Purpur", "fabric": "Fabric", "quilt": "Quilt",
            "forge": "Forge", "neoforge": "NeoForge"}
-PASOS = ["Revisar la computadora", "Instalar Java", "Descargar el servidor", "Configurar el servidor",
-         "Instalar mods", "Crear el servicio que lo prende solo", "Primer arranque (crea el mundo)", "Respaldos diarios"]
+PASOS = ["Revisar la PC", "Instalar Java", "Descargar el servidor", "Configurar el servidor",
+         "Instalar mods", "Hacer que se prenda solo", "Prenderlo y crear el mundo", "Respaldos diarios"]
 VERSION_OK = re.compile(r"^[0-9a-z][0-9a-z.\-_]{0,40}$")
 LOADER_OK = re.compile(r"^[0-9A-Za-z][0-9A-Za-z.+\-_]{0,60}$")
 MOJANG = "https://piston-meta.mojang.com/mc/game/version_manifest_v2.json"
@@ -59,7 +59,7 @@ else:
     try:
         PW = pwd.getpwnam(USUARIO)
     except KeyError:
-        print("Usuario no valido"); sys.exit(1)
+        print("BlockHost no puede usar ese nombre de usuario de Linux."); sys.exit(1)
     HOME, OPCIONES = PW.pw_dir, (sys.argv[2] if len(sys.argv) > 2 else "")
 DIR = os.path.join(HOME, "minecraft-server")
 NOVA = os.path.join(HOME, "BlockHost")
@@ -68,8 +68,8 @@ LOG = os.path.join(NOVA, "instalacion.log")
 SYSTEMD = os.path.join(HOME, "systemd-simulado") if SIMULAR else os.path.join(NOVA, "sin-systemd") if WINDOWS else "/etc/systemd/system"
 SIN_VENTANA = 0x08000000 if WINDOWS else 0
 if WINDOWS:
-    PASOS = ["Revisar la computadora", "Descargar Java", "Descargar el servidor", "Configurar el servidor",
-             "Instalar mods", "Preparar el arranque", "Primer arranque (crea el mundo)", "Listo"]
+    PASOS = ["Revisar la PC", "Descargar Java", "Descargar el servidor", "Configurar el servidor",
+             "Instalar mods", "Dejarlo listo para prender", "Prenderlo y crear el mundo", "Listo"]
 PASO = [0]
 
 
@@ -116,7 +116,7 @@ def correr(cmd, como_usuario=False, timeout=1800, **kw):
         log("  (simulado: no se ejecuta)")
         return 0, ""
     try:
-        p = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout, **kw)
+        p = subprocess.run(cmd, capture_output=True, encoding="utf-8", errors="replace", timeout=timeout, **kw)
     except (OSError, subprocess.TimeoutExpired) as e:
         log(str(e))
         return 1, str(e)
@@ -154,7 +154,7 @@ def leer_json(url, timeout=60):
 def bajar(url, destino, sha1=None, sha256=None, md5=None, paso=3):
     """Descarga a un archivo revisando la firma. Si no coincide, lo borra y se detiene."""
     if not url.startswith("https://"):
-        fallar(paso, "Direccion de descarga no segura.")
+        fallar(paso, "Esa descarga no es segura. No se instaló nada.")
     algos = [(n, v.lower(), hashlib.new(n)) for n, v in (("sha1", sha1), ("sha256", sha256), ("md5", md5)) if v]
     tmp = destino + ".parcial"
     try:
@@ -173,7 +173,7 @@ def bajar(url, destino, sha1=None, sha256=None, md5=None, paso=3):
     for nombre, esperado, h in algos:
         if h.hexdigest() != esperado:
             os.remove(tmp)
-            fallar(paso, f"La firma ({nombre}) de {os.path.basename(destino)} no coincide. No se instalo nada.")
+            fallar(paso, f"La firma ({nombre}) de {os.path.basename(destino)} no coincide. No se instaló nada. Prueba otra vez.")
     os.replace(tmp, destino)
     de_usuario(destino)
     log(f"descargado {os.path.basename(destino)} ({os.path.getsize(destino) // 1024} KB), firma "
@@ -238,7 +238,7 @@ def adoptium(n):
     os.remove(tmp)
     sub = next((os.path.join(destino, d) for d in os.listdir(destino) if os.path.isfile(os.path.join(destino, d, "bin", "java"))), None)
     if not sub:
-        fallar(2, "Java descargado esta incompleto.")
+        fallar(2, "Java se descargó incompleto. Prueba otra vez.")
     for d in os.listdir(sub):
         shutil.move(os.path.join(sub, d), destino)
     os.rmdir(sub)
@@ -269,7 +269,7 @@ def _java_mojang(n):
     m = elegido["manifest"]
     raw = leer(m["url"])
     if hashlib.sha1(raw).hexdigest() != m["sha1"]:
-        fallar(2, "La firma de la lista de Java de Mojang no coincide.")
+        fallar(2, "La lista de Java de Mojang llegó dañada. Prueba otra vez.")
     archivos = json.loads(raw)["files"]
     destino = os.path.join(NOVA, "java", str(n))
     tmp = destino + ".parcial"
@@ -279,7 +279,7 @@ def _java_mojang(n):
     for ruta, info in archivos.items():
         final = os.path.realpath(os.path.join(tmp, ruta))
         if not final.startswith(raiz + os.sep):
-            fallar(2, "La lista de Java tiene rutas raras. No se instalo.")
+            fallar(2, "La lista de Java tiene archivos raros. No se instaló nada.")
         if info.get("type") == "directory":
             os.makedirs(final, exist_ok=True)
         elif info.get("type") == "file":
@@ -302,7 +302,7 @@ def _java_mojang(n):
         list(ex.map(uno, trabajo))
     java = os.path.join(tmp, "bin", "java.exe")
     if not os.path.isfile(java):
-        raise RuntimeError("Java descargado esta incompleto")
+        raise RuntimeError("Java se descargó incompleto. Prueba otra vez.")
     shutil.rmtree(destino, ignore_errors=True)
     os.replace(tmp, destino)
     log(f"Java {n} de Mojang ({elegido['version']['name']}): {len(trabajo)} archivos, firmas sha1 correctas")
@@ -322,12 +322,12 @@ def _java_windows(n, paquete):
         for m in z.infolist():                       # que nada se salga de la carpeta
             final = os.path.realpath(os.path.join(destino, m.filename))
             if not (final == raiz or final.startswith(raiz + os.sep)):
-                fallar(2, "El Java descargado tiene rutas raras. No se instalo.")
+                fallar(2, "El Java descargado tiene archivos raros. No se instaló nada.")
         z.extractall(destino)
     os.remove(tmp)
     sub = next((os.path.join(destino, d) for d in os.listdir(destino) if os.path.isfile(os.path.join(destino, d, "bin", "java.exe"))), None)
     if not sub:
-        fallar(2, "Java descargado esta incompleto.")
+        fallar(2, "Java se descargó incompleto. Prueba otra vez.")
     for d in os.listdir(sub):
         shutil.move(os.path.join(sub, d), destino)
     os.rmdir(sub)
@@ -401,10 +401,10 @@ def descargar_vanilla(version, info):
     """server.jar oficial de Mojang, con su sha1."""
     raw = leer(info["url"])
     if info.get("sha1") and hashlib.sha1(raw).hexdigest() != info["sha1"]:
-        fallar(3, "La firma de la lista de Mojang no coincide.")
+        fallar(3, "La lista de versiones de Mojang llegó dañada. Prueba otra vez.")
     srv = json.loads(raw).get("downloads", {}).get("server")
     if not srv:
-        fallar(3, f"Mojang no publica servidor para Minecraft {version}.")
+        fallar(3, f"Mojang no tiene servidor para Minecraft {version}.")
     bajar(srv["url"], os.path.join(DIR, "server.jar"), sha1=srv["sha1"])
     return ["-jar", "server.jar", "nogui"], ""
 
@@ -414,13 +414,13 @@ def descargar_paper(version, build):
     try:
         builds = leer_json(base)
     except Exception as e:
-        fallar(3, f"Paper no tiene Minecraft {version} o no respondio: {e}")
+        fallar(3, f"Paper no tiene Minecraft {version} o no contesta: {e}")
     if build:
         b = next((x for x in builds if str(x.get("id")) == str(build)), None)
     else:
         b = next((x for x in builds if x.get("channel") == "STABLE"), builds[0] if builds else None)
     if not b:
-        fallar(3, f"No se encontro el build {build} de Paper {version}.")
+        fallar(3, f"No encontré la compilación {build} de Paper {version}.")
     d = b["downloads"]["server:default"]
     bajar(d["url"], os.path.join(DIR, "server.jar"), sha256=d["checksums"]["sha256"])
     return ["-jar", "server.jar", "nogui"], str(b["id"])
@@ -430,10 +430,10 @@ def descargar_purpur(version, build):
     try:
         b = leer_json(f"https://api.purpurmc.org/v2/purpur/{version}/{build or 'latest'}")
     except Exception as e:
-        fallar(3, f"Purpur no tiene Minecraft {version} o no respondio: {e}")
+        fallar(3, f"Purpur no tiene Minecraft {version} o no contesta: {e}")
     n = str(b.get("build", ""))
     if not n.isdigit() or b.get("result") != "SUCCESS":
-        fallar(3, "Ese build de Purpur no es valido.")
+        fallar(3, "Esa compilación de Purpur no es válida.")
     bajar(f"https://api.purpurmc.org/v2/purpur/{version}/{n}/download", os.path.join(DIR, "server.jar"), md5=b.get("md5"))
     return ["-jar", "server.jar", "nogui"], n
 
@@ -445,9 +445,9 @@ def descargar_fabric(version, loader, info):
             loader = next((x["loader"]["version"] for x in ls if x["loader"].get("stable")), ls[0]["loader"]["version"])
         inst = next(i for i in leer_json("https://meta.fabricmc.net/v2/versions/installer") if i.get("stable"))["version"]
     except Exception as e:
-        fallar(3, f"Fabric no tiene soporte para Minecraft {version} o no respondio: {e}")
+        fallar(3, f"Fabric no funciona con Minecraft {version} o no contesta: {e}")
     if not (LOADER_OK.match(loader) and re.fullmatch(r"[\d.]+", inst)):
-        fallar(3, "Respuesta de Fabric no valida.")
+        fallar(3, "Fabric contestó algo raro. Prueba otra vez.")
     # el lanzador usa server.jar de la misma carpeta: se baja de Mojang con su firma
     descargar_vanilla(version, info)
     bajar(f"https://meta.fabricmc.net/v2/versions/loader/{version}/{loader}/{inst}/server/jar",
@@ -463,9 +463,9 @@ def descargar_quilt(version, loader, java):
             loader = next((v for v in ls if "-" not in v), ls[0])
         inst = leer_json("https://meta.quiltmc.org/v3/versions/installer")[0]
     except Exception as e:
-        fallar(3, f"Quilt no tiene soporte para Minecraft {version} o no respondio: {e}")
+        fallar(3, f"Quilt no funciona con Minecraft {version} o no contesta: {e}")
     if not LOADER_OK.match(loader) or not inst["url"].startswith("https://maven.quiltmc.org/"):
-        fallar(3, "Respuesta de Quilt no valida.")
+        fallar(3, "Quilt contestó algo raro. Prueba otra vez.")
     jar = bajar(inst["url"], os.path.join(DIR, ".quilt-installer.jar"), sha256=inst.get("hashes", {}).get("sha256"))
     estado(3, f"Instalando Quilt Loader {loader} para Minecraft {version}...")
     c, s = correr([java, "-jar", jar, "install", "server", version, loader, "--download-server", f"--install-dir={DIR}"],
@@ -475,7 +475,7 @@ def descargar_quilt(version, loader, java):
     if not SIMULAR:
         hallados = sorted(glob.glob(os.path.join(DIR, "quilt-server-launch*.jar")))
         if c != 0 or not hallados:
-            fallar(3, "El instalador de Quilt fallo: " + s[-300:])
+            fallar(3, "El instalador de Quilt falló: " + s[-300:])
         lanzador = os.path.basename(hallados[0])
     return ["-jar", lanzador, "nogui"], loader
 
@@ -498,14 +498,14 @@ def descargar_forge(tipo, version, loader, java):
             url = f"https://maven.neoforged.net/releases/net/neoforged/neoforge/{loader}/neoforge-{loader}-installer.jar"
             carpeta_lib = f"libraries/net/neoforged/neoforge/{loader}"
         if not (loader and LOADER_OK.match(loader)):
-            raise ValueError("sin version")
+            raise ValueError("sin versión")
         sha1 = leer(url + ".sha1").decode().strip().split()[0]
     except Exception as e:
-        fallar(3, f"{NOMBRES[tipo]} no tiene soporte para Minecraft {version} o no respondio: {e}")
+        fallar(3, f"{NOMBRES[tipo]} no funciona con Minecraft {version} o no contesta: {e}")
     if not re.fullmatch(r"[0-9a-f]{40}", sha1):
-        fallar(3, f"Firma de {NOMBRES[tipo]} no valida.")
+        fallar(3, f"Firma de {NOMBRES[tipo]} no válida.")
     jar = bajar(url, os.path.join(DIR, ".installer.jar"), sha1=sha1)
-    estado(3, f"Instalando {NOMBRES[tipo]} {loader} (descarga muchas librerias, tarda unos minutos)...")
+    estado(3, f"Instalando {NOMBRES[tipo]} {loader} (descarga muchas librerías, tarda unos minutos)...")
     c, s = correr([java, "-jar", jar, "--installServer", DIR], como_usuario=True, cwd=DIR, timeout=2400)
     os.remove(jar)
     for basura in ("installer.jar.log", ".installer.jar.log"):
@@ -515,14 +515,14 @@ def descargar_forge(tipo, version, loader, java):
     if SIMULAR:
         return ["@user_jvm_args.txt", "@" + args_txt, "nogui"], loader
     if c != 0:
-        fallar(3, f"El instalador de {NOMBRES[tipo]} fallo: " + s[-300:])
+        fallar(3, f"El instalador de {NOMBRES[tipo]} falló: " + s[-300:])
     if os.path.isfile(os.path.join(DIR, args_txt)):                  # Forge 1.17+ y NeoForge
         extra = ["@user_jvm_args.txt"] if os.path.isfile(os.path.join(DIR, "user_jvm_args.txt")) else []
         return extra + ["@" + args_txt, "nogui"], loader
     viejos = [j for j in glob.glob(os.path.join(DIR, "forge-*.jar")) if "installer" not in j]    # Forge 1.16 y anteriores
     if viejos:
         return ["-jar", os.path.basename(sorted(viejos)[-1]), "nogui"], loader
-    fallar(3, f"El instalador de {NOMBRES[tipo]} termino pero no se encontro como arrancar el servidor.")
+    fallar(3, f"El instalador de {NOMBRES[tipo]} terminó, pero no encontré cómo prender el servidor.")
 
 
 def mc_de_neoforge(v):
@@ -628,7 +628,7 @@ def _esperar_windows():
             fin = f.read()[-1200:]
     except OSError:
         fin = ""
-    fallar(7, "El servidor no prendio. Ultimas lineas:\n" + fin)
+    fallar(7, "El servidor no prendió. Últimas líneas:\n" + fin)
 
 
 def guardar_config(tipo, version, loader):
@@ -657,31 +657,31 @@ def main():
     version = op.get("version") or ""
     loader = op.get("loader") or ""
     if tipo not in TIPOS:
-        fallar(1, "Tipo de servidor no valido.")
+        fallar(1, "Elige qué tipo de servidor quieres.")
     if not VERSION_OK.match(version):
-        fallar(1, "Version de Minecraft no valida.")
+        fallar(1, "Esa versión no es válida. Elige otra de la lista.")
     if loader and not LOADER_OK.match(loader):
-        fallar(1, "Version del loader no valida.")
+        fallar(1, "Esa versión no es válida. Elige otra de la lista.")
     if op.get("eula") is not True:
-        fallar(1, "Hay que aceptar la licencia de Minecraft (EULA).")
+        fallar(1, "Acepta la licencia de Minecraft (EULA) para seguir.")
     jugador = op.get("jugador") or ""
     if jugador and not re.fullmatch(r"[A-Za-z0-9_]{3,16}", jugador):
-        fallar(1, "Nombre de jugador no valido.")
+        fallar(1, "Ese nombre de jugador no es válido. Revisa cómo se escribe.")
     mods = [m for m in op.get("mods", []) if re.fullmatch(r"[a-z0-9\-]{2,40}", m)][:20] if tipo == "fabric" else []
 
     # 1. revisar
-    estado(1, "Revisando la computadora...")
+    estado(1, "Revisando la PC...")
     if not SIMULAR and not WINDOWS:
         if not shutil.which("apt-get"):
-            fallar(1, "Esta computadora no usa apt (Debian, Ubuntu o Linux Mint). El instalador solo funciona en esos sistemas.")
+            fallar(1, "Esta PC no usa apt (Debian, Ubuntu o Linux Mint). El instalador solo funciona en esos sistemas.")
         if not shutil.which("systemctl"):
-            fallar(1, "Esta computadora no usa systemd.")
+            fallar(1, "Esta PC no usa systemd y no puedo crear el servidor en ella.")
     hay_carpeta = os.path.isdir(DIR) and bool(os.listdir(DIR))
     hay_servicio = os.path.isfile(os.path.join(SYSTEMD, "minecraft.service"))
     anterior = ""
     if hay_carpeta or hay_servicio:
         if op.get("reemplazar") is not True:
-            fallar(1, f"Ya hay un servidor en {DIR}. No se toco nada.")
+            fallar(1, f"Ya hay un servidor en {DIR}. No se tocó nada.")
         estado(1, "Guardando el servidor anterior...")
         if WINDOWS:
             import winsrv
@@ -699,11 +699,11 @@ def main():
         fallar(1, f"Hay muy poco espacio libre ({libre} GB). Se necesitan al menos 3 GB.")
 
     # 2. java (la version la dice Mojang: javaVersion.majorVersion)
-    estado(2, f"Viendo que Java necesita Minecraft {version}...")
+    estado(2, f"Viendo qué Java necesita Minecraft {version}...")
     try:
         java_n, info = java_de_mojang(version)
     except Exception as e:
-        fallar(2, f"No se pudo consultar a Mojang (revisa el internet de la computadora): {e}")
+        fallar(2, f"No se pudo hablar con Mojang (revisa el internet de la PC): {e}")
     if java_n is None:
         if tipo == "vanilla" or tipo == "fabric":
             fallar(2, f"Minecraft {version} no existe.")
@@ -774,7 +774,7 @@ def main():
     # 5. mods (solo Fabric: los demas tipos empiezan sin mods)
     instalados, fallidos = [], []
     if not mods:
-        estado(5, "Sin mods por ahora (los puedes agregar despues).")
+        estado(5, "Sin mods por ahora (los puedes agregar después).")
     for i, m in enumerate(mods, 1):
         estado(5, f"Instalando mods ({i} de {len(mods)}): {m}...")
         c, _ = correr(_script("instalar_mod.py", m), como_usuario=True, timeout=600)
@@ -784,12 +784,12 @@ def main():
     xmx = ram_mb(op.get("ram_mb"))
     xms = max(512, xmx // 2 // 256 * 256)
     if WINDOWS:
-        estado(6, "Preparando el arranque...")
-        estado(7, "Primer arranque: Minecraft esta creando el mundo (puede tardar unos minutos)...")
+        estado(6, "Dejándolo listo para prender...")
+        estado(7, "Minecraft está creando el mundo. Puede tardar unos minutos...")
         _arranque_windows(java, xms, xmx, arranque, tipo, version, loader)
         _esperar_windows()
         return _terminar(tipo, version, loader, java_n, xmx, instalados, fallidos, anterior, jugador)
-    estado(6, "Creando el servicio que prende el servidor solo...")
+    estado(6, "Haciendo que el servidor se prenda solo...")
     os.makedirs(SYSTEMD, exist_ok=True)
     with open(os.path.join(SYSTEMD, "minecraft.service"), "w") as f:
         f.write(f"""[Unit]
@@ -839,7 +839,7 @@ WantedBy=multi-user.target
     correr(["systemctl", "enable", "--now", "minecraft"])
 
     # 7. primer arranque
-    estado(7, "Primer arranque: Minecraft esta creando el mundo (en computadoras lentas tarda hasta 10 minutos)...")
+    estado(7, "Minecraft está creando el mundo. En PCs lentas tarda hasta 10 minutos...")
     if not SIMULAR:
         listo = False
         for _ in range(180):
@@ -853,7 +853,7 @@ WantedBy=multi-user.target
                 break
         if not listo:
             _, j = correr(["journalctl", "-u", "minecraft", "-n", "25", "--no-pager", "-o", "cat"])
-            fallar(7, "El servidor no prendio. Ultimas lineas:\n" + j[-1200:])
+            fallar(7, "El servidor no prendió. Últimas líneas:\n" + j[-1200:])
 
     # 8. respaldos
     estado(8, "Programando un respaldo diario a las 4:00...")
@@ -878,12 +878,15 @@ def _terminar(tipo, version, loader, java_n, xmx, instalados, fallidos, anterior
             ip = s.getsockname()[0]
     except OSError:
         pass
-    estado(len(PASOS), "Servidor instalado y prendido." if not SIMULAR else "Simulacion terminada.", fin=True, ok=True,
+    estado(len(PASOS), "Servidor instalado y prendido." if not SIMULAR else "Simulación terminada.", fin=True, ok=True,
            tipo=tipo, version=version, loader=loader, java=java_n, ram_mb=xmx, mods=instalados, mods_fallidos=fallidos,
            ip=ip, anterior=anterior, jugador_agregado=bool(jugador and os.path.isfile(os.path.join(DIR, "ops.json"))))
 
 
 if __name__ == "__main__":
+    for _s in (sys.stdout, sys.stderr):        # con LANG=C los acentos romperian la salida
+        if hasattr(_s, "reconfigure"):
+            _s.reconfigure(encoding="utf-8", errors="replace")
     os.makedirs(NOVA, exist_ok=True)
     if WINDOWS:
         sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -892,4 +895,4 @@ if __name__ == "__main__":
     except SystemExit:
         raise
     except Exception as e:
-        fallar(PASO[0], f"Error inesperado: {e}")
+        fallar(PASO[0], f"Algo salió mal: {e}")

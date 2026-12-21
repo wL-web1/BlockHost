@@ -149,7 +149,7 @@ def mundo_activo():
 
 def ruta_mundo(nombre):
     if not MUNDO_OK.match(nombre or ""):
-        error("Nombre de mundo no valido: usa letras, numeros, - o _ (sin espacios).")
+        error("Ese nombre no sirve. Usa letras, números, - o _, sin espacios ni acentos.")
     return os.path.join(SRV, nombre)
 
 
@@ -168,7 +168,7 @@ def info_jar(ruta):
                  depende=sorted(k for k in (m.get("depends") or {})
                                 if k not in ("minecraft", "java", "fabricloader", "fabric")))
     except Exception:
-        d.update(id=None, nombre=d["archivo"], version="", descripcion="(no se pudo leer la informacion del mod)",
+        d.update(id=None, nombre=d["archivo"], version="", descripcion="(no se pudo leer la información del mod)",
                  autores="", entorno="*", depende=[], provee=[])
     return d
 
@@ -223,16 +223,16 @@ def props(pares):
             ruta_mundo(v)
         elif k == "level-seed":
             if not re.fullmatch(r"-?[A-Za-z0-9_ ]{0,40}", v):
-                error("Semilla no valida.")
+                error("La semilla solo puede tener letras, números, espacios o _.")
         elif k in AJUSTES:
             v = valor_ajuste(k, v)
         elif k == "level-type":
             if v in TIPOS:
                 v = TIPOS[v]
             elif v not in TIPOS.values():     # valor original al deshacer un cambio
-                error("Tipo de mundo no valido.")
+                error("Ese tipo de mundo no existe. Elige otro de la lista.")
         else:
-            error(f"No se puede cambiar '{k}' desde aqui.")
+            error(f"No se puede cambiar '{k}' desde aquí.")
         cambios[k] = v
     anterior = leer_props()
     escribir_props(cambios)
@@ -246,7 +246,7 @@ def props_volver(texto):
         antes = None
     if not isinstance(antes, dict) or not all((k in AJUSTES or k in ("level-name", "level-seed", "level-type"))
                                               and (v is None or isinstance(v, str) and not re.search(r"[\r\n]", v)) for k, v in antes.items()):
-        error("Ajustes no validos.")
+        error("Esos ajustes no son válidos. Revísalos y prueba otra vez.")
     escribir_props(antes)
     salir({"ok": True})
 
@@ -255,7 +255,7 @@ def valor_ajuste(k, v):
     tipo = AJUSTES[k]
     if tipo[0] == "texto":
         if len(v) > tipo[1] or any(c in v for c in "\r\n\\") or not v.isprintable():
-            error("Texto no valido.")
+            error("Escribe un texto corto, en una sola línea.")
         return v
     if tipo[0] == "url":
         if v and not re.fullmatch(r"https?://[^\s\\\"'<>]{5,490}", v):
@@ -263,15 +263,15 @@ def valor_ajuste(k, v):
         return v
     if tipo[0] == "sha1":
         if v and not re.fullmatch(r"[0-9a-f]{40}", v):
-            error("La firma SHA-1 no es valida.")
+            error("La huella SHA-1 del paquete no es válida. Cópiala otra vez.")
         return v
     if tipo[0] == "opcion":
         if v not in tipo[1]:
-            error(f"Valor no valido para {k}.")
+            error(f"Valor no válido para {k}.")
         return v
     if tipo[0] == "si_no":
         if v not in ("true", "false"):
-            error(f"Valor no valido para {k}.")
+            error(f"Valor no válido para {k}.")
         return v
     if not re.fullmatch(r"\d{1,3}", v) or not tipo[1] <= int(v) <= tipo[2]:
         error(f"{k} debe estar entre {tipo[1]} y {tipo[2]}.")
@@ -361,11 +361,11 @@ def lista_quitar(jugador):
     """Quita a alguien de la lista blanca del mundo activo editando el archivo
     (el comando 'whitelist remove' falla con nombres que Minecraft ya no encuentra, por ejemplo de Bedrock o cuentas que cambiaron de nombre)."""
     if not re.fullmatch(r"\.?[A-Za-z0-9_]{1,16}", jugador):
-        error("Nombre no valido.")
+        error("Ese nombre de jugador no es válido. Revisa cómo se escribe.")
     lista = _leer_lista(WHITELIST) or []
     nueva = [e for e in lista if str(e.get("name", "")).lower() != jugador.lower()]
     if len(nueva) == len(lista):
-        error(f"{jugador} no esta en la lista blanca.")
+        error(f"{jugador} no está en la lista blanca.")
     _escribir_json(WHITELIST, nueva)
     salir({"ok": True, "quitados": len(lista) - len(nueva)})
 
@@ -373,10 +373,10 @@ def lista_quitar(jugador):
 def lista_poner(nombre, nombres):
     r = _mundo_existente(nombre)
     if nombre == mundo_activo():
-        error("Ese es el mundo activo: su lista se cambia en vivo desde el panel.")
+        error("Ese es el mundo activo. Cambia su lista en Jugadores.")
     pedidos = [n for n in nombres.split(",") if n]
     if len(pedidos) > 200 or not all(re.fullmatch(r"\.?[A-Za-z0-9_]{1,16}", n) for n in pedidos):
-        error("Nombres no validos.")
+        error("Hay un nombre mal escrito en la lista. Revísala.")
     conocidos = conocidos_uuid()
     nueva, faltan = [], []
     for n in pedidos:
@@ -409,7 +409,7 @@ def reglas():
         import novamc
         rc = novamc.conectar_rcon()
     except Exception as e:
-        error(f"El servidor no responde (RCON): {e}")
+        error(f"La consola del servidor no contesta: {e}")
     res = {}
     try:
         for nuevo, (viejo, tipo) in REGLAS.items():
@@ -555,7 +555,7 @@ def detalle(nombre):
 def borrar_mundo(nombre):
     r = ruta_mundo(nombre)
     if nombre == mundo_activo():
-        error("No se puede borrar el mundo activo. Cambia a otro mundo primero.")
+        error("No se puede borrar el mundo activo. Cambia primero a otro mundo.")
     # un mundo que no se termino de crear solo tiene session.lock
     if not any(os.path.isfile(os.path.join(r, a)) for a in ("level.dat", "session.lock")):
         error("Esa carpeta no es un mundo.")
@@ -570,7 +570,7 @@ def duplicar(origen, destino):
     if os.path.exists(d):
         error(f"Ya existe algo llamado '{destino}'.")
     if shutil.disk_usage(SRV).free < tamano_mb(o) * 1048576 * 1.2:
-        error("No hay espacio suficiente en el disco para la copia.")
+        error("No hay espacio para la copia. Borra respaldos o mundos viejos.")
     shutil.copytree(o, d + ".copiando", ignore=shutil.ignore_patterns("session.lock"))
     os.rename(d + ".copiando", d)
     salir({"ok": True, "mensaje": f"Copia creada: '{destino}'."})
@@ -578,11 +578,11 @@ def duplicar(origen, destino):
 
 def mover_mod(archivo, accion):
     if not JAR_OK.match(archivo or ""):
-        error("Archivo de mod no valido.")
+        error("Ese mod no es válido. Elige otro de la lista.")
     os.makedirs(APAGADOS, exist_ok=True)
     de, a = (APAGADOS, MODS) if accion == "activar" else (MODS, APAGADOS)
     if not os.path.isfile(os.path.join(de, archivo)):
-        error("No se encontro ese mod.")
+        error("Ese mod ya no está. Recarga la lista.")
     if os.path.exists(os.path.join(a, archivo)):
         error("Ya hay un archivo con ese nombre en el destino.")
     os.rename(os.path.join(de, archivo), os.path.join(a, archivo))
@@ -591,7 +591,7 @@ def mover_mod(archivo, accion):
 
 def borrar_mod(archivo):
     if not JAR_OK.match(archivo or ""):
-        error("Archivo de mod no valido.")
+        error("Ese mod no es válido. Elige otro de la lista.")
     r = os.path.join(APAGADOS, archivo)
     if not os.path.isfile(r):
         error("Solo se pueden borrar mods desactivados.")
@@ -601,7 +601,7 @@ def borrar_mod(archivo):
 
 def restaurar_mods(carpeta):
     if not RESPALDO_MODS_OK.match(carpeta or "") or not os.path.isdir(os.path.join(SRV, carpeta)):
-        error("Copia de mods no valida.")
+        error("Esa copia de mods no es válida. Elige otra de la lista.")
     fallido = os.path.join(SRV, f"mods-fallido-{datetime.now():%Y%m%d-%H%M%S}")
     os.rename(MODS, fallido)
     shutil.copytree(os.path.join(SRV, carpeta), MODS)
@@ -610,7 +610,7 @@ def restaurar_mods(carpeta):
 
 def mods_volver(carpeta):
     if not FALLIDO_MODS_OK.match(carpeta or "") or not os.path.isdir(os.path.join(SRV, carpeta)):
-        error("Copia de mods no valida.")
+        error("Esa copia de mods no es válida. Elige otra de la lista.")
     shutil.rmtree(MODS, ignore_errors=True)
     os.rename(os.path.join(SRV, carpeta), MODS)
     salir({"ok": True})
@@ -622,7 +622,7 @@ def buscar(texto, categoria=""):
                ["server_side:required", "server_side:optional"]]
     if categoria:
         if categoria not in CATEGORIAS:
-            error("Categoria no valida.")
+            error("BlockHost no conoce esa opción. Actualízalo en todas tus PCs.")
         facetas.append([f"categories:{categoria}"])
     q = urllib.parse.urlencode({"query": texto, "limit": 20, "index": "relevance" if texto else "downloads",
                                 "facets": json.dumps(facetas)})
@@ -681,7 +681,7 @@ def buscar_texturas(texto):
 
 def textura(slug):
     if not re.fullmatch(r"[a-z0-9\-_]{2,64}", slug or ""):
-        error("Paquete no valido.")
+        error("Ese paquete no es válido. Elige otro de la lista.")
     proyecto = _modrinth(f"/project/{slug}")
     if proyecto.get("project_type") != "resourcepack":
         error("Eso no es un paquete de texturas.")
@@ -695,7 +695,7 @@ def textura(slug):
     v = versiones[0]
     archivo = next((f for f in v.get("files", []) if f.get("primary")), (v.get("files") or [None])[0])
     if not archivo or not archivo.get("url", "").startswith("https://") or not re.fullmatch(r"[0-9a-f]{40}", archivo.get("hashes", {}).get("sha1", "")):
-        error("No se encontro un archivo valido en ese paquete.")
+        error("Ese paquete no trae un archivo que sirva. Elige otro.")
     salir({"ok": True, "titulo": proyecto.get("title", slug), "url": archivo["url"], "sha1": archivo["hashes"]["sha1"],
            "mb": round(archivo.get("size", 0) / 1048576, 1), "version": v.get("version_number", ""),
            "para": ([VERSION_MC] if VERSION_MC in (v.get("game_versions") or []) else (v.get("game_versions") or [])[-3:]),
@@ -772,19 +772,19 @@ def loader():
 
 def loader_actualizar(version):
     if not re.fullmatch(r"\d+\.\d+\.\d+", version or ""):
-        error("Version de Fabric Loader no valida.")
+        error("Esa versión no es válida. Elige otra de la lista.")
     if not os.path.isfile(LANZADOR):
-        error("No se encontro fabric-server-launch.jar: este servidor no se instalo con el instalador de Fabric.")
+        error("Este servidor no se instaló con Fabric, así que no se puede actualizar desde aquí.")
     instaladores = json.loads(_url("https://meta.fabricmc.net/v2/versions/installer"))
     inst = next((i for i in instaladores if i.get("stable")), instaladores[0])["version"]
     if not re.fullmatch(r"[\d.]+", inst):
-        error("Version del instalador no valida.")
+        error("Fabric contestó algo raro. Prueba otra vez.")
     base = f"https://maven.fabricmc.net/net/fabricmc/fabric-installer/{inst}/fabric-installer-{inst}.jar"
     datos = _url(base)
     firma = _url(base + ".sha1").decode().strip().split()[0]
     import hashlib
     if hashlib.sha1(datos).hexdigest() != firma:
-        error("La firma del instalador de Fabric no coincide. No se instalo nada.")
+        error("El instalador de Fabric llegó dañado. No se instaló nada. Prueba otra vez.")
     tmp = os.path.join(SRV, ".fabric-installer.jar")
     with open(tmp, "wb") as f:
         f.write(datos)
@@ -800,7 +800,7 @@ def loader_actualizar(version):
         os.remove(tmp)
     if p.returncode != 0 or version_loader() != version:
         _volver_loader()
-        error("El instalador de Fabric fallo: " + (p.stdout + p.stderr).strip()[-300:])
+        error("No se pudo instalar Fabric: " + (p.stdout + p.stderr).strip()[-300:])
     salir({"ok": True, "mensaje": f"Fabric Loader {version} instalado."})
 
 
@@ -813,9 +813,9 @@ def _volver_loader():
 
 def loader_deshacer():
     if not os.path.isfile(LANZADOR + ".anterior"):
-        error("No hay una version anterior guardada.")
+        error("No hay una versión anterior guardada.")
     _volver_loader()
-    salir({"ok": True, "mensaje": f"Se volvio a Fabric Loader {version_loader()}."})
+    salir({"ok": True, "mensaje": f"Se volvió a Fabric Loader {version_loader()}."})
 
 
 def errores():
@@ -833,7 +833,7 @@ def errores():
 def main():
     a = sys.argv[1:]
     if not a:
-        error("Falta la orden.")
+        error("BlockHost no conoce esa opción. Actualízalo en todas tus PCs.")
     orden = a[0]
     if orden == "info":
         info()
@@ -886,8 +886,11 @@ def main():
     elif orden == "errores":
         errores()
     else:
-        error("Orden no valida.")
+        error("BlockHost no conoce esa opción. Actualízalo en todas tus PCs.")
 
 
 if __name__ == "__main__":
+    for _s in (sys.stdout, sys.stderr):        # con LANG=C los acentos romperian la salida
+        if hasattr(_s, "reconfigure"):
+            _s.reconfigure(encoding="utf-8", errors="replace")
     main()

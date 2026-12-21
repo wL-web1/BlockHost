@@ -29,7 +29,7 @@ EOF
 
 sudo systemctl daemon-reload
 sudo systemctl enable --now novamc-respaldo.timer
-echo "=== Haciendo un primer respaldo de prueba ==="
+echo "=== Haciendo el primer respaldo ==="
 sudo systemctl start novamc-respaldo.service
 journalctl -u novamc-respaldo.service -n 8 --no-pager
 echo

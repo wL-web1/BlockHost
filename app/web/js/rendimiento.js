@@ -14,16 +14,16 @@ definir("rendimiento", {
     this.buscar = el("input", { type: "search", placeholder: "Buscar: nombre, PID...  Filtros: cpu>5  ram>100  usuario:root", "aria-label": "Buscar procesos" });
     this.buscar.addEventListener("input", () => this.pintar());
     this.kernel = el("input", { type: "checkbox" }); this.kernel.addEventListener("change", () => this.pintar());
-    const chips = el("div", { class: "chips" }, [["todos", "Todos"], ["servidor", "Servidor"], ["mios", "Mios"], ["sistema", "Sistema (root)"]]
+    const chips = el("div", { class: "chips" }, [["todos", "Todos"], ["servidor", "Servidor"], ["mios", "Míos"], ["sistema", "Sistema (root)"]]
       .map(([v, t]) => el("button", { type: "button", class: "chip filtro" + (v === "todos" ? " activo" : ""), onclick: ev => { this.filtro = v; chips.querySelectorAll(".chip").forEach(c => c.classList.toggle("activo", c === ev.currentTarget)); this.pintar(); } }, t)));
-    const vel = el("select", { "aria-label": "Cada cuanto se actualiza" }, [[2000, "Cada 2 s"], [3000, "Cada 3 s"], [5000, "Cada 5 s"], [10000, "Cada 10 s"]].map(([v, t]) => el("option", { value: v, selected: v === 3000 }, t)));
+    const vel = el("select", { "aria-label": "Cada cuánto se actualiza" }, [[2000, "Cada 2 s"], [3000, "Cada 3 s"], [5000, "Cada 5 s"], [10000, "Cada 10 s"]].map(([v, t]) => el("option", { value: v, selected: v === 3000 }, t)));
     vel.addEventListener("change", () => { this.intervalo = Number(vel.value); });
     this.btnPausa = boton("Pausar", "pausa", "gris mini", () => { this.pausado = !this.pausado; vaciar(this.btnPausa, ico(this.pausado ? "play" : "pausa"), this.pausado ? "Reanudar" : "Pausar"); });
     this.thead = el("tr"); this.tbody = el("tbody"); this.cuenta = el("span", { class: "muted peq" });
-    this.det = el("div", { class: "detalle" }, el("div", { class: "vacio" }, "Haz clic en un proceso para ver todos sus datos."));
+    this.det = el("div", { class: "detalle" }, el("div", { class: "vacio" }, "Toca un proceso para ver todos sus datos."));
     document.addEventListener("keydown", ev => { if (actual === "ajustes" && PAGINAS.ajustes.cat === "rendimiento" && ev.key === "Delete" && this.sel.size && $("#cubiertaModal").classList.contains("oculto") && ev.target.tagName !== "INPUT") this.matar(15); });
     vaciar(r,
-      el("div", { class: "rejilla dos" }, tarjeta(0, 0, "Servicios", this.srv), tarjeta(0, 0, "Tu servidor", this.pc), tarjeta(0, 0, "Memoria", this.mem), tarjeta(0, 0, "Red", this.red)),
+      el("div", { class: "rejilla dos" }, tarjeta(0, 0, "Programas del servidor", this.srv), tarjeta(0, 0, "Tu servidor", this.pc), tarjeta(0, 0, "Memoria", this.mem), tarjeta(0, 0, "Red", this.red)),
       el("div", { class: "seccion-cab" }, el("h2", {}, "Administrador de tareas"), el("span", { class: "muted peq" }, "En tiempo real")),
       this.resumen,
       el("div", { class: "herramientas" }, el("label", { class: "buscador-caja chica" }, ico("buscar"), this.buscar), chips,
@@ -34,7 +34,7 @@ definir("rendimiento", {
   },
   pintarEstado(e) {
     const s = e.sistema || {}, mem = e.memoria || {}, p = e.procesos || {}, est = (e.minecraft || {}).estado || {};
-    const nombresSrv = { minecraft: ["Minecraft", "el servidor"], playit: ["Playit", "entrada por Internet"], viaproxy: ["ViaProxy", "puente para Bedrock"] };
+    const nombresSrv = { minecraft: ["Minecraft", "el servidor"], playit: ["Playit", "entrada por internet"], viaproxy: ["ViaProxy", "puente para Bedrock"] };
     const dormido = PAGINAS.inicio && PAGINAS.inicio.dormido();
     vaciar(this.srv, el("div", { class: "lista" }, Object.entries(e.servicios || {}).map(([n, sv]) => el("div", { class: "item" },
       el("span", { class: "punto " + (sv.activo ? "ok" : sv.arranque_auto === false || (n === "minecraft" && dormido) ? "gris" : "mal") }),
@@ -43,8 +43,8 @@ definir("rendimiento", {
           + (n === "minecraft" && !sv.activo && dormido ? " · dormido" : ""))),
       el("span", { class: "der grupo-btn" },
         sv.activo ? botonIco("reiniciar", "mini gris", `Reiniciar ${n}`, () => servicio(n, "restart")) : null,
-        sv.activo ? boton("Detener", "stop", "rojo mini", () => servicio(n, "stop"))
-                  : boton("Iniciar", "play", "mini", () => servicio(n, "start")))))));
+        sv.activo ? boton("Apagar", "stop", "rojo mini", () => servicio(n, "stop"))
+                  : boton("Prender", "play", "mini", () => servicio(n, "start")))))));
     const ips = ((e.red || {}).ips || []).filter(i => !i.includes(":"));
     vaciar(this.red, fila("IP en casa", ips.join(", ")),
       Object.entries((e.red || {}).puertos || {}).map(([k, ok]) => fila(k, el("span", { class: "con-punto" }, el("span", { class: "punto " + (ok ? "ok" : "mal") }), ok ? "abierto" : "cerrado"))),
@@ -57,11 +57,11 @@ definir("rendimiento", {
       mcj ? el("p", { class: "muted peq" }, `Java de Minecraft: Xms ${mcj.xms} · Xmx ${mcj.xmx} · ${mcj.hilos} hilos`) : null);
     const mc = e.minecraft || {};
     vaciar(this.pc,
-      fila("Computadora", s.hostname || null), fila("Sistema", s.os || null),
-      fila("Procesador", s.cpu_modelo ? `${s.cpu_modelo} (${s.nucleos} nucleos)` : null),
+      fila("Nombre de la PC", s.hostname || null), fila("Sistema", s.os || null),
+      fila("Procesador", s.cpu_modelo ? `${s.cpu_modelo} (${s.nucleos} núcleos)` : null),
       fila("Memoria RAM", mem.total_mb ? mbTxt(mem.total_mb) : null),
       fila("Disco libre", e.disco && e.disco.libre_gb != null ? `${e.disco.libre_gb} GB de ${e.disco.total_gb} GB` : null),
-      fila("Encendida", s.uptime ? `${s.uptime} · ${s.modo_arranque === "multi-user.target" ? "sin escritorio" : "con escritorio"}` : null),
+      fila("Prendida hace", s.uptime ? `${s.uptime} · ${s.modo_arranque === "multi-user.target" ? "sin escritorio" : "con escritorio"}` : null),
       mc.carpeta ? fila("Carpeta del servidor", mc.carpeta) : null);
   },
   async cargar() {
@@ -78,7 +78,7 @@ definir("rendimiento", {
     for (const pid of [...this.sel]) if (!vivos.has(pid)) this.sel.delete(pid);
     vaciar(this.resumen,
       dato("cpu", "Procesador", num(d.cpu_total_pct, 0) + "%", `Carga: ${(d.carga || []).join(" / ")}`,
-        el("div", { class: "nucleos" }, (d.nucleos || []).map((v, i) => el("div", { class: "n", title: `Nucleo ${i + 1}: ${num(v, 0)}%` }, el("i", { p: v }))))),
+        el("div", { class: "nucleos" }, (d.nucleos || []).map((v, i) => el("div", { class: "n", title: `Núcleo ${i + 1}: ${num(v, 0)}%` }, el("i", { p: v }))))),
       dato("ram", "Memoria", num(mem.usada_pct, 0) + "%", `${mbTxt(mem.usada_mb)} usada · cache ${mbTxt(mem.cache_mb)}`, barra(mem.usada_pct, undefined, "rend-ram")),
       dato("reiniciar", "Swap", num(mem.swap_pct, 0) + "%", `${mbTxt(mem.swap_usada_mb)} de ${mbTxt(mem.swap_total_mb)}`, barra(mem.swap_pct, undefined, "rend-swap")),
       dato("cubo", "Procesos", String(d.procesos.length), `${d.total_hilos} hilos`));
@@ -120,7 +120,7 @@ definir("rendimiento", {
   },
   pintarDetalle() {
     const p = this.datos.procesos.find(x => x.pid === this.foco);
-    if (!p) return vaciar(this.det, el("div", { class: "vacio" }, this.foco ? "El proceso ya termino." : "Haz clic en un proceso para ver todos sus datos. Ctrl+clic para elegir varios. Tecla Supr para finalizar."));
+    if (!p) return vaciar(this.det, el("div", { class: "vacio" }, this.foco ? "El proceso ya terminó." : "Toca un proceso para ver todos sus datos. Ctrl+clic para elegir varios. Tecla Supr para finalizar."));
     const h = this.hist[p.pid] || { cpu: [], ram: [] };
     const hijos = this.datos.procesos.filter(x => x.ppid === p.pid);
     const padre = this.datos.procesos.find(x => x.pid === p.ppid);
@@ -152,22 +152,23 @@ definir("rendimiento", {
   },
   elegidos() { return this.datos.procesos.filter(p => this.sel.has(p.pid)); },
   async matar(senal) {
-    const ps = this.elegidos(); if (!ps.length) return aviso("Selecciona un proceso.", "mal");
+    const ps = this.elegidos(); if (!ps.length) return aviso("Elige un proceso.", "mal");
     const nombre = { 15: "Finalizar", 9: "Forzar el cierre de", 19: "Pausar", 18: "Reanudar" }[senal];
     const avisos = [];
     for (const p of ps) {
-      if (["sshd", "systemd", "init", "dbus-daemon", "systemd-journal", "systemd-logind", "NetworkManager"].includes(p.nombre)) avisos.push(`${p.nombre} es parte del sistema: cerrarlo puede dejarte sin conexion.`);
-      if (p.nombre === "java" && /fabric|server\.jar/.test(p.cmd)) avisos.push("Es el SERVIDOR DE MINECRAFT: mejor usa el boton Detener de arriba.");
-      if (p.nombre === "java" && /ViaProxy/.test(p.cmd)) avisos.push("Es ViaProxy: los jugadores de Bedrock se desconectaran.");
-      if (/playit/.test(p.nombre)) avisos.push("Es Playit: nadie podra entrar desde Internet.");
+      if (["sshd", "systemd", "init", "dbus-daemon", "systemd-journal", "systemd-logind", "NetworkManager"].includes(p.nombre)) avisos.push(`${p.nombre} es parte del sistema: cerrarlo puede dejarte sin conexión.`);
+      if (p.nombre === "java" && /fabric|server\.jar/.test(p.cmd)) avisos.push("Es el servidor de Minecraft: mejor usa el botón Apagar de arriba.");
+      if (p.nombre === "java" && /ViaProxy/.test(p.cmd)) avisos.push("Es ViaProxy: los jugadores de Bedrock saldrán del servidor.");
+      if (/playit/.test(p.nombre)) avisos.push("Es Playit: nadie podrá entrar desde internet.");
     }
     const texto = `${nombre}: ${ps.map(p => `${p.nombre} (${p.pid})`).join(", ")}.` + (avisos.length ? "\n\n" + avisos.join("\n") : "");
-    if (senal !== 18 && !await confirmar("Confirmar", texto, senal === 9 || avisos.length > 0)) return;
-    await hacer({ tipo: "matar", pids: ps.map(p => p.pid), senal }, "Hecho.");
+    const titulo = { 15: "Finalizar proceso", 9: "Forzar cierre", 19: "Pausar proceso" }[senal];
+    if (senal !== 18 && !await confirmar(titulo, texto, senal === 9 || avisos.length > 0)) return;
+    await hacer({ tipo: "matar", pids: ps.map(p => p.pid), senal }, "Listo.");
     setTimeout(() => this.cargar(), 800);
   },
   async prioridad(valor) {
-    const ps = this.elegidos(); if (!ps.length) return aviso("Selecciona un proceso.", "mal");
+    const ps = this.elegidos(); if (!ps.length) return aviso("Elige un proceso.", "mal");
     await hacer({ tipo: "prioridad", pids: ps.map(p => p.pid), valor }, "Prioridad cambiada.");
     setTimeout(() => this.cargar(), 800);
   }

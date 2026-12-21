@@ -2,7 +2,7 @@
 import json
 import shlex
 
-from nucleo import USER_OK, anotar
+from nucleo import OPCION_RARA, USER_OK, anotar
 from sesiones import SESION
 
 
@@ -32,12 +32,12 @@ def despertador_estado():
 def despertador_poner(d):
     activo, minutos = d.get("activo"), d.get("minutos")
     if not isinstance(activo, bool):
-        raise ValueError("Opcion no valida")
+        raise ValueError(OPCION_RARA)
     if (activo or minutos is not None) and not (isinstance(minutos, int) and not isinstance(minutos, bool) and 5 <= minutos <= 240):
-        raise ValueError("Los minutos deben ser un numero entero entre 5 y 240.")
+        raise ValueError("Escribe un número de minutos entre 5 y 240.")
     u = SESION.usuario
     if not (isinstance(u, str) and USER_OK.match(u)):
-        raise ValueError("Usuario no valido")
+        raise ValueError("BlockHost no puede usar ese nombre de usuario de Linux. Usa uno con minúsculas y números.")
     script = shlex.quote(f"/home/{u}/BlockHost/despertador.py")
     cmd = f"python3 {script} --instalar {shlex.quote(u)} {minutos}" if activo else f"python3 {script} --desinstalar"
     codigo, out, err = SESION.root(cmd)
@@ -47,9 +47,9 @@ def despertador_poner(d):
         r = None
     if not isinstance(r, dict):
         anotar(f"auto-apagado {'activar' if activo else 'desactivar'} -> error")
-        raise RuntimeError((err or out or f"codigo {codigo}").strip()[-300:])
+        raise RuntimeError((err or out or f"No se pudo hacer (código {codigo}).").strip()[-300:])
     anotar(f"auto-apagado {'activado (' + str(minutos) + ' min)' if activo else 'desactivado'} -> {'ok' if r.get('ok') else 'error'}")
     if not r.get("ok"):
-        raise ValueError(str(r.get("error") or "No se pudo cambiar el auto-apagado")[:300])
-    return 0, (f"Auto-apagado activado: el servidor se apaga si no hay nadie {minutos} minutos y se prende solo "
-               "cuando alguien quiere entrar." if activo else "Auto-apagado desactivado.")
+        raise ValueError(str(r.get("error") or "No se pudo guardar. Prueba otra vez.")[:300])
+    return 0, (f"Listo: el servidor se apaga tras {minutos} minutos sin nadie y se prende solo "
+               "cuando alguien quiere entrar." if activo else "Listo: el servidor ya no se apaga solo.")

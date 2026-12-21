@@ -274,7 +274,7 @@ def _leer_varint(sock):
     for i in range(5):
         b = sock.recv(1)
         if not b:
-            raise ConnectionError("conexion cerrada")
+            raise ConnectionError("conexión cerrada")
         n |= (b[0] & 0x7F) << (7 * i)
         if not b[0] & 0x80:
             return n
@@ -286,7 +286,7 @@ def _recibir(sock, n):
     while len(datos) < n:
         parte = sock.recv(n - len(datos))
         if not parte:
-            raise ConnectionError("conexion cerrada")
+            raise ConnectionError("conexión cerrada")
         datos += parte
     return datos
 
@@ -438,52 +438,52 @@ def alertas(r):
     dormido = r["minecraft"].get("estado", {}).get("dormido")
     for nombre, s in r["servicios"].items():
         if nombre == "minecraft" and dormido and s.get("activo") is False:
-            a.append(("INFO", "Minecraft esta dormido: se prende solo cuando alguien entra"))
+            a.append(("INFO", "Minecraft está dormido: se prende solo cuando alguien entra"))
             continue
         if s.get("activo") is False and s.get("arranque_auto") is False:
-            a.append(("INFO", f"{nombre} esta desactivado (apagado a proposito)"))
+            a.append(("INFO", f"{nombre} está apagado a propósito"))
             continue
         if s.get("activo") is False:
-            a.append(("CRITICO", f"El servicio {nombre} no esta activo: {s['estado']}"))
+            a.append(("CRITICO", f"{nombre} no está prendido: {s['estado']}"))
         if s.get("arranque_auto") is False:
-            a.append(("AVISO", f"{nombre} no arranca solo al encender (systemctl enable {nombre})"))
+            a.append(("AVISO", f"{nombre} no se prende solo al prender la PC (systemctl enable {nombre})"))
         if s.get("reinicios", 0) > 0:
-            a.append(("AVISO", f"{nombre} se ha reiniciado {s['reinicios']} veces (posibles caidas)"))
+            a.append(("AVISO", f"{nombre} se reinició {s['reinicios']} veces. Puede que se haya caído"))
     mc = r["minecraft"]
     if mc.get("existe") and not mc.get("estado", {}).get("en_linea") and not dormido:
         if r["servicios"].get("minecraft", {}).get("activo"):
             mc["estado"]["lento"] = True    # el proceso sigue vivo: solo tardo en contestar
-            a.append(("AVISO", "Minecraft esta encendido pero tardo en contestar (puede estar guardando o con lag)"))
+            a.append(("AVISO", "Minecraft está prendido, pero tardó en contestar. Puede estar guardando o ir lento"))
         else:
-            a.append(("CRITICO", f"Minecraft no responde: {mc.get('estado', {}).get('error')}"))
+            a.append(("CRITICO", f"Minecraft no contesta: {mc.get('estado', {}).get('error')}"))
     total = r["memoria"]["total_mb"] or 1
     sis_pct = round(100 * r["procesos"]["sistema_rss_mb"] / total, 1)
     r["procesos"]["sistema_pct"] = sis_pct
     if r["memoria"]["swap_pct"] > C["max_swap_pct"]:
-        a.append(("AVISO", f"Swap al {r['memoria']['swap_pct']}%: falta RAM"))
+        a.append(("AVISO", f"Falta RAM: la memoria de reserva está al {r['memoria']['swap_pct']}%"))
     t = r["temperatura"]["max_c"]
     if t and t > C["max_temp_c"]:
-        a.append(("CRITICO", f"Temperatura alta: {t} C"))
+        a.append(("CRITICO", f"La PC está muy caliente: {t} °C"))
     if r["disco"].get("usado_pct", 0) > C["max_disco_pct"]:
-        a.append(("CRITICO", f"Disco al {r['disco']['usado_pct']}%"))
+        a.append(("CRITICO", f"El disco está al {r['disco']['usado_pct']}%. Borra respaldos o mundos viejos"))
     carga1, nucleos = r["sistema"]["carga"][0], r["sistema"]["nucleos"] or 1
     if carga1 > nucleos:
-        a.append(("AVISO", f"Carga de CPU {carga1} mayor que los {nucleos} nucleos"))
+        a.append(("AVISO", f"El procesador no da abasto (carga {carga1} para {nucleos} núcleos)"))
     log = mc.get("log", {})
     if log.get("cant_keep_up", 0) > C["max_cant_keep_up"]:
-        a.append(("AVISO", f"{log['cant_keep_up']} avisos 'Can't keep up!' (peor: {log['peor_lag_ms']} ms)"))
+        a.append(("AVISO", f"El servidor se atrasó {log['cant_keep_up']} veces (la peor, {log['peor_lag_ms']} ms)"))
     if log.get("errores"):
-        a.append(("AVISO", f"{log['errores']} errores en latest.log"))
+        a.append(("AVISO", f"Hay {log['errores']} problemas anotados en latest.log"))
     for puerto, ok in r["red"]["puertos"].items():
         if not ok and "SSH" not in puerto:
-            a.append(("CRITICO", f"Nadie escucha en el puerto {puerto}"))
+            a.append(("CRITICO", f"El puerto {puerto} no contesta"))
     rp = r["respaldos"]
     if rp["cantidad"] == 0:
-        a.append(("AVISO", "No se encontro ningun respaldo del mundo"))
+        a.append(("AVISO", "No hay ningún respaldo del mundo"))
     elif rp["dias_desde_ultimo"] > C["max_dias_sin_respaldo"]:
-        a.append(("AVISO", f"Ultimo respaldo hace {rp['dias_desde_ultimo']} dias"))
+        a.append(("AVISO", f"El último respaldo tiene {rp['dias_desde_ultimo']} días"))
     if r["sistema"]["modo_arranque"] == "graphical.target":
-        a.append(("INFO", "El escritorio grafico esta activo (consume RAM)"))
+        a.append(("INFO", "El escritorio de Linux está prendido y gasta RAM"))
     return [{"nivel": n, "mensaje": m} for n, m in a]
 
 
@@ -518,7 +518,7 @@ def imprimir(r):
     L = []
     L.append(f"===== BlockHost - {s['hostname']} - {r['fecha']} - SALUD: {r['salud']} =====")
     L.append(f"\n[SISTEMA] {s['os']} | kernel {s['kernel']} | encendida {s['uptime']} | arranque: {s['modo_arranque']}")
-    L.append(f"  CPU: {s['cpu_modelo']} ({s['nucleos']} nucleos) | uso {r['cpu']['uso_pct']}% "
+    L.append(f"  CPU: {s['cpu_modelo']} ({s['nucleos']} núcleos) | uso {r['cpu']['uso_pct']}% "
              f"| iowait {r['cpu']['iowait_pct']}% | carga {' '.join(map(str, s['carga']))}")
     L.append(f"  RAM: {m['usada_mb']}/{m['total_mb']} MB ({m['usada_pct']}%) | disponible {m['disponible_mb']} MB "
              f"| swap {m['swap_usada_mb']}/{m['swap_total_mb']} MB")
@@ -555,8 +555,8 @@ def imprimir(r):
         if log["jugadores_vistos"]:
             L.append(f"  Jugadores vistos hoy: {', '.join(log['jugadores_vistos'])}")
     rp = r["respaldos"]
-    L.append(f"\n[RESPALDOS] {rp['cantidad']} encontrados | ultimo: {rp['ultimo']} "
-             f"({rp.get('dias_desde_ultimo')} dias)")
+    L.append(f"\n[RESPALDOS] {rp['cantidad']} encontrados | último: {rp['ultimo']} "
+             f"({rp.get('dias_desde_ultimo')} días)")
 
     L.append("\n[TOP RAM]")
     L.append("  " + " | ".join(f"{x['nombre']} {x['rss_mb']}MB" for x in p["top"][:6]))
@@ -614,20 +614,20 @@ class Rcon:
         self.s = socket.create_connection((host, puerto), timeout=timeout)
         self._id = 0
         if self._pedir(3, clave) == -1:
-            raise PermissionError("contrasena RCON incorrecta")
+            raise PermissionError("contraseña de la consola incorrecta")
 
     def _leer(self, n):
         b = b""
         while len(b) < n:
             parte = self.s.recv(n - len(b))
             if not parte:
-                raise ConnectionError("RCON cerro la conexion")
+                raise ConnectionError("la consola cerró la conexión")
             b += parte
         return b
 
     def _pedir(self, tipo, texto):
         self._id += 1
-        cuerpo = struct.pack("<ii", self._id, tipo) + texto.encode("utf-8") + b"\x00\x00"
+        cuerpo = struct.pack("<ii", self._id, tipo) + texto.encode("utf-8", "surrogateescape") + b"\x00\x00"
         self.s.sendall(struct.pack("<i", len(cuerpo)) + cuerpo)
         largo = struct.unpack("<i", self._leer(4))[0]
         datos = self._leer(largo)
@@ -651,7 +651,7 @@ def _props_servidor():
 def conectar_rcon():
     p = _props_servidor()
     if p.get("enable-rcon") != "true" or not p.get("rcon.password"):
-        raise RuntimeError("RCON no esta activado en server.properties")
+        raise RuntimeError("La consola (RCON) está apagada en server.properties")
     return Rcon(int(p.get("rcon.port") or 25575), p["rcon.password"])
 
 
@@ -809,8 +809,8 @@ def imprimir_jugadores(j):
     if j.get("rcon_error"):
         L.append(f"  (RCON: {j['rcon_error']})")
     r = j.get("rendimiento", {})
-    L.append(f"  En linea: {j.get('en_linea', '?')}/{j.get('maximo', '?')} | TPS {r.get('tps', '?')} "
-             f"({r.get('mspt', '?')} ms/tick) | dia {j.get('dia_juego', '?')} {j.get('hora_juego', '')} "
+    L.append(f"  En línea: {j.get('en_linea', '?')}/{j.get('maximo', '?')} | TPS {r.get('tps', '?')} "
+             f"({r.get('mspt', '?')} ms/tick) | día {j.get('dia_juego', '?')} {j.get('hora_juego', '')} "
              f"| dificultad {j.get('dificultad', '?')}")
     for c in j.get("conectados", []):
         L.append(f"  - {c['nombre']}{' (Bedrock)' if c['bedrock'] else ''}: vida {c.get('vida')}/20, "
@@ -821,7 +821,7 @@ def imprimir_jugadores(j):
     L.append("\n  Ranking (horas jugadas):")
     for s in j["estadisticas"][:15]:
         L.append(f"   {s['nombre']:<17} {s['horas_jugadas']:>6} h  muertes {s['muertes']:<4} mobs {s['mobs_matados']:<5}"
-                 f" bloques {s['bloques_minados']:<6} {s['km_caminados']} km  ultima vez {s['ultima_vez']}")
+                 f" bloques {s['bloques_minados']:<6} {s['km_caminados']} km  última vez {s['ultima_vez']}")
     print("\n".join(L))
 
 
@@ -829,7 +829,7 @@ def imprimir_jugadores(j):
 CLK_TCK = os.sysconf("SC_CLK_TCK") if hasattr(os, "sysconf") else 100
 PAGINA_KB = (os.sysconf("SC_PAGE_SIZE") // 1024) if hasattr(os, "sysconf") else 4
 ESTADOS = {"R": "ejecutando", "S": "durmiendo", "D": "esperando disco", "Z": "zombie",
-           "T": "detenido", "t": "rastreado", "I": "inactivo", "X": "muerto"}
+           "T": "en pausa", "t": "rastreado", "I": "inactivo", "X": "muerto"}
 
 
 def _tiempos_nucleos():
@@ -951,20 +951,20 @@ def revisar_seguridad():
     p = _props_servidor()
     chk("whitelist", p.get("white-list") == "true", "Lista blanca",
         "Solo entran los jugadores de la lista." if p.get("white-list") == "true"
-        else "Cualquiera con la direccion puede entrar.", "whitelist")
+        else "Cualquiera con la dirección puede entrar.", "whitelist")
     chk("online_mode", p.get("online-mode") == "true", "Cuentas oficiales (online-mode)",
         "Nadie puede entrar con cuentas piratas." if p.get("online-mode") == "true"
         else "Se permiten cuentas sin verificar.")
     rc = p.get("rcon.password", "")
-    chk("rcon", p.get("enable-rcon") != "true" or len(rc) >= 12, "Contrasena de RCON",
-        f"Tiene {len(rc)} caracteres." if rc else "RCON apagado.")
+    chk("rcon", p.get("enable-rcon") != "true" or len(rc) >= 12, "Contraseña de la consola",
+        f"Tiene {len(rc)} caracteres." if rc else "La consola está apagada.")
     ssh_conf = "".join(leer(f, "") or "" for f in glob.glob("/etc/ssh/sshd_config.d/*.conf"))
     chk("ssh_ajustes", "PermitRootLogin no" in ssh_conf and "X11Forwarding no" in ssh_conf,
-        "Ajustes seguros de SSH", "Root no puede entrar y X11 esta apagado." if "PermitRootLogin no" in ssh_conf
-        else "Root podria entrar con llave y X11 esta activo.", "ssh_ajustes")
+        "Ajustes seguros de SSH", "Root no puede entrar y X11 está apagado." if "PermitRootLogin no" in ssh_conf
+        else "Root podría entrar con llave y X11 está activo.", "ssh_ajustes")
     auto = leer("/etc/apt/apt.conf.d/20auto-upgrades", "") or ""
-    chk("auto_updates", 'Unattended-Upgrade "1"' in auto, "Actualizaciones de seguridad automaticas",
-        "Se instalan solas cada dia." if 'Unattended-Upgrade "1"' in auto else "Hay que actualizar a mano.",
+    chk("auto_updates", 'Unattended-Upgrade "1"' in auto, "Actualizaciones de seguridad automáticas",
+        "Se instalan solas cada día." if 'Unattended-Upgrade "1"' in auto else "Hay que actualizar a mano.",
         "auto_updates")
     malos = []
     for f in ("minecraft-server/server.properties", ".config/playit_gg/playit.toml",
@@ -972,15 +972,15 @@ def revisar_seguridad():
         ruta = os.path.join(HOME, f)
         if os.path.exists(ruta) and os.stat(ruta).st_mode & 0o077:
             malos.append(f)
-    chk("permisos", not malos, "Archivos con claves protegidos",
+    chk("permisos", not malos, "Archivos con contraseñas protegidos",
         "Solo tu usuario puede leerlos." if not malos else "Otros pueden leer: " + ", ".join(malos), "permisos")
     rp = respaldos()
     chk("respaldos", rp["cantidad"] > 0 and (rp["dias_desde_ultimo"] or 99) <= 2, "Respaldos recientes",
-        f"{rp['cantidad']} respaldos, el ultimo hace {rp['dias_desde_ultimo']} dias." if rp["cantidad"]
+        f"{rp['cantidad']} respaldos, el último hace {rp['dias_desde_ultimo']} días." if rp["cantidad"]
         else "No hay respaldos.")
     usb = glob.glob(f"/media/{os.environ.get('USER', '')}/*/novamc-respaldos") + glob.glob("/mnt/*/novamc-respaldos")
-    chk("respaldo_usb", bool(usb), "Copia de respaldo en USB",
-        "Hay una USB con copia." if usb else "Los respaldos estan solo en el mismo disco. Conecta una USB "
+    chk("respaldo_usb", bool(usb), "Respaldo en una USB",
+        "Hay una USB con respaldos." if usb else "Los respaldos están solo en este disco. Conecta una USB "
         "con una carpeta llamada novamc-respaldos.")
     ops = [o.get("name") for o in _leer_json("ops.json")]
     chk("operadores", len(ops) <= 3, "Operadores del servidor",
@@ -1003,7 +1003,7 @@ def main():
     a = ap.parse_args()
 
     if not sys.platform.startswith("linux"):
-        print("Este programa se ejecuta en la Mini PC (Linux)."); sys.exit(1)
+        print("Este programa solo funciona en la PC del servidor, con Linux."); sys.exit(1)
     if a.version:
         print(VERSION); return
     if a.seguridad:
@@ -1033,6 +1033,9 @@ def main():
 
 
 if __name__ == "__main__":
+    for _s in (sys.stdout, sys.stderr):        # con LANG=C los acentos romperian la salida
+        if hasattr(_s, "reconfigure"):
+            _s.reconfigure(encoding="utf-8", errors="replace")
     try:
         main()
     except KeyboardInterrupt:

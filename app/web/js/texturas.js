@@ -17,8 +17,8 @@ definir("texturas", {
     this.q = el("input", { type: "search", placeholder: "Buscar paquetes de texturas en Modrinth: faithful, vanilla tweaks...", "aria-label": "Buscar paquetes de texturas" });
     this.q.addEventListener("keydown", e => { if (e.key === "Enter") this.verResultados(); });
     this.url = el("input", { type: "text", placeholder: "https://.../mi-paquete.zip" });
-    this.sha = el("input", { type: "text", placeholder: "40 letras y numeros", maxlength: 40 });
-    const ayInfo = ayuda("Es el paquete de texturas que el servidor manda a cada jugador al entrar. Solo funciona en Minecraft Java: los jugadores de Bedrock no lo ven. Algunos paquetes (como Fresh Animations) ademas necesitan mods en el juego de cada jugador.");
+    this.sha = el("input", { type: "text", placeholder: "40 letras y números", maxlength: 40 });
+    const ayInfo = ayuda("El servidor se lo manda a cada jugador al entrar. Solo se ve en Java, no en Bedrock. Algunos paquetes (como Fresh Animations) también piden mods en el juego de cada jugador.");
     this.cajaRes = el("section", { class: "tarjeta oculto" }, h3(0, 0, "Resultados", el("span", { class: "acciones" },
       botonIco("x", "mini gris", "Cerrar resultados", () => this.cajaRes.classList.add("oculto")))), this.resultados);
     vaciar(r,
@@ -58,18 +58,18 @@ definir("texturas", {
     for (const p of pend) {
       const nuevo = p.datos.cambios["resource-pack"];
       lista.push(nuevo ? this.cartaPaquete(nuevo, { pendiente: true, pill: el("span", { class: "pill aviso" }, ico("reloj"), "Pendiente"),
-          cuerpo: [el("div", { class: "pendiente-nota peq" }, ico("reloj"), "Se pondra este paquete. " + Pendientes.textoCuando(p))] })
-        : el("div", { class: "pendiente-nota peq" }, ico("reloj"), "Se quitara el paquete actual. " + Pendientes.textoCuando(p)));
+          cuerpo: [el("div", { class: "pendiente-nota peq" }, ico("reloj"), "Se pondrá este paquete. " + Pendientes.textoCuando(p))] })
+        : el("div", { class: "pendiente-nota peq" }, ico("reloj"), "Se quitará el paquete actual. " + Pendientes.textoCuando(p)));
     }
     if (url) {
       const sw = interruptor(obligatorio, { "aria-label": "Obligatorio", title: "Obligatorio" });
       sw.addEventListener("change", () => { sw.checked = obligatorio; this.cambiar({ "require-resource-pack": obligatorio ? "false" : "true" },
-        obligatorio ? "Cada jugador podra elegir si usa el paquete." : "Quien rechace el paquete no podra entrar al servidor."); });
+        obligatorio ? "Cada jugador podrá elegir si usa el paquete." : "Quien rechace el paquete no podrá entrar al servidor."); });
       lista.push(this.cartaPaquete(url, { pill: el("span", { class: "pill ok" }, ico("check"), "En uso"), cuerpo: [
         el("label", { class: "fila-interruptor peq" }, el("span", {}, "Obligatorio para entrar"), el("span", { class: "espacio" }), sw),
         el("span", { class: "muted peq" }, aj["resource-pack-sha1"] ? "Con firma: el juego lo descarga una sola vez." : "Sin firma: el juego lo puede descargar cada vez."),
         el("div", { class: "carta-acciones" }, el("span", { class: "espacio" }),
-          boton("Quitar", "basura", "mini rojo", () => this.cambiar({ "resource-pack": "", "resource-pack-sha1": "", "require-resource-pack": "false" }, "El servidor dejara de mandar el paquete de texturas.", true)))] }));
+          boton("Quitar", "basura", "mini rojo", () => this.cambiar({ "resource-pack": "", "resource-pack-sha1": "", "require-resource-pack": "false" }, "El servidor dejará de mandar el paquete de texturas.", true)))] }));
     }
     vaciar(this.actual, cartas(lista, ["pincel", "Sin paquete de texturas", "Busca uno arriba para que tus amigos lo vean al entrar."], "c-mod"));
   },
@@ -80,7 +80,7 @@ definir("texturas", {
     const actual = (this.aj || {})["resource-pack"] || "";
     const pendientes = Pendientes.de("ajustes_servidor").map(p => ((p.datos || {}).cambios || {})["resource-pack"] || "").filter(Boolean);
     for (const m of r.resultados) if (m.id && actual.includes(`/data/${m.id}/`) && !metaTexturas.de(actual)) metaTexturas.poner(actual, { titulo: m.titulo, icono: m.icono, autor: m.autor });
-    vaciar(this.resultados, !r.version_exacta && r.resultados.length ? el("p", { class: "muted peq" }, "No hay resultados hechos para esta version; estos son de otras versiones (pueden verse raros).") : null,
+    vaciar(this.resultados, !r.version_exacta && r.resultados.length ? el("p", { class: "muted peq" }, "No hay paquetes para esta versión. Estos son de otras y pueden verse raros.") : null,
       cartas(r.resultados.map(m => { const enUso = m.id && actual.includes(`/data/${m.id}/`), pend = m.id && pendientes.some(u => u.includes(`/data/${m.id}/`));
         return el("div", { class: "carta carta-tienda" + (enUso ? " instalado" : "") },
           el("div", { class: "carta-cab" }, imagenRemota(m.icono, orbe("pincel", "morado", true)), el("div", { class: "columna apretada" },
@@ -95,27 +95,27 @@ definir("texturas", {
     const chk = el("input", { type: "checkbox" });
     const ok = await modal([orbe("pincel", "morado"), titulo], el("div", { class: "columna" }, extra,
       el("label", { class: "fila" }, el("span", { class: "k" }, "Obligatorio: quien lo rechace no puede entrar"), el("span", { class: "v" }, chk)),
-      el("p", { class: "muted peq" }, "Si no es obligatorio, al entrar a cada jugador le sale la pregunta de si quiere usarlo.")),
+      el("p", { class: "muted peq" }, "Si no es obligatorio, cada jugador elige al entrar si lo quiere usar.")),
       [{ texto: "Cancelar", clase: "gris", valor: false }, { texto: "Siguiente", icono: "flecha", valor: true }]);
     return ok ? (chk.checked ? "true" : "false") : null;
   },
   async usarModrinth(m) {
     let t; try { t = await api("/api/texturas/elegir", { slug: m.slug }); } catch (e) { return aviso(e.message, "mal"); }
     const obl = await this.preguntarObligatorio(`Usar "${t.titulo}"`, el("div", {},
-      fila("Version", t.version), fila("Hecho para", (t.para || []).join(", ")), fila("Tamano", `${t.mb} MB (cada jugador lo descarga una vez)`),
-      t.exacta ? null : el("p", { class: "etiqueta-peligro peq" }, ico("alerta"), "No esta hecho para la version del servidor; puede verse raro.")));
+      fila("Versión", t.version), fila("Hecho para", (t.para || []).join(", ")), fila("Tamaño", `${t.mb} MB (cada jugador lo descarga una vez)`),
+      t.exacta ? null : el("p", { class: "etiqueta-peligro peq" }, ico("alerta"), "No está hecho para la versión del servidor. Puede verse raro.")));
     if (obl === null) return;
     metaTexturas.poner(t.url, { titulo: m.titulo, icono: m.icono, autor: m.autor });
-    await this.cambiar({ "resource-pack": t.url, "resource-pack-sha1": t.sha1, "require-resource-pack": obl }, `Se pondra "${t.titulo}" como paquete de texturas del servidor.`, false, t.titulo);
+    await this.cambiar({ "resource-pack": t.url, "resource-pack-sha1": t.sha1, "require-resource-pack": obl }, `Se pondrá "${t.titulo}" como paquete de texturas del servidor.`, false, t.titulo);
   },
   async usarEnlace() {
     const url = this.url.value.trim(), sha = this.sha.value.trim().toLowerCase();
-    if (!/^https?:\/\/[^\s"'<>\\]{5,490}$/.test(url)) return aviso("El enlace no es valido: debe empezar con https://", "mal");
-    if (/drive\.google\.com|mediafire\.com/i.test(url)) return aviso("Google Drive y MediaFire no sirven: el juego necesita un enlace que descargue el .zip directo.", "mal");
-    if (sha && !/^[0-9a-f]{40}$/.test(sha)) return aviso("La firma SHA-1 debe tener 40 letras (a-f) y numeros.", "mal");
+    if (!/^https?:\/\/[^\s"'<>\\]{5,490}$/.test(url)) return aviso("El enlace no es válido: debe empezar con https://", "mal");
+    if (/drive\.google\.com|mediafire\.com/i.test(url)) return aviso("Google Drive y MediaFire no sirven: el enlace tiene que descargar el .zip directo.", "mal");
+    if (sha && !/^[0-9a-f]{40}$/.test(sha)) return aviso("La firma SHA-1 debe tener 40 letras (a-f) y números.", "mal");
     const obl = await this.preguntarObligatorio("Usar un enlace propio", el("p", {}, nombreDeEnlace(url)));
     if (obl === null) return;
-    await this.cambiar({ "resource-pack": url, "resource-pack-sha1": sha, "require-resource-pack": obl }, `Se pondra el paquete ${nombreDeEnlace(url)}.`, false, nombreDeEnlace(url).slice(0, 80));
+    await this.cambiar({ "resource-pack": url, "resource-pack-sha1": sha, "require-resource-pack": obl }, `Se pondrá el paquete ${nombreDeEnlace(url)}.`, false, nombreDeEnlace(url).slice(0, 80));
   },
   async cambiar(cambios, texto, peligro, titulo) {
     const datos = { tipo: "ajustes_servidor", cambios }; if (titulo) datos.titulo = titulo;

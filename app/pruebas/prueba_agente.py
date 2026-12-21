@@ -440,7 +440,7 @@ class PruebaAgente(unittest.TestCase):
 
     def test_accion_abrir_pagina_rechazada(self):
         st, r, _ = self._llamar("POST", "/api/accion", {"tipo": "abrir_pagina_blockhost"}, cred=self.local["credencial"])
-        self.assertEqual((st, r), (400, {"error": "Esto se abre en tu computadora, no en la del servidor."}))
+        self.assertEqual((st, r), (400, {"error": "Esto se abre en tu PC, no en la del servidor."}))
 
     def test_firewall_desde_otra_pc_rechazado(self):
         st, d = self._emparejar(self.estado["codigos"].nuevo())

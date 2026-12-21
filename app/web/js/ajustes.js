@@ -24,7 +24,7 @@ const AJUSTES_MOVIDOS = {
   },
   async guardarAjustes() {
     const c = this.cambios || {}, n = Object.keys(c).length;
-    if (!n) return aviso("No cambiaste ningun ajuste.", "mal");
+    if (!n) return aviso("No cambiaste ningún ajuste.", "mal");
     for (const [k, t, tipo] of AJUSTES_INFO) if (k in c && Array.isArray(tipo) && typeof tipo[0] === "number") {
       const v = Number(c[k]); if (!Number.isInteger(v) || v < tipo[0] || v > tipo[1]) return aviso(`"${t}" debe estar entre ${tipo[0]} y ${tipo[1]}.`, "mal");
     }
@@ -40,7 +40,7 @@ const AJUSTES_MOVIDOS = {
     if (!Object.keys(resto).length) { this.cambios = {}; return; }
     const lista2 = AJUSTES_INFO.filter(([k]) => k in resto).map(([k, t, tipo]) => `${t}: ${Array.isArray(tipo) && typeof tipo[0] !== "number" ? (tipo.find(o => o[0] === resto[k]) || [0, resto[k]])[1] : resto[k]}`);
     void lista;
-    if (await cambioConReinicio(this, "Guardar ajustes", `Se cambiara: ${lista2.join(" · ")}.`, "Guardando ajustes y reiniciando...", { tipo: "ajustes_servidor", cambios: resto })) this.cambios = {};
+    if (await cambioConReinicio(this, "Guardar ajustes", `Se cambiará: ${lista2.join(" · ")}.`, "Guardando ajustes y reiniciando...", { tipo: "ajustes_servidor", cambios: resto })) this.cambios = {};
   },
   async cargarRam() {
     let m; try { m = await api("/api/memoria", {}); } catch (e) { return vaciar(this.ram, alerta("AVISO", "No se pudo revisar la memoria", e.message)); }
@@ -66,10 +66,10 @@ const AJUSTES_MOVIDOS = {
       equivale.textContent = unidad.value === "gb" ? `= ${v} MB` : `= ${gb(v)}`;
       const zona = v < 1536 ? "poca" : v <= m.recomendado_mb ? "bien" : v <= m.recomendado_mb + 512 ? "justa" : "mucha";
       vaciar(consejo, {
-        poca: alerta("AVISO", "Muy poca", "Con menos de 1.5 GB el servidor puede trabarse o cerrarse con mods."),
+        poca: alerta("AVISO", "Muy poca", "Con menos de 1.5 GB el servidor se puede trabar o cerrar si tiene mods."),
         bien: el("span", { class: "pill ok" }, ico("check"), v === m.recomendado_mb ? "Lo recomendado" : "Bien"),
-        justa: alerta("AVISO", "Al limite", "Le quedaria poca memoria a la PC del servidor. Puede funcionar, pero si se llena se pone lenta."),
-        mucha: alerta("CRITICO", "Demasiada", "La PC del servidor se quedaria sin memoria y el servidor podria cerrarse. Mas RAM no es mas rapido.")
+        justa: alerta("AVISO", "Al límite", "A la PC del servidor le quedaría poca memoria. Puede funcionar, pero si se llena se pone lenta."),
+        mucha: alerta("CRITICO", "Demasiada", "La PC del servidor se quedaría sin memoria y el servidor se puede cerrar. Más RAM no lo hace más rápido.")
       }[zona]);
       this.btnRam.disabled = v === m.xmx_mb;
     };
@@ -79,20 +79,20 @@ const AJUSTES_MOVIDOS = {
     numero.addEventListener("input", () => { this.ultimoMb = enMb(); });
     this.btnRam = boton("Guardar", "guardar", "", () => {
       const v = enMb();
-      cambioConReinicio(this, "Memoria de Minecraft", `Minecraft pasara de ${m.xmx_mb ? ambos(m.xmx_mb) : "?"} a ${ambos(v)}. Si el servidor no prende con el cambio, se vuelve al valor anterior solo.`,
+      cambioConReinicio(this, "Memoria de Minecraft", `Minecraft pasará de ${m.xmx_mb ? ambos(m.xmx_mb) : "?"} a ${ambos(v)}. Si el servidor no prende con el cambio, vuelve solo a como estaba.`,
         "Cambiando la memoria...", { tipo: "memoria_servidor", xmx: v }, v > m.recomendado_mb + 512).then(ok => ok && this.cargarRam());
     });
     const dato2 = t => el("span", { class: "ctl-dato" }, t);
     vaciar(this.ram,
       el("div", { class: "ajustes-rejilla" },
-        control("RAM de la computadora", dato2(ambos(m.total_mb)), "div"),
+        control("RAM de la PC", dato2(ambos(m.total_mb)), "div"),
         control("Minecraft usa ahora", dato2(m.xmx_mb ? ambos(m.xmx_mb) : "?"), "div"),
         control("Recomendado", dato2(ambos(m.recomendado_mb)), "div"),
         control("Nueva cantidad", [numero, unidad], "label"),
         control("Equivale a", equivale, "div"),
-        control("Maximo para esta PC", dato2(ambos(m.maximo_mb)), "div")),
+        control("Máximo para esta PC", dato2(ambos(m.maximo_mb)), "div")),
       consejo,
-      el("p", { class: "muted peq" }, "Para 2 a 10 amigos con pocos mods, 2 a 4 GB es suficiente."),
+      el("p", { class: "muted peq" }, "Para 2 a 10 amigos con pocos mods, bastan 2 a 4 GB."),
       el("div", { class: "pie-cat" }, el("span", { class: "espacio" }),
         boton("Usar lo recomendado", null, "gris", () => { this.ultimoMb = m.recomendado_mb; poner(m.recomendado_mb); }), this.btnRam));
     this.ultimoMb = actual; poner(Math.min(actual, m.maximo_mb));
@@ -103,7 +103,7 @@ const AJUSTES_MOVIDOS = {
       inp.addEventListener("change", () => res(inp.files[0] || null)); inp.click();
     });
     if (!archivo) return;
-    if (archivo.size > 15 * 1024 * 1024) return aviso("La imagen es muy grande (maximo 15 MB).", "mal");
+    if (archivo.size > 15 * 1024 * 1024) return aviso("La imagen es muy grande (máximo 15 MB).", "mal");
     let img;
     try { img = await createImageBitmap(archivo); } catch { return aviso("No se pudo abrir esa imagen.", "mal"); }
     // recorta al centro (cuadrada) y la achica a 64x64, que es lo que pide Minecraft
@@ -113,22 +113,22 @@ const AJUSTES_MOVIDOS = {
     const url = cv.toDataURL("image/png"), b64 = url.split(",")[1];
     const vista = el("div", { class: "icono-vista" }, el("img", { src: url, width: 64, height: 64, alt: "" }), el("img", { src: url, width: 128, height: 128, alt: "", class: "grande" }));
     const ok = await modal([orbe("pincel", "morado"), "Nueva imagen del servidor"], el("div", { class: "columna" }, vista,
-      el("p", { class: "muted peq" }, "Asi se vera (se recorta al centro y se achica a 64x64, como pide Minecraft).")),
+      el("p", { class: "muted peq" }, "Así se verá. Se recorta al centro y se achica a 64x64, como pide Minecraft.")),
       [{ texto: "Cancelar", clase: "gris", valor: false }, { texto: "Siguiente", icono: "flecha", valor: true }]);
     if (!ok) return;
-    await cambioConReinicio(this, "Cambiar imagen del servidor", "Se pondra la imagen nueva en la lista de servidores.", "Cambiando la imagen...", { tipo: "icono_servidor", png: b64 });
+    await cambioConReinicio(this, "Cambiar imagen del servidor", "La imagen nueva saldrá en la lista de servidores.", "Cambiando la imagen...", { tipo: "icono_servidor", png: b64 });
   },
   async cargarLoader() {
     let l; try { l = await api("/api/loader", {}); } catch (e) { return vaciar(this.loader, alerta("AVISO", "No se pudo revisar Fabric Loader", e.message)); }
     vaciar(this.loader, el("div", { class: "ajustes-rejilla" },
-        control("Version instalada", el("span", { class: "ctl-dato" }, l.actual || "no se pudo leer"), "div"),
-        control("Ultima version estable", el("span", { class: "ctl-dato" }, l.ultima || "no se pudo consultar"), "div")),
+        control("Versión instalada", el("span", { class: "ctl-dato" }, l.actual || "no se pudo leer"), "div"),
+        control("Última versión", el("span", { class: "ctl-dato" }, l.ultima || "no se pudo revisar"), "div")),
       l.desactualizado ? el("div", { class: "columna" },
-        alerta("AVISO", "Hay una version mas nueva", "Algunos mods nuevos (por ejemplo VeinMiner) necesitan la version nueva y no prenden con la vieja. Antes de actualizar se guarda una copia; si el servidor no prende, se vuelve a la anterior solo."),
+        alerta("AVISO", "Hay una versión más nueva", "Algunos mods nuevos (por ejemplo VeinMiner) no funcionan con la vieja. Si el servidor no prende con la nueva, vuelve solo a la anterior."),
         el("div", { class: "pie-cat" }, el("span", { class: "espacio" }), boton(`Actualizar a ${l.ultima}`, "descarga", "", () =>
-          cambioConReinicio(this, "Actualizar Fabric Loader", `Fabric Loader pasara de ${l.actual} a ${l.ultima}. Tus mods y mundos no se tocan.`,
+          cambioConReinicio(this, "Actualizar Fabric Loader", `Fabric Loader pasará de ${l.actual} a ${l.ultima}. Tus mods y mundos no se tocan.`,
             "Actualizando Fabric Loader...", { tipo: "loader_actualizar", version: l.ultima }))))
-      : el("p", { class: "muted peq" }, l.actual && l.ultima ? "Esta al dia." : ""));
+      : el("p", { class: "muted peq" }, l.actual && l.ultima ? "Está al día." : ""));
   }
 };
 
@@ -138,17 +138,17 @@ const ESTADOS_DORMIDO = { despierto: ["ok", "Despierto"], durmiendo: ["dormido",
 const CATEGORIAS = [
   ["apariencia", "sol", "Apariencia", "Tema e idioma"],
   ["chat", "mensaje", "Chat", "Tu nombre en los mensajes"],
-  ["sesion", "enlace", "Sesion y conexion", "Equipo, usuario y cerrar sesion"],
-  ["energia", "energia", "Energia de la PC", "Reiniciar o apagar la PC del servidor"],
+  ["sesion", "enlace", "Sesión y conexión", "PC, usuario y cerrar sesión"],
+  ["energia", "energia", "Energía de la PC", "Reiniciar o apagar la PC del servidor"],
   ["dormido", "luna", "Servidor dormido", "Se apaga solo si nadie juega"],
-  ["ram", "ram", "Memoria RAM", "Cuanta memoria usa Minecraft"],
+  ["ram", "ram", "Memoria RAM", "Cuánta memoria usa Minecraft"],
   ["mundo", "varita", "Mundo y reglas del servidor", "Dificultad, PVP, jugadores, imagen"],
   ["loader", "engranaje", "Fabric Loader", "El programa que carga los mods"],
-  ["rendimiento", "tareas", "Rendimiento", "Servicios, red, memoria y procesos"],
-  ["seguridad", "seguridad", "Seguridad", "Revision y contrasena"],
-  ["pc", "monitor", "Esta computadora", "Prender con Windows, no dormir, firewall"],
+  ["rendimiento", "tareas", "Rendimiento", "Memoria, red y programas de la PC"],
+  ["seguridad", "seguridad", "Seguridad", "Revisión y contraseña"],
+  ["pc", "monitor", "Esta PC", "Prender con Windows, no dormir, abrir el puerto"],
   ["otras", "pcs", "Otras PCs", "Quién puede manejar este servidor"],
-  ["crear", "mas", "Crear otro servidor", "Paper, Fabric, Forge... en la version que quieras"]];     // abre el asistente "instalar"
+  ["crear", "mas", "Crear otro servidor", "Paper, Fabric, Forge... en la versión que quieras"]];     // abre el asistente "instalar"
 definir("ajustes", {
   ...AJUSTES_MOVIDOS,
   cada() { return this.cat === "rendimiento" ? PAGINAS.rendimiento.cada() : null; },
@@ -175,26 +175,26 @@ definir("ajustes", {
     this.iconoImg = el("img", { alt: "", width: 48, height: 48 });
     this.nombreSrv = el("input", { type: "text", maxlength: "40", "aria-label": "Nombre del servidor en BlockHost", spellcheck: "false" });
     this.nombreSrv.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); this.guardarNombreSrv(); } });
-    const ayProps = ayuda("Dificultad, modo de juego y expulsar inactivos se cambian al instante. Los demas necesitan reiniciar el servidor (1 a 3 minutos): puedes hacerlo ahora, cuando no haya nadie, o dejarlo pendiente.");
+    const ayProps = ayuda("Dificultad, modo de juego y expulsar inactivos cambian al instante. Lo demás reinicia el servidor (1 a 3 minutos): tú eliges cuándo.");
     const pie = (...b) => el("div", { class: "pie-cat" }, el("span", { class: "espacio" }), ...b);
     const nota = t => el("p", { class: "muted peq" }, t);
-    const reinicia = () => alerta("INFO", "Este cambio reinicia el servidor", "Te pregunto si aplicarlo ahora, cuando no haya nadie, o dejarlo pendiente.");
+    const reinicia = () => alerta("INFO", "Este cambio reinicia el servidor", "Tú eliges: ahora, cuando no haya nadie o más tarde.");
     const grande = (icono, t, d, clase, fn) => el("button", { type: "button", class: "ctl ctl-boton " + (clase || ""), onclick: fn },
       el("span", { class: "ctl-etq" }, ico(icono), el("span", {}, el("b", {}, t), el("span", { class: "muted peq" }, d))), ico("flecha", "categoria-flecha"));
     this.paneles = {
       apariencia: [el("div", { class: "ajustes-rejilla" }, control("Tema", tema, "div"), control("Idioma / Language", selectorIdioma(), "div")),
-        nota(`Automático usa el idioma de este dispositivo (${NOMBRES_IDIOMA[IDIOMAS.delDispositivo()]}).`)],
+        nota(`Automático usa el idioma de esta PC (${NOMBRES_IDIOMA[IDIOMAS.delDispositivo()]}).`)],
       chat: [el("div", { class: "ajustes-rejilla" }, control("Nombre en el chat", this.nombreMsg)),
-        nota("Asi apareces en el chat cuando mandas mensajes desde aqui."), pie(boton("Guardar", "check", "", () => this.guardarNombre()))],
+        nota("Así sales en el chat cuando mandas mensajes desde aquí."), pie(boton("Guardar", "check", "", () => this.guardarNombre()))],
       sesion: [this.sesion],
       energia: [el("div", { class: "ajustes-rejilla" },
           grande("reiniciar", "Reiniciar la PC", "Unos 2 minutos sin servidor", "", () => energiaPC("reboot")),
           grande("energia", "Apagar la PC", "El servidor deja de funcionar", "peligro", () => energiaPC("poweroff"))),
-        nota("Antes se avisa a los jugadores en el chat y el mundo se guarda solo.")],
+        nota("Antes se avisa en el chat y el mundo se guarda solo.")],
       dormido: [this.cajaDormido],
       ram: [reinicia(), this.ram],
       mundo: [el("div", { class: "columna apretada" }, el("h3", { class: "sub-seccion" }, "Nombre del servidor"),
-          el("p", { class: "muted peq" }, "El nombre en BlockHost solo lo ves tu en este programa. El mensaje en la lista es lo que ven tus amigos en Minecraft al buscar el servidor.")),
+          el("p", { class: "muted peq" }, "El nombre en BlockHost solo lo ves tú. El mensaje en la lista es lo que ven tus amigos en Minecraft.")),
         el("div", { class: "ajustes-rejilla" },
           control("Nombre del servidor (en BlockHost)", [this.nombreSrv, botonIco("check", "mini", "Guardar nombre", () => this.guardarNombreSrv())], "label", "ancho")),
         el("h3", { class: "sub-seccion" }, "Lo que ven los jugadores"),
@@ -252,19 +252,19 @@ definir("ajustes", {
     const s = sesionInfo || {}, local = s.modo === "local";
     vaciar(this.sesion,
       el("div", { class: "ajustes-rejilla" },
-        control("Servidor abierto", el("span", { class: "ctl-dato" }, local ? "Esta computadora" : (s.host || "—")), "div"),
+        control("Servidor abierto", el("span", { class: "ctl-dato" }, local ? "Esta PC" : (s.host || "—")), "div"),
         s.windows || s.agente ? null : control("Usuario de Linux", el("span", { class: "ctl-dato" }, s.usuario || "—"), "div"),
-        s.windows || s.agente ? null : control("Cierre automatico", el("span", { class: "ctl-dato" }, "20 min sin uso"), "div"),
-        control("Version de BlockHost", el("span", { class: "ctl-dato" }, Actualizacion && Actualizacion.info ? Actualizacion.info.actual : "—",
+        s.windows || s.agente ? null : control("Cierre automático", el("span", { class: "ctl-dato" }, "20 min sin uso"), "div"),
+        control("Versión de BlockHost", el("span", { class: "ctl-dato" }, Actualizacion && Actualizacion.info ? Actualizacion.info.actual : "—",
           botonIco("reiniciar", "mini gris", "Buscar actualizaciones", () => Actualizacion.revisar(true))), "div")),
       el("div", { class: "pie-cat" }, boton("Cambiar de servidor", "servidor", "gris", cambiarServidor), el("span", { class: "espacio" }),
-        boton("Cerrar sesion", "salir", "rojo", cerrarSesion)),
-      el("p", { class: "muted peq aviso-mojang" }, "BlockHost no es un producto oficial de Minecraft. No esta aprobado ni asociado con Mojang ni Microsoft."));
+        boton("Cerrar sesión", "salir", "rojo", cerrarSesion)),
+      el("p", { class: "muted peq aviso-mojang" }, "BlockHost no es un producto oficial de Minecraft. No está aprobado ni asociado con Mojang ni Microsoft."));
   },
   async cargarPc() {
     let d;
     try { d = await api("/api/windows"); }
-    catch (e) { return vaciar(this.cajaPc, alerta("AVISO", "No se pudo revisar esta computadora", e.message)); }
+    catch (e) { return vaciar(this.cajaPc, alerta("AVISO", "No se pudo revisar esta PC", e.message)); }
     if (this.cajaPc.contains(document.activeElement) && document.activeElement.tagName === "INPUT") return;
     const o = d.opciones || {}, fw = d.firewall || {};
     const opcion = (clave, titulo, texto) => {
@@ -278,22 +278,22 @@ definir("ajustes", {
       return el("div", { class: "opcion-pc" }, control(titulo, sw), el("p", { class: "muted peq" }, texto));
     };
     vaciar(this.cajaPc,
-      opcion("inicio", "Prender al iniciar Windows", "Cuando prendes la computadora y entras a tu usuario, el servidor se prende solo, sin abrir BlockHost."),
-      opcion("no_dormir", "No dormir con jugadores", "Mientras alguien esta jugando, Windows no pone la computadora a dormir. Cuando no hay nadie, vuelve a lo normal."),
-      opcion("nunca_dormir", "No dormir nunca", "La computadora no se duerme sola nunca. Sirve si la manejas desde otra PC."),
+      opcion("inicio", "Prender junto con Windows", "Cuando prendes la PC y entras a tu usuario, el servidor se prende solo, sin abrir BlockHost."),
+      opcion("no_dormir", "No dormir con jugadores", "Mientras alguien juega, Windows no duerme la PC. Cuando no hay nadie, vuelve a lo normal."),
+      opcion("nunca_dormir", "No dormir nunca", "La PC nunca se duerme sola. Sirve si la manejas desde otra."),
       el("div", { class: "opcion-pc" },
-        control("Puerto en el Firewall", fw.abierto ? el("span", { class: "pill ok" }, "Abierto") :
+        control("Puerto del servidor", fw.abierto ? el("span", { class: "pill ok" }, "Abierto") :
           sesionInfo.agente && sesionInfo.agente.id !== "local" ? el("span", { class: "ctl-dato" }, "Hazlo en la PC del servidor") :
           boton("Abrir puerto", "candado", "mini", async () => {
-            aviso("Windows te va a pedir permiso: toca \"Si\".");
+            aviso("Windows te va a pedir permiso: toca \"Sí\".");
             const r = await hacer({ tipo: "firewall_windows" });
             if (r.ok) this.cargarPc();
           }), "div"),
         el("p", { class: "muted peq" }, fw.abierto
-          ? `El puerto ${(fw.puertos || []).join(", ")} ya esta abierto para que tus amigos puedan entrar.`
-          : `Abre el puerto ${(fw.puertos || []).join(", ") || "del servidor"} para que tus amigos de la casa (o por un tunel) puedan entrar. Windows pide permiso una vez.`)),
+          ? `El puerto ${(fw.puertos || []).join(", ")} ya está abierto: tus amigos pueden entrar.`
+          : `Abre el puerto ${(fw.puertos || []).join(", ") || "del servidor"} para que tus amigos puedan entrar. Windows pide permiso una vez.`)),
       el("p", { class: "muted peq" }, d.vigilante
-        ? "El vigilante de BlockHost esta activo: si el servidor se cae lo vuelve a prender, aunque cierres esta ventana."
+        ? "El vigilante de BlockHost está activo: si el servidor se cae, lo vuelve a prender aunque cierres esta ventana."
         : "El vigilante de BlockHost se activa en cuanto haya un servidor creado."));
   },
   async cargarOtras() {
@@ -330,7 +330,7 @@ definir("ajustes", {
     const sel = el("select", { "aria-label": "Minutos sin jugadores antes de dormir" },
       [...new Set([...MINUTOS_DORMIR, min])].sort((a, b) => a - b).map(m => el("option", { value: String(m), selected: m === min }, `${m} minutos`)));
     const explicar = el("p", { class: "muted peq" });
-    const texto = () => { explicar.textContent = `Si nadie juega durante ${sel.value} minutos el servidor se apaga para ahorrar recursos. Cuando un amigo intenta entrar ve "Servidor dormido"; al tocar Unirse se prende y en ~1 minuto puede entrar.`; };
+    const texto = () => { explicar.textContent = `Si nadie juega durante ${sel.value} minutos, el servidor se apaga para no gastar. Tus amigos lo ven como "Servidor dormido". Al tocar Unirse se prende, y en 1 minuto ya pueden entrar.`; };
     const enviar = async () => {
       sw.disabled = sel.disabled = true;
       const r = await hacer({ tipo: "despertador", activo: sw.checked, minutos: Number(sel.value) },
@@ -346,20 +346,20 @@ definir("ajustes", {
     const ahora = Date.now() / 1000;
     let detalle = null;
     if (d.activo && d.estado === "despierto") {
-      if (d.jugadores > 0) detalle = `${d.jugadores} jugando ahora: no se dormira.`;
+      if (d.jugadores > 0) detalle = `${d.jugadores} jugando ahora: no se dormirá.`;
       else if (d.vacio_desde) {
         const pasan = Math.max(0, Math.floor((ahora - d.vacio_desde) / 60)), faltan = Math.max(0, min - pasan);
-        detalle = `Nadie conectado desde hace ${pasan} min. Se dormira en unos ${faltan} min si nadie entra.`;
+        detalle = `Nadie juega desde hace ${pasan} min. Se dormirá en unos ${faltan} min si nadie entra.`;
       }
     } else if (d.estado === "durmiendo" && d.desde) detalle = `Dormido desde hace ${dur(ahora - d.desde)}.`;
     vaciar(this.cajaDormido,
       el("div", { class: "ajustes-rejilla fila-dormido" },
         control(d.activo ? "Servidor dormido: activado" : "Servidor dormido: desactivado", sw),
-        control("Dormir tras", sel),
+        control("Dormir después de", sel),
         control("Estado ahora", el("span", { class: "pill " + cls }, txt), "div")),
       explicar,
       detalle ? el("p", { class: "peq" }, detalle) : null,
-      d.instalado === false && !d.activo ? el("p", { class: "muted peq" }, "Al activarlo se instala un pequeno servicio en la PC del servidor (tarda unos segundos).") : null);
+      d.instalado === false && !d.activo ? el("p", { class: "muted peq" }, "Al activarlo se instala un pequeño programa en la PC del servidor. Tarda unos segundos.") : null);
   },
   async cargar() {
     const c = this.cat;
@@ -383,22 +383,20 @@ definir("ajustes", {
 });
 
 // ------------------------------------------------------------ energia de la PC del servidor
-const NOTA_PRENDER = "Para prenderla a distancia, la PC del servidor necesita estar conectada por cable de red y tener activado " +
-  "\"Wake on LAN\" en la BIOS. Por WiFi casi nunca funciona. Otra opcion facil: activar en la BIOS \"Restore on AC Power Loss = Power On\" " +
-  "y conectarla a un enchufe inteligente: apagas y prendes el enchufe y la PC del servidor arranca sola.";
+const NOTA_PRENDER = "A distancia solo prende si está conectada por cable y tiene \"Wake on LAN\" activado en la BIOS. Por WiFi casi nunca funciona.";
 async function menuEnergia() {
-  const r = await modal([orbe("energia", "rojo"), "Energia de la PC del servidor"], el("div", { class: "opciones" },
+  const r = await modal([orbe("energia", "rojo"), "Energía de la PC del servidor"], el("div", { class: "opciones" },
     el("button", { class: "opcion", type: "button", onclick: () => $("#modal").cerrar("reboot") }, orbe("reiniciar", "", true),
-      el("div", {}, el("b", {}, "Reiniciar"), el("span", {}, "Se apaga y vuelve a prender sola. Unos 2 minutos sin servidor."))),
+      el("div", {}, el("b", {}, "Reiniciar"), el("span", {}, "Se apaga y se vuelve a prender sola. Unos 2 minutos sin servidor."))),
     el("button", { class: "opcion", type: "button", onclick: () => $("#modal").cerrar("poweroff") }, orbe("energia", "rojo", true),
       el("div", {}, el("b", {}, "Apagar"), el("span", {}, "Se apaga por completo. El servidor deja de funcionar."))),
-    el("p", { class: "muted peq" }, "Antes de apagar se avisa a los jugadores en el chat y el mundo se guarda solo.")),
+    el("p", { class: "muted peq" }, "Antes de apagar se avisa en el chat y el mundo se guarda solo.")),
     [{ texto: "Cancelar", clase: "gris", valor: null }]);
   if (r) await energiaPC(r);
 }
 async function energiaPC(r) {
-  if (r === "poweroff" && !await confirmar("Apagar la PC del servidor", "Despues de apagarla, para prenderla de nuevo probablemente tendras que presionar su boton de encendido. " + NOTA_PRENDER, true)) return;
-  if (r === "reboot" && !await confirmar("Reiniciar la PC del servidor", "Los jugadores se desconectaran unos 2 minutos. ¿Continuar?", true)) return;
+  if (r === "poweroff" && !await confirmar("Apagar la PC del servidor", "Para prenderla otra vez, casi siempre hay que presionar su botón. " + NOTA_PRENDER, true, "Apagar la PC")) return;
+  if (r === "reboot" && !await confirmar("Reiniciar la PC del servidor", "Los que estén jugando saldrán. La PC vuelve a prender sola en unos 2 minutos.", true, "Reiniciar la PC")) return;
   aviso(r === "reboot" ? "Reiniciando... avisando a los jugadores (10 s)." : "Apagando... avisando a los jugadores (10 s).");
   const res = await hacer({ tipo: "energia", modo: r });
   if (res.ok) setTimeout(() => sesionTerminada(res.mensaje), 2500);

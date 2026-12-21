@@ -141,9 +141,9 @@ def prender():
         return p.pid if p is not True else _leer_json(PID_F, {}).get("pid")
     a = leer_arranque()
     if not a:
-        raise RuntimeError("No hay un servidor creado en esta computadora.")
+        raise RuntimeError("No hay un servidor creado en esta PC.")
     if not os.path.isfile(a["java"]):
-        raise RuntimeError("No se encontro Java (" + a["java"] + "). Vuelve a crear el servidor para que se descargue.")
+        raise RuntimeError("No se encontró Java (" + a["java"] + "). Crea el servidor otra vez para descargarlo.")
     try:
         xmx = int(a.get("xmx") or 2048)
         xms = int(a.get("xms") or max(512, xmx // 2))
@@ -266,10 +266,10 @@ def guardar_opciones(cambios):
     o = opciones()
     for k, v in cambios.items():
         if k not in OPCIONES_DEF or type(v) is not type(OPCIONES_DEF[k]):
-            raise ValueError("Opcion no valida: " + str(k))
+            raise ValueError("BlockHost no conoce esa opción. Actualízalo en todas tus PCs.")
         if k == "hora_respaldo" and not (len(v) == 5 and v[2] == ":" and v[:2].isdigit() and v[3:].isdigit()
                                          and int(v[:2]) < 24 and int(v[3:]) < 60):
-            raise ValueError("Hora no valida")
+            raise ValueError("Esa hora no es válida. Escríbela así: 04:00.")
         o[k] = v
     if "inicio" in cambios:
         poner_inicio(o["inicio"])
@@ -475,7 +475,7 @@ def abrir_firewall():
     e = estado_firewall()
     if not e["abierto"]:
         detalle = r.stderr.decode("utf-8", "replace").strip()
-        raise RuntimeError("No se abrio el puerto. Hay que tocar \"Si\" cuando Windows pide permiso."
+        raise RuntimeError("No se abrió el puerto. Toca \"Sí\" cuando Windows pida permiso."
                            + (" (" + detalle[-150:] + ")" if detalle and "cancel" not in detalle.lower() else ""))
     return e
 
@@ -622,6 +622,9 @@ def guardian(prender_al_inicio=False):
 
 
 if __name__ == "__main__":          # winsrv.py estado|prender|detener|guardian [--prender]
+    for _s in (sys.stdout, sys.stderr):        # con LANG=C los acentos romperian la salida
+        if hasattr(_s, "reconfigure"):
+            _s.reconfigure(encoding="utf-8", errors="replace")
     orden = sys.argv[1] if len(sys.argv) > 1 else "estado"
     if orden == "prender":
         print(prender())

@@ -93,21 +93,21 @@ def guardar_proyecto(d):
     nombre = d.get("nombre")
     lista = d.get("direcciones")
     if not isinstance(nombre, str) or not 1 <= len(nombre.strip()) <= 40 or not isinstance(lista, list) or len(lista) > 12:
-        raise ValueError("Datos no validos")
+        raise ValueError("Revisa el nombre (hasta 40 letras) y las direcciones (hasta 12).")
     limpias = []
     for x in lista:
         if not isinstance(x, dict):
-            raise ValueError("Datos no validos")
+            raise ValueError("Faltan datos o están mal escritos. Revísalos y prueba otra vez.")
         para, direccion = str(x.get("para", "")).strip(), str(x.get("direccion", "")).strip()
         puerto, nota = str(x.get("puerto", "")).strip(), str(x.get("nota", "")).strip()
         if not para and not direccion:
             continue
         if not 1 <= len(para) <= 40 or "\n" in para:
-            raise ValueError("Cada direccion necesita un nombre corto (hasta 40 letras).")
+            raise ValueError("Cada dirección necesita un nombre corto (hasta 40 letras).")
         if not DIR_OK.match(direccion):
-            raise ValueError(f"Direccion no valida: {direccion[:40] or '(vacia)'}")
+            raise ValueError(f"Esa dirección no es válida: {direccion[:40]}" if direccion else "Falta escribir una dirección.")
         if puerto and not (puerto.isdigit() and 1 <= int(puerto) <= 65535):
-            raise ValueError(f"Puerto no valido: {puerto[:10]}")
+            raise ValueError(f"El puerto {puerto[:10]} no es válido. Usa un número del 1 al 65535.")
         if len(nota) > 80 or "\n" in nota:
             raise ValueError("La nota puede tener hasta 80 letras.")
         limpias.append({"para": para, "direccion": direccion, "puerto": puerto, "nota": nota})

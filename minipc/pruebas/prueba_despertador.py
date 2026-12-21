@@ -237,7 +237,7 @@ class PruebaDurmiendo(Base):
         pid, cuerpo = res["valor"]
         self.assertEqual(pid, 0)
         msg = json.loads(D.decodificar_string(cuerpo)[0])
-        self.assertEqual(msg, {"text": "El servidor se esta prendiendo. Vuelve a entrar en 1 minuto."})
+        self.assertEqual(msg, {"text": "El servidor se está prendiendo. Vuelve a entrar en 1 minuto."})
         self.assertEqual(self.sc.llamadas.count(("start", "minecraft.service")), 1)
         self.assertEqual(self.d.estado, "despertando")
         self.assertIsNone(self.d.escucha)

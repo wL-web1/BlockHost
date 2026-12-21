@@ -2,7 +2,7 @@
 
     cd app && python pruebas/extraer_textos.py          # lista los textos sin traduccion al ingles
 
-No es una prueba: lo usan prueba_idiomas.py y quien agrega textos nuevos.
+No es una prueba: lo usan prueba_idiomas.py, prueba_textos.py y quien agrega textos nuevos.
 """
 import glob
 import html.parser
@@ -185,20 +185,54 @@ def es_visible(t, clases):
 _NOMBRES_INTERNOS = {"btn", "mini", "gris", "rojo", "verde", "naranja", "solo", "grande", "activo", "oculto", "muted", "peq"}
 
 
-def textos_visibles():
-    clases = _clases_css()
-    vistos = []
-    js = ""
-    for ruta in sorted(glob.glob(os.path.join(WEB, "js", "*.js"))) + [os.path.join(WEB, "app.js")]:
+def textos_por_archivo():
+    """Lista de (archivo, texto) de todo lo que ve la persona en js/*.js, app.js e index.html."""
+    clases, salida = _clases_css(), []
+    rutas = sorted(glob.glob(os.path.join(WEB, "js", "*.js"))) + [os.path.join(WEB, "app.js"), os.path.join(WEB, "index.html")]
+    for ruta in rutas:
         with open(ruta, encoding="utf-8") as f:
-            js += f.read() + "\n"
+            fuente = f.read()
+        for t in (_html_textos if ruta.endswith(".html") else _js_textos)(fuente):
+            t = " ".join(t.split())
+            if es_visible(t, clases):
+                salida.append((os.path.basename(ruta), t))
+    return salida
+
+
+def textos_visibles():
+    return list(dict.fromkeys(t for _, t in textos_por_archivo()))
+
+
+_BOTON_JS = re.compile(r'(?:\bboton\(\s*|\{ *texto: *(?:[\w.!]+ *\? *)?)(?:"([^"]+)"|`([^`]+)`)')
+_TITULO_JS = re.compile(r'(?:\b(?:h3|tarjeta)\([^,()]*,[^,()]*,\s*|\b(?:confirmar|modal|pedir)\(\s*)(?:"([^"]+)"|`([^`]+)`)')
+_BOTON_HTML = re.compile(r"<button[^>]*>(.*?)</button>", re.S)
+
+
+def etiquetas():
+    """Lista de (archivo, texto) de los botones y titulos de la interfaz: lo que va sin punto final."""
+    salida = []
+    for ruta in sorted(glob.glob(os.path.join(WEB, "js", "*.js"))):
+        with open(ruta, encoding="utf-8") as f:
+            fuente = f.read()
+        for patron in (_BOTON_JS, _TITULO_JS):
+            salida += [(os.path.basename(ruta), re.sub(r"\$\{[^}]*\}", MUESTRA, a or b)) for a, b in patron.findall(fuente)]
     with open(os.path.join(WEB, "index.html"), encoding="utf-8") as f:
-        pagina = f.read()
-    for t in _js_textos(js) + _html_textos(pagina):
-        t = " ".join(t.split())
-        if es_visible(t, clases) and t not in vistos:
-            vistos.append(t)
-    return vistos
+        for dentro in _BOTON_HTML.findall(f.read()):
+            salida += [("index.html", " ".join(t.split())) for t in _html_textos(dentro)]
+    return salida
+
+
+# ------------------------------------------------------------ diccionarios
+_GRUPO = re.compile(r"\((?:[^()\\]|\\.|\((?:[^()\\]|\\.)*\))*\)\??")
+
+
+def claves_de(archivo):
+    """Los textos en espanol de un diccionario: sus claves, y sus patrones escritos como frase (con 7 en cada variable)."""
+    with open(os.path.join(WEB, "idiomas", archivo), encoding="utf-8") as f:
+        fuente = f.read()
+    exactas = [json.loads(c) for c in re.findall(r'^\s*("(?:[^"\\]|\\.)*")\s*:', fuente, re.M)]
+    patrones = [re.sub(r"\\(.)", r"\1", _GRUPO.sub(MUESTRA, p)) for p in re.findall(r"^\s*\[/\^?(.+?)\$?/[a-z]*, *[\"(]", fuente, re.M)]
+    return exactas + patrones
 
 
 def sin_traduccion(textos):

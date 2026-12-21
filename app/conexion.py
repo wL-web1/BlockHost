@@ -20,7 +20,7 @@ from sesiones import (
 )
 
 
-REINICIAR_AGENTE = "Cierra BlockHost por completo (tambien el icono junto al reloj) y vuelve a abrirlo."
+REINICIAR_AGENTE = "Cierra BlockHost por completo (también el icono junto al reloj) y vuelve a abrirlo."
 
 
 def _post_codigo(d):
@@ -28,7 +28,7 @@ def _post_codigo(d):
     con, huella = _tls_agente("127.0.0.1", d["puerto"])
     try:
         if not _misma_huella(huella, _huella_normal(d["huella"])):
-            raise RuntimeError("El programa que contesto no es el agente de BlockHost. " + REINICIAR_AGENTE)
+            raise RuntimeError("Contestó otro programa en vez de BlockHost. " + REINICIAR_AGENTE)
         con.request("POST", "/api/agente/codigo", body=b"{}",
                     headers={CABECERA_AGENTE: d["credencial"], "Content-Type": "application/json"})
         r = con.getresponse()
@@ -52,11 +52,10 @@ def _pedir_codigo_local(d, releer=None):
     if st == 200 and cuerpo.get("codigo"):
         return str(cuerpo["codigo"])
     if st == 401:
-        raise RuntimeError("El agente de esta PC no reconoce a esta ventana (quedo uno viejo abierto). " + REINICIAR_AGENTE)
+        raise RuntimeError("Quedó abierto un BlockHost viejo en esta PC. " + REINICIAR_AGENTE)
     if st == 200:
-        raise RuntimeError("El agente de esta PC contesto sin codigo (puede ser una version vieja). " + REINICIAR_AGENTE)
-    raise RuntimeError(f"El agente de esta PC dio un error ({st}) al crear el codigo. Prueba otra vez; si sigue, "
-                       + REINICIAR_AGENTE[0].lower() + REINICIAR_AGENTE[1:])
+        raise RuntimeError("BlockHost contestó sin código. Puede ser una versión vieja. " + REINICIAR_AGENTE)
+    raise RuntimeError(f"No se pudo crear el código en esta PC ({st}). " + REINICIAR_AGENTE)
 
 
 def activar_agente_windows(w=None, pedir=None, espera_s=15):
@@ -69,7 +68,7 @@ def activar_agente_windows(w=None, pedir=None, espera_s=15):
             except RuntimeError as e:
                 return {"ok": False, "error": str(e)}
             if not w.firewall_agente_ok():
-                return {"ok": False, "error": "Windows no dejo abrir la conexion. Acepta el permiso e intenta otra vez."}
+                return {"ok": False, "error": "Windows no dejó abrir la conexión. Acepta el permiso y prueba otra vez."}
         w.poner_inicio_agente(True)             # solo con el firewall listo (si no, cada inicio traeria el aviso y los bloqueos)
         d = _agente_local()
         if not d:
@@ -83,15 +82,15 @@ def activar_agente_windows(w=None, pedir=None, espera_s=15):
                 time.sleep(0.3)
                 d = _agente_local()
         if not d:
-            return {"ok": False, "error": "El agente no arranco. Prueba otra vez en un momento."}
+            return {"ok": False, "error": "Esta PC no pudo prepararse. Prueba otra vez en un momento."}
         codigo = (pedir or _pedir_codigo_local)(d)
         return {"ok": True, "codigo": codigo, "nombre": socket.gethostname(), "expira_s": 300}
     except OSError as e:                         # el agente no contesto bien por la red local (cerrado a medias, colgado)
         anotar(f"activar agente: sin respuesta del agente local ({type(e).__name__}: {e})")
-        return {"ok": False, "error": "No se pudo hablar con el agente de esta PC. " + REINICIAR_AGENTE}
+        return {"ok": False, "error": "BlockHost no contesta en esta PC. " + REINICIAR_AGENTE}
     except Exception as e:
         anotar(f"activar agente: {e}")
-        return {"ok": False, "error": str(e) if isinstance(e, RuntimeError) else "No se pudo activar el acceso desde otras PCs."}
+        return {"ok": False, "error": str(e) if isinstance(e, RuntimeError) else "No se pudo activar el acceso desde otras PCs. Prueba otra vez."}
 
 
 def elegir_sesion_inicial():
@@ -128,7 +127,7 @@ def _id_pc():
 
 def _emparejar_con(ip, puerto, codigo, id_esperado=None):
     """SPAKE2 con el agente en ip:puerto, ligado a la huella de ESTA conexion TLS. -> dict de respuesta."""
-    sin_red = {"error": "No se pudo conectar con esa PC. Revisa que las dos esten prendidas y en la misma red."}
+    sin_red = {"error": "No se pudo conectar con esa PC. Revisa que las dos estén prendidas y en la misma red."}
     huella_vista = [None]
 
     def llamar(ruta, datos):
@@ -152,24 +151,24 @@ def _emparejar_con(ip, puerto, codigo, id_esperado=None):
         st, r = llamar("/pareo/inicio", {"id_pc": _id_pc(), "nombre_pc": socket.gethostname()[:64] or "PC",
                                          "msg": base64.b64encode(pc.paso1()).decode("ascii")})
         if st == 409:
-            return {"error": "Esa PC no tiene un codigo abierto o ya vencio. Pide uno nuevo."}
+            return {"error": "Esa PC no tiene un código abierto o ya venció. Pide uno nuevo."}
         if st == 429:
             return {"error": "Fallaste el código varias veces. Espera 10 minutos y pide uno nuevo."}
         if st != 200:
-            return {"error": "Esa PC no quiso emparejarse. Pide un codigo nuevo e intenta otra vez."}
+            return {"error": "Esa PC no aceptó la conexión. Pide un código nuevo y prueba otra vez."}
         prueba_c = pc.paso2(base64.b64decode(r["msg"]), huella_vista[0])
         st, r = llamar("/pareo/confirmar", {"sesion": r["sesion"], "prueba": base64.b64encode(prueba_c).decode("ascii")})
     except HuellaCambiada:
         anotar(f"ALERTA: el certificado de {ip} cambio a mitad del emparejamiento; cancelado")
-        return {"error": "PELIGRO: otro equipo contesto a mitad del emparejamiento. No se conecto.", "huella": True}
+        return {"error": "Peligro: contestó otra PC a mitad de la conexión, así que la corté. Pide un código nuevo.", "huella": True}
     except (OSError, http.client.HTTPException):
         return sin_red
     except (KeyError, TypeError, ValueError):
-        return {"error": "Esa PC dio una respuesta rara. No se conecto."}
+        return {"error": "Esa PC contestó algo raro y no me conecté. Actualiza BlockHost en las dos."}
     if st == 403:
-        return {"error": "El codigo no es correcto. Revisa los numeros."}
+        return {"error": "El código no es correcto. Revisa los números."}
     if st == 409:
-        return {"error": "Esa PC no tiene un codigo abierto o ya vencio. Pide uno nuevo."}
+        return {"error": "Esa PC no tiene un código abierto o ya venció. Pide uno nuevo."}
     try:
         if st != 200 or not pc.verificar(base64.b64decode(r["prueba"])):
             raise ValueError
@@ -179,9 +178,9 @@ def _emparejar_con(ip, puerto, codigo, id_esperado=None):
             raise ValueError
     except Exception:
         anotar(f"ALERTA: no se pudo comprobar la PC {ip} al emparejar; cancelado")
-        return {"error": "No se pudo comprobar que sea la PC correcta. No se conecto."}
+        return {"error": "No pude comprobar que sea la PC correcta y no me conecté. Pide un código nuevo."}
     if id_esperado and id_ag != id_esperado:
-        return {"error": "Contesto otra PC distinta a la elegida. No se conecto."}
+        return {"error": "Contestó otra PC, no la que elegiste, y no me conecté. Pide un código nuevo."}
     nombre = "".join(c for c in str(datos.get("nombre") or "") if c.isprintable()).strip()[:64] or ip
     macs = [m for m in datos.get("macs") or [] if isinstance(m, dict) and MAC_OK.match(str(m.get("mac", "")))]
     CONOCIDOS.guardar({"id": id_ag, "nombre": nombre, "huella": huella_vista[0], "ip": ip, "puerto": puerto,
@@ -194,18 +193,18 @@ def emparejar_agente(d):
     """POST /api/agente/emparejar {"codigo", "id"?, "ip"?, "puerto"?} -> (codigo_http, respuesta)."""
     codigo = pareo.normalizar_codigo(d.get("codigo")) if isinstance(d.get("codigo"), str) else None
     if codigo is None:
-        return 400, {"error": "El código son 6 números"}
+        return 400, {"error": "El código tiene 6 números."}
     id_ag, ip = d.get("id"), d.get("ip")
     if id_ag is not None and not isinstance(id_ag, str):
-        return 400, {"error": "Datos no validos"}
+        return 400, {"error": "Faltan datos o están mal escritos. Revísalos y prueba otra vez."}
     if ip:
         puerto = d.get("puerto", descubrir.PUERTO_TLS)
         if not (isinstance(ip, str) and HOST_OK.match(ip) and isinstance(puerto, int) and 0 < puerto < 65536):
-            return 400, {"error": "Revisa la IP."}
+            return 400, {"error": "Esa IP no es válida. Revisa cómo se escribe."}
         return 200, _emparejar_con(ip, puerto, codigo, id_ag)
     abiertos = [a for a in buscar_agentes() if a.get("codigo_abierto") and (not id_ag or a["id"] == id_ag)]
     if not abiertos:
-        return 200, {"error": "No encontre ninguna PC con un codigo abierto. Revisa que las dos esten en la misma red."}
+        return 200, {"error": "No encontré ninguna PC con un código abierto. Revisa que las dos estén en la misma red."}
     if len(abiertos) > 1 and not id_ag:
         return 200, {"elegir": [{"id": a["id"], "nombre": a.get("nombre") or a["ip"]} for a in abiertos]}
     a = abiertos[0]
@@ -225,11 +224,11 @@ def entrar_agente(id_ag):
     if s is None:
         info = CONOCIDOS.obtener(id_ag) if isinstance(id_ag, str) else None
         if not info:
-            return 400, {"error": "No conozco esa PC. Emparejala otra vez con un codigo."}
+            return 400, {"error": "No conozco esa PC. Conéctala otra vez con un código."}
         s = SesionAgente(info)
-    peligro = (200, {"error": "PELIGRO: la PC del servidor no es la misma de antes (su huella cambio). Podria ser "
-                              "otro equipo haciendose pasar por ella. No se conecto.", "huella": True})
-    dormida = (200, {"error": "La PC del servidor esta apagada o en otra red.", "dormida": True, "puede_prender": bool(s.macs)})
+    peligro = (200, {"error": "Peligro: la PC del servidor no es la misma de antes. Podría ser otra "
+                              "haciéndose pasar por ella, y no me conecté.", "huella": True})
+    dormida = (200, {"error": "La PC del servidor está apagada o en otra red.", "dormida": True, "puede_prender": bool(s.macs)})
     try:
         s.conectar()
     except HuellaCambiada:
@@ -319,13 +318,13 @@ def activar_agente(d):
             if s:
                 SESION.usar(s)
         return r
-    return {"ok": False, "error": "Esto todavia no esta disponible en este sistema."}
+    return {"ok": False, "error": "Esto todavía no está disponible en este sistema."}
 
 
 def activar_remoto_ssh():
     """POST /api/agente/activar_remoto: deja listo el Linux al que estamos conectados por SSH y da su codigo."""
     if SESION.modo != "remoto" or not SESION.conectado:
-        return {"ok": False, "error": "Esto solo se puede hacer conectado a otra PC Linux por SSH."}
+        return {"ok": False, "error": "Para esto, entra primero a la PC del servidor con su usuario y contraseña de Linux."}
     r = activar_remoto.activar(SESION, VERSION, REPO, emparejar=_emparejar_con, anotar=anotar)
     anotar("conectar con codigo: " + ("activado en " + str(SESION.host) if r.get("ok") else "no se pudo (" + r.get("error", "") + ")"))
     return r
@@ -335,9 +334,9 @@ def prender_agente(id_ag):
     info = CONOCIDOS.obtener(id_ag) if isinstance(id_ag, str) else None
     macs = [m for m in (info or {}).get("macs") or [] if MAC_OK.match(str(m.get("mac", "")))]
     if not macs:
-        return {"ok": False, "mensaje": "No conozco la direccion de red de esa PC, asi que no se puede prender desde aqui."}
+        return {"ok": False, "mensaje": "No conozco esa PC y no la puedo prender desde aquí. Préndela a mano."}
     enviados = _wol(macs, info.get("ip"))
     anotar(f"senal de encendido (Wake-on-LAN) enviada a {info.get('nombre')}")
     solo_wifi = all(m.get("wifi") for m in macs)
-    return {"ok": enviados > 0, "mensaje": "Senal de encendido enviada. Si en 2 minutos no prende, revisa que este enchufada."
-            + (" Ojo: esa PC esta conectada por WiFi, y casi ninguna prende por WiFi." if solo_wifi else "")}
+    return {"ok": enviados > 0, "mensaje": "Le avisé a la PC que se prenda. Si en 2 minutos no prende, revisa que esté enchufada."
+            + (" Ojo: esa PC está conectada por WiFi, y casi ninguna prende por WiFi." if solo_wifi else "")}

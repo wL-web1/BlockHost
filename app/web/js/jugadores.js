@@ -10,12 +10,12 @@ definir("jugadores", {
     this.rk = el("tbody"); this.orden = "horas_jugadas";
     this.roles = el("div", {}, el("p", { class: "muted" }, "Cargando..."));
     const cab = (...c) => el("thead", {}, el("tr", {}, c.map(([k, t, n]) => el("th", { class: n ? "num" : "", onclick: k ? () => { this.orden = k; this.pintarRanking(); } : null }, t))));
-    const ay = ayuda("Administrador: puede usar comandos y construir en el spawn. Jugador: juega normal. Bloqueado: no puede entrar al servidor. El modo de juego solo se puede cambiar a quien esta conectado.");
-    const ayWl = ayuda("Con la lista activada solo entran los jugadores de la lista. Es la lista del mundo activo. Bedrock: pon un punto antes del nombre (ej: .Steve123).");
+    const ay = ayuda("Operador: puede usar todos los comandos. Jugador: juega normal. Bloqueado: no puede entrar. El modo de juego solo se cambia a quien está jugando.");
+    const ayWl = ayuda("Con la lista activada solo entran los que estén en ella. Cada mundo tiene la suya. Bedrock: pon un punto antes del nombre (ej. .Steve123).");
     this.wlBoton = boton("…", "candado", "mini gris", () => this.wlCambiar());
     this.paneles = {
       conectados: el("div", { class: "panel", id: "jp-conectados", role: "tabpanel" }, this.res,
-        el("section", { class: "tarjeta" }, h3(0, 0, "Conectados ahora", el("span", { class: "acciones" },
+        el("section", { class: "tarjeta" }, h3(0, 0, "Jugando ahora", el("span", { class: "acciones" },
           boton("Mensaje a todos", "mensaje", "mini gris", () => this.mensaje(true)), boton("Comandos", "consola", "mini gris", () => irA("consola")))), this.conect),
         el("section", { class: "tarjeta" }, h3(0, 0, "Entradas y salidas de hoy"), this.act)),
       lista: el("div", { class: "panel", id: "jp-lista", role: "tabpanel" },
@@ -27,9 +27,9 @@ definir("jugadores", {
       estadisticas: el("div", { class: "panel", id: "jp-estadisticas", role: "tabpanel" },
         el("section", { class: "tarjeta" }, h3(0, 0, "Ranking", el("span", { class: "muted peq" }, "Toca una columna para ordenar")),
           el("div", { class: "tabla-caja" }, el("table", {}, cab(["nombre", "Jugador"], ["horas_jugadas", "Horas", 1], ["muertes", "Muertes", 1], ["mobs_matados", "Mobs", 1],
-            ["jugadores_matados", "PvP", 1], ["bloques_minados", "Bloques", 1], ["km_caminados", "Km", 1], ["ultima_vez", "Ultima vez"]), this.rk))))
+            ["jugadores_matados", "PvP", 1], ["bloques_minados", "Bloques", 1], ["km_caminados", "Km", 1], ["ultima_vez", "Última vez"]), this.rk))))
     };
-    this.tabs = pestanas([["conectados", "Conectados"], ["lista", "Lista blanca"], ["roles", "Roles"], ["estadisticas", "Estadisticas"]],
+    this.tabs = pestanas([["conectados", "Jugando"], ["lista", "Lista blanca"], ["roles", "Roles"], ["estadisticas", "Estadísticas"]],
       v => this.abrir(v), "Secciones de jugadores", v => "jp-" + v);
     vaciar(r, barraPag(this.tabs), Object.values(this.paneles));
     this.abrir(sessionStorage.getItem("tabJug") || "conectados");
@@ -46,25 +46,25 @@ definir("jugadores", {
     const nombres = [...new Map([...r.lista_blanca, ...r.admins.map(a => a.nombre), ...r.baneados.map(b => b.nombre), ...r.conocidos,
       ...((this.datos || {}).conectados || []).map(c => c.nombre)].map(n => [n.toLowerCase(), n])).values()].sort((a, b) => a.localeCompare(b));
     const rolDe = n => ban.has(n.toLowerCase()) ? "baneado" : admins.has(n.toLowerCase()) ? "admin" : "jugador";
-    const PILL = { admin: ["aviso", "Administrador"], jugador: ["ok", "Jugador"], baneado: ["critico", "Bloqueado"] };
-    const ROLES = [["jugador", "Jugador", "usuario"], ["admin", "Admin", "llave"], ["baneado", "Bloqueado", "candado"]];
+    const PILL = { admin: ["aviso", "Operador"], jugador: ["ok", "Jugador"], baneado: ["critico", "Bloqueado"] };
+    const ROLES = [["jugador", "Jugador"], ["admin", "Operador"], ["baneado", "Bloqueado"]];
     vaciar(this.roles, cartas(nombres.map(n => {
       const rol = rolDe(n), conectado = online.has(n.toLowerCase());
-      const modo = el("select", { disabled: !conectado, "aria-label": `Modo de juego de ${n}` }, [["", conectado ? "Modo de juego..." : "Desconectado"], ["survival", "Supervivencia"], ["creative", "Creativo"], ["adventure", "Aventura"], ["spectator", "Espectador"]].map(([v, t]) => el("option", { value: v }, t)));
+      const modo = el("select", { disabled: !conectado, "aria-label": `Modo de juego de ${n}` }, [["", conectado ? "Modo de juego..." : "No está jugando"], ["survival", "Supervivencia"], ["creative", "Creativo"], ["adventure", "Aventura"], ["spectator", "Espectador"]].map(([v, t]) => el("option", { value: v }, t)));
       modo.addEventListener("change", async () => { if (modo.value) { await hacer({ tipo: "modo_jugador", nombre: n, modo: modo.value }, `Modo de ${n} cambiado.`); modo.value = ""; } });
       return el("div", { class: "carta carta-rol rol-" + rol },
         el("div", { class: "carta-cab" }, avatar(n), el("div", { class: "columna apretada" }, el("b", { class: "carta-titulo" }, n),
-          el("span", { class: "grupo-chips" }, el("span", { class: "pill " + PILL[rol][0] }, PILL[rol][1]), conectado ? chip("en linea", null, "verde") : null,
+          el("span", { class: "grupo-chips" }, el("span", { class: "pill " + PILL[rol][0] }, PILL[rol][1]), conectado ? chip("jugando", null, "verde") : null,
             !r.lista_blanca.some(w => w.toLowerCase() === n.toLowerCase()) ? chip("fuera de la lista", null, "gris") : null))),
-        el("div", { class: "segmentos", role: "group", "aria-label": `Rol de ${n}` }, ROLES.map(([v, t, i]) => el("button", { type: "button", class: "segmento" + (v === rol ? " activo" : ""), "aria-pressed": String(v === rol),
-          onclick: () => v !== rol && this.cambiarRol(n, rol, { value: v }) }, ico(i), t))),
+        el("div", { class: "segmentos", role: "group", "aria-label": `Rol de ${n}` }, ROLES.map(([v, t]) => el("button", { type: "button", class: "segmento" + (v === rol ? " activo" : ""), "aria-pressed": String(v === rol),
+          onclick: () => v !== rol && this.cambiarRol(n, rol, { value: v }) }, t))),
         modo);
-    }), ["usuario", "Todavia no hay jugadores", "Aparecen cuando alguien entra o lo agregas a la lista blanca."], "c-rol"));
+    }), ["usuario", "Todavía no hay jugadores", "Salen aquí cuando alguien entra o lo agregas a la lista blanca."], "c-rol"));
   },
   async cambiarRol(n, antes, sel) {
     const nuevo = sel.value;
-    const textos = { admin: `${n} sera Administrador: podra usar TODOS los comandos (dar objetos, cambiar el mundo, expulsar...). Dalo solo a gente de mucha confianza.`,
-      jugador: `${n} sera un jugador normal (sin comandos).`, baneado: `${n} quedara bloqueado y no podra entrar al servidor hasta que le cambies el rol.` };
+    const textos = { admin: `${n} será operador: podrá usar todos los comandos (dar objetos, cambiar el mundo, expulsar...). Dáselo solo a gente de mucha confianza.`,
+      jugador: `${n} será un jugador normal (sin comandos).`, baneado: `${n} quedará bloqueado y no podrá entrar hasta que le cambies el rol.` };
     if (!await confirmar("Cambiar rol", textos[nuevo], nuevo !== "jugador")) return;
     await hacer({ tipo: "rol", nombre: n, rol: nuevo }, `Rol de ${n} cambiado.`);
     this.cargarRoles();
@@ -74,32 +74,32 @@ definir("jugadores", {
     if (!this.rolesCargados) { this.rolesCargados = true; this.cargarRoles(); }
     const rd = j.rendimiento || {}, tps = rd.tps;
     vaciar(this.res,
-      dato("jugadores", "En linea", `${j.en_linea ?? "?"} / ${j.maximo ?? "?"}`, j.rcon_error ? "RCON: " + j.rcon_error : "jugadores"),
-      dato("grafica", "Fluidez (TPS)", tps !== undefined ? `${tps} / 20` : "?", `${rd.mspt ?? "?"} ms por tick`),
-      dato("sol", "Dia del juego", j.dia_juego ?? "?", j.hora_juego || ""),
-      dato("seguridad", "Dificultad", j.dificultad || "?", `Semilla: ${j.semilla || "?"}`));
+      dato("jugadores", "Jugando ahora", `${j.en_linea ?? "?"} / ${j.maximo ?? "?"}`, j.rcon_error ? "Consola: " + j.rcon_error : "jugadores"),
+      dato("grafica", "Fluidez", tps !== undefined ? `${tps} / 20` : "?", "20 es lo ideal"),
+      dato("sol", "Día del juego", j.dia_juego ?? "?", j.hora_juego || ""),
+      dato("seguridad", "Dificultad", delJuego(j.dificultad), `Semilla: ${j.semilla || "?"}`));
     this.online = (j.conectados || []).map(c => c.nombre);
     const con = (fn, c) => () => { this.sel = c.nombre; Promise.resolve(fn()).finally(() => { this.sel = null; }); };
     vaciar(this.conect, cartas((j.conectados || []).map(c => el("div", { class: "carta carta-jugador" },
       el("div", { class: "carta-cab" }, avatar(c.nombre, true), el("div", { class: "columna apretada" }, el("b", { class: "carta-titulo" }, c.nombre),
-        el("span", { class: "grupo-chips" }, chip(c.bedrock ? "Bedrock" : "Java"), c.modo ? chip(c.modo) : null))),
+        el("span", { class: "grupo-chips" }, chip(c.bedrock ? "Bedrock" : "Java"), c.modo ? chip(delJuego(c.modo)) : null))),
       medidor("Vida", c.vida, 20, "rojo", "vida-" + c.nombre), medidor("Comida", c.comida, 20, "naranja", "comida-" + c.nombre),
       el("div", { class: "grupo-chips" }, chip(`Nivel ${num(c.nivel)}`, "trofeo"), chip(c.dimension || "?", "red"), chip((c.pos || []).join(" "), "pin")),
       el("div", { class: "carta-acciones" },
         botonIco("mensaje", "mini gris", `Mensaje privado a ${c.nombre}`, con(() => this.mensaje(false), c)),
         botonIco("tp", "mini gris", `Teletransportar a ${c.nombre}`, con(() => this.teletransportar(), c)),
         botonIco("puerta", "mini rojo", `Expulsar a ${c.nombre}`, con(() => this.expulsar(), c))))),
-      ["jugadores", "Nadie conectado", "Cuando alguien entre aparece aqui."], "c-jug"));
+      ["jugadores", "Nadie está jugando", "Cuando alguien entre, sale aquí."], "c-jug"));
     const activa = j.whitelist_activa;
-    vaciar(this.wlEstado, el("span", { class: "pill " + (activa ? "ok" : "aviso") }, activa ? "Activada: solo entran los de la lista" : "Apagada: entra cualquiera"));
-    vaciar(this.wlBoton, ico("candado"), activa ? "Apagar lista" : "Activar lista");
+    vaciar(this.wlEstado, el("span", { class: "pill " + (activa ? "ok" : "aviso") }, activa ? "Activada: solo entran los de la lista" : "Desactivada: entra cualquiera"));
+    vaciar(this.wlBoton, ico("candado"), activa ? "Desactivar lista" : "Activar lista");
     vaciar(this.wl, (j.lista_blanca || []).length ? el("div", { class: "chips-jug" }, (j.lista_blanca || []).sort((a, b) => a.localeCompare(b)).map(n =>
       el("span", { class: "chip-jug" + ((this.online || []).includes(n) ? " en-linea" : "") + (esNuevo("lista", n) ? " entra" : ""), title: n.startsWith(".") ? "Bedrock" : "Java" }, avatar(n), el("span", {}, n),
         botonIco("x", "quitar", `Quitar a ${n} de la lista blanca`, () => this.wlQuitar(n)))))
-      : vacioBonito("lista", "La lista esta vacia", "Agrega a tus amigos para que puedan entrar."));
+      : vacioBonito("lista", "La lista está vacía", "Agrega a tus amigos para que puedan entrar."));
     this.pintarRanking();
     vaciar(this.act, (j.actividad_hoy || []).slice().reverse().map(a => el("div", { class: "item" },
-      el("span", { class: "punto " + (a.evento === "entro" ? "ok" : "gris") }), el("span", { class: "muted num" }, a.hora), el("b", {}, a.nombre), el("span", { class: "der muted peq" }, a.evento))),
+      el("span", { class: "punto " + (a.evento === "entro" ? "ok" : "gris") }), el("span", { class: "muted num" }, a.hora), el("b", {}, a.nombre), el("span", { class: "der muted peq" }, { entro: "entró", salio: "salió" }[a.evento] || a.evento))),
       (j.actividad_hoy || []).length ? null : el("p", { class: "muted" }, "Nadie ha entrado hoy."));
   },
   pintarRanking() {
@@ -112,14 +112,14 @@ definir("jugadores", {
   },
   async elegir(titulo) {
     if (this.sel) return this.sel;
-    if (!(this.online || []).length) { aviso("No hay jugadores conectados.", "mal"); return null; }
+    if (!(this.online || []).length) { aviso("Nadie está jugando ahora.", "mal"); return null; }
     const s = el("select", {}, this.online.map(n => el("option", { value: n }, n)));
-    return await modal(titulo, el("div", { class: "campo" }, el("label", {}, "Jugador"), s), [{ texto: "Cancelar", clase: "gris", valor: null }, { texto: "Aceptar", valor: () => s.value }]);
+    return await modal(titulo, el("div", { class: "campo" }, el("label", {}, "Jugador"), s), [{ texto: "Cancelar", clase: "gris", valor: null }, { texto: "Siguiente", valor: () => s.value }]);
   },
   async mensaje(todos) {
     const destino = todos ? "@a" : await this.elegir("Mensaje privado");
     if (!destino) return;
-    const t = await pedir([orbe("mensaje"), todos ? "Mensaje a todos" : `Mensaje para ${destino}`], "Mensaje");
+    const t = await pedir([orbe("mensaje"), todos ? "Mensaje a todos" : `Mensaje para ${destino}`], "Mensaje", "", "", "Enviar");
     if (t) hacer({ tipo: "mensaje", destino, texto: t }, "Mensaje enviado.");
   },
   async teletransportar() {
@@ -132,12 +132,12 @@ definir("jugadores", {
     const dim = el("select", {}, el("option", { value: "overworld" }, "Mundo normal"), el("option", { value: "nether" }, "Nether"), el("option", { value: "end" }, "End"));
     const bloqueJ = el("div", { class: "campo" }, el("label", {}, "Llevar junto a"), destJ);
     const bloqueC = el("div", { class: "oculto" }, el("div", { class: "fila-campos" }, ["X", "Y", "Z"].map((t, i) => el("div", { class: "campo" }, el("label", {}, t), [x, y, z][i]))),
-      el("div", { class: "campo" }, el("label", {}, "Dimension"), dim));
+      el("div", { class: "campo" }, el("label", {}, "Dimensión"), dim));
     if (!otros.length) modo.value = "coords";
     const cambiar = () => { bloqueJ.classList.toggle("oculto", modo.value !== "jugador"); bloqueC.classList.toggle("oculto", modo.value !== "coords"); };
     modo.addEventListener("change", cambiar); cambiar();
     const ok = await modal([orbe("tp", "verde"), `Teletransportar a ${j}`], el("div", {}, el("div", { class: "campo" }, el("label", {}, "Destino"), modo), bloqueJ, bloqueC,
-      el("p", { class: "muted peq" }, `Posicion actual: ${(yo.pos || []).join(" ")} (${yo.dimension || "?"})`)),
+      el("p", { class: "muted peq" }, `Posición actual: ${(yo.pos || []).join(" ")} (${yo.dimension || "?"})`)),
       [{ texto: "Cancelar", clase: "gris", valor: false }, { texto: "Teletransportar", icono: "tp", clase: "verde", valor: true }]);
     if (!ok) return;
     const destino = modo.value === "jugador" ? { tipo: "jugador", jugador: destJ.value }
@@ -146,21 +146,21 @@ definir("jugadores", {
   },
   async expulsar() {
     const j = await this.elegir("Expulsar"); if (!j) return;
-    const razon = await pedir([orbe("puerta", "naranja"), `Expulsar a ${j}`], "Razon (opcional)", "", "Podra volver a entrar si esta en la lista blanca.");
+    const razon = await pedir([orbe("puerta", "naranja"), `Expulsar a ${j}`], "Motivo (opcional)", "", "Podrá volver a entrar si está en la lista blanca.", "Expulsar");
     if (razon === null) return;
     hacer({ tipo: "expulsar", nombre: j, razon }, `${j} fue expulsado.`);
   },
   async wlAgregar() {
-    const n = await pedir([orbe("mas", "verde"), "Agregar a la lista blanca"], "Nombre exacto del jugador", "",
-      "Bedrock: pon un punto antes del nombre (ej: .Steve123). Si nunca ha entrado, apaga la lista un momento, deja que entre y luego agregalo.");
+    const n = await pedir([orbe("mas", "verde"), "Agregar a la lista blanca"], "Nombre del jugador, escrito igual", "",
+      "Bedrock: pon un punto antes del nombre (ej. .Steve123). Si nunca ha entrado, desactiva la lista, deja que entre y luego agrégalo.", "Agregar");
     if (n) { await hacer({ tipo: "whitelist", op: "add", nombre: n }); this.cargar(); }
   },
   async wlQuitar(n) {
-    if (await confirmar("Quitar de la lista", `¿Quitar a ${n}? Ya no podra entrar.`, true)) { await hacer({ tipo: "whitelist", op: "remove", nombre: n }); this.cargar(); }
+    if (await confirmar("Quitar de la lista", `¿Quitar a ${n}? Ya no podrá entrar.`, true)) { await hacer({ tipo: "whitelist", op: "remove", nombre: n }); this.cargar(); }
   },
   async wlCambiar() {
     const activa = this.datos && this.datos.whitelist_activa;
-    if (activa && !await confirmar("Apagar la lista blanca", "Cualquier persona con la direccion del servidor podra entrar.", true)) return;
+    if (activa && !await confirmar("Desactivar la lista blanca", "Podrá entrar cualquiera que tenga la dirección del servidor.", true, "Desactivar lista")) return;
     await hacer({ tipo: "whitelist", op: activa ? "off" : "on" }); this.cargar();
   }
 });

@@ -74,7 +74,7 @@ class PruebaActivarRemoto(unittest.TestCase):
     def test_arch_no_compatible(self):
         s = FalsaSesion("armv7l")
         r = activar(s)
-        self.assertEqual(r, {"ok": False, "error": "Esta PC no es compatible todavía."})
+        self.assertEqual(r, {"ok": False, "error": "BlockHost todavía no funciona en este tipo de PC."})
         self.assertEqual(s.roots, [])
         self.assertEqual(self.descargas(s), [])
 
@@ -200,7 +200,7 @@ class PruebaActivarRemoto(unittest.TestCase):
                 raise PermissionError("No hay sesion secreta")
         log = []
         r = activar(Rota(), anotar=log.append)
-        self.assertEqual(r, {"ok": False, "error": "No se pudo preparar esta PC."})
+        self.assertEqual(r, {"ok": False, "error": "No se pudo preparar la PC del servidor. Prueba otra vez."})
         self.assertEqual(log, ["conectar con codigo: fallo PermissionError"])
 
         class RotaEjecutar(FalsaSesion):

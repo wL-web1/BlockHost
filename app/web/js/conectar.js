@@ -102,7 +102,7 @@ let ayudanteViejoVisto = false;
 async function pantallaAyudanteViejo(error) {
   const pw = el("input", { type: "password", id: "avPw", autocomplete: "off" });
   pw.addEventListener("keydown", e => { if (e.key === "Enter") $("#modal").cerrar(pw.value); });
-  const r = await modal("Hay que actualizar una parte de BlockHost en esta PC",
+  const r = await modal("Falta actualizar una parte de BlockHost en esta PC",
     el("div", {}, el("p", { class: "muted" }, "Se pide la contraseña de Linux una sola vez."),
       el("div", { class: "campo" }, el("label", { for: "avPw" }, "Contraseña de Linux"), pw),
       el("div", { class: "error", role: "alert" }, error || "")),
@@ -153,7 +153,7 @@ function pantallaControlar(volver) {
       return;
     }
     if (r.error || !r.ok) {
-      err.textContent = r.error === "El código son 6 números" ? "El código tiene 6 números." : (r.error || "No se pudo conectar.");
+      err.textContent = r.error || "No se pudo conectar.";
       elegir.classList.add("oculto"); btn.classList.remove("oculto"); lineaIp.classList.remove("oculto"); return;
     }
     entrarAgente(r.id, r.nombre, volver);
@@ -177,7 +177,7 @@ async function entrarUltimoAgente(id, nombre) {
   const t = Conectar.mostrar(cabConectar(nombre || "PC del servidor"), esperaConectar("Conectando..."));
   const r = await loginAgente(id, nombre);
   if (!Conectar.vigente(t)) return;
-  if (r.error && !r.huella && !r.dormida && r.error !== "sin_acceso") return mostrarBienvenida(`No pude conectar con ${nombre || "la PC del servidor"}.`);
+  if (r.error && !r.huella && !r.dormida && r.error !== "sin_acceso") return mostrarBienvenida(`No se pudo conectar con ${nombre || "la PC del servidor"}.`);
   resultadoAgente(r, id, nombre, volver);
 }
 async function resultadoAgente(r, id, nombre, volver) {
@@ -213,14 +213,14 @@ function pantallaDormida(id, nombre, puedePrender, volver) {
 // la huella cambio: otra maquina contesta en lugar de la PC del servidor. No hay boton para seguir.
 function pantallaPeligro(id, nombre, texto, volver) {
   Conectar.mostrar(cabConectar("No te conectes", null, "alerta", "rojo"),
-    alerta("CRITICO", texto || "PELIGRO: esta no parece tu PC del servidor",
-      `Otra computadora contestó en lugar de ${nombre || "tu PC del servidor"}. Puede ser alguien intentando espiar. Si reinstalaste esa PC, olvídala y conéctala de nuevo con un código.`),
+    alerta("CRITICO", texto || "Peligro: esta no parece tu PC del servidor",
+      `Otra PC contestó en lugar de ${nombre || "tu PC del servidor"}. Puede ser alguien intentando espiar. Si reinstalaste esa PC, olvídala y conéctala de nuevo con un código.`),
     pieVolver(volver, el("span", { class: "espacio" }),
       boton("Olvidar esta PC", "basura", "rojo mini", async () => { if (await olvidarPC(id, nombre)) volver(); })));
 }
 // --- Ajustes -> Otras PCs (solo conectado por SSH): deja esa PC Linux lista para entrar con codigo
 async function permitirConCodigo() {
-  if (!await confirmar("Permitir conectar con código", "Se va a dejar lista esta PC para entrar sin contraseña, solo desde tus PCs. Puede tardar un minuto.")) return;
+  if (!await confirmar("Permitir conectar con código", "Vas a poder entrar a esa PC con un código, sin contraseña y solo desde tus PCs. Tarda cerca de un minuto.", false, "Permitir")) return;
   aviso("Preparando esa PC...");
   let r;
   try { r = await api("/api/agente/activar_remoto", {}); } catch (e) { r = datosError(e); }
@@ -259,7 +259,7 @@ async function pedirPwLinux(error) {
   pw.addEventListener("keydown", e => { if (e.key === "Enter" && pw.value) $("#modal").cerrar(pw.value); });
   return modal("Contraseña de Linux", el("div", {}, el("div", { class: "campo" }, el("label", {}, "Contraseña de Linux"), pw),
     el("p", { class: "muted peq" }, "Se pide una sola vez, para dejar esta PC lista."), error ? el("div", { class: "error", role: "alert" }, error) : null),
-    [{ texto: "Cancelar", clase: "gris", valor: null }, { texto: "Seguir", valor: () => pw.value || null }]);
+    [{ texto: "Cancelar", clase: "gris", valor: null }, { texto: "Continuar", valor: () => pw.value || null }]);
 }
 async function agregarOtraPC(alTerminar) {
   let r;

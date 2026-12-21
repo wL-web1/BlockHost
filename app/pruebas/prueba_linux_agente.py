@@ -121,7 +121,7 @@ class Sudo:
     def __call__(self, argv, **kw):
         self.llamadas.append((list(argv), kw))
         if "version" in argv:
-            return subprocess.CompletedProcess(argv, 0, "2\n", "")
+            return subprocess.CompletedProcess(argv, 0, L.VERSION_AYUDANTE + "\n", "")
         if "-v" in argv and self.pw_ok:
             return subprocess.CompletedProcess(argv, 0, "", "")
         if not self.pw_ok:
@@ -183,7 +183,7 @@ class PruebaActivar(Base):
         with mock.patch.object(L.time, "sleep"), mock.patch.object(L.time, "time", side_effect=[0, 1, 99, 100]):
             r = L.activar(PW, self.app(), correr=sudo)
         self.assertFalse(r["ok"])
-        self.assertIn("no arranc", r["error"])
+        self.assertIn("no pudo prepararse", r["error"])
 
     def test_activar_ya_instalado_no_reinstala(self):
         sudo = Sudo()

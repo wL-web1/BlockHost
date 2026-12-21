@@ -9,7 +9,7 @@ setInterval(async () => {
   api("/api/ping").catch(() => {});
   if (sesionActiva && !sesionInfo.windows && !sesionInfo.agente && Date.now() - ultimaActividad > 20 * 60 * 1000 && !Pendientes.hayEsperaVacio()) {
     await api("/api/logout", { inactividad: true }).catch(() => {});
-    sesionTerminada("Se cerró la sesión por inactividad.");
+    sesionTerminada("Se cerró la sesión porque llevaba un rato sin uso.");
   }
 }, 15000);
 

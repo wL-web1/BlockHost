@@ -230,18 +230,18 @@ def _volver(ruta, previo):
 def cmd_instalar(usuario, ruta_app, raiz="", ejecutar=ejecutar_real, validar_sudoers=visudo_real, origen=AQUI,
                  hay_python=None, donde=shutil.which):
     if not RE_USUARIO.match(usuario or ""):
-        return {"ok": False, "error": "Usuario invalido."}
+        return {"ok": False, "error": "BlockHost no puede usar ese nombre de usuario de Linux."}
     if usuario == "root" or _uid(usuario) == 0:      # el agente nunca corre como root
-        return {"ok": False, "error": "No uses el usuario root: instala con tu usuario normal."}
+        return {"ok": False, "error": "No uses el usuario root. Entra con tu usuario normal."}
     ruta_app = (ruta_app or "").rstrip("/")
     try:
         ruta_app.encode("utf-8")        # bytes invalidos en argv llegan como sustitutos: no se pueden escribir en la unidad
     except UnicodeError:
-        return {"ok": False, "error": "Ruta de la app invalida."}
+        return {"ok": False, "error": "BlockHost está en una carpeta con un nombre raro. Muévelo a otra."}
     if not RE_RUTA.match(ruta_app) or ".." in ruta_app.split("/"):
-        return {"ok": False, "error": "Ruta de la app invalida."}
+        return {"ok": False, "error": "BlockHost está en una carpeta con un nombre raro. Muévelo a otra."}
     if not raiz and not _es_root():
-        return {"ok": False, "error": "Hace falta root."}
+        return {"ok": False, "error": "Falta permiso de administrador. Escribe el comando con sudo."}
     if hay_python is None:
         hay_python = (lambda: os.path.exists(PYTHON)) if not raiz else (lambda: True)
     if not hay_python():
@@ -249,7 +249,7 @@ def cmd_instalar(usuario, ruta_app, raiz="", ejecutar=ejecutar_real, validar_sud
     if not raiz:
         for carpeta in ("/usr/local", "/usr/local/lib"):
             if not dir_seguro(carpeta):
-                return {"ok": False, "error": f"{carpeta} no es de root o cualquiera puede escribir en ella."}
+                return {"ok": False, "error": f"{carpeta} no es segura: cualquiera puede escribir en ella."}
     real = not raiz or ejecutar is not ejecutar_real      # con raiz falsa y sin ejecutor propio no se toca systemd ni ufw
     lib = _ruta(raiz, DIR_LIB)
     destinos = [_ruta(raiz, DIR_LIB + "/" + n) for n in COPIAS] + [_ruta(raiz, RUTA_SUDOERS), _ruta(raiz, RUTA_UNIDAD)]
@@ -294,7 +294,7 @@ def cmd_instalar(usuario, ruta_app, raiz="", ejecutar=ejecutar_real, validar_sud
                 f.write(sudoers(usuario))
             bien, salida = validar_sudoers(tmp)
             if not bien:
-                return fallar("El permiso de sudo no es valido: " + salida[:200])
+                return fallar("No se pudo dar el permiso de sudo: " + salida[:200])
             os.chmod(tmp, 0o440)
             _quitar_archivo(destino)    # en Windows (pruebas) no se puede reemplazar un archivo de solo lectura
             os.replace(tmp, destino)
@@ -304,13 +304,13 @@ def cmd_instalar(usuario, ruta_app, raiz="", ejecutar=ejecutar_real, validar_sud
         # 3) unidad
         _escribir(_ruta(raiz, RUTA_UNIDAD), unidad(usuario, ruta_app, ejecutable), 0o644)
         if not real:
-            return {"ok": True, "firewall": "ninguno", "mensaje": "Agente instalado."}
+            return {"ok": True, "firewall": "ninguno", "mensaje": "Listo: ya puedes entrar desde otras PCs."}
         # 4) firewall y servicio
         if _ufw_activo(ejecutar):
             for regla in reglas_ufw():
                 rc, salida = ejecutar("ufw", "allow", *regla)
                 if rc != 0:
-                    return fallar("No se pudo abrir el firewall: " + salida[:200])
+                    return fallar("No se pudo abrir el puerto: " + salida[:200])
                 if "skipping" not in salida.lower():      # si ya existia, no es nuestra: no se borra al deshacer
                     deshacer.append(lambda r=regla: ejecutar("ufw", "delete", "allow", *r))
             estado["firewall"] = "ufw"
@@ -319,30 +319,30 @@ def cmd_instalar(usuario, ruta_app, raiz="", ejecutar=ejecutar_real, validar_sud
             for regla in reglas_firewalld():
                 rc, salida = ejecutar("firewall-cmd", "--permanent", "--add-rich-rule=" + regla)
                 if rc != 0:
-                    return fallar("No se pudo abrir el firewall: " + salida[:200])
+                    return fallar("No se pudo abrir el puerto: " + salida[:200])
                 if "already_enabled" not in salida.lower():     # si ya existia, no es nuestra: no se borra al deshacer
                     deshacer.append(lambda r=regla: ejecutar("firewall-cmd", "--permanent", "--remove-rich-rule=" + r))
             rc, salida = ejecutar("firewall-cmd", "--reload")
             if rc != 0:
-                return fallar("No se pudo abrir el firewall: " + salida[:200])
+                return fallar("No se pudo abrir el puerto: " + salida[:200])
             estado["firewall"] = "firewalld"
         rc, salida = ejecutar(SYSTEMCTL, "daemon-reload")
         if rc != 0:
-            return fallar("systemd no pudo recargar: " + salida[:200])
+            return fallar("No se pudo dejar lista esta PC: " + salida[:200])
         estado["recargado"] = True
         estado["activo"] = ejecutar(SYSTEMCTL, "is-active", NOMBRE + ".service")[0] == 0
         ya_activo = ejecutar(SYSTEMCTL, "is-enabled", NOMBRE + ".service")[0] == 0
         rc, salida = ejecutar(SYSTEMCTL, "enable", NOMBRE + ".service")
         if rc != 0:
-            return fallar("No se pudo habilitar: " + salida[:200])
+            return fallar("No se pudo dejar lista esta PC: " + salida[:200])
         if not ya_activo:
             deshacer.append(lambda: ejecutar(SYSTEMCTL, "disable", "--now", NOMBRE + ".service"))
         rc, salida = ejecutar(SYSTEMCTL, "restart", NOMBRE + ".service")
         if rc != 0:
-            return fallar("No se pudo iniciar: " + salida[:200])
+            return fallar("No se pudo dejar lista esta PC: " + salida[:200])
     except (OSError, UnicodeError) as e:
-        return fallar("No se pudo instalar: " + str(e)[:200])
-    return {"ok": True, "firewall": estado["firewall"], "mensaje": "Agente instalado."}
+        return fallar("No se pudo dejar lista esta PC: " + str(e)[:200])
+    return {"ok": True, "firewall": estado["firewall"], "mensaje": "Listo: ya puedes entrar desde otras PCs."}
 
 
 def _rmdir(ruta):
@@ -354,7 +354,7 @@ def _rmdir(ruta):
 
 def cmd_quitar(raiz="", ejecutar=ejecutar_real):
     if not raiz and not _es_root():
-        return {"ok": False, "error": "Hace falta root."}
+        return {"ok": False, "error": "Falta permiso de administrador. Escribe el comando con sudo."}
     real = not raiz or ejecutar is not ejecutar_real
     if real:
         ejecutar(SYSTEMCTL, "disable", "--now", NOMBRE + ".service")
@@ -372,7 +372,7 @@ def cmd_quitar(raiz="", ejecutar=ejecutar_real):
             for regla in reglas_firewalld():
                 ejecutar("firewall-cmd", "--permanent", "--remove-rich-rule=" + regla)
             ejecutar("firewall-cmd", "--reload")
-    return {"ok": True, "mensaje": "Agente quitado."}
+    return {"ok": True, "mensaje": "Listo: ya no se puede entrar desde otras PCs."}
 
 
 def main(argv):
@@ -395,4 +395,7 @@ def main(argv):
 
 
 if __name__ == "__main__":
+    for _s in (sys.stdout, sys.stderr):        # con LANG=C los acentos romperian la salida
+        if hasattr(_s, "reconfigure"):
+            _s.reconfigure(encoding="utf-8", errors="replace")
     sys.exit(main(sys.argv[1:]))

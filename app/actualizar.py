@@ -59,7 +59,7 @@ def buscar_actualizacion(forzar=False):
         _ACT["assets"] = assets
         info["assets"] = assets           # la descarga usa los de esta misma version (no los de una revision posterior)
     except Exception as e:
-        info["error"] = "No se pudo revisar si hay version nueva (" + str(e)[:80] + ")"
+        info["error"] = "No se pudo revisar si hay una versión nueva. Revisa tu internet. (" + str(e)[:80] + ")"
     _ACT.update(hora=time.time(), info=info)
     return info
 
@@ -207,7 +207,7 @@ def _descargar_paquete(info):
     paquete = _paquete_actual()
     url, url_sha = assets.get(paquete), assets.get(str(paquete) + ".sha256")
     if not all(str(u).startswith(f"https://github.com/{REPO}/releases/download/") for u in (url, url_sha)):
-        raise RuntimeError("Enlace de descarga no valido")
+        raise RuntimeError("La descarga no viene de la página de BlockHost. No se cambió nada.")
     carpeta = _carpeta_act()
     shutil.rmtree(carpeta, ignore_errors=True)
     os.makedirs(carpeta)
@@ -219,7 +219,7 @@ def _descargar_paquete(info):
         parar.set()
     if not re.fullmatch(r"[0-9a-f]{64}", esperado) or hashlib.sha256(datos).hexdigest() != esperado:
         shutil.rmtree(carpeta, ignore_errors=True)
-        raise RuntimeError("La descarga llego danada (la huella no coincide). Prueba otra vez mas tarde.")
+        raise RuntimeError("La descarga llegó dañada y no se usó. Prueba otra vez más tarde.")
     ruta = os.path.join(carpeta, paquete)
     with open(ruta + ".parte", "wb") as f:
         f.write(datos)
@@ -258,7 +258,7 @@ def descargar_en_fondo(info, iniciar=None):
             lista = True
             anotar(f"actualizacion {nueva} descargada")
         except Exception as e:
-            error = "No se pudo descargar la actualización."
+            error = "No se pudo descargar la actualización. Revisa tu internet."
             anotar(f"no se pudo descargar la actualizacion {nueva}: {str(e)[:150]}")
         finally:
             _soltar_cerrojo_act()
@@ -286,13 +286,13 @@ def instalar_actualizacion(relanzar=None):
     """Baja la version nueva (o usa la ya bajada), comprueba su huella (sha256) y cierra BlockHost para cambiar los archivos."""
     info = buscar_actualizacion(forzar=True)
     if not info["hay"]:
-        raise ValueError("Ya tienes la version mas nueva.")
+        raise ValueError("Ya tienes la versión más nueva.")
     if not info["puede_instalar"]:
-        raise ValueError("Esta version se actualiza a mano: descargala desde la pagina de BlockHost.")
+        raise ValueError("Esta versión se actualiza a mano: descárgala desde la página de BlockHost.")
     if not _se_puede_escribir():
-        raise RuntimeError("BlockHost esta en una carpeta protegida y no se puede actualizar solo. Descarga la version nueva a mano.")
+        raise RuntimeError("BlockHost está en una carpeta protegida y no se puede actualizar solo. Descarga la versión nueva a mano.")
     if not _tomar_cerrojo_act():
-        raise RuntimeError("Ya se esta preparando una actualizacion. Prueba otra vez en unos minutos.")
+        raise RuntimeError("Ya se está preparando una actualización. Prueba otra vez en unos minutos.")
     try:
         listo = _paquete_listo()
         if not (listo and listo["version"] == info["nueva"]) or _fallo_antes(info["nueva"]):
@@ -306,12 +306,12 @@ def instalar_actualizacion(relanzar=None):
 def reiniciar_actualizacion(seccion=None):
     """"Reiniciar para actualizar": aplica el paquete ya bajado y vuelve a abrir la ventana en `seccion`."""
     if not ES_VENTANA[0]:
-        raise ValueError("Esto se hace en tu computadora.")
+        raise ValueError("Esto se hace en tu PC, no en la del servidor.")
     listo = _paquete_listo()
     if not listo or _version_tupla(listo["version"]) <= _version_tupla(VERSION):
-        raise ValueError("La actualizacion todavia no esta lista.")
+        raise ValueError("La actualización todavía no está lista. Prueba en unos minutos.")
     if not _tomar_cerrojo_act():
-        raise RuntimeError("Ya se esta preparando una actualizacion. Prueba otra vez en unos minutos.")
+        raise RuntimeError("Ya se está preparando una actualización. Prueba otra vez en unos minutos.")
     seccion = seccion if isinstance(seccion, str) and SECCION_OK.fullmatch(seccion) else None
     try:
         return _aplicar_paquete(listo, seccion=seccion)
@@ -360,12 +360,12 @@ def _preparar_windows(listo, relanzar, args_ventana):
         for n in z.namelist():
             destino = os.path.normpath(os.path.join(nuevo, n))
             if not destino.startswith(os.path.normpath(nuevo) + os.sep):
-                raise RuntimeError("El archivo de la actualizacion no es valido")
+                raise RuntimeError("La actualización llegó dañada. Prueba otra vez más tarde.")
         z.extractall(nuevo)
     raiz_nueva = next((os.path.join(nuevo, d) for d in [""] + os.listdir(nuevo)
                        if os.path.isfile(os.path.join(nuevo, d, "app", "BlockHost.exe"))), None)
     if not raiz_nueva:
-        raise RuntimeError("La actualizacion no trae BlockHost.exe")
+        raise RuntimeError("A la actualización le falta BlockHost.exe. Prueba otra vez más tarde.")
     exe = os.path.join(BASE, "BlockHost.exe")
     script = os.path.join(carpeta, "actualizar.ps1")
     agente_vivo = relanzar is None and _agente_local() is not None
@@ -392,7 +392,7 @@ def _aplicar_paquete(listo, relanzar=None, seccion=None, al_abrir=False):
                      creationflags=0x00000008 | 0x00000200 | 0x08000000, close_fds=True)
     if not al_abrir:
         _salir_pronto(relanzar)
-    return 0, f"Actualizando a la version {listo['version']}. BlockHost se cierra y se vuelve a abrir solo."
+    return 0, f"Actualizando a la versión {listo['version']}. BlockHost se cierra y se vuelve a abrir solo."
 
 
 def _salir_pronto(relanzar):
@@ -423,7 +423,7 @@ def _instalar_linux(tar, sha, nueva, relanzar, args_ventana=(), al_abrir=False):
     anotar(f"actualizando BlockHost {VERSION} -> {nueva}")
     if not actualizar_linux.lanzar(script):
         anotar("no se pudo iniciar el script de actualizacion")
-        raise RuntimeError("No se pudo iniciar la actualizacion. Prueba otra vez mas tarde.")
+        raise RuntimeError("No se pudo empezar la actualización. Prueba otra vez más tarde.")
     if not al_abrir:
         _salir_pronto(relanzar)
-    return 0, f"Actualizando a la version {nueva}. BlockHost se cierra y se vuelve a abrir solo."
+    return 0, f"Actualizando a la versión {nueva}. BlockHost se cierra y se vuelve a abrir solo."

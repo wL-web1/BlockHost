@@ -11,7 +11,7 @@ from autoapagado import despertador_poner
 from cambios import accion_mundos_mods
 from crear import instalar_servidor
 from nucleo import (
-    CONFIG, CONFIG_F, COPIAS_PC, DIMENSIONES, MODOS_JUEGO, NO_WIN, NOMBRE_OK, OPERACION, REGLAS_OK, RESPALDO_OK, SERVICIOS,
+    CONFIG, CONFIG_F, COPIAS_PC, DIMENSIONES, MODOS_JUEGO, NO_WIN, NOMBRE_OK, OPCION_RARA, OPERACION, REGLAS_OK, RESPALDO_OK, SERVICIOS,
     anotar, guardar,
 )
 from ordenes import _ints, _jugador, _lista_agregar, _lista_blanca_activa, _lista_quitar, _mc, _mc_windows, _num, _rcon, _texto
@@ -37,37 +37,37 @@ def accion(d):
         return reiniciar_actualizacion(d.get("seccion"))
     if tipo == "abrir_pagina_blockhost":
         abrir_url(buscar_actualizacion()["url"])
-        return 0, "Abriendo la pagina de BlockHost..."
+        return 0, "Abriendo la página de BlockHost..."
     if tipo == "opciones_windows":
         if SESION.modo != "windows":
-            raise ValueError("Solo cuando el servidor esta en esta computadora")
+            raise ValueError("Esto solo se puede cuando el servidor está en esta PC.")
         cambios = d.get("cambios")
         if not isinstance(cambios, dict) or not cambios:
-            raise ValueError("Nada que cambiar")
+            raise ValueError("No hay nada que cambiar.")
         o = _winsrv().guardar_opciones(cambios)
         anotar(f"opciones de esta computadora: {cambios}")
         return 0, "Guardado." if o else "Guardado."
     if tipo == "firewall_windows":
         if SESION.modo != "windows":
-            raise ValueError("Solo cuando el servidor esta en esta computadora")
+            raise ValueError("Esto solo se puede cuando el servidor está en esta PC.")
         e = _winsrv().abrir_firewall()
         anotar(f"firewall: puertos {e['puertos']} abiertos")
-        return 0, "Listo: el puerto " + ", ".join(map(str, e["puertos"])) + " esta abierto para tus amigos."
+        return 0, "Listo: el puerto " + ", ".join(map(str, e["puertos"])) + " está abierto para tus amigos."
     if tipo.startswith(("mundo_", "mod_", "mods_", "ajustes_", "pendientes_", "lista_mundo", "loader_", "icono_", "memoria_")) if isinstance(tipo, str) else False:
         if tipo in ("mundo_borrar", "mundo_duplicar", "mod_borrar") and OPERACION.locked():
-            raise ValueError("Se estan aplicando cambios al servidor. Espera a que termine.")
+            raise ValueError("Se están aplicando cambios al servidor. Espera a que terminen.")
         r = accion_mundos_mods(tipo, d)
         if r is None:
-            raise ValueError("Accion no valida")
+            raise ValueError(OPCION_RARA)
         return r
     if tipo == "despertador":
         return despertador_poner(d)
     if tipo == "aceptar_eula":
         if d.get("acepto") is not True:
-            raise ValueError("Hay que aceptar la licencia de Minecraft (EULA).")
+            raise ValueError("Acepta la licencia de Minecraft (EULA) para seguir.")
         codigo, out, err = SESION.ejecutar("cd ~/minecraft-server && printf '%s\\n' '# Aceptada en BlockHost (https://aka.ms/MinecraftEULA)' 'eula=true' > eula.txt")
         if codigo:
-            raise RuntimeError((err or out).strip()[-200:] or "No se pudo guardar")
+            raise RuntimeError((err or out).strip()[-200:] or "No se pudo guardar. Prueba otra vez.")
         anotar("EULA aceptada por el usuario")
         _mc("restart")
         return 0, "Licencia aceptada. Prendiendo el servidor..."
@@ -80,13 +80,13 @@ def accion(d):
         elif destino.get("tipo") == "coords":
             dim = DIMENSIONES.get(destino.get("dim"))
             if not dim:
-                raise ValueError("Dimension no valida")
+                raise ValueError(OPCION_RARA)
             x = _num(destino.get("x"), -30000000, 30000000)
             y = _num(destino.get("y"), -64, 320)
             z = _num(destino.get("z"), -30000000, 30000000)
             cmd = f"execute in {dim} run tp {j} {x:g} {y:g} {z:g}"
         else:
-            raise ValueError("Destino no valido")
+            raise ValueError("Elige a dónde llevar al jugador.")
         anotar(f"teletransporte: {cmd}")
         return 0, _rcon(cmd)
     if tipo == "respaldo_ahora":
@@ -96,7 +96,7 @@ def accion(d):
     if tipo == "restaurar":
         archivo = d.get("archivo")
         if not (isinstance(archivo, str) and RESPALDO_OK.match(archivo)):
-            raise ValueError("Respaldo no valido")
+            raise ValueError("Ese respaldo no es válido. Elige otro de la lista.")
         if SESION.modo == "windows":
             codigo, out, err = SESION.ejecutar(f"python3 ~/BlockHost/respaldo.py --restaurar {archivo}", timeout=900)
             anotar(f"MUNDO RESTAURADO desde {archivo} -> {'ok' if codigo == 0 else 'error'}")
@@ -108,7 +108,7 @@ def accion(d):
     if tipo == "borrar_respaldo":
         archivo = d.get("archivo")
         if not (isinstance(archivo, str) and RESPALDO_OK.match(archivo)):
-            raise ValueError("Respaldo no valido")
+            raise ValueError("Ese respaldo no es válido. Elige otro de la lista.")
         if SESION.modo == "windows":
             codigo, out, err = SESION.ejecutar(f"python3 ~/BlockHost/respaldo.py --borrar {archivo}")
         else:
@@ -118,7 +118,7 @@ def accion(d):
     if tipo == "copiar_respaldo":
         archivo = d.get("archivo")
         if not (isinstance(archivo, str) and RESPALDO_OK.match(archivo)):
-            raise ValueError("Respaldo no valido")
+            raise ValueError("Ese respaldo no es válido. Elige otro de la lista.")
         os.makedirs(COPIAS_PC, exist_ok=True)
         destino = os.path.join(COPIAS_PC, archivo)
         SESION.bajar(f"respaldos/{archivo}", destino + ".parcial")
@@ -128,7 +128,7 @@ def accion(d):
     if tipo == "energia":
         modo = d.get("modo")
         if modo not in ("reboot", "poweroff"):
-            raise ValueError("Opcion no valida")
+            raise ValueError(OPCION_RARA)
         try:
             aviso = "reinicia" if modo == "reboot" else "apaga"
             _rcon("tellraw @a " + json.dumps({"text": f"[{CONFIG.get('nombre_mensajes') or 'Servidor'}] El servidor se {aviso} en 10 segundos.", "color": "gold"}))
@@ -140,13 +140,13 @@ def accion(d):
         anotar(f"MINI PC {'REINICIADA' if modo == 'reboot' else 'APAGADA'} -> {'ok' if codigo == 0 else 'error'}")
         if codigo == 0:
             threading.Timer(2, SESION.cerrar).start()
-        return codigo, ("La PC del servidor se esta reiniciando. Vuelve a entrar en 1 o 2 minutos." if modo == "reboot"
-                        else "La PC del servidor se esta apagando.") if codigo == 0 else (out + err).strip()
+        return codigo, ("La PC del servidor se está reiniciando. Vuelve a entrar en 1 o 2 minutos." if modo == "reboot"
+                        else "La PC del servidor se está apagando.") if codigo == 0 else (out + err).strip()
     if tipo == "matar":
         pids = _ints(d.get("pids"))
         senal = d.get("senal")
         if senal not in (15, 9, 19, 18):
-            raise ValueError("Senal no valida")
+            raise ValueError(OPCION_RARA)
         cmd = f"kill -{senal} " + " ".join(map(str, pids))
         codigo, out, err = SESION.ejecutar(cmd)
         if codigo:
@@ -157,7 +157,7 @@ def accion(d):
         pids = _ints(d.get("pids"))
         valor = d.get("valor")
         if not isinstance(valor, int) or not -10 <= valor <= 19:
-            raise ValueError("Prioridad no valida")
+            raise ValueError(OPCION_RARA)
         cmd = f"renice -n {valor} -p " + " ".join(map(str, pids))
         codigo, out, err = SESION.ejecutar(cmd)
         if codigo:
@@ -173,7 +173,7 @@ def accion(d):
     if tipo == "servicio":
         nombre, acc = d.get("nombre"), d.get("accion")
         if nombre not in SERVICIOS or acc not in ("start", "stop", "restart", "enable", "disable"):
-            raise ValueError("Servicio o accion no valida")
+            raise ValueError(OPCION_RARA)
         cmd = f"systemctl disable --now {nombre}" if acc == "disable" else \
               f"systemctl enable --now {nombre}" if acc == "enable" else f"systemctl {acc} {nombre}"
         if acc in ("start", "restart", "enable"):        # quitar el freno de caidas si estaba puesto
@@ -184,23 +184,23 @@ def accion(d):
     if tipo == "regla":
         nombre, valor = d.get("nombre"), d.get("valor")
         if nombre not in REGLAS_OK or not (isinstance(valor, str) and re.fullmatch(r"true|false|\d{1,3}", valor)):
-            raise ValueError("Regla no valida")
+            raise ValueError("Esa regla o ese valor no sirven. Elige otro de la lista.")
         r = _rcon(f"gamerule {nombre} {valor}")
         anotar(f"regla {nombre} = {valor}")
         return (1 if re.search(r"unknown|incorrect|invalid", r, re.I) else 0), r or "Regla cambiada."
     if tipo == "rol":
         j, rol = _jugador(d.get("nombre")), d.get("rol")
         cmds = {"admin": [f"pardon {j}", f"op {j}"], "jugador": [f"pardon {j}", f"deop {j}"],
-                "baneado": [f"deop {j}", f"ban {j} Bloqueado por el administrador"]}.get(rol)
+                "baneado": [f"deop {j}", f"ban {j} Bloqueado por el dueño del servidor"]}.get(rol)
         if not cmds:
-            raise ValueError("Rol no valido")
+            raise ValueError(OPCION_RARA)
         salida = [_rcon(c) for c in cmds]
         anotar(f"rol de {j} -> {rol}")
         return 0, " · ".join(x for x in salida if x) or "Rol cambiado."
     if tipo == "modo_jugador":
         j, modo = _jugador(d.get("nombre")), d.get("modo")
         if modo not in MODOS_JUEGO:
-            raise ValueError("Modo no valido")
+            raise ValueError(OPCION_RARA)
         r = _rcon(f"gamemode {modo} {j}")
         anotar(f"modo de {j} -> {modo}")
         return 0, r or "Modo cambiado."
@@ -211,7 +211,7 @@ def accion(d):
     if tipo == "mensaje":
         destino = d.get("destino")
         if destino != "@a" and not (isinstance(destino, str) and NOMBRE_OK.match(destino)):
-            raise ValueError("Jugador no valido")
+            raise ValueError("Ese nombre de jugador no es válido. Revisa cómo se escribe.")
         texto = _texto(d.get("texto"), 250)
         emisor = CONFIG.get("nombre_mensajes") or "Servidor"
         priv = destino != "@a"
@@ -222,7 +222,7 @@ def accion(d):
     if tipo == "expulsar":
         n = d.get("nombre")
         if not (isinstance(n, str) and NOMBRE_OK.match(n)):
-            raise ValueError("Jugador no valido")
+            raise ValueError("Ese nombre de jugador no es válido. Revisa cómo se escribe.")
         razon = d.get("razon") or ""
         if razon:
             razon = " " + _texto(razon, 100)
@@ -235,11 +235,11 @@ def accion(d):
             return 0, _lista_blanca_activa(op == "on")
         n = d.get("nombre")
         if op not in ("add", "remove") or not (isinstance(n, str) and NOMBRE_OK.match(n)):
-            raise ValueError("Datos no validos")
+            raise ValueError("Ese nombre de jugador no es válido. Revisa cómo se escribe.")
         anotar(f"lista blanca {op} {n}")
         if op == "remove":
             _lista_quitar(n)
-            return 0, f"{n} se quito de la lista blanca."
+            return 0, f"Quitaste a {n} de la lista blanca."
         return _lista_agregar(n)
     if tipo == "arreglar":
         clave = d.get("id")
@@ -247,12 +247,12 @@ def accion(d):
             anotar("lista blanca on (desde seguridad)")
             return 0, _lista_blanca_activa(True)
         if clave not in ARREGLOS:
-            raise ValueError("Arreglo desconocido")
+            raise ValueError(OPCION_RARA)
         titulo, cmd, como_root = ARREGLOS[clave]
         if "{RED}" in cmd:
             red = red_casa()
             if not red:
-                return 1, "Para esto hay que entrar al servidor con su IP de casa (ej. 192.168.1.50), no con un nombre o IP de internet."
+                return 1, "Entra a la PC del servidor con su IP de casa (por ejemplo 192.168.1.50) y prueba otra vez."
             cmd = cmd.replace("{RED}", red)
         cmd = cmd.replace("{CASA}", f"/home/{SESION.usuario}")
         codigo, out, err = SESION.root(cmd) if como_root else SESION.ejecutar(cmd)
@@ -261,26 +261,26 @@ def accion(d):
     if tipo == "password":
         nueva = d.get("nueva")
         if not isinstance(nueva, str) or len(nueva) < 10 or ":" in nueva or "\n" in nueva:
-            raise ValueError("La contrasena debe tener al menos 10 caracteres (sin ':').")
+            raise ValueError("La contraseña necesita 10 letras o más, y no puede llevar dos puntos (:).")
         codigo, out, err = SESION.root("chpasswd", extra=f"{SESION.usuario}:{nueva}\n")
         if codigo == 0:
             SESION.cambiar_pw(nueva)
         anotar(f"contrasena de {SESION.usuario} cambiada -> {'ok' if codigo == 0 else 'error'}")
-        return codigo, "Contrasena cambiada." if codigo == 0 else (out + err).strip()
+        return codigo, "Contraseña cambiada." if codigo == 0 else (out + err).strip()
     if tipo == "nombre_mensajes":
         CONFIG["nombre_mensajes"] = _texto(d.get("valor"), 24)
         guardar(CONFIG_F, CONFIG)
         return 0, "Guardado."
-    raise ValueError("Accion desconocida")
+    raise ValueError(OPCION_RARA)
 
 
 def prender():
     """Wake-on-LAN: manda el 'paquete magico' a la red de casa."""
     macs = CONFIG.get("macs") or []
     if not macs:
-        return False, "Todavia no conozco la direccion de red de la PC del servidor. Entra una vez con el panel mientras esta prendida."
+        return False, "Todavía no conozco la PC del servidor. Entra una vez mientras está prendida y después podré prenderla."
     enviados = _wol(macs, CONFIG.get("host", ""))
     anotar("senal de encendido (Wake-on-LAN) enviada")
     solo_wifi = all(m.get("wifi") for m in macs)
-    return enviados > 0, ("Senal de encendido enviada. Si en 2 minutos no prende, lee la nota de abajo."
-                          + (" Ojo: la PC del servidor esta conectada por WiFi, y casi ninguna prende por WiFi." if solo_wifi else ""))
+    return enviados > 0, ("Le avisé a la PC que se prenda. Si en 2 minutos no prende, lee la nota de abajo."
+                          + (" Ojo: la PC del servidor está conectada por WiFi, y casi ninguna prende por WiFi." if solo_wifi else ""))

@@ -13,7 +13,7 @@ var Actualizacion = {     // var: pintarSesion la puede leer aunque se llame ant
       this.pintarBarra();
       if (aMano && !i.error) aviso(i.lista ? "La actualización está lista." : "Descargando actualización…");
     } else if (i.hay) this.mostrar(aMano);     // no se puede instalar sola (carpeta protegida...): "Descargar" abre la pagina
-    else if (aMano) aviso(i.error || `Ya tienes la version mas nueva (${i.actual}).`, i.error ? "mal" : "bien");
+    else if (aMano) aviso(i.error || `Ya tienes la versión más nueva (${i.actual}).`, i.error ? "mal" : "bien");
     clearTimeout(this.sondeo);
     if (i.descargando) this.sondeo = setTimeout(() => this.revisar(false), 3000);
     // otro proceso tenia la actualizacion ocupada: se vuelve a probar en un rato
@@ -28,7 +28,7 @@ var Actualizacion = {     // var: pintarSesion la puede leer aunque se llame ant
     if (i.descargando) vaciar(caja, el("span", { class: "act-bajando" }, el("span", { class: "girando", "aria-hidden": "true" }), "Descargando actualización…"));
     else if (i.lista) vaciar(caja, boton("Reiniciar para actualizar", "reiniciar", "mini act-reiniciar", () => this.reiniciar()));
     else if (i.error) {
-      vaciar(caja, el("span", { class: "act-error", title: i.error }, ico("alerta"), "Falló la actualización"),
+      vaciar(caja, el("span", { class: "act-error", title: i.error }, ico("alerta"), "No se pudo actualizar"),
         boton("Reintentar", null, "mini gris", () => this.revisar(true)));
       if (this.errorAvisado !== i.error) { this.errorAvisado = i.error; aviso(i.error, "mal"); }     // el detalle, una vez
     }
@@ -41,13 +41,13 @@ var Actualizacion = {     // var: pintarSesion la puede leer aunque se llame ant
     if (viejo) viejo.remove();
     const caja = el("div", { id: "bannerActualizacion", class: "banner-act", role: "status" },
       orbe("descarga", ""),
-      el("div", { class: "fila-item-txt" }, el("b", {}, `Hay una version nueva de BlockHost: ${i.nueva}`),
+      el("div", { class: "fila-item-txt" }, el("b", {}, `Hay una versión nueva de BlockHost: ${i.nueva}`),
         el("span", { class: "muted peq" }, `Tienes la ${i.actual}. Tus servidores y mundos no se tocan.`)),
       el("div", { class: "grupo-btn" },
         i.notas ? boton("Novedades", "lista", "mini gris", () => modal([orbe("info", ""), "Novedades de la " + i.nueva],
           el("pre", { class: "notas-version" }, i.notas), [{ texto: "Cerrar", valor: null }])) : null,
-        boton("Descargar", "descarga", "mini", () => hacer({ tipo: "abrir_pagina_blockhost" }, "Abriendo la pagina de descarga...")),
-        botonIco("x", "mini gris", "Mas tarde", () => caja.remove())));
+        boton("Descargar", "descarga", "mini", () => hacer({ tipo: "abrir_pagina_blockhost" }, "Abriendo la página de descarga...")),
+        botonIco("x", "mini gris", "Más tarde", () => caja.remove())));
     document.body.append(caja);
   },
   // sin preguntar: pantalla "Actualizando…", BlockHost se cierra y se vuelve a abrir en la misma seccion

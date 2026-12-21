@@ -85,7 +85,7 @@ class PruebaActivar(unittest.TestCase):
         w = FalsoWin()
         r = S.activar_agente_windows(w=w, pedir=lambda d: "x", espera_s=0.5)
         self.assertFalse(r["ok"])
-        self.assertIn("agente no arranc", r["error"])
+        self.assertIn("no pudo prepararse", r["error"])
         self.assertIn(("lanzar",), w.llamadas)
 
     def test_archivo_viejo_sin_agente_vivo_se_ignora(self):
@@ -118,7 +118,7 @@ class PruebaActivar(unittest.TestCase):
     def test_firewall_sigue_cerrado_tras_uac(self):
         w = FalsoWin(abiertos=(), abre=False)
         r = S.activar_agente_windows(w=w, pedir=lambda d: "1", espera_s=0.5)
-        self.assertEqual(r, {"ok": False, "error": "Windows no dejo abrir la conexion. Acepta el permiso e intenta otra vez."})
+        self.assertEqual(r, {"ok": False, "error": "Windows no dejó abrir la conexión. Acepta el permiso y prueba otra vez."})
         self.assertNotIn(("lanzar",), w.llamadas)
         self.assertNotIn(("inicio", True), w.llamadas)
 
@@ -168,12 +168,12 @@ class PruebaPedirCodigo(unittest.TestCase):
     def test_401_sin_credencial_nueva_explica_y_pide_reabrir(self):
         r, llamadas = self.pedir([(401, {})], releer=lambda: dict(self.D))
         self.assertEqual(llamadas, ["vieja"])                   # misma credencial: no se reintenta
-        self.assertIn("no reconoce", str(r))
+        self.assertIn("Quedó abierto un BlockHost viejo", str(r))
         self.assertIn("Cierra BlockHost por completo", str(r))
 
     def test_200_sin_codigo(self):
         r, _ = self.pedir([(200, {})])
-        self.assertIn("sin codigo", str(r))
+        self.assertIn("sin código", str(r))
 
     def test_otro_error_dice_el_numero(self):
         r, _ = self.pedir([(500, {})])

@@ -106,16 +106,16 @@ def ver():
 
 def poner(xms, xmx):
     if os.geteuid() != 0:
-        error("Hace falta root.")
+        error("Falta permiso de administrador en la PC del servidor.")
     if not (xms.isdigit() and xmx.isdigit()):
-        error("Valores no validos.")
+        error("La RAM tiene que ser un número.")
     xms, xmx = int(xms), int(xmx)
     total = ram_total()
     if not (512 <= xmx <= total - 400 and 256 <= xms <= xmx):
-        error(f"Valores fuera de rango (maximo {total - 400} MB).")
+        error(f"Esa RAM no sirve. Elige entre 512 y {total - 400} MB.")
     f, l = linea_java()
     if not f:
-        error("No se encontro como arranca Minecraft (servicio 'minecraft' con java).")
+        error("No encontré cómo se prende Minecraft en esta PC, así que no cambié la RAM.")
     with open(f) as h:
         texto = h.read()
 
@@ -130,22 +130,25 @@ def poner(xms, xmx):
     with open(f, "w") as h:
         h.write(nuevo)
     subprocess.run(["systemctl", "daemon-reload"], check=False)
-    salir({"ok": True, "mensaje": f"Memoria de Minecraft: minimo {xms} MB, maximo {xmx} MB."})
+    salir({"ok": True, "mensaje": f"RAM de Minecraft: mínimo {xms} MB, máximo {xmx} MB."})
 
 
 def deshacer():
     if os.geteuid() != 0:
-        error("Hace falta root.")
+        error("Falta permiso de administrador en la PC del servidor.")
     for f in archivos_servicio() + [f for f in subprocess.run(["systemctl", "show", SERVICIO, "-p", "FragmentPath", "--value"],
                                                               capture_output=True, text=True).stdout.split()]:
         if os.path.isfile(f + ".novamc-anterior"):
             shutil.copy2(f + ".novamc-anterior", f)
             subprocess.run(["systemctl", "daemon-reload"], check=False)
-            salir({"ok": True, "mensaje": "Se volvio a la memoria anterior."})
-    error("No hay copia anterior.")
+            salir({"ok": True, "mensaje": "El servidor volvió a la RAM de antes."})
+    error("No hay una RAM anterior a la que volver.")
 
 
 if __name__ == "__main__":
+    for _s in (sys.stdout, sys.stderr):        # con LANG=C los acentos romperian la salida
+        if hasattr(_s, "reconfigure"):
+            _s.reconfigure(encoding="utf-8", errors="replace")
     a = sys.argv[1:]
     if a == ["ver"]:
         ver()

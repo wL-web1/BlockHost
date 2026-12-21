@@ -53,7 +53,7 @@ def _correr(orden):
 def proteger(carpeta, servicio="minecraft", systemd=SYSTEMD, correr=_correr):
     """Escribe el drop-in y aplica la regla ya. True si la regla quedo puesta."""
     if not RE_SERVICIO.match(servicio):
-        raise ValueError("servicio no valido")
+        raise ValueError("Ese nombre de servidor no es válido.")
     puerto = puerto_rcon(carpeta)
     destino = os.path.join(systemd, servicio + ".service.d")
     os.makedirs(destino, exist_ok=True)
@@ -65,7 +65,7 @@ def proteger(carpeta, servicio="minecraft", systemd=SYSTEMD, correr=_correr):
 
 def quitar(servicio="minecraft", systemd=SYSTEMD, correr=_correr):
     if not RE_SERVICIO.match(servicio):
-        raise ValueError("servicio no valido")
+        raise ValueError("Ese nombre de servidor no es válido.")
     try:
         os.remove(os.path.join(systemd, servicio + ".service.d", ARCHIVO))
     except FileNotFoundError:
@@ -79,7 +79,7 @@ def main(args):
             if proteger(args[1], *args[2:]):
                 print("Listo: la consola interna solo se puede usar desde esta PC.")
                 return 0
-            print("No se pudo poner la regla: falta iptables en esta PC.", file=sys.stderr)
+            print("No se pudo cerrar la consola a otras PCs: a esta le falta iptables.", file=sys.stderr)
             return 1
         if args[:1] == ["--quitar"] and len(args) in (1, 2):
             quitar(*args[1:])
@@ -92,4 +92,7 @@ def main(args):
 
 
 if __name__ == "__main__":
+    for _s in (sys.stdout, sys.stderr):        # con LANG=C los acentos romperian la salida
+        if hasattr(_s, "reconfigure"):
+            _s.reconfigure(encoding="utf-8", errors="replace")
     sys.exit(main(sys.argv[1:]))

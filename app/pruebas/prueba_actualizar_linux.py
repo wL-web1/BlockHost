@@ -29,7 +29,7 @@ class PruebaNombre(unittest.TestCase):
             self.assertEqual(al.nombre_paquete(), "BlockHost-linux-x86_64.tar.gz")
         with self.assertRaises(ValueError) as e:
             al.nombre_paquete("riscv64")
-        self.assertEqual(str(e.exception), "Esta PC no es compatible todavía.")
+        self.assertEqual(str(e.exception), "BlockHost todavía no funciona en este tipo de PC.")
 
 
 @unittest.skipUnless(HAY_SH, "hace falta sh")

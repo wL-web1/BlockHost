@@ -98,6 +98,14 @@ class ListaBlancaWindowsArchivo(unittest.TestCase):
 
 
 class ErrorRcon(unittest.TestCase):
+    def test_entiende_los_textos_nuevos_y_los_de_una_pc_sin_actualizar(self):
+        for texto in ("la consola cerró la conexión", "RCON cerro la conexion"):
+            self.assertEqual(S._error_rcon(texto), S.RCON_APAGADO)
+        for texto in ("PermissionError: contraseña de la consola incorrecta", "contrasena RCON incorrecta"):
+            self.assertIn("no coincide", S._error_rcon(texto))
+        for texto in ("RuntimeError: La consola (RCON) está apagada en server.properties", "RCON no esta activado en server.properties"):
+            self.assertIn("enable-rcon=true", S._error_rcon(texto))
+
     def test_apagado(self):
         self.assertEqual(S._error_rcon("Traceback...\nConnectionRefusedError: [Errno 111] Connection refused"), S.RCON_APAGADO)
 

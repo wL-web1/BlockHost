@@ -18,8 +18,9 @@ from raiz_cliente import PW_MALA_SUDO
 CASA_APP = os.path.join(os.path.expanduser("~"), ".local", "share", "BlockHost")
 AYUDANTE = "/usr/local/lib/blockhost/raiz_agente.py"
 PYTHON = "/usr/bin/python3"
-VERSION_AYUDANTE = "2"
+VERSION_AYUDANTE = "3"
 ERROR_PW = "La contraseña no es correcta."
+NO_ACTIVO = "No se pudo activar el acceso desde otras PCs. Prueba otra vez."
 NO_SUDO = "No uses sudo: escribe solo  BlockHost --servidor"
 _cache_viejo = [0.0, False]
 
@@ -130,13 +131,13 @@ def _instalar(pw, exe, correr):
     except subprocess.TimeoutExpired:
         return "Tardó demasiado. Prueba otra vez."
     except OSError:
-        return "No se pudo pedir permiso (falta sudo)."
+        return "No se pudo pedir permiso: a esta PC le falta sudo."
     j = _resultado_instalador(r.stdout)
     if j is not None:
-        return None if j.get("ok") and r.returncode == 0 else str(j.get("error") or "No se pudo activar el acceso desde otras PCs.")
+        return None if j.get("ok") and r.returncode == 0 else str(j.get("error") or NO_ACTIVO)
     if r.returncode != 0:
-        return ERROR_PW if PW_MALA_SUDO.search(r.stderr or "") else "No se pudo activar el acceso desde otras PCs."
-    return "No se pudo activar el acceso desde otras PCs."
+        return ERROR_PW if PW_MALA_SUDO.search(r.stderr or "") else NO_ACTIVO
+    return NO_ACTIVO
 
 
 def _verificar_pw(pw, correr):
@@ -147,10 +148,10 @@ def _verificar_pw(pw, correr):
     except subprocess.TimeoutExpired:
         return "Tardó demasiado. Prueba otra vez."
     except OSError:
-        return "No se pudo pedir permiso (falta sudo)."
+        return "No se pudo pedir permiso: a esta PC le falta sudo."
     if r.returncode == 0:
         return None
-    return ERROR_PW if PW_MALA_SUDO.search(r.stderr or "") else "No se pudo activar el acceso desde otras PCs."
+    return ERROR_PW if PW_MALA_SUDO.search(r.stderr or "") else NO_ACTIVO
 
 
 def _instalar_y_esperar(pw, app, correr, espera_s):
@@ -177,10 +178,10 @@ def actualizar_ayudante(pw, app, correr=subprocess.run, espera_s=15):
         d, error = _instalar_y_esperar(pw, app, correr, espera_s)
         if error:
             return {"ok": False, "error": error}
-        return {"ok": True} if d else {"ok": False, "error": "El agente no arrancó. Prueba otra vez en un momento."}
+        return {"ok": True} if d else {"ok": False, "error": "Esta PC no pudo prepararse. Prueba otra vez en un momento."}
     except Exception as e:
         app.anotar(f"actualizar ayudante (Linux): {type(e).__name__}")
-        return {"ok": False, "error": "No se pudo actualizar BlockHost en esta PC."}
+        return {"ok": False, "error": "No se pudo actualizar BlockHost en esta PC. Prueba otra vez."}
 
 
 def _como_root():
@@ -198,16 +199,19 @@ def activar(pw, app, correr=subprocess.run, espera_s=15):
             if error:
                 return {"ok": False, "error": error}
         if not d:
-            return {"ok": False, "error": "El agente no arrancó. Prueba otra vez en un momento."}
+            return {"ok": False, "error": "Esta PC no pudo prepararse. Prueba otra vez en un momento."}
         codigo = app._pedir_codigo_local(d)
         return {"ok": True, "codigo": codigo, "nombre": socket.gethostname(), "expira_s": 300}
     except Exception as e:
         app.anotar(f"activar agente (Linux): {type(e).__name__}")
-        return {"ok": False, "error": str(e) if isinstance(e, RuntimeError) else "No se pudo activar el acceso desde otras PCs."}
+        return {"ok": False, "error": str(e) if isinstance(e, RuntimeError) else NO_ACTIVO}
 
 
 def cli(argv, app):
     """BlockHost --servidor | --codigo --json | --version. -> codigo de salida."""
+    for salida in (sys.stdout, sys.stderr):        # con LANG=C los acentos romperian la salida
+        if hasattr(salida, "reconfigure"):
+            salida.reconfigure(encoding="utf-8", errors="replace")
     if "--version" in argv:
         print(app.VERSION)
         return 0
@@ -218,10 +222,10 @@ def cli(argv, app):
         d = app._agente_local()
         try:
             if not d:
-                raise RuntimeError("El acceso con código no está activo. Usa: BlockHost --servidor")
+                raise RuntimeError("Esta PC todavía no da códigos. Escribe primero: BlockHost --servidor")
             codigo = app._pedir_codigo_local(d)
         except Exception as e:
-            print(json.dumps({"error": str(e) if isinstance(e, RuntimeError) else "No se pudo pedir el código."}, ensure_ascii=False))
+            print(json.dumps({"error": str(e) if isinstance(e, RuntimeError) else "No se pudo pedir el código. Prueba otra vez."}, ensure_ascii=False))
             return 1
         print(json.dumps({"codigo": codigo, "nombre": socket.gethostname(), "expira_s": 300,
                           "puerto": d["puerto"], "huella": d["huella"]}))
@@ -234,9 +238,9 @@ def cli(argv, app):
         r = activar(pw, app)
         pw = None
         if not r.get("ok"):
-            print(r.get("error") or "No se pudo activar.")
+            print(r.get("error") or NO_ACTIVO)
             return 1
-        print(f"\nTu PC: {r['nombre']}\n\n    CÓDIGO:  {r['codigo']}\n\nEn la otra PC abre BlockHost, toca En otra PC y luego Sí")
+        print(f"\nTu PC: {r['nombre']}\n\n    Código:  {r['codigo']}\n\nEn la otra PC abre BlockHost, toca En otra PC y luego Sí")
         print(f"(El código vale {r['expira_s'] // 60} minutos.)")
         return 0
     print("Uso: BlockHost --servidor | --codigo --json | --version", file=sys.stderr)

@@ -13,6 +13,7 @@
 
 /docs/*
 !/docs/DISENO.md
+!/docs/TEXTOS.md
 
 /app/*
 !/app/*.py

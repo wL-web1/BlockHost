@@ -57,7 +57,7 @@ ESPERA_ENTRE_DESPERTARES = 60  # rate limit: un despertar por minuto
 MAX_DESPERTANDO = 300          # 5 min esperando que el ping responda
 INTERVALOS = {"despierto": 30, "durmiendo": 5, "despertando": 5, "apagado": 10}
 
-MENSAJE_PRENDIENDO = "El servidor se esta prendiendo. Vuelve a entrar en 1 minuto."
+MENSAJE_PRENDIENDO = "El servidor se está prendiendo. Vuelve a entrar en 1 minuto."
 MOTD_DORMIDO = "Servidor dormido - entra para despertarlo"
 
 
@@ -142,7 +142,7 @@ class LectorSocket:
         self.sock.settimeout(restante)
         d = self.sock.recv(n)
         if not d:
-            raise ConnectionError("conexion cerrada")
+            raise ConnectionError("conexión cerrada")
         return d
 
     def byte(self):
@@ -884,21 +884,21 @@ def _guardar_config_usuario(pw, cambios):
 
 def cmd_instalar(usuario, minutos_txt, ejecutar=systemctl_real):
     if not RE_USUARIO.match(usuario or ""):
-        return {"ok": False, "error": "Usuario invalido."}
+        return {"ok": False, "error": "BlockHost no puede usar ese nombre de usuario de Linux."}
     if not re.fullmatch(r"\d{1,4}", minutos_txt or "") or not MIN_MINUTOS <= int(minutos_txt) <= MAX_MINUTOS:
-        return {"ok": False, "error": "Los minutos deben ser un numero entre %d y %d." % (MIN_MINUTOS, MAX_MINUTOS)}
+        return {"ok": False, "error": "Escribe un número de minutos entre %d y %d." % (MIN_MINUTOS, MAX_MINUTOS)}
     minutos = int(minutos_txt)
     if not es_root():
-        return {"ok": False, "error": "Hace falta root."}
+        return {"ok": False, "error": "Falta permiso de administrador en la PC del servidor."}
     try:
         pw = _home_de_usuario(usuario)
     except KeyError:
-        return {"ok": False, "error": "No existe el usuario %s." % usuario}
+        return {"ok": False, "error": "No existe el usuario %s en esa PC." % usuario}
     cfg = normalizar_config(leer_json_dict(os.path.join(pw.pw_dir, "BlockHost", "config.json")) or {}, pw.pw_dir)
     servicio = cfg["servicio"]
     _, carga = ejecutar("show", "-p", "LoadState", "--value", servicio + ".service", timeout=30)
     if carga.strip() != "loaded":
-        return {"ok": False, "error": "No existe el servicio %s." % servicio}
+        return {"ok": False, "error": "No encontré el servidor (%s) en esa PC." % servicio}
 
     # 1) copia del script en un lugar que solo root puede cambiar
     os.makedirs(DIR_LIB, 0o755, exist_ok=True)
@@ -919,15 +919,15 @@ def cmd_instalar(usuario, minutos_txt, ejecutar=systemctl_real):
     # 4) systemd
     rc, salida = ejecutar("daemon-reload", timeout=60)
     if rc != 0:
-        return {"ok": False, "error": "daemon-reload fallo: " + salida[:200]}
+        return {"ok": False, "error": "No se pudo activar el servidor dormido: " + salida[:200]}
     _, act = ejecutar("is-active", NOMBRE_UNIDAD + ".service", timeout=20)
     rc, salida = ejecutar("enable", NOMBRE_UNIDAD + ".service", timeout=60)
     if rc != 0:
-        return {"ok": False, "error": "No se pudo habilitar: " + salida[:200]}
+        return {"ok": False, "error": "No se pudo activar el servidor dormido: " + salida[:200]}
     rc, salida = ejecutar("restart" if act.strip() == "active" else "start", NOMBRE_UNIDAD + ".service", timeout=60)
     if rc != 0:
-        return {"ok": False, "error": "No se pudo iniciar: " + salida[:200]}
-    return {"ok": True, "mensaje": "Auto-apagado activado: %d minutos sin jugadores." % minutos}
+        return {"ok": False, "error": "No se pudo activar el servidor dormido: " + salida[:200]}
+    return {"ok": True, "mensaje": "Listo: el servidor se apaga tras %d minutos sin nadie." % minutos}
 
 
 def _usuario_instalado(ruta_unidad=RUTA_UNIDAD):
@@ -941,7 +941,7 @@ def _usuario_instalado(ruta_unidad=RUTA_UNIDAD):
 
 def cmd_desinstalar(ejecutar=systemctl_real):
     if not es_root():
-        return {"ok": False, "error": "Hace falta root."}
+        return {"ok": False, "error": "Falta permiso de administrador en la PC del servidor."}
     usuario = _usuario_instalado()
     pw = None
     if usuario:
@@ -976,7 +976,7 @@ def cmd_desinstalar(ejecutar=systemctl_real):
         if act.strip() not in ("active", "activating", "reloading"):
             rc, salida = ejecutar("start", servicio + ".service")
             if rc != 0:
-                error = "Se quito el despertador pero Minecraft no prendio: " + salida[:200]
+                error = "El servidor dormido se desactivó, pero Minecraft no prendió: " + salida[:200]
     if pw:
         try:
             _guardar_config_usuario(pw, {"activo": False})
@@ -985,7 +985,7 @@ def cmd_desinstalar(ejecutar=systemctl_real):
             pass
     if error:
         return {"ok": False, "error": error}
-    return {"ok": True, "mensaje": "Auto-apagado desactivado." + (" Minecraft se esta prendiendo." if dormido else "")}
+    return {"ok": True, "mensaje": "Listo: el servidor ya no se apaga solo." + (" Minecraft se está prendiendo." if dormido else "")}
 
 
 def main(argv):
@@ -1012,9 +1012,12 @@ def main(argv):
             print(json.dumps({"instalado": False, "activo": False, "minutos": MINUTOS_DEFECTO,
                               "estado": "desconocido", "desde": None, "vacio_desde": None, "jugadores": None}))
             return 0
-        print(json.dumps({"ok": False, "error": "Error inesperado: %s" % str(e)[:200]}))
+        print(json.dumps({"ok": False, "error": "Algo salió mal (%s). Prueba otra vez." % str(e)[:200]}))
         return 1
 
 
 if __name__ == "__main__":
+    for _s in (sys.stdout, sys.stderr):        # con LANG=C los acentos romperian la salida
+        if hasattr(_s, "reconfigure"):
+            _s.reconfigure(encoding="utf-8", errors="replace")
     sys.exit(main(sys.argv[1:]))

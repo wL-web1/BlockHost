@@ -4,8 +4,8 @@
 // ============================================================ INICIO
 const histCPU = [], histRAM = [];
 const botonCopiar = t => botonIco("copiar", "mini gris", "Copiar " + t, () => navigator.clipboard.writeText(t).then(() => aviso("Copiado: " + t)));
-const ESTADOS_SRV = { linea: ["ok", "En linea"], lento: ["aviso", "Responde lento"], durmiendo: ["dormido", "Durmiendo"],
-  despertando: ["aviso", "Despertando"], iniciando: ["aviso", "Iniciando"], apagado: ["critico", "Apagado"] };
+const ESTADOS_SRV = { linea: ["ok", "Prendido"], lento: ["aviso", "Responde lento"], durmiendo: ["dormido", "Durmiendo"],
+  despertando: ["aviso", "Despertando"], iniciando: ["aviso", "Prendiendo"], apagado: ["critico", "Apagado"] };
 definir("inicio", {
   cada: () => 8000,
   crear(r) {
@@ -24,7 +24,7 @@ definir("inicio", {
     this.diag = el("div");
     this.queSigue = el("div");
     this.pasos = el("div");
-    this.tarjetaDirs = el("section", { class: "tarjeta" }, h3(0, 0, "Como entrar", el("span", { class: "acciones" }, this.btnEditar)), this.dirs);
+    this.tarjetaDirs = el("section", { class: "tarjeta" }, h3(0, 0, "Cómo entrar", el("span", { class: "acciones" }, this.btnEditar)), this.dirs);
     vaciar(r,
       el("section", { class: "tarjeta hero" },
         el("div", { class: "hero-fila" }, this.iconoSrv, el("div", { class: "hero-txt" }, this.cajaNombre, this.datosSrv), el("span", { class: "espacio" }), this.accionesSrv),
@@ -36,7 +36,7 @@ definir("inicio", {
       this.stats,
       el("div", { class: "rejilla dos" },
         this.tarjetaDirs,
-        el("section", { class: "tarjeta" }, h3(0, 0, "Jugadores conectados", el("span", { class: "acciones" }, boton("Ver jugadores", null, "gris mini", () => irA("jugadores")))), this.jug)));
+        el("section", { class: "tarjeta" }, h3(0, 0, "Jugando ahora", el("span", { class: "acciones" }, boton("Ver jugadores", null, "gris mini", () => irA("jugadores")))), this.jug)));
   },
   async cargar() {
     // servidor dormido: se pregunta cada ~30 s, sin esperar; si falla (version vieja) se ignora
@@ -63,7 +63,7 @@ definir("inicio", {
     histCPU.push(cpu); histRAM.push(mem.usada_pct); if (histCPU.length > 60) { histCPU.shift(); histRAM.shift(); }
     const stat = (icono, nom, pct, texto, det, c) => dato(icono, nom, texto, det, barra(pct, c, "inicio-" + icono));
     vaciar(this.stats,
-      stat("cpu", "Procesador", cpu, num(cpu, 0) + "%", `${e.sistema.nucleos} nucleos`),
+      stat("cpu", "Procesador", cpu, num(cpu, 0) + "%", `${e.sistema.nucleos} núcleos`),
       stat("ram", "Memoria", mem.usada_pct, num(mem.usada_pct, 0) + "%", `${mbTxt(mem.usada_mb)} de ${mbTxt(mem.total_mb)}`),
       stat("temp", "Temperatura", temp || 0, temp ? num(temp, 0) + " °C" : "—", temp >= 80 ? "Caliente" : "Normal", temp >= 80 ? "rojo" : temp >= 70 ? "naranja" : "verde"),
       stat("disco", "Disco", disco, num(disco, 0) + "%", `${num(e.disco.libre_gb)} GB libres`));
@@ -82,7 +82,7 @@ definir("inicio", {
   async revisar(manual) {
     if (this.diagCargando) return;
     this.diagCargando = true; this.diagHora = Date.now();
-    try { this.d = await api("/api/diagnostico"); this.pintarDiag(); if (manual && !this.visibles().length) aviso("No encontre problemas. Todo se ve bien."); }
+    try { this.d = await api("/api/diagnostico"); this.pintarDiag(); if (manual && !this.visibles().length) aviso("No encontré problemas. Todo se ve bien."); }
     catch (e) { if (manual) aviso(e.message, "mal"); }
     finally { this.diagCargando = false; }
   },
@@ -97,7 +97,7 @@ definir("inicio", {
     const NIVEL = { mal: "CRITICO", aviso: "AVISO", info: "INFO" };
     const grave = lista.some(p => p.nivel === "mal");
     vaciar(this.diag, el("section", { class: "tarjeta diag" + (grave ? " grave" : "") },
-      h3(0, 0, grave ? "Que paso" : "Para que sepas", el("span", { class: "acciones" },
+      h3(0, 0, grave ? "Qué pasó" : "Para que sepas", el("span", { class: "acciones" },
         boton("Copiar para pedir ayuda", "copiar", "gris mini", () => this.copiarAyuda()),
         boton("Ver registro", "registro", "gris mini", () => this.verRegistro()))),
       el("div", { class: "columna" }, lista.map(p => alerta(NIVEL[p.nivel] || "INFO", p.titulo, p.texto,
@@ -113,13 +113,13 @@ definir("inicio", {
     if (a.ir) return irA(a.ir);
     if (a.accion.tipo === "aceptar_eula") {
       const r = await modal([orbe("info"), "Licencia de Minecraft (EULA)"], el("div", { class: "columna" },
-        el("p", {}, "Para prender un servidor, Mojang pide aceptar su licencia. Puedes leerla completa antes de decidir."),
+        el("p", {}, "Mojang pide aceptar su licencia para prender el servidor. Puedes leerla completa antes de decidir."),
         el("div", {}, boton("Leer la EULA", "enlace", "gris mini", () => api("/api/instalar/eula", {}).catch(e => aviso(e.message, "mal"))))),
-        [{ texto: "Cancelar", clase: "gris", valor: false }, { texto: "La lei y la acepto", valor: true }]);
+        [{ texto: "Cancelar", clase: "gris", valor: false }, { texto: "La leí y la acepto", valor: true }]);
       if (!r) return;
       return hacer({ ...a.accion, acepto: true }).then(() => this.revisar(false));
     }
-    if (a.confirmar && !await confirmar(p.titulo, a.confirmar)) return;
+    if (a.confirmar && !await confirmar(p.titulo, a.confirmar, false, a.texto || "Arreglar")) return;
     const r = await hacer(a.accion);
     if (r.ok) setTimeout(() => this.revisar(false), 1500);
   },
@@ -129,16 +129,16 @@ definir("inicio", {
       ...(d.problemas || []).map(p => `- ${p.titulo}${p.linea ? "  [" + p.linea + "]" : ""}`),
       "", `Estado: ${s.activo || "?"} (${s.sub || "?"}), resultado: ${s.resultado || "?"}, reinicios: ${s.reinicios ?? "?"}`,
       ultimoEstado && ultimoEstado.minecraft && ultimoEstado.minecraft.estado && ultimoEstado.minecraft.estado.version ? "Minecraft: " + ultimoEstado.minecraft.estado.version : "",
-      "", "Registro (sin IPs ni contrasenas):", "```", d.registro || "(vacio)", "```"].join("\n");
+      "", "Registro (sin IPs ni contraseñas):", "```", d.registro || "(vacío)", "```"].join("\n");
   },
   copiarAyuda() {
-    navigator.clipboard.writeText(this.textoAyuda()).then(() => aviso("Copiado. Pegalo en Discord o donde pidas ayuda (ya no tiene IPs ni contrasenas)."));
+    navigator.clipboard.writeText(this.textoAyuda()).then(() => aviso("Copiado. Pégalo en Discord o donde pidas ayuda. Ya no tiene IPs ni contraseñas."));
   },
   verRegistro() {
     const d = this.d || {};
     modal([orbe("registro"), "Registro del servidor"], el("div", { class: "columna" },
-      el("p", { class: "muted peq" }, (d.crash ? `Incluye el informe de fallo ${d.crash}. ` : "") + "Se quitaron IPs, contrasenas y nombres de carpetas personales."),
-      el("pre", { class: "registro-diag" }, d.registro || "(vacio)")),
+      el("p", { class: "muted peq" }, (d.crash ? `Incluye el informe del cierre ${d.crash}. ` : "") + "Ya no tiene IPs, contraseñas ni nombres de tus carpetas."),
+      el("pre", { class: "registro-diag" }, d.registro || "(vacío)")),
       [{ texto: "Copiar para pedir ayuda", clase: "gris", icono: "copiar", valor: () => this.copiarAyuda() }, { texto: "Cerrar" }]);
   },
   dormido() { const d = this.desp || {}; return d.estado === "durmiendo" || d.estado === "despertando"; },
@@ -153,26 +153,26 @@ definir("inicio", {
     const prendido = !!sv.activo;
     // barra superior: estado + un boton principal
     vaciar($("#estadoSrv"), pill());
-    vaciar($("#accionSrv"), prendido ? boton("Detener", "stop", "gris", () => servicio("minecraft", "stop"))
+    vaciar($("#accionSrv"), prendido ? boton("Apagar", "stop", "gris", () => servicio("minecraft", "stop"))
       : boton("Prender", "play", "verde", () => servicio("minecraft", "start")));
     // tarjeta del servidor
     const partes = [est.version ? `Minecraft ${est.version}` : null,
       est.en_linea ? `${est.jugadores} / ${est.max_jugadores} jugadores` : null,
-      prendido && sv.activo_s != null ? `encendido hace ${dur(sv.activo_s)}` : null].filter(Boolean);
+      prendido && sv.activo_s != null ? `prendido hace ${dur(sv.activo_s)}` : null].filter(Boolean);
     vaciar(this.datosSrv, pill(), partes.map(t => el("span", { class: "muted" }, t)));
     const revisarBtn = botonIco("seguridad", "gris", "Buscar problemas", () => this.revisar(true));
     vaciar(this.accionesSrv, prendido
-      ? [revisarBtn, boton("Reiniciar", "reiniciar", "gris", () => servicio("minecraft", "restart")), boton("Detener", "stop", "rojo", () => servicio("minecraft", "stop"))]
+      ? [revisarBtn, boton("Reiniciar", "reiniciar", "gris", () => servicio("minecraft", "restart")), boton("Apagar", "stop", "rojo", () => servicio("minecraft", "stop"))]
       : [revisarBtn, boton("Prender", "play", "verde", () => servicio("minecraft", "start"))]);
     // diagnostico: al entrar, cuando cambia el estado y cada 2 min (si hay problema, cada 30 s)
     const firma = st + "|" + (sv.estado || "") + "|" + (sv.reinicios || 0);
     const problema = /failed/.test(sv.estado || "") || st === "lento";
     if (firma !== this.diagFirma || Date.now() - (this.diagHora || 0) > (problema ? 30000 : 120000)) { this.diagFirma = firma; this.revisar(false); }
-    vaciar(this.notaSrv, st === "durmiendo" ? el("p", { class: "muted peq nota-dormido" }, ico("luna"), "Se apago porque nadie jugaba. Se prende solo cuando alguien intenta entrar.") : null);
+    vaciar(this.notaSrv, st === "durmiendo" ? el("p", { class: "muted peq nota-dormido" }, ico("luna"), "Se apagó porque nadie jugaba. Se prende solo cuando alguien intenta entrar.") : null);
     const nombres = est.nombres || [];
     vaciar(this.jug, nombres.length
       ? el("div", { class: "chips-jug" }, nombres.map(n => el("span", { class: "chip-jug en-linea" + (esNuevo("inicio", n) ? " entra" : ""), title: n.startsWith(".") ? "Bedrock" : "Java" }, avatar(n), el("span", {}, n))))
-      : el("p", { class: "muted" }, est.en_linea ? "Nadie conectado ahora." : "El servidor no esta en linea."));
+      : el("p", { class: "muted" }, est.en_linea ? "Nadie está jugando ahora." : "Cuando el servidor esté prendido, aquí ves quién juega."));
     Guia.pintar(this);
   },
   pintarDirs() {
@@ -232,7 +232,7 @@ definir("inicio", {
           c.addEventListener("input", () => { d[k] = c.value; }); return c; };
         return el("div", { class: "editor-fila" },
           campo("para", "Para (ej. Java por internet)", { maxlength: "40" }),
-          campo("direccion", "Direccion (ej. algo.ply.gg)", { maxlength: "100", spellcheck: "false" }),
+          campo("direccion", "Dirección (ej. algo.ply.gg)", { maxlength: "100", spellcheck: "false" }),
           campo("puerto", "Puerto", { maxlength: "5", inputmode: "numeric", class: "corto" }),
           campo("nota", "Nota (opcional)", { maxlength: "80" }),
           botonIco("basura", "gris", "Quitar", () => { filas.splice(i, 1); pintar(); }));
@@ -242,7 +242,7 @@ definir("inicio", {
         p.sugeridas.length ? boton("Agregar las de casa", "inicio", "mini gris", () => { filas.push(...p.sugeridas.map(x => ({ ...x }))); filas = filas.filter(f => f.para || f.direccion).slice(0, 12); pintar(); }) : null);
     };
     pintar();
-    const prom = modal("Como entrar", el("div", { class: "columna" },
+    const prom = modal("Cómo entrar", el("div", { class: "columna" },
       el("label", { class: "campo" }, el("span", {}, "Nombre del servidor"), nombre),
       el("div", { class: "campo" }, el("span", {}, "Direcciones"), caja), botonesExtra),
       [{ texto: "Cancelar", clase: "gris", valor: false }, { texto: "Guardar", icono: "check", valor: true }]);
@@ -289,7 +289,7 @@ const Guia = {
     const remoto = sesionInfo.modo !== "local";
     if (s.sinRespuesta) return remoto
       ? { icono: "energia", color: "rojo", titulo: "La PC del servidor no responde", texto: "Puede estar apagada o sin internet.", boton: ["Prender la PC", "energia", () => this.prenderPC()] }
-      : { icono: "alerta", color: "rojo", titulo: "No pude leer el servidor", texto: "Prueba otra vez en unos segundos.", boton: ["Reintentar", "reiniciar", () => ini.cargar().catch(e => aviso(e.message, "mal"))] };
+      : { icono: "alerta", color: "rojo", titulo: "No se pudo leer el servidor", texto: "Prueba otra vez en unos segundos.", boton: ["Reintentar", "reiniciar", () => ini.cargar().catch(e => aviso(e.message, "mal"))] };
     if (s.instalado === false) return { icono: "descarga", titulo: "Todavía no hay servidor", texto: "Créalo en unos pocos pasos.", boton: ["Crear servidor", "mas", () => irA("instalar")] };
     if (s.grave) return { icono: "alerta", color: "rojo", titulo: "El servidor tuvo un problema", texto: "Abajo dice qué pasó y cómo arreglarlo.", boton: ["Ver qué pasó", "flecha", () => this.verTarjeta(ini.diag)] };
     if (!s.st) return null;
@@ -403,9 +403,12 @@ async function guardarNombreServidor(nombre) {
 }
 
 async function servicio(nombre, acc) {
-  const txt = { start: "iniciar", stop: "detener", restart: "reiniciar" }[acc];
-  const extra = nombre === "minecraft" && acc !== "start" ? " Los jugadores conectados seran desconectados." : "";
-  if (acc !== "start" && !await confirmar("Confirmar", `¿Quieres ${txt} el servicio ${nombre}?${extra}`, acc === "stop")) return;
-  await hacer({ tipo: "servicio", nombre, accion: acc }, `Servicio ${nombre}: listo.`);
+  const verbo = { start: "Prender", stop: "Apagar", restart: "Reiniciar" }[acc];
+  const quien = { minecraft: "servidor", playit: "Playit", viaproxy: "ViaProxy" }[nombre] || nombre;
+  const saldran = { minecraft: "Los que estén jugando saldrán del servidor.", playit: "Los que entraron por internet saldrán del servidor.",
+    viaproxy: "Los que juegan en Bedrock saldrán del servidor." }[nombre] || "Puede dejar de funcionar algo del servidor.";
+  if (acc !== "start" && !await confirmar(`${verbo} ${quien}`, saldran, acc === "stop")) return;
+  const listo = { start: "Listo, se está prendiendo.", stop: "Listo, quedó apagado.", restart: "Listo, se está reiniciando." }[acc];
+  await hacer({ tipo: "servicio", nombre, accion: acc }, listo);
   setTimeout(() => { programar(); if (actual !== "inicio") PAGINAS.inicio.cargar().catch(() => {}); }, 1500);
 }

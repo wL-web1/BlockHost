@@ -87,17 +87,17 @@ def _pedir_codigo(sesion, exe):
 def _activar(sesion, version, repo, emparejar=None):
     """-> {"ok": True, "codigo", "nombre", "emparejada": bool, "id"?} o {"ok": False, "error"}."""
     if not (REPO_OK.match(repo or "") and VERSION_OK.match(version or "")):
-        return _fallo("No se pudo preparar esta PC.")
+        return _fallo("No se pudo preparar la PC del servidor. Prueba otra vez.")
     if sesion.usuario == "root":          # el agente correria como root
         return _fallo("No entres como root. Usa tu usuario normal de esa PC.")
     cod, out, _ = sesion.ejecutar("uname -m")
     paquete = PAQUETES.get(out.strip()) if cod == 0 else None
     if not paquete:
-        return _fallo("Esta PC no es compatible todavía.")
+        return _fallo("BlockHost todavía no funciona en este tipo de PC.")
     cod, out, _ = sesion.ejecutar('echo $HOME')
     casa = out.strip()
     if cod != 0 or not casa.startswith("/"):
-        return _fallo("No se pudo preparar esta PC.")
+        return _fallo("No se pudo preparar la PC del servidor. Prueba otra vez.")
     exe = f"{casa}/{DESTINO}/app/BlockHost"
 
     cod, out, _ = sesion.ejecutar(f"{shlex.quote(exe)} --version")
@@ -115,11 +115,11 @@ def _activar(sesion, version, repo, emparejar=None):
             msg = json.loads(out).get("error")
         except (ValueError, AttributeError):
             msg = None
-        return _fallo(msg or "No se pudo dejar lista esa PC.")
+        return _fallo(msg or "No se pudo dejar lista esa PC. Prueba otra vez.")
 
     info = _pedir_codigo(sesion, exe)
     if not info:
-        return _fallo("No se pudo crear el código. Intenta otra vez.")
+        return _fallo("No se pudo crear el código. Prueba otra vez.")
     res = {"ok": True, "codigo": str(info["codigo"]), "nombre": info.get("nombre") or "", "emparejada": False}
     if emparejar:
         try:
@@ -140,4 +140,4 @@ def activar(sesion, version, repo, emparejar=None, anotar=None):
     except Exception as e:
         if anotar:
             anotar("conectar con codigo: fallo " + type(e).__name__)
-        return _fallo("No se pudo preparar esta PC.")
+        return _fallo("No se pudo preparar la PC del servidor. Prueba otra vez.")

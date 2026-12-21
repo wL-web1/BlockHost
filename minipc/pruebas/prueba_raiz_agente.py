@@ -59,12 +59,12 @@ class PruebaAyudante(unittest.TestCase):
         self.assertEqual(construir("servicio", "disable", "viaproxy")[-1][1], ["/usr/bin/systemctl", "disable", "--now", "viaproxy"])
 
     def test_version(self):
-        self.assertEqual(R.VERSION_AYUDANTE, 2)
-        self.assertEqual(construir("version"), [("texto", "2")])
-        self.assertEqual(R.ejecutar(construir("version")), (0, "2"))
+        self.assertEqual(R.VERSION_AYUDANTE, 3)
+        self.assertEqual(construir("version"), [("texto", "3")])
+        self.assertEqual(R.ejecutar(construir("version")), (0, "3"))
         with contextlib.redirect_stdout(io.StringIO()) as sal:
             self.assertEqual(R.main(["version"]), 0)
-        self.assertEqual(sal.getvalue(), "2\n")
+        self.assertEqual(sal.getvalue(), "3\n")
         with self.assertRaises(R.Rechazo):
             construir("version", "x")
 

@@ -5,7 +5,7 @@ from hijos import entorno_hijo
 
 CASA_APP = os.path.join(os.path.expanduser("~"), ".local", "share", "BlockHost")
 RAIZ_AGENTE = "/usr/local/lib/blockhost/raiz_agente.py"
-NO_COMPATIBLE = "Esta PC no es compatible todavía."
+NO_COMPATIBLE = "BlockHost todavía no funciona en este tipo de PC."
 
 
 def nombre_paquete(maquina=None):
