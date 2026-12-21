@@ -71,6 +71,7 @@ function bvPaso(n) {
   $("#bvPiePregunta").classList.toggle("oculto", !serversGuardados(infoLogin).length);
   if (n === "lista") pintarGuardados();
   const caja = $(`#pantallaBienvenida .bv-paso[data-paso="${n}"]`);
+  if (n === "lista" || n === "pregunta") caja.querySelector(".login-cab").after($("#bvAviso"));      // sin servidores guardados el aviso tambien se ve
   animarEntrada(caja, "entra-modal");
   enfocarTitulo(caja);
 }

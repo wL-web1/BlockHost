@@ -266,7 +266,7 @@ class PCsConAcceso:
             _guardar_json(self.ruta, pcs)
         return cred
 
-    def validar(self, credencial: str):
+    def _de(self, credencial: str):
         if not credencial:
             return None
         h = _sha(credencial)
@@ -277,18 +277,38 @@ class PCsConAcceso:
                     encontrada = p
         return dict(encontrada) if encontrada else None
 
+    def validar(self, credencial: str):
+        """La PC de esa credencial, o None si no la hay o si ahora no puede entrar (ver por_que_no)."""
+        pc = self._de(credencial)
+        return None if pc is None or self._cerrada(pc) else pc
+
+    def por_que_no(self, credencial: str) -> str:
+        """Para quien trae una credencial buena que ahora no sirve: "pausa". Si no se conoce, ""."""
+        pc = self._de(credencial)
+        return self._cerrada(pc) if pc else ""
+
+    @staticmethod
+    def _cerrada(pc) -> str:
+        return "pausa" if pc.get("pausada") else ""
+
     def lista(self):
         with self._lock:
             # sin "permiso": PCs de antes de que hubiera permisos, que ya podian hacer todo
-            return [{**{k: p.get(k) for k in ("id", "nombre", "desde", "visto")}, "permiso": p.get("permiso", "dueno")} for p in self._cargar()]
+            return [{**{k: p.get(k) for k in ("id", "nombre", "desde", "visto")}, "permiso": p.get("permiso", "dueno"), "pausada": bool(p.get("pausada"))} for p in self._cargar()]
 
-    def poner_permiso(self, id_pc: str, permiso: str) -> bool:
+    def _cambiar(self, id_pc: str, **datos) -> bool:
         with self._lock:
             pcs = self._cargar()
             if not any(p.get("id") == id_pc for p in pcs):
                 return False
-            _guardar_json(self.ruta, [{**p, "permiso": permiso} if p.get("id") == id_pc else p for p in pcs])
+            _guardar_json(self.ruta, [{**p, **datos} if p.get("id") == id_pc else p for p in pcs])
             return True
+
+    def poner_permiso(self, id_pc: str, permiso: str) -> bool:
+        return self._cambiar(id_pc, permiso=permiso)
+
+    def pausar(self, id_pc: str, si: bool) -> bool:
+        return self._cambiar(id_pc, pausada=si)
 
     def quitar(self, id_pc: str) -> bool:
         with self._lock:

@@ -363,6 +363,91 @@ class PruebaAgente(unittest.TestCase):
         self.assertEqual(tipos - solo_locales - set(permisos.FRASES), set())
         self.assertEqual(permisos.ACCIONES_AYUDANTE - tipos, set())
 
+    # ---------- pausar, quitar y salirse ----------
+    def _local(self, ruta, **datos):
+        return self._llamar("POST", ruta, datos, cred=self.local["credencial"])[:2]
+
+    def test_pausar_corta_al_instante_y_se_reanuda_con_la_misma_credencial(self):
+        cred = self._con_permiso("ayudante")
+        self.assertEqual(self._local("/api/agente/pausar", id="pc1", pausada=True), (200, {"ok": True}))
+        for metodo, ruta in (("GET", "/api/ping"), ("POST", "/api/accion"), ("POST", "/api/agente/salir")):
+            self.assertEqual(self._llamar(metodo, ruta, {"tipo": "servicio"} if metodo == "POST" else None, cred=cred)[:2], (401, {"error": "sin_acceso", "motivo": "pausa"}))
+        pc, = self.estado["pcs"].lista()
+        self.assertEqual((pc["pausada"], pc["permiso"]), (True, "ayudante"))
+        self._local("/api/agente/pausar", id="pc1", pausada=False)
+        self.assertEqual(self._llamar("GET", "/api/ping", cred=cred)[0], 200)
+        frases = [x["frase"] for x in self.estado["bitacora"].ultimas()]
+        self.assertEqual(frases[:2], ["Le devolvió el acceso a una PC", "Pausó el acceso de una PC"])
+
+    def test_pausar_corta_lo_que_estaba_bajando(self):
+        cred = self._con_permiso("ayudante")
+        nombre = "novamc-2026-12-17_0300.tar.gz"
+        with open(os.path.join(self.casa, "respaldos", nombre), "wb") as f:
+            f.truncate(300 << 20)                            # no cabe en la red de una vez: la bajada se queda a medias
+        ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+        ctx.check_hostname, ctx.verify_mode = False, ssl.CERT_NONE
+        for cortar in (lambda: self._local("/api/agente/pausar", id="pc1", pausada=True), lambda: self._local("/api/agente/quitar", id="pc1")):
+            self.estado["pcs"].pausar("pc1", False)
+            con = http.client.HTTPSConnection("127.0.0.1", self.puerto, context=ctx, timeout=10)
+            self.addCleanup(con.close)
+            con.request("GET", "/api/agente/bajar?archivo=" + nombre, headers={"X-BlockHost-Credencial": cred})
+            r = con.getresponse()
+            self.assertEqual(len(r.read(1000)), 1000)
+            self.assertEqual(cortar()[0], 200)
+            with self.assertRaises((OSError, http.client.HTTPException)):
+                r.read()
+            fin = time.monotonic() + 5
+            while self.estado["conexiones"]._de and time.monotonic() < fin:
+                time.sleep(0.02)
+            self.assertEqual(self.estado["conexiones"]._de, {})
+
+    def test_pausar_justo_mientras_entra_una_peticion(self):
+        """Entre mirar la credencial y empezar no queda hueco: o se corta la conexion o la peticion no pasa."""
+        cred = self._con_permiso("ayudante")
+        entrar = self.estado["conexiones"].entrar
+        def en_medio(id_pc, sock):
+            self.estado["pcs"].pausar(id_pc, True)             # la pausa llega despues de la primera mirada
+            entrar(id_pc, sock)
+        with mock.patch.object(self.estado["conexiones"], "entrar", en_medio):
+            self.assertEqual(self._llamar("GET", "/api/ping", cred=cred)[0], 401)
+
+    def test_no_se_pausa_lo_que_no_se_debe(self):
+        cred = self._con_permiso("dueno")
+        self.assertEqual(self._llamar("POST", "/api/agente/pausar", {"id": "pc1", "pausada": True}, cred=cred)[0], 400)      # ella misma
+        self.assertEqual(self._local("/api/agente/pausar", id="local", pausada=True)[0], 400)      # la del servidor, desde ella misma...
+        self.assertEqual(self._llamar("POST", "/api/agente/pausar", {"id": "local", "pausada": True}, cred=cred)[:2], (200, {"ok": False}))      # ...y desde otra
+        for mal in ({"id": "pc1"}, {"id": "pc1", "pausada": "si"}, {"id": ["pc1"], "pausada": True}):
+            self.assertEqual(self._local("/api/agente/pausar", **mal)[0], 400)
+        self.assertEqual(self._llamar("POST", "/api/agente/pausar", {"id": "pc1", "pausada": True}, cred=self._con_permiso("ayudante", "pc2"))[0], 403)
+
+    def test_quien_ayuda_se_sale_solo(self):
+        cred = self._con_permiso("mirar", nombre="PC de Ana")
+        self.assertEqual(self._llamar("POST", "/api/agente/salir", {}, cred=cred)[:2], (200, {"ok": True}))
+        self.assertEqual(self._llamar("GET", "/api/ping", cred=cred)[:2], (401, {"error": "sin_acceso"}))
+        self.assertEqual((self.estado["pcs"].lista(), self.estado["bitacora"].ultimas()[0]["frase"]), ([], "Dejó de ayudar"))
+        self.assertEqual(self._local("/api/agente/salir")[0], 400)
+
+    def test_quien_hizo_que_de_una_sola_persona(self):
+        ana, beto = self._con_permiso("ayudante", "a1", "PC de Ana"), self._con_permiso("ayudante", "b1", "PC de Beto")
+        for cred in (ana, beto, ana):
+            self._accion(cred, "respaldo_ahora")
+        ver = lambda de: self._llamar("GET", "/api/agente/bitacora" + de, cred=self.local["credencial"])[1]
+        self.assertEqual({x["pc"] for x in ver("?de=b1")["lineas"]}, {"PC de Beto"})
+        self.assertEqual(ver("?de=nadie")["lineas"], [])
+        self.assertEqual([p["nombre"] for p in ver("")["personas"]], ["PC de Ana", "PC de Beto", self.estado["nombre"]])
+
+    def test_nadie_se_esconde_de_la_lista_con_letras_raras(self):
+        b = permisos.Bitacora(os.path.join(self.tmp, "b.jsonl"))
+        for raro in ("say a\u2028b", "say a\x85b", "say a\x1cb", "say \u202eabc", "say " + "z" * 500):
+            b.anotar("x", "PC", "rcon", {"comando": raro})
+        with open(os.path.join(self.tmp, "b.jsonl"), "a", encoding="utf-8") as f:
+            f.write('{"a medi')                              # se fue la luz: la que sigue no se pierde
+        b = permisos.Bitacora(os.path.join(self.tmp, "b.jsonl"))
+        b.anotar("x", "PC", "respaldo_ahora")
+        lineas = b.ultimas()
+        self.assertEqual((len(lineas), lineas[0]["tipo"], lineas[1]["dato"][-1]), (6, "respaldo_ahora", "…"))
+        self.assertTrue(all(x["dato"].isprintable() and len(x["dato"]) <= permisos.MAX_DATO for x in lineas))
+
     # ---------- pruebas ----------
     def test_emparejar_y_llamar(self):
         codigo = self.estado["codigos"].nuevo()

@@ -221,6 +221,12 @@ def _olvidar_ultimo(id_ag=None):
         guardar(CONFIG_F, CONFIG)
 
 
+def _sin_acceso(id_ag, motivo):
+    if not motivo:
+        _olvidar_ultimo(id_ag)
+    return 401, {"error": "sin_acceso", **({"motivo": motivo} if motivo else {})}
+
+
 def entrar_agente(id_ag):
     """POST /api/login {"modo":"agente","id"} -> (codigo_http, respuesta). Si la IP guardada no contesta, se busca por id."""
     s = sesion_agente_local() if id_ag == "local" else None
@@ -237,9 +243,8 @@ def entrar_agente(id_ag):
     except HuellaCambiada:
         anotar(f"ALERTA: el certificado de la PC {s.nombre} ({s.ip}) cambio; conexion rechazada")
         return peligro
-    except PermissionError:
-        _olvidar_ultimo(s.id)
-        return 401, {"error": "sin_acceso"}
+    except PermissionError as e:
+        return _sin_acceso(s.id, str(e))
     except ConnectionError:
         if s.id == "local":
             return dormida
@@ -255,9 +260,8 @@ def entrar_agente(id_ag):
             except HuellaCambiada:
                 anotar(f"ALERTA: {ip} contesto como la PC {s.nombre} pero su certificado no es el suyo; se ignoro")
                 falsa = True
-            except PermissionError:
-                _olvidar_ultimo(s.id)
-                return 401, {"error": "sin_acceso"}
+            except PermissionError as e:
+                return _sin_acceso(s.id, str(e))
             except ConnectionError:
                 pass
         else:

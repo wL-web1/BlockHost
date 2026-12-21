@@ -29,6 +29,7 @@ definir("ajustes", {
         control("Versión de BlockHost", el("span", { class: "ctl-dato" }, Actualizacion && Actualizacion.info ? Actualizacion.info.actual : "—",
           botonIco("reiniciar", "mini gris", "Buscar actualizaciones", () => Actualizacion.revisar(true))), "div"),
         control("Actualizar BlockHost solo", Actualizacion.interruptor())),
+      miAcceso(),
       el("div", { class: "pie-cat" }, boton("Cambiar de servidor", "servidor", "gris", cambiarServidor), el("span", { class: "espacio" }),
         boton("Cerrar sesión", "salir", "rojo", cerrarSesion)),
       el("p", { class: "muted peq aviso-mojang" }, "BlockHost no es un producto oficial de Minecraft. No está aprobado ni asociado con Mojang ni Microsoft."));

@@ -13,6 +13,7 @@ Todo es fijo (nombres, IPs y horas) para que dos capturas de lo mismo salgan igu
 """
 import argparse, atexit, base64, hashlib, json, os, shutil, struct, sys, tempfile, threading, zlib
 from http.server import ThreadingHTTPServer
+from urllib.parse import parse_qsl
 
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..")))
 sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "..", "minipc")))
@@ -272,8 +273,8 @@ class Panel:
         self.lugares, self.fijados = [] if vacio else _lugares(self.respaldos), [] if vacio else ["novamc-2026-01-12_0400.tar.gz"]
         self.avisos_respaldos = [] if vacio else [{"nivel": "AVISO", "titulo": "No se pudo copiar en la USB E:", "texto": self.lugares[1]["estado"]["error"], "lugar": self.lugares[1]["id"]}]
         self.dormir = {"instalado": not vacio, "activo": servidor == "durmiendo" or dormir_en is not None, "minutos": 10, "faltan_s": dormir_en}
-        self.pcs = [] if vacio else [{"id": "local", "nombre": "PC-SALA", "desde": AHORA - 40 * DIA, "visto": AHORA - 20},
-                                     {"id": "c9", "nombre": "PC-DE-JUAN", "desde": AHORA - 12 * DIA, "visto": AHORA - 5 * HORA}]
+        self.pcs = [] if vacio else [{"id": "local", "nombre": "PC-SALA", "desde": AHORA - 40 * DIA, "visto": AHORA - 20, "permiso": "dueno"},
+                                     {"id": "b2", "nombre": "PC-DE-JUAN", "desde": AHORA - 12 * DIA, "visto": AHORA - 5 * HORA, "permiso": "ayudante"}]
         self.codigo = None
         self.http = _Servidor(("127.0.0.1", puerto), _Manejador)
         self.http.panel = self
@@ -363,6 +364,15 @@ class Panel:
     def poner_permiso(self, d):
         self.pcs = [{**p, "permiso": d["permiso"]} if p["id"] == d["id"] else p for p in self.pcs]
         return {"ok": True}
+
+    def pausar_pc(self, d):
+        self.pcs = [{**p, "pausada": d["pausada"]} if p["id"] == d["id"] else p for p in self.pcs]
+        return {"ok": True}
+
+    def ver_bitacora(self, d):
+        de = (d or {}).get("de")
+        personas = {x["id"]: {"id": x["id"], "nombre": x["pc"]} for x in reversed(self.bitacora)}
+        return {"lineas": [x for x in self.bitacora if de in (None, x["id"])], "personas": list(personas.values()), "yo": "local"}
 
     def confiar_red(self, d):
         self.otra_red = False
@@ -836,7 +846,7 @@ RUTAS = {
     ("GET", "/api/horarios"): Panel.ver_horarios,
     ("GET", "/api/bedrock"): Panel.ver_bedrock,
     ("GET", "/api/windows"): Panel.ver_windows,
-    ("GET", "/api/agente/bitacora"): lambda p, d: {"lineas": p.bitacora, "yo": "local"},
+    ("GET", "/api/agente/bitacora"): Panel.ver_bitacora,
     ("POST", "/api/agente/permiso"): Panel.poner_permiso,
     ("GET", "/api/agente/red"): lambda p, d: {"casa": not p.otra_red},
     ("POST", "/api/agente/red"): Panel.confiar_red,
@@ -857,6 +867,8 @@ RUTAS = {
     ("POST", "/api/agente/activar_remoto"): Panel.dar_codigo,
     ("POST", "/api/agente/codigo"): Panel.dar_codigo,
     ("POST", "/api/agente/quitar"): Panel.quitar_pc,
+    ("POST", "/api/agente/pausar"): Panel.pausar_pc,
+    ("POST", "/api/agente/salir"): OK,
     ("POST", "/api/proyecto/guardar"): Panel.guardar_proyecto,
     ("POST", "/api/pendientes"): lambda p, d: {"lista": p.pendientes, "aplicando": None, "ultimo": None},
     ("POST", "/api/instalado"): Panel.instalado,
@@ -919,7 +931,8 @@ class _Manejador(S.Manejador):
         panel = self.server.panel
         if self.path == "/api/accion" and panel.pausa:
             panel.pausa.wait(20)
-        codigo, datos = panel.responder(self.command, self.path.split("?")[0], cuerpo)
+        ruta, _, consulta = self.path.partition("?")
+        codigo, datos = panel.responder(self.command, ruta, cuerpo if cuerpo is not None else dict(parse_qsl(consulta)) or None)
         self._json(datos, codigo)
 
     def do_GET(self):

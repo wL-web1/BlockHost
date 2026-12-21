@@ -6,6 +6,7 @@ const PERMISOS = [
   ["dueno", "Dueño", "Puede hacer todo, también dar acceso, restaurar y borrar."],
   ["ayudante", "Ayudante", "Prende, apaga, invita jugadores y cambia mods. No borra, no restaura y no da acceso."],
   ["mirar", "Solo mirar", "Ve cómo va el servidor, sin cambiar nada."]];
+const quePuede = v => (PERMISOS.find(p => p[0] === v) || PERMISOS[0])[2];
 const nombrePermiso = v => (PERMISOS.find(p => p[0] === v) || PERMISOS[0])[1];
 const miPermiso = () => (sesionInfo.agente && sesionInfo.agente.permiso) || "dueno";
 const soyDueno = () => miPermiso() === "dueno";
@@ -64,17 +65,50 @@ function selectorPermiso(pc, alCambiar) {
   return sel;
 }
 
-// "Quién hizo qué": lo ultimo que se hizo desde cada PC
-async function pintarBitacora(caja) {
-  let d;
-  try { d = await api("/api/agente/bitacora"); }
-  catch (e) { return vaciar(caja, noCargo("No se pudo leer quién hizo qué", e.message, () => pintarBitacora(caja))); }
-  const lineas = (d.lineas || []).slice(0, 100);
-  vaciar(caja, lineas.length ? el("div", { class: "lista-filas", id: "bitacora" }, lineas.map(x => el("div", { class: "fila-item" },
-    el("div", { class: "fila-item-txt" },
-      el("span", {}, el("b", {}, x.frase), x.dato ? [" ", x.tipo === "pc_nueva" ? el("span", { class: "muted" }, x.dato) : crudo(x.dato, "muted")] : null, x.bien ? null : el("span", { class: "muted" }, " (no se pudo)")),
-      el("span", { class: "muted peq" }, crudo(x.pc || "—"), " · ", haceTxt(x.hora))))))
-    : el("p", { class: "muted" }, "Todavía no hay nada."));
+// "Quién hizo qué": lo ultimo que se hizo desde cada PC, de todas o de una
+const Bitacora = {
+  de: "", caja: el("div", { class: "columna" }), selector: el("select", { "aria-label": "De quién", class: "oculto" }),
+  async pintar() {
+    let d;
+    try { d = await api("/api/agente/bitacora?" + new URLSearchParams(this.de ? { de: this.de } : {})); }
+    catch (e) { return vaciar(this.caja, noCargo("No se pudo leer quién hizo qué", e.message, () => this.pintar())); }
+    this.pintarSelector(d.personas || []);
+    const lineas = (d.lineas || []).slice(0, 100);
+    vaciar(this.caja, lineas.length ? el("div", { class: "lista-filas", id: "bitacora" }, lineas.map(x => el("div", { class: "fila-item" },
+      el("div", { class: "fila-item-txt" },
+        el("span", {}, el("b", {}, x.frase), x.dato ? [" ", x.tipo === "pc_nueva" ? el("span", { class: "muted" }, x.dato) : crudo(x.dato, "muted")] : null, x.bien ? null : el("span", { class: "muted" }, " (no se pudo)")),
+        el("span", { class: "muted peq" }, crudo(x.pc || "—"), " · ", haceTxt(x.hora))))))
+      : el("p", { class: "muted" }, "Todavía no hay nada."));
+  },
+  // con una sola persona no hay nada que elegir
+  pintarSelector(personas) {
+    this.selector.classList.toggle("oculto", personas.length < 2 && !this.de);
+    if (this.selector.dataset.hay === JSON.stringify(personas)) return;
+    this.selector.dataset.hay = JSON.stringify(personas);
+    vaciar(this.selector, el("option", { value: "" }, "Todos"), personas.map(p => el("option", { value: p.id, "data-no-tr": "" }, p.nombre || "—")));
+    this.selector.value = this.de;
+  }
+};
+Bitacora.selector.addEventListener("change", () => { Bitacora.de = Bitacora.selector.value; Bitacora.pintar(); });
+
+// Ajustes > Conexión, para quien ayuda desde otra PC: que puede hacer aqui, y dejarlo cuando quiera
+function miAcceso() {
+  const ag = sesionInfo.agente;
+  if (!ag || ag.id === "local" || soyDueno()) return null;
+  return el("div", { class: "lista-filas", id: "miAcceso" }, el("div", { class: "fila-item" }, orbe("llave", ""),
+    el("div", { class: "fila-item-txt" }, el("b", {}, `Tu permiso: ${nombrePermiso(miPermiso())}`), el("span", { class: "muted peq" }, quePuede(miPermiso()))),
+    boton("Dejar de ayudar", "salir", "mini rojo", dejarDeAyudar)));
+}
+async function dejarDeAyudar() {
+  const ag = sesionInfo.agente;
+  if (!await confirmar("Dejar de ayudar", `Tu PC ya no va a poder entrar a ${ag.nombre || "ese servidor"}. Para volver vas a necesitar otra invitación del dueño.`, true)) return;
+  try {
+    const r = await api("/api/agente/salir", {});
+    if (!r.ok) throw new Error(r.error || "No se pudo. Prueba otra vez.");
+    await api("/api/agente/olvidar", { id: ag.id }).catch(() => {});
+    Marca.olvidar("agente:" + ag.id);
+    mostrarBienvenida("Listo, ya no ayudas en ese servidor.", { nivel: "OK" });
+  } catch (e) { if (e.message !== "Sin sesion") aviso(e.message, "mal"); }
 }
 
 // aviso cuando entra una PC nueva (solo a los dueños, una vez por PC)

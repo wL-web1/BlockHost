@@ -35,7 +35,7 @@ from autoapagado import despertador_estado
 from cambiar import revisar_cambio
 from cambios import ESTADO_CAMBIOS, REVISAR_YA, _nombre_mundo, _pendientes, vigilar_pendientes
 from conexion import (
-    _aviso_ayudante_viejo, _olvidar_ultimo, _preparar_linux, activar_agente, activar_remoto_ssh, buscar_agentes,
+    _aviso_ayudante_viejo, _olvidar_ultimo, _preparar_linux, _sin_acceso, activar_agente, activar_remoto_ssh, buscar_agentes,
     elegir_sesion_inicial, emparejar_agente, entrar_agente, prender_agente,
 )
 from consolas import ver_bedrock
@@ -198,10 +198,11 @@ class Manejador(BaseHTTPRequestHandler):
         except Exception:                 # sin red, o la sesion cambio mientras tanto
             return self._json({"error": "La PC del servidor no contesta. Revisa que esté prendida y en la misma red."}, 502)
         if SesionAgente.sin_acceso(codigo, datos):
-            anotar("la PC del servidor quito el acceso a esta PC")
-            _olvidar_ultimo(getattr(SESION, "id", None))
+            motivo = SesionAgente.motivo(datos)
+            anotar("la PC del servidor quito el acceso a esta PC" + (f" ({motivo})" if motivo else ""))
+            respuesta = _sin_acceso(getattr(SESION, "id", None), motivo)[1]
             SESION.cerrar()
-            return self._json({"error": "sin_acceso"}, 401)
+            return self._json(respuesta, 401)
         self._cabeceras(codigo, tipo, len(datos))
         self.wfile.write(datos)
 

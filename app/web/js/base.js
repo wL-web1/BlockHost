@@ -386,17 +386,18 @@ async function apiReal(ruta, cuerpo) {
   if (r.status === 409 && j.error === "otro_servidor") { otroServidor(); throw new Error("Se abrió otro servidor."); }
   if (r.status === 423) { Pin.pedir(); throw new Error("Escribe tu PIN."); }
   if (r.status === 401 && j.error === "sin_sesion") { if (sesionActiva) sesionTerminada("La sesión se cerró. Vuelve a entrar."); throw new Error("Sin sesion"); }
-  if (r.status === 401 && j.error === "sin_acceso") { sinAcceso(); throw Object.assign(new Error("Sin sesion"), { datos: j }); }
+  if (r.status === 401 && j.error === "sin_acceso") { sinAcceso(j.motivo); throw Object.assign(new Error("Sin sesion"), { datos: j }); }
   if (!r.ok) throw Object.assign(new Error(j.error || `No se pudo. Prueba otra vez (respuesta ${r.status}).`), { datos: j, codigo: r.status });
   return j;
 }
-// la PC del servidor le quito el acceso a esta PC: volver al inicio (con "Tus servidores")
+// la PC del servidor le quito el acceso a esta PC, o lo puso en pausa: volver al inicio (con "Tus servidores")
 let agenteEnCurso = null;     // la PC con codigo que se esta abriendo o esta abierta (para decir cual en "Ya no tienes acceso")
-function sinAcceso() {
+function sinAcceso(motivo) {
   if (sinAcceso.yendo) return;
   sinAcceso.yendo = true; sesionActiva = false; clearTimeout(reloj);
   const ag = agenteEnCurso;
-  if (ag && ag.id) mostrarBienvenida(`Ya no tienes acceso a ${ag.nombre || "esta PC"}`, { texto: "Olvidar esta PC", id: ag.id, alClic: () => olvidarDelInicio(ag.id, ag.nombre) });
+  if (motivo === "pausa") mostrarBienvenida(`Tu acceso a ${(ag && ag.nombre) || "esta PC"} está en pausa. Pregúntale al dueño del servidor.`, { nivel: "INFO" });
+  else if (ag && ag.id) mostrarBienvenida(`Ya no tienes acceso a ${ag.nombre || "esta PC"}`, { texto: "Olvidar esta PC", id: ag.id, alClic: () => olvidarDelInicio(ag.id, ag.nombre) });
   else mostrarBienvenida("Ya no tienes acceso a esta PC");
   sinAcceso.yendo = false;
 }

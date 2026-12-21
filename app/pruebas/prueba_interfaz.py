@@ -249,6 +249,8 @@ PANTALLAS = (
     Pantalla("ajustes", "ajustes-rendimiento-windows", "#pag-rendimiento .detalle .cmdbox", *ajuste("rendimiento"), "#pag-rendimiento tbody tr", experto=True),
     Pantalla("ajustes", "ajustes-otras", "[data-cat=otras] .fila-item", menu("ayudantes"), modo="agente"),
     Pantalla("ajustes", "ajustes-otras-quien", "#bitacora .fila-item", menu("ayudantes"), modo="agente", angosta=True),
+    Pantalla("ajustes", "ayudantes-pausa", "[data-cat=otras] .pill.aviso", menu("ayudantes"), "[data-pc=b2] .btn.gris", modo="agente", angosta=True),
+    Pantalla("ajustes", "ayudantes-dejar", "#miAcceso .btn", *ajuste("sesion"), modo="agente", permiso="ayudante", angosta=True),
     Pantalla("ajustes", "ajustes-ayudante", "#pag-servidor .categorias", menu("servidor"), modo="agente", permiso="ayudante"),
     Pantalla("inicio", "inicio-lento", "#pag-inicio .alerta.AVISO .btn", fluidez="lento", angosta=True),
     Pantalla("ajustes", "ajustes-rendimiento-justo", "#pag-rendimiento .alerta.AVISO .btn", *ajuste("rendimiento"), modo="remoto", fluidez="justo", experto=True),

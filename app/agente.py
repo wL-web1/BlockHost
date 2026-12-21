@@ -89,6 +89,37 @@ def info_anuncio(app, estado):
             "codigo_abierto": estado["codigos"].vigente() is not None, "macs": macs_propias()}
 
 
+class Conexiones:
+    """Las peticiones que estan corriendo, por PC: al pausar o quitar a alguien se cortan en ese momento."""
+    def __init__(self):
+        self._de, self._lock = {}, threading.Lock()
+
+    def entrar(self, id_pc, sock):
+        with self._lock:
+            self._de.setdefault(id_pc, set()).add(sock)
+
+    def salir(self, id_pc, sock):
+        with self._lock:
+            suyas = self._de.get(id_pc, set())
+            suyas.discard(sock)
+            if not suyas:
+                self._de.pop(id_pc, None)
+
+    def cortar(self, id_pc, salvo=None):
+        with self._lock:
+            suyas = [s for s in self._de.get(id_pc, ()) if s is not salvo]
+        for s in suyas:
+            cortar(s)
+
+
+def cortar(sock):
+    """Corta una conexion que otro hilo esta usando. Directo al sistema: el shutdown de TLS la dejaria a medias en ese hilo."""
+    try:
+        socket.socket.shutdown(sock, socket.SHUT_RDWR)
+    except OSError:
+        pass                              # ya se habia cerrado
+
+
 # ---------- servidor TLS ----------
 class ServidorAgente(ThreadingHTTPServer):
     allow_reuse_address = False           # en Windows SO_REUSEADDR deja que otro programa use el mismo puerto
@@ -199,6 +230,14 @@ def _clase_manejador(app, estado):
         _permiso = None                   # lo que puede hacer (permisos.py)
         _pc = ""                          # su nombre
         _bien = True                      # si la accion salio bien (para "Quien hizo que")
+        _anotada = None                   # con que id esta en estado["conexiones"]
+
+        def handle(self):
+            try:
+                super().handle()
+            finally:
+                if self._anotada:
+                    estado["conexiones"].salir(self._anotada, self.connection)
 
         def log_message(self, *a):
             pass
@@ -244,6 +283,10 @@ def _clase_manejador(app, estado):
                 self._permiso, self._pc = permisos.DUENO, estado["nombre"]
                 return ID_LOCAL
             pc = estado["pcs"].validar(cred)
+            if pc and not self._anotada:      # primero se anota y luego se vuelve a mirar: si la pausan en medio, o se corta o no pasa
+                self._anotada = pc["id"]
+                estado["conexiones"].entrar(pc["id"], self.connection)
+                pc = estado["pcs"].validar(cred)
             if not pc:
                 return None
             self._permiso, self._pc = pc.get("permiso", permisos.DUENO), str(pc.get("nombre") or "")
@@ -252,6 +295,12 @@ def _clase_manejador(app, estado):
                 estado["visto"][pc["id"]] = ahora
                 estado["pcs"].tocar(pc["id"])
             return pc["id"]
+
+        def _sin_acceso(self):
+            motivo = estado["pcs"].por_que_no((self.headers.get(CABECERA) or "")[:200])
+            if motivo:                        # es alguien conocido: que alcance a leer por que no entra
+                self._tirar_cuerpo()
+            return self._enviar({"error": "sin_acceso", **({"motivo": motivo} if motivo else {})}, 401)
 
         def _no_puede(self, ruta, tipo=None):
             """True (y ya contesto) si el permiso de esta PC no alcanza."""
@@ -288,11 +337,12 @@ def _clase_manejador(app, estado):
                 return self._enviar({"error": "BlockHost no encontró eso. Actualízalo en todas tus PCs."}, 404)
             self._quien = self._autenticar()
             if self._quien is None:
-                return self._enviar({"error": "sin_acceso"}, 401)
+                return self._sin_acceso()
             if self._no_puede(ruta):
                 return None
             if ruta == "/api/agente/bitacora":
-                return self._enviar({"lineas": estado["bitacora"].ultimas(), "yo": self._quien})
+                de = (urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query).get("de") or [None])[0]
+                return self._enviar({"lineas": estado["bitacora"].ultimas(de=de), "personas": estado["bitacora"].personas(), "yo": self._quien})
             if ruta == "/api/agente/pcs":
                 return self._enviar({"pcs": estado["pcs"].lista(), "yo": self._quien})
             if ruta == "/api/agente/codigo_estado":
@@ -356,7 +406,7 @@ def _clase_manejador(app, estado):
             try:
                 if self.path.startswith("/api/"):
                     if self._autenticar() is None:        # sin acceso no se lee ni un byte del cuerpo
-                        return self._enviar({"error": "sin_acceso"}, 401)
+                        return self._sin_acceso()
                     self._sacar_pw_root()
                 return self._post()
             finally:
@@ -373,7 +423,7 @@ def _clase_manejador(app, estado):
                 return self._enviar({"error": "BlockHost no encontró eso. Actualízalo en todas tus PCs."}, 404)
             self._quien = self._autenticar()
             if self._quien is None:
-                return self._enviar({"error": "sin_acceso"}, 401)
+                return self._sin_acceso()
             if ruta != "/api/accion" and self._no_puede(ruta):
                 return None
             if ruta in ("/api/login", "/api/logout"):
@@ -403,24 +453,61 @@ def _clase_manejador(app, estado):
             if ruta == "/api/agente/permiso":
                 return self._poner_permiso()
             if ruta == "/api/agente/quitar":
-                try:
-                    d = self._cuerpo(2000)
-                except ValueError:
-                    return self._enviar({"error": "Faltan datos o están mal escritos. Revísalos y prueba otra vez."}, 400)
-                id_pc = d.get("id")
-                nombre = self._nombre_de(id_pc)
-                ok = isinstance(id_pc, str) and estado["pcs"].quitar(id_pc)
-                if ok:
-                    self._anotar_quien("acceso_quitado", {"nombre": nombre})
-                    estado["visto"].pop(id_pc, None)
-                    app.anotar(f"agente: acceso quitado a la PC {id_pc} (por {self._quien})")
-                return self._enviar({"ok": bool(ok)})
+                return self._quitar()
+            if ruta == "/api/agente/pausar":
+                return self._pausar()
+            if ruta == "/api/agente/salir":
+                return self._salir()
             if ruta == "/api/accion":
                 return self._accion()
             return super().do_POST()
 
         def _nombre_de(self, id_pc):
             return next((p["nombre"] for p in estado["pcs"].lista() if p["id"] == id_pc), "")
+
+        def _quitar(self):
+            try:
+                id_pc = self._cuerpo(2000).get("id")
+            except ValueError:
+                return self._enviar({"error": "Faltan datos o están mal escritos. Revísalos y prueba otra vez."}, 400)
+            nombre = self._nombre_de(id_pc)
+            ok = isinstance(id_pc, str) and estado["pcs"].quitar(id_pc)
+            if ok:
+                estado["conexiones"].cortar(id_pc, salvo=self.connection)
+                self._anotar_quien("acceso_quitado", {"nombre": nombre})
+                estado["visto"].pop(id_pc, None)
+                app.anotar(f"agente: acceso quitado a la PC {id_pc} (por {self._quien})")
+            return self._enviar({"ok": bool(ok)})
+
+        def _pausar(self):
+            try:
+                d = self._cuerpo(2000)
+            except ValueError:
+                d = {}
+            id_pc, si = d.get("id"), d.get("pausada")
+            if not isinstance(id_pc, str) or not isinstance(si, bool):
+                return self._enviar({"error": "Faltan datos o están mal escritos. Revísalos y prueba otra vez."}, 400)
+            if id_pc == self._quien:                      # despues no podria reanudarse
+                return self._enviar({"ok": False, "error": "No puedes pausar la PC que estás usando."}, 400)
+            ok = estado["pcs"].pausar(id_pc, si)
+            if ok:
+                if si:
+                    estado["conexiones"].cortar(id_pc)
+                self._anotar_quien("acceso_pausado" if si else "acceso_reanudado", {"nombre": self._nombre_de(id_pc)})
+                app.anotar(f"agente: acceso de la PC {id_pc} {'en pausa' if si else 'de vuelta'} (por {self._quien})")
+            return self._enviar({"ok": ok})
+
+        def _salir(self):
+            """Quien ayuda se va solo: su credencial deja de servir y no hace falta que el dueno haga nada."""
+            if self._quien == ID_LOCAL:
+                return self._enviar({"error": "Esta es la PC del servidor: siempre tiene acceso."}, 400)
+            ok = estado["pcs"].quitar(self._quien)
+            if ok:
+                estado["conexiones"].cortar(self._quien, salvo=self.connection)
+                self._anotar_quien("acceso_dejado")
+                estado["visto"].pop(self._quien, None)
+                app.anotar(f"agente: la PC {self._quien} dejo de tener acceso porque quiso")
+            return self._enviar({"ok": ok})
 
         def _poner_permiso(self):
             try:
@@ -574,7 +661,7 @@ def crear_servidor(app, datos, puerto=PUERTO_TLS, host="0.0.0.0", casa=None):
     estado = {"codigos": pareo.Codigos(), "intentos": pareo.IntentosPorPC(), "pcs": pareo.PCsConAcceso(os.path.join(datos, "agente-pcs.json")),
               "huella": huella, "id": yo["id"], "nombre": yo["nombre"], "credencial_local": _credencial_local(datos),
               "casa": casa, "permiso_codigo": permisos.DUENO, "conectada": None,
-              "bitacora": permisos.Bitacora(os.path.join(datos, "quien-hizo.jsonl")), "sesiones": {}, "visto": {}, "lock": threading.Lock()}
+              "bitacora": permisos.Bitacora(os.path.join(datos, "quien-hizo.jsonl")), "sesiones": {}, "visto": {}, "conexiones": Conexiones(), "lock": threading.Lock()}
     ctx = _contexto_tls(cert, llave)
     manejador = _clase_manejador(app, estado)
     candidatos = [puerto] if puerto == 0 else [puerto] + [p for p in PUERTOS_RESERVA if p != puerto]

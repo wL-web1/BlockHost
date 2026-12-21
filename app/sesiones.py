@@ -421,6 +421,7 @@ class HuellaCambiada(Exception):
 
 CABECERA_AGENTE = "X-BlockHost-Credencial"
 CABECERA_SERVIDOR = "X-Servidor"            # cual servidor de la PC: en la respuesta, el abierto; en la peticion, el que se ve en pantalla
+MOTIVOS = ("pausa",)                        # sin acceso por ahora: la PC no se olvida
 NO_AGENTE = "Esto se hace en la PC del servidor."
 CONOCIDOS = pareo.ServidoresConocidos(os.path.join(DATOS, "servidores-agente.json"))
 
@@ -499,10 +500,16 @@ class SesionAgente(_Comun):
         except (ValueError, AttributeError):
             return False
 
+    @staticmethod
+    def motivo(cuerpo):
+        """Por que no hay acceso ("" = se lo quitaron, o esa PC tiene un BlockHost de antes). `cuerpo` ya paso por sin_acceso."""
+        motivo = json.loads(cuerpo).get("motivo")
+        return motivo if motivo in MOTIVOS else ""
+
     def conectar(self):
         codigo, _, cuerpo = self.pedir("GET", "/api/sesion", timeout=15)
         if self.sin_acceso(codigo, cuerpo):
-            raise PermissionError("sin_acceso")
+            raise PermissionError(self.motivo(cuerpo))
         if codigo != 200:
             raise ConnectionError(f"La PC del servidor no pudo contestar (código {codigo}). Prueba otra vez.")
         try:

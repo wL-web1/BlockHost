@@ -126,6 +126,27 @@ class PruebaFlujos(pi.ConNavegador):
             self.assertEqual(panel.enviadas("/api/agente/permiso")[-1]["permiso"], "mirar")
             self.assertEqual(g.problemas(), [])
 
+    def test_pausar_reanudar_y_ver_quien_hizo_que_de_una_persona(self):
+        with Panel(modo="agente") as panel, self.navegador.abrir(panel) as g:
+            g.tocar(pi.menu("ayudantes"))
+            for texto, pausada in (("Pausar", True), ("Reanudar", False)):
+                g.tocar(f"[data-pc=b2] .btn:has-text('{texto}')")
+                self.assertEqual(panel.enviadas("/api/agente/pausar")[-1], {"id": "b2", "pausada": pausada})
+            self.assertEqual(g.p.locator("[data-pc=local] .btn").count(), 1)          # la PC que se esta usando no se pausa
+            self.assertEqual(g.p.locator("#bitacora .fila-item").count(), 3)
+            g.p.locator("[aria-label='De quién']").select_option("local")
+            g.quieta()
+            self.assertEqual(g.p.locator("#bitacora .fila-item").count(), 1)
+            self.assertEqual(g.problemas(), [])
+
+    def test_quien_ayuda_puede_dejarlo_solo(self):
+        with Panel(modo="agente", permiso="mirar") as panel, self.navegador.abrir(panel) as g:
+            for paso in (*ajuste("sesion"), "#miAcceso .btn", CONFIRMAR):
+                g.tocar(paso)
+            g.p.locator("#pantallaBienvenida .alerta.OK").wait_for()
+            self.assertEqual((panel.enviadas("/api/agente/salir"), panel.enviadas("/api/agente/olvidar")), ([{}], [{"id": "a1b2"}]))
+            self.assertEqual(g.problemas(), [])
+
     def test_solo_mirar_no_ve_los_botones_que_cambian_algo(self):
         with Panel(modo="agente", permiso="mirar") as panel, self.navegador.abrir(panel) as g:
             for paso, ocultos in ((pi.menu("inicio"), (".hero [data-foco=prender-apagar]", "#menu button[data-pag=ayudantes]")),

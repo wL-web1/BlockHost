@@ -321,6 +321,18 @@ class PruebaControlador(unittest.TestCase):
         self.assertIsNone(S.SESION._pw)
         self.assertNotIn("ultimo_agente", S.CONFIG)
 
+    def test_en_pausa_no_se_olvida_la_pc(self):
+        id_ag = self._emparejar_y_entrar()
+        self.estado["pcs"].pausar(S.CONFIG["id_pc"], True)
+        st, r = self._llamar("GET", "/api/estado")
+        self.assertEqual((st, r), (401, {"error": "sin_acceso", "motivo": "pausa"}))
+        self.assertIsNone(S.SESION._pw)
+        self.assertEqual(S.CONFIG["ultimo_agente"], id_ag)
+        st, r = self._llamar("POST", "/api/login", {"modo": "agente", "id": id_ag})
+        self.assertEqual((st, r), (401, {"error": "sin_acceso", "motivo": "pausa"}))
+        self.estado["pcs"].pausar(S.CONFIG["id_pc"], False)
+        self.assertTrue(self._llamar("POST", "/api/login", {"modo": "agente", "id": id_ag})[1].get("ok"))
+
     def test_olvidar(self):
         id_ag = self._emparejar_y_entrar()
         st, r = self._llamar("POST", "/api/agente/olvidar", {"id": id_ag})

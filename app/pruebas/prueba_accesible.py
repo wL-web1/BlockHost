@@ -323,7 +323,7 @@ class PruebaMismoSitio(ConNavegador):
         with Panel(modo="agente") as panel, self.navegador.abrir(panel) as g:
             andar(g, ajuste("otras"))
             fila = g.p.locator("[data-cat=otras] .fila-item:has(select)").first
-            a, b = fila.locator("select").bounding_box(), fila.locator(".btn").bounding_box()
+            a, b = fila.locator("select").bounding_box(), fila.locator(".btn.rojo").bounding_box()
             self.assertLess(abs((a["y"] + a["height"] / 2) - (b["y"] + b["height"] / 2)), 3)
 
 

@@ -17,6 +17,7 @@ RUTAS_MIRAR = {
     "/api/ping", "/api/sesion", "/api/servidores", "/api/estado", "/api/avance", "/api/avisos/eventos", "/api/jugadores", "/api/respaldos", "/api/mundos", "/api/diagnostico", "/api/fluidez", "/api/paso", "/api/tunel", "/api/amigo", "/api/despertador", "/api/horarios", "/api/bedrock",
     "/api/pendientes", "/api/mundos/lista", "/api/mundos/detalle", "/api/datapacks", "/api/preparar", "/api/roles", "/api/reglas", "/api/loader", "/api/icono", "/api/memoria",
     "/api/instalado", "/api/cabeza", "/api/iconos_mods", "/api/para_jugar", "/api/paquete", "/api/imagen", "/api/windows", "/api/procesos",
+    "/api/agente/salir",
 }
 RUTAS_AYUDANTE = RUTAS_MIRAR | {"/api/tunel/probar", "/api/botones", "/api/mods/buscar", "/api/mods/novedades", "/api/texturas/buscar", "/api/texturas/elegir", "/api/registro", "/api/seguridad", "/api/agente/bajar"}
 ACCIONES_AYUDANTE = {
@@ -51,13 +52,20 @@ FRASES = {
     "opciones_windows": ("Cambió las opciones de la PC del servidor", None), "firewall_windows": ("Abrió los puertos en Windows", None), "arreglar": ("Arregló un punto de seguridad", None),
     "matar": ("Cerró un programa de la PC del servidor", None), "prioridad": ("Cambió la prioridad de un programa", None), "password": ("Cambió la contraseña de la PC del servidor", None),
     "nombre_mensajes": ("Cambió el nombre con que habla el servidor", None),
-    "pc_nueva": ("Entró una PC nueva", "permiso"), "acceso_quitado": ("Quitó el acceso a una PC", "nombre"), "permiso": ("Cambió el permiso de una PC", "nombre"), "codigo": ("Creó un código para otra PC", None),
+    "pc_nueva": ("Entró una PC nueva", "permiso"), "acceso_quitado": ("Quitó el acceso a una PC", "nombre"), "acceso_pausado": ("Pausó el acceso de una PC", "nombre"),
+    "acceso_reanudado": ("Le devolvió el acceso a una PC", "nombre"), "acceso_dejado": ("Dejó de ayudar", None), "permiso": ("Cambió el permiso de una PC", "nombre"), "codigo": ("Creó un código para otra PC", None),
 }
 # estas acciones dicen lo que se hizo segun su dato, que ya no hace falta mostrar
 FRASES_SEGUN = {"start": "Prendió el servidor", "stop": "Apagó el servidor", "restart": "Reinició el servidor",
                 "poweroff": "Apagó la PC del servidor", "reboot": "Reinició la PC del servidor"}
 MAX_LINEAS = 2000
 MAX_DATO = 80
+
+
+def _legible(dato):
+    """Lo que otra persona escribio, en una linea y sin letras invisibles (las que voltean el texto o cortan el renglon)."""
+    texto = "".join(c if c.isprintable() else " " for c in str(dato)[:MAX_DATO * 4]).strip()
+    return texto if len(texto) <= MAX_DATO else texto[:MAX_DATO - 1] + "…"
 
 
 def puede(permiso, ruta, tipo=None):
@@ -79,20 +87,30 @@ class Bitacora:
     def _leer(self):
         try:
             with open(self._ruta, encoding="utf-8", errors="replace") as f:
-                return f.read().splitlines()
+                return [x for x in f.read().split("\n") if x]       # splitlines corta tambien en letras raras: un dato con una esconderia su linea
         except OSError:
             return []
+
+    def _a_medias(self):
+        try:
+            with open(self._ruta, "rb") as f:
+                f.seek(-1, os.SEEK_END)
+                return f.read(1) != b"\n"
+        except OSError:                       # no existe o esta vacio
+            return False
 
     def anotar(self, id_pc, pc, tipo, datos=None, bien=True):
         if tipo not in FRASES:
             return
         campo = FRASES[tipo][1]
         dato = (datos or {}).get(campo) if campo else None
-        linea = json.dumps({"hora": int(time.time()), "id": id_pc, "pc": pc, "tipo": tipo, "bien": bool(bien),
-                            "dato": str(dato)[:MAX_DATO] if isinstance(dato, (str, int)) else ""}, ensure_ascii=False)
+        dato = _legible(dato) if isinstance(dato, (str, int)) else ""
+        linea = json.dumps({"hora": int(time.time()), "id": id_pc, "pc": pc, "tipo": tipo, "bien": bool(bien), "dato": dato}, ensure_ascii=False)
         with self._lock:
             if self._lineas is None:
                 self._lineas = len(self._leer())
+                if self._a_medias():          # se fue la luz al escribir: sin este salto se perderia tambien la que sigue
+                    linea = "\n" + linea
             if self._lineas >= MAX_LINEAS * 2:
                 tmp = self._ruta + ".tmp"
                 with open(tmp, "w", encoding="utf-8") as f:
@@ -103,16 +121,28 @@ class Bitacora:
                 f.write(linea + "\n")
             self._lineas += 1
 
-    def ultimas(self, cuantas=200):
-        """Las mas nuevas primero, con su frase."""
+    def ultimas(self, cuantas=200, de=None):
+        """Las mas nuevas primero, con su frase. `de`: solo las de la PC con ese id."""
         with self._lock:
-            lineas = self._leer()[-cuantas:]
+            lineas = self._leer()
         salida = []
         for linea in reversed(lineas):
+            if len(salida) >= cuantas:
+                break
             try:
                 e = json.loads(linea)
+                if de is not None and e["id"] != de:
+                    continue
                 segun = FRASES_SEGUN.get(e.get("dato")) if e["tipo"] in ("servicio", "energia") else None
                 salida.append({**e, "frase": segun or FRASES[e["tipo"]][0], "dato": "" if segun else e.get("dato", "")})
             except (ValueError, KeyError, TypeError):      # una linea a medias (se fue la luz) no tapa las demas
                 continue
         return salida
+
+    def personas(self):
+        """[{"id", "nombre"}] de todas las PCs que salen en la lista, la ultima que hizo algo primero."""
+        vistas = {}
+        for e in self.ultimas(MAX_LINEAS * 2):
+            if isinstance(e.get("id"), str):
+                vistas.setdefault(e["id"], str(e.get("pc") or ""))
+        return [{"id": i, "nombre": n} for i, n in vistas.items()]
