@@ -152,7 +152,7 @@ class PruebaMarca(ConNavegador):
             self.assertEqual(g.p.locator("#modal .bv-ico[data-acento=morado]").count(), 1)      # solo ese servidor
             self.assertEqual(g.p.locator("#modal .bv-ico img").count(), 1)                      # con su imagen, no un dibujo cualquiera
             g.tocar(CONFIRMAR)
-            andar(g, (menu("servidor"), f"{MUNDO} .btn:has-text('Quitar color')"))
+            andar(g, (*ajuste("identidad"), f"{MUNDO} .btn:has-text('Quitar color')"))
             self.assertIsNone(g.p.locator("#infoConexion").get_attribute("data-acento"))
             self.assertEqual(panel.enviadas("/api/accion"), [])
             self.assertEqual(g.problemas(), [])

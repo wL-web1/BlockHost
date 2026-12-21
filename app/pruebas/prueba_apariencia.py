@@ -164,7 +164,7 @@ class PruebaPantalla(ConNavegador):
             g.p.reload()
             g.quieta()
             self.assertEqual(self.puesto(g), ["rosa", "grande", "amplio", "nada"])
-            andar(g, (menu("ajustes"), "[data-cat=apariencia] .pie-cat .btn"))
+            andar(g, (*ajuste("apariencia"), "[data-cat=apariencia] .pie-cat .btn"))
             self.assertEqual(self.puesto(g), [None] * 4)
             self.assertEqual(g.p.evaluate("cs => cs.filter(c => localStorage.getItem(c))", list(CLAVES)), [])
             self.assertEqual(g.p.locator(elegir("acento", "celeste")).get_attribute("aria-pressed"), "true")

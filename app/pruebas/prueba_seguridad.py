@@ -56,7 +56,7 @@ class PruebaServidorInseguro(unittest.TestCase):
             self.assertIs(self.revisar()[i]["ok"], True, i)
         with open(os.path.join(self.dir, "server.properties"), encoding="utf-8") as f:
             self.assertIn("motd=Hola", f.read())
-        self.assertEqual(antes["operadores"]["arreglo"]["ir"], "jugadores")
+        self.assertEqual(antes["operadores"]["arreglo"]["ir"], "jugadores/roles")
         self.assertEqual(antes["respaldos"]["arreglo"]["accion"], {"tipo": "respaldo_ahora"})
 
     def test_desde_la_app_no_se_pueden_aceptar_cuentas_sin_comprar(self):
