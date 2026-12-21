@@ -133,7 +133,7 @@ class PruebaTeclado(ConNavegador):
                 self.assertGreater(vistos, 3)
 
     def test_una_ventana_guarda_el_foco_y_lo_devuelve(self):
-        casos = (((), "#accionSrv .btn"), ((menu("deshacer"),), "#pag-deshacer .fila-item .btn"),
+        casos = (((), ".hero [data-foco=prender-apagar]"), ((menu("deshacer"),), "#pag-deshacer .fila-item .btn"),
                  ((menu("contenido"), "#tab-mundos"), "#pag-mundos .barra-pag .btn:last-child"))
         for pasos, abre in casos:
             with self.subTest(abre), Panel() as panel, self.navegador.abrir(panel) as g:
@@ -152,7 +152,7 @@ class PruebaTeclado(ConNavegador):
 
     def test_lo_peligroso_no_se_acepta_con_un_enter_de_mas(self):
         with Panel() as panel, self.navegador.abrir(panel) as g:
-            g.p.locator("#accionSrv .btn").focus()
+            g.p.locator(".hero [data-foco=prender-apagar]").focus()
             g.p.keyboard.press("Enter")
             g.p.locator(VENTANA).wait_for()
             g.p.keyboard.press("Enter")

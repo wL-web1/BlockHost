@@ -114,7 +114,7 @@ PANTALLAS = (
     Pantalla("inicio", "inicio-registro", ".registro-diag", "#pag-inicio .diag .acciones .btn:last-child"),
     Pantalla("inicio", "inicio-sin-servidor", ".sin-servidor svg", menu("inicio"), servidor="sin crear", vacio=True, angosta=True),
     Pantalla("inicio", "recorrido", "#recorrido", *ajuste("recorrido"), angosta=True),
-    Pantalla("inicio", "confirmar", VENTANA, "#accionSrv .btn", angosta=True),
+    Pantalla("inicio", "confirmar", VENTANA, ".hero [data-foco=prender-apagar]", angosta=True),
     Pantalla("inicio", "servidores", VENTANA, "#infoConexion", modo="agente", guardados=("a1b2", "dormida")),
     Pantalla("inicio", "servidores-varios", VENTANA, "#infoConexion", modo="windows", varios=True, guardados=("a1b2",)),
     Pantalla("inicio", "consola", ".consola", menu("consola"), angosta=True, experto=True),
@@ -330,7 +330,7 @@ class PruebaDetector(ConNavegador):
 
     def test_lo_que_manda_la_interfaz_llega_al_backend(self):
         with Panel() as panel, self.navegador.abrir(panel) as g:
-            g.tocar("#accionSrv .btn")
+            g.tocar(".hero [data-foco=prender-apagar]")
             self.assertEqual(panel.enviadas("/api/accion"), [])           # todavia pregunta
             g.tocar("#modal .botones .btn:last-child")
             self.assertEqual(panel.enviadas("/api/accion"), [{"tipo": "servicio", "nombre": "minecraft", "accion": "stop"}])

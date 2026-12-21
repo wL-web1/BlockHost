@@ -31,7 +31,7 @@
   --cielo-noche: radial-gradient(760px 260px at 74% -70px, rgba(108, 75, 208, .20), transparent 72%);
   --suelo-pasto: #6cb544; --suelo-hoja: #569b38; --suelo-tierra: #a9764c;
   --qr-papel: #ffffff; --qr-tinta: #000000;                    /* igual en los dos temas: si no, el celular no lo lee */
-  --vidrio: rgba(255, 255, 255, .62); --filo: inset 0 1px 0 rgba(255, 255, 255, .55);
+  --vidrio: rgba(255, 255, 255, .62); --vidrio-fuerte: rgba(240, 246, 251, .92); --filo: inset 0 1px 0 rgba(255, 255, 255, .55);
   --riel-activo: linear-gradient(180deg, rgba(76, 180, 245, .26), rgba(76, 180, 245, .12));
   --anillo-logo: 0 0 0 2px rgba(255, 255, 255, .55), 0 4px 14px rgba(30, 130, 210, .35);
   --anillo-logo-suave: 0 0 0 2px rgba(255, 255, 255, .45), 0 2px 8px rgba(30, 130, 210, .16);
@@ -99,7 +99,7 @@ body.oscuro {
   --cielo-dia: radial-gradient(760px 260px at 74% -70px, rgba(76, 180, 245, .20), transparent 72%);
   --cielo-noche: radial-gradient(760px 260px at 74% -70px, rgba(179, 156, 247, .18), transparent 72%);
   --suelo-pasto: #528a35; --suelo-hoja: #41702a; --suelo-tierra: #6e4d32;
-  --vidrio: rgba(22, 30, 40, .62); --filo: inset 0 1px 0 rgba(255, 255, 255, .05);
+  --vidrio: rgba(22, 30, 40, .62); --vidrio-fuerte: rgba(17, 23, 31, .92); --filo: inset 0 1px 0 rgba(255, 255, 255, .05);
   --anillo-logo-suave: 0 0 0 2px rgba(255, 255, 255, .10), 0 2px 8px rgba(30, 130, 210, .18);
   color-scheme: dark;
 }
@@ -164,14 +164,18 @@ img { display: block; }
   padding: 5px 10px; border-radius: var(--r-chico); box-shadow: var(--sombra-2); opacity: 0; pointer-events: none; transition: opacity var(--rapido); z-index: 30; }
 .riel button:hover .tip, .riel button:focus-visible .tip { opacity: 1; }
 
-.principal { flex: 1; min-width: 0; display: flex; flex-direction: column; }
-.barra-sup { --lado: max(28px, calc((100% - 1110px) / 2)); height: 68px; flex: none; display: flex; align-items: center; gap: var(--e-3); padding: 0 calc(var(--lado) + 10px) 0 var(--lado); }
+.principal { --barra: 68px; flex: 1; min-width: 0; display: flex; flex-direction: column; position: relative; }
+/* encima del contenido, que pasa por debajo: arriba del todo no se nota; al bajar se vuelve un vidrio casi opaco (js/barra.js) */
+.barra-sup { --lado: max(28px, calc((100% - 1110px) / 2)); position: absolute; inset: 0 0 auto; z-index: 20; height: var(--barra); display: flex; align-items: center; gap: var(--e-3); padding: 0 calc(var(--lado) + 10px) 0 var(--lado); }
+.barra-sup::before { content: ""; position: absolute; inset: 0 var(--ancho-scroll, 0px) 0 0; z-index: -1; opacity: 0; pointer-events: none; background: var(--vidrio-fuerte);
+  border-bottom: 1px solid var(--borde); backdrop-filter: blur(22px) saturate(1.2); -webkit-backdrop-filter: blur(22px) saturate(1.2); transition: opacity var(--rapido); }
+.principal.bajado .barra-sup::before { opacity: 1; }
 .barra-sup h1 { font-size: var(--t-24); font-weight: var(--p-negrita); letter-spacing: -.02em; }
-.barra-sup .info { display: inline-flex; align-items: center; gap: 6px; color: var(--tenue); font-size: var(--t-12); font-variant-numeric: tabular-nums; }
+.barra-sup .info { display: inline-flex; align-items: center; gap: 6px; color: var(--suave); font-size: var(--t-12); font-variant-numeric: tabular-nums; }
 .barra-sup .info .icono { width: 14px; height: 14px; }
-.barra-sup .info:empty, #estadoSrv:empty, #accionSrv:empty { display: none; }
+.barra-sup .info:empty, #estadoSrv:empty, #accionSrv:empty, .principal.con-hero :is(#estadoSrv, #accionSrv) { display: none; }
 
-.contenido { flex: 1; overflow-y: auto; padding: var(--e-2) 28px var(--e-10); scrollbar-gutter: stable; }
+.contenido { flex: 1; overflow-y: auto; padding: calc(var(--barra) + var(--e-2)) 28px var(--e-10); scroll-padding-top: calc(var(--barra) + var(--e-2)); scrollbar-gutter: stable; }
 .pagina { display: none; max-width: 1100px; margin: 0 auto; flex-direction: column; gap: var(--e-6); }
 .pagina.visible { display: flex; animation: entra-pag var(--medio) var(--ease); }
 .subpagina { display: none; flex-direction: column; gap: var(--e-6); }
@@ -815,7 +819,7 @@ body { background: var(--cielo-fondo); background-attachment: fixed; }
 .btn.verde:hover { background-color: var(--pasto-hover); }
 /* elemento activo del riel con un poco de luz */
 .riel button.activo { background: var(--riel-activo); box-shadow: var(--filo); }
-@media (prefers-reduced-transparency: reduce) { .riel { background: var(--riel); backdrop-filter: none; -webkit-backdrop-filter: none; } }
+@media (prefers-reduced-transparency: reduce) { .riel { background: var(--riel); } .barra-sup::before { background: var(--fondo); } .riel, .barra-sup::before { backdrop-filter: none; -webkit-backdrop-filter: none; } }
 
 /* ================================================================ servidor en Windows: se esconde lo que es solo de Linux */
 body.modo-windows .categoria[data-cat="energia"], body.modo-windows .solo-linux { display: none; }
@@ -1130,7 +1134,7 @@ body:not(.con-otras-pcs) .categoria[data-cat="otras"] { display: none; }
 [data-espacio=junto] { --e-2: 6px; --e-3: 8px; --e-4: 12px; --e-5: 14px; --e-6: 16px; --e-8: 24px; --e-10: 28px; }
 [data-espacio=amplio] { --e-2: 10px; --e-3: 16px; --e-4: 20px; --e-5: 26px; --e-6: 32px; --e-8: 40px; --e-10: 52px; }
 /* brillo y cielo: "Suave" es lo de siempre */
-[data-aero=nada] { --cielo-fondo: var(--fondo); --cielo-entrada: var(--fondo); --brillo-btn: none; --vidrio: var(--riel); --filo: 0 0 transparent;
+[data-aero=nada] { --cielo-fondo: var(--fondo); --cielo-entrada: var(--fondo); --brillo-btn: none; --vidrio: var(--riel); --vidrio-fuerte: var(--fondo); --filo: 0 0 transparent;
   --riel-activo: var(--acento-tenue); --anillo-logo: 0 0 transparent; --anillo-logo-suave: 0 0 transparent; }
 [data-aero=mas] {
   --cielo-fondo:

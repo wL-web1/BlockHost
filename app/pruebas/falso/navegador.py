@@ -54,6 +54,10 @@ DESBORDES = """() => {
   return malos.slice(0, 6);
 }"""
 
+# los botones de Prender o Apagar que se ven enteros: ni bajo la barra ni cortados por abajo
+BOTONES = """() => [...document.querySelectorAll("[data-foco=prender-apagar]")].filter(e => { const c = e.getBoundingClientRect();
+  return e.checkVisibility() && (e.closest(".barra-sup") || c.top >= document.querySelector(".barra-sup").getBoundingClientRect().bottom && c.bottom <= innerHeight); }).length"""
+
 # cuantas capturas hacen falta para ver la pantalla entera (con una ventana encima, una)
 TRAMOS = """async () => {
   // se repinta todo de una vez: una imagen que llego despues del primer cuadro deja un borde un poco distinto
@@ -174,6 +178,8 @@ class Pagina:
     def problemas(self):
         """Lo que esta mal en la pantalla de ahora (y lo que fallo para llegar a ella)."""
         malos = self.errores + [f"se sale a lo ancho: {x}" for x in self.p.evaluate(DESBORDES)]
+        if self.p.evaluate(BOTONES) > 1:
+            malos.append("hay dos botones de Prender o Apagar a la vista")
         for linea in self.p.evaluate(TEXTOS).splitlines():
             if BASURA.search(linea):
                 malos.append(f"texto roto: {linea.strip()[:120]}")

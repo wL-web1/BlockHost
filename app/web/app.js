@@ -3,6 +3,7 @@
 "use strict";
 
 crearPaginas();
+BarraSup.empezar();
 setInterval(() => { if (sesionActiva && actual !== "inicio") PAGINAS.inicio.cargar().catch(() => {}); }, 60000);
 setInterval(() => Pendientes.cargar(), 20000);
 setInterval(async () => {

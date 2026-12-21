@@ -51,7 +51,7 @@ PANTALLAS_ROTAS = (
 )
 # lo que la persona toca y no sale: el aviso dice que hacer (el boton para repetirlo ya esta ahi)
 ACCIONES_ROTAS = (
-    ("apagar", "/api/accion", ("#accionSrv .btn", "#modal .botones .btn:last-child"), {}),
+    ("apagar", "/api/accion", (".hero [data-foco=prender-apagar]", "#modal .botones .btn:last-child"), {}),
     ("reporte", "/api/reporte", (menu("ayuda"), "#ayuda-reporte .btn"), {}),
     ("datos de un mundo", "/api/mundos/detalle", (menu("contenido"), "#tab-mundos", ".c-mundo .carta-acciones .btn-solo"), {}),
     ("elegir texturas", "/api/texturas/elegir", (menu("contenido"), "#tab-texturas", TIENDA.format("texturas"), "#pag-texturas .c-tienda .carta-acciones .btn"), {}),
@@ -231,14 +231,14 @@ class PruebaBotones(pi.ConNavegador):
 
     def test_el_boton_que_abre_una_ventana_no_gira_detras(self):
         with Panel() as panel, self.navegador.abrir(panel) as g:
-            g.tocar("#accionSrv .btn")
+            g.tocar(".hero [data-foco=prender-apagar]")
             g.p.wait_for_timeout(250)
             self.assertEqual(g.p.locator(".btn.ocupado").count(), 0)
             # al confirmar si gira, mientras el programa trabaja
             g.p.evaluate("() => { const real = window.api; window.api = async (r, c) => { if (r === '/api/accion') await new Promise(x => { window.__seguir = x; }); return real(r, c); }; }")
             g.p.locator("#modal .botones .btn:last-child").click()
-            g.p.locator("#accionSrv .btn.ocupado").wait_for()
-            g.p.evaluate("() => document.querySelector('#accionSrv .btn').click()")      # otra vez no hace nada
+            g.p.locator(".hero [data-foco=prender-apagar].ocupado").wait_for()
+            g.p.evaluate("() => document.querySelector('.hero [data-foco=prender-apagar]').click()")      # otra vez no hace nada
             self.assertFalse(g.p.locator("#cubiertaModal").is_visible())
             g.p.evaluate("window.__seguir()")
             g.p.locator(".btn.ocupado").wait_for(state="detached")
@@ -254,7 +254,7 @@ class PruebaBotones(pi.ConNavegador):
             panel.servidor = "apagado"                                            # ya se creo; seis segundos despues ya se sabe
             g.p.clock.set_fixed_time(g.p.evaluate("Date.now() + 6000"))
             g.tocar(menu("inicio"))
-            g.p.locator("#accionSrv .btn:has-text('Prender')").wait_for()
+            g.p.locator(".hero [data-foco=prender-apagar]:has-text('Prender')").wait_for()
 
 
 if __name__ == "__main__":

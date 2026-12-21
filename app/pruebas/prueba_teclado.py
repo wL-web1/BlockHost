@@ -99,14 +99,14 @@ class PruebaSoloTeclado(ConNavegador):
 
     def test_2_prender_y_apagar(self):
         panel, g, t = self.abrir(servidor="apagado")
-        t.usar("#accionSrv .btn")
+        t.usar(".hero [data-foco=prender-apagar]")
         self.assertEqual(self.pedido(panel)["accion"], "start")
         self.dice(g, "")
-        g.p.locator("#accionSrv .btn", has_text="Apagar").wait_for()
+        g.p.locator(".hero [data-foco=prender-apagar]", has_text="Apagar").wait_for()
         t.ver("prender")          # el boton cambio a Apagar debajo del dedo
-        t.usar("#accionSrv .btn").tecla("Escape")
+        t.usar(".hero [data-foco=prender-apagar]").tecla("Escape")
         self.assertEqual(self.pedido(panel)["accion"], "start")
-        t.usar("#accionSrv .btn").usar("#modal .botones .btn:last-child")
+        t.usar(".hero [data-foco=prender-apagar]").usar("#modal .botones .btn:last-child")
         self.assertEqual(self.pedido(panel)["accion"], "stop")
 
     def test_3_invitar_a_un_amigo(self):
