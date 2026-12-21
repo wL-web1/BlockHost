@@ -106,6 +106,9 @@ def cambiar_lugares(texto):
     if op == "quitar":
         LUGARES.quitar(d.get("id"))
         return print("Listo: ya no se copia ahí. Los respaldos que hay en ese lugar no se borraron.")
+    if op == "candado":
+        problema = LUGARES.candado(d.get("id"), d.get("clave"))
+        return _no(problema) if problema else print("Listo: lo que se copie ahí va con contraseña.")
     if op == "copiar":
         return _copiar_ahora(d.get("id"))
     if op == "fijar":
@@ -515,7 +518,7 @@ def _preparadas(nombre):
     completo, limpio = os.path.join(DESTINO, nombre), os.path.join(DESTINO, "sin-secretos.parcial")
 
     def preparado(lugar):
-        if lugar["tipo"] != "nube":
+        if lugar["tipo"] not in ("nube", "remoto"):
             return completo
         if not os.path.exists(limpio):
             sin_secretos.copiar(completo, limpio)

@@ -105,7 +105,7 @@ FRASES_SIN_TILDE = tuple((re.compile(p), bien) for p, bien in (
 _SIN_TILDE = re.compile(r"\b(" + "|".join(SIN_TILDE) + r")\b", re.I)
 
 # ---------------------------------------------------------------- mayusculas, botones
-SIGLAS = set("""PC IP QR PIN RAM CPU GB MB KB TB PVP EULA USB LAN BIOS SHA URL PNG HTTPS HTTP SSH UUID TPS RCON PID PSS TLS
+SIGLAS = set("""PC IP QR PIN RAM CPU GB MB KB TB PVP EULA USB LAN BIOS SHA URL PNG HTTPS HTTP SSH SFTP UUID TPS RCON PID PSS TLS
     DHCP AC UDP TCP DNS UTC II III IV""".split())
 FRASES_GENERICAS = {"aceptar", "ok", "si, continuar", "sí, continuar", "continuar", "confirmar", "hecho", "atención", "error", "aviso", "¿seguro?", "¿estás seguro?",
                     "trabajando...", "trabajando…", "procesando...", "espera...", "operación fallida"}

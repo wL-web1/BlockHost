@@ -64,7 +64,7 @@ class PruebaAyudante(unittest.TestCase):
         self.assertEqual(R.ejecutar(construir("version")), (0, "4"))
         with contextlib.redirect_stdout(io.StringIO()) as sal:
             self.assertEqual(R.main(["version"]), 0)
-        self.assertEqual(sal.getvalue(), "3\n")
+        self.assertEqual(sal.getvalue(), "4\n")
         with self.assertRaises(R.Rechazo):
             construir("version", "x")
 

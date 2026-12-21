@@ -3,7 +3,7 @@
 
 const NOMBRES_LUGAR = { usb: n => `USB ${n}`, disco: n => `Disco ${n}`, red: n => `Disco de red ${n}` };
 const Respaldos = {
-  ICONO: { usb: "usb", nube: "nube", red: "red", disco: "disco", carpeta: "carpeta" },
+  ICONO: { usb: "usb", nube: "nube", red: "red", disco: "disco", carpeta: "carpeta", remoto: "servidor" },
   nombre: l => (NOMBRES_LUGAR[l.tipo] || (n => n))(l.nombre),
   fecha: t => new Date(t * 1000).toLocaleString(IDIOMAS.local, { dateStyle: "medium", timeStyle: "short" }),
   hace(t) { const d = (Date.now() / 1000 - t) / 86400; return d < 1 ? "hoy" : d < 2 ? "ayer" : `hace ${Math.floor(d)} días`; },
@@ -133,14 +133,16 @@ definir("lugares", {
     const e = l.estado, mal = e && !e.bien;
     return el("div", { class: "fila-item", "data-lugar": l.id },
       orbe(Respaldos.ICONO[l.tipo], l.conectado && !mal ? "" : "gris"),
-      el("div", { class: "fila-item-txt" }, el("b", {}, crudo(tr(Respaldos.nombre(l)))),
+      el("div", { class: "fila-item-txt" }, el("b", { class: l.tipo === "remoto" ? "tal-cual" : "" }, crudo(tr(Respaldos.nombre(l)))),
         el("span", { class: "muted peq" }, this.cuantos(l.guardar)),
+        l.candado ? el("span", { class: "muted peq" }, "Con contraseña") : null,
         mal ? el("span", { class: "peq" }, e.error) : el("span", { class: "muted peq" }, e && e.copiado ? `Última copia: ${Respaldos.fecha(e.copiado)}` : "Se copia en el próximo respaldo")),
       el("span", { class: "pill " + (!l.conectado || mal ? "aviso" : "ok") }, !l.conectado ? "Sin conectar" : mal ? "Falló" : "Bien"),
-      l.conectado && l.libre_gb !== undefined ? el("span", { class: "fila-item-tam muted num" }, `${num(l.libre_gb, 0)} GB libres`) : null,
+      l.conectado && typeof l.libre_gb === "number" ? el("span", { class: "fila-item-tam muted num" }, `${num(l.libre_gb, 0)} GB libres`) : null,
       el("div", { class: "grupo-btn solo-dueno" },
         boton("Copiar ahora", null, "mini gris", () => this.copiar(l)),
         boton("Cuántos guardar", null, "mini gris", () => this.elegirCuantos(l)),
+        ["nube", "remoto"].includes(l.tipo) && !l.candado ? botonIco("candado", "mini gris solo-experto", "Ponerle contraseña", () => this.candado(l)) : null,
         botonIco("basura", "mini rojo", "Quitar lugar", () => this.quitar(l))));
   },
   async pedir(datos, exito) { const r = await hacer({ tipo: "lugares_respaldos", ...datos }, exito); if (r.ok) await this.cargar(); return r.ok; },
@@ -158,10 +160,44 @@ definir("lugares", {
         hay.length ? el("p", {}, "Esto encontré en la PC del servidor:") : el("p", {}, "No encontré una USB, otro disco ni una nube. Conéctalo y abre esto otra vez, o escribe la carpeta."),
         hay.map(l => botonGrande(Respaldos.ICONO[l.tipo], crudo(tr(Respaldos.nombre(l))), crudo(l.ruta), "", elige(l.ruta))),
         botonGrande("carpeta", "Otra carpeta o disco de red", "Escribes dónde está", "", elige("otra")),
+        botonGrande("servidor", "Nextcloud, SFTP o S3", "Un servidor tuyo o uno que rentas", "solo-experto", elige("remoto")),
         el("p", { class: "muted peq" }, "¿Usas Google Drive, OneDrive o Dropbox? Instala su programa en la PC del servidor y su carpeta sale aquí sola.")),
       [{ texto: "Cancelar", clase: "gris", valor: null }]);
+    if (v === "remoto") return this.agregarRemoto();
     const ruta = v === "otra" ? await pedir("Otra carpeta o disco de red", "Carpeta completa", "", "Tiene que existir en la PC del servidor.", "Agregar", t => t ? "" : "Escribe la carpeta") : v;
     if (ruta) await this.pedir({ op: "poner", lugar: { ruta } }, "Lugar agregado.");
+  },
+  // si no se pudo entrar, la ventana vuelve con lo escrito
+  async agregarRemoto() {
+    const CLASES = [["webdav", "Nextcloud o WebDAV", "https://nube.ejemplo.com/remote.php/dav/files/ana", null], ["sftp", "Servidor con SFTP", "sftp://casa.ejemplo.com:22", "Carpeta"], ["s3", "S3 o parecido", "https://s3.ejemplo.com", "Bucket"]];
+    const clase = el("select", { "aria-label": "Qué tipo de lugar es" }, CLASES.map(([v, t]) => el("option", { value: v }, t)));
+    const campo = (texto, tipo = "text") => { const i = el("input", { type: tipo, maxlength: 300, autocomplete: "off", spellcheck: "false" }), t = el("label", {}, texto); return { i, t, caja: el("div", { class: "campo" }, t, i) }; };
+    const dir = campo("Dirección"), usuario = campo("Usuario"), clave = campo("Contraseña", "password"), carpeta = campo("Carpeta");
+    const pintar = () => { const c = CLASES.find(x => x[0] === clase.value); dir.i.placeholder = c[2]; carpeta.caja.classList.toggle("oculto", !c[3]); carpeta.t.textContent = tr(c[3] || "Carpeta"); };
+    clase.addEventListener("change", pintar); pintar();
+    const mal = () => { const f = [dir, usuario, clave, ...(clase.value === "s3" ? [carpeta] : [])].find(x => !x.i.value.trim()); return f ? [f.i, "Escribe esto"] : null; };
+    for (;;) {
+      const si = await modal("Nextcloud, SFTP o S3", el("div", { class: "columna" }, control("Tipo", clase), dir.caja, usuario.caja, clave.caja, carpeta.caja,
+          el("p", { class: "muted peq" }, "Se prueba antes de agregarlo. La contraseña se queda en la PC del servidor.")),
+        [{ texto: "Cancelar", clase: "gris", valor: false }, { texto: "Probar y agregar", valor: true, revisar: mal }]);
+      if (!si) return;
+      const lugar = { clase: clase.value, direccion: dir.i.value, usuario: usuario.i.value, clave: clave.i.value, carpeta: carpeta.i.value };
+      const r = await Respaldos.trabajar(this, "Probando ese lugar...", "La primera vez tarda un poco más.", { tipo: "lugares_respaldos", op: "poner", lugar }, "Lugar agregado.");
+      if (!r) return;
+      if (r.ok) return this.cargar();
+    }
+  },
+  async candado(l) {
+    const a = el("input", { type: "password", autocomplete: "new-password", maxlength: 200 }), b = el("input", { type: "password", autocomplete: "new-password", maxlength: 200 });
+    const mal = () => a.value.length < 8 ? [a, "Usa 8 letras o más"] : a.value !== b.value ? [b, "No es igual a la de arriba"] : null;
+    const clave = await modal("Ponerle contraseña", el("div", { class: "columna" },
+        alerta("AVISO", "Apúntala en un lugar seguro", "Sin ella nadie puede abrir esos respaldos, ni tú."),
+        el("p", { class: "muted" }, "Vale para lo que se copie desde ahora. Lo que ya hay ahí se queda como está."),
+        el("div", { class: "campo" }, el("label", {}, "Contraseña"), a), el("div", { class: "campo" }, el("label", {}, "Otra vez"), b)),
+      [{ texto: "Cancelar", clase: "gris", valor: null }, { texto: "Ponerle contraseña", valor: () => a.value, revisar: mal }]);
+    if (!clave) return;
+    const r = await Respaldos.trabajar(this, "Poniendo la contraseña...", "La primera vez tarda un poco más.", { tipo: "lugares_respaldos", op: "candado", id: l.id, clave }, "Contraseña puesta.");
+    if (r && r.ok) await this.cargar();
   },
   // `l`: un lugar, o la PC del servidor (sin id)
   async elegirCuantos(l) {

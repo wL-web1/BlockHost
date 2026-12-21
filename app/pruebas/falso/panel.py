@@ -651,6 +651,12 @@ class Panel:
             self.lugares = [x for x in self.lugares if x["id"] != d["id"]]
         elif d["op"] == "poner" and d["lugar"].get("id"):
             self.lugares = [{**x, **d["lugar"]} if x["id"] == d["lugar"]["id"] else x for x in self.lugares]
+        elif d["op"] == "candado":
+            self.lugares = [{**x, "candado": True} if x["id"] == d["id"] else x for x in self.lugares]
+        elif d["op"] == "poner" and d["lugar"].get("clase"):
+            if d["lugar"]["clave"] == "mala":
+                raise ValueError("El usuario o la contraseña no son correctos.")
+            self.lugares = [*self.lugares, {**self.lugares[0], "id": "bbbbbbb1", "ruta": d["lugar"]["direccion"], "tipo": "remoto", "nombre": "nube.ejemplo.com", "copias": []}]
         elif d["op"] == "poner":
             ruta = d["lugar"]["ruta"]
             hay = next((x for x in self.opciones_respaldos["lugares"] if x["ruta"] == ruta), {"tipo": "carpeta", "nombre": ruta})

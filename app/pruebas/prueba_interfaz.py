@@ -173,6 +173,8 @@ PANTALLAS = (
     Pantalla("contenido", "respaldos-lugares", "#pag-lugares .fila-item", *LUGARES_RESPALDO, angosta=True),
     Pantalla("contenido", "respaldos-lugares-vacio", "#pag-lugares .vacio", *LUGARES_RESPALDO, vacio=True),
     Pantalla("contenido", "respaldos-agregar-lugar", VENTANA, *LUGARES_RESPALDO, "#pag-lugares .barra-pag .btn.solo-dueno"),
+    Pantalla("contenido", "respaldos-otro-servidor", VENTANA, *LUGARES_RESPALDO, "#pag-lugares .barra-pag .btn.solo-dueno", "#modal .ctl-boton.solo-experto", experto=True),
+    Pantalla("contenido", "respaldos-contrasena", VENTANA, *LUGARES_RESPALDO, "[aria-label='Ponerle contraseña']", experto=True),
     Pantalla("contenido", "respaldos-cuantos", VENTANA, *LUGARES_RESPALDO, "#pag-lugares .fila-item .btn"),
     Pantalla("contenido", "respaldos-horario", "#pag-diario .ctl", menu("deshacer"), "#tab-diario"),
     Pantalla("contenido", "respaldos-de-otro-lugar", VENTANA, menu("deshacer"), "#pag-copias .fila-item:last-child .btn"),

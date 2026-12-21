@@ -431,7 +431,7 @@ body.oscuro .pestana.activo { background: var(--sup3); box-shadow: var(--sombra-
 .linea-mem { display: flex; flex-direction: column; gap: 6px; }
 .linea-mem .fila { border: 0; padding: 0; min-height: 0; }
 .fila-item-txt { flex: 1; display: flex; flex-direction: column; gap: 1px; min-width: 0; }
-.fila-item-txt b::first-letter { text-transform: uppercase; }
+.fila-item-txt b:not(.tal-cual)::first-letter { text-transform: uppercase; }
 .fila-item-tam { min-width: 70px; text-align: right; font-variant-numeric: tabular-nums; }
 
 /* barras de progreso */

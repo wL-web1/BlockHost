@@ -47,7 +47,7 @@ def poner_opciones(d):
 
 
 LUGAR_OK = re.compile(r"[0-9a-f]{8}")
-OPERACIONES = {"poner": "lugar", "quitar": "id", "copiar": "id", "fijar": "archivo"}
+OPERACIONES = {"poner": "lugar", "quitar": "id", "copiar": "id", "fijar": "archivo", "candado": "clave"}
 
 
 def cambiar_lugares(d):
@@ -55,10 +55,10 @@ def cambiar_lugares(d):
     op = d.get("op")
     if op not in OPERACIONES or OPERACIONES[op] not in d:
         raise ValueError(OPCION_RARA)
-    pedido = {k: d[k] for k in ("op", "id", "lugar", "archivo", "si") if k in d}
-    with progreso.trabajo("segunda") if op == "copiar" else contextlib.nullcontext():
+    pedido = {k: d[k] for k in ("op", "id", "lugar", "archivo", "si", "clave") if k in d}
+    with progreso.trabajo("segunda") if op == "copiar" else progreso.trabajo("probar") if op == "candado" or op == "poner" and isinstance(d["lugar"], dict) and d["lugar"].get("clase") else contextlib.nullcontext():
         codigo, out, err = SESION.ejecutar("python3 ~/BlockHost/respaldo.py --lugares" + (" --avance" if op == "copiar" else ""),
-                                           entrada=json.dumps(pedido), timeout=1800 if op == "copiar" else 60)
+                                           entrada=json.dumps(pedido), timeout={"copiar": 1800, "poner": 400, "candado": 400}.get(op, 60))
     anotar(f"lugares de los respaldos: {op} -> {'ok' if codigo == 0 else 'error'}")
     return codigo, (out or err).strip()[-400:]
 

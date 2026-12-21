@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
-"""BlockHost - los lugares donde se copia cada respaldo: otra carpeta o disco, una USB, un disco de red o la carpeta de una nube.
+"""BlockHost - los lugares donde se copia cada respaldo: otra carpeta o disco, una USB, un disco de red, la carpeta de una nube o un servidor propio.
 
 Lo usa respaldo.py, que es quien hace el respaldo y lo comprueba. Aqui se guarda la lista, se copia, se comprueba lo copiado,
 se decide cuantos se quedan y se avisa si algo va mal. Cada lugar va por su lado: si uno falla, los demas terminan.
 
 ~/BlockHost/config.json    -> "respaldos": {"guardar": {"ultimos", "semanas", "meses"}, "lugares": [{"id", "ruta", "tipo", "nombre", "guardar"}]}
-~/BlockHost/respaldos.json -> "lugares": {id: {"hora", "bien", "error", "archivo", "prueba"}}, "fijados": [archivo]
+~/BlockHost/respaldos.json -> "lugares": {id: {"hora", "bien", "error", "archivo", "prueba", "copias"}}, "fijados": [archivo]
+Un lugar "remoto" (nube.py) no es una carpeta: lo que tiene se anota al copiar, para no preguntarlo por internet cada vez.
 """
 import contextlib
 import errno
@@ -21,6 +22,8 @@ import time
 from datetime import date
 
 import avance
+import nube
+from nube import NOMBRE_OK, Fallo
 
 WINDOWS = os.name == "nt"
 SEGUNDA, MARCA = "novamc-respaldos", ".blockhost-lugar"
@@ -29,9 +32,9 @@ MARGEN_DISCO = 200 * BLOQUE
 MAX_CONSERVAR, MAX_LUGARES = 60, 8
 GUARDAR = {"ultimos": 7, "semanas": 4, "meses": 3}
 LIMITES = {"ultimos": (1, MAX_CONSERVAR), "semanas": (0, 52), "meses": (0, 24)}
-NOMBRE_OK = re.compile(r"^novamc-(\d{4})-(\d{2})-(\d{2})_\d{4}\.tar\.gz$")
 ID_OK = re.compile(r"[0-9a-f]{8}")
-FUERA = {"usb", "red", "nube"}          # si se dana esta PC, lo que hay ahi se salva
+FUERA = {"usb", "red", "nube", "remoto"}          # si se dana esta PC, lo que hay ahi se salva
+NO_CABEN = f"Puedes tener hasta {MAX_LUGARES} lugares. Quita uno para agregar otro."
 DIAS_SIN_COPIA, DIAS_ENTRE_PRUEBAS, ESPERA_LUGAR_S = 3, 30, 4
 NUBES = ("OneDrive", "Dropbox", "Google Drive", "GoogleDrive", "Nextcloud", "MEGA", "pCloudDrive", "Proton Drive", "iCloudDrive", "Box")
 DRIVE = ("Mi unidad", "My Drive", "Meu Drive")          # como llama Google Drive a su carpeta segun el idioma
@@ -41,14 +44,10 @@ class Distinta(OSError):
     """La copia no quedo como el original."""
 
 
-class Lleno(OSError):
-    """str() ya es para la persona."""
-
-
 def motivo(e):
     """En palabras simples por que no se pudo; el detalle tecnico va aparte (stderr), para quien lo busque."""
     print(f"{type(e).__name__}: {e}", file=sys.stderr, flush=True)
-    if isinstance(e, Lleno):
+    if isinstance(e, Fallo):
         return str(e)
     if getattr(e, "errno", None) in (errno.ENOSPC, errno.EDQUOT) or getattr(e, "winerror", None) == 112:
         return "El disco está lleno."
@@ -141,14 +140,48 @@ def que_se_queda(todos, guardar, nuevo=None, fijados=(), danados=()):
     return quedan | fijos | ({nuevo} if nuevo else set())
 
 
-def rotar(carpeta, nuevo, guardar, fijados=(), danados=(), log=print):
-    todos = nombres(carpeta)
+def rotar(donde, nuevo, guardar, fijados=(), danados=(), log=print):
+    """`donde`: una carpeta, o lo que da Lugares.abrir()."""
+    donde = EnCarpeta(donde) if isinstance(donde, str) else donde
+    todos = donde.nombres()
     for n in sorted(set(todos) - que_se_queda(todos, guardar, nuevo, fijados, danados)):
         try:
-            os.remove(os.path.join(carpeta, n))
+            donde.borrar(n)
             log(f"Borré un respaldo viejo: {n}")
         except OSError as e:
             log(f"No se pudo borrar un respaldo viejo ({n}): {e}")
+
+
+class EnCarpeta:
+    """Los respaldos de una carpeta. nube.EnNube hace lo mismo con un lugar de internet."""
+
+    def __init__(self, carpeta):
+        self.carpeta = carpeta
+
+    def nombres(self):
+        return nombres(self.carpeta)
+
+    def copias(self):
+        r = []
+        for n in self.nombres():
+            with contextlib.suppress(OSError):
+                st = os.stat(os.path.join(self.carpeta, n))
+                r.append({"archivo": n, "mb": round(st.st_size / 1e6, 1), "fecha": int(st.st_mtime)})
+        return r
+
+    def libre_gb(self):
+        return round(shutil.disk_usage(self.carpeta).free / 1e9, 1)
+
+    def subir(self, origen, archivo):
+        copiar_a(origen, self.carpeta, archivo)
+
+    def bajar(self, archivo, carpeta, paso="traer"):
+        if not os.path.isfile(os.path.join(self.carpeta, archivo)):
+            raise Fallo("Ese respaldo ya no está ahí. Elige otro de la lista.")
+        copiar_a(os.path.join(self.carpeta, archivo), carpeta, archivo, paso)
+
+    def borrar(self, archivo):
+        os.remove(os.path.join(self.carpeta, archivo))
 
 
 # ---------------------------------------------------------------- que hay en esta PC
@@ -223,6 +256,7 @@ class Lugares:
     def __init__(self, p, log=print):
         self.log, self.ident = log, p.id
         self.server, self.destino = p.carpeta, p.respaldos
+        self.secretos = nube.Secretos(p.datos)
         self.config_f, self.estado_f = os.path.join(p.datos, "config.json"), os.path.join(p.datos, "respaldos.json")
 
     # --- lo que se eligio
@@ -258,7 +292,7 @@ class Lugares:
         return next((x for x in self.todos() if x["id"] == ident), None)
 
     def _guardar_todos(self, lista):
-        self.escribir({"lugares": lista, "carpeta": lista[0]["ruta"] if lista else ""})
+        self.escribir({"lugares": lista, "carpeta": next((x["ruta"] for x in lista if x["tipo"] != "remoto"), "")})
         vivos = {x["id"] for x in lista}
         self.anotar(lugares={k: v for k, v in self.estado()["lugares"].items() if k in vivos})
 
@@ -314,6 +348,8 @@ class Lugares:
                 return "Escribe cuántos respaldos guardar: al menos 1."
             self._guardar_todos([{**x, "guardar": g} if x["id"] == viejo["id"] else x for x in lista])
             return ""
+        if lugar.get("clase"):
+            return self._poner_remoto(lugar, lista)
         ruta = lugar.get("ruta")
         problema = self.preparar(ruta)
         if problema:
@@ -321,7 +357,7 @@ class Lugares:
         if any(os.path.normcase(os.path.realpath(self.carpeta_de(x))) == os.path.normcase(os.path.realpath(self.carpeta_de({"ruta": ruta}))) for x in lista):
             return "Ese lugar ya está en la lista."
         if len(lista) >= MAX_LUGARES:
-            return f"Puedes tener hasta {MAX_LUGARES} lugares. Quita uno para agregar otro."
+            return NO_CABEN
         g = guardar_ok(lugar.get("guardar") or {})
         if not g:
             return "Escribe cuántos respaldos guardar: al menos 1."
@@ -333,8 +369,57 @@ class Lugares:
         self._guardar_todos([*lista, nuevo])
         return ""
 
+    def _poner_remoto(self, lugar, lista):
+        """Nextcloud, un servidor propio o S3: solo se agrega si se pudo escribir ahi de verdad."""
+        if len(lista) >= MAX_LUGARES:
+            return NO_CABEN
+        ident = os.urandom(4).hex()
+        try:
+            visto, secreto = nube.revisar(lugar)
+            if any(x["ruta"] == visto["ruta"] for x in lista):
+                return "Ese lugar ya está en la lista."
+            if visto["clase"] == "sftp":
+                nube.anotar_servidor(secreto, self.secretos.conocidos(ident))
+            nuevo = {**visto, "id": ident, "tipo": "remoto", "guardar": dict(GUARDAR)}
+            self.secretos.poner(ident, secreto)
+            hay = nube.EnNube(nuevo, self.secretos, self.ident).probar_y_ver()
+        except Fallo as e:
+            self.secretos.quitar(ident)
+            return str(e)
+        self._guardar_todos([*lista, nuevo])
+        self._anotar_lugar(ident, **self._visto(hay))
+        return ""
+
+    def candado(self, ident, clave):
+        """Desde ahora lo que se copie ahi va cifrado con esa contrasena. -> "" o que esta mal"""
+        lugar = self.uno(ident)
+        if not lugar or lugar["tipo"] not in ("nube", "remoto"):
+            return "Ese lugar ya no está. Vuelve a abrir la lista."
+        if not isinstance(clave, str) or not nube.MIN_CANDADO <= len(clave) <= 200 or clave != clave.strip():
+            return "Escribe una contraseña de 8 letras o más, sin espacios al principio ni al final."
+        antes = self.secretos.de(ident)
+        self.secretos.poner(ident, {**antes, "candado": clave})
+        try:
+            donde = self.abrir({**lugar, "candado": True})
+            if not donde:
+                raise Fallo("Ese lugar no está conectado. Conéctalo y prueba otra vez.")
+            hay = donde.probar_y_ver()          # si ahi ya hay copias con otra contrasena, falla al leerlas
+            if hay["copias"]:
+                donde.comprobar_clave(hay["copias"][-1]["archivo"])
+        except Fallo as e:
+            self.secretos.poner(ident, antes) if antes else self.secretos.quitar(ident)
+            return str(e)
+        self._guardar_todos([{**x, "candado": True} if x["id"] == ident else x for x in self.todos()])
+        self._anotar_lugar(ident, archivo=None, **self._visto(hay))
+        return ""
+
+    @staticmethod
+    def _visto(hay):
+        return {"copias": hay["copias"][-MAX_CONSERVAR:], "libre_gb": hay["libre_gb"]}
+
     def quitar(self, ident):
         """Deja de copiar ahi. Lo que ya hay en ese lugar no se borra."""
+        self.secretos.quitar(ident)
         self._guardar_todos([x for x in self.todos() if x["id"] != ident])
 
     def _marcar(self, lugar):
@@ -360,20 +445,31 @@ class Lugares:
         carpetas = [self.carpeta_de({**lugar, "ruta": r}) for r in rutas]
         return next((x for x in carpetas if _leer_marca(os.path.join(x, MARCA)) == marca), None)
 
+    def abrir(self, lugar):
+        """Por donde se llega a ese lugar: EnCarpeta o EnNube. None si no esta conectado."""
+        if lugar["tipo"] == "remoto":
+            return nube.EnNube(lugar, self.secretos, self.ident)
+        carpeta = self.encontrar(lugar)
+        if carpeta and lugar.get("candado"):
+            return nube.EnNube(lugar, self.secretos, self.ident, carpeta)
+        return EnCarpeta(carpeta) if carpeta else None
+
     # --- copiar
     def copiar(self, lugar, archivo, preparado, otra_vez=False):
         """`preparado(lugar)` da el archivo que toca copiar ahi (a una nube va sin contrasenas). Si ya esta, no se repite. -> "" o que fallo"""
         error, antes = "", self.estado()["lugares"].get(lugar["id"]) or {}
         try:
-            carpeta = self.encontrar(lugar)
-            if not carpeta:          # no se crea: seria escribir en este disco con la USB desconectada
-                raise Lleno(f"No encontré {como_se_llama(lugar)}. Conéctalo o quítalo de la lista.")
-            if otra_vez or antes.get("archivo") != archivo or not os.path.isfile(os.path.join(carpeta, archivo)):
-                copiar_a(preparado(lugar), carpeta, archivo)
+            donde = self.abrir(lugar)
+            if not donde:          # no se crea: seria escribir en este disco con la USB desconectada
+                raise Fallo(f"No encontré {como_se_llama(lugar)}. Conéctalo o quítalo de la lista.")
+            if otra_vez or antes.get("archivo") != archivo or archivo not in donde.nombres():
+                donde.subir(preparado(lugar), archivo)
                 self.log(f"También lo copié en {como_se_llama(lugar)}")
-            rotar(carpeta, archivo, lugar["guardar"], self.estado()["fijados"], log=self.log)
+            rotar(donde, archivo, lugar["guardar"], self.estado()["fijados"], log=self.log)
+            if isinstance(donde, nube.EnNube):
+                self._anotar_lugar(lugar["id"], **self._visto({"copias": donde.copias(), "libre_gb": donde.libre_gb()}))
         except OSError as e:
-            error = motivo(e) if isinstance(e, Lleno) else f"No se pudo copiar en {como_se_llama(lugar)}. {motivo(e)}"
+            error = motivo(e) if isinstance(e, Fallo) else f"No se pudo copiar en {como_se_llama(lugar)}. {motivo(e)}"
             self.log(error)
         cambios = {"hora": int(time.time()), "bien": not error, "error": error}
         self._anotar_lugar(lugar["id"], **cambios, **({} if error else {"archivo": archivo, "copiado": cambios["hora"]}))
@@ -383,15 +479,34 @@ class Lugares:
         """Una vez al mes se lee entero el respaldo mas nuevo de cada lugar: un disco viejo puede danarlo sin que nadie se entere."""
         ahora = int(ahora or time.time())
         for x in self.todos():
-            carpeta, e = self.encontrar(x), self.estado()["lugares"].get(x["id"]) or {}
-            hay = nombres(carpeta) if carpeta else []
+            e = self.estado()["lugares"].get(x["id"]) or {}
             desde = (e.get("prueba") or {}).get("hora") or e.get("primera") or 0
             if not desde:          # recien agregado: lo que se copia hoy ya se comprobo
                 self._anotar_lugar(x["id"], primera=ahora)
-            elif hay and ahora - desde >= DIAS_ENTRE_PRUEBAS * 86400:
-                problema = revisar(os.path.join(carpeta, hay[-1]), paso="segunda")
-                self._anotar_lugar(x["id"], prueba={"hora": ahora, "bien": not problema, "archivo": hay[-1]}, **({"archivo": None} if problema else {}))
-                self.log(f"Prueba del mes en {como_se_llama(x)}: " + (f"dañado ({problema})" if problema else "bien"))
+            elif ahora - desde >= DIAS_ENTRE_PRUEBAS * 86400:
+                try:
+                    self._probar(x, revisar, ahora)
+                except OSError as fallo:          # sin conectar o sin internet: se prueba manana
+                    self.log(f"No se pudo probar {como_se_llama(x)}. {motivo(fallo)}")
+
+    def _probar(self, lugar, revisar, ahora):
+        donde = self.abrir(lugar)
+        hay = donde.nombres() if donde else []
+        if not hay:
+            return
+        if isinstance(donde, EnCarpeta):
+            problema = revisar(os.path.join(donde.carpeta, hay[-1]), paso="segunda")
+        else:
+            aparte = os.path.join(self.destino, ".prueba")
+            shutil.rmtree(aparte, ignore_errors=True)
+            os.makedirs(aparte)
+            try:
+                donde.bajar(hay[-1], aparte, paso="segunda")
+                problema = revisar(os.path.join(aparte, hay[-1]))
+            finally:
+                shutil.rmtree(aparte, ignore_errors=True)
+        self._anotar_lugar(lugar["id"], prueba={"hora": ahora, "bien": not problema, "archivo": hay[-1]}, **({"archivo": None} if problema else {}))
+        self.log(f"Prueba del mes en {como_se_llama(lugar)}: " + (f"dañado ({problema})" if problema else "bien"))
 
     # --- lo que hay en cada uno
     def ver(self):
@@ -400,35 +515,35 @@ class Lugares:
         lista = self.todos()
 
         def mirar(x):
+            if x["tipo"] == "remoto" or x.get("candado"):
+                e = estado.get(x["id"]) or {}
+                buenas = [c for c in e.get("copias") or [] if isinstance(c, dict) and NOMBRE_OK.match(str(c.get("archivo")))]
+                return {"conectado": x["tipo"] == "remoto" or bool(self.encontrar(x)), "libre_gb": e.get("libre_gb"), "copias": buenas[::-1]}
             carpeta = self.encontrar(x)
             if not carpeta:
                 return {"conectado": False}
-            copias = []
-            for n in reversed(nombres(carpeta)):
-                with contextlib.suppress(OSError):
-                    st = os.stat(os.path.join(carpeta, n))
-                    copias.append({"archivo": n, "mb": round(st.st_size / 1e6, 1), "fecha": int(st.st_mtime)})
-            return {"conectado": True, "libre_gb": round(shutil.disk_usage(carpeta).free / 1e9, 1), "copias": copias}
+            donde = EnCarpeta(carpeta)
+            return {"conectado": True, "libre_gb": donde.libre_gb(), "copias": donde.copias()[::-1]}
         hilos = [threading.Thread(target=lambda x=x: r.update({x["id"]: con_limite(lambda: mirar(x))}), daemon=True) for x in lista]
         for h in hilos:
             h.start()
         for h in hilos:
             h.join()
-        return [{**{k: x[k] for k in ("id", "ruta", "tipo", "nombre", "guardar")}, "conectado": False, "copias": [], "fuera": x["tipo"] in FUERA,
-                 **(r.get(x["id"]) or {}), "estado": estado.get(x["id"])} for x in lista]
+        sin_lista = lambda e: e and {k: v for k, v in e.items() if k not in ("copias", "libre_gb")}
+        return [{**{k: x[k] for k in ("id", "ruta", "tipo", "nombre", "guardar")}, "candado": bool(x.get("candado")), "conectado": False, "copias": [], "fuera": x["tipo"] in FUERA,
+                 **(r.get(x["id"]) or {}), "estado": sin_lista(estado.get(x["id"]))} for x in lista]
 
     def traer(self, ident, archivo):
         """Copia a esta PC un respaldo que solo esta en un lugar, comprobado. -> "" o que fallo"""
         lugar = self.uno(ident)
-        carpeta = lugar and self.encontrar(lugar)
-        if not carpeta:
-            return "Ese lugar no está conectado. Conéctalo y prueba otra vez."
-        origen = os.path.join(carpeta, archivo)
-        if not os.path.isfile(origen):
-            return "Ese respaldo ya no está ahí. Elige otro de la lista."
         try:
+            donde = lugar and self.abrir(lugar)
+            if not donde:
+                return "Ese lugar no está conectado. Conéctalo y prueba otra vez."
             os.makedirs(self.destino, exist_ok=True)
-            copiar_a(origen, self.destino, archivo, paso="traer")
+            donde.bajar(archivo, self.destino)
+        except Fallo as e:
+            return motivo(e)
         except OSError as e:
             return f"No se pudo traer el respaldo. {motivo(e)}"
         return ""
@@ -455,7 +570,7 @@ def copiar_a(origen, carpeta, archivo, paso="segunda"):
             os.remove(viejo)
     libre = shutil.disk_usage(carpeta).free
     if libre < pesa + BLOQUE:
-        raise Lleno(f"No cabe otro respaldo: quedan {libre / 1e9:.1f} GB y hacen falta {pesa / 1e9:.1f} GB. Guarda menos ahí o borra algo.")
+        raise Fallo(f"No cabe otro respaldo: quedan {libre / 1e9:.1f} GB y hacen falta {pesa / 1e9:.1f} GB. Guarda menos ahí o borra algo.")
     try:
         medidor = avance.Medidor(paso, 2 * pesa)          # se copia y luego se vuelve a leer
         with open(parcial, "wb") as f:

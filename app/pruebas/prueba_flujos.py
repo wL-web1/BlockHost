@@ -69,7 +69,7 @@ class PruebaFlujos(pi.ConNavegador):
                     self.assertEqual(g.p.locator(selector + ":visible").count(), 0, selector)
 
     def test_elegir_como_se_hacen_los_respaldos(self):
-        with Panel() as panel, self.navegador.abrir(panel) as g:
+        with Panel() as panel, self.navegador.abrir(panel, experto=False) as g:
             pedidos = lambda: [{k: v for k, v in c.items() if k != "tipo"} for c in panel.enviadas("/api/accion")]
             g.tocar(pi.menu("deshacer"))
             g.tocar("#pag-copias .alerta .btn")                       # el aviso lleva a Lugares
@@ -78,8 +78,8 @@ class PruebaFlujos(pi.ConNavegador):
             g.tocar("#modal .ctl-boton:has-text('F:')")               # lo que ya esta no se ofrece otra vez
             self.assertEqual(pedidos()[-1], {"op": "poner", "lugar": {"ruta": "F:\\"}})
             g.tocar("#pag-lugares .barra-pag .btn.solo-dueno")
-            self.assertEqual(g.p.locator("#modal .ctl-boton").all_inner_texts()[-1].split("\n")[0], "Otra carpeta o disco de red")
-            g.tocar("#modal .ctl-boton:last-of-type")
+            self.assertEqual(g.p.locator("#modal .ctl-boton:visible").all_inner_texts()[-1].split("\n")[0], "Otra carpeta o disco de red")
+            g.tocar("#modal .ctl-boton:has-text('Otra carpeta')")
             g.p.locator("#modal input").fill("\\\\NAS\\mundos")
             g.tocar(CONFIRMAR)
             self.assertEqual(pedidos()[-1], {"op": "poner", "lugar": {"ruta": "\\\\NAS\\mundos"}})
@@ -99,6 +99,28 @@ class PruebaFlujos(pi.ConNavegador):
             g.quieta()
             self.assertEqual(pedidos()[-1], {"cambios": {"respaldo_diario": True, "hora_respaldo": "21:30"}})
             self.assertEqual(g.problemas(), [])
+
+    def test_agregar_un_servidor_propio_en_experto(self):
+        with Panel() as panel, self.navegador.abrir(panel, experto=True) as g:
+            pi.andar(g, (pi.menu("deshacer"), "#tab-lugares", "#pag-lugares .barra-pag .btn.solo-dueno", "#modal .ctl-boton.solo-experto"))
+            campo = lambda n: g.p.locator("#modal input:visible").nth(n)
+            campo(0).fill("https://nube.ejemplo.com")
+            campo(1).fill("ana")
+            campo(2).fill("mala")
+            g.tocar(CONFIRMAR)
+            self.assertEqual((campo(0).input_value(), campo(1).input_value()), ("https://nube.ejemplo.com", "ana"))          # con un error no se pierde lo escrito
+            campo(2).fill("la buena")
+            g.tocar(CONFIRMAR)
+            self.assertIn("nube.ejemplo.com", g.p.locator("#pag-lugares").inner_text())
+            g.tocar("#pag-lugares [aria-label='Ponerle contraseña']")
+            campo(0).fill("una frase larga")
+            campo(1).fill("otra cosa")
+            g.tocar(CONFIRMAR)
+            self.assertTrue(g.p.locator("#modal").is_visible())
+            campo(1).fill("una frase larga")
+            g.tocar(CONFIRMAR)
+            self.assertEqual(panel.enviadas("/api/accion")[-1], {"tipo": "lugares_respaldos", "op": "candado", "id": "aaaaaaa1", "clave": "una frase larga"})
+            self.assertIn("Con contraseña", g.p.locator("[data-lugar=aaaaaaa1]").inner_text())
 
     def test_restaurar_uno_que_solo_esta_en_la_nube(self):
         with Panel() as panel, self.navegador.abrir(panel) as g:
