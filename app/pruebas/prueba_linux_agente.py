@@ -233,7 +233,7 @@ class PruebaAyudante(Base):
 
 class PruebaEndpoint(Base):
     def test_solo_ayudante_no_cambia_sesion_ni_pide_codigo(self):
-        import servidor as S
+        from pruebas.programa import S
         with mock.patch.object(S, "SISTEMA", "linux"), \
                 mock.patch.object(L, "actualizar_ayudante", return_value={"ok": True}) as act, \
                 mock.patch.object(L, "activar", side_effect=AssertionError("no debia activar")), \

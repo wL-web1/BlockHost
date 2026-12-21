@@ -10,7 +10,7 @@ import zipfile
 from unittest import mock
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
-import servidor
+from pruebas.programa import S as servidor
 
 REL = f"https://github.com/{servidor.REPO}/releases/download/v9.9.9/"
 DATOS_PAQUETE = b"paquete de prueba"

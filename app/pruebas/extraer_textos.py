@@ -1,9 +1,10 @@
-"""Saca de app.js e index.html los textos que ve la persona (para revisar que todos tengan traduccion).
+"""Saca de app.js, js/*.js e index.html los textos que ve la persona (para revisar que todos tengan traduccion).
 
     cd app && python pruebas/extraer_textos.py          # lista los textos sin traduccion al ingles
 
 No es una prueba: lo usan prueba_idiomas.py y quien agrega textos nuevos.
 """
+import glob
 import html.parser
 import json
 import os
@@ -187,8 +188,10 @@ _NOMBRES_INTERNOS = {"btn", "mini", "gris", "rojo", "verde", "naranja", "solo", 
 def textos_visibles():
     clases = _clases_css()
     vistos = []
-    with open(os.path.join(WEB, "app.js"), encoding="utf-8") as f:
-        js = f.read()
+    js = ""
+    for ruta in sorted(glob.glob(os.path.join(WEB, "js", "*.js"))) + [os.path.join(WEB, "app.js")]:
+        with open(ruta, encoding="utf-8") as f:
+            js += f.read() + "\n"
     with open(os.path.join(WEB, "index.html"), encoding="utf-8") as f:
         pagina = f.read()
     for t in _js_textos(js) + _html_textos(pagina):

@@ -1,0 +1,172 @@
+/* Consola y asistente de comandos */
+"use strict";
+
+const OPC = {
+  modo: [["survival", "Supervivencia"], ["creative", "Creativo"], ["adventure", "Aventura"], ["spectator", "Espectador"]],
+  dif: [["peaceful", "Pacifico"], ["easy", "Facil"], ["normal", "Normal"], ["hard", "Dificil"]],
+  valor: [["true", "Activado"], ["false", "Desactivado"]],
+  efecto: [["speed", "Velocidad"], ["haste", "Prisa minera"], ["strength", "Fuerza"], ["jump_boost", "Super salto"], ["regeneration", "Regeneracion"],
+    ["resistance", "Resistencia"], ["fire_resistance", "Resistencia al fuego"], ["water_breathing", "Respirar bajo el agua"], ["night_vision", "Vision nocturna"],
+    ["invisibility", "Invisibilidad"], ["slow_falling", "Caida lenta"], ["glowing", "Brillar (se ve a traves de paredes)"]],
+  estructura: [["#minecraft:village", "Aldea"], ["minecraft:stronghold", "Fortaleza (portal al End)"], ["minecraft:ancient_city", "Ciudad antigua"],
+    ["minecraft:trial_chambers", "Camaras de desafio"], ["minecraft:mansion", "Mansion del bosque"], ["minecraft:monument", "Monumento oceanico"],
+    ["#minecraft:ruined_portal", "Portal en ruinas"], ["minecraft:fortress", "Fortaleza del Nether"], ["minecraft:bastion_remnant", "Bastion del Nether"]],
+};
+const OBJETOS = ["diamond", "iron_ingot", "gold_ingot", "emerald", "netherite_ingot", "coal", "cooked_beef", "bread", "golden_apple", "golden_carrot",
+  "torch", "oak_log", "oak_planks", "cobblestone", "stone_bricks", "glass", "white_bed", "chest", "crafting_table", "furnace",
+  "diamond_pickaxe", "diamond_sword", "diamond_axe", "bow", "arrow", "shield", "elytra", "firework_rocket", "ender_pearl", "totem_of_undying",
+  "experience_bottle", "name_tag", "saddle", "lead", "bucket", "water_bucket", "shulker_box", "spyglass"];
+const J = { tipo: "jugador" }, N = (min, max, def, etiqueta) => ({ tipo: "numero", min, max, def, etiqueta });
+const COMANDOS = [
+  { grupo: "Tiempo y clima", icono: "sol", lista: [
+    { n: "Hacer de dia", d: "Pone la hora en la manana.", c: "time set day" },
+    { n: "Hacer de noche", d: "Pone la hora en la noche.", c: "time set night" },
+    { n: "Mediodia", d: "El sol en lo mas alto.", c: "time set noon" },
+    { n: "Quitar la lluvia", d: "Cielo despejado.", c: "weather clear" },
+    { n: "Hacer llover", d: "Empieza a llover.", c: "weather rain" },
+    { n: "Tormenta", d: "Lluvia con rayos.", c: "weather thunder" }] },
+  { grupo: "Jugadores", icono: "usuario", lista: [
+    { n: "Cambiar modo de juego", d: "Supervivencia, creativo, aventura o espectador.", c: "gamemode {modo} {jugador}", campos: { modo: { tipo: "opcion", etiqueta: "Modo" }, jugador: J } },
+    { n: "Curar", d: "Le llena la vida al momento.", c: "effect give {jugador} minecraft:instant_health 1 10", campos: { jugador: J } },
+    { n: "Quitar el hambre", d: "Le llena la comida.", c: "effect give {jugador} minecraft:saturation 1 20", campos: { jugador: J } },
+    { n: "Dar experiencia", d: "Le suma niveles de experiencia.", c: "xp add {jugador} {niveles} levels", campos: { jugador: J, niveles: N(1, 100, 5, "Niveles") } },
+    { n: "Fijar su punto de aparicion", d: "Reaparecera donde esta parado ahora.", c: "spawnpoint {jugador}", campos: { jugador: J } },
+    { n: "Quitar efectos", d: "Le quita todas las pociones y efectos.", c: "effect clear {jugador}", campos: { jugador: J } },
+    { n: "Vaciar inventario", d: "Borra TODO lo que lleva encima.", c: "clear {jugador}", campos: { jugador: J }, peligro: true }] },
+  { grupo: "Objetos y efectos", icono: "cubo", lista: [
+    { n: "Dar objeto", d: "Le da un objeto al jugador.", c: "give {jugador} minecraft:{objeto} {cantidad}", campos: { jugador: J, objeto: { tipo: "objeto", etiqueta: "Objeto (en ingles, ej: diamond)" }, cantidad: N(1, 64, 1, "Cantidad") } },
+    { n: "Dar efecto", d: "Como una pocion: velocidad, fuerza, vision nocturna...", c: "effect give {jugador} minecraft:{efecto} {segundos} {nivel}", campos: { jugador: J, efecto: { tipo: "opcion", etiqueta: "Efecto" }, segundos: N(1, 3600, 60, "Segundos"), nivel: N(0, 4, 0, "Fuerza (0 = nivel I)") } }] },
+  { grupo: "Mundo", icono: "red", lista: [
+    { n: "Dificultad", d: "Que tan peligrosos son los mobs.", c: "difficulty {dif}", campos: { dif: { tipo: "opcion", etiqueta: "Dificultad" } } },
+    { n: "Guardar inventario al morir", d: "Si esta activado, nadie pierde sus cosas al morir.", c: "gamerule keepInventory {valor}", alt: "gamerule keep_inventory {valor}", campos: { valor: { tipo: "opcion", etiqueta: "Estado" } } },
+    { n: "Ciclo de dia y noche", d: "Desactivado = la hora se queda fija.", c: "gamerule doDaylightCycle {valor}", alt: "gamerule advance_time {valor}", campos: { valor: { tipo: "opcion", etiqueta: "Estado" } } },
+    { n: "Ciclo del clima", d: "Desactivado = el clima no cambia solo.", c: "gamerule doWeatherCycle {valor}", alt: "gamerule advance_weather {valor}", campos: { valor: { tipo: "opcion", etiqueta: "Estado" } } },
+    { n: "Los mobs rompen bloques", d: "Creepers que destruyen, endermans que roban bloques...", c: "gamerule mobGriefing {valor}", alt: "gamerule mob_griefing {valor}", campos: { valor: { tipo: "opcion", etiqueta: "Estado" } } },
+    { n: "Buscar estructura", d: "Dice donde esta la mas cercana a un jugador.", c: "execute as {jugador} at {jugador} run locate structure {estructura}", campos: { jugador: J, estructura: { tipo: "opcion", etiqueta: "Estructura" } } },
+    { n: "Guardar el mundo ahora", d: "Escribe el mundo al disco.", c: "save-all" },
+    { n: "Borrar objetos tirados", d: "Elimina los objetos sueltos en el suelo (ayuda al lag).", c: "kill @e[type=item]", peligro: true },
+    { n: "Tamano del borde del mundo", d: "Limita hasta donde se puede caminar (en bloques de lado).", c: "worldborder set {tamano}", campos: { tamano: N(100, 59999968, 20000, "Tamano") }, peligro: true }] },
+  { grupo: "Moderacion", icono: "seguridad", lista: [
+    { n: "Decir algo en el chat", d: "Aparece como [Server] en el chat.", c: "say {texto}", campos: { texto: { tipo: "texto", etiqueta: "Mensaje" } } },
+    { n: "Expulsar", d: "Lo saca del servidor (puede volver).", c: "kick {jugador} {razon}", campos: { jugador: J, razon: { tipo: "texto", etiqueta: "Razon (opcional)", opcional: true } } },
+    { n: "Banear", d: "Le prohibe entrar para siempre.", c: "ban {jugador} {razon}", campos: { jugador: J, razon: { tipo: "texto", etiqueta: "Razon (opcional)", opcional: true } }, peligro: true },
+    { n: "Quitar baneo", d: "Le permite volver a entrar.", c: "pardon {jugador}", campos: { jugador: J } },
+    { n: "Hacer operador (admin)", d: "Podra usar todos los comandos.", c: "op {jugador}", campos: { jugador: J }, peligro: true },
+    { n: "Quitar operador", d: "Ya no podra usar comandos.", c: "deop {jugador}", campos: { jugador: J }, peligro: true }] },
+  { grupo: "Informacion", icono: "info", lista: [
+    { n: "Jugadores conectados", d: "Lista de quien esta jugando.", c: "list" },
+    { n: "Semilla del mundo", d: "El codigo con el que se creo el mundo.", c: "seed" },
+    { n: "Ver la lista blanca", d: "Quien tiene permiso de entrar.", c: "whitelist list" },
+    { n: "Ver baneados", d: "Quien tiene prohibida la entrada.", c: "banlist" },
+    { n: "Fluidez del servidor", d: "TPS y milisegundos por tick.", c: "tick query" }] },
+];
+const BASICOS = ["list", "say ", "tp ", "give ", "gamemode ", "time set ", "weather ", "difficulty ", "effect give ", "effect clear ", "xp add ", "kick ", "ban ",
+  "pardon ", "whitelist add ", "whitelist remove ", "whitelist list", "op ", "deop ", "gamerule ", "save-all", "seed", "tick query", "kill @e[type=item]",
+  "clear ", "spawnpoint ", "setworldspawn", "worldborder set ", "locate structure ", "banlist", "tellraw @a "];
+
+definir("consola", {
+  cada: null,
+  crear(r) {
+    this.buscar = el("input", { type: "search", placeholder: "Buscar comando...", "aria-label": "Buscar comando" });
+    this.buscar.addEventListener("input", () => this.pintarLista());
+    this.lista = el("div", { class: "cmds" });
+    this.form = el("div", { class: "columna" });
+    this.salida = el("div", { class: "salida consola-salida", "aria-live": "polite" }, "Aqui aparece la respuesta del servidor.\n\n");
+    this.libre = el("input", { type: "text", placeholder: "Escribe un comando sin la /", list: "sugerencias", spellcheck: "false", "aria-label": "Comando" });
+    this.historial = []; this.pos = 0;
+    this.libre.addEventListener("keydown", ev => {
+      if (ev.key === "Enter") this.libreEjecutar();
+      else if (ev.key === "ArrowUp" && this.historial.length) { this.pos = Math.max(0, this.pos - 1); this.libre.value = this.historial[this.pos]; ev.preventDefault(); }
+      else if (ev.key === "ArrowDown" && this.historial.length) { this.pos = Math.min(this.historial.length, this.pos + 1); this.libre.value = this.historial[this.pos] || ""; ev.preventDefault(); }
+    });
+    vaciar(r,
+      el("datalist", { id: "sugerencias" }, BASICOS.map(b => el("option", { value: b }))),
+      el("datalist", { id: "objetos" }, OBJETOS.map(o => el("option", { value: o }))),
+      el("section", { class: "tarjeta consola" },
+        h3(0, 0, "Consola del servidor", el("span", { class: "acciones" }, el("span", { class: "muted peq" }, "Flechas: comandos anteriores"),
+          boton("Limpiar", "basura", "mini gris", () => { this.salida.textContent = ""; }))),
+        this.salida,
+        el("div", { class: "consola-entrada" }, el("span", { class: "prompt", "aria-hidden": "true" }, "/"), this.libre, boton("Ejecutar", "enviar", "", () => this.libreEjecutar()))),
+      el("div", { class: "asistente" },
+        el("section", { class: "tarjeta" }, h3(0, 0, "Comandos rapidos"), this.buscar, this.lista),
+        el("section", { class: "tarjeta" }, h3(0, 0, "Asistente"), this.form)));
+    this.pintarLista(); this.elegir(COMANDOS[0].lista[0]);
+  },
+  async cargar() { try { this.nombres = await jugadoresConocidos(); } catch { this.nombres = { online: [], todos: [] }; } if (this.actual) this.elegir(this.actual); },
+  pintarLista() {
+    const q = this.buscar.value.trim().toLowerCase();
+    vaciar(this.lista, COMANDOS.map(g => {
+      const items = g.lista.filter(c => !q || (c.n + " " + c.d + " " + c.c).toLowerCase().includes(q));
+      if (!items.length) return null;
+      return [el("div", { class: "grupo" }, ico(g.icono), g.grupo), items.map(c => {
+        const it = el("div", { class: "item" + (c === this.actual ? " sel" : ""), onclick: () => this.elegir(c) }, el("b", {}, c.n), el("span", {}, c.d));
+        c._el = it; return it;
+      })];
+    }));
+  },
+  elegir(c) {
+    this.actual = c;
+    this.lista.querySelectorAll(".item").forEach(i => i.classList.toggle("sel", i === c._el));
+    const nombres = this.nombres || { online: [], todos: [] };
+    const campos = {};
+    const cuerpo = Object.entries(c.campos || {}).map(([k, f]) => {
+      let inp;
+      if (f.tipo === "jugador") {
+        inp = el("input", { type: "text", list: "jug-" + k, placeholder: "Elige o escribe un nombre", value: nombres.online[0] || "", spellcheck: "false" });
+        const dl = el("datalist", { id: "jug-" + k }, el("option", { value: "@a" }, "Todos los conectados"),
+          nombres.online.map(n => el("option", { value: n }, "conectado")), nombres.todos.filter(n => !nombres.online.includes(n)).map(n => el("option", { value: n })));
+        campos[k] = inp; return el("div", { class: "campo" }, el("label", {}, "Jugador"), inp, dl);
+      }
+      if (f.tipo === "opcion") inp = el("select", {}, (OPC[k] || []).map(([v, t]) => el("option", { value: v }, t)));
+      else if (f.tipo === "numero") inp = el("input", { type: "number", min: f.min, max: f.max, value: f.def });
+      else if (f.tipo === "objeto") inp = el("input", { type: "text", list: "objetos", value: "diamond", spellcheck: "false" });
+      else inp = el("input", { type: "text", maxlength: "200" });
+      campos[k] = inp; return el("div", { class: "campo" }, el("label", {}, f.etiqueta || k), inp);
+    });
+    const vista = el("div", { class: "vista-cmd" });
+    const actualizar = () => { const r = this.armar(c, campos); vista.textContent = r.error ? "Falta completar: " + r.error : "/" + r.cmd; };
+    Object.values(campos).forEach(i => { i.addEventListener("input", actualizar); i.addEventListener("change", actualizar); });
+    vaciar(this.form, el("div", {}, el("div", { class: "cifra" }, c.n), el("p", { class: "muted" }, c.d)),
+      c.peligro ? el("div", { class: "etiqueta-peligro separado" }, ico("alerta"), "Comando delicado: te pedira confirmacion") : null,
+      cuerpo.length ? el("div", { class: "fila-campos separado" }, cuerpo) : el("p", { class: "muted separado" }, "Este comando no necesita datos."),
+      el("div", { class: "campo" }, el("label", {}, "Se enviara:"), vista),
+      el("div", { class: "grupo-btn" }, boton("Ejecutar", "enviar", c.peligro ? "naranja" : "verde", () => this.ejecutarAsistente(c, campos))));
+    actualizar();
+  },
+  armar(c, campos) {
+    let cmd = c.c;
+    for (const [k, f] of Object.entries(c.campos || {})) {
+      const v = String(campos[k].value || "").trim();
+      if (!v && !f.opcional) return { error: f.etiqueta || "Jugador" };
+      if (f.tipo === "jugador" && v !== "@a" && !/^\.?[A-Za-z0-9_]{1,16}$/.test(v)) return { error: "nombre de jugador valido" };
+      if (f.tipo === "numero" && (isNaN(Number(v)) || Number(v) < f.min || Number(v) > f.max)) return { error: `${f.etiqueta} entre ${f.min} y ${f.max}` };
+      if (f.tipo === "objeto" && !/^[a-z0-9_]{2,40}$/.test(v)) return { error: "objeto en ingles (ej: diamond)" };
+      if (/[\r\n]/.test(v)) return { error: "texto valido" };
+      cmd = cmd.split("{" + k + "}").join(v);
+    }
+    return { cmd: cmd.replace(/\s+/g, " ").trim(), alt: c.alt ? c.alt.replace("{valor}", (campos.valor || {}).value || "") : null };
+  },
+  escribir(cmd, resp) {
+    this.salida.textContent += `> ${cmd}\n${resp || "(sin respuesta)"}\n\n`;
+    this.salida.scrollTop = this.salida.scrollHeight;
+  },
+  async enviar(cmd) {
+    try { const r = await api("/api/accion", { tipo: "rcon", comando: cmd }); return r.mensaje || ""; }
+    catch (e) { return "Error: " + e.message; }
+  },
+  async ejecutarAsistente(c, campos) {
+    const r = this.armar(c, campos);
+    if (r.error) return aviso("Falta completar: " + r.error, "mal");
+    if (c.peligro && !await confirmar("Comando delicado", `Se ejecutara: /${r.cmd}  ¿Continuar?`, true)) return;
+    const resp = await this.enviar(r.cmd);
+    this.escribir(r.cmd, resp);
+    if (r.alt && /unknown|incorrect|invalid|expected|desconocid/i.test(resp)) this.escribir(r.alt, await this.enviar(r.alt));
+    aviso("Comando enviado.");
+  },
+  async libreEjecutar() {
+    const c = this.libre.value.trim().replace(/^\//, ""); if (!c) return;
+    if (/^(stop|ban |op |deop|kill @|whitelist off|save-off|clear )/i.test(c) && !await confirmar("Comando delicado", `"${c}" puede afectar a los jugadores o al servidor. ¿Ejecutarlo?`, true)) return;
+    this.historial.push(c); this.pos = this.historial.length; this.libre.value = "";
+    this.escribir(c, await this.enviar(c));
+  }
+});

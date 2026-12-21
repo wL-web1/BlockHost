@@ -21,7 +21,7 @@ os.environ["LOCALAPPDATA"] = _TMP_IMPORT          # servidor calcula DATOS al im
 os.environ["USERPROFILE"] = _TMP_IMPORT
 import agente  # noqa: E402
 import pareo  # noqa: E402
-import servidor as S  # noqa: E402
+from pruebas.programa import S  # noqa: E402
 
 
 class _FalsoManejador(BaseHTTPRequestHandler):

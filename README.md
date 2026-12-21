@@ -43,18 +43,18 @@ wget -qO- https://github.com/wL-web1/BlockHost/releases/latest/download/BlockHos
 ## Compilar desde el código
 
 ```
-pip install pyinstaller paramiko psutil pywebview
+pip install pyinstaller paramiko psutil pywebview spake2 cryptography
 python build/empaquetar.py
 ```
 
-El resultado queda en `build/salida/`. Para probar sin compilar: `python app/servidor.py`.
+El resultado queda en `build/salida/`. Para probar sin compilar: `python app/servidor.py`. Para revisar todo (linter y pruebas): `python build/revisar.py`.
 
 ## Estructura
 
 | Carpeta | Qué hay |
 |---|---|
-| `app/servidor.py` | La app: un servidor web local, la sesión SSH o la sesión local, y las acciones |
-| `app/web/` | La interfaz (HTML, CSS y JS, sin librerías) |
+| `app/servidor.py` | La app: el servidor web local y el arranque. Cada tema tiene su archivo al lado (`sesiones.py`, `cambios.py`, `acciones.py`...) |
+| `app/web/` | La interfaz (HTML, CSS y JS, sin librerías); cada pantalla en `js/` |
 | `minipc/` | Scripts que corren donde está el servidor: estado, respaldos, instalador, mods y mundos, vigilante de Windows |
 | `build/` | Archivos para compilar el `.exe` y armar la descarga |
 

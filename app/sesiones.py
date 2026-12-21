@@ -1,0 +1,607 @@
+"""Donde corren los comandos: otra PC por SSH, esta PC (Linux o Windows) o el agente de la PC del servidor.
+
+Todo el codigo usa SESION.algo; `SESION.usar(...)` cambia la sesion en uso.
+"""
+import base64
+import hashlib
+import hmac
+import http.client
+import json
+import os
+import re
+import shlex
+import shutil
+import socket
+import ssl
+import subprocess
+import sys
+import threading
+import time
+import urllib.parse
+from datetime import datetime
+
+import paramiko
+
+import pareo
+from hijos import entorno_hijo
+from nucleo import (
+    ARCHIVOS_REMOTOS, CONFIG, CONFIG_F, DATOS, KNOWN_HOSTS, MAC_OK, MINIPC, NO_WIN, REMOTO, USUARIO_LOCAL, anotar, guardar,
+)
+
+
+class HuellaNueva(Exception):
+    def __init__(self, huella):
+        self.huella = huella
+
+
+class Politica(paramiko.MissingHostKeyPolicy):
+    """Equipo desconocido: solo se acepta si el usuario confirmo esa huella exacta."""
+    def __init__(self, aceptada):
+        self.aceptada = aceptada
+
+    def missing_host_key(self, client, hostname, key):
+        huella = "SHA256:" + base64.b64encode(hashlib.sha256(key.asbytes()).digest()).decode().rstrip("=")
+        if not self.aceptada or not hmac.compare_digest(self.aceptada, huella):
+            raise HuellaNueva(huella)
+        client.get_host_keys().add(hostname, key.get_name(), key)
+        os.makedirs(os.path.dirname(KNOWN_HOSTS), exist_ok=True)
+        with open(KNOWN_HOSTS, "a", encoding="utf-8") as f:
+            f.write(f"{hostname} {key.get_name()} {key.get_base64()}\n")
+
+
+class _Comun:
+    """Lo que hacen igual la sesion remota (SSH) y la local: todo pasa por ejecutar()."""
+    modo = None
+
+    def root(self, comando, extra=""):
+        """sudo -k obliga a pedir la contrasena siempre (asi stdin es predecible)."""
+        return self.ejecutar(f"sudo -k -S -p '' {comando}", entrada=self._pw + "\n" + extra)
+
+    def json_remoto(self, args):
+        codigo, out, err = self.ejecutar(f"{REMOTO} {args}")
+        try:
+            return json.loads(out)
+        except ValueError:
+            raise RuntimeError((err or out or f"codigo {codigo}").strip()[:300])
+
+    def sincronizar(self):
+        """Copia a ~/BlockHost de la PC del servidor la version actual de los scripts si cambiaron."""
+        _, out, _ = self.ejecutar("if [ -d ~/NovaMC ] && [ ! -L ~/NovaMC ] && [ ! -e ~/BlockHost ]; then mv ~/NovaMC ~/BlockHost && ln -s BlockHost ~/NovaMC; fi; "
+                                  "mkdir -p ~/BlockHost && cd ~/BlockHost && sha256sum " + " ".join(ARCHIVOS_REMOTOS) + " 2>/dev/null")
+        remotos = {l.split()[1].lstrip("*"): l.split()[0] for l in out.splitlines() if len(l.split()) == 2}
+        subidos = []
+        for nombre in ARCHIVOS_REMOTOS:
+            local = os.path.join(MINIPC, nombre)
+            if not os.path.exists(local):
+                continue
+            with open(local, "rb") as f:
+                datos = f.read().replace(b"\r\n", b"\n")
+            if hashlib.sha256(datos).hexdigest() != remotos.get(nombre):
+                self.escribir_bytes(f"BlockHost/{nombre}", datos, 0o755)
+                subidos.append(nombre)
+        if subidos:
+            anotar(f"sincronizado en la PC del servidor: {', '.join(subidos)}")
+        return subidos
+
+    def guardar_macs(self):
+        """Anota las direcciones MAC de la PC del servidor para poder prenderla con Wake-on-LAN."""
+        _, out, _ = self.ejecutar("for i in /sys/class/net/*; do n=${i##*/}; [ \"$n\" = lo ] || "
+                                  "echo \"$n $(cat $i/address) $(cat $i/operstate)\"; done")
+        macs = []
+        for l in out.splitlines():
+            p = l.split()
+            if len(p) == 3 and MAC_OK.match(p[1]) and p[1] != "00:00:00:00:00:00":
+                macs.append({"interfaz": p[0], "mac": p[1], "activa": p[2] == "up",
+                             "wifi": p[0].startswith(("wl", "wlan"))})
+        if macs:
+            CONFIG["macs"] = macs
+            CONFIG["macs_de"] = CONFIG.get("host")      # de que servidor son (para "Como entrar")
+            guardar(CONFIG_F, CONFIG)
+
+    def cambiar_pw(self, nueva):
+        self._pw = nueva
+
+
+class Sesion(_Comun):
+    """Modo remoto: la app corre en otra computadora y entra por SSH."""
+    modo = "remoto"
+
+    def __init__(self):
+        self.cli = None
+        self.host = self.usuario = self._pw = None
+        self.lock = threading.Lock()
+
+    @property
+    def conectado(self):
+        return self.cli is not None and self.cli.get_transport() is not None and self.cli.get_transport().is_active()
+
+    def conectar(self, host, usuario, pw, huella=None):
+        cli = paramiko.SSHClient()
+        if os.path.exists(KNOWN_HOSTS):
+            cli.load_host_keys(KNOWN_HOSTS)
+        cli.set_missing_host_key_policy(Politica(huella))
+        cli.connect(host, username=usuario, password=pw, timeout=10, look_for_keys=False, allow_agent=False)
+        self.cerrar()
+        self.cli, self.host, self.usuario, self._pw = cli, host, usuario, pw
+
+    def cerrar(self):
+        if self.cli:
+            try:
+                self.cli.close()
+            except Exception:
+                pass
+        self.cli, self._pw = None, None
+
+    def ejecutar(self, comando, entrada=None, timeout=60):
+        if not self._pw:
+            raise PermissionError("No hay sesion")
+        with self.lock:
+            for intento in range(2):
+                try:
+                    if not self.conectado:
+                        self.conectar(self.host, self.usuario, self._pw)
+                    i, o, e = self.cli.exec_command(comando, timeout=timeout)
+                    if entrada is not None:
+                        i.write(entrada)
+                        i.flush()
+                    i.channel.shutdown_write()
+                    salida = o.read().decode("utf-8", "replace")
+                    error = e.read().decode("utf-8", "replace")
+                    return o.channel.recv_exit_status(), salida, error
+                except (paramiko.SSHException, OSError, EOFError):
+                    self.cli = None
+                    if intento:
+                        raise
+
+    def _con_sftp(self, hacer):
+        """Abre SFTP, ejecuta hacer(sftp, casa) y lo cierra. Las rutas relativas son desde la carpeta personal."""
+        self.ejecutar("true")      # asegura que la conexion este viva
+        with self.lock:
+            sftp = self.cli.open_sftp()
+            try:
+                return hacer(sftp, sftp.normalize("."))
+            finally:
+                sftp.close()
+
+    @staticmethod
+    def _ruta(casa, ruta):
+        return ruta if ruta.startswith("/") else f"{casa}/{ruta}"
+
+    def bajar(self, ruta, destino_local):
+        self._con_sftp(lambda s, casa: s.get(self._ruta(casa, ruta), destino_local))
+
+    def leer_bytes(self, ruta):
+        def leer(s, casa):
+            with s.file(self._ruta(casa, ruta), "rb") as f:
+                return f.read()
+        return self._con_sftp(leer)
+
+    def escribir_bytes(self, ruta, datos, modo=None):
+        def escribir(s, casa):
+            destino = self._ruta(casa, ruta)
+            with s.file(destino, "wb") as f:
+                f.write(datos)
+            if modo is not None:
+                s.chmod(destino, modo)
+        self._con_sftp(escribir)
+
+
+class SesionLocal(_Comun):
+    """Modo local: la app corre EN la PC Linux del servidor. Sin SSH: bash -c y sudo con la contrasena."""
+    modo = "local"
+
+    def __init__(self):
+        self.cli = None
+        self.host, self.usuario, self._pw = "127.0.0.1", USUARIO_LOCAL, None
+        self.casa = os.path.expanduser("~")
+        self.lock = threading.Lock()
+
+    @property
+    def conectado(self):
+        return self._pw is not None
+
+    def conectar(self, pw):
+        """Comprueba la contrasena de Linux del usuario actual con sudo."""
+        try:
+            r = subprocess.run(["sudo", "-k", "-S", "-p", "", "true"], input=(pw + "\n").encode("utf-8"),
+                               capture_output=True, timeout=30, cwd=self.casa, env=entorno_hijo())
+        except FileNotFoundError:
+            raise PermissionError("Este equipo no tiene sudo.")
+        if r.returncode:
+            if b"sudoers" in r.stderr:
+                raise PermissionError(f"El usuario {self.usuario} no puede usar sudo (no es administrador).")
+            raise PermissionError("Contrasena incorrecta")
+        self._pw = pw
+
+    def cerrar(self):
+        self._pw = None
+
+    def ejecutar(self, comando, entrada=None, timeout=60):
+        if not self._pw:
+            raise PermissionError("No hay sesion")
+        try:
+            r = subprocess.run(["bash", "-c", comando], input=(entrada or "").encode("utf-8"),
+                               capture_output=True, timeout=timeout, cwd=self.casa, env=entorno_hijo())
+        except subprocess.TimeoutExpired:
+            raise TimeoutError(f"El comando tardo mas de {timeout} s")
+        return r.returncode, r.stdout.decode("utf-8", "replace"), r.stderr.decode("utf-8", "replace")
+
+    def _ruta(self, ruta):
+        return ruta if os.path.isabs(ruta) else os.path.join(self.casa, ruta)
+
+    def bajar(self, ruta, destino_local):
+        shutil.copyfile(self._ruta(ruta), destino_local)
+
+    def leer_bytes(self, ruta):
+        with open(self._ruta(ruta), "rb") as f:
+            return f.read()
+
+    def escribir_bytes(self, ruta, datos, modo=None):
+        destino = self._ruta(ruta)
+        os.makedirs(os.path.dirname(destino), exist_ok=True)
+        with open(destino + ".nuevo", "wb") as f:
+            f.write(datos)
+        if modo is not None:
+            os.chmod(destino + ".nuevo", modo)
+        os.replace(destino + ".nuevo", destino)
+
+
+def script_cmd(nombre, *args):
+    """Comando para correr un script de minipc/ en esta PC (en el .exe: BlockHost.exe --script nombre)."""
+    if getattr(sys, "frozen", False):
+        return [sys.executable, "--script", nombre, *args]
+    return [sys.executable, os.path.join(MINIPC, nombre), *args]
+
+
+def _winsrv():
+    """Modulos de minipc/ que manejan el servidor en Windows (prender, apagar, RCON, informes)."""
+    if MINIPC not in sys.path:
+        sys.path.insert(0, MINIPC)
+    import winsrv
+    import novamc
+    novamc.CONFIG["server_dir"] = winsrv.DIR
+    novamc.CONFIG["puerto_java"] = winsrv._puerto_juego()      # si no es 25565, Inicio decia que no estaba en linea
+    return winsrv
+
+
+AGENTE_LOCAL_F = os.path.join(DATOS, "agente-local.json")
+
+
+def _agente_local():
+    """Datos para hablar con el agente de esta PC ({"puerto","huella","credencial"}) si esta vivo; si no, None."""
+    try:
+        with open(AGENTE_LOCAL_F, encoding="utf-8") as f:
+            d = json.load(f)
+        if not (isinstance(d, dict) and isinstance(d.get("puerto"), int) and d.get("huella") and d.get("credencial")):
+            return None
+        socket.create_connection(("127.0.0.1", d["puerto"]), timeout=1).close()
+        return d
+    except (OSError, ValueError):
+        return None
+
+
+HUELLA_OK = re.compile(r"^[0-9a-f]{64}$")
+
+
+def _huella_normal(h):
+    """Huella guardada en hex (sha256 del certificado) o None si no es valida."""
+    h = str(h or "").replace(":", "").lower()
+    return h if HUELLA_OK.match(h) else None
+
+
+def _misma_huella(vista, guardada):
+    return guardada is not None and hmac.compare_digest(vista.encode("ascii"), guardada.encode("ascii"))
+
+
+def _tls_agente(ip, puerto, timeout=10):
+    """Conexion TLS con un agente (certificado propio: no se valida la cadena, se devuelve su huella para
+    compararla a mano ANTES de mandar nada). -> (conexion abierta, huella hex). Errores de red: OSError."""
+    ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+    ctx.check_hostname = False
+    ctx.verify_mode = ssl.CERT_NONE
+    con = http.client.HTTPSConnection(ip, puerto, context=ctx, timeout=timeout)
+    try:
+        con.connect()
+        return con, hashlib.sha256(con.sock.getpeercert(binary_form=True)).hexdigest()
+    except BaseException:
+        con.close()
+        raise
+
+
+class SesionWindows(_Comun):
+    """Modo Windows: el servidor corre en esta PC como un proceso de Java. No hay bash ni sudo:
+    los scripts de BlockHost se corren directo y lo demas responde 'todavia no disponible'."""
+    modo = "windows"
+
+    def __init__(self):
+        self.cli = None
+        self.host, self.usuario, self._pw = "127.0.0.1", USUARIO_LOCAL, ""
+        self.casa = os.path.expanduser("~")
+        self.lock = threading.Lock()
+
+    @property
+    def conectado(self):
+        return self._pw is not None
+
+    def conectar(self, pw=None):
+        self._pw = ""
+
+    def cerrar(self):
+        self._pw = None
+
+    def sincronizar(self):
+        return []           # los scripts se usan directo desde minipc/
+
+    def guardar_macs(self):
+        pass
+
+    def ejecutar(self, comando, entrada=None, timeout=60):
+        if self._pw is None:
+            raise PermissionError("No hay sesion")
+        m = re.match(r"^python3 ~/BlockHost/([A-Za-z0-9_]+\.py)((?:\s.*)?)$", comando.strip(), re.S)
+        if not m or not os.path.isfile(os.path.join(MINIPC, m.group(1))):
+            return 1, "", NO_WIN
+        try:
+            r = subprocess.run(script_cmd(m.group(1), *shlex.split(m.group(2) or "")), input=(entrada or "").encode("utf-8"),
+                               capture_output=True, timeout=timeout, cwd=self.casa, creationflags=0x08000000,
+                               env={**os.environ, "PYTHONIOENCODING": "utf-8"})      # sin esto los acentos llegan rotos
+        except subprocess.TimeoutExpired:
+            raise TimeoutError(f"El comando tardo mas de {timeout} s")
+        return r.returncode, r.stdout.decode("utf-8", "replace"), r.stderr.decode("utf-8", "replace")
+
+    def root(self, comando, extra=""):
+        return 1, "", NO_WIN
+
+    def json_remoto(self, args):
+        if args == "--json":
+            return estado_windows()
+        if args == "--jugadores --json":
+            _winsrv()
+            import novamc
+            return novamc.info_jugadores()
+        raise RuntimeError(NO_WIN)
+
+    def _ruta(self, ruta):
+        ruta = ruta[2:] if ruta.startswith("~/") else ruta
+        return ruta if os.path.isabs(ruta) else os.path.join(self.casa, ruta)
+
+    def bajar(self, ruta, destino_local):
+        shutil.copyfile(self._ruta(ruta), destino_local)
+
+    def leer_bytes(self, ruta):
+        with open(self._ruta(ruta), "rb") as f:
+            return f.read()
+
+    def escribir_bytes(self, ruta, datos, modo=None):
+        destino = self._ruta(ruta)
+        os.makedirs(os.path.dirname(destino), exist_ok=True)
+        with open(destino + ".nuevo", "wb") as f:
+            f.write(datos)
+        os.replace(destino + ".nuevo", destino)
+
+
+class HuellaCambiada(Exception):
+    """El certificado de la PC del servidor no es el que se guardo al emparejar (como la llave SSH cambiada)."""
+    def __init__(self, huella):
+        super().__init__("la huella cambio")
+        self.huella = huella
+
+
+CABECERA_AGENTE = "X-BlockHost-Credencial"
+NO_AGENTE = "Esto se hace en la PC del servidor."
+CONOCIDOS = pareo.ServidoresConocidos(os.path.join(DATOS, "servidores-agente.json"))
+
+
+class SesionAgente(_Comun):
+    """Modo agente: la PC del servidor tiene BlockHost en segundo plano y esta app le reenvia las /api/*
+    por TLS (certificado fijado por su huella) con la credencial que dio al emparejar."""
+    modo = "agente"
+
+    def __init__(self, info):
+        self.cli = None
+        self.id, self.nombre = info["id"], info.get("nombre") or ""
+        self.ip, self.puerto = info["ip"], int(info["puerto"])
+        self.huella = _huella_normal(info.get("huella"))      # None (no valida) -> nunca conecta
+        self._credencial = info["credencial"]
+        self.macs = info.get("macs") or []
+        self.host, self.usuario, self._pw = self.ip, "", None
+        self.modo_real = None
+        self.protocolo = None
+
+    @property
+    def conectado(self):
+        return self._pw is not None
+
+    def _conexion(self, timeout):
+        """Conexion TLS ya comprobada: la huella se compara ANTES de mandar la credencial."""
+        try:
+            con, vista = _tls_agente(self.ip, self.puerto, timeout=5)
+        except (OSError, ValueError) as e:
+            raise ConnectionError(f"No se pudo conectar con {self.ip}: {e}") from e
+        if not _misma_huella(vista, self.huella):
+            con.close()
+            raise HuellaCambiada(vista)
+        con.sock.settimeout(timeout)
+        return con
+
+    def pedir(self, metodo, ruta, cuerpo=None, timeout=60):
+        """-> (codigo, tipo, cuerpo) tal cual los da el agente."""
+        r = self._pedir(metodo, ruta, cuerpo, timeout)
+        if self.id == "local" and self.sin_acceso(r[0], r[2]) and self._releer_local():
+            r = self._pedir(metodo, ruta, cuerpo, timeout)         # el agente de esta PC se reinicio: una vez mas
+        return r
+
+    def _releer_local(self):
+        """Toma la credencial nueva de agente-local.json (misma huella). -> True si cambio."""
+        nueva = sesion_agente_local()
+        if nueva is None or nueva.huella != self.huella or nueva._credencial == self._credencial:
+            return False
+        self._credencial, self.puerto = nueva._credencial, nueva.puerto
+        return True
+
+    def _pedir(self, metodo, ruta, cuerpo, timeout):
+        con = self._conexion(timeout)
+        try:
+            cab = {CABECERA_AGENTE: self._credencial}
+            if metodo == "POST":
+                cab["Content-Type"] = "application/json"
+            con.request(metodo, ruta, body=(cuerpo or b"{}") if metodo == "POST" else None, headers=cab)
+            r = con.getresponse()
+            return r.status, r.getheader("Content-Type") or "application/json; charset=utf-8", r.read()
+        except (OSError, http.client.HTTPException) as e:
+            raise ConnectionError(f"La PC del servidor no contesto: {e}") from e
+        finally:
+            con.close()
+
+    @staticmethod
+    def sin_acceso(codigo, cuerpo):
+        """401 {"error":"sin_acceso"} = le quitaron el acceso a esta PC (sin_sesion es otra cosa)."""
+        if codigo != 401:
+            return False
+        try:
+            return json.loads(cuerpo).get("error") == "sin_acceso"
+        except (ValueError, AttributeError):
+            return False
+
+    def conectar(self):
+        codigo, _, cuerpo = self.pedir("GET", "/api/sesion", timeout=15)
+        if self.sin_acceso(codigo, cuerpo):
+            raise PermissionError("sin_acceso")
+        if codigo != 200:
+            raise ConnectionError(f"La PC del servidor respondio con error {codigo}")
+        try:
+            info = json.loads(cuerpo)
+            self.modo_real, self.protocolo = info.get("modo"), info.get("protocolo")
+        except (ValueError, AttributeError):
+            raise ConnectionError("La PC del servidor dio una respuesta rara")
+        self._pw = ""                            # los chequeos de siempre (SESION._pw is None) pasan
+
+    def cerrar(self):
+        self._pw = None
+
+    def bajar(self, ruta, destino_local):
+        archivo = ruta.rsplit("/", 1)[-1]
+        con = self._conexion(1800)
+        try:
+            con.request("GET", "/api/agente/bajar?archivo=" + urllib.parse.quote(archivo),
+                        headers={CABECERA_AGENTE: self._credencial})
+            r = con.getresponse()
+            if r.status != 200:
+                cuerpo = r.read(4000)
+                if self.sin_acceso(r.status, cuerpo):
+                    self.cerrar()
+                    raise PermissionError("Ya no tienes acceso a esta PC.")
+                try:
+                    error = json.loads(cuerpo).get("error")
+                except (ValueError, AttributeError):
+                    error = None
+                raise RuntimeError(error or f"No se pudo copiar el respaldo (error {r.status}).")
+            with open(destino_local, "wb") as f:
+                shutil.copyfileobj(r, f, 1 << 20)
+        finally:
+            con.close()
+
+    # lo demas lo hace el agente (las rutas se le reenvian); aqui solo responde "no"
+    def sincronizar(self):
+        return []
+
+    def guardar_macs(self):
+        pass
+
+    def ejecutar(self, comando, entrada=None, timeout=60):
+        if self._pw is None:
+            raise PermissionError("No hay sesion")
+        return 1, "", NO_AGENTE
+
+    def json_remoto(self, args):
+        raise RuntimeError(NO_AGENTE)
+
+    def leer_bytes(self, ruta):
+        raise RuntimeError(NO_AGENTE)
+
+    def escribir_bytes(self, ruta, datos, modo=None):
+        raise RuntimeError(NO_AGENTE)
+
+
+def sesion_agente_local():
+    """SesionAgente con el agente de esta misma PC (agente-local.json), sin conectar; None si no esta vivo."""
+    d = _agente_local()
+    if not d:
+        return None
+    return SesionAgente({"id": "local", "nombre": socket.gethostname(), "ip": "127.0.0.1", "puerto": d["puerto"],
+                         "huella": d["huella"], "credencial": d["credencial"]})
+
+
+def estado_windows():
+    """El mismo informe que novamc.py --json, hecho con psutil (lo que usa la pagina Inicio)."""
+    import psutil
+    w = _winsrv()
+    import novamc
+    e = w.estado()
+    vm, sw = psutil.virtual_memory(), psutil.swap_memory()
+    casa = os.path.expanduser("~")
+    d = psutil.disk_usage(casa)
+    mc = novamc.info_minecraft()
+    estado_txt = "active (running)" if e["activo"] else "failed (failed)" if e["frenado"] or e["caido"] else "inactive (dead)"
+    srv = {"activo": e["activo"], "estado": estado_txt, "arranque_auto": False, "reinicios": e["caidas"],
+           "memoria_mb": e["memoria_mb"], "activo_s": e["activo_s"], "pid": e["pid"]}
+    r = {"fecha": datetime.now().isoformat(timespec="seconds"),
+         "sistema": {"hostname": socket.gethostname(), "os": "Windows", "nucleos": psutil.cpu_count(), "carga": [0, 0, 0],
+                     "modo_arranque": ""},
+         "cpu": {"uso_pct": psutil.cpu_percent(interval=0.4)},
+         "memoria": {"total_mb": round(vm.total / 1048576, 1), "disponible_mb": round(vm.available / 1048576, 1),
+                     "usada_mb": round((vm.total - vm.available) / 1048576, 1), "usada_pct": vm.percent,
+                     "swap_total_mb": round(sw.total / 1048576, 1), "swap_usada_mb": round(sw.used / 1048576, 1), "swap_pct": sw.percent},
+         "temperatura": {"sensores": {}, "max_c": None},
+         "disco": {"total_gb": round(d.total / 1e9, 1), "libre_gb": round(d.free / 1e9, 1), "usado_pct": d.percent},
+         "servicios": {"minecraft": srv}, "minecraft": mc, "respaldos": novamc.respaldos()}
+    a = []
+    if e["frenado"]:
+        a.append({"nivel": "CRITICO", "mensaje": "El servidor se cayo varias veces seguidas y se dejo apagado. Mira 'Que paso'."})
+    elif e["caido"]:
+        a.append({"nivel": "CRITICO", "mensaje": "El servidor se cerro solo. BlockHost lo vuelve a prender."})
+    log = mc.get("log") or {}
+    if log.get("cant_keep_up", 0) > 5:
+        a.append({"nivel": "AVISO", "mensaje": f"{log['cant_keep_up']} avisos de lag en el registro (peor: {log.get('peor_lag_ms')} ms)"})
+    if d.percent > 90:
+        a.append({"nivel": "CRITICO", "mensaje": f"Disco al {d.percent:.0f}%"})
+    r["alertas"] = a
+    r["salud"] = "CRITICO" if any(x["nivel"] == "CRITICO" for x in a) else "AVISO" if a else "OK"
+    return r
+
+
+def vigilar_windows():
+    """Mientras BlockHost esta abierto en Windows se asegura de que el vigilante (winsrv.py guardian) este corriendo.
+    El vigilante va aparte: vuelve a prender el servidor si se cae (con freno: 4 caidas en 5 minutos),
+    evita que la PC se duerma con jugadores y hace el respaldo diario, aunque se cierre esta ventana."""
+    while True:
+        try:
+            _winsrv().lanzar_guardian()
+        except Exception:
+            pass
+        time.sleep(30)
+
+
+class _Activa:
+    """La sesion en uso (remota o local). Todo el codigo usa SESION.algo y esto lo pasa a la sesion actual."""
+    def __init__(self, sesion):
+        object.__setattr__(self, "_actual", sesion)
+
+    def usar(self, sesion):
+        vieja = self._actual
+        if vieja is not sesion:
+            try:
+                vieja.cerrar()
+            except Exception:
+                pass
+        object.__setattr__(self, "_actual", sesion)
+
+    def __getattr__(self, nombre):
+        return getattr(self._actual, nombre)
+
+    def __setattr__(self, nombre, valor):
+        setattr(self._actual, nombre, valor)
+
+
+REMOTA = Sesion()
+SESION = _Activa(REMOTA)

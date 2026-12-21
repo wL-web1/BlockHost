@@ -1,0 +1,429 @@
+"""Actualizaciones de BlockHost (GitHub Releases)."""
+import hashlib
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import threading
+import time
+import urllib.request
+
+from nucleo import ASSET_WINDOWS, BASE, DATOS, LOCK_F, LOG_F, RAIZ, REPO, SISTEMA, VERSION, anotar, cargar, guardar
+from sesiones import SESION, _agente_local, _winsrv
+from ventanas import ES_VENTANA
+
+
+_ACT = {"hora": 0, "info": None}
+
+
+def _version_tupla(v):
+    nums = re.findall(r"\d+", str(v or ""))[:3]
+    return tuple(int(x) for x in nums) + (0,) * (3 - len(nums))
+
+
+def _github(url, binario=False, timeout=20):
+    req = urllib.request.Request(url, headers={"User-Agent": "BlockHost/" + VERSION, "Accept": "application/vnd.github+json"})
+    with urllib.request.urlopen(req, timeout=timeout) as r:
+        return r.read() if binario else json.loads(r.read().decode("utf-8"))
+
+
+def _paquete_linux():
+    """Nombre del paquete de esta PC Linux, o None si la arquitectura no esta soportada."""
+    import actualizar_linux
+    try:
+        return actualizar_linux.nombre_paquete()
+    except ValueError:
+        return None
+
+
+def buscar_actualizacion(forzar=False):
+    """{"actual", "nueva", "hay", "notas", "url", "puede_instalar"}. Revisa GitHub como mucho cada 6 horas."""
+    if not forzar and _ACT["info"] and time.time() - _ACT["hora"] < 6 * 3600:
+        return _ACT["info"]
+    info = {"actual": VERSION, "nueva": None, "hay": False, "notas": "", "url": f"https://github.com/{REPO}/releases/latest",
+            "puede_instalar": False, "error": None}
+    try:
+        rel = _github(f"https://api.github.com/repos/{REPO}/releases/latest")
+        nueva = str(rel.get("tag_name") or "").lstrip("vV")
+        info.update(nueva=nueva, notas=str(rel.get("body") or "")[:2000])
+        if str(rel.get("html_url") or "").startswith(f"https://github.com/{REPO}/"):
+            info["url"] = rel["html_url"]
+        info["hay"] = bool(nueva) and _version_tupla(nueva) > _version_tupla(VERSION)
+        assets = {a.get("name"): a.get("browser_download_url") for a in rel.get("assets") or [] if isinstance(a, dict)}
+        paquete = ASSET_WINDOWS if SISTEMA == "windows" else _paquete_linux() if SISTEMA == "linux" else None
+        info["puede_instalar"] = bool(paquete and getattr(sys, "frozen", False)
+                                      and assets.get(paquete) and assets.get(paquete + ".sha256")
+                                      and _se_puede_escribir())     # carpeta protegida: "Descargar" abre la pagina
+        _ACT["assets"] = assets
+        info["assets"] = assets           # la descarga usa los de esta misma version (no los de una revision posterior)
+    except Exception as e:
+        info["error"] = "No se pudo revisar si hay version nueva (" + str(e)[:80] + ")"
+    _ACT.update(hora=time.time(), info=info)
+    return info
+
+
+def _script_actualizar(pid, raiz_nueva, base, raiz, exe, relanzar=None, agente_vivo=False, log=None):
+    """Texto del .ps1 que cambia los archivos cuando BlockHost se cierra y lo vuelve a abrir."""
+    q = lambda t: "'" + str(t).replace("'", "''") + "'"
+    # todo BlockHost.exe de esta carpeta (agente, vigilante, otra ventana) tiene los archivos abiertos: se cierra
+    parar = (f"Get-CimInstance Win32_Process -Filter \"Name='BlockHost.exe'\" | Where-Object {{ $_.ExecutablePath -eq {q(exe)} }}"
+             " | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }\nStart-Sleep -Seconds 1\n")
+    # relanzar: argumentos del agente (--agente) o de la ventana (--seccion x); agente_vivo: tambien se vuelve a abrir el agente
+    if relanzar:
+        abrir = f"Start-Process -FilePath {q(exe)} -ArgumentList @(" + ", ".join(q(a) for a in relanzar) + ")\n"
+    else:
+        abrir = f"Start-Process -FilePath {q(exe)}\n"
+    if agente_vivo:
+        abrir += f"Start-Process -FilePath {q(exe)} -ArgumentList @('--agente')\n"
+    # robocopy: 8 o mas = fallo; con archivos mezclados no se vuelve a abrir
+    fallo = (f"if ($r1 -ge 8 -or $r2 -ge 8) {{\n"
+             f"  Add-Content -LiteralPath {q(log or LOG_F)} -Value ((Get-Date -Format 'yyyy-MM-dd HH:mm:ss') + "
+             f"\"  la actualizacion fallo (robocopy $r1/$r2): BlockHost quedo a medias, reinstalalo\")\n"
+             f"  exit 1\n}}\n")
+    return f"""$ErrorActionPreference = 'SilentlyContinue'
+Wait-Process -Id {pid} -Timeout 60
+Start-Sleep -Seconds 1
+{parar}robocopy {q(os.path.join(raiz_nueva, 'app', '_internal'))} {q(os.path.join(base, '_internal'))} /MIR /R:10 /W:1 /NFL /NDL /NJH /NJS | Out-Null
+$r1 = $LASTEXITCODE
+robocopy {q(raiz_nueva)} {q(raiz)} /E /XD _internal /R:10 /W:1 /NFL /NDL /NJH /NJS | Out-Null
+$r2 = $LASTEXITCODE
+{fallo}{abrir}"""
+
+
+# La ventana baja la version nueva sola (segundo plano) y la deja en DATOS/actualizacion con listo.json.
+# Se aplica con "Reiniciar para actualizar" o la proxima vez que se abre BlockHost. El agente sigue con
+# instalar_actualizacion (usa el paquete ya bajado si es el mismo). Un cerrojo evita que dos procesos lo toquen a la vez.
+_DESC = {"descargando": False, "lista": False, "error": None, "intentado": None}
+_DESC_LOCK = threading.Lock()
+CERROJO_VENCE_S = 600
+SECCION_OK = re.compile(r"[a-z]{1,20}(/[a-z]{1,20})?")
+
+
+def _carpeta_act():
+    return os.path.join(DATOS, "actualizacion")
+
+
+def _tomar_cerrojo_act():
+    """True si este proceso puede tocar DATOS/actualizacion (nadie mas la esta bajando o aplicando)."""
+    ruta = os.path.join(DATOS, "actualizacion.lock")
+    try:
+        if time.time() - os.path.getmtime(ruta) > CERROJO_VENCE_S or _cerrojo_huerfano(ruta):
+            os.remove(ruta)
+    except OSError:
+        pass
+    try:
+        fd = os.open(ruta, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+    except OSError:
+        return False
+    os.write(fd, str(os.getpid()).encode())
+    os.close(fd)
+    return True
+
+
+def _cerrojo_huerfano(ruta):
+    """True si el cerrojo es de otro proceso que ya no existe (p. ej. la version vieja que aplico la
+    actualizacion y salio sin soltarlo). Si no se puede leer el pid, se respeta hasta que vence."""
+    try:
+        import psutil
+        with open(ruta, encoding="ascii") as f:
+            pid = int(f.read().strip())
+        return pid != os.getpid() and not psutil.pid_exists(pid)
+    except (OSError, ValueError, ImportError):
+        return False
+
+
+def _mantener_cerrojo_act(cada_s=60):
+    """Renueva la hora del cerrojo cada minuto hasta que se active el Event devuelto."""
+    parar = threading.Event()
+
+    def renovar():
+        while not parar.wait(cada_s):
+            try:
+                os.utime(os.path.join(DATOS, "actualizacion.lock"))
+            except OSError:
+                pass
+    threading.Thread(target=renovar, daemon=True).start()
+    return parar
+
+
+def _fallo_antes(version):
+    """True si ya se intento pasar de esta version a `version` y se volvio a abrir la misma: ese paquete no se reusa."""
+    intento = cargar(os.path.join(_carpeta_act(), "intento.json"), None)
+    return isinstance(intento, dict) and intento.get("desde") == VERSION and intento.get("hacia") == version
+
+
+def _soltar_cerrojo_act():
+    try:
+        os.remove(os.path.join(DATOS, "actualizacion.lock"))
+    except OSError:
+        pass
+
+
+def _paquete_actual():
+    return _paquete_linux() if SISTEMA == "linux" else ASSET_WINDOWS
+
+
+def _se_puede_escribir():
+    """Hay que poder escribir donde esta instalado BlockHost (en Linux se cambia la carpeta entera)."""
+    try:
+        destino = _destino_linux() if SISTEMA == "linux" else RAIZ
+        prueba = os.path.join(destino, ".blockhost-prueba")
+        open(prueba, "w").close()
+        os.remove(prueba)
+        return SISTEMA != "linux" or os.access(os.path.dirname(destino), os.W_OK)
+    except OSError:
+        return False
+
+
+def _sha_archivo(ruta):
+    h = hashlib.sha256()
+    with open(ruta, "rb") as f:
+        for trozo in iter(lambda: f.read(1 << 20), b""):
+            h.update(trozo)
+    return h.hexdigest()
+
+
+def _paquete_listo():
+    """{"version","paquete","sha256","sistema","ruta"} si hay un paquete bajado, de este sistema y con la huella bien."""
+    try:
+        with open(os.path.join(_carpeta_act(), "listo.json"), encoding="utf-8") as f:
+            d = json.load(f)
+        paquete = str(d.get("paquete") or "")
+        if d.get("sistema") != SISTEMA or paquete != _paquete_actual() or not re.fullmatch(r"[0-9a-f]{64}", str(d.get("sha256"))):
+            return None
+        ruta = os.path.join(_carpeta_act(), paquete)
+        if _sha_archivo(ruta) != d["sha256"]:
+            return None
+        return {"version": str(d.get("version") or ""), "paquete": paquete, "sha256": d["sha256"], "sistema": SISTEMA, "ruta": ruta}
+    except (OSError, ValueError, TypeError, AttributeError):
+        return None
+
+
+def _descargar_paquete(info):
+    """Baja el paquete de `info["nueva"]` y su huella; lo deja en DATOS/actualizacion solo si la huella coincide."""
+    assets = info.get("assets") or _ACT.get("assets") or {}
+    paquete = _paquete_actual()
+    url, url_sha = assets.get(paquete), assets.get(str(paquete) + ".sha256")
+    if not all(str(u).startswith(f"https://github.com/{REPO}/releases/download/") for u in (url, url_sha)):
+        raise RuntimeError("Enlace de descarga no valido")
+    carpeta = _carpeta_act()
+    shutil.rmtree(carpeta, ignore_errors=True)
+    os.makedirs(carpeta)
+    esperado = _github(url_sha, binario=True).decode("ascii", "replace").split()[0].lower()
+    parar = _mantener_cerrojo_act()       # una descarga lenta no debe parecer un cerrojo abandonado
+    try:
+        datos = _github(url, binario=True, timeout=300)
+    finally:
+        parar.set()
+    if not re.fullmatch(r"[0-9a-f]{64}", esperado) or hashlib.sha256(datos).hexdigest() != esperado:
+        shutil.rmtree(carpeta, ignore_errors=True)
+        raise RuntimeError("La descarga llego danada (la huella no coincide). Prueba otra vez mas tarde.")
+    ruta = os.path.join(carpeta, paquete)
+    with open(ruta + ".parte", "wb") as f:
+        f.write(datos)
+    os.replace(ruta + ".parte", ruta)
+    listo = {"version": info["nueva"], "paquete": paquete, "sha256": esperado, "sistema": SISTEMA}
+    with open(os.path.join(carpeta, "listo.json"), "w", encoding="utf-8") as f:
+        json.dump(listo, f)
+    return {**listo, "ruta": ruta}
+
+
+def _estado_actualizacion():
+    with _DESC_LOCK:
+        return {"descargando": _DESC["descargando"], "lista": _DESC["lista"], "error": _DESC["error"]}
+
+
+def descargar_en_fondo(info, iniciar=None):
+    """Si hay version nueva que se instala sola, la baja una vez en segundo plano (solo la ventana). True si empezo."""
+    if not (ES_VENTANA[0] and info.get("hay") and info.get("puede_instalar") and info.get("nueva")):
+        return False
+    nueva = info["nueva"]
+    with _DESC_LOCK:
+        if _DESC["descargando"] or _DESC["intentado"] == nueva:
+            return False
+        _DESC.update(descargando=True, intentado=nueva, error=None)
+
+    def bajar():
+        lista, error = False, None
+        if not _tomar_cerrojo_act():             # el agente (u otra ventana) la esta tocando: se reintenta despues
+            with _DESC_LOCK:
+                _DESC.update(descargando=False, intentado=None)
+            return
+        try:
+            listo = _paquete_listo()
+            if not (listo and listo["version"] == nueva) or _fallo_antes(nueva):
+                _descargar_paquete(info)
+            lista = True
+            anotar(f"actualizacion {nueva} descargada")
+        except Exception as e:
+            error = "No se pudo descargar la actualización."
+            anotar(f"no se pudo descargar la actualizacion {nueva}: {str(e)[:150]}")
+        finally:
+            _soltar_cerrojo_act()
+        with _DESC_LOCK:
+            _DESC.update(descargando=False, lista=lista, error=error)
+
+    (iniciar or (lambda f: threading.Thread(target=f, daemon=True).start()))(bajar)
+    return True
+
+
+def info_actualizacion(forzar):
+    """/api/actualizacion: lo de buscar_actualizacion + estado de la descarga. "Reintentar" (forzar) vuelve a probar."""
+    info = buscar_actualizacion(forzar)
+    if forzar:
+        with _DESC_LOCK:
+            if _DESC["error"] and not _DESC["descargando"]:
+                _DESC.update(error=None, intentado=None)
+    descargar_en_fondo(info)
+    est = _estado_actualizacion()
+    publico = {k: v for k, v in info.items() if k != "assets"}
+    return {**publico, **est, "error": info.get("error") or est["error"]}
+
+
+def instalar_actualizacion(relanzar=None):
+    """Baja la version nueva (o usa la ya bajada), comprueba su huella (sha256) y cierra BlockHost para cambiar los archivos."""
+    info = buscar_actualizacion(forzar=True)
+    if not info["hay"]:
+        raise ValueError("Ya tienes la version mas nueva.")
+    if not info["puede_instalar"]:
+        raise ValueError("Esta version se actualiza a mano: descargala desde la pagina de BlockHost.")
+    if not _se_puede_escribir():
+        raise RuntimeError("BlockHost esta en una carpeta protegida y no se puede actualizar solo. Descarga la version nueva a mano.")
+    if not _tomar_cerrojo_act():
+        raise RuntimeError("Ya se esta preparando una actualizacion. Prueba otra vez en unos minutos.")
+    try:
+        listo = _paquete_listo()
+        if not (listo and listo["version"] == info["nueva"]) or _fallo_antes(info["nueva"]):
+            listo = _descargar_paquete(info)
+        return _aplicar_paquete(listo, relanzar)
+    except Exception:
+        _soltar_cerrojo_act()
+        raise
+
+
+def reiniciar_actualizacion(seccion=None):
+    """"Reiniciar para actualizar": aplica el paquete ya bajado y vuelve a abrir la ventana en `seccion`."""
+    if not ES_VENTANA[0]:
+        raise ValueError("Esto se hace en tu computadora.")
+    listo = _paquete_listo()
+    if not listo or _version_tupla(listo["version"]) <= _version_tupla(VERSION):
+        raise ValueError("La actualizacion todavia no esta lista.")
+    if not _tomar_cerrojo_act():
+        raise RuntimeError("Ya se esta preparando una actualizacion. Prueba otra vez en unos minutos.")
+    seccion = seccion if isinstance(seccion, str) and SECCION_OK.fullmatch(seccion) else None
+    try:
+        return _aplicar_paquete(listo, seccion=seccion)
+    except Exception:
+        _soltar_cerrojo_act()
+        raise
+
+
+def aplicar_al_abrir():
+    """Al abrir la ventana: si hay un paquete listo de una version mayor, se aplica (True: hay que salir sin abrir nada)."""
+    listo = _paquete_listo()
+    carpeta = _carpeta_act()
+    if not listo:
+        if os.path.isdir(carpeta) and _tomar_cerrojo_act():     # restos de una descarga a medias o vieja
+            shutil.rmtree(carpeta, ignore_errors=True)
+            _soltar_cerrojo_act()
+        return False
+    ya_fallo = _fallo_antes(listo["version"])
+    if ya_fallo:                          # aviso y sin reintento sola, aunque el cerrojo siga tomado
+        anotar(f"la actualizacion a {listo['version']} no se aplico; sigue la {VERSION}")
+        with _DESC_LOCK:
+            _DESC.update(error=f"No se pudo actualizar. Sigues con la versión {VERSION}.", intentado=listo["version"])
+    if _version_tupla(listo["version"]) <= _version_tupla(VERSION) or ya_fallo:
+        if _tomar_cerrojo_act():          # se borra solo si nadie mas lo esta usando
+            shutil.rmtree(carpeta, ignore_errors=True)
+            _soltar_cerrojo_act()
+        return False
+    if not _se_puede_escribir() or not _tomar_cerrojo_act():
+        return False
+    try:
+        _aplicar_paquete(listo, al_abrir=True)
+        return True
+    except Exception as e:
+        _soltar_cerrojo_act()
+        anotar(f"no se pudo aplicar la actualizacion al abrir: {str(e)[:150]}")
+        return False
+
+
+def _preparar_windows(listo, relanzar, args_ventana):
+    """Descomprime el zip ya verificado y escribe actualizar.ps1. Devuelve la ruta del script."""
+    import zipfile
+    carpeta = os.path.dirname(listo["ruta"])
+    nuevo = os.path.join(carpeta, "nuevo")
+    shutil.rmtree(nuevo, ignore_errors=True)
+    with zipfile.ZipFile(listo["ruta"]) as z:
+        for n in z.namelist():
+            destino = os.path.normpath(os.path.join(nuevo, n))
+            if not destino.startswith(os.path.normpath(nuevo) + os.sep):
+                raise RuntimeError("El archivo de la actualizacion no es valido")
+        z.extractall(nuevo)
+    raiz_nueva = next((os.path.join(nuevo, d) for d in [""] + os.listdir(nuevo)
+                       if os.path.isfile(os.path.join(nuevo, d, "app", "BlockHost.exe"))), None)
+    if not raiz_nueva:
+        raise RuntimeError("La actualizacion no trae BlockHost.exe")
+    exe = os.path.join(BASE, "BlockHost.exe")
+    script = os.path.join(carpeta, "actualizar.ps1")
+    agente_vivo = relanzar is None and _agente_local() is not None
+    with open(script, "w", encoding="utf-8-sig") as f:
+        f.write(_script_actualizar(os.getpid(), raiz_nueva, BASE, RAIZ, exe, relanzar if relanzar is not None else args_ventana,
+                                   agente_vivo, LOG_F))
+    return script
+
+
+def _aplicar_paquete(listo, relanzar=None, seccion=None, al_abrir=False):
+    """Lanza el script que cambia los archivos con el paquete `listo` (ya verificado) y cierra este BlockHost.
+    relanzar: argumentos del agente (None = es la ventana). al_abrir: la ventana aun no se abrio; quien llama sale."""
+    args_ventana = ["--seccion", seccion] if seccion else []
+    guardar(os.path.join(os.path.dirname(listo["ruta"]), "intento.json"), {"desde": VERSION, "hacia": listo["version"]})
+    if SISTEMA == "linux":
+        return _instalar_linux(listo["ruta"], listo["sha256"], listo["version"], relanzar, args_ventana, al_abrir)
+    script = _preparar_windows(listo, relanzar, args_ventana)
+    anotar(f"actualizando BlockHost {VERSION} -> {listo['version']}")
+    try:
+        _winsrv().parar_guardian()        # usa BlockHost.exe: hay que soltarlo para poder cambiarlo
+    except Exception:
+        pass
+    subprocess.Popen(["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-WindowStyle", "Hidden", "-File", script],
+                     creationflags=0x00000008 | 0x00000200 | 0x08000000, close_fds=True)
+    if not al_abrir:
+        _salir_pronto(relanzar)
+    return 0, f"Actualizando a la version {listo['version']}. BlockHost se cierra y se vuelve a abrir solo."
+
+
+def _salir_pronto(relanzar):
+    def salir():
+        SESION.cerrar()
+        if relanzar is None:              # app.lock es de la ventana: el agente no lo borra
+            try:
+                os.remove(LOCK_F)
+            except OSError:
+                pass
+        os._exit(0)
+    threading.Timer(1.5, salir).start()
+
+
+def _destino_linux():
+    """Carpeta que se actualiza: la copia fija (~/.local/share/BlockHost) si existe; si no, donde corre BlockHost."""
+    import actualizar_linux
+    return actualizar_linux.CASA_APP if os.path.isdir(actualizar_linux.CASA_APP) else RAIZ
+
+
+def _instalar_linux(tar, sha, nueva, relanzar, args_ventana=(), al_abrir=False):
+    """Linux: un script sh cambia la carpeta del programa (ver actualizar_linux.py) y esta copia se cierra."""
+    import actualizar_linux
+    agente = relanzar is not None or _agente_local() is not None    # el agente se reinicia como servicio
+    script = os.path.join(os.path.dirname(tar), "actualizar.sh")
+    with open(script, "w", encoding="utf-8", newline="\n") as f:
+        f.write(actualizar_linux.script(tar, sha, _destino_linux(), relanzar is None, agente, LOG_F, args_ventana))
+    anotar(f"actualizando BlockHost {VERSION} -> {nueva}")
+    if not actualizar_linux.lanzar(script):
+        anotar("no se pudo iniciar el script de actualizacion")
+        raise RuntimeError("No se pudo iniciar la actualizacion. Prueba otra vez mas tarde.")
+    if not al_abrir:
+        _salir_pronto(relanzar)
+    return 0, f"Actualizando a la version {nueva}. BlockHost se cierra y se vuelve a abrir solo."

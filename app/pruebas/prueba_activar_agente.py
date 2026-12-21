@@ -12,7 +12,7 @@ from unittest import mock
 
 AQUI = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(AQUI))
-import servidor as S  # noqa: E402
+from pruebas.programa import S  # noqa: E402
 
 
 class FalsoWin:

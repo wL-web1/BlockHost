@@ -1,0 +1,122 @@
+"""El nombre del servidor y las direcciones para entrar, guardados por servidor."""
+import json
+import os
+import re
+
+from nucleo import CONFIG, DATOS, SISTEMA, anotar, cargar, guardar
+from red import ip_local
+from sesiones import SESION
+
+
+PROYECTO_F = os.path.join(DATOS, "proyecto.json")
+DIR_OK = re.compile(r"^[A-Za-z0-9.\-:_@\[\]]{1,100}$")
+
+
+def clave_servidor():
+    """Cada servidor tiene sus propios datos (nombre, direcciones): esta PC con Windows, esta PC con Linux o una IP."""
+    modo = SESION.modo if SESION._pw is not None else CONFIG.get("modo")
+    if modo == "agente":
+        if SESION.id == "local":          # el agente de esta misma PC: se siguen usando sus datos de siempre
+            return "windows" if SISTEMA == "windows" else "local"
+        return "agente:" + SESION.id
+    return "windows" if modo == "windows" else "local" if modo == "local" else "ip:" + (CONFIG.get("host") or "")
+
+
+def _proyectos():
+    todo = cargar(PROYECTO_F, {}) or {}
+    if not isinstance(todo.get("servidores"), dict):      # version anterior: un solo servidor (el de la IP guardada)
+        viejo = {k: todo[k] for k in ("nombre", "direcciones") if k in todo}
+        todo = {"servidores": {"ip:" + (CONFIG.get("host") or ""): viejo} if viejo else {}}
+        guardar(PROYECTO_F, todo)
+    return todo
+
+
+def _macs_actuales():
+    """MAC de la PC del servidor de ESTA sesion (vacio si las guardadas son de otro host)."""
+    if CONFIG.get("macs_de") != CONFIG.get("host"):
+        return []
+    return sorted({str(m.get("mac", "")).lower() for m in CONFIG.get("macs") or [] if isinstance(m, dict) and m.get("mac")})
+
+
+RE_IP_CASA = re.compile(r"^(?P<u>[\w.-]+@)?(?P<ip>(?:192\.168|10|172\.(?:1[6-9]|2\d|3[01]))(?:\.\d{1,3}){2})$")
+
+
+def _adoptar_por_ip_cambiada(todo, clave):
+    """La PC del servidor cambio de IP (el router se la cambia): se busca su ficha vieja por las MAC y se pasa
+    a la IP nueva, con las direcciones de casa al dia. Ficha de antes de v1.3 (sin MAC) y unica: se COPIA
+    (no se sabe si es la misma PC; la original queda intacta)."""
+    if not clave.startswith("ip:"):
+        return None
+    macs = set(_macs_actuales())
+    fichas = {k: v for k, v in todo["servidores"].items() if k.startswith("ip:") and k != clave and isinstance(v, dict)}
+    vieja = next((k for k, v in fichas.items() if macs and macs & set(v.get("macs") or [])), None)
+    if vieja is not None:
+        datos = todo["servidores"].pop(vieja)
+    else:
+        sin_mac = [k for k, v in fichas.items() if not v.get("macs")]
+        vieja = sin_mac[0] if len(sin_mac) == 1 and len(fichas) == 1 else None
+        if vieja is None:
+            return None
+        datos = json.loads(json.dumps(todo["servidores"][vieja]))
+    ip_nueva = clave[3:]
+    if RE_IP_CASA.match(ip_nueva):
+        for x in datos.get("direcciones") or []:
+            m = RE_IP_CASA.match(str(x.get("direccion", ""))) if isinstance(x, dict) else None
+            if m:
+                x["direccion"] = (m.group("u") or "") + ip_nueva
+    if macs:
+        datos["macs"] = sorted(macs)
+    todo["servidores"][clave] = datos
+    guardar(PROYECTO_F, todo)
+    anotar(f"proyecto: la PC del servidor cambio de IP ({vieja[3:]} -> {ip_nueva}); direcciones pasadas")
+    return datos
+
+
+def proyecto():
+    """Datos editables de la pagina Proyecto: nombre y direcciones para conectarse (de este servidor)."""
+    todo, clave = _proyectos(), clave_servidor()
+    datos = todo["servidores"].get(clave) or _adoptar_por_ip_cambiada(todo, clave) or {}
+    nombre = datos.get("nombre") if isinstance(datos.get("nombre"), str) else ""
+    direcciones = [x for x in datos.get("direcciones") or [] if isinstance(x, dict)]
+    if SESION.modo == "agente" and SESION._pw is not None:
+        ip = ip_local() if SESION.ip == "127.0.0.1" else SESION.ip
+    else:
+        ip = ip_local() if CONFIG.get("modo") in ("local", "windows") else CONFIG.get("host")
+    sugeridas = []
+    if ip:
+        sugeridas = [{"para": "Java (en casa)", "direccion": ip, "puerto": "25565", "nota": "Solo conectado a la misma red"},
+                     {"para": "Bedrock (en casa)", "direccion": ip, "puerto": "19132", "nota": "Solo si usas Geyser o ViaProxy"}]
+    return {"nombre": nombre or "Mi servidor", "direcciones": direcciones, "sugeridas": sugeridas}
+
+
+def guardar_proyecto(d):
+    nombre = d.get("nombre")
+    lista = d.get("direcciones")
+    if not isinstance(nombre, str) or not 1 <= len(nombre.strip()) <= 40 or not isinstance(lista, list) or len(lista) > 12:
+        raise ValueError("Datos no validos")
+    limpias = []
+    for x in lista:
+        if not isinstance(x, dict):
+            raise ValueError("Datos no validos")
+        para, direccion = str(x.get("para", "")).strip(), str(x.get("direccion", "")).strip()
+        puerto, nota = str(x.get("puerto", "")).strip(), str(x.get("nota", "")).strip()
+        if not para and not direccion:
+            continue
+        if not 1 <= len(para) <= 40 or "\n" in para:
+            raise ValueError("Cada direccion necesita un nombre corto (hasta 40 letras).")
+        if not DIR_OK.match(direccion):
+            raise ValueError(f"Direccion no valida: {direccion[:40] or '(vacia)'}")
+        if puerto and not (puerto.isdigit() and 1 <= int(puerto) <= 65535):
+            raise ValueError(f"Puerto no valido: {puerto[:10]}")
+        if len(nota) > 80 or "\n" in nota:
+            raise ValueError("La nota puede tener hasta 80 letras.")
+        limpias.append({"para": para, "direccion": direccion, "puerto": puerto, "nota": nota})
+    todo = _proyectos()
+    clave = clave_servidor()
+    ficha = {"nombre": nombre.strip(), "direcciones": limpias}
+    if clave.startswith("ip:") and _macs_actuales():
+        ficha["macs"] = _macs_actuales()      # para reconocerla si el router le cambia la IP
+    todo["servidores"][clave] = ficha
+    guardar(PROYECTO_F, todo)
+    anotar(f"proyecto: {len(limpias)} direcciones guardadas")
+    return {"ok": True}

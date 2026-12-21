@@ -1,0 +1,119 @@
+"""Lo que usan todos los modulos de la app: version, carpetas, configuracion, validaciones y registro de acciones."""
+import getpass, json, os, re, secrets, shutil, sys, threading
+from datetime import datetime
+
+VERSION = "1.3.0"
+REPO = "wL-web1/BlockHost"          # aqui se publican las versiones nuevas (GitHub Releases)
+ASSET_WINDOWS = "BlockHost-windows.zip"
+SISTEMA = "windows" if os.name == "nt" else "mac" if sys.platform == "darwin" else "linux"
+PROTOCOLO = 1                       # cambia si el controlador y el agente dejan de entenderse
+
+# va primero: si falta una libreria se dice cual, en vez de un error de Python
+try:
+    import paramiko                             # noqa: F401
+    import pareo                                # noqa: F401   (usa spake2)
+except ImportError as _e:
+    _falta = "spake2" if "spake2" in str(_e) else "paramiko"
+    _aviso = f"Falta la libreria {_falta}.\n\nAbre la terminal y ejecuta:\npython -m pip install {_falta}"
+    if SISTEMA == "windows":
+        import ctypes
+        ctypes.windll.user32.MessageBoxW(0, _aviso, "BlockHost", 0x10)
+    else:
+        print("BlockHost: " + _aviso, file=sys.stderr)
+    sys.exit(1)
+
+
+def _carpeta_base():
+    """Donde guarda sus datos la app segun el sistema (nunca ~/BlockHost: esa es la carpeta de scripts)."""
+    casa = os.path.expanduser("~")
+    if SISTEMA == "windows":
+        return os.environ.get("LOCALAPPDATA") or casa
+    if SISTEMA == "mac":
+        return os.path.join(casa, "Library", "Application Support")
+    base = os.environ.get("XDG_CONFIG_HOME") or os.path.join(casa, ".config")
+    return base if os.path.isabs(base) and os.path.normpath(base) != os.path.normpath(casa) else os.path.join(casa, ".config")
+
+
+def _carpeta_copias():
+    casa = os.path.expanduser("~")
+    docs = next((os.path.join(casa, n) for n in ("Documents", "Documentos") if os.path.isdir(os.path.join(casa, n))), casa)
+    return os.path.join(docs, "BlockHost respaldos")
+
+
+# Como programa (.exe) los archivos estan junto al ejecutable; como script, junto a este archivo.
+BASE = os.path.dirname(sys.executable if getattr(sys, "frozen", False) else os.path.abspath(__file__))
+WEB = os.path.join(BASE, "web")
+RAIZ = os.path.dirname(BASE)
+MINIPC = os.path.join(RAIZ, "minipc")
+_LOCAL = _carpeta_base()
+DATOS = os.path.join(_LOCAL, "BlockHost")
+if not os.path.isdir(DATOS) and os.path.isdir(os.path.join(_LOCAL, "NovaMC")):    # antes se llamaba NovaMC
+    shutil.copytree(os.path.join(_LOCAL, "NovaMC"), DATOS, ignore=shutil.ignore_patterns("app.lock"))
+os.makedirs(DATOS, exist_ok=True)
+CONFIG_F = os.path.join(DATOS, "config.json")
+TAREAS_F = os.path.join(DATOS, "tareas.json")
+LOCK_F = os.path.join(DATOS, "app.lock")
+LOG_F = os.path.join(DATOS, "acciones.log")
+KNOWN_HOSTS = os.path.join(os.path.expanduser("~"), ".ssh", "known_hosts")
+
+TOKEN = secrets.token_urlsafe(32)
+SERVICIOS = ("minecraft", "playit", "viaproxy")
+NOMBRE_OK = re.compile(r"^\.?[A-Za-z0-9_]{1,16}$")
+HOST_OK = re.compile(r"^[A-Za-z0-9.\-:]{1,100}$")
+USER_OK = re.compile(r"^[a-z_][a-z0-9_-]{0,31}$")
+REMOTO = "python3 ~/BlockHost/novamc.py"
+ARCHIVOS_REMOTOS = ("novamc.py", "respaldo.py", "seguridad.sh", "instalar-respaldos.sh", "instalar_mod.py", "restaurar.sh", "mundos_mods.py", "memoria.py", "instalar_servidor.py", "despertador.py", "alerta_discord.py", "rcon_local.py")
+PUEDE_LOCAL = SISTEMA == "linux" and os.path.isdir("/run/systemd/system")     # la app corre en la PC del servidor
+PUEDE_WINDOWS = SISTEMA == "windows"          # el servidor corre en esta misma PC con Windows (sin Linux)
+NO_WIN = "Esto todavia no esta disponible cuando el servidor corre en Windows."
+try:
+    USUARIO_LOCAL = getpass.getuser()
+except Exception:
+    USUARIO_LOCAL = ""
+DIMENSIONES = {"overworld": "minecraft:overworld", "nether": "minecraft:the_nether", "end": "minecraft:the_end"}
+RESPALDO_OK = re.compile(r"^novamc-\d{4}-\d{2}-\d{2}_\d{4}\.tar\.gz$")
+MAC_OK = re.compile(r"^([0-9a-f]{2}:){5}[0-9a-f]{2}$")
+MUNDO_OK = re.compile(r"^[A-Za-z0-9_\-]{1,40}$")
+JAR_OK = re.compile(r"^[\w.+\-]{1,120}\.jar$")
+SLUG_OK = re.compile(r"^[a-z0-9\-]{2,40}$")
+SEMILLA_OK = re.compile(r"^-?[A-Za-z0-9_ ]{0,40}$")
+TIPOS_MUNDO = ("normal", "plano", "grandes", "amplificado")
+CATEGORIAS_MODS = ("optimization", "utility", "management", "game-mechanics", "adventure", "worldgen",
+                   "storage", "technology", "magic", "social", "decoration", "equipment", "food", "mobs")
+GM = "python3 ~/BlockHost/mundos_mods.py"
+AJUSTES_OK = {"motd", "difficulty", "gamemode", "force-gamemode", "pvp", "allow-flight", "hardcore", "allow-nether",
+              "enable-command-block", "spawn-monsters", "spawn-animals", "spawn-npcs", "max-players",
+              "spawn-protection", "view-distance", "simulation-distance", "player-idle-timeout",
+              "resource-pack", "resource-pack-sha1", "require-resource-pack"}
+REGLAS_OK = {"keep_inventory", "keepInventory", "mob_griefing", "mobGriefing", "advance_time", "doDaylightCycle",
+             "advance_weather", "doWeatherCycle", "spawn_mobs", "doMobSpawning", "pvp", "fire_damage", "fireDamage",
+             "fall_damage", "fallDamage", "immediate_respawn", "doImmediateRespawn",
+             "players_sleeping_percentage", "playersSleepingPercentage"}
+MODOS_JUEGO = ("survival", "creative", "adventure", "spectator")
+OPERACION = threading.Lock()     # un solo cambio grande (mundo o mods) a la vez
+COPIAS_PC = _carpeta_copias()
+DEFAULT = {"host": "", "usuario": "", "nombre_mensajes": "Servidor", "modo": "remoto"}
+
+
+def cargar(ruta, defecto):
+    try:
+        with open(ruta, encoding="utf-8") as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return defecto
+
+
+def guardar(ruta, datos):
+    tmp = ruta + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(datos, f, indent=2, ensure_ascii=False)
+    os.replace(tmp, ruta)
+
+
+CONFIG = {**DEFAULT, **cargar(CONFIG_F, {})}
+
+
+def anotar(texto):
+    """Registro de acciones (nunca incluye contrasenas)."""
+    with open(LOG_F, "a", encoding="utf-8") as f:
+        f.write(f"{datetime.now():%Y-%m-%d %H:%M:%S}  {texto}\n")

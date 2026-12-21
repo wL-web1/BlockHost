@@ -106,11 +106,13 @@ class PruebaCarga(unittest.TestCase):
         if "servidor" not in sys.modules:
             tmp = tempfile.mkdtemp()
             os.environ["LOCALAPPDATA"] = os.environ["USERPROFILE"] = tmp     # servidor calcula DATOS al importarse
-        import servidor as S
+        from pruebas.programa import S
         with open(os.path.join(WEB, "index.html"), encoding="utf-8") as f:
             pagina = f.read()
         for ruta in re.findall(r'<script src="([^"]+)"', pagina):
             self.assertIn(ruta, S.ESTATICOS)
+        en_js = {f"/js/{n}" for n in os.listdir(os.path.join(WEB, "js"))}
+        self.assertEqual(en_js, {r for r in re.findall(r'<script src="([^"]+)"', pagina) if r.startswith("/js/")})
         for nombre, _ in S.ESTATICOS.values():
             self.assertTrue(os.path.isfile(os.path.join(S.WEB, nombre)), nombre)
 

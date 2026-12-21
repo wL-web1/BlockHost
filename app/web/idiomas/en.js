@@ -1,4 +1,4 @@
-/* BlockHost - textos de la interfaz (app.js e index.html) en ingles.
+/* BlockHost - textos de la interfaz (js/*.js, app.js e index.html) en ingles.
    Clave: el texto en espanol tal cual esta en el codigo (espacios juntados). Patrones: para textos con variables;
    $1 pone el trozo tal cual, $t1 lo pone traducido. Ver idiomas.js. */
 "use strict";

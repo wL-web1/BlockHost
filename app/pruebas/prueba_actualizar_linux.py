@@ -11,7 +11,7 @@ from unittest import mock
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 import actualizar_linux as al
-import servidor
+from pruebas.programa import S as servidor
 
 HAY_SH = bool(shutil.which("sh"))
 

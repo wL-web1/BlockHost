@@ -235,11 +235,13 @@ def servicios():
     res = {}
     for s in CONFIG["servicios"]:
         props = cmd("systemctl", "show", s, "--no-pager", "--timestamp=unix", "-p",
-                    "ActiveState,SubState,UnitFileState,NRestarts,MemoryCurrent,ActiveEnterTimestamp,MainPID")
+                    "LoadState,ActiveState,SubState,UnitFileState,NRestarts,MemoryCurrent,ActiveEnterTimestamp,MainPID")
         if props is None:
             res[s] = {"estado": "systemctl no disponible"}
             continue
         p = dict(l.split("=", 1) for l in props.splitlines() if "=" in l)
+        if s != "minecraft" and p.get("LoadState") == "not-found":      # playit y viaproxy: solo si la persona los instalo
+            continue
         mem = p.get("MemoryCurrent", "")
         inicio = p.get("ActiveEnterTimestamp", "")
         res[s] = {

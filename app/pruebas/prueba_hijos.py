@@ -17,7 +17,7 @@ os.environ["USERPROFILE"] = _TMP_IMPORT
 import actualizar_linux  # noqa: E402
 import hijos  # noqa: E402
 import linux_agente  # noqa: E402
-import servidor as S  # noqa: E402
+from pruebas.programa import S  # noqa: E402
 
 PAQUETE = "/home/ana/.local/share/BlockHost/app/_internal"
 

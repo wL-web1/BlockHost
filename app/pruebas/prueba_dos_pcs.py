@@ -12,7 +12,6 @@ un puerto UDP al azar solo hacia 127.0.0.1 y el servidor de Minecraft es falso (
 """
 import functools
 import http.client
-import importlib.util
 import json
 import os
 import shutil
@@ -28,9 +27,10 @@ APP = os.path.dirname(AQUI)
 sys.path.insert(0, APP)
 import agente  # noqa: E402
 import descubrir  # noqa: E402
+from pruebas import programa  # noqa: E402
 
 
-def cargar_copia(nombre, carpeta):
+def cargar_copia(carpeta):
     """Una copia nueva de servidor.py que calcula DATOS desde `carpeta` (como otro proceso en otra PC)."""
     os.makedirs(carpeta, exist_ok=True)
     antes = {k: os.environ.get(k) for k in ("LOCALAPPDATA", "USERPROFILE", "XDG_CONFIG_HOME", "HOME")}
@@ -38,9 +38,7 @@ def cargar_copia(nombre, carpeta):
     if os.name != "nt":
         os.environ["HOME"] = carpeta
     try:
-        spec = importlib.util.spec_from_file_location(nombre, os.path.join(APP, "servidor.py"))
-        mod = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(mod)
+        mod = programa.cargar_copia()
     finally:
         for k, v in antes.items():
             if v is None:
@@ -54,9 +52,9 @@ def cargar_copia(nombre, carpeta):
 class PruebaDosPCs(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.mkdtemp()
-        self.a_ventana = cargar_copia("servidor_pc_a_ventana", os.path.join(self.tmp, "A"))
-        self.a_agente = cargar_copia("servidor_pc_a_agente", os.path.join(self.tmp, "A"))
-        self.b = cargar_copia("servidor_pc_b", os.path.join(self.tmp, "B"))
+        self.a_ventana = cargar_copia(os.path.join(self.tmp, "A"))
+        self.a_agente = cargar_copia(os.path.join(self.tmp, "A"))
+        self.b = cargar_copia(os.path.join(self.tmp, "B"))
         self.mc = []                                   # lo que le llego al servidor de Minecraft (falso) de A
         self.srv_agente = self.anunciador = None
         self.ventanas = []

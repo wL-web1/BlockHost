@@ -3,6 +3,7 @@
     cd minipc && python -m unittest pruebas.prueba_raiz_agente -v
 """
 import contextlib
+import glob
 import io
 import os
 import sys
@@ -354,11 +355,12 @@ class PruebaTraduccion(unittest.TestCase):
         self.assertEqual(C.comando_sudo(["servicio", "stop", "minecraft"]),
                          "sudo -n /usr/bin/python3 -I /usr/local/lib/blockhost/raiz_agente.py servicio stop minecraft")
 
-    def test_servidor_py_no_tiene_llamadas_sin_cubrir(self):
-        """Si alguien agrega un SESION.root( nuevo en servidor.py, esta cuenta cambia y hay que decidir si el agente lo permite."""
-        ruta = os.path.join(os.path.dirname(MINIPC), "app", "servidor.py")
-        with open(ruta, encoding="utf-8") as f:
-            n = f.read().count("SESION.root(")
+    def test_la_app_no_tiene_llamadas_sin_cubrir(self):
+        """Si alguien agrega un SESION.root( nuevo en app/, esta cuenta cambia y hay que decidir si el agente lo permite."""
+        n = 0
+        for ruta in glob.glob(os.path.join(os.path.dirname(MINIPC), "app", "*.py")):
+            with open(ruta, encoding="utf-8") as f:
+                n += f.read().count("SESION.root(")
         self.assertEqual(n, 15)
 
 

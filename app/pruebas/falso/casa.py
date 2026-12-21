@@ -22,6 +22,8 @@ from unittest import mock
 
 import psutil
 
+from pruebas.programa import PARTES, Programa
+
 AQUI = os.path.dirname(os.path.abspath(__file__))
 APP = os.path.dirname(os.path.dirname(AQUI))
 MINIPC = os.path.join(os.path.dirname(APP), "minipc")
@@ -29,7 +31,7 @@ MINECRAFT = os.path.join(AQUI, "minecraft.py")
 WINDOWS = os.name == "nt"
 CLAVE = "clave-de-mentira-123"
 # modulos que calculan sus carpetas al importarse: hay que cargarlos dentro de la casa
-PROPIOS = ("servidor", "winsrv", "novamc")
+PROPIOS = (*PARTES, "winsrv", "novamc")
 
 
 def copiar_java(carpeta):
@@ -67,7 +69,7 @@ def puertos_libres(n):
 
 
 def _poner_modulos(nuevos):
-    """Cambia servidor, winsrv y novamc en sys.modules y devuelve los que habia (otras pruebas usan los suyos)."""
+    """Cambia la app, winsrv y novamc en sys.modules y devuelve los que habia (otras pruebas usan los suyos)."""
     antes = {m: sys.modules.pop(m) for m in PROPIOS if m in sys.modules}
     sys.modules.update(nuevos)
     return antes
@@ -95,7 +97,8 @@ class Casa:
         try:
             with mock.patch.dict(os.environ, self.entorno, clear=True), mock.patch.object(sys, "path", [APP, MINIPC, *sys.path]):
                 self.modulos = {m: importlib.import_module(m) for m in PROPIOS}
-                self.S, self.W, self.N = (self.modulos[m] for m in PROPIOS)
+                self.S = Programa({m: self.modulos[m] for m in PARTES})
+                self.W, self.N = self.modulos["winsrv"], self.modulos["novamc"]
                 self.S.SESION.usar(self.S.SesionWindows() if WINDOWS else self.S.Sesion())
         finally:
             _poner_modulos(antes)

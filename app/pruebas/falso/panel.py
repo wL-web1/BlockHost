@@ -17,24 +17,24 @@ from http.server import ThreadingHTTPServer
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..")))
 
 
-def _importar_servidor():
-    """servidor.py calcula su carpeta de datos al importarse: se le da una temporal, nunca la de la persona."""
+def _importar_programa():
+    """La app calcula su carpeta de datos al importarse: se le da una temporal, nunca la de la persona."""
     tmp = tempfile.mkdtemp(prefix="blockhost-falso-")
     atexit.register(shutil.rmtree, tmp, ignore_errors=True)
     antes = {k: os.environ.get(k) for k in ("LOCALAPPDATA", "XDG_CONFIG_HOME")}
     os.environ.update({k: tmp for k in antes})
     try:
-        import servidor
+        from pruebas.programa import S as programa
     finally:
         for k, v in antes.items():
             if v is None:
                 os.environ.pop(k)
             else:
                 os.environ[k] = v
-    return servidor
+    return programa
 
 
-S = _importar_servidor()
+S = _importar_programa()
 
 AHORA = 1768523400          # jueves 15 de enero de 2026, 18:30 en Mexico: el "hoy" de todas las pruebas
 MIN, HORA, DIA = 60, 3600, 86400

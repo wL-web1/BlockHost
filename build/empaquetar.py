@@ -17,7 +17,7 @@ CARPETA = os.path.join(SALIDA, "BlockHost")
 
 
 def version():
-    with open(os.path.join(RAIZ, "app", "servidor.py"), encoding="utf-8") as f:
+    with open(os.path.join(RAIZ, "app", "nucleo.py"), encoding="utf-8") as f:
         texto = f.read()
     return re.search(r'^VERSION = "([\d.]+)"', texto, re.M).group(1)
 
@@ -26,12 +26,12 @@ NECESITA = ("PyInstaller", "paramiko", "psutil", "webview", "spake2", "cryptogra
 
 
 def revisar_etiqueta(etiqueta):
-    """None si la etiqueta (vX.Y.Z) es la VERSION de servidor.py; si no, el error. Una etiqueta mas nueva que
+    """None si la etiqueta (vX.Y.Z) es la VERSION de nucleo.py; si no, el error. Una etiqueta mas nueva que
     VERSION haria que todos los agentes se actualicen una y otra vez."""
     etiqueta = (etiqueta or "").rsplit("/", 1)[-1]
     v = version()
     if not etiqueta.startswith("v") or etiqueta[1:] != v:
-        return f"La etiqueta {etiqueta or '(vacia)'} no coincide con VERSION = \"{v}\" de app/servidor.py"
+        return f"La etiqueta {etiqueta or '(vacia)'} no coincide con VERSION = \"{v}\" de app/nucleo.py"
     return None
 
 

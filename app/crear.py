@@ -1,0 +1,126 @@
+"""Crear un servidor nuevo (asistente)."""
+import json
+import os
+import re
+import shlex
+import subprocess
+
+from nucleo import anotar, cargar
+from ordenes import _texto
+from sesiones import SESION, _winsrv, script_cmd
+from versiones import LOADER_MC_OK, MODS_FABRIC, TIPOS_SERVIDOR, VERSION_MC_OK
+
+
+INSTALADOR = [None]       # en Windows: el proceso del instalador
+
+
+def estado_instalacion():
+    if SESION.modo == "windows":
+        w = _winsrv()
+        nova = w.NOVA
+        progreso = cargar(os.path.join(nova, "instalacion.json"), None)
+        cfg = cargar(os.path.join(nova, "config.json"), {}) or {}
+        carpeta = os.path.isdir(w.DIR) and bool(os.listdir(w.DIR))
+        servicio = w.leer_arranque() is not None
+        instalando = INSTALADOR[0] is not None and INSTALADOR[0].poll() is None
+        return {"instalado": carpeta and servicio, "carpeta": carpeta, "servicio": servicio, "instalando": instalando,
+                "apt": True, "windows": True, "progreso": progreso if isinstance(progreso, dict) else None,
+                "servidor": cfg.get("servidor") if isinstance(cfg.get("servidor"), dict) else None}
+    _, out, _ = SESION.ejecutar("test -n \"$(ls -A ~/minecraft-server 2>/dev/null)\" && echo CARPETA; "
+                                "systemctl cat minecraft >/dev/null 2>&1 && echo SERVICIO; "
+                                "pgrep -f '[i]nstalar_servidor[.]py' >/dev/null && echo INSTALANDO; "     # [i]: que no se encuentre a si mismo
+                                "command -v apt-get >/dev/null && echo APT; echo @@CFG; cat ~/BlockHost/config.json 2>/dev/null; "
+                                "echo; echo @@EST; cat ~/BlockHost/instalacion.json 2>/dev/null")
+    marcas, _, resto = out.partition("@@CFG")
+    cfg_txt, _, js = resto.partition("@@EST")
+    try:
+        progreso = json.loads(js) if js.strip() else None
+    except ValueError:
+        progreso = None
+    try:
+        servidor = (json.loads(cfg_txt) or {}).get("servidor") if cfg_txt.strip() else None
+    except (ValueError, AttributeError):
+        servidor = None
+    return {"instalado": "CARPETA" in marcas and "SERVICIO" in marcas, "carpeta": "CARPETA" in marcas,
+            "servicio": "SERVICIO" in marcas, "instalando": "INSTALANDO" in marcas, "apt": "APT" in marcas,
+            "progreso": progreso, "servidor": servidor if isinstance(servidor, dict) else None}
+
+
+def instalar_servidor(d):
+    tipo, ver, loader = d.get("servidor") or "fabric", d.get("version"), d.get("loader") or ""     # d["tipo"] es la accion
+    if tipo not in TIPOS_SERVIDOR:
+        raise ValueError("Tipo de servidor no valido")
+    if not (isinstance(ver, str) and VERSION_MC_OK.match(ver)):
+        raise ValueError("Version no valida")
+    if not (isinstance(loader, str) and (not loader or LOADER_MC_OK.match(loader))):
+        raise ValueError("Version del loader no valida")
+    if d.get("eula") is not True:
+        raise ValueError("Hay que aceptar la licencia de Minecraft (EULA).")
+    jugador = d.get("jugador") or ""
+    if not isinstance(jugador, str) or jugador and not re.fullmatch(r"[A-Za-z0-9_]{3,16}", jugador):
+        raise ValueError("Tu nombre de jugador de Minecraft Java debe tener de 3 a 16 letras, numeros o _.")
+    try:
+        maximo = int(d.get("max_jugadores") or 10)
+        ram = int(d.get("ram_mb") or 0)
+    except (TypeError, ValueError):
+        raise ValueError("Numero no valido")
+    if ram and not 512 <= ram <= 262144:
+        raise ValueError("RAM fuera de rango")
+    op = {"tipo": tipo, "version": ver, "loader": loader, "eula": True, "jugador": jugador,
+          "motd": _texto(d.get("motd") or "Mi servidor de Minecraft", 59),
+          "dificultad": d.get("dificultad") if d.get("dificultad") in ("peaceful", "easy", "normal", "hard") else "easy",
+          "modo": d.get("modo") if d.get("modo") in ("survival", "creative", "adventure") else "survival",
+          "max_jugadores": max(1, min(maximo, 100)), "ram_mb": ram,
+          "mods": list(MODS_FABRIC) if tipo == "fabric" else [], "reemplazar": d.get("reemplazar") is True}
+    est = estado_instalacion()
+    if (est["carpeta"] or est["servicio"]) and not op["reemplazar"]:
+        raise ValueError("Ya hay un servidor en esta computadora. Marca la casilla para guardarlo aparte y crear uno nuevo.")
+    if est["instalando"]:
+        raise ValueError("Ya se esta instalando.")
+    if not est["apt"]:
+        raise ValueError("El instalador solo funciona en Linux con apt (Debian, Ubuntu, Linux Mint).")
+    if est["carpeta"] and op["reemplazar"]:
+        # un mundo no se puede bajar de version: antes de cambiar de version o de tipo, siempre una copia
+        codigo, out, err = SESION.ejecutar("python3 ~/BlockHost/respaldo.py", timeout=1800)
+        anotar(f"respaldo antes de crear otro servidor -> {'ok' if codigo == 0 else 'error'}")
+        if codigo:
+            raise RuntimeError("No se pudo hacer la copia de seguridad del servidor actual, asi que no se cambio nada. "
+                               + ((out + err).strip()[-200:] or ""))
+    if SESION.modo == "windows":
+        return _instalar_windows(op)
+    _, casa, _ = SESION.ejecutar('printf %s "$HOME"')
+    casa = casa.strip()
+    if not re.fullmatch(r"/[A-Za-z0-9._/\-]{1,200}", casa):
+        raise RuntimeError("No se pudo saber la carpeta personal del usuario.")
+    u = SESION.usuario
+    codigo, _, err = SESION.ejecutar("mkdir -p ~/BlockHost && rm -f ~/BlockHost/instalacion.json ~/BlockHost/instalacion.log && "
+                                     "umask 077 && cat > ~/BlockHost/opciones-instalacion.json", entrada=json.dumps(op))
+    if codigo:
+        raise RuntimeError(err.strip()[-200:] or "No se pudo preparar la instalacion")
+    q = shlex.quote
+    bh = casa + "/BlockHost/"
+    interno = f"python3 {q(bh + 'instalar_servidor.py')} {q(u)} {q(bh + 'opciones-instalacion.json')} </dev/null >>{q(bh + 'instalacion.log')} 2>&1 &"
+    codigo, out, err = SESION.root("setsid sh -c " + q(interno))
+    if codigo:
+        raise RuntimeError((err or out).strip()[-200:] or "No se pudo empezar (revisa que tu usuario pueda usar sudo)")
+    anotar(f"creacion de servidor iniciada: {tipo} {ver} {loader}".strip() + (" (el anterior se guarda aparte)" if op["reemplazar"] else ""))
+    return 0, "Instalacion iniciada."
+
+
+def _instalar_windows(op):
+    w = _winsrv()
+    os.makedirs(w.NOVA, exist_ok=True)
+    for f in ("instalacion.json", "instalacion.log"):
+        try:
+            os.remove(os.path.join(w.NOVA, f))
+        except OSError:
+            pass
+    opciones = os.path.join(w.NOVA, "opciones-instalacion.json")
+    with open(opciones, "w", encoding="utf-8") as f:
+        json.dump(op, f)
+    log = open(os.path.join(w.NOVA, "instalacion.log"), "ab")
+    INSTALADOR[0] = subprocess.Popen(script_cmd("instalar_servidor.py", "--windows", opciones), cwd=w.NOVA,
+                                     stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT, creationflags=0x08000000)
+    log.close()
+    anotar(f"creacion de servidor iniciada en Windows: {op['tipo']} {op['version']} {op['loader']}".strip())
+    return 0, "Instalacion iniciada."

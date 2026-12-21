@@ -3,7 +3,7 @@ import os, sys, tempfile, unittest
 from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-import servidor as S  # noqa: E402
+from pruebas.programa import S  # noqa: E402
 
 
 class Sesion:
