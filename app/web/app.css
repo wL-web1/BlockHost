@@ -863,6 +863,8 @@ body:not(.modo-windows) .categoria[data-cat="pc"] { display: none; }
 .conectar .alerta { text-align: left; }
 .grupo-btn.centrado { justify-content: center; }
 /* selector "Tus servidores": PC emparejada con su boton Olvidar al lado */
+.sel-titulo { margin: var(--e-3) 0 0; color: var(--suave); font-size: var(--t-13); font-weight: var(--p-semi); }
+.sel-titulo:first-child { margin-top: 0; }
 .sel-fila { display: flex; align-items: center; gap: var(--e-2); }
 .sel-fila .bv-opcion { flex: 1; min-width: 0; }
 /* Ajustes -> Otras PCs */

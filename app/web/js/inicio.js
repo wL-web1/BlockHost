@@ -58,7 +58,7 @@ definir("inicio", {
     }
     if (!this.proyHora || Date.now() - this.proyHora > 60000) {
       this.proyHora = Date.now();
-      api("/api/proyecto").then(p => { this.p = p; this.pintarDirs(); }).catch(() => {});
+      api("/api/proyecto").then(p => { this.p = p; this.pintarDirs(); this.recorrido(); }).catch(() => {});
     }
     if (!this.iconoPedido) {
       this.iconoPedido = true;
@@ -206,8 +206,11 @@ definir("inicio", {
       : est.en_linea ? vacioBonito("fogata", "Nadie está jugando", "Cuando alguien entre, sale aquí.", botonInvitar())
         : vacioBonito("fogata-apagada", "Aquí ves quién juega", "Cuando el servidor esté prendido.", boton("Ver quién puede entrar", "candado", "mini gris", () => irASub("jugadores", "lista"))));
     Guia.pintar(this);
-    if (!sinServidor && this.instalado !== undefined) Recorrido.primeraVez();
+    this.listoParaRecorrido = !sinServidor && this.instalado !== undefined;
+    this.recorrido();
   },
+  // con las direcciones ya puestas: si no, el recorrido se saltaria "Cómo entrar"
+  recorrido() { if (this.listoParaRecorrido && this.p) Recorrido.primeraVez(); },
   pintarDirs() {
     const p = this.p; if (!p) return;
     Guia.pintar(this);
@@ -393,6 +396,7 @@ async function guardarNombreServidor(nombre) {
     const p = ini.p || (ini.p = await api("/api/proyecto"));
     await api("/api/proyecto/guardar", { nombre, direcciones: p.direcciones || [] });
     ini.p = await api("/api/proyecto"); ini.pintarDirs();
+    Servidores.avisarNombre(nombre);
     aviso("Nombre guardado.");
     return true;
   } catch (e) { aviso(e.message, "mal"); return false; }

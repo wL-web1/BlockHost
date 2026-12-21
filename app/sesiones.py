@@ -25,7 +25,7 @@ import paramiko
 import pareo
 import perfil          # de minipc/: nucleo pone esa carpeta en la ruta
 from hijos import entorno_hijo
-from lugar import Lugar
+from lugar import EN_USO, Lugar
 from nucleo import (
     ARCHIVOS_REMOTOS, CONFIG, CONFIG_F, DATOS, KNOWN_HOSTS, MAC_OK, MINIPC, NO_WIN, REMOTO, USUARIO_LOCAL, anotar, guardar,
 )
@@ -411,6 +411,7 @@ class HuellaCambiada(Exception):
 
 
 CABECERA_AGENTE = "X-BlockHost-Credencial"
+CABECERA_SERVIDOR = "X-Servidor"            # cual servidor de la PC: en la respuesta, el abierto; en la peticion, el que se ve en pantalla
 NO_AGENTE = "Esto se hace en la PC del servidor."
 CONOCIDOS = pareo.ServidoresConocidos(os.path.join(DATOS, "servidores-agente.json"))
 
@@ -448,11 +449,11 @@ class SesionAgente(_Comun):
         con.sock.settimeout(timeout)
         return con
 
-    def pedir(self, metodo, ruta, cuerpo=None, timeout=60):
-        """-> (codigo, tipo, cuerpo) tal cual los da el agente."""
-        r = self._pedir(metodo, ruta, cuerpo, timeout)
+    def pedir(self, metodo, ruta, cuerpo=None, timeout=60, servidor=None):
+        """-> (codigo, tipo, cuerpo) tal cual los da el agente. `servidor`: con cual cree la pantalla que esta trabajando."""
+        r = self._pedir(metodo, ruta, cuerpo, timeout, servidor)
         if self.id == "local" and self.sin_acceso(r[0], r[2]) and self._releer_local():
-            r = self._pedir(metodo, ruta, cuerpo, timeout)         # el agente de esta PC se reinicio: una vez mas
+            r = self._pedir(metodo, ruta, cuerpo, timeout, servidor)         # el agente de esta PC se reinicio: una vez mas
         return r
 
     def _releer_local(self):
@@ -463,14 +464,16 @@ class SesionAgente(_Comun):
         self._credencial, self.puerto = nueva._credencial, nueva.puerto
         return True
 
-    def _pedir(self, metodo, ruta, cuerpo, timeout):
+    def _pedir(self, metodo, ruta, cuerpo, timeout, servidor=None):
         con = self._conexion(timeout)
         try:
-            cab = {CABECERA_AGENTE: self._credencial}
+            cab = {CABECERA_AGENTE: self._credencial, **({CABECERA_SERVIDOR: servidor} if servidor else {})}
             if metodo == "POST":
                 cab["Content-Type"] = "application/json"
             con.request(metodo, ruta, body=(cuerpo or b"{}") if metodo == "POST" else None, headers=cab)
             r = con.getresponse()
+            abierto = r.getheader(CABECERA_SERVIDOR) or ""          # una PC con un BlockHost de antes solo tiene uno
+            self.servidor = abierto if perfil.ID_OK.fullmatch(abierto) else None
             return r.status, r.getheader("Content-Type") or "application/json; charset=utf-8", r.read()
         except (OSError, http.client.HTTPException) as e:
             raise ConnectionError("La PC del servidor no contestó. Prueba otra vez.") from e
@@ -598,7 +601,10 @@ def vigilar_windows():
     evita que la PC se duerma con jugadores y hace el respaldo diario, aunque se cierre esta ventana."""
     while True:
         try:
-            _winsrv().lanzar_guardian()
+            with EN_USO.usando():
+                w = _winsrv()
+                for p in perfil.todos():
+                    w.lanzar_guardian(p)
         except Exception:
             pass
         time.sleep(30)

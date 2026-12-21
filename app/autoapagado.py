@@ -2,6 +2,7 @@
 import json
 import shlex
 
+import perfil
 from nucleo import OPCION_RARA, USER_OK, anotar
 from sesiones import SESION
 
@@ -18,10 +19,15 @@ def _json_final(texto):
         return json.loads(texto.splitlines()[-1]) if texto else None
 
 
+def _cual():
+    """Que servidor es, para despertador.py. Del primero no hace falta decir nada."""
+    return "" if SESION.id_servidor == perfil.PRINCIPAL else " " + SESION.id_servidor
+
+
 def despertador_estado():
     if SESION.modo == "windows":
         return {**DESPERTADOR_NO, "ok": True, "no_disponible": True}
-    codigo, out, _ = SESION.ejecutar("test -f ~/BlockHost/despertador.py && python3 ~/BlockHost/despertador.py --estado", timeout=30)
+    codigo, out, _ = SESION.ejecutar("test -f ~/BlockHost/despertador.py && python3 ~/BlockHost/despertador.py --estado" + _cual(), timeout=30)
     try:
         r = _json_final(out) if codigo == 0 else None
     except (ValueError, IndexError):
@@ -40,7 +46,7 @@ def despertador_poner(d):
         raise ValueError("BlockHost no puede usar ese nombre de usuario de Linux. Usa uno con minúsculas y números.")
     script = shlex.quote(f"/home/{u}/BlockHost/despertador.py")
     cmd = f"python3 {script} --instalar {shlex.quote(u)} {minutos}" if activo else f"python3 {script} --desinstalar"
-    codigo, out, err = SESION.root(cmd)
+    codigo, out, err = SESION.root(cmd + _cual())
     try:
         r = _json_final(out)
     except (ValueError, IndexError):

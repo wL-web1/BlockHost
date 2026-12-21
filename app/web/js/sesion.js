@@ -11,15 +11,15 @@ function sesionTerminada(msg) {
   mostrarLogin(msg);
 }
 function mostrarLogin(msg) {
-  sesionActiva = false; clearTimeout(reloj); Conectar.parar();
+  sesionActiva = false; servidorAbierto = null; clearTimeout(reloj); Conectar.parar();
   $("#app").classList.add("oculto"); $("#pantallaBienvenida").classList.add("oculto"); $("#pantallaLogin").classList.remove("oculto");
   $("#loginPaso").classList.add("oculto");
   if (msg) { $("#loginMsg").textContent = msg; $("#loginMsg").dataset.aviso = "1"; }
   $("#lPw").value = ""; enfocarTitulo($("#formLogin"));
 }
 let usuarioActual = "", claveAbierta = null;
-const claveDe = info => info.modo === "agente" ? (info.agente.id === "local" ? (infoLogin.puede_windows ? "windows" : "local") : "agente:" + info.agente.id)
-  : info.modo === "windows" ? "windows" : info.modo === "local" ? "local" : "ip:" + (info.host || "");
+const claveDe = info => conServidor(info.modo === "agente" ? (info.agente.id === "local" ? (infoLogin.puede_windows ? "windows" : "local") : "agente:" + info.agente.id)
+  : info.modo === "windows" ? "windows" : info.modo === "local" ? "local" : "ip:" + (info.host || ""));
 // lo que responde /api/sesion -> lo que necesita mostrarApp
 const infoDeSesion = (s, otro) => s && s.modo === "agente" && s.agente ? { modo: "agente", agente: s.agente } : otro;
 
@@ -34,7 +34,7 @@ function mostrarApp(info) {
   // otro servidor que el que ya estaba en pantalla: se recarga para no mostrar datos del anterior
   const clave = claveDe(info);
   if (claveAbierta && claveAbierta !== clave) return location.reload();
-  claveAbierta = clave;
+  claveAbierta = clave; servidorAbierto = servidorVisto;
   // con la PC del servidor por codigo, se oculta lo mismo que si estuvieras sentado en ella (modo_real)
   const ag = info.modo === "agente" ? info.agente : null, real = ag ? ag.modo_real : info.modo;
   const local = info.modo === "local" || info.modo === "windows" || (!!ag && ag.id === "local");
@@ -57,6 +57,7 @@ function mostrarApp(info) {
   Marca.pintar(); aplicarPermiso(); PCNueva.empezar();
   if (PAGINAS.ajustes) PAGINAS.ajustes.pintarSesion();
   irA(actual);
+  Servidores.alEntrar();
   Pendientes.cargar();
   if (!Actualizacion.info) Actualizacion.revisar(false);
   if (actual !== "inicio") PAGINAS.inicio.cargar().catch(() => {});
@@ -66,7 +67,7 @@ function mostrarApp(info) {
     if (creando || nada) irA("instalar");
   }).catch(() => {});
 }
-async function cerrarSesion() { sesionActiva = false; await api("/api/logout", {}).catch(() => {}); mostrarBienvenida("Sesión cerrada.", { nivel: "INFO" }); }
+async function cerrarSesion() { sesionActiva = false; servidorAbierto = null; await api("/api/logout", {}).catch(() => {}); mostrarBienvenida("Sesión cerrada.", { nivel: "INFO" }); }
 // cambiar entre tus servidores: esta computadora, la PC a la que te conectas y las PCs emparejadas con codigo
 // olvidar una PC con codigo (pide confirmar); true si se olvido
 async function olvidarPC(id, nombre) {
@@ -79,11 +80,12 @@ async function cambiarServidor(msg) {
   if (typeof msg !== "string") msg = "";     // tambien se usa como manejador de clic (llega el evento)
   let s = infoLogin;
   try { s = infoLogin = await api("/api/sesion"); } catch { /* se usan los datos que ya habia */ }
-  const abierto = sesionActiva ? claveAbierta : null, lista = [];
+  const abierto = sesionActiva ? claveAbierta.split("/")[0] : null, varios = !!abierto && await Servidores.cargar(), lista = [];
   if (s.puede_windows || s.puede_local) lista.push({ clave: s.puede_windows ? "windows" : "local", ico: "monitor", t: "Esta PC", d: "Está en esta PC" });
   if (s.host) lista.push({ clave: "ip:" + s.host, ico: "red", t: s.host, d: `Por IP${s.usuario ? " · " + s.usuario : ""}` });
   const extras = [{ clave: "codigo", ico: "pcs", t: "Controlar un servidor con código", d: "Escribe el código que te muestra la otra PC." },
     { clave: "nuevo", ico: "mas", t: "Conectar por IP y contraseña", d: "Para servidores Linux sin pantalla." }];
+  const mostrar = x => varios && x.clave === abierto ? null : opcion(x);      // de la PC abierta salen sus servidores
   const opcion = x => {
     const es = x.clave === abierto;
     return el("button", { type: "button", class: "bv-opcion" + (es ? " abierto" : ""), disabled: es ? "" : null, onclick: () => $("#modal").cerrar(x.clave) },
@@ -92,17 +94,18 @@ async function cambiarServidor(msg) {
   // PCs emparejadas (clave agente:<id>); cada una con su boton "Olvidar"
   const agentes = new Map();
   for (const a of [...(s.agentes || []), ...(s.agente ? [s.agente] : [])]) if (a.id !== "local") agentes.set(a.id, a.nombre || "PC del servidor");
-  const filaAgente = (id, nombre) => el("div", { class: "sel-fila" }, opcion({ clave: "agente:" + id, ico: "servidor", t: nombre, d: "Con código" }),
+  const filaAgente = (id, nombre) => varios && "agente:" + id === abierto ? null : el("div", { class: "sel-fila" }, opcion({ clave: "agente:" + id, ico: "servidor", t: nombre, d: "Con código" }),
     "agente:" + id === abierto ? null : botonIco("basura", "gris", "Olvidar " + nombre, () => $("#modal").cerrar({ olvidar: id, nombre })));
   const cajaAgentes = el("div", { class: "bv-opciones" }, [...agentes].map(([id, n]) => filaAgente(id, n)));
   if (!s.agentes) api("/api/agente/buscar", {}).then(r => {     // sin la lista guardada: las que contestan en la red
     for (const a of r.agentes || []) if (a.emparejado && !agentes.has(a.id)) { agentes.set(a.id, a.nombre); cajaAgentes.append(filaAgente(a.id, a.nombre)); }
   }).catch(() => {});
   const elegido = await modal("Tus servidores", el("div", { class: "bv-opciones" }, msg ? alerta("AVISO", msg) : null,
-    lista.map(opcion), cajaAgentes, extras.map(opcion)), [{ texto: "Cerrar", clase: "gris", valor: null }]);
+    varios ? Servidores.grupo() : null, varios ? el("h3", { class: "sel-titulo" }, "En otras PCs") : null, lista.map(mostrar), cajaAgentes, extras.map(opcion)), [{ texto: "Cerrar", clase: "gris", valor: null }]);
+  if (elegido && (elegido.abrir || elegido.crear || elegido.borrar)) return Servidores.elegir(elegido);
   if (elegido && elegido.olvidar) { await olvidarPC(elegido.olvidar, elegido.nombre); return cambiarServidor(msg); }
   if (!elegido || elegido === abierto) return;
-  sesionActiva = false;
+  sesionActiva = false; servidorAbierto = null; servidorVisto = SERVIDOR_PRIMERO;
   await api("/api/logout", {}).catch(() => {});
   if (elegido.startsWith("agente:")) return entrarAgente(elegido.slice(7), agentes.get(elegido.slice(7)));
   if (elegido === "codigo") return pantallaControlar();

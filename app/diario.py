@@ -16,17 +16,26 @@ import re
 
 from nucleo import DATOS, OPERACION, anotar, cargar, guardar
 from sesiones import SESION, _winsrv
+import perfil          # despues de nucleo, que pone minipc/ en la ruta
 
 VERSION_DIARIO = 1
 ESPERA_CIERRE_S = 900              # cerrar BlockHost espera a que termine el cambio, pero no para siempre
 YA_HAY = "Ya se están aplicando cambios. Espera a que terminen."
 
 
+def marca(ident=None):
+    """Lo que distingue los archivos de un servidor en esta PC: nada en el primero de aqui, y si no, de que PC y cual es."""
+    ident = ident or SESION.id_servidor
+    pc = "" if SESION.modo != "remoto" else "-" + re.sub(r"[^A-Za-z0-9.-]", "_", f"{getattr(SESION, 'usuario', '')}-{getattr(SESION, 'host', '')}")
+    return pc + ("" if ident == perfil.PRINCIPAL else "_" + ident)
+
+
+def ruta_de(ident=None):
+    return os.path.join(DATOS, f"cambio_en_curso{marca(ident)}.json")
+
+
 def _ruta():
-    if SESION.modo != "remoto":
-        return os.path.join(DATOS, "cambio_en_curso.json")
-    servidor = re.sub(r"[^A-Za-z0-9.-]", "_", f"{getattr(SESION, 'usuario', '')}-{getattr(SESION, 'host', '')}")
-    return os.path.join(DATOS, f"cambio_en_curso-{servidor}.json")
+    return ruta_de()
 
 
 class Diario:

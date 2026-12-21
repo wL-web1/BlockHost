@@ -347,7 +347,7 @@ class PruebaAgente(unittest.TestCase):
         """Una accion nueva tiene que decidir su frase; una del ayudante mal escrita no serviria de nada."""
         app_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
         texto = ""
-        for n in ("acciones.py", "cambios.py"):
+        for n in ("acciones.py", "cambios.py", "varios.py"):
             with open(os.path.join(app_dir, n), encoding="utf-8") as f:
                 texto += f.read()
         con_reinicio = re.findall(r'"([a-z_]+)"', re.search(r"^CON_REINICIO = \((.*?)\)", texto, re.S | re.M).group(1))

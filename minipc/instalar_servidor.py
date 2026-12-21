@@ -41,6 +41,7 @@ import internet  # noqa: E402
 import modpack  # noqa: E402
 import perfil  # noqa: E402
 import respaldo_diario  # noqa: E402
+import servidores  # noqa: E402
 from reemplazo import Reemplazo  # noqa: E402
 
 TIPOS = ("vanilla", "paper", "purpur", "fabric", "quilt", "forge", "neoforge")
@@ -610,7 +611,7 @@ def _ram_total_windows():
 def ram_mb(pedida):
     if WINDOWS:          # Windows y sus programas necesitan mas: se deja la mitad para ellos
         total = _ram_total_windows()
-        rec = max(1024, min(4096, total // 2 // 256 * 256))
+        rec = max(1024, min(4096, (total // 2 - servidores.ram_de_otros(PERFIL.id, HOME)) // 256 * 256))
         try:
             v = int(pedida or 0) or rec
         except (TypeError, ValueError):
@@ -620,7 +621,7 @@ def ram_mb(pedida):
         sys.path.insert(0, COMUN)
         from memoria import recomendado, ram_total, swap_total
         total = ram_total()
-        rec = recomendado(total, 0, swap_total())[0]
+        rec = recomendado(total, servidores.ram_de_otros(PERFIL.id, HOME), swap_total())[0]
     except Exception:
         total, rec = 0, 2048
     try:

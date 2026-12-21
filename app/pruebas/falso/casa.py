@@ -129,8 +129,14 @@ class Casa:
         prueba.addCleanup(self.matar)
         self.nuevo_servidor()
 
-    def nuevo_servidor(self):
-        self.matar()
+    def mudar(self, hogar=None):
+        """Desde aqui los archivos de la casa son los del servidor que vive en `hogar` (sin nada, el primero)."""
+        self.hogar = hogar or self.raiz
+        self.srv, self.nova = os.path.join(self.hogar, "minecraft-server"), os.path.join(self.hogar, "BlockHost")
+
+    def nuevo_servidor(self, matar=True):
+        if matar:
+            self.matar()
         for c in (self.srv, self.nova, os.path.join(self.hogar, "respaldos")):
             shutil.rmtree(c, ignore_errors=True)
         for c in (self.srv, self.nova, os.path.join(self.srv, "mods"), os.path.join(self.srv, "mods-desactivados")):

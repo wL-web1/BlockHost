@@ -7,11 +7,13 @@ este programa escucha en el puerto del juego: a quien mira la lista de servidore
 "Servidor dormido" y cuando alguien intenta ENTRAR lo saca con un mensaje y prende Minecraft.
 
 Uso:
-  despertador.py --estado                    (usuario) estado en JSON
-  despertador.py --instalar USUARIO MINUTOS  (root) instala y prende el servicio blockhost-despertador
-  despertador.py --desinstalar               (root) lo quita (si Minecraft estaba dormido lo prende)
-  despertador.py --soltar                    (root, systemd ExecStartPre) pide liberar el puerto
-  despertador.py --demonio USUARIO           (root, systemd) bucle principal
+  despertador.py --estado [ID]                    (usuario) estado en JSON
+  despertador.py --instalar USUARIO MINUTOS [ID]  (root) instala y prende el servicio blockhost-despertador
+  despertador.py --desinstalar [ID]               (root) lo quita (si Minecraft estaba dormido lo prende)
+  despertador.py --soltar [ID]                    (root, systemd ExecStartPre) pide liberar el puerto
+  despertador.py --demonio USUARIO [ID]           (root, systemd) bucle principal
+
+ID: cual servidor de la PC (ver perfil.py); sin eso, el primero. Cada uno tiene su propio servicio.
 
 Solo libreria estandar, Python 3.8+.
 """
@@ -33,17 +35,15 @@ except ImportError:  # Windows (solo para pruebas)
     pwd = None
 
 # ------------------------------------------------------------------ constantes
-NOMBRE_UNIDAD = "blockhost-despertador"
-RUTA_UNIDAD = "/etc/systemd/system/blockhost-despertador.service"
+PRINCIPAL = "principal"
+RE_ID = re.compile(r"[a-z0-9](?:[a-z0-9-]{0,22}[a-z0-9])?")
 DIR_LIB = "/usr/local/lib/blockhost"
 RUTA_LIB = DIR_LIB + "/despertador.py"
 PYTHON = "/usr/bin/python3"
-BANDERA = "/run/blockhost-despertador.soltar"
-RUN_INFO = "/run/blockhost-despertador.json"     # de root: pid, puerto, si lo dormimos nosotros
 NOMBRE_DROPIN = "blockhost-despertador.conf"
 
 MIN_MINUTOS, MAX_MINUTOS, MINUTOS_DEFECTO = 5, 240, 10
-SERVICIO_DEFECTO, CARPETA_DEFECTO, PUERTO_DEFECTO = "minecraft", "minecraft-server", 25565
+CARPETA_DEFECTO, PUERTO_DEFECTO = "minecraft-server", 25565
 # el config lo puede cambiar cualquier programa del usuario y esto corre como root: solo servicios de Minecraft
 RE_SERVICIO = re.compile(r"^(?:minecraft|mc)(?:-[a-z0-9_-]{1,32})?$")
 RE_USUARIO = re.compile(r"^[a-z_][a-z0-9_-]{0,31}$")
@@ -62,6 +62,33 @@ MOTD_DORMIDO = "Servidor dormido - entra para despertarlo"
 
 
 _AVISADO = {}
+
+
+def unidad_de(ident):
+    return "blockhost-despertador" + ("" if ident == PRINCIPAL else "-" + ident)
+
+
+def usar(ident):
+    """Desde aqui todo lo de este archivo es del servidor `ident`."""
+    global IDENT, NOMBRE_UNIDAD, RUTA_UNIDAD, BANDERA, RUN_INFO, SERVICIO_DEFECTO
+    if not RE_ID.fullmatch(ident):
+        raise ValueError("Ese servidor no es válido.")
+    IDENT, NOMBRE_UNIDAD = ident, unidad_de(ident)
+    RUTA_UNIDAD = "/etc/systemd/system/%s.service" % NOMBRE_UNIDAD
+    BANDERA, RUN_INFO = "/run/%s.soltar" % NOMBRE_UNIDAD, "/run/%s.json" % NOMBRE_UNIDAD       # RUN_INFO: de root; pid, puerto, si lo dormimos nosotros
+    SERVICIO_DEFECTO = "minecraft" + ("" if ident == PRINCIPAL else "-" + ident)
+
+
+usar(PRINCIPAL)
+
+
+def _casa(hogar):
+    """Donde vive este servidor, dentro de la carpeta personal."""
+    return hogar if IDENT == PRINCIPAL else os.path.join(hogar, "BlockHost", "servidores", IDENT)
+
+
+def _yo_con(*orden):
+    return " ".join([PYTHON, RUTA_LIB, *orden] + ([] if IDENT == PRINCIPAL else [IDENT]))
 
 
 def log(msg):
@@ -490,7 +517,7 @@ def decidir_vacio(ahora, jugadores, vacio_desde, visto_desde, minutos):
 # ------------------------------------------------------------------ demonio
 class Demonio:
     def __init__(self, usuario, home, uid=None, gid=None, ejecutar_systemctl=systemctl_real,
-                 reloj=time.time, ping=ping_jugadores, ruta_bandera=BANDERA, ruta_run=RUN_INFO,
+                 reloj=time.time, ping=ping_jugadores, ruta_bandera=None, ruta_run=None,
                  host_escucha=None, timeout_conexion=TIMEOUT_CONEXION, dormir=time.sleep, log=log):
         self.usuario = usuario
         self.home = home
@@ -498,8 +525,8 @@ class Demonio:
         self.systemctl = ejecutar_systemctl
         self.reloj = reloj
         self.ping = ping
-        self.ruta_bandera = ruta_bandera
-        self.ruta_run = ruta_run
+        self.ruta_bandera = ruta_bandera or BANDERA
+        self.ruta_run = ruta_run or RUN_INFO
         self.host_escucha = host_escucha
         self.timeout_conexion = timeout_conexion
         self.dormir = dormir
@@ -782,12 +809,13 @@ def cmd_demonio(usuario):
     except KeyError:
         log("no existe el usuario")
         return 2
-    Demonio(usuario, pw.pw_dir, pw.pw_uid, pw.pw_gid).correr()
+    Demonio(usuario, _casa(pw.pw_dir), pw.pw_uid, pw.pw_gid).correr()
     return 0
 
 
-def cmd_soltar(ruta_run=RUN_INFO, ruta_bandera=BANDERA, espera=10.0, vivo=proceso_vivo, libre=puerto_libre):
+def cmd_soltar(ruta_run=None, ruta_bandera=None, espera=10.0, vivo=proceso_vivo, libre=puerto_libre):
     """Siempre devuelve 0: nunca debe impedir que Minecraft arranque."""
+    ruta_run, ruta_bandera = ruta_run or RUN_INFO, ruta_bandera or BANDERA
     try:
         info = leer_json_dict(ruta_run) or {}
         pid = info.get("pid")
@@ -816,8 +844,8 @@ def _base_usuario():
     return os.path.expanduser("~")
 
 
-def cmd_estado(ejecutar=systemctl_real, ruta_unidad=RUTA_UNIDAD, home=None):
-    home = home or _base_usuario()
+def cmd_estado(ejecutar=systemctl_real, ruta_unidad=None, home=None):
+    home, ruta_unidad = home or _casa(_base_usuario()), ruta_unidad or RUTA_UNIDAD
     cfg = normalizar_config(leer_json_dict(os.path.join(home, "BlockHost", "config.json")) or {}, home)
     instalado = os.path.exists(ruta_unidad)
     res = {"instalado": instalado, "activo": False, "minutos": cfg["minutos"], "estado": "apagado",
@@ -847,17 +875,17 @@ def _unidad(usuario, servicio):
             "After=network-online.target %s.service\n\n"
             "[Service]\n"
             "Type=simple\n"
-            "ExecStart=%s %s --demonio %s\n"
+            "ExecStart=%s\n"
             "Restart=on-failure\n"
             "RestartSec=5\n\n"
             "[Install]\n"
-            "WantedBy=multi-user.target\n") % (servicio, PYTHON, RUTA_LIB, usuario)
+            "WantedBy=multi-user.target\n") % (servicio, _yo_con("--demonio", usuario))
 
 
 def _dropin():
     # "-" = si falla no importa; "+" = corre como root aunque el servicio tenga User=
     # SuccessExitStatus=143: al dormirlo, Java sale por SIGTERM; no es una falla (si no, systemd lo marca "failed")
-    return "[Service]\nExecStartPre=-+%s %s --soltar\nSuccessExitStatus=143\n" % (PYTHON, RUTA_LIB)
+    return "[Service]\nExecStartPre=-+%s\nSuccessExitStatus=143\n" % _yo_con("--soltar")
 
 
 def _ruta_dropin(servicio):
@@ -866,7 +894,7 @@ def _ruta_dropin(servicio):
 
 def _guardar_config_usuario(pw, cambios):
     """Mezcla 'despertador' en config.json del usuario conservando las demas claves."""
-    dir_bh = os.path.join(pw.pw_dir, "BlockHost")
+    dir_bh = os.path.join(_casa(pw.pw_dir), "BlockHost")
     if not os.path.isdir(dir_bh):
         os.makedirs(dir_bh, 0o755)
         os.chown(dir_bh, pw.pw_uid, pw.pw_gid)
@@ -894,7 +922,8 @@ def cmd_instalar(usuario, minutos_txt, ejecutar=systemctl_real):
         pw = _home_de_usuario(usuario)
     except KeyError:
         return {"ok": False, "error": "No existe el usuario %s en esa PC." % usuario}
-    cfg = normalizar_config(leer_json_dict(os.path.join(pw.pw_dir, "BlockHost", "config.json")) or {}, pw.pw_dir)
+    casa = _casa(pw.pw_dir)
+    cfg = normalizar_config(leer_json_dict(os.path.join(casa, "BlockHost", "config.json")) or {}, casa)
     servicio = cfg["servicio"]
     _, carga = ejecutar("show", "-p", "LoadState", "--value", servicio + ".service", timeout=30)
     if carga.strip() != "loaded":
@@ -930,13 +959,22 @@ def cmd_instalar(usuario, minutos_txt, ejecutar=systemctl_real):
     return {"ok": True, "mensaje": "Listo: el servidor se apaga tras %d minutos sin nadie." % minutos}
 
 
-def _usuario_instalado(ruta_unidad=RUTA_UNIDAD):
-    texto = leer_texto_seguro(ruta_unidad, 65536) or ""
+def _usuario_instalado(ruta_unidad=None):
+    texto = leer_texto_seguro(ruta_unidad or RUTA_UNIDAD, 65536) or ""
     m = re.search(r"--demonio\s+(\S+)", texto)
     if m and RE_USUARIO.match(m.group(1)):
         return m.group(1)
     u = os.environ.get("SUDO_USER", "")
     return u if RE_USUARIO.match(u) else None
+
+
+def _otro_despertador():
+    """Otro servidor de esta PC tambien se duerme: el programa que comparten no se borra."""
+    try:
+        nombres = os.listdir(os.path.dirname(RUTA_UNIDAD))
+    except OSError:
+        return False
+    return any(re.fullmatch(r"blockhost-despertador(-[a-z0-9-]+)?\.service", n) for n in nombres if n != NOMBRE_UNIDAD + ".service")
 
 
 def cmd_desinstalar(ejecutar=systemctl_real):
@@ -950,16 +988,17 @@ def cmd_desinstalar(ejecutar=systemctl_real):
         except KeyError:
             pw = None
     if pw:
-        cfg = normalizar_config(leer_json_dict(os.path.join(pw.pw_dir, "BlockHost", "config.json")) or {}, pw.pw_dir)
+        casa = _casa(pw.pw_dir)
+        cfg = normalizar_config(leer_json_dict(os.path.join(casa, "BlockHost", "config.json")) or {}, casa)
     else:
         cfg = normalizar_config({}, "/root")
     servicio = cfg["servicio"]
     # primero parar el demonio: con SIGTERM suelta el puerto sin tocar Minecraft
     ejecutar("disable", "--now", NOMBRE_UNIDAD + ".service", timeout=60)
     info = leer_json_dict(RUN_INFO) or {}
-    estado_usuario = (leer_json_dict(os.path.join(pw.pw_dir, "BlockHost", "despertador-estado.json")) or {}) if pw else {}
+    estado_usuario = (leer_json_dict(os.path.join(casa, "BlockHost", "despertador-estado.json")) or {}) if pw else {}
     dormido = info.get("durmiendo") is True or estado_usuario.get("estado") == "durmiendo"
-    for ruta in (RUTA_UNIDAD, _ruta_dropin(servicio), RUTA_LIB, RUN_INFO, BANDERA):
+    for ruta in (RUTA_UNIDAD, _ruta_dropin(servicio), RUN_INFO, BANDERA, *([] if _otro_despertador() else [RUTA_LIB])):
         try:
             os.unlink(ruta)
         except OSError:
@@ -980,7 +1019,7 @@ def cmd_desinstalar(ejecutar=systemctl_real):
     if pw:
         try:
             _guardar_config_usuario(pw, {"activo": False})
-            os.unlink(os.path.join(pw.pw_dir, "BlockHost", "despertador-estado.json"))
+            os.unlink(os.path.join(casa, "BlockHost", "despertador-estado.json"))
         except OSError:
             pass
     if error:
@@ -988,8 +1027,14 @@ def cmd_desinstalar(ejecutar=systemctl_real):
     return {"ok": True, "mensaje": "Listo: el servidor ya no se apaga solo." + (" Minecraft se está prendiendo." if dormido else "")}
 
 
+LARGO = {"--estado": 1, "--instalar": 3, "--desinstalar": 1, "--soltar": 1, "--demonio": 2}
+
+
 def main(argv):
     try:
+        if argv and len(argv) == LARGO.get(argv[0], 0) + 1:          # el ultimo dice cual servidor
+            usar(argv[-1])
+            argv = argv[:-1]
         if argv == ["--estado"]:
             print(json.dumps(cmd_estado()))
             return 0
@@ -1002,7 +1047,7 @@ def main(argv):
         elif len(argv) == 2 and argv[0] == "--demonio":
             return cmd_demonio(argv[1])
         else:
-            r = {"ok": False, "error": "Uso: --estado | --instalar USUARIO MINUTOS | --desinstalar | --soltar | --demonio USUARIO"}
+            r = {"ok": False, "error": "Uso: --estado | --instalar USUARIO MINUTOS | --desinstalar | --soltar | --demonio USUARIO, y al final el ID si no es el primero"}
         print(json.dumps(r))
         return 0 if r.get("ok") else 1
     except Exception as e:

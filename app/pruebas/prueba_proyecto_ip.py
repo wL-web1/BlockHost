@@ -15,7 +15,7 @@ class ProyectoIpCambiada(unittest.TestCase):
         self.p = [mock.patch.object(S, "PROYECTO_F", self.f), mock.patch.object(S, "anotar", lambda *a: None),
                   mock.patch.dict(S.CONFIG, {"modo": "remoto", "host": "192.168.1.246", "macs": MAC,
                                              "macs_de": "192.168.1.246"}),
-                  mock.patch.object(S, "SESION", mock.Mock(modo="remoto")), mock.patch.object(S, "ip_local", lambda: None)]
+                  mock.patch.object(S, "SESION", mock.Mock(modo="remoto", id_servidor="principal")), mock.patch.object(S, "ip_local", lambda: None)]
         for x in self.p:
             x.start()
 

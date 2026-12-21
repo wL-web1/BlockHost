@@ -662,7 +662,24 @@ IDIOMAS.agregar("en", {
   "El servidor se cayó varias veces seguidas y se quedó apagado": "The server crashed several times in a row and stayed off",
   "Se quedó apagado para no caerse una y otra vez. Abajo está la causa probable. Cuando la arregles, toca Prender.": "It stayed off so it wouldn't crash over and over. The likely cause is below. Once you fix it, click Turn on.",
   "Minecraft se cerró de golpe": "Minecraft closed suddenly",
-  "No dijo por qué.": "It didn't say why."
+  "No dijo por qué.": "It didn't say why.",
+  "Este servidor está ocupado. Espera a que termine lo que está haciendo.": "This server is busy. Wait until it finishes what it's doing.",
+  "Abrió otro servidor": "Opened another server",
+  "Creó otro servidor": "Created another server",
+  "Cambió el nombre del servidor": "Changed the server's name",
+  "Borró un servidor": "Deleted a server",
+  "No se pudo ver la lista de servidores. Prueba otra vez.": "Couldn't see the list of servers. Try again.",
+  "Se está instalando un servidor. Espera a que termine.": "A server is being installed. Wait until it finishes.",
+  "Servidor abierto.": "Server opened.",
+  "Escribe un nombre de hasta 40 letras.": "Type a name of up to 40 letters.",
+  "Listo. Ahora elige cómo va a ser.": "Done. Now choose what it will be like.",
+  "Abre primero el servidor que quieres borrar.": "First open the server you want to delete.",
+  "No se pudo borrar. Falta permiso de administrador en la PC del servidor.": "Couldn't delete it. Administrator permission is missing on the server PC.",
+  "Servidor borrado.": "Server deleted.",
+  "Ya tienes muchos servidores en esta PC. Borra uno para crear otro.": "You already have many servers on this PC. Delete one to create another.",
+  "No se pudo hacer el último respaldo, así que no se borró nada.": "Couldn't make the last backup, so nothing was deleted.",
+  "Otro programa está usando la carpeta del servidor. Ciérralo y prueba otra vez.": "Another program is using the server's folder. Close it and try again.",
+  "Apaga el servidor antes de borrarlo.": "Turn off the server before deleting it."
 }, [
   // ---------------------------------------------------------------- cambios con reinicio (mensajes armados por partes)
   [/^(.+) Siguen pendientes\.$/, "$t1 They're still pending."],
@@ -908,5 +925,6 @@ IDIOMAS.agregar("en", {
   [/^Se atrasó (\d+) veces desde que prendió\. Baja la distancia de visión, dale más RAM o prepara el mundo por adelantado\.$/, "It fell behind $1 times since it turned on. Lower the view distance, give it more RAM or prepare the world in advance."],
   [/^(El motivo que dio: ".*"\.|No dijo por qué\.) Puede ser culpa de: (.+)\.$/, "$t1 It may be caused by: $2."],
   [/^(El motivo que dio: ".*"\.|No dijo por qué\.) Si pasa seguido, desactiva el último mod que instalaste\.$/, "$t1 If it keeps happening, turn off the last mod you installed."],
-  [/^El motivo que dio: "(.*)"\.$/, "The reason it gave: \"$1\"."]
+  [/^El motivo que dio: "(.*)"\.$/, "The reason it gave: \"$1\"."],
+  [/^Servidor borrado\. Sus respaldos siguen en (.+)$/, "Server deleted. Its backups are still in $1"]
 ]);

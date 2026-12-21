@@ -714,6 +714,7 @@ def main_agente(app):
         app.anotar(f"agente: {e}")
         raise
     app.SESION.usar(sesion)
+    app.retomar()
     srv, estado = crear_servidor(app, datos, casa=RedDeCasa(datos, anotar=app.anotar))
     pareo._guardar_json(os.path.join(datos, "agente.lock"), {"puerto": estado["puerto"], "pid": os.getpid()})
     threading.Thread(target=srv.serve_forever, daemon=True).start()

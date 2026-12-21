@@ -379,12 +379,14 @@ async function pedirPwRoot(error) {
   return r;
 }
 async function apiReal(ruta, cuerpo) {
-  const op = { method: cuerpo ? "POST" : "GET", headers: { "X-Token": TOKEN || "" } };
+  const op = { method: cuerpo ? "POST" : "GET", headers: { "X-Token": TOKEN || "", ...(servidorAbierto ? { "X-Servidor": servidorAbierto } : {}) } };
   if (cuerpo instanceof Blob) { op.headers["Content-Type"] = "application/octet-stream"; op.body = cuerpo; }          // un archivo va tal cual
   else if (cuerpo) { op.headers["Content-Type"] = "application/json"; op.body = JSON.stringify(cuerpo); }
   let r;
   try { r = await fetch(ruta, op); } catch { throw new Error("El programa se cerró. Vuelve a abrir BlockHost."); }
+  servidorVisto = r.headers.get("X-Servidor") || servidorVisto;
   const j = await r.json().catch(() => ({}));
+  if (r.status === 409 && j.error === "otro_servidor") { otroServidor(); throw new Error("Se abrió otro servidor."); }
   if (r.status === 423) { Pin.pedir(); throw new Error("Escribe tu PIN."); }
   if (r.status === 401 && j.error === "sin_sesion") { if (sesionActiva) sesionTerminada("La sesión se cerró. Vuelve a entrar."); throw new Error("Sin sesion"); }
   if (r.status === 401 && j.error === "sin_acceso") { sinAcceso(); throw Object.assign(new Error("Sin sesion"), { datos: j }); }

@@ -50,7 +50,7 @@ AGENTES = {"a1b2": "PC-SALA", "dormida": "PC-CUARTO", "huella": "PC-RARA"}
 # rutas que contestan aunque no haya un servidor abierto
 SIN_SESION = ("/api/ping", "/api/sesion", "/api/actualizacion", "/api/proyecto", "/api/registro", "/api/login", "/api/logout", "/api/buscar",
               "/api/prender", "/api/pendientes", "/api/cabeza", "/api/imagen", "/api/abrir_descargas", "/api/reporte")
-ACCIONES = {"servicio", "whitelist", "rol", "modo_jugador", "rcon", "mensaje", "expulsar", "teleport", "respaldo_ahora", "borrar_respaldo",
+ACCIONES = {*S.ACCIONES_VARIOS, "servicio", "whitelist", "rol", "modo_jugador", "rcon", "mensaje", "expulsar", "teleport", "respaldo_ahora", "borrar_respaldo",
             "copiar_respaldo", "restaurar", "opciones_respaldos", "opciones_windows", "firewall_windows", "despertador", "aceptar_eula", "energia", "matar", "prioridad",
             "regla", "arreglar", "password", "nombre_mensajes", "ajustes_vivo", "lista_mundo", "mundo_renombrar", "mundo_borrar", "mundo_duplicar",
             "mod_borrar", "mods_actualizar", "pendientes_aplicar", "pendientes_quitar", "instalar_servidor", "abrir_pagina_blockhost", "reiniciar_actualizacion", "actualizar_solo", "descargar_actualizacion", "paso", "abrir_tunel",
@@ -189,7 +189,7 @@ class Panel:
     """Un BlockHost de mentira con su estado en memoria. Se usa con `with` o con cerrar()."""
     ahora = AHORA
 
-    def __init__(self, modo="windows", servidor="prendido", vacio=False, guardados=(), linux=None, actualizacion=None, pendientes=(), puerto=0, otra_red=False, permiso="dueno", fluidez="bien", sin_internet=False, paso="cerrado", pin=None, tipo="fabric", novedades=(), con_modpack=False):
+    def __init__(self, modo="windows", servidor="prendido", vacio=False, guardados=(), linux=None, actualizacion=None, pendientes=(), puerto=0, otra_red=False, permiso="dueno", fluidez="bien", sin_internet=False, paso="cerrado", pin=None, tipo="fabric", novedades=(), con_modpack=False, varios=False):
         if modo not in MODOS or servidor not in SERVIDOR:
             raise ValueError(f"modo {MODOS} y servidor {SERVIDOR}")
         self.modo = None if modo == "entrada" else modo
@@ -197,6 +197,11 @@ class Panel:
         self.fluidez, self.sin_internet, self.paso = fluidez, sin_internet, paso
         self.otra_red, self.permiso = otra_red, permiso
         self.con_modpack = con_modpack
+        # los servidores de esa PC; con varios=True hay dos y el abierto es el primero
+        self.servidores = [{"id": "principal", "nombre": "" if vacio else "Los primos", "instalado": servidor not in ("sin crear", "creando"), "prendido": servidor == "prendido", "puerto": 25565, "pendientes": 0}]
+        if varios:
+            self.servidores.append({"id": "creativo", "nombre": "Creativo", "instalado": True, "prendido": True, "puerto": 25566, "pendientes": 1})
+        self.abierto = "principal"
         self.tipo, self.novedades = tipo, [dict(n) for n in novedades]
         self.bitacora = [] if vacio else [
             {"hora": AHORA - 300, "id": "b2", "pc": "PC-DE-JUAN", "tipo": "whitelist", "bien": True, "dato": "Beto_99", "frase": "Cambió la lista blanca"},
@@ -482,8 +487,23 @@ class Panel:
                 "puede_instalar": bool(a) and a != "manual", "descargando": a == "descargando", "lista": a == "lista", "sola": a != "preguntar",
                 "error": "No se pudo descargar la actualización." if a == "error" else None}
 
+    def ver_servidores(self, d):
+        return {"abierto": self.abierto, "servidores": self.servidores}
+
+    def _a_servidor_abrir(self, d):
+        self.abierto = d["servidor"]
+
+    def _a_servidor_crear(self, d):
+        self.servidores.append({"id": "nuevo", "nombre": d["nombre"], "instalado": False, "prendido": False, "puerto": 25567, "pendientes": 0})
+        self.abierto, self.servidor = "nuevo", "sin crear"
+
+    def _a_servidor_borrar(self, d):
+        self.servidores = [s for s in self.servidores if s["id"] != d["servidor"]]
+        self.abierto = self.servidores[0]["id"]
+        return "Servidor borrado. Sus respaldos siguen en C:\\Users\\walter\\respaldos"
+
     def ver_proyecto(self, d):
-        return {**self.proyecto, "sugeridas": self.sugeridas}
+        return {**self.proyecto, "sugeridas": self.sugeridas, "nombres": {"windows": self.proyecto["nombre"]} if self.abierto == "principal" else {}}
 
     def guardar_proyecto(self, d):
         self.proyecto = {"nombre": d["nombre"], "direcciones": d["direcciones"]}
@@ -603,6 +623,7 @@ RUTAS = {
     ("GET", "/api/fluidez"): Panel.ver_fluidez,
     ("GET", "/api/paso"): Panel.ver_paso,
     ("GET", "/api/estado"): Panel.estado,
+    ("GET", "/api/servidores"): Panel.ver_servidores,
     ("GET", "/api/procesos"): Panel.ver_procesos,
     ("GET", "/api/jugadores"): Panel.ver_jugadores,
     ("GET", "/api/respaldos"): Panel.ver_respaldos,
@@ -669,9 +690,17 @@ class _Manejador(S.Manejador):
     def _permitido(self):
         return self.headers.get("Host") == f"127.0.0.1:{self.server.panel.puerto}"
 
+    def end_headers(self):
+        if self.path.startswith("/api/") and self.server.panel.modo:
+            self.send_header(S.CABECERA_SERVIDOR, self.server.panel.abierto)
+        super().end_headers()
+
     def _responder(self, cuerpo):
         if not self._api_ok():
             return self._json({"error": "prohibido"}, 403)
+        visto = self.headers.get(S.CABECERA_SERVIDOR)
+        if visto and visto != self.server.panel.abierto and self.path not in ("/api/servidores", "/api/proyecto", "/api/sesion", "/api/ping", "/api/actualizacion"):
+            return self._json({"error": "otro_servidor"}, 409)
         codigo, datos = self.server.panel.responder(self.command, self.path.split("?")[0], cuerpo)
         self._json(datos, codigo)
 

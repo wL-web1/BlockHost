@@ -30,19 +30,20 @@ HOME = os.path.expanduser("~")
 
 def usar(p):
     """Desde aqui todo lo de este archivo es del servidor `p` (un perfil.Perfil)."""
-    global PERFIL, DIR, NOVA, ARRANQUE, PID_F, PARADO_F, CAIDAS_F, CAMBIANDO_F, CONSOLA, OPCIONES_F, GUARDIAN_F
+    global PERFIL, DIR, NOVA, ARRANQUE, PID_F, PARADO_F, CAIDAS_F, CAMBIANDO_F, CONSOLA, OPCIONES_F, GUARDIAN_F, REGLA_FW, REGLA_FW_RCON, RUN_SERVIDOR
     PERFIL, DIR, NOVA = p, p.carpeta, p.datos
     ARRANQUE, PID_F, PARADO_F, CAIDAS_F, CAMBIANDO_F, OPCIONES_F, GUARDIAN_F = (os.path.join(NOVA, n) for n in (
         "arranque.json", "servidor.pid", "parado", "caidas.json", "cambiando.json", "opciones-windows.json", "guardian.pid"))
     CONSOLA = os.path.join(DIR, "logs", "blockhost-consola.log")
+    cual = "" if p.id == perfil.PRINCIPAL else p.id       # en Windows (reglas y arranque) cada servidor tiene lo suyo
+    REGLA_FW, REGLA_FW_RCON = (n + (" " + cual if cual else "") for n in ("BlockHost Minecraft", "BlockHost consola interna"))
+    RUN_SERVIDOR = "BlockHost" + ("-" + cual if cual else "")
 
 
 usar(perfil.actual())
 OTRO_RESPALDO_S = 3600            # si el diario falla (disco lleno, servidor apagandose), se prueba cada hora
 OPCIONES_DEF = {"inicio": False, "no_dormir": True, "respaldo_diario": True, "hora_respaldo": "04:00", "nunca_dormir": False}
-REGLA_FW = "BlockHost Minecraft"
 REGLA_FW_AGENTE = "BlockHost Agente"
-REGLA_FW_RCON = "BlockHost consola interna"
 AGENTE_TCP = "25590-25599"          # el agente usa 25590 (o el primero libre hasta 25599)
 AGENTE_UDP = 25591                  # descubrimiento en la red local
 RUN_AGENTE = "BlockHostAgente"
@@ -329,13 +330,15 @@ def guardar_opciones(cambios):
     return opciones()
 
 
-def comando_guardian():
+def comando_guardian(ident=None):
     """Como se lanza el vigilante: con el .exe (BlockHost.exe --script winsrv.py guardian) o con pythonw."""
+    ident = ident or PERFIL.id
+    cual = [] if ident == perfil.PRINCIPAL else ["--servidor", ident]
     if getattr(sys, "frozen", False):
-        return [sys.executable, "--script", "winsrv.py", "guardian"]
+        return [sys.executable, "--script", "winsrv.py", "guardian", *cual]
     py = sys.executable
     sinconsola = os.path.join(os.path.dirname(py), "pythonw.exe")
-    return [sinconsola if os.path.isfile(sinconsola) else py, os.path.abspath(__file__), "guardian"]
+    return [sinconsola if os.path.isfile(sinconsola) else py, os.path.abspath(__file__), "guardian", *cual]
 
 
 def comando_agente():
@@ -358,7 +361,7 @@ def inicio_activado():
     import winreg
     try:
         with winreg.OpenKey(winreg.HKEY_CURRENT_USER, RUN_KEY) as k:
-            winreg.QueryValueEx(k, "BlockHost")
+            winreg.QueryValueEx(k, RUN_SERVIDOR)
             return True
     except OSError:
         return False
@@ -369,10 +372,10 @@ def poner_inicio(activo):
     import winreg
     with winreg.OpenKey(winreg.HKEY_CURRENT_USER, RUN_KEY, 0, winreg.KEY_SET_VALUE) as k:
         if activo:
-            winreg.SetValueEx(k, "BlockHost", 0, winreg.REG_SZ, _linea_comando(comando_guardian() + ["--prender"]))
+            winreg.SetValueEx(k, RUN_SERVIDOR, 0, winreg.REG_SZ, _linea_comando(comando_guardian() + ["--prender"]))
         else:
             try:
-                winreg.DeleteValue(k, "BlockHost")
+                winreg.DeleteValue(k, RUN_SERVIDOR)
             except OSError:
                 pass
 
@@ -582,17 +585,19 @@ def guardian_vivo():
     return _duenio_vivo(GUARDIAN_F)
 
 
-def lanzar_guardian():
-    """Si el vigilante no esta corriendo, lo arranca (separado: sigue aunque se cierre la ventana)."""
-    if guardian_vivo() or not leer_arranque():
+def lanzar_guardian(p=None):
+    """Si el vigilante de ese servidor no esta corriendo, lo arranca (separado: sigue aunque se cierre la ventana)."""
+    p = p or PERFIL
+    if _duenio_vivo(os.path.join(p.datos, "guardian.pid")) or not os.path.isfile(os.path.join(p.datos, "arranque.json")):
         return False
-    subprocess.Popen(comando_guardian(), cwd=NOVA, env=entorno(), stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+    subprocess.Popen(comando_guardian(p.id), cwd=p.datos, env={**os.environ, perfil.VARIABLE: p.id}, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
                      stderr=subprocess.DEVNULL, creationflags=FLAGS, close_fds=True)
     return True
 
 
-def parar_guardian():
-    pid = guardian_vivo()
+def parar_guardian(p=None):
+    ruta = os.path.join((p or PERFIL).datos, "guardian.pid")
+    pid = _duenio_vivo(ruta)
     if not pid:
         return
     try:
@@ -603,7 +608,7 @@ def parar_guardian():
     except Exception:
         pass
     try:
-        os.remove(GUARDIAN_F)
+        os.remove(ruta)
     except OSError:
         pass
 
@@ -709,10 +714,13 @@ def guardian(prender_al_inicio=False):
         pass
 
 
-if __name__ == "__main__":          # winsrv.py estado|prender|detener|guardian [--prender]
+if __name__ == "__main__":          # winsrv.py estado|prender|detener|guardian [--prender] [--servidor ID]
     for _s in (sys.stdout, sys.stderr):        # con LANG=C los acentos romperian la salida
         if hasattr(_s, "reconfigure"):
             _s.reconfigure(encoding="utf-8", errors="replace")
+    if "--servidor" in sys.argv[2:-1]:        # el arranque de Windows no puede dar variables
+        os.environ[perfil.VARIABLE] = sys.argv[sys.argv.index("--servidor") + 1]
+        usar(perfil.actual())
     orden = sys.argv[1] if len(sys.argv) > 1 else "estado"
     if orden == "prender":
         print(prender())

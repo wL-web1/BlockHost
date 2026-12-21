@@ -50,14 +50,14 @@ def estado_instalacion():
             "progreso": progreso, "servidor": servidor if isinstance(servidor, dict) else None}
 
 
-_MIRADA = [None]           # la sesion en la que ya se miro si quedo un reemplazo a medias
+_MIRADA = [None]           # la sesion y el servidor en los que ya se miro si quedo un reemplazo a medias
 
 
 def recuperar_reemplazo():
     """Si se fue la luz mientras se cambiaba el servidor por otro, el de antes vuelve a quedar como estaba."""
-    if SESION._pw is None or SESION.modo == "agente" or _MIRADA[0] is SESION._actual:
+    if SESION._pw is None or SESION.modo == "agente" or _MIRADA[0] == (SESION._actual, SESION.id_servidor):
         return
-    _MIRADA[0] = SESION._actual
+    _MIRADA[0] = (SESION._actual, SESION.id_servidor)
     if SESION.modo == "windows":
         if not os.path.isfile(os.path.join(_winsrv().NOVA, "reemplazo.json")) or _instalando_windows():
             return

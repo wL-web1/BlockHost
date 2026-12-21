@@ -368,7 +368,7 @@ class PruebaTraduccion(unittest.TestCase):
         for ruta in glob.glob(os.path.join(os.path.dirname(MINIPC), "app", "*.py")):
             with open(ruta, encoding="utf-8") as f:
                 n += f.read().count("SESION.root(")
-        self.assertEqual(n, 17)
+        self.assertEqual(n, 19)           # las dos de borrar un servidor (varios.py) piden la contrasena
 
 
 if __name__ == "__main__":

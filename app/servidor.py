@@ -42,6 +42,7 @@ import internet
 import modpacks
 from imagenes import cabeza_jugador, iconos_mods, imagen_modrinth
 from para_jugar import para_jugar
+from lugar import EN_USO
 from nucleo import (
     CATEGORIAS_MODS, CONFIG, CONFIG_F, HOST_OK, LOCK_F, LOG_F, MINIPC, MUNDO_OK, OPCION_RARA, OPERACION, PROTOCOLO, PUEDE_LOCAL, PUEDE_WINDOWS,
     SISTEMA, TAREAS_F, TOKEN, USER_OK, USUARIO_LOCAL, WEB, anotar, cargar, guardar, para_la_persona,
@@ -56,9 +57,10 @@ from reporte import armar, guardar_reporte
 from respaldos import ver_respaldos
 from seguridad import seguridad_completa
 from sesiones import (
-    CONOCIDOS, REMOTA, SESION, _agente_local, _winsrv, HuellaCambiada, HuellaNueva, SesionAgente, SesionLocal, SesionWindows,
+    CABECERA_SERVIDOR, CONOCIDOS, REMOTA, SESION, _agente_local, _winsrv, HuellaCambiada, HuellaNueva, SesionAgente, SesionLocal, SesionWindows,
     vigilar_windows,
 )
+from varios import ACCIONES_VARIOS, accion_varios, retomar, ver_servidores
 from ventanas import DESCARGAS_URL, ES_VENTANA, abrir_url, abrir_ventana, instancia_existente, ventana_propia
 from versiones import detalle_version, versiones_minecraft
 
@@ -121,6 +123,8 @@ class Manejador(BaseHTTPRequestHandler):
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("Referrer-Policy", "no-referrer")
         self.send_header("X-Frame-Options", "DENY")
+        if SESION._pw is not None:
+            self.send_header(CABECERA_SERVIDOR, SESION.id_servidor)
         self.send_header("Content-Security-Policy", "default-src 'self'; img-src 'self' data:; style-src 'self'; "
                          "font-src 'self'; script-src 'self'; connect-src 'self'; frame-ancestors 'none'; form-action 'none'")
         self.end_headers()
@@ -155,7 +159,8 @@ class Manejador(BaseHTTPRequestHandler):
         """Pasa la llamada tal cual a la PC del servidor y devuelve su respuesta tal cual."""
         largo = 1900 if self.path.startswith("/api/accion") else 300      # respaldos e instalaciones tardan
         try:
-            codigo, tipo, datos = SESION.pedir(self.command, self.path, cuerpo, timeout=largo)
+            visto = self.headers.get(CABECERA_SERVIDOR)
+            codigo, tipo, datos = SESION.pedir(self.command, self.path, cuerpo, timeout=largo, **({"servidor": visto} if visto else {}))
         except HuellaCambiada:
             anotar("ALERTA: el certificado de la PC del servidor cambio durante la sesion; se cerro")
             SESION.cerrar()
@@ -187,6 +192,7 @@ class Manejador(BaseHTTPRequestHandler):
         except Exception as e:
             anotar(f"no se pudo sincronizar: {type(e).__name__}: {str(e)[:200]}")
             subidos = []
+        retomar()
         try:
             SESION.guardar_macs()
         except Exception:
@@ -245,6 +251,20 @@ class Manejador(BaseHTTPRequestHandler):
             return self._json({"error": "sin_pin"}, 423)
         if self._reenviable(ruta):
             return self._reenviar()
+        with EN_USO.usando():
+            return self._contestar_get(ruta)
+
+    def _de_otro_servidor(self, ruta):
+        """True (y ya contesto) si la pantalla muestra un servidor y desde otra PC ya se abrio otro: nada debe caer en el que no es."""
+        visto = self.headers.get(CABECERA_SERVIDOR)
+        if not visto or SESION._pw is None or visto == SESION.id_servidor or ruta in RUTAS_LOCALES or ruta == "/api/servidores":
+            return False
+        self._json({"error": "otro_servidor"}, 409)
+        return True
+
+    def _contestar_get(self, ruta):
+        if self._de_otro_servidor(ruta):
+            return None
         try:
             if ruta == "/api/ping":
                 return self._json({"ok": True})
@@ -265,6 +285,8 @@ class Manejador(BaseHTTPRequestHandler):
                 return self._json({"lineas": lineas[::-1]})
             if SESION._pw is None:
                 return self._json({"error": "sin_sesion"}, 401)
+            if ruta == "/api/servidores":
+                return self._json(ver_servidores())
             if ruta == "/api/estado":
                 return self._json(SESION.json_remoto("--json"))
             if ruta == "/api/procesos":
@@ -340,6 +362,26 @@ class Manejador(BaseHTTPRequestHandler):
             return self._json({"error": "sin_pin"}, 423)
         if ruta.startswith("/api/") and self._reenviable(ruta.split("?")[0]) and not (ruta == "/api/accion" and d.get("tipo") in ACCIONES_LOCALES):
             return self._reenviar(crudo or b"{}")
+        if ruta == "/api/accion" and d.get("tipo") in ACCIONES_VARIOS:
+            return self._varios(d)
+        with EN_USO.usando():
+            return self._contestar_post(ruta, d)
+
+    def _varios(self, d):
+        """Abrir, crear o borrar servidores espera a que terminen las demas peticiones: por eso no cuenta como una."""
+        if SESION._pw is None:
+            return self._json({"error": "sin_sesion"}, 401)
+        try:
+            codigo, msg = accion_varios(d)
+            return self._json({"ok": codigo == 0, "mensaje": msg})
+        except ValueError as e:
+            return self._json({"error": para_la_persona(e)}, 400)
+        except Exception as e:
+            return self._json({"error": para_la_persona(e)}, 500)
+
+    def _contestar_post(self, ruta, d):
+        if self._de_otro_servidor(ruta):
+            return None
         try:
             if ruta.startswith("/api/agente/") and ruta in RUTAS_LOCALES and not self._ventana():
                 return self._json({"error": "BlockHost no encontró eso. Actualízalo en todas tus PCs."}, 404)

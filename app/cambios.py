@@ -12,7 +12,9 @@ import threading
 import time
 
 import diario
+import perfil
 from crear import recuperar_reemplazo
+from lugar import EN_USO
 from nucleo import (
     AJUSTES_OK, DATOS, JAR_OK, MODOS_JUEGO, MUNDO_OK, NOMBRE_OK, OPCION_RARA, OPERACION, SEMILLA_OK, SLUG_OK, TIPOS_MUNDO, anotar, cargar,
     guardar,
@@ -367,19 +369,25 @@ def turno():
         yield
 
 
-def _pendientes():
-    return [p for p in cargar(PENDIENTES_F, []) if isinstance(p, dict) and all(p.get(k) for k in ("id", "tipo", "datos", "desc"))]
+def pendientes_de(ident=None):
+    """Cada servidor tiene su lista. La del primero es la de siempre."""
+    ident = ident or SESION.id_servidor
+    return PENDIENTES_F if ident == perfil.PRINCIPAL else f"{PENDIENTES_F[:-5]}{diario.marca(ident)}.json"
+
+
+def _pendientes(ident=None):
+    return [p for p in cargar(pendientes_de(ident), []) if isinstance(p, dict) and all(p.get(k) for k in ("id", "tipo", "datos", "desc"))]
 
 
 def _quitar_pendientes(ids):
     with PEND_LOCK:
-        guardar(PENDIENTES_F, [p for p in _pendientes() if p["id"] not in ids])
+        guardar(pendientes_de(), [p for p in _pendientes() if p["id"] not in ids])
 
 
 def _dejar_a_mano(ids):
     """No se pudo ni empezar: siguen guardados, pero los de "cuando no haya nadie" no se reintentan solos cada 30 segundos."""
     with PEND_LOCK:
-        guardar(PENDIENTES_F, [{**p, "cuando": "manual"} if p["id"] in ids else p for p in _pendientes()])
+        guardar(pendientes_de(), [{**p, "cuando": "manual"} if p["id"] in ids else p for p in _pendientes()])
 
 
 def aplicar_pendientes(filtro=None):
@@ -417,7 +425,8 @@ def vigilar_pendientes():
     while True:
         for paso in (recuperar_cambio, recuperar_reemplazo, aplicar_si_vacio):
             try:
-                paso()
+                with EN_USO.usando():
+                    paso()
             except Exception as e:
                 if paso is not aplicar_si_vacio:          # con el servidor apagado, la consola no contesta cada vez
                     anotar(f"{paso.__name__}: {str(e)[:200]}")
@@ -468,7 +477,7 @@ def cambio_con_reinicio(tipo, d):
             raise ValueError("Tienes demasiados cambios pendientes. Aplícalos o quita algunos.")
         lista.append({"id": secrets.token_hex(4), "tipo": tipo, "datos": datos, "desc": desc, "cuando": cuando,
                       "creado": int(time.time())})
-        guardar(PENDIENTES_F, lista)
+        guardar(pendientes_de(), lista)
     anotar(f"pendiente ({cuando}): {desc}")
     return 0, (f"Guardado. Se aplica cuando nadie esté jugando (deja BlockHost abierto): {desc}" if cuando == "vacio"
                else f"Guardado como pendiente. Aplícalo cuando quieras con el botón 'Aplicar ahora': {desc}")
@@ -493,7 +502,7 @@ def accion_mundos_mods(tipo, d):
         with PEND_LOCK:
             lista = _pendientes()
             nueva = [p for p in lista if p["id"] != pid] if pid != "todos" else []
-            guardar(PENDIENTES_F, nueva)
+            guardar(pendientes_de(), nueva)
         anotar("pendientes descartados" if pid == "todos" else f"pendiente descartado {pid}")
         return 0, "Cambio descartado." if pid != "todos" else "Se descartaron todos los cambios pendientes."
     if tipo == "lista_mundo":

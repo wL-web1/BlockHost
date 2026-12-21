@@ -5,6 +5,7 @@
   router.py abrir       la abre y lo recuerda (con la lista blanca apagada no, salvo `abrir sin-lista`)
   router.py cerrar      la cierra y lo olvida
   router.py mantener    si estaba abierta y el router la olvido (se reinicio), la vuelve a abrir
+  router.py mantener-todos   lo mismo, con cada servidor de esta PC
 
 Solo el puerto de Minecraft: nunca la consola interna (RCON), SSH ni BlockHost. Solo se habla con un router de la red de casa.
 """
@@ -13,6 +14,7 @@ import json
 import os
 import re
 import socket
+import subprocess
 import sys
 import time
 import urllib.error
@@ -23,6 +25,7 @@ from xml.sax.saxutils import escape
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import novamc  # noqa: E402
+import perfil  # noqa: E402
 
 BUSCAR = ("239.255.255.250", 1900)
 ESPERA_S = 2.5
@@ -242,13 +245,25 @@ def hacer(que, puerto=None, sin_lista=False):
     return {"ok": ok, **e, "ip_antes": guardado.get("ip")}
 
 
+def mantener_todos():
+    yo = [sys.executable, "--script", "router.py"] if getattr(sys, "frozen", False) else [sys.executable, os.path.abspath(__file__)]
+    for p in perfil.todos():
+        if os.path.isfile(os.path.join(p.datos, "router.json")):
+            subprocess.run([*yo, "mantener"], env={**os.environ, perfil.VARIABLE: p.id}, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                           timeout=60, creationflags=0x08000000 if os.name == "nt" else 0)
+
+
 if __name__ == "__main__":
     for _s in (sys.stdout, sys.stderr):
         if hasattr(_s, "reconfigure"):
             _s.reconfigure(encoding="utf-8", errors="replace")
     _args = sys.argv[1:]
     _sin_lista = _args == ["abrir", "sin-lista"]
-    if not _sin_lista and _args not in (["ver"], ["abrir"], ["cerrar"], ["mantener"]):
-        print("Uso: router.py ver|abrir [sin-lista]|cerrar|mantener", file=sys.stderr)
+    if not _sin_lista and _args not in (["ver"], ["abrir"], ["cerrar"], ["mantener"], ["mantener-todos"]):
+        print("Uso: router.py ver|abrir [sin-lista]|cerrar|mantener|mantener-todos", file=sys.stderr)
         sys.exit(2)
+    if _args == ["mantener-todos"]:
+        mantener_todos()
+        print(json.dumps({"ok": True}))
+        sys.exit(0)
     print(json.dumps(hacer(_args[0], sin_lista=_sin_lista)))

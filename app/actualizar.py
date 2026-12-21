@@ -12,6 +12,7 @@ import urllib.request
 
 import diario
 import firma
+import perfil
 from nucleo import ASSET_WINDOWS, BASE, DATOS, LOCK_F, LOG_F, RAIZ, REPO, SISTEMA, VERSION, anotar, cargar, guardar
 from sesiones import SESION, _agente_local, _winsrv
 from ventanas import ES_VENTANA
@@ -464,7 +465,9 @@ def _lanzar_cambio_de_archivos(listo, relanzar, seccion, al_abrir):
     script = _preparar_windows(listo, relanzar, args_ventana)
     anotar(f"actualizando BlockHost {VERSION} -> {listo['version']}")
     try:
-        _winsrv().parar_guardian()        # usa BlockHost.exe: hay que soltarlo para poder cambiarlo
+        w = _winsrv()
+        for p in perfil.todos():
+            w.parar_guardian(p)           # usan BlockHost.exe: hay que soltarlo para poder cambiarlo
     except Exception:
         pass
     subprocess.Popen(["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-WindowStyle", "Hidden", "-File", script],

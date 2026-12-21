@@ -16,12 +16,28 @@ DIR_OK = re.compile(r"^[A-Za-z0-9.\-:_@\[\]]{1,100}$")
 
 def clave_servidor():
     """Cada servidor tiene sus propios datos (nombre, direcciones): esta PC con Windows, esta PC con Linux o una IP."""
-    modo = SESION.modo if SESION._pw is not None else CONFIG.get("modo")
+    return _clave(SESION.id_servidor)
+
+
+def _clave(ident):
+    """La PC y, si no es el primero de esa PC, cual servidor: "windows", "windows/amigos", "ip:192.168.1.5/amigos"..."""
+    modo, cual = SESION.modo if SESION._pw is not None else CONFIG.get("modo"), "" if ident == perfil.PRINCIPAL else "/" + ident
     if modo == "agente":
-        if SESION.id == "local":          # el agente de esta misma PC: se siguen usando sus datos de siempre
-            return "windows" if SISTEMA == "windows" else "local"
-        return "agente:" + SESION.id
-    return "windows" if modo == "windows" else "local" if modo == "local" else "ip:" + (CONFIG.get("host") or "")
+        # el agente de esta misma PC: se siguen usando sus datos de siempre
+        return ("agente:" + SESION.id if SESION.id != "local" else "windows" if SISTEMA == "windows" else "local") + cual
+    return ("windows" if modo == "windows" else "local" if modo == "local" else "ip:" + (CONFIG.get("host") or "")) + cual
+
+
+def olvidar_proyecto(ident):
+    """Se borro ese servidor: su nombre y sus direcciones ya no sirven."""
+    todo = _proyectos()
+    if todo["servidores"].pop(_clave(ident), None) is not None:
+        guardar(PROYECTO_F, todo)
+
+
+def nombres():
+    """Como se llama cada servidor en esta PC: clave -> nombre."""
+    return {k: v["nombre"] for k, v in _proyectos()["servidores"].items() if isinstance(v, dict) and isinstance(v.get("nombre"), str)}
 
 
 def _proyectos():
@@ -49,8 +65,9 @@ def _adoptar_por_ip_cambiada(todo, clave):
     (no se sabe si es la misma PC; la original queda intacta)."""
     if not clave.startswith("ip:"):
         return None
+    pc, _, cual = clave.partition("/")
     macs = set(_macs_actuales())
-    fichas = {k: v for k, v in todo["servidores"].items() if k.startswith("ip:") and k != clave and isinstance(v, dict)}
+    fichas = {k: v for k, v in todo["servidores"].items() if k.startswith("ip:") and k != clave and k.partition("/")[2] == cual and isinstance(v, dict)}
     vieja = next((k for k, v in fichas.items() if macs and macs & set(v.get("macs") or [])), None)
     if vieja is not None:
         datos = todo["servidores"].pop(vieja)
@@ -60,7 +77,7 @@ def _adoptar_por_ip_cambiada(todo, clave):
         if vieja is None:
             return None
         datos = json.loads(json.dumps(todo["servidores"][vieja]))
-    ip_nueva = clave[3:]
+    ip_nueva = pc[3:]
     if RE_IP_CASA.match(ip_nueva):
         for x in datos.get("direcciones") or []:
             m = RE_IP_CASA.match(str(x.get("direccion", ""))) if isinstance(x, dict) else None
@@ -88,7 +105,7 @@ def proyecto():
     if ip:
         sugeridas = [{"para": "Java (en casa)", "direccion": ip, "puerto": str(puerto_servidor()), "nota": "Solo conectado a la misma red"},
                      {"para": "Bedrock (en casa)", "direccion": ip, "puerto": str(perfil.PUERTO_BEDROCK), "nota": "Solo si usas Geyser o ViaProxy"}]
-    return {"nombre": nombre or "Mi servidor", "direcciones": direcciones, "sugeridas": sugeridas}
+    return {"nombre": nombre or "Mi servidor", "direcciones": direcciones, "sugeridas": sugeridas, "nombres": nombres()}
 
 
 def guardar_proyecto(d):

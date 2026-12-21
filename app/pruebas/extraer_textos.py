@@ -21,7 +21,7 @@ MUESTRA = "7"          # lo que se pone en lugar de cada ${...} de una plantilla
 PALABRAS_VISIBLES = set()
 # textos que no son para la persona aunque lo parezcan
 IGNORAR = {
-    "use strict", "Sin sesion", "sin_sesion", "sin_acceso", "X-Token", "Content-Type", "application/json",
+    "use strict", "Sin sesion", "sin_sesion", "sin_acceso", "X-Token", "X-Servidor", "Content-Type", "application/json",
     "ArrowRight", "ArrowLeft", "ArrowUp", "ArrowDown", "Enter", "Escape", "Tab", "Backspace", "Delete",
     "input, .salida, .cmdbox, .vista-cmd, .mono", "(prefers-reduced-motion: reduce)", "input,select",
     "carta carta-rol rol-", "carta carta-jugador", "columna detalle-mundo", "gris mini volver", "multi-user.target",

@@ -3,6 +3,7 @@ import json
 import threading
 import time
 
+from lugar import EN_USO
 from nucleo import anotar
 from sesiones import SESION
 
@@ -22,7 +23,7 @@ _CERROJO = threading.Lock()          # dos ordenes a la vez al router se pisan
 
 def _router(*orden):
     with _CERROJO:
-        codigo, out, err = SESION.ejecutar("python3 ~/BlockHost/router.py " + " ".join(orden), timeout=60)
+        codigo, out, err = SESION.ejecutar("python3 ~/BlockHost/router.py " + " ".join(orden), timeout=60 if orden[0] != "mantener-todos" else 600)
     if err.strip():
         anotar("router: " + err.strip()[-200:])
     try:
@@ -54,7 +55,8 @@ def mantener_paso():
         time.sleep(60)
         try:
             if SESION._pw is not None and SESION.modo != "agente":        # con agente, lo hace la PC del servidor
-                _router("mantener")
+                with EN_USO.usando():
+                    _router("mantener-todos")
         except Exception as e:
             anotar(f"router: no se pudo comprobar la entrada ({type(e).__name__})")
         time.sleep(CADA_S)

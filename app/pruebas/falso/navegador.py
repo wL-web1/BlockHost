@@ -12,7 +12,7 @@ CANALES = ("msedge", "chrome", None)       # None = el Chromium de "playwright i
 OPCIONES = ("--disable-gpu", "--disable-partial-raster", "--disable-lcd-text", "--disable-checker-imaging",
             "--run-all-compositor-stages-before-draw", "--force-color-profile=srgb")
 LOCAL = {"es": "es-MX", "en": "en-US"}
-ESPERA_MS = 20000 if os.environ.get("CI") else 8000      # las maquinas de GitHub son lentas
+ESPERA_MS = 20000      # las maquinas de GitHub son lentas, y esta tambien si corre varias revisiones a la vez
 
 # cuenta las llamadas a la API en curso (hasta tener la respuesta entera), para saber cuando la pantalla ya termino de cargar
 CONTAR_LLAMADAS = """(() => {

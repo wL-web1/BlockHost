@@ -13,18 +13,20 @@ PERMISOS = (DUENO, AYUDANTE, MIRAR)
 NOMBRES = {DUENO: "Dueño", AYUDANTE: "Ayudante", MIRAR: "Solo mirar"}
 
 RUTAS_MIRAR = {
-    "/api/ping", "/api/sesion", "/api/estado", "/api/jugadores", "/api/respaldos", "/api/mundos", "/api/diagnostico", "/api/fluidez", "/api/paso", "/api/amigo", "/api/despertador",
+    "/api/ping", "/api/sesion", "/api/servidores", "/api/estado", "/api/jugadores", "/api/respaldos", "/api/mundos", "/api/diagnostico", "/api/fluidez", "/api/paso", "/api/amigo", "/api/despertador",
     "/api/pendientes", "/api/mundos/lista", "/api/mundos/detalle", "/api/roles", "/api/reglas", "/api/loader", "/api/icono", "/api/memoria",
     "/api/instalado", "/api/cabeza", "/api/iconos_mods", "/api/para_jugar", "/api/imagen", "/api/windows", "/api/procesos",
 }
 RUTAS_AYUDANTE = RUTAS_MIRAR | {"/api/mods/buscar", "/api/mods/novedades", "/api/texturas/buscar", "/api/texturas/elegir", "/api/registro", "/api/seguridad", "/api/agente/bajar"}
 ACCIONES_AYUDANTE = {
-    "servicio", "mensaje", "expulsar", "teleport", "modo_jugador", "whitelist", "lista_mundo", "regla", "respaldo_ahora", "ajustes_vivo",
+    "servidor_abrir", "servicio", "mensaje", "expulsar", "teleport", "modo_jugador", "whitelist", "lista_mundo", "regla", "respaldo_ahora", "ajustes_vivo",
     "ajustes_servidor", "mod_instalar", "mods_actualizar", "mod_estado", "mundo_crear", "mundo_cambiar", "mundo_duplicar", "mundo_renombrar", "mundo_renombrar_activo", "icono_servidor", "pendientes_aplicar", "pendientes_quitar",
 }
 # lo que queda escrito en "Quien hizo que": tipo -> (frase, dato que la acompana)
 FRASES = {
     "paso": ("Abrió o cerró la entrada para amigos", None),
+    "servidor_abrir": ("Abrió otro servidor", "servidor"), "servidor_crear": ("Creó otro servidor", "nombre"),
+    "servidor_nombrar": ("Cambió el nombre del servidor", "nombre"), "servidor_borrar": ("Borró un servidor", "servidor"),
     "servicio": ("Cambió el servidor", "accion"), "mensaje": ("Mandó un mensaje", None), "expulsar": ("Expulsó a un jugador", "nombre"),
     "teleport": ("Teletransportó a un jugador", "jugador"), "modo_jugador": ("Cambió el modo de un jugador", "nombre"), "rol": ("Cambió los permisos de un jugador", "nombre"),
     "whitelist": ("Cambió la lista blanca", "nombre"), "lista_mundo": ("Cambió la lista blanca de un mundo", "nombre"), "regla": ("Cambió una regla del mundo", "nombre"),

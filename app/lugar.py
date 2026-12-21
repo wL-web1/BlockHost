@@ -1,9 +1,53 @@
 """Que servidor se maneja y donde vive en su PC (ver minipc/perfil.py). Lo heredan todas las sesiones."""
+import contextlib
 import os
 import shlex
+import threading
 
 import nucleo   # noqa: F401   pone minipc/ en la ruta
 import perfil
+
+
+ESPERA_CAMBIO_S = 10
+
+
+class EnUso:
+    """Todo el programa trabaja con el servidor abierto. Para abrir otro se espera a que nadie este a medias con este."""
+    def __init__(self):
+        self._aviso = threading.Condition()
+        self._cuantos, self._cambiando = 0, False
+
+    @contextlib.contextmanager
+    def usando(self):
+        with self._aviso:
+            self._aviso.wait_for(lambda: not self._cambiando)
+            self._cuantos += 1
+        try:
+            yield
+        finally:
+            with self._aviso:
+                self._cuantos -= 1
+                self._aviso.notify_all()
+
+    @contextlib.contextmanager
+    def solo(self, espera_s=ESPERA_CAMBIO_S):
+        with self._aviso:
+            if self._cambiando:
+                raise ValueError(OCUPADO)
+            self._cambiando = True
+            libre = self._aviso.wait_for(lambda: self._cuantos == 0, espera_s)
+        try:
+            if not libre:
+                raise ValueError(OCUPADO)
+            yield
+        finally:
+            with self._aviso:
+                self._cambiando = False
+                self._aviso.notify_all()
+
+
+OCUPADO = "Este servidor está ocupado. Espera a que termine lo que está haciendo."
+EN_USO = EnUso()
 
 
 class Lugar:
