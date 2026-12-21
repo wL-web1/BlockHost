@@ -12,6 +12,7 @@ const LUGARES_BUSCADOR = {
   "jugadores/invitar/pc": ["enlace", "Invitar amigos", "cómo entrar, dirección, ip, compartir, internet, túnel, playit, paquete de mods para amigos, probar desde afuera, nombre fijo, duckdns, dynu"],
   "jugadores/invitar/celular": ["enlace", "Invitar a celular o consola", "bedrock, xbox, playstation, switch, teléfono, código qr"],
   "mundo/mundos": ["red", "Mundos", "crear mundo, traer mundo, cambiar de mundo, semilla, copiar mapa"],
+  "mundo/mundos/preparar": ["varita", "Preparar el mundo", "chunky, pregenerar, generar terreno, chunks, tirones, lag al explorar"],
   "mundo/reglas": ["tareas", "Reglas de juego", "dificultad, modo de juego, creativo, supervivencia, pvp"],
   "mundo/datapacks": ["cubo", "Datapacks", "data pack, recetas, misiones, estructuras, cambiar el juego, zip"],
   "contenido/mods": ["cubo", "Mods y plugins", "instalar, agregar, complementos"],

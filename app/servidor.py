@@ -61,6 +61,7 @@ from nucleo import (
     SISTEMA, TAREAS_F, TOKEN, USER_OK, USUARIO_LOCAL, WEB, anotar, cargar, guardar, para_la_persona,
 )
 from ordenes import _gm
+from preparar_mundo import ver_preparar
 from pin import RUTAS_SIN_PIN, bloqueada, usar_pin
 from paso import mantener_paso, probar_tunel, ver_paso, ver_tunel
 from pasos import _memoria
@@ -108,7 +109,7 @@ ACCIONES_LOCALES = ("copiar_respaldo", "actualizar_blockhost", "reiniciar_actual
 
 
 RECIBEN = {"/api/modpack/archivo": modpacks.recibir, "/api/traer/archivo": traidos.recibir, "/api/datapacks/archivo": recibir_datapack}          # rutas que reciben un archivo tal cual
-DEL_SERVIDOR = {"/api/datapacks": ver_datapacks, "/api/archivos": ver_archivos, "/api/archivos/leer": leer_archivo}          # las contesta un programa de minipc/ en la PC del servidor
+DEL_SERVIDOR = {"/api/datapacks": ver_datapacks, "/api/preparar": ver_preparar, "/api/archivos": ver_archivos, "/api/archivos/leer": leer_archivo}          # las contesta un programa de minipc/ en la PC del servidor
 POR_LA_RED = {"/api/datapacks/archivo": datapack.MAX_ZIP}          # y las que tambien van a una PC con codigo: son pequenos
 
 

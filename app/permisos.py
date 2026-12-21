@@ -15,7 +15,7 @@ MAX_ACCION = 2_500_000          # lo que puede medir lo que se manda a /api/acci
 
 RUTAS_MIRAR = {
     "/api/ping", "/api/sesion", "/api/servidores", "/api/estado", "/api/avance", "/api/avisos/eventos", "/api/jugadores", "/api/respaldos", "/api/mundos", "/api/diagnostico", "/api/fluidez", "/api/paso", "/api/tunel", "/api/amigo", "/api/despertador", "/api/horarios", "/api/bedrock",
-    "/api/pendientes", "/api/mundos/lista", "/api/mundos/detalle", "/api/datapacks", "/api/roles", "/api/reglas", "/api/loader", "/api/icono", "/api/memoria",
+    "/api/pendientes", "/api/mundos/lista", "/api/mundos/detalle", "/api/datapacks", "/api/preparar", "/api/roles", "/api/reglas", "/api/loader", "/api/icono", "/api/memoria",
     "/api/instalado", "/api/cabeza", "/api/iconos_mods", "/api/para_jugar", "/api/paquete", "/api/imagen", "/api/windows", "/api/procesos",
 }
 RUTAS_AYUDANTE = RUTAS_MIRAR | {"/api/tunel/probar", "/api/botones", "/api/mods/buscar", "/api/mods/novedades", "/api/texturas/buscar", "/api/texturas/elegir", "/api/registro", "/api/seguridad", "/api/agente/bajar"}
@@ -42,6 +42,7 @@ FRASES = {
     "mundo_crear": ("Creó un mundo", "nombre"), "mundo_traer": ("Trajo un mundo", "nombre"), "mundo_cambiar": ("Cambió de mundo", "nombre"), "mundo_duplicar": ("Duplicó un mundo", "origen"),
     "mundo_renombrar": ("Cambió el nombre de un mundo", "nombre"), "mundo_renombrar_activo": ("Cambió el nombre de un mundo", "nombre"), "mundo_borrar": ("Borró un mundo", "nombre"),
     "datapack_agregar": ("Agregó un datapack", "archivo"), "datapack_estado": ("Activó o desactivó un datapack", "archivo"), "datapack_quitar": ("Quitó un datapack", "archivo"),
+    "preparar_mundo": ("Empezó, pausó o canceló preparar el mundo", None),
     "archivo_guardar": ("Cambió un archivo del servidor", "ruta"), "archivo_deshacer": ("Deshizo un cambio en un archivo", "ruta"),
     "icono_servidor": ("Cambió la imagen del servidor", None), "pendientes_aplicar": ("Aplicó los cambios pendientes", None), "pendientes_quitar": ("Quitó un cambio pendiente", None),
     "energia": ("Apagó la PC del servidor", "modo"), "instalar_servidor": ("Creó un servidor", "version"), "cambiar_version": ("Cambió la versión del servidor", "version"), "aceptar_eula": ("Aceptó la licencia de Minecraft", None),

@@ -717,6 +717,7 @@ def vigilar_paso(estado_previo):
     if cambiando():          # apagado o caido a mitad de un cambio: de prenderlo se encarga quien lo esta cambiando
         return estado_previo
     _horarios()
+    preparando = _preparar_mundo()
     e = estado()
     if e["caido"] and not e["frenado"]:
         n = anotar_caida()
@@ -724,7 +725,7 @@ def vigilar_paso(estado_previo):
         if not frenado():
             prender()
     o = opciones()
-    despierta = bool(o["nunca_dormir"] or (o["no_dormir"] and e["activo"] and jugadores_conectados() > 0))
+    despierta = bool(o["nunca_dormir"] or (o["no_dormir"] and e["activo"] and (preparando or jugadores_conectados() > 0)))
     if despierta != estado_previo.get("despierta"):
         _mantener_despierta(despierta)
     hoy = time.strftime("%Y-%m-%d")
@@ -744,6 +745,16 @@ def _horarios():
         horarios.en_windows(sys.modules[__name__])
     except Exception as ex:
         _anotar(f"horarios -> error: {ex}")
+
+
+def _preparar_mundo():
+    import preparar
+    try:
+        preparar.paso(PERFIL)
+        return preparar.avanza(PERFIL)
+    except Exception as ex:
+        _anotar(f"preparar el mundo -> error: {ex}")
+        return False
 
 
 def _ultimo_respaldo_dia():

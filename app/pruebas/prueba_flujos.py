@@ -43,6 +43,26 @@ class PruebaFlujos(pi.ConNavegador):
             g.p.locator(suya).wait_for(state="detached")
             self.assertEqual(g.problemas(), [])
 
+    def test_preparar_el_mundo_pausar_y_cancelar(self):
+        with Panel() as panel, self.navegador.abrir(panel) as g:
+            hecho = lambda: panel.enviadas("/api/accion")[-1]
+            caja = "#prepararMundo "
+            for paso in (pi.menu("mundo"), caja + ".grupo-btn .btn", "#tamanosPreparar .opcion:nth-child(2)"):
+                g.tocar(paso)
+            self.assertTrue(g.p.locator("#tamanosPreparar .opcion:nth-child(3)").is_disabled())          # el que no cabe
+            g.tocar(CONFIRMAR)
+            self.assertEqual(hecho(), {"tipo": "preparar_mundo", "que": "empezar", "tamano": "mediano"})
+            g.p.locator(caja + ".barra-instalar").wait_for()
+            g.tocar(caja + ".grupo-btn .btn:has-text('Pausar')")
+            self.assertEqual(hecho()["que"], "pausar")
+            g.tocar(caja + ".grupo-btn .btn:has-text('Seguir')")
+            self.assertEqual(hecho()["que"], "seguir")
+            g.tocar(caja + ".grupo-btn .btn:has-text('Cancelar')")
+            g.tocar(CONFIRMAR)
+            self.assertEqual(hecho()["que"], "cancelar")
+            g.p.locator(caja + ".barra-instalar").wait_for(state="detached")
+            self.assertEqual(g.problemas(), [])
+
     def test_cambiar_un_archivo_a_mano_y_deshacerlo(self):
         with Panel() as panel, self.navegador.abrir(panel) as g:
             for paso in (*ajuste("archivos"), "[data-cat=archivos] .fila-item .btn"):

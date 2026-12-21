@@ -17,6 +17,7 @@ from cambios import accion_mundos_mods, turno
 from consolas import GUIA_URL, accion_puerto
 from crear import instalar_servidor
 from datapacks import accion_datapack
+from preparar_mundo import accion_preparar
 from editor import deshacer_archivo, guardar_archivo
 from nucleo import (
     CONFIG, CONFIG_F, COPIAS_PC, DIMENSIONES, MODOS_JUEGO, NOMBRE_OK, OPCION_RARA, OPERACION, REGLAS_OK, RESPALDO_OK, SERVICIOS,
@@ -52,7 +53,7 @@ def _restaurar(archivo):
 
 
 PROPIAS = {"boton": tocar_boton, "botones_guardar": guardar_botones, "avisos_guardar": guardar_avisos, "avisos_probar": probar_discord, "afuera_permiso": poner_permiso, "nombre_fijo": cambiar_nombre,
-           "archivo_guardar": guardar_archivo, "archivo_deshacer": deshacer_archivo}
+           "archivo_guardar": guardar_archivo, "archivo_deshacer": deshacer_archivo, "preparar_mundo": accion_preparar}
 
 
 def accion(d):

@@ -41,7 +41,7 @@ definir("mundos", {
         botonIco("reiniciar", "gris", "Actualizar", () => programar()),
         Modpacks.puedeArchivo() ? boton("Traer mundo", "carpeta", "gris no-mirar", () => Traer.mundo(this)) : null,
         boton("Crear mundo", "mas", "no-mirar", () => this.nuevo())),
-      ay.texto, this.estado, this.tabla,
+      ay.texto, this.estado, this.tabla, this.preparar = Preparar.panel(this),
       resultado(this.salida));
   },
   async detalles(m) {
@@ -95,6 +95,8 @@ definir("mundos", {
   },
   async cargar() {
     const d = await api("/api/mundos"); this.datos = d;
+    this.preparar.classList.toggle("oculto", !d.mundos.length);
+    Preparar.cargar();
     const libreGB = d.disco_libre_mb / 1024;
     vaciar(this.resumen, el("span", { class: "muted" }, "Jugando: "), el("b", {}, d.mundo_activo),
       el("span", { class: "muted" }, ` · ${d.mundos.length} mundos guardados · `),

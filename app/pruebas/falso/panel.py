@@ -53,7 +53,7 @@ SIN_SESION = ("/api/ping", "/api/sesion", "/api/actualizacion", "/api/proyecto",
               "/api/prender", "/api/pendientes", "/api/cabeza", "/api/imagen", "/api/abrir_descargas", "/api/abrir_guia", "/api/reporte")
 ACCIONES = {*S.ACCIONES_VARIOS, "servicio", "whitelist", "rol", "modo_jugador", "rcon", "mensaje", "expulsar", "teleport", "respaldo_ahora", "borrar_respaldo",
             "copiar_respaldo", "restaurar", "opciones_respaldos", "lugares_respaldos", "opciones_windows", "firewall_windows", "despertador", "seguir_despierto", "horarios", "puerto_bedrock", "abrir_guia_consolas", "aceptar_eula", "energia", "matar", "prioridad",
-            "regla", "arreglar", "password", "nombre_mensajes", "ajustes_vivo", "lista_mundo", "mundo_renombrar", "mundo_borrar", "mundo_duplicar", "mundo_traer", "datapack_agregar", "datapack_estado", "datapack_quitar", "archivo_guardar", "archivo_deshacer",
+            "regla", "arreglar", "password", "nombre_mensajes", "ajustes_vivo", "lista_mundo", "mundo_renombrar", "mundo_borrar", "mundo_duplicar", "mundo_traer", "datapack_agregar", "datapack_estado", "datapack_quitar", "preparar_mundo", "archivo_guardar", "archivo_deshacer",
             "mod_borrar", "mods_actualizar", "pendientes_aplicar", "pendientes_quitar", "instalar_servidor", "cambiar_version", "abrir_pagina_blockhost", "reiniciar_actualizacion", "actualizar_solo", "descargar_actualizacion", "paso", "abrir_tunel",
             "afuera_permiso", "nombre_fijo", "abrir_nombre_fijo", "boton", "botones_guardar", "avisos_guardar", "avisos_probar",
             *S.CON_REINICIO}
@@ -210,8 +210,9 @@ class Panel:
     """Un BlockHost de mentira con su estado en memoria. Se usa con `with` o con cerrar()."""
     ahora = AHORA
 
-    def __init__(self, modo="windows", servidor="prendido", vacio=False, guardados=(), linux=None, actualizacion=None, pendientes=(), puerto=0, otra_red=False, permiso="dueno", fluidez="bien", sin_internet=False, paso="cerrado", pin=None, quieren=(), afuera="si", fijo=None, casa_antes="", tipo="fabric", novedades=(), con_modpack=False, varios=False, trabajo=None, bedrock=None, botones=(), discord=False, guia=False, fabric_viejo=False, dormir_en=None):
+    def __init__(self, modo="windows", servidor="prendido", vacio=False, guardados=(), linux=None, actualizacion=None, pendientes=(), puerto=0, otra_red=False, permiso="dueno", fluidez="bien", sin_internet=False, paso="cerrado", pin=None, quieren=(), afuera="si", fijo=None, casa_antes="", tipo="fabric", novedades=(), con_modpack=False, varios=False, trabajo=None, bedrock=None, botones=(), discord=False, guia=False, preparar=None, fabric_viejo=False, dormir_en=None):
         self.fabric_viejo = fabric_viejo
+        self.preparar = {"tamano": "mediano", "mundo": "world", "pedido": "correr", "estado": "avanza", "pct": 34.6, "falta_s": 2160, "motivo": "", **preparar} if preparar else None
         if modo not in MODOS or servidor not in SERVIDOR:
             raise ValueError(f"modo {MODOS} y servidor {SERVIDOR}")
         self.modo = None if modo == "entrada" else modo
@@ -515,6 +516,17 @@ class Panel:
 
     def ver_datapacks(self, d):
         return {"ok": True, "hay": True, "version": MC, "datapacks": self.datapacks.get(d["nombre"], []), "de_fabrica": ["vanilla", "fabric-convention-tags-v2"]}
+
+    def ver_preparar(self, d):
+        usa = "" if self.tipo == "vanilla" else "plugins" if self.tipo == "paper" else "mods"
+        return {"ok": True, "usa": usa, "puesto": any(m["id"].lower() == "chunky" for m in self.mods), "mundo": "world", "hay_mundo": bool(self.mundos), "libre_mb": 191795,
+                "tamanos": [{"id": t, "bloques": b, "mb": mb, "minutos": m, "cabe": t != "grande"} for t, b, mb, m in (("pequeno", 2000, 137, 9), ("mediano", 5000, 858, 54), ("grande", 10000, 3433, 217))],
+                "trabajo": self.preparar}
+
+    def _a_preparar_mundo(self, d):
+        cambios = {"empezar": {"pedido": "correr", "estado": "avanza", "pct": 0, "falta_s": 540}, "pausar": {"pedido": "pausa", "estado": "pausa"}, "seguir": {"pedido": "correr", "estado": "avanza"}}
+        self.preparar = None if d["que"] == "cancelar" else {"mundo": "world", "motivo": "", **(self.preparar or {}), **({"tamano": d["tamano"]} if "tamano" in d else {}), **cambios[d["que"]]}
+        return "Listo."
 
     def recibir_datapack(self, d):
         """Uno de menos de 100 bytes no es un .zip: la prueba lo manda asi."""
@@ -856,6 +868,7 @@ RUTAS = {
         {"id": "VERS0002", "nombre": "1.6.1", "tipo": "fabric", "minecraft": MC, "terminada": True}, {"id": "VERS0001", "nombre": "1.5.0", "tipo": "fabric", "minecraft": "1.20.1", "terminada": True}]}),
     ("POST", "/api/modpack/archivo"): Panel.recibir_modpack,
     ("POST", "/api/datapacks"): Panel.ver_datapacks,
+    ("POST", "/api/preparar"): Panel.ver_preparar,
     ("POST", "/api/archivos"): lambda p, d: {"ok": True, "hay_mas": False, "archivos": [{"ruta": r, "bytes": len(t)} for r, t in p.archivos.items()]},
     ("POST", "/api/archivos/leer"): Panel.leer_archivo,
     ("POST", "/api/datapacks/archivo"): Panel.recibir_datapack,

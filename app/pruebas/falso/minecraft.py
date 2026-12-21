@@ -526,6 +526,94 @@ class Servidor:
             if n not in self.tomados:
                 self.tomados[n] = open(os.path.join(self.mundo, "datapacks", n[5:]), "rb")
 
+    # Chunky (solo si su .jar esta puesto): hace `chunky_por_s` chunks por segundo y anota su tarea como el de verdad
+    def cmd_chunky(self, resto):
+        plugin = os.path.isdir("plugins")
+        if not any("chunky" in n.lower() for c in ("mods", "plugins") if os.path.isdir(c) for n in os.listdir(c)):
+            return "Unknown or incomplete command, see below for error\nchunky<--[HERE]"
+        self.chunky = getattr(self, "chunky", {"desde": 0, "radio": 500})
+        self.archivo_chunky = os.path.join(*(("plugins", "Chunky", "tasks", "world.properties") if plugin else ("config", "chunky", "tasks", "minecraft", "overworld.properties")))
+        orden, _, dato = resto.partition(" ")
+        with open("chunky.log", "a", encoding="utf-8") as f:
+            f.write(resto + "\n")
+        return getattr(self, "_chunky_" + orden)(dato)
+
+    def _chunky_hechos(self):
+        t = self._chunky_tarea()
+        van = int((time.time() - self.chunky["desde"]) * self.opciones().get("chunky_por_s", 1000)) if self.chunky["desde"] else 0
+        hechos, total = min(t["chunks"] + van, t["total"]), t["total"]
+        if self.chunky["desde"] and hechos == total:          # al terminar lo anota como "cancelled"
+            self.chunky["desde"] = 0
+            self._chunky_anotar({**t, "chunks": hechos, "cancelled": "true"})
+        return hechos, total
+
+    def _chunky_tarea(self):
+        try:
+            with open(self.archivo_chunky, encoding="utf-8") as f:
+                d = dict(l.strip().split("=", 1) for l in f)
+        except OSError:
+            return {"chunks": 0, "total": 1, "cancelled": "true", "radius": 0}
+        return {"chunks": int(d["chunks"]), "total": (int(2 * float(d["radius"])) // 16) ** 2, "cancelled": d["cancelled"], "radius": d["radius"]}
+
+    def _chunky_anotar(self, t):
+        os.makedirs(os.path.dirname(self.archivo_chunky), exist_ok=True)
+        with open(self.archivo_chunky, "w", encoding="utf-8") as f:
+            f.write(f"world={self.chunky.get('mundo') or 'minecraft:overworld'}\ncancelled={t['cancelled']}\nradius={t['radius']}\nchunks={t['chunks']}\n")
+
+    def _chunky_progress(self, _):
+        hechos, total = self._chunky_hechos()
+        if not self.chunky["desde"]:
+            return "[Chunky] No tasks running."
+        return f"[Chunky] Task running for {self.chunky.get('mundo') or 'minecraft:overworld'}. Processed: {hechos} chunks ({100 * hechos / total:.2f}%), ETA: 0:01:05, Rate: 30.0 cps, Current: 3, -4"
+
+    def _chunky_world(self, mundo):
+        self.chunky["mundo"] = mundo
+        return f"[Chunky] World changed to {mundo}."
+
+    def _chunky_radius(self, r):
+        self.chunky["radio"] = int(r)
+        return f"[Chunky] Radius changed to {r}."
+
+    def _chunky_spawn(self, _):
+        return "[Chunky] Center changed to 0, 0."
+
+    def _chunky_shape(self, forma):
+        return f"[Chunky] Shape changed to {forma}."
+
+    def _chunky_start(self, _):
+        if self.opciones().get("chunky_sin_disco"):
+            return "[Chunky] The server only has 1 GB disk space remaining. If you wish to start anyway, type '/chunky confirm'."
+        if self._chunky_tarea()["cancelled"] == "false":
+            return "[Chunky] A task was already started for this world. To start a new task, type '/chunky confirm'."
+        self._chunky_anotar({"chunks": 0, "cancelled": "false", "radius": self.chunky["radio"]})
+        self.chunky["desde"] = time.time()
+        return "[Chunky] Task started."
+
+    def _chunky_pause(self, _):
+        if not self.chunky["desde"]:
+            return "[Chunky] No tasks to pause."
+        hechos = self._chunky_hechos()[0]
+        if self.chunky["desde"]:
+            self._chunky_anotar({**self._chunky_tarea(), "chunks": hechos})
+        self.chunky["desde"] = 0
+        return "[Chunky] Task paused."
+
+    def _chunky_continue(self, _):
+        if self._chunky_tarea()["cancelled"] == "true":
+            return "[Chunky] No tasks to continue."
+        self.chunky["desde"] = self.chunky["desde"] or time.time()
+        return "[Chunky] Task continuing."
+
+    def _chunky_cancel(self, _):
+        self.chunky["confirma"] = True
+        return "[Chunky] Cancelled tasks cannot be continued. If you are sure you want to cancel, type '/chunky confirm'."
+
+    def _chunky_confirm(self, _):
+        if self.chunky.pop("confirma", None) and self._chunky_tarea()["cancelled"] == "false":
+            self._chunky_pause("")
+            self._chunky_anotar({**self._chunky_tarea(), "cancelled": "true"})
+        return "[Chunky] Cancelling all tasks."
+
     def cmd_reload(self, _):
         self._mirar_datapacks()
         return "Reloading!"
