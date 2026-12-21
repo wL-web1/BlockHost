@@ -4,18 +4,18 @@
 // asi queda su nombre en el servidor: Floodgate le pone un punto y cambia los espacios por guiones bajos
 const nombreDeConsola = n => "." + n.trim().replace(/^\.+/, "").replace(/\s+/g, "_");
 
-async function pedirJugador() {
+async function pedirJugador(titulo = "Agregar a la lista blanca", texto = "Agregar a la lista") {
   const nombre = el("input", { type: "text", maxlength: "17", spellcheck: "false", autocapitalize: "off" });
   const consola = interruptor(false, { "aria-label": "Juega en consola o celular" });
   const final = () => consola.checked ? nombreDeConsola(nombre.value) : nombre.value.trim();
   const nota = el("p", { class: "muted peq" });
   const pintar = () => vaciar(nota, !consola.checked ? "Si juega en Xbox, PlayStation, Switch o celular, activa el interruptor."
-    : nombre.value.trim() ? ["En la lista sale así: ", crudo(final())] : "Escribe el nombre de su cuenta de Xbox. BlockHost le pone un punto adelante.");
+    : nombre.value.trim() ? ["En el servidor sale así: ", crudo(final())] : "Escribe el nombre de su cuenta de Xbox. BlockHost le pone un punto adelante.");
   nombre.addEventListener("input", pintar); consola.addEventListener("change", pintar); pintar();
   nombre.addEventListener("keydown", e => { if (e.key === "Enter") aceptarVentana(); });
-  return modal([orbe("mas", "verde"), "Agregar a la lista blanca"], el("div", { class: "columna" },
+  return modal([orbe("mas", "verde"), titulo], el("div", { class: "columna" },
     el("div", { class: "campo" }, el("label", {}, "Nombre del jugador, escrito igual"), nombre), control("Juega en consola o celular", consola), nota),
-    [{ texto: "Cancelar", clase: "gris", valor: null }, { texto: "Agregar a la lista", valor: final,
+    [{ texto: "Cancelar", clase: "gris", valor: null }, { texto, valor: final,
       revisar: () => /^\.?[A-Za-z0-9_]{1,16}$/.test(final()) ? null : [nombre, "Ese nombre no es válido. Usa letras, números o _."] }]);
 }
 

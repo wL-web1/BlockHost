@@ -48,5 +48,39 @@ class PruebaAyuda(pi.ConNavegador):
             self.assertGreater(g.p.locator(FILAS).count(), 5)
 
 
+class PruebaInvitarAyudante(pi.ConNavegador):
+    ABRIR = "#pag-jugadores .barra-pag > .btn"
+
+    def test_en_simple_se_llega_en_dos_toques_y_sale_el_codigo(self):
+        with Panel(modo="agente") as panel, self.navegador.abrir(panel) as g:
+            g.tocar(pi.menu("jugadores"))
+            g.tocar(self.ABRIR)
+            g.tocar("[data-camino=pc]")
+            g.p.locator("#modal .codigo").wait_for()
+            g.tocar("#modal [data-permiso=ayudante]")
+            g.p.locator("#modal .codigo").wait_for()
+            self.assertEqual([c[2] for c in panel.llamadas if c[1] == "/api/agente/codigo"][-1], {"permiso": "ayudante"})
+
+    def test_dentro_del_juego_avisa_antes_de_dar_el_permiso(self):
+        with Panel() as panel, self.navegador.abrir(panel) as g:
+            g.tocar(pi.menu("jugadores"))
+            g.tocar(self.ABRIR)
+            g.tocar("[data-camino=juego]")
+            g.p.locator("#modal input[type=text]").fill("Primo_7")
+            g.tocar("#modal .btn:not(.gris)")
+            g.p.get_by_text("Primo_7 será operador").wait_for()
+            self.assertEqual([a for a in [c[2] for c in panel.llamadas if c[1] == "/api/accion"] if a.get("tipo") == "rol"], [])
+            g.tocar("#modal .btn:not(.gris)")
+            g.p.get_by_text("Rol de Primo_7 cambiado.").wait_for()
+            self.assertEqual([a for a in [c[2] for c in panel.llamadas if c[1] == "/api/accion"] if a.get("tipo") == "rol"], [{"tipo": "rol", "nombre": "Primo_7", "rol": "admin"}])
+
+    def test_solo_el_dueno_lo_ve(self):
+        for permiso in ("ayudante", "mirar"):
+            with self.subTest(permiso), Panel(modo="agente", permiso=permiso) as panel, self.navegador.abrir(panel) as g:
+                g.tocar(pi.menu("jugadores"))
+                g.p.locator(self.ABRIR).wait_for(state="attached")
+                self.assertFalse(g.p.locator(self.ABRIR).is_visible())
+
+
 if __name__ == "__main__":
     unittest.main()

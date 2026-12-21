@@ -31,7 +31,7 @@ definir("jugadores", {
     };
     this.tabs = pestanas([["conectados", "Jugando"], ["lista", "Lista blanca"], ["roles", "Roles"], ["estadisticas", "Estadísticas"]],
       v => this.abrir(v), "Secciones de jugadores", v => "jp-" + v);
-    vaciar(r, barraPag(this.tabs), Object.values(this.paneles));
+    vaciar(r, barraPag(this.tabs, el("span", { class: "espacio" }), boton("Invitar a alguien a ayudar", "llave", "gris solo-dueno", invitarAyudante)), Object.values(this.paneles));
     this.abrir(sessionStorage.getItem("tabJug") || "conectados");
   },
   abrir(v) {

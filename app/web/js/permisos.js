@@ -30,6 +30,21 @@ function elegirPermiso(inicial, alCambiar) {
   return el("div", { class: "columna apretada" }, el("div", { class: "segmentos", role: "group", "aria-label": "Qué podrá hacer esa PC" }, botones), nota);
 }
 
+// "Invitar a alguien a ayudar": dentro del juego (operador), o desde otra PC de la casa (codigo y permiso)
+async function invitarAyudante() {
+  const camino = (icono, titulo, texto, valor) => el("button", { type: "button", class: "opcion", "data-camino": valor, onclick: () => $("#modal").cerrar(valor) },
+    orbe(icono, "", true), el("div", {}, el("b", {}, titulo), el("span", {}, texto)), ico("flecha", "opcion-flecha"));
+  const cual = await modal([orbe("jugadores"), "Invitar a alguien a ayudar"], el("div", { class: "opciones" },
+    camino("juego", "Dentro del juego", "Da objetos, cambia el clima y saca a quien moleste, desde el chat.", "juego"),
+    camino("pcs", "Desde otra PC de tu casa", "Usa BlockHost en su PC. Tú eliges qué puede hacer.", "pc")), [{ texto: "Cancelar", clase: "gris", valor: null }]);
+  if (cual === "juego") {
+    const n = await pedirJugador("Dar permiso en el juego", "Seguir");
+    if (n) await PAGINAS.jugadores.cambiarRol(n, "jugador", { value: "admin" });
+  }
+  // por SSH, quien da los codigos es la PC del servidor y no esta
+  if (cual === "pc") return sesionInfo.modo === "remoto" && !sesionInfo.agente ? permitirConCodigo() : agregarOtraPC(() => {});
+}
+
 // Ajustes > Otras PCs: cambiar lo que puede hacer una PC que ya tiene acceso
 function selectorPermiso(pc, alCambiar) {
   const sel = el("select", { "aria-label": `Permiso de ${pc.nombre || "esa PC"}` }, PERMISOS.map(([v, t]) => el("option", { value: v, selected: v === pc.permiso }, t)));

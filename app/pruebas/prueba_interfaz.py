@@ -126,6 +126,8 @@ PANTALLAS = (
     Pantalla("inicio", "ayuda-nada", "#pag-ayuda .vacio", menu("ayuda"), ("#pag-ayuda input", "zzz")),
     # ---- Jugadores, Contenido y Respaldos
     Pantalla("contenido", "jugadores-conectados", ".c-jug", menu("jugadores"), angosta=True),
+    Pantalla("contenido", "jugadores-ayudar", VENTANA + " .opcion", menu("jugadores"), "#pag-jugadores .barra-pag > .btn", angosta=True),
+    Pantalla("contenido", "jugadores-ayudar-juego", VENTANA + " input", menu("jugadores"), "#pag-jugadores .barra-pag > .btn", "[data-camino=juego]"),
     Pantalla("contenido", "jugadores-lista", "#jp-lista .chip-jug", menu("jugadores"), "#tab-lista"),
     Pantalla("contenido", "jugadores-agregar-consola", VENTANA, menu("jugadores"), "#tab-lista", "#jp-lista .acciones .btn:last-child", ("#modal input[type=text]", "Steve 123"), "#modal .interruptor"),
     Pantalla("contenido", "jugadores-roles", ".c-rol", menu("jugadores"), "#tab-roles", angosta=True),
