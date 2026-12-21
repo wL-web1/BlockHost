@@ -137,7 +137,7 @@ definir("mundos", {
         botonIco("lapiz", "mini gris no-mirar", "Cambiar nombre", () => this.renombrar(m)),
         botonIco("copiar", "mini gris no-mirar", "Hacer una copia", () => this.duplicar(m)),
         m.activo ? null : botonIco("basura", "mini rojo solo-dueno", "Borrar mundo", () => this.borrar(m))))),
-      ["red", "No se encontró ningún mundo", "Crea uno nuevo con el botón de arriba."], "c-mundo"));
+      ["terreno", "Aquí falta un mundo", "Crea uno normal, plano o con la semilla que quieras.", boton("Crear el primero", "mas", "mini no-mirar", () => this.nuevo())], "c-mundo"));
   },
   async nuevo() {
     const nombre = el("input", { type: "text", placeholder: "ej: survival2", maxlength: 40 });

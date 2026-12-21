@@ -71,7 +71,7 @@ definir("texturas", {
         el("div", { class: "carta-acciones" }, el("span", { class: "espacio" }),
           boton("Quitar", "basura", "mini rojo", () => this.cambiar({ "resource-pack": "", "resource-pack-sha1": "", "require-resource-pack": "false" }, "El servidor dejará de mandar el paquete de texturas.", true)))] }));
     }
-    vaciar(this.actual, cartas(lista, ["pincel", "Sin paquete de texturas", "Busca uno arriba para que tus amigos lo vean al entrar."], "c-mod"));
+    vaciar(this.actual, cartas(lista, ["cuadro", "Sin paquete de texturas", "Elige uno y tus amigos lo ven al entrar.", verPopulares()], "c-mod"));
   },
   async buscar() {
     vaciar(this.resultados, el("p", { class: "muted" }, "Buscando..."));

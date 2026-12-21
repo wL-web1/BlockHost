@@ -64,6 +64,7 @@ function animarEntrada(e, clase) {
 const barraPag = (...hijos) => el("div", { class: "barra-pag" }, ...hijos);
 const subEncabezado = (sub, ...extra) => extra.length ? barraPag(el("span", { class: "espacio" }), ...extra) : null;
 const encabezado = (titulo, sub, ...extra) => extra.length ? barraPag(el("span", { class: "espacio" }), ...extra) : null;
+const botonInvitar = () => boton("Invitar amigos", "jugadores", "mini", () => irA("invitar"));
 // agrupa lo secundario en un desplegable para que la pagina no se vea cargada
 const masDetalles = (titulo, ...hijos) => el("details", { class: "mas-detalles" }, el("summary", {}, ico("flecha", "flechita"), titulo), el("div", { class: "mas-cuerpo" }, ...hijos));
 async function jugadoresConocidos() {

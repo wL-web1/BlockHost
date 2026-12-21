@@ -27,11 +27,13 @@ definir("inicio", {
     this.diag = el("div");
     this.queSigue = el("div");
     this.pasos = el("div");
+    this.tecnico = masDetalles("Cómo va la PC", this.stats); this.tecnico.classList.add("como-va");
+    this.hero = el("section", { class: "tarjeta hero" },
+      el("div", { class: "hero-fila" }, this.iconoSrv, el("div", { class: "hero-txt" }, this.cajaNombre, this.datosSrv), el("span", { class: "espacio" }), this.accionesSrv),
+      this.notaSrv);
     this.tarjetaDirs = el("section", { class: "tarjeta" }, h3(0, 0, "Cómo entrar", el("span", { class: "acciones" }, this.btnEditar, invitar)), this.dirs);
     vaciar(r,
-      el("section", { class: "tarjeta hero" },
-        el("div", { class: "hero-fila" }, this.iconoSrv, el("div", { class: "hero-txt" }, this.cajaNombre, this.datosSrv), el("span", { class: "espacio" }), this.accionesSrv),
-        this.notaSrv),
+      this.hero,
       this.queSigue,
       this.diag,
       this.estado,
@@ -39,10 +41,10 @@ definir("inicio", {
       this.alertas,
       resultado(this.salida),
       this.pasos,
-      this.stats,
       el("div", { class: "rejilla dos" },
         this.tarjetaDirs,
-        el("section", { class: "tarjeta" }, h3(0, 0, "Jugando ahora", el("span", { class: "acciones" }, boton("Ver jugadores", null, "gris mini", () => irA("jugadores")))), this.jug)));
+        el("section", { class: "tarjeta", id: "jugandoAhora" }, h3(0, 0, "Jugando ahora", el("span", { class: "acciones" }, boton("Ver jugadores", null, "gris mini", () => irA("jugadores")))), this.jug)),
+      this.tecnico);
   },
   async cargar() {
     // servidor dormido: se pregunta cada ~30 s, sin esperar; si falla (version vieja) se ignora
@@ -105,6 +107,9 @@ definir("inicio", {
     if (!lista.length) return vaciar(this.diag);
     const NIVEL = { mal: "CRITICO", aviso: "AVISO", info: "INFO" };
     const grave = lista.some(p => p.nivel === "mal");
+    // lo que hay que arreglar va antes que nada; un dato suelto no le quita el lugar a tu servidor
+    const sitio = lista.every(p => p.nivel === "info") ? this.tecnico : this.estado;
+    if (this.diag.nextSibling !== sitio) sitio.before(this.diag);
     vaciar(this.diag, el("section", { class: "tarjeta diag" + (grave ? " grave" : "") },
       h3(0, 0, grave ? "Qué pasó" : "Para que sepas", el("span", { class: "acciones" },
         boton("Copiar para pedir ayuda", "copiar", "gris mini", () => this.copiarAyuda()),
@@ -183,10 +188,12 @@ definir("inicio", {
     const problema = /failed/.test(sv.estado || "") || st === "lento";
     if (firma !== this.diagFirma || Date.now() - (this.diagHora || 0) > (problema ? 30000 : 120000)) { this.diagFirma = firma; this.revisar(false); }
     vaciar(this.notaSrv, st === "durmiendo" ? el("p", { class: "muted peq nota-dormido" }, ico("luna"), "Se apagó porque nadie jugaba. Se prende solo cuando alguien intenta entrar.") : null);
+    this.hero.dataset.cielo = prendido && st !== "durmiendo" ? "dia" : st === "durmiendo" ? "noche" : "gris";
     const nombres = est.nombres || [];
     vaciar(this.jug, nombres.length
       ? el("div", { class: "chips-jug" }, nombres.map(n => el("span", { class: "chip-jug en-linea" + (esNuevo("inicio", n) ? " entra" : ""), title: n.startsWith(".") ? "Bedrock" : "Java" }, avatar(n), el("span", {}, n))))
-      : el("p", { class: "muted" }, est.en_linea ? "Nadie está jugando ahora." : "Cuando el servidor esté prendido, aquí ves quién juega."));
+      : est.en_linea ? vacioBonito("fogata", "Nadie está jugando", "Cuando alguien entre, sale aquí.", botonInvitar())
+        : vacioBonito("fogata-apagada", "Aquí ves quién juega", "Cuando el servidor esté prendido.", boton("Ver quién puede entrar", "candado", "mini gris", () => irASub("jugadores", "lista"))));
     Guia.pintar(this);
   },
   pintarDirs() {
@@ -194,7 +201,7 @@ definir("inicio", {
     Guia.pintar(this);
     if (!this.editandoNombre) this.nombreSrv.textContent = !p.nombre || p.nombre === "Mi servidor" ? tr("Mi servidor") : p.nombre;
     const lista = p.direcciones || [];
-    if (!lista.length) return vaciar(this.dirs, vacioBonito("enlace", "Sin direcciones", "Agrega lo que tus amigos escriben en Minecraft para entrar.",
+    if (!lista.length) return vaciar(this.dirs, vacioBonito("letrero", "Sin direcciones", "Agrega lo que tus amigos escriben en Minecraft para entrar.",
       boton("Agregar direcciones", "mas", "mini", () => this.editarDirs(true))));
     vaciar(this.dirs, el("div", { class: "lista-dirs" }, lista.map(d => {
       const completa = d.direccion + (d.puerto ? ":" + d.puerto : "");

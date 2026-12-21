@@ -219,7 +219,6 @@ const VISTOS = {};
 const esNuevo = (grupo, clave) => { const v = VISTOS[grupo] || (VISTOS[grupo] = new Set()); if (v.has(clave)) return false; v.add(clave); return true; };
 const chip = (texto, icono, clase) => el("span", { class: "chip " + (clase || "") }, icono ? ico(icono) : null, texto);
 const cartas = (lista, vacio, clase) => lista.length ? el("div", { class: "cartas " + (clase || "") }, lista) : vacioBonito(...vacio);
-const vacioBonito = (icono, titulo, texto, ...extra) => el("div", { class: "vacio" }, orbe(icono, "gris", true), el("b", {}, titulo), texto ? el("span", { class: "muted peq" }, texto) : null, ...extra);
 const medidor = (etq, v, max, clase, clave) => el("div", { class: "medidor" }, el("span", { class: "muted peq" }, etq),
   barra(Math.max(0, Math.min(100, (Number(v) || 0) / max * 100)), clase, clave), el("span", { class: "peq num" }, v === null || v === undefined ? "—" : `${num(v)}/${max}`));
 function imagenRemota(url, respaldo) {     // icono de Modrinth, pedido al programa (la pagina no carga imagenes de afuera)

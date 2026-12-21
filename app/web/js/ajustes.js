@@ -194,7 +194,7 @@ definir("ajustes", {
       loader: [this.loader],
       pc: [this.cajaPc],
       otras: [this.cajaOtras, pie(this.btnCodigo = boton("Permitir conectar con código", "enlace", "gris oculto", permitirConCodigo),
-        boton("Agregar otra PC", "mas", "solo-dueno", () => { agregarOtraPC(() => this.cargarOtras()); }))],
+        this.btnOtra = boton("Agregar otra PC", "mas", "solo-dueno", () => { agregarOtraPC(() => this.cargarOtras()); }))],
       rendimiento: [$("#pag-rendimiento")],
       seguridad: [$("#pag-seguridad")]
     };
@@ -281,11 +281,18 @@ definir("ajustes", {
         ? "El vigilante de BlockHost está activo: si el servidor se cae, lo vuelve a prender aunque cierres esta ventana."
         : "El vigilante de BlockHost se activa en cuanto haya un servidor creado."));
   },
+  // sin ninguna, el boton va en el hueco y no se repite abajo
+  sinOtras() {
+    this.btnOtra.classList.add("oculto");
+    return vacioBonito("casas", "Ninguna otra PC tiene acceso", "Maneja el servidor también desde tu laptop o la PC de otro.",
+      boton("Agregar otra PC", "mas", "mini solo-dueno", () => { agregarOtraPC(() => this.cargarOtras()); }));
+  },
   async cargarOtras() {
+    this.btnOtra.classList.remove("oculto");
     if (!soyDueno()) return vaciar(this.cajaOtras, alerta("INFO", `Tu PC tiene permiso de ${nombrePermiso(miPermiso())}`, "Solo el dueño ve y cambia quién tiene acceso."));
     this.btnCodigo.classList.toggle("oculto", !(sesionInfo.modo === "remoto" && !sesionInfo.agente));
     if (!sesionInfo.agente && !estaPCDaCodigos())     // esta PC todavia no da codigos: nadie mas tiene acceso
-      return vaciar(this.cajaOtras, vacioBonito("pcs", "Ninguna otra PC tiene acceso", "Toca Agregar otra PC para darle acceso a una."));
+      return vaciar(this.cajaOtras, this.sinOtras());
     let d;
     let casa = true;
     try { d = await api("/api/agente/pcs"); casa = (await api("/api/agente/red").catch(() => ({ casa: true }))).casa; }
@@ -301,7 +308,7 @@ definir("ajustes", {
             el("span", { class: "muted peq" }, `Tiene acceso desde el ${fechaTxt(p.desde)} · Última vez: ${haceTxt(p.visto)}`)),
           yo ? el("span", { class: "muted peq" }, nombrePermiso(p.permiso)) : selectorPermiso(p, () => this.cargarOtras()),
           boton("Quitar acceso", "basura", "mini rojo", () => this.quitarPC(p, yo)));
-      })) : vacioBonito("pcs", "Ninguna otra PC tiene acceso", "Toca Agregar otra PC para darle acceso a una."),
+      })) : this.sinOtras(),
       masDetalles("Quién hizo qué", this.bitacora = el("div", { class: "columna" })));
     pintarBitacora(this.bitacora);
   },

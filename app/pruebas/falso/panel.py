@@ -213,6 +213,7 @@ class Panel:
         self.proyecto = {"nombre": "Mi servidor", "direcciones": []} if vacio else {"nombre": "Los primos", "direcciones": [
             {"para": "Java por internet", "direccion": "los-primos.gl.joinmc.link", "puerto": "", "nota": "La que se comparte"},
             {"para": "Java (en casa)", "direccion": "192.168.1.50", "puerto": "25565", "nota": "Solo conectado a la misma red"}]}
+        self.sugeridas = [{"para": "Java (en casa)", "direccion": "192.168.1.50", "puerto": "25565", "nota": "Solo conectado a la misma red"}]
         self.opciones = {"inicio": True, "no_dormir": True, "nunca_dormir": False, "respaldo_diario": not vacio, "hora_respaldo": "04:00"}
         self.opciones_respaldos = {"conservar": 7, "carpeta": "" if vacio else "E:\\", "lugares": [
             {"ruta": "C:\\Users\\walter\\OneDrive", "tipo": "nube", "nombre": "OneDrive"}, {"ruta": "E:\\", "tipo": "usb", "nombre": "E:"}]}
@@ -448,6 +449,8 @@ class Panel:
             _de_tienda("sophisticated-backpacks", "Sophisticated Backpacks", "P3pp3rF1y", 890_000, "Fancy and functional backpacks.", cliente="required")]}
 
     def buscar_texturas(self, d):
+        if d.get("q") == "nada":
+            return {"ok": True, "version_exacta": True, "resultados": []}
         return {"ok": True, "version_exacta": True, "resultados": [
             _de_tienda("abc123", "Faithful 32x", "FaithfulTeam", 9_100_000, "The must-have resource pack for vanilla lovers.", versiones=["1.21.3", MC]),
             _de_tienda("fresh-animations", "Fresh Animations", "FreshLX", 41_000_000, "Dynamic animated entity models.", versiones=["1.21.3", MC])]}
@@ -460,7 +463,7 @@ class Panel:
                 "error": "No se pudo descargar la actualización." if a == "error" else None}
 
     def ver_proyecto(self, d):
-        return {**self.proyecto, "sugeridas": [{"para": "Java (en casa)", "direccion": "192.168.1.50", "puerto": "25565", "nota": "Solo conectado a la misma red"}]}
+        return {**self.proyecto, "sugeridas": self.sugeridas}
 
     def guardar_proyecto(self, d):
         self.proyecto = {"nombre": d["nombre"], "direcciones": d["direcciones"]}

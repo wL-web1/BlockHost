@@ -27,6 +27,10 @@
     radial-gradient(800px 340px at 100% 115%, rgba(110, 190, 60, .07), transparent 70%),
     linear-gradient(180deg, #edf3f9 0%, #f2f5f7 60%, #f0f4ef 100%);
   --brillo-btn: linear-gradient(180deg, rgba(255, 255, 255, .28), rgba(255, 255, 255, 0) 45%);
+  --cielo-dia: radial-gradient(760px 260px at 74% -70px, rgba(56, 160, 235, .24), transparent 72%);      /* detras de tu servidor en Inicio */
+  --cielo-noche: radial-gradient(760px 260px at 74% -70px, rgba(108, 75, 208, .20), transparent 72%);
+  --suelo-pasto: #6cb544; --suelo-hoja: #569b38; --suelo-tierra: #a9764c;
+  --qr-papel: #ffffff; --qr-tinta: #000000;                    /* igual en los dos temas: si no, el celular no lo lee */
   --vidrio: rgba(255, 255, 255, .62); --filo: inset 0 1px 0 rgba(255, 255, 255, .55);
   --riel-activo: linear-gradient(180deg, rgba(76, 180, 245, .26), rgba(76, 180, 245, .12));
   --anillo-logo: 0 0 0 2px rgba(255, 255, 255, .55), 0 4px 14px rgba(30, 130, 210, .35);
@@ -39,7 +43,6 @@
   --ctl: var(--sup); --ctl-hover: var(--sup2); --ctl-borde: var(--borde);
   --pista-seg: rgba(18, 40, 64, .07); --seg-activo: #ffffff; --pista: #c3cdd9; --perilla: #ffffff; --perilla-activa: #ffffff; --sobre-avatar: #ffffff;
   --sombra-pieza: 0 1px 3px rgba(0, 0, 0, .16);
-  --qr-papel: #ffffff; --qr-tinta: #000000;   /* igual en claro y oscuro: asi lo lee cualquier telefono */
   --consola-fondo: #f7f9fb; --velo: rgba(14, 22, 32, .45);
   /* sombras: 3 niveles + foco */
   --sombra-1: 0 1px 2px rgba(16, 32, 52, .05), 0 1px 3px rgba(16, 32, 52, .07);
@@ -93,6 +96,9 @@ body.oscuro {
     radial-gradient(800px 340px at 100% 115%, rgba(90, 170, 60, .05), transparent 70%),
     linear-gradient(180deg, #10161e 0%, #11151b 60%, #11161a 100%);
   --brillo-btn: linear-gradient(180deg, rgba(255, 255, 255, .26), rgba(255, 255, 255, 0) 45%);
+  --cielo-dia: radial-gradient(760px 260px at 74% -70px, rgba(76, 180, 245, .20), transparent 72%);
+  --cielo-noche: radial-gradient(760px 260px at 74% -70px, rgba(179, 156, 247, .18), transparent 72%);
+  --suelo-pasto: #528a35; --suelo-hoja: #41702a; --suelo-tierra: #6e4d32;
   --vidrio: rgba(22, 30, 40, .62); --filo: inset 0 1px 0 rgba(255, 255, 255, .05);
   --anillo-logo-suave: 0 0 0 2px rgba(255, 255, 255, .10), 0 2px 8px rgba(30, 130, 210, .18);
   color-scheme: dark;
@@ -430,6 +436,8 @@ body.oscuro .pestana.activo { background: var(--sup3); box-shadow: var(--sombra-
 .vacio { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--e-2); padding: 28px var(--e-4); text-align: center; color: var(--suave); }
 .vacio b { color: var(--texto); font-size: var(--t-16); }
 .vacio .btn { margin-top: 6px; }
+/* pixeles de 5px, y un poco de cielo detras */
+.dibujo { width: 160px; height: 90px; margin-bottom: var(--e-1); shape-rendering: crispEdges; background: radial-gradient(closest-side, var(--acento-tenue), transparent); }
 
 /* desplegable */
 .mas-detalles { background: var(--sup); border: 1px solid var(--borde); border-radius: var(--r-tarjeta); box-shadow: var(--sombra-1); }
@@ -466,10 +474,16 @@ tr.alto td.calor { color: var(--peligro); font-weight: var(--p-semi); } tr.medio
 td.cmd { max-width: 300px; overflow: hidden; text-overflow: ellipsis; color: var(--suave); font-family: var(--mono); font-size: var(--t-12); }
 
 /* ================================================================ inicio */
-.hero { padding: var(--e-6); gap: var(--e-4); }
+/* tu servidor sobre su pedacito de suelo: prendido hay cielo y pasto, dormido es de noche, apagado se queda gris */
+.hero { position: relative; overflow: hidden; padding: var(--e-6) var(--e-6) calc(var(--e-6) + 10px); gap: var(--e-4); background: var(--cielo-dia), var(--sup); }
+.hero::after { content: ""; position: absolute; inset: auto 0 0; height: 10px;
+  background: repeating-linear-gradient(90deg, var(--suelo-pasto) 0 30px, var(--suelo-hoja) 30px 40px, var(--suelo-pasto) 40px 65px, var(--suelo-hoja) 65px 70px) top / 100% 5px no-repeat, var(--suelo-tierra); }
+.hero[data-cielo=noche] { background: var(--cielo-noche), var(--sup); }
+.hero[data-cielo=gris] { background: var(--sup); }
+.hero[data-cielo=gris]::after { filter: grayscale(1); opacity: .55; }
 .hero-fila { display: flex; align-items: center; gap: var(--e-5); flex-wrap: wrap; }
 .srv-img { width: 76px; height: 76px; border-radius: var(--r-tarjeta); background: var(--sup2); image-rendering: pixelated; flex: none; box-shadow: inset 0 0 0 1px var(--borde); }
-.hero-txt { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.hero-txt { flex: 1 1 280px; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .srv-nombre-fila { display: flex; align-items: center; gap: var(--e-2); min-height: 40px; }
 .srv-nombre { font-size: var(--t-30); font-weight: var(--p-negrita); letter-spacing: -.025em; line-height: 1.15; }
 .srv-nombre-fila .btn-nombre { opacity: .55; }

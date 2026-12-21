@@ -83,7 +83,7 @@ definir("deshacer", {
           boton("Restaurar", "historial", "mini gris solo-dueno", () => this.restaurar(b)),
           botonIco("descarga", "mini gris no-mirar", "Copiar a esta PC", () => this.copiar(b)),
           botonIco("basura", "mini rojo solo-dueno", "Borrar respaldo", () => this.borrar(b)))); }))
-      : el("section", { class: "tarjeta" }, vacioBonito("guardar", "No hay respaldos todavía", "Cada día se hace uno automático. También puedes crear uno ahora.",
+      : el("section", { class: "tarjeta" }, vacioBonito("cofre", "No hay respaldos todavía", "Cada día se hace uno automático. También puedes crear uno ahora.",
         boton("Crear respaldo ahora", "mas", "mini no-mirar", () => this.respaldoAhora()))));
   },
   async respaldoAhora() {

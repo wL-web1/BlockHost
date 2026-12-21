@@ -11,7 +11,7 @@ definir("jugadores", {
     this.wl = el("div"); this.wlEstado = el("div", { class: "wl-estado" }); this.act = el("div", { class: "lista" });
     this.rk = el("tbody"); this.orden = "horas_jugadas";
     this.roles = el("div", {}, el("p", { class: "muted" }, "Cargando..."));
-    this.rkCab = el("tr");
+    this.rkCab = el("tr"); this.tablaRk = el("div", { class: "tabla-caja" }, el("table", {}, el("thead", {}, this.rkCab), this.rk));
     const ay = ayuda("Operador: puede usar todos los comandos. Jugador: juega normal. Bloqueado: no puede entrar. El modo de juego solo se cambia a quien está jugando.");
     const ayWl = ayuda("Con la lista activada solo entran los que estén en ella. Cada mundo tiene la suya. Bedrock: pon un punto antes del nombre (ej. .Steve123).");
     this.wlBoton = boton("…", "candado", "mini gris", () => this.wlCambiar());
@@ -19,7 +19,7 @@ definir("jugadores", {
       conectados: el("div", { class: "panel", id: "jp-conectados", role: "tabpanel", "aria-labelledby": "tab-conectados" }, this.res,
         el("section", { class: "tarjeta" }, h3(0, 0, "Jugando ahora", el("span", { class: "acciones" },
           boton("Mensaje a todos", "mensaje", "mini gris", () => this.mensaje(true)), boton("Comandos", "consola", "mini gris", () => irA("consola")))), this.conect),
-        el("section", { class: "tarjeta" }, h3(0, 0, "Entradas y salidas de hoy"), this.act)),
+        this.cajaAct = el("section", { class: "tarjeta oculto" }, h3(0, 0, "Entradas y salidas de hoy"), this.act)),
       lista: el("div", { class: "panel", id: "jp-lista", role: "tabpanel", "aria-labelledby": "tab-lista" },
         el("section", { class: "tarjeta" }, h3(0, 0, "Lista blanca", el("span", { class: "acciones" }, ayWl.boton, this.wlBoton, boton("Agregar", "mas", "mini", () => this.wlAgregar()))),
           ayWl.texto, this.wlEstado, this.wl)),
@@ -27,8 +27,7 @@ definir("jugadores", {
         el("section", { class: "tarjeta" }, h3(0, 0, "Roles y permisos", el("span", { class: "acciones" }, ay.boton, boton("Actualizar", "reiniciar", "mini gris", () => this.cargarRoles()))),
           ay.texto, this.roles)),
       estadisticas: el("div", { class: "panel", id: "jp-estadisticas", role: "tabpanel", "aria-labelledby": "tab-estadisticas" },
-        el("section", { class: "tarjeta" }, h3(0, 0, "Ranking", el("span", { class: "muted peq" }, "Toca el título de una columna para ordenar")),
-          el("div", { class: "tabla-caja" }, el("table", {}, el("thead", {}, this.rkCab), this.rk))))
+        el("section", { class: "tarjeta" }, h3(0, 0, "Ranking", el("span", { class: "muted peq" }, "Toca el título de una columna para ordenar")), this.cajaRk = el("div")))
     };
     this.tabs = pestanas([["conectados", "Jugando"], ["lista", "Lista blanca"], ["roles", "Roles"], ["estadisticas", "Estadísticas"]],
       v => this.abrir(v), "Secciones de jugadores", v => "jp-" + v);
@@ -60,7 +59,8 @@ definir("jugadores", {
         el("div", { class: "segmentos", role: "group", "aria-label": `Rol de ${n}` }, ROLES.map(([v, t]) => el("button", { type: "button", class: "segmento" + (v === rol ? " activo" : ""), "aria-pressed": String(v === rol),
           onclick: () => v !== rol && this.cambiarRol(n, rol, { value: v }) }, t))),
         modo);
-    }), ["usuario", "Todavía no hay jugadores", "Salen aquí cuando alguien entra o lo agregas a la lista blanca."], "c-rol"));
+    }), ["puerta", "Todavía no hay jugadores", "Salen aquí cuando alguien entra o lo agregas a la lista blanca.",
+      boton("Agregar a un amigo", "mas", "mini no-mirar", () => this.wlAgregar())], "c-rol"));
   },
   async cambiarRol(n, antes, sel) {
     const nuevo = sel.value;
@@ -90,22 +90,25 @@ definir("jugadores", {
         botonIco("mensaje", "mini gris", `Mensaje privado a ${c.nombre}`, con(() => this.mensaje(false), c)),
         botonIco("tp", "mini gris", `Teletransportar a ${c.nombre}`, con(() => this.teletransportar(), c)),
         botonIco("puerta", "mini rojo", `Expulsar a ${c.nombre}`, con(() => this.expulsar(), c))))),
-      ["jugadores", "Nadie está jugando", "Cuando alguien entre, sale aquí."], "c-jug"));
+      ["fogata", "Nadie está jugando", "Cuando alguien entre, sale aquí.", botonInvitar()], "c-jug"));
     const activa = j.whitelist_activa;
     vaciar(this.wlEstado, el("span", { class: "pill " + (activa ? "ok" : "aviso") }, activa ? "Activada: solo entran los de la lista" : "Desactivada: entra cualquiera"));
     vaciar(this.wlBoton, ico("candado"), activa ? "Desactivar lista" : "Activar lista");
     vaciar(this.wl, (j.lista_blanca || []).length ? el("div", { class: "chips-jug" }, (j.lista_blanca || []).sort((a, b) => a.localeCompare(b)).map(n =>
       el("span", { class: "chip-jug" + ((this.online || []).includes(n) ? " en-linea" : "") + (esNuevo("lista", n) ? " entra" : ""), title: n.startsWith(".") ? "Bedrock" : "Java" }, avatar(n), el("span", {}, n),
         botonIco("x", "quitar", `Quitar a ${n} de la lista blanca`, () => this.wlQuitar(n)))))
-      : vacioBonito("lista", "La lista está vacía", "Agrega a tus amigos para que puedan entrar."));
+      : vacioBonito("puerta", "La lista está vacía", "Agrega a tus amigos para que puedan entrar.",
+        boton("Agregar a un amigo", "mas", "mini no-mirar", () => this.wlAgregar())));
     this.pintarRanking();
+    this.cajaAct.classList.toggle("oculto", !(j.actividad_hoy || []).length);
     vaciar(this.act, (j.actividad_hoy || []).slice().reverse().map(a => el("div", { class: "item" },
-      el("span", { class: "punto " + (a.evento === "entro" ? "ok" : "gris") }), el("span", { class: "muted num" }, a.hora), el("b", {}, a.nombre), el("span", { class: "der muted peq" }, { entro: "entró", salio: "salió" }[a.evento] || a.evento))),
-      (j.actividad_hoy || []).length ? null : el("p", { class: "muted" }, "Nadie ha entrado hoy."));
+      el("span", { class: "punto " + (a.evento === "entro" ? "ok" : "gris") }), el("span", { class: "muted num" }, a.hora), el("b", {}, a.nombre), el("span", { class: "der muted peq" }, { entro: "entró", salio: "salió" }[a.evento] || a.evento))));
   },
   pintarRanking() {
     vaciar(this.rkCab, COLS_RANKING.map(([k, t, n]) => columna(t, n, this.orden === k ? (k === "nombre" ? "ascending" : "descending") : null, () => { this.orden = k; this.pintarRanking(); })));
     const k = this.orden, lista = ((this.datos || {}).estadisticas || []).slice();
+    if (!lista.length) return vaciar(this.cajaRk, vacioBonito("podio", "Todavía no hay récords", "Horas, muertes y bloques de cada jugador, desde que alguien juegue.", botonInvitar()));
+    if (!this.tablaRk.isConnected) vaciar(this.cajaRk, this.tablaRk);
     lista.sort((a, b) => k === "nombre" ? a.nombre.localeCompare(b.nombre) : (b[k] ?? -1) > (a[k] ?? -1) ? 1 : -1);
     vaciar(this.rk, lista.map(s => el("tr", { class: (this.online || []).includes(s.nombre) ? "online" : "" },
       el("td", {}, el("span", { class: "td-jug" }, avatar(s.nombre), s.nombre)), el("td", { class: "num" }, num(s.horas_jugadas)), el("td", { class: "num" }, s.muertes), el("td", { class: "num" }, s.mobs_matados),

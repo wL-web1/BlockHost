@@ -177,6 +177,7 @@ class PruebaFlujos(pi.ConNavegador):
             with g.p.expect_navigation():          # la pagina empieza de nuevo, ya sin tapar
                 g.p.locator("#pinBtn").click()
             g.p.locator("#app").wait_for()
+            g.quieta()
             self.assertEqual(panel.el_pin, "4821")
             self.assertEqual(g.problemas(), [])
 

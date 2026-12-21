@@ -20,7 +20,7 @@ definir("rendimiento", {
     vel.addEventListener("change", () => { this.intervalo = Number(vel.value); });
     this.btnPausa = boton("Pausar", "pausa", "gris mini", () => { this.pausado = !this.pausado; vaciar(this.btnPausa, ico(this.pausado ? "play" : "pausa"), this.pausado ? "Reanudar" : "Pausar"); });
     this.thead = el("tr"); this.tbody = el("tbody"); this.cuenta = el("span", { class: "muted peq" });
-    this.det = el("div", { class: "detalle" }, el("div", { class: "vacio" }, "Toca un proceso para ver todos sus datos."));
+    this.det = el("div", { class: "detalle" }, el("p", { class: "muted peq" }, "Toca un proceso para ver todos sus datos."));
     document.addEventListener("keydown", ev => { if (actual === "ajustes" && PAGINAS.ajustes.cat === "rendimiento" && ev.key === "Delete" && this.sel.size && $("#cubiertaModal").classList.contains("oculto") && ev.target.tagName !== "INPUT") this.matar(15); });
     this.fluidez = el("div", { class: "columna" }); this.estado = el("div"); this.salida = nuevaSalida();
     vaciar(r,
@@ -126,7 +126,7 @@ definir("rendimiento", {
   },
   pintarDetalle() {
     const p = this.datos.procesos.find(x => x.pid === this.foco);
-    if (!p) return vaciar(this.det, el("div", { class: "vacio" }, this.foco ? "El proceso ya terminó." : "Toca un proceso para ver todos sus datos. Ctrl+clic para elegir varios. Tecla Supr para finalizar."));
+    if (!p) return vaciar(this.det, el("p", { class: "muted peq" }, this.foco ? "El proceso ya terminó." : "Toca un proceso para ver todos sus datos. Ctrl+clic para elegir varios. Tecla Supr para finalizar."));
     const h = this.hist[p.pid] || { cpu: [], ram: [] };
     const hijos = this.datos.procesos.filter(x => x.ppid === p.pid);
     const padre = this.datos.procesos.find(x => x.pid === p.ppid);

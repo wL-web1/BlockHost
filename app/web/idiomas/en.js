@@ -100,7 +100,6 @@ IDIOMAS.agregar("en", {
   "Revisar": "Check",
   "¿Tu amigo no puede entrar?": "Can't your friend join?",
   "Escribe su nombre y BlockHost busca la causa.": "Type their name and BlockHost finds the cause.",
-  "Todavía no hay ninguna.": "There are none yet.",
   "En Minecraft: Multijugador, Agregar servidor, y pegan la dirección.": "In Minecraft: Multiplayer, Add Server, and paste the address.",
   "Copiar invitación": "Copy invitation",
   "Código QR con la dirección": "QR code with the address",
@@ -1581,4 +1580,22 @@ IDIOMAS.agregar("en", {
   "Toca el título de una columna para ordenar": "Tap a column title to sort",
   "Reglas guardadas": "Saved rules",
   "Nombre del jugador": "Player name",
+});
+
+// pantallas vacias e Inicio
+IDIOMAS.agregar("en", {
+  "Ver los populares": "See popular ones",
+  "Agregar a un amigo": "Add a friend",
+  "Invitar amigos": "Invite friends",
+  "Todavía no hay récords": "No records yet",
+  "Horas, muertes y bloques de cada jugador, desde que alguien juegue.": "Hours, deaths and blocks for each player, once someone plays.",
+  "Aquí falta un mundo": "A world goes here",
+  "Crea uno normal, plano o con la semilla que quieras.": "Make a normal one, a flat one, or use any seed.",
+  "Crear el primero": "Create the first one",
+  "Elige uno y tus amigos lo ven al entrar.": "Pick one and your friends see it when they join.",
+  "Maneja el servidor también desde tu laptop o la PC de otro.": "Manage the server from your laptop or someone else's PC too.",
+  "Cómo va la PC": "How the PC is doing",
+  "Aquí ves quién juega": "See who's playing here",
+  "Cuando el servidor esté prendido.": "Once the server is on.",
+  "Ver quién puede entrar": "See who can join",
 });

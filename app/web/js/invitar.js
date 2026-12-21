@@ -40,7 +40,8 @@ definir("invitar", {
       return el("div", { class: "fila-dir" }, el("div", { class: "dir-txt" }, el("b", {}, esDirInternet(d) ? "Desde otra casa" : "En tu casa"),
         crudo(d.para, "muted peq")), el("code", { class: "dir-valor" }, completa), botonCopiar(completa));
     }));
-    if (!mejor) return vaciar(this.dirs, el("p", { class: "muted" }, "Todavía no hay ninguna."));
+    if (!mejor) return vaciar(this.dirs, vacioBonito("letrero", "Sin direcciones", "Agrega lo que tus amigos escriben en Minecraft para entrar.",
+      boton("Agregar direcciones", "mas", "mini no-mirar", async () => { await PAGINAS.inicio.editarDirs(true); this.pintarDirs(await api("/api/proyecto")); })));
     const texto = completaDe(mejor);
     vaciar(this.dirs, el("div", { class: "invitacion" },
       el("div", { class: "columna" }, otras,

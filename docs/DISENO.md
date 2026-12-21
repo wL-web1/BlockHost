@@ -15,6 +15,10 @@ en `app/web/app.css` (`:root` = tema claro, `body.oscuro` = tema oscuro). Regla 
 - Un toque Aero, bajito: cielo en el fondo, vidrio en la barra izquierda, un anillo de luz en el logo y un brillo
   en los botones principales que acaba antes de la letra. Lo demas es plano: las superficies se separan por un paso
   de color y una sombra suave.
+- En Inicio, tu servidor esta sobre su pedacito de suelo (`.hero`): prendido hay cielo y pasto, dormido es de noche y
+  apagado se queda gris. Arriba va el servidor, luego como entrar y quien juega; lo tecnico, plegado.
+- Donde todavia no hay nada va un dibujo propio de pixeles (`js/dibujos.js`, rejilla de 32 x 18), que falta y un solo
+  boton para empezar. Uno distinto por tema (fogata, cofre, letrero...), nunca un icono generico. Lo cuida `prueba_vacias.py`.
 - Un detalle propio: la marca de la seccion activa en la barra izquierda es un bloque solido de 4px,
   y el separador de datos del servidor es un cuadradito (un "pixel"), no un punto.
 
