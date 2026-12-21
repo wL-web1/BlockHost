@@ -95,6 +95,7 @@ PANTALLAS = (
     Pantalla("inicio", "confirmar", VENTANA, "#accionSrv .btn", angosta=True),
     Pantalla("inicio", "servidores", VENTANA, "#infoConexion", modo="agente", guardados=("a1b2", "dormida")),
     Pantalla("inicio", "consola", ".consola", menu("consola"), angosta=True),
+    Pantalla("inicio", "ayuda-reporte", VENTANA, menu("ayuda"), "#ayuda-reporte .btn"),
     Pantalla("inicio", "ayuda", ".ayuda-rejilla", menu("ayuda"), angosta=True),
     # ---- Jugadores, Contenido y Respaldos
     Pantalla("contenido", "jugadores-conectados", ".c-jug", menu("jugadores"), angosta=True),

@@ -115,7 +115,20 @@ def guardar(ruta, datos):
 CONFIG = {**DEFAULT, **cargar(CONFIG_F, {})}
 
 
+MAX_LOG = 1_000_000
+
+
+def rotar(ruta, maximo=MAX_LOG):
+    """Un registro que ya paso de `maximo` bytes empieza de nuevo; se guarda solo el anterior."""
+    try:
+        if os.path.getsize(ruta) > maximo:
+            os.replace(ruta, ruta + ".anterior")
+    except OSError:                       # todavia no existe, u otro proceso lo tiene abierto: la proxima vez
+        pass
+
+
 def anotar(texto):
     """Registro de acciones (nunca incluye contrasenas)."""
+    rotar(LOG_F)
     with open(LOG_F, "a", encoding="utf-8") as f:
         f.write(f"{datetime.now():%Y-%m-%d %H:%M:%S}  {texto}\n")

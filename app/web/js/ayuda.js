@@ -3,6 +3,23 @@
 
 definir("ayuda", {
   cada: null,
+  // primero se ve, y luego se guarda o se copia ese mismo texto
+  async reportar() {
+    aviso("Armando el reporte...");
+    let r;
+    try { r = await api("/api/reporte", {}); } catch (e) { return aviso(e.message, "mal"); }
+    if (!r.ok) return aviso(r.error || "No se pudo armar el reporte.", "mal");
+    const que = await modal([orbe("registro"), "Reportar un problema"], el("div", { class: "columna" },
+      el("p", { class: "muted peq" }, "Esto es todo lo que lleva el archivo. No se manda a nadie: tú lo compartes."),
+      el("pre", { class: "registro-diag", "data-no-tr": "", tabindex: "0", "aria-label": "Reporte" }, r.texto)),
+      [{ texto: "Cerrar", clase: "gris", valor: null }, { texto: "Copiar", clase: "gris", icono: "copiar", valor: "copiar" },
+        { texto: "Guardar archivo", icono: "descarga", valor: "guardar" }]);
+    if (que === "copiar") return navigator.clipboard.writeText(r.texto).then(() => aviso("Copiado. Pégalo donde pidas ayuda."));
+    if (que !== "guardar") return;
+    const g = await api("/api/reporte", { guardar: true }).catch(e => ({ error: e.message }));
+    if (!g.ok) return aviso(g.error || "No se pudo guardar el reporte.", "mal");
+    modal([orbe("check", "verde"), "Reporte guardado"], el("div", { class: "columna" }, el("p", {}, "Está en tu carpeta de Descargas:"), crudo(g.ruta, "codigo-ruta")), [{ texto: "Cerrar" }]);
+  },
   crear(r) {
     const ini = () => PAGINAS.inicio;
     const verDirs = () => { irA("inicio"); setTimeout(() => Guia.verTarjeta(ini().tarjetaDirs), 60); };
@@ -29,7 +46,7 @@ definir("ayuda", {
           "BlockHost revisa el servidor y te dice qué pasa en palabras simples. Muchas veces trae un botón que lo arregla.",
           pasosNum("Toca Buscar problemas.", "Sigue el botón de la tarjeta Qué pasó.", "¿No se arregla? Copia el informe y pide ayuda."),
           boton("Buscar problemas", "seguridad", "", () => { irA("inicio"); ini().revisar(true).then(() => Guia.verTarjeta(ini().diag)); }),
-          boton("Copiar para pedir ayuda", "copiar", "gris", async () => { await ini().revisar(false); ini().copiarAyuda(); })),
+          boton("Reportar un problema", "registro", "gris", () => this.reportar())),
         caso("ayuda-amigo", "usuario", "naranja", "Mi amigo no puede entrar",
           "Java y Bedrock usan direcciones distintas. La de casa solo sirve en tu red; desde otra casa hace falta la de internet. \"No se pudo verificar la cuenta\" viene de Microsoft: suele arreglarse solo en unos minutos.",
           revisar("El servidor está prendido.", "Su nombre está en la lista blanca, escrito igual.", "Usa la dirección correcta (Java o Bedrock, casa o internet).",
@@ -44,6 +61,9 @@ definir("ayuda", {
           "En el router busca \"Reserva DHCP\" o \"IP fija\" y elige la PC del servidor. Así siempre tiene la misma dirección. Después corrige la dirección de casa en Cómo entrar.",
           el("p", { class: "muted" }, "BlockHost la vuelve a encontrar solo. Para que no cambie, reserva la IP en tu router."),
           boton("Editar Cómo entrar", "lapiz", "gris", () => { irA("inicio"); ini().editarDirs(); })),
+        caso("ayuda-reporte", "registro", "", "Pedir ayuda", null,
+          el("p", { class: "muted" }, "Arma un archivo con lo que hace falta para ayudarte. Sin IPs, nombres, carpetas ni contraseñas, y tú decides a quién dárselo."),
+          boton("Reportar un problema", "registro", "", () => this.reportar())),
         caso("ayuda-mod", "cubo", "", "Un mod rompió el servidor", null,
           el("p", { class: "muted" }, "Si el servidor no prende después de un cambio de mods, BlockHost lo deshace solo. También puedes desactivar el mod tú mismo."),
           boton("Ir a Mods", "cubo", "gris", () => irASub("contenido", "mods"))),

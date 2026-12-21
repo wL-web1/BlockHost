@@ -3,6 +3,7 @@ import os
 import re
 import time
 
+from privacidad import limpiar
 from sesiones import SESION, _winsrv
 
 
@@ -75,15 +76,6 @@ REGLAS_DIAG = [
 ]
 
 
-def _limpiar_registro(texto):
-    """Quita datos privados antes de mostrar o copiar un registro para pedir ayuda."""
-    texto = re.sub(r"\b(?:\d{1,3}\.){3}\d{1,3}(?::\d+)?\b", "[IP]", texto)
-    texto = re.sub(r"\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b", "[UUID]", texto, flags=re.I)
-    texto = re.sub(r"(?i)\b(rcon\.password|password|contrasena|token|secret|key)\s*[=:]\s*\S+", r"\1=[oculto]", texto)
-    texto = re.sub(r"/home/[^/\s]+", "/home/[usuario]", texto)
-    return texto
-
-
 def explicar_errores(texto, resultado=""):
     """Busca problemas conocidos en el texto del registro y los explica en espanol."""
     problemas, vistos = [], set()
@@ -98,7 +90,7 @@ def explicar_errores(texto, resultado=""):
                 continue
             vistos.add(clave)
             titulo, explicacion, arreglo = hacer(m)
-            p = {"id": id_, "nivel": nivel, "titulo": titulo, "texto": explicacion, "linea": _limpiar_registro(m.group(0).strip())[:240]}
+            p = {"id": id_, "nivel": nivel, "titulo": titulo, "texto": explicacion, "linea": limpiar(m.group(0).strip(), jugadores=False)[:240]}
             if arreglo:
                 p["arreglo"] = arreglo
             problemas.append(p)
@@ -173,6 +165,6 @@ def _armar_diagnostico(activo, sub, resultado, reinicios, log, crash, journal):
                                        " Si pasa seguido, desactiva el último mod que instalaste."),
                              "arreglo": {"ir": "contenido", "texto": "Ir a Mods"} if sosp else None})
     # lo que se copia para pedir ayuda: lo importante del crash + el final del registro, sin datos privados
-    registro = _limpiar_registro(((crash[:6000] + "\n...\n") if crash else "") + "\n".join(log.splitlines()[-120:]))
+    registro = limpiar(((crash[:6000] + "\n...\n") if crash else "") + "\n".join(log.splitlines()[-120:]))
     return {"servicio": {"activo": activo, "sub": sub, "resultado": resultado, "reinicios": int(reinicios) if reinicios.isdigit() else 0},
             "problemas": problemas, "crash": crash_nombre, "registro": registro[-15000:]}

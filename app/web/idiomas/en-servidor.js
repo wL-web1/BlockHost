@@ -421,6 +421,7 @@ IDIOMAS.agregar("en", {
   "La descarga llegó dañada y no se usó. Prueba otra vez más tarde.": "The download arrived damaged and wasn't used. Try again later.",
   "No se pudo descargar la actualización. Revisa tu internet.": "Couldn't download the update. Check your internet.",
   "Falta decir si se actualiza sola o no.": "Say whether it should update by itself or not.",
+  "Primero crea el reporte.": "Create the report first.",
   "BlockHost se actualiza solo.": "BlockHost updates itself.",
   "BlockHost ya no se actualiza solo. Te avisa cuando haya una versión nueva.": "BlockHost no longer updates itself. It tells you when there's a new version.",
   "La versión nueva no tiene la firma de BlockHost. No se instaló.": "The new version isn't signed by BlockHost. It wasn't installed.",

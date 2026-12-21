@@ -75,6 +75,8 @@ PASO = [0]
 
 # ---------------------------------------------------------------- utilidades
 def log(t):
+    if os.path.isfile(LOG) and os.path.getsize(LOG) > 1_000_000:       # que no crezca sin fin
+        os.replace(LOG, LOG + ".anterior")
     with open(LOG, "a", encoding="utf-8") as f:
         f.write(time.strftime("%H:%M:%S ") + t + "\n")
     if SIMULAR:

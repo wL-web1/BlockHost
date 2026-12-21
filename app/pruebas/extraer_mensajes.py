@@ -36,6 +36,8 @@ NO_SON = [re.compile(p) for p in (
     r"NOPASSWD:|^rule family=|^(text|image|application)/|max-age=|^BlockHost (Minecraft|Agente|consola interna|\()|^Uso: |tipo NBT|^varint ",
     r"^\s*\W*(CPU|RAM|Temperatura max|Disco|Red|Reparto|Log|Mods|MOTD|TPS|EN LINEA|FUERA DE LINEA)\b.*[:|(]",
 )]
+# privacidad.py: lo que busca en los registros. reporte.py: el archivo que lee quien ayuda (siempre en espanol)
+SIN_MENSAJES = {"privacidad.py", "reporte.py"}
 INFORMES = {"imprimir", "imprimir_jugadores"}            # el informe de novamc.py en la terminal: solo numeros y nombres tecnicos
 PALABRA = re.compile(r"[A-Za-zÁÉÍÓÚÜÑáéíóúüñ]{2,}")
 CLAVES = {"mensaje", "error", "titulo", "detalle", "texto", "aviso", "nota", "para", "confirmar"}
@@ -134,6 +136,8 @@ def mensajes():
            for linea, texto in _del_shell(ruta)]
     for carpeta in CARPETAS:
         for ruta in sorted(glob.glob(os.path.join(RAIZ, carpeta, "*.py"))):
+            if os.path.basename(ruta) in SIN_MENSAJES:
+                continue
             vistos = set()
             for linea, texto in _del_archivo(ruta):
                 if texto not in vistos:

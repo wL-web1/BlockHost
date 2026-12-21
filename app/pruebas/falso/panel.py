@@ -44,7 +44,7 @@ MC = "1.21.4"
 AGENTES = {"a1b2": "PC-SALA", "dormida": "PC-CUARTO", "huella": "PC-RARA"}
 # rutas que contestan aunque no haya un servidor abierto
 SIN_SESION = ("/api/ping", "/api/sesion", "/api/actualizacion", "/api/proyecto", "/api/registro", "/api/login", "/api/logout", "/api/buscar",
-              "/api/prender", "/api/pendientes", "/api/cabeza", "/api/imagen", "/api/abrir_descargas")
+              "/api/prender", "/api/pendientes", "/api/cabeza", "/api/imagen", "/api/abrir_descargas", "/api/reporte")
 ACCIONES = {"servicio", "whitelist", "rol", "modo_jugador", "rcon", "mensaje", "expulsar", "teleport", "respaldo_ahora", "borrar_respaldo",
             "copiar_respaldo", "restaurar", "opciones_windows", "firewall_windows", "despertador", "aceptar_eula", "energia", "matar", "prioridad",
             "regla", "arreglar", "password", "nombre_mensajes", "ajustes_vivo", "lista_mundo", "mundo_renombrar", "mundo_borrar", "mundo_duplicar",
@@ -430,6 +430,11 @@ class Panel:
         cambio = getattr(self, "_a_" + tipo, None)
         return {"ok": True, "mensaje": (cambio(d) if cambio else None) or "Hecho."}
 
+    def reporte(self, d):
+        if d.get("guardar"):
+            return {"ok": True, "ruta": "C:\\Users\\walter\\Downloads\\BlockHost-reporte-2026-01-15.txt"}
+        return {"ok": True, "texto": "Reporte de BlockHost\n\n== Servidor ==\nVersión: 1.21.4\nErrores en el registro: 2\n" + "[18:30:00] [Server thread/INFO]: Done\n" * 30}
+
     def _a_actualizar_solo(self, d):
         self.actualizacion = None if d["activo"] else "preguntar"
 
@@ -501,6 +506,7 @@ RUTAS = {
     ("POST", "/api/prender"): _fijo({"ok": True, "mensaje": "Se mandó la señal para prender la PC."}),
     ("POST", "/api/buscar"): _fijo({"encontrados": [{"ip": "192.168.1.60", "nombre": "mini-pc", "propia": False}, {"ip": "192.168.1.50", "nombre": "PC-SALA", "propia": True}]}),
     ("POST", "/api/abrir_descargas"): OK,
+    ("POST", "/api/reporte"): Panel.reporte,
     ("POST", "/api/agente/buscar"): Panel.buscar_agentes,
     ("POST", "/api/agente/emparejar"): Panel.emparejar,
     ("POST", "/api/agente/prender"): OK,

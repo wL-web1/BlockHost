@@ -581,8 +581,11 @@ def _respaldar():
 
 
 def _anotar(msg):
+    ruta = os.path.join(NOVA, "guardian.log")
     try:
-        with open(os.path.join(NOVA, "guardian.log"), "a", encoding="utf-8") as f:
+        if os.path.isfile(ruta) and os.path.getsize(ruta) > 1_000_000:       # que no crezca sin fin
+            os.replace(ruta, ruta + ".anterior")
+        with open(ruta, "a", encoding="utf-8") as f:
             f.write(f"[{time.strftime('%Y-%m-%d %H:%M:%S')}] {msg}\n")
     except OSError:
         pass

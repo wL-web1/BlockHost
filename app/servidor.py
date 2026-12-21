@@ -44,6 +44,7 @@ from nucleo import (
 from ordenes import _gm
 from proyecto import guardar_proyecto, proyecto
 from red import buscar_pcs
+from reporte import armar, guardar_reporte
 from seguridad import seguridad_completa
 from sesiones import (
     CONOCIDOS, REMOTA, SESION, _agente_local, _winsrv, HuellaCambiada, HuellaNueva, SesionAgente, SesionLocal, SesionWindows,
@@ -74,7 +75,8 @@ PUERTO = [0]
 RUTAS_LOCALES = {"/api/ping", "/api/actualizacion", "/api/sesion", "/api/proyecto", "/api/proyecto/guardar",
                  "/api/login", "/api/logout", "/api/imagen", "/api/cabeza", "/api/agente/buscar",
                  "/api/agente/emparejar", "/api/agente/prender", "/api/agente/olvidar", "/api/agente/activar",
-                 "/api/agente/estado_local", "/api/agente/activar_remoto", "/api/abrir_descargas"}
+                 "/api/agente/estado_local", "/api/agente/activar_remoto", "/api/abrir_descargas", "/api/reporte"}
+REPORTE = [""]                      # el ultimo reporte que vio la persona
 ACCIONES_LOCALES = ("copiar_respaldo", "actualizar_blockhost", "reiniciar_actualizacion", "descargar_actualizacion", "actualizar_solo",
                     "abrir_pagina_blockhost")
 
@@ -312,6 +314,15 @@ class Manejador(BaseHTTPRequestHandler):
                 return self._json({"ok": bool(ok)})
             if ruta == "/api/agente/activar":
                 return self._json(activar_agente(d))
+            if ruta == "/api/reporte":             # "Reportar un problema": primero se ve, y luego se guarda ese mismo texto
+                if not self._ventana():
+                    return self._json({"error": "BlockHost no encontró eso. Actualízalo en todas tus PCs."}, 404)
+                if d.get("guardar") is not True:
+                    REPORTE[0] = armar()
+                    return self._json({"ok": True, "texto": REPORTE[0]})
+                if not REPORTE[0]:
+                    return self._json({"ok": False, "error": "Primero crea el reporte."})
+                return self._json({"ok": True, "ruta": guardar_reporte(REPORTE[0])})
             if ruta == "/api/abrir_descargas":     # inicio: "Instala BlockHost en esa PC" (direccion fija, sin datos del usuario)
                 abrir_url(DESCARGAS_URL)
                 return self._json({"ok": True})

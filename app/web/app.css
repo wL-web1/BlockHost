@@ -723,6 +723,7 @@ input, select, textarea { transition: border-color var(--rapido) var(--ease), bo
 /* ================================================================ diagnostico en Inicio */
 .tarjeta.diag.grave { border-color: color-mix(in srgb, var(--peligro) 45%, var(--borde)); }
 .tarjeta.diag .alerta .btn { flex: none; }
+.codigo-ruta { font-family: var(--mono); font-size: var(--t-13); overflow-wrap: anywhere; user-select: all; }
 .registro-diag { max-height: 52vh; overflow: auto; margin: 0; padding: var(--e-3); background: var(--fondo); border: 1px solid var(--borde);
   border-radius: var(--r-ctl); font: var(--t-12)/1.5 "JetBrains Mono", ui-monospace, monospace; white-space: pre-wrap; word-break: break-word; }
 
