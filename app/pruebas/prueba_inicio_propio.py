@@ -110,7 +110,7 @@ class PruebaAvisos(pi.ConNavegador):
             self.assertTrue(g.p.locator("[data-aviso=discord-cayo]").is_disabled())          # sin Discord no hay nada que elegir ahi
             campo = g.p.locator("[data-cat=avisos] input[type=password]")
             campo.fill(self.ENLACE)
-            g.tocar(".fila-enlace .btn")
+            g.tocar("[data-cat=avisos] .fila-enlace .btn")
             self.assertEqual(panel.enviadas("/api/accion"), [{"tipo": "avisos_guardar", "discord": self.ENLACE, "idioma": "es"}])
             self.assertEqual(campo.count(), 0)
             self.assertNotIn("webhooks/", g.p.content().split("<body")[1])          # ya no esta en la pantalla

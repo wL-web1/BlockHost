@@ -756,7 +756,7 @@ input, select, textarea { transition: border-color var(--rapido) var(--ease), bo
 }
 @media (max-width: 760px) {
   .ajustes-rejilla, .categorias { grid-template-columns: 1fr; }
-  .barra-sup .info { display: none; }
+  .barra-sup .info:not(#buscarTodo) { display: none; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }

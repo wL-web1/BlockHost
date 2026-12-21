@@ -37,7 +37,11 @@ const Tarjetas = {
   },
   repasar() { if (this.agregarBtn) this.agregarBtn.classList.toggle("oculto", !this.guardadas().length); },
   // el boton de la esquina de cada tarjeta
-  quitar(id) { return botonIco("x", "mini gris", `${tr("Ocultar")}: ${tr(nombreTarjeta(id))}`, () => this.ocultar(id)); },
+  quitar(id) {
+    const b = botonIco("x", "mini gris", `${tr("Ocultar")}: ${tr(nombreTarjeta(id))}`, () => this.ocultar(id));
+    b.dataset.ocultar = id;
+    return b;
+  },
   ocultar(id) {
     const d = this.leer();
     this.guardar({ ...d, ocultas: [...d.ocultas, id] });

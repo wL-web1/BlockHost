@@ -290,8 +290,8 @@ class PruebaLector(ConNavegador):
 class PruebaMismoSitio(ConNavegador):
     """El boton principal siempre queda abajo a la derecha, y cada cosa se cambia en un solo lugar."""
 
-    PRINCIPALES = ((ajuste("chat"), "[data-cat=chat]", {}), (ajuste("ram"), "[data-cat=ram]", {}), (ajuste("mundo"), "[data-cat=mundo]", {}),
-                   (ajuste("otras"), "[data-cat=otras]", {"modo": "agente"}), (ajuste("seguridad"), "#pag-seguridad .tarjeta.solo-linux", {"modo": "remoto"}),
+    PRINCIPALES = ((ajuste("chat"), "[data-cat=chat]", {}), (ajuste("ram"), "[data-cat=ram]", {}), (ajuste("password"), "[data-cat=password]", {"modo": "remoto"}),
+                   (ajuste("otras"), "[data-cat=otras]", {"modo": "agente"}),
                    (CONSOLA, ".asistente .tarjeta:last-child", {}), ((menu("contenido"), "#tab-texturas", "#pag-texturas summary"), "#pag-texturas .mas-cuerpo", {}))
 
     def test_el_boton_principal_va_abajo_a_la_derecha(self):

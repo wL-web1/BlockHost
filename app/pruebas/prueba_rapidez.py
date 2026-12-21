@@ -11,7 +11,7 @@ CONFIRMAR = "#modal .botones .btn:last-child"
 TAREAS = {
     "crear el primer servidor": ({"modo": "entrada", "servidor": "sin crear", "vacio": True}, ("#bvEstaPC", ".inst-tarjeta[data-jugar=normal]", "#instEula", ".inst-pie .btn.grande"), "instalar_servidor"),
     "prender": ({"servidor": "apagado"}, ("#btnEncender:visible, [data-foco=prender-apagar]:visible",), "servicio"),
-    "hacer un respaldo": ({}, (pi.menu("deshacer"), "#pag-copias .barra-pag .btn.no-mirar"), "respaldo_ahora"),
+    "hacer un respaldo": ({}, (pi.menu("deshacer"), "#pag-copias .barra-pag .btn.pide-respaldos"), "respaldo_ahora"),
 }
 MAX_PANTALLA_MS = 1000
 # de tocar el menu a que la pantalla deje de cambiar. Se queda con el mejor intento: los demas miden a la PC, no a la app

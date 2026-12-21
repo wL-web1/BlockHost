@@ -59,8 +59,8 @@ const Fijo = {
       vaciar(lista, this.pasos(v).map(([titulo, texto, accion], i) => el("li", { class: "paso-tunel" }, el("span", { class: "paso-num", "aria-hidden": "true" }, String(i + 1)),
         el("div", { class: "columna" }, el("b", {}, titulo), el("p", { class: "muted peq" }, texto), accion ? el("div", {}, accion) : null))));
     };
-    const tabs = pestanas([["duckdns", "DuckDNS"], ["dynu", "Dynu"]], pinta, "Página para tu nombre fijo", () => "pasosFijo"), lista = el("ol", { class: "pasos-tunel", id: "pasosFijo", role: "tabpanel" });
-    caja.append(el("p", {}, "Tus amigos escriben siempre el mismo nombre, aunque tu dirección cambie."), tabs, lista);
+    const tabs = pestanas([["duckdns", "DuckDNS"], ["dynu", "Dynu"]], pinta, "Página para tu nombre fijo", () => "pasosFijo"), lista = el("ol", { class: "pasos-tunel" });
+    caja.append(el("p", {}, "Tus amigos escriben siempre el mismo nombre, aunque tu dirección cambie."), tabs, el("div", { id: "pasosFijo", role: "tabpanel" }, lista));
     pinta(this.servicio);
     return caja;
   },

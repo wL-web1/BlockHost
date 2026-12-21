@@ -312,7 +312,7 @@ class Pantallas(pi.ConNavegador):
     def test_crear_con_lo_que_ya_tenias(self):
         with Panel(servidor="sin crear", vacio=True) as p, self.navegador.abrir(p) as g:
             g.tocar(TRAER)
-            g.p.locator("input[type=file]").set_input_files(ZIP)
+            g.p.locator("#pag-instalar input[type=file]").set_input_files(ZIP)
             g.p.locator(".inst-resumen b", has_text="Minecraft 1.20.4").wait_for()
             self.assertEqual(g.p.locator(".inst-ficha input").input_value(), "Aldea de Ana")
             self.assertEqual(g.p.locator("summary:has-text('Cambiar la versión')").count(), 0)

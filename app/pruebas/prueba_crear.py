@@ -52,7 +52,7 @@ class PruebaCrear(pi.ConNavegador):
     def test_un_modpack_de_un_archivo(self):
         with Panel(**NUEVO) as p, self.navegador.abrir(p) as g:
             g.tocar(jugar("modpack"))
-            g.p.locator("input[type=file]").set_input_files({"name": "aldea.mrpack", "mimeType": "application/octet-stream", "buffer": b"PK de mentira"})
+            g.p.locator("input[type=file][accept='.mrpack']").set_input_files({"name": "aldea.mrpack", "mimeType": "application/octet-stream", "buffer": b"PK de mentira"})
             g.p.locator(".inst-pack", has_text="Aldea de Ana").wait_for()
             self.assertEqual(p.enviadas("/api/modpack/archivo"), [{"bytes": 13}])
             self.assertIn("Otros 12 son solo para quien juega", g.p.locator(".inst-resumen").inner_text())
@@ -65,7 +65,7 @@ class PruebaCrear(pi.ConNavegador):
             p.fallar("/api/modpack/archivo", 400, "Ese archivo no es un modpack de Modrinth (.mrpack).")
             g.esperados.add("/api/modpack/archivo")
             g.tocar(jugar("modpack"))
-            g.p.locator("input[type=file]").set_input_files({"name": "x.mrpack", "mimeType": "application/octet-stream", "buffer": b"x"})
+            g.p.locator("input[type=file][accept='.mrpack']").set_input_files({"name": "x.mrpack", "mimeType": "application/octet-stream", "buffer": b"x"})
             g.p.locator(".alerta.AVISO", has_text="Ese archivo no sirve").wait_for()
 
     def test_atras_vuelve_a_elegir_el_modpack(self):
