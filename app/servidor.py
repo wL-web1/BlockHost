@@ -41,10 +41,12 @@ from conexion import (
 from consolas import ver_bedrock
 from crear import estado_instalacion
 from datapacks import recibir_datapack, ver_datapacks
+from editor import leer_archivo, ver_archivos
 from diagnostico import diagnostico
 import datapack
 import internet
 import modpacks
+import permisos
 import traidos
 import progreso
 from avisos import avisar_aqui, usar_avisos_pc, ver_avisos, ver_avisos_pc, ver_eventos, vigilar
@@ -106,6 +108,7 @@ ACCIONES_LOCALES = ("copiar_respaldo", "actualizar_blockhost", "reiniciar_actual
 
 
 RECIBEN = {"/api/modpack/archivo": modpacks.recibir, "/api/traer/archivo": traidos.recibir, "/api/datapacks/archivo": recibir_datapack}          # rutas que reciben un archivo tal cual
+DEL_SERVIDOR = {"/api/datapacks": ver_datapacks, "/api/archivos": ver_archivos, "/api/archivos/leer": leer_archivo}          # las contesta un programa de minipc/ en la PC del servidor
 POR_LA_RED = {"/api/datapacks/archivo": datapack.MAX_ZIP}          # y las que tambien van a una PC con codigo: son pequenos
 
 
@@ -402,7 +405,7 @@ class Manejador(BaseHTTPRequestHandler):
         if not self._api_ok() or not (self.headers.get("Content-Type") or "").startswith("application/json"):
             return self._json({"error": "prohibido"}, 403)
         largo = int(self.headers.get("Content-Length") or 0)
-        if largo > (150000 if self.path == "/api/accion" else 20000):
+        if largo > (permisos.MAX_ACCION if self.path == "/api/accion" else 20000):
             return self._json({"error": "Eso es demasiado grande. Prueba con algo más pequeño."}, 413)
         try:
             crudo = self.rfile.read(largo)
@@ -565,10 +568,10 @@ class Manejador(BaseHTTPRequestHandler):
             if ruta == "/api/pendientes":
                 return self._json({"lista": _pendientes(), "aplicando": ESTADO_CAMBIOS["aplicando"],
                                    "ultimo": ESTADO_CAMBIOS["ultimo"]})
-            if ruta == "/api/datapacks":
+            if ruta in DEL_SERVIDOR:
                 if SESION._pw is None:
                     return self._json({"error": "sin_sesion"}, 401)
-                return self._json(ver_datapacks(d))
+                return self._json(DEL_SERVIDOR[ruta](d))
             if ruta == "/api/mundos/lista":
                 if SESION._pw is None:
                     return self._json({"error": "sin_sesion"}, 401)

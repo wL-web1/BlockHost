@@ -36,11 +36,39 @@ class PruebaFlujos(pi.ConNavegador):
             suya = "#pag-datapacks .carta:has-text('mas-cofres')"
             g.tocar(suya + " .interruptor")
             self.assertEqual(hecho(), {"tipo": "datapack_estado", "mundo": "world", "archivo": "mas-cofres.zip", "activo": False})
-            g.p.locator(suya + ".apagado").wait_for()
+            g.p.locator(suya + " .pill.gris").wait_for()
             g.tocar(suya + " .btn.rojo")
             g.tocar(CONFIRMAR)
             self.assertEqual(hecho()["tipo"], "datapack_quitar")
             g.p.locator(suya).wait_for(state="detached")
+            self.assertEqual(g.problemas(), [])
+
+    def test_cambiar_un_archivo_a_mano_y_deshacerlo(self):
+        with Panel() as panel, self.navegador.abrir(panel) as g:
+            for paso in (*ajuste("archivos"), "[data-cat=archivos] .fila-item .btn"):
+                g.tocar(paso)
+            antes = g.p.locator(".editor-archivo").input_value()
+            self.assertIn("•••1•••", antes)
+            guardar, deshacer = (g.p.locator(f"[data-cat=archivos] .pie-cat .btn:nth-of-type({n})") for n in (2, 1))
+            self.assertTrue(guardar.is_disabled() and deshacer.is_disabled())
+            g.escribir(".editor-archivo", antes + "difficulty=hard")
+            panel.errores["/api/accion"] = (400, "La línea 6 está mal escrita. No se guardó nada: revísala y prueba otra vez.")
+            g.esperados.add("/api/accion")
+            guardar.click()
+            g.p.locator("[data-cat=archivos] .alerta:has-text('línea 6')").wait_for()
+            self.assertEqual(g.p.locator(".editor-archivo").input_value(), antes + "difficulty=hard")          # lo escrito no se pierde
+            panel.errores.clear()
+            guardar.click()
+            g.p.locator("[data-cat=archivos] .alerta:has-text('reiniciar')").wait_for()
+            self.assertEqual(panel.enviadas("/api/accion")[-1]["texto"], antes + "difficulty=hard")
+            deshacer.click()
+            g.tocar(CONFIRMAR)
+            g.p.wait_for_function("t => document.querySelector('.editor-archivo').value === t", arg=antes)
+            g.escribir(".editor-archivo", "otra cosa")
+            g.tocar("[data-cat=archivos] .fila-enlace .btn")
+            self.assertIn("se pierde", g.p.locator("#modal").inner_text())
+            g.tocar(CONFIRMAR)
+            g.p.locator("[data-cat=archivos] .fila-item").first.wait_for(state="visible")
             self.assertEqual(g.problemas(), [])
 
     def test_reportar_un_problema_se_ve_antes_de_guardarse(self):

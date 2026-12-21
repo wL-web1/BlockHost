@@ -50,7 +50,7 @@ def menu(pagina):
 
 # en que seccion y en que grupo esta cada pieza (js/mapa.js)
 GRUPOS = {"servidor": {"version": ("version", "loader"), "memoria": ("ram", "distancias", "rendimiento"), "horarios": ("horarios", "dormido"),
-                       "identidad": ("identidad", "chat"), "pc": ("pc", "energia", "password"), "todos": ("todos",)},
+                       "identidad": ("identidad", "chat"), "pc": ("pc", "energia", "password"), "todos": ("todos",), "archivos": ("archivos",)},
           "ajustes": {"apariencia": ("apariencia",), "avisos": ("avisos",), "seguridad": ("seguridad",), "sesion": ("sesion",)}}
 
 
@@ -201,6 +201,8 @@ PANTALLAS = (
     Pantalla("ajustes", "servidor", "#pag-servidor .categorias", menu("servidor"), angosta=True),
     Pantalla("ajustes", "servidor-version", "[data-cat=version] .ctl-boton", *ajuste("version")),
     Pantalla("ajustes", "servidor-memoria-experto", "[data-cat=distancias] input", *ajuste("ram"), experto=True),
+    Pantalla("ajustes", "servidor-archivos", "[data-cat=archivos] .fila-item", *ajuste("archivos"), experto=True, angosta=True),
+    Pantalla("ajustes", "servidor-archivo-abierto", ".editor-archivo", *ajuste("archivos"), "[data-cat=archivos] .fila-item .btn", experto=True, angosta=True),
     Pantalla("ajustes", "servidor-identidad", ".juego-mensaje", *ajuste("identidad"), angosta=True),
     Pantalla("ajustes", "servidor-linux-pc", "[data-cat=password] input", *ajuste("energia"), modo="remoto", angosta=True),
     Pantalla("contenido", "contenido-modpacks", "#pag-modpacks .btn", menu("contenido"), "#tab-modpacks"),

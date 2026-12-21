@@ -11,7 +11,7 @@ En las pruebas:
 
 Todo es fijo (nombres, IPs y horas) para que dos capturas de lo mismo salgan iguales.
 """
-import argparse, atexit, base64, json, os, shutil, struct, sys, tempfile, threading, zlib
+import argparse, atexit, base64, hashlib, json, os, shutil, struct, sys, tempfile, threading, zlib
 from http.server import ThreadingHTTPServer
 
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..")))
@@ -53,7 +53,7 @@ SIN_SESION = ("/api/ping", "/api/sesion", "/api/actualizacion", "/api/proyecto",
               "/api/prender", "/api/pendientes", "/api/cabeza", "/api/imagen", "/api/abrir_descargas", "/api/abrir_guia", "/api/reporte")
 ACCIONES = {*S.ACCIONES_VARIOS, "servicio", "whitelist", "rol", "modo_jugador", "rcon", "mensaje", "expulsar", "teleport", "respaldo_ahora", "borrar_respaldo",
             "copiar_respaldo", "restaurar", "opciones_respaldos", "lugares_respaldos", "opciones_windows", "firewall_windows", "despertador", "seguir_despierto", "horarios", "puerto_bedrock", "abrir_guia_consolas", "aceptar_eula", "energia", "matar", "prioridad",
-            "regla", "arreglar", "password", "nombre_mensajes", "ajustes_vivo", "lista_mundo", "mundo_renombrar", "mundo_borrar", "mundo_duplicar", "mundo_traer", "datapack_agregar", "datapack_estado", "datapack_quitar",
+            "regla", "arreglar", "password", "nombre_mensajes", "ajustes_vivo", "lista_mundo", "mundo_renombrar", "mundo_borrar", "mundo_duplicar", "mundo_traer", "datapack_agregar", "datapack_estado", "datapack_quitar", "archivo_guardar", "archivo_deshacer",
             "mod_borrar", "mods_actualizar", "pendientes_aplicar", "pendientes_quitar", "instalar_servidor", "cambiar_version", "abrir_pagina_blockhost", "reiniciar_actualizacion", "actualizar_solo", "descargar_actualizacion", "paso", "abrir_tunel",
             "afuera_permiso", "nombre_fijo", "abrir_nombre_fijo", "boton", "botones_guardar", "avisos_guardar", "avisos_probar",
             *S.CON_REINICIO}
@@ -113,6 +113,10 @@ def _plugins():
                 "entorno": "*", "provee": [], "depende": [], "lo_usan": [], "falta": [], **extra}
     return ([plugin("LuckPerms", "5.4.150", 1474, "A permissions plugin"), plugin("Vault", "1.7.3", 281, "Economy and permissions API", lo_usan=["Tienda"]),
              plugin("Tienda", "2.1", 96, "Tiendas con cofres", depende=["Vault"])], [plugin("Chunky", "1.4.10", 318, "Pre-generates chunks")])
+
+
+ARCHIVOS = {"server.properties": "#Minecraft server properties\nmotd=Los primos\nrcon.password=•••1•••\nserver-port=25565\nview-distance=10\n", "whitelist.json": "[]\n",
+            "config/lithium.properties": "# Lithium\nmixin.ai=true\n", "config/voicechat/voicechat-server.properties": "port=24454\nmax_voice_distance=48.0\n"}
 
 
 def _datapacks():
@@ -241,6 +245,7 @@ class Panel:
         self.quieren = list(quieren)            # nombres que quisieron entrar sin estar en la lista blanca
         self.mods, self.apagados = ([], []) if vacio or tipo == "vanilla" else _plugins() if tipo == "paper" else _mods()
         self.mundos = [] if vacio else _mundos()
+        self.archivos, self.copias = dict(ARCHIVOS), {}
         self.datapacks = {} if vacio else {"world": _datapacks()}
         self.ajustes = {k: "" if k.startswith("resource") and vacio else v for k, v in AJUSTES.items()}
         self.respaldos = [] if vacio else _respaldos()
@@ -493,6 +498,20 @@ class Panel:
 
     def recibir_modpack(self, d):
         return {"ok": True, "nombre": "Aldea de Ana", "version": "2.0", "tipo": "neoforge", "minecraft": MC, "loader": "21.4.1", "mods": 34, "solo_jugador": 12}
+
+    def leer_archivo(self, d):
+        t = self.archivos[d["ruta"]]
+        return {"ok": True, "ruta": d["ruta"], "texto": t, "huella": hashlib.sha256(t.encode()).hexdigest(), "tapados": t.count("•••1•••"), "copias": len(self.copias.get(d["ruta"], [])),
+                "nota": "listas" if d["ruta"] == "whitelist.json" else "reinicio"}
+
+    def _a_archivo_guardar(self, d):
+        self.copias.setdefault(d["ruta"], []).append(self.archivos[d["ruta"]])
+        self.archivos[d["ruta"]] = d["texto"]
+        return "Guardado."
+
+    def _a_archivo_deshacer(self, d):
+        self.archivos[d["ruta"]] = self.copias[d["ruta"]].pop()
+        return "Listo, volvió a como estaba antes."
 
     def ver_datapacks(self, d):
         return {"ok": True, "hay": True, "version": MC, "datapacks": self.datapacks.get(d["nombre"], []), "de_fabrica": ["vanilla", "fabric-convention-tags-v2"]}
@@ -837,6 +856,8 @@ RUTAS = {
         {"id": "VERS0002", "nombre": "1.6.1", "tipo": "fabric", "minecraft": MC, "terminada": True}, {"id": "VERS0001", "nombre": "1.5.0", "tipo": "fabric", "minecraft": "1.20.1", "terminada": True}]}),
     ("POST", "/api/modpack/archivo"): Panel.recibir_modpack,
     ("POST", "/api/datapacks"): Panel.ver_datapacks,
+    ("POST", "/api/archivos"): lambda p, d: {"ok": True, "hay_mas": False, "archivos": [{"ruta": r, "bytes": len(t)} for r, t in p.archivos.items()]},
+    ("POST", "/api/archivos/leer"): Panel.leer_archivo,
     ("POST", "/api/datapacks/archivo"): Panel.recibir_datapack,
     ("POST", "/api/version/revisar"): Panel.revisar_version,
     ("POST", "/api/traer/archivo"): Panel.traer,

@@ -212,9 +212,10 @@ def _gm(*args, timeout=120):
     return _json_de("mundos_mods.py", *args, timeout=timeout)
 
 
-def _json_de(programa, *args, timeout=120):
+def _json_de(programa, *args, timeout=120, entrada=None):
     """Corre un programa de minipc/ que contesta {"ok": ...} en su ultima linea."""
-    codigo, out, err = SESION.ejecutar(f"python3 ~/BlockHost/{programa} " + " ".join(shlex.quote(str(a)) for a in args), timeout=timeout)
+    codigo, out, err = SESION.ejecutar(f"python3 ~/BlockHost/{programa} " + " ".join(shlex.quote(str(a)) for a in args), timeout=timeout,
+                                       **({} if entrada is None else {"entrada": entrada}))
     try:
         r = json.loads(out.strip().splitlines()[-1])
     except (ValueError, IndexError):

@@ -37,7 +37,8 @@ definir("servidor", {
           botonGrande("reiniciar", "Reiniciar la PC", "Unos 2 minutos sin servidor", "", () => energiaPC("reboot")),
           botonGrande("energia", "Apagar la PC", "El servidor deja de funcionar", "peligro", () => energiaPC("poweroff"))), nota("Antes se avisa en el chat y el mundo se guarda solo.")] },
       password: { titulo: "Contraseña de la PC", clase: "solo-dueno solo-linux", nodos: this.cajaPw() },
-      todos: { clase: "solo-dueno solo-experto", nodos: TodosLosAjustes.panel(this), cargar: () => TodosLosAjustes.cargar() }
+      todos: { clase: "solo-dueno solo-experto", nodos: TodosLosAjustes.panel(this), cargar: () => TodosLosAjustes.cargar() },
+      archivos: { clase: "solo-dueno solo-experto", nodos: Archivos.panel(), cargar: () => Archivos.cargar() }
     };
   },
   // 1: que quieres jugar, 3: elegir el modpack, 4: traer lo que ya tienes (crear.js)

@@ -336,6 +336,9 @@ label.ctl:hover, .ctl-boton:hover { border-color: var(--borde-fuerte); }
 .todos-ajustes .fila-item > :is(input[type=text], select, .ctl-dato) { width: 45%; }
 .todos-ajustes .ctl-dato { text-align: right; overflow-wrap: anywhere; }
 .todos-ajustes code { overflow-wrap: anywhere; }
+.editor-archivo { height: clamp(260px, 52vh, 720px); padding: var(--e-3); line-height: 1.55; tab-size: 2; resize: vertical; overflow: auto; }
+.editor-nombre { overflow-wrap: anywhere; }
+.fila-enlace > .editor-nombre { align-self: center; }
 .categorias { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--e-3); }
 .categoria { display: flex; align-items: center; gap: var(--e-4); height: 76px; padding: 0 var(--e-5) 0 var(--e-4); text-align: left; cursor: pointer;
   background: var(--sup); border: 1px solid var(--borde); border-radius: var(--r-tarjeta); box-shadow: var(--sombra-1); }

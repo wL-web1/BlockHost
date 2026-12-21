@@ -335,7 +335,7 @@ def _clase_manejador(app, estado):
                 largo = int(self.headers.get("Content-Length") or 0)
             except ValueError:
                 return
-            if largo <= 0 or largo > 150000:
+            if largo <= 0 or largo > permisos.MAX_ACCION:
                 return
             crudo = self.rfile.read(largo)
             try:
@@ -442,7 +442,7 @@ def _clase_manejador(app, estado):
                 largo = int(self.headers.get("Content-Length") or 0)
             except ValueError:
                 largo = -1
-            if largo < 0 or largo > 150000:
+            if largo < 0 or largo > permisos.MAX_ACCION:
                 return self._enviar({"error": "Eso es demasiado grande. Prueba con algo más pequeño."}, 413)
             cuerpo = self.rfile.read(largo)
             try:

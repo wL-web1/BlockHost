@@ -23,6 +23,7 @@ const GRUPOS = {
     ["identidad", "varita", "Nombre, mensaje e imagen", "Cómo se ve en la lista de Minecraft", ["identidad", "chat"]],
     ["pc", "monitor", "La PC del servidor", "Cuándo prende, descansa o se apaga", ["pc", "energia", "password"]],
     ["todos", "lista", "Todos los ajustes", "Cada uno de Minecraft, con buscador", ["todos"]],
+    ["archivos", "carpeta", "Archivos", "Los de configuración, para cambiarlos a mano", ["archivos"]],
     ["consola", "consola", "Consola", "Escribir comandos", []]],
   ajustes: [
     ["apariencia", "sol", "Apariencia e idioma", "Colores, letra, tarjetas e idioma", ["apariencia"]],

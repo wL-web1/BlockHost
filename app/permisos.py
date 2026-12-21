@@ -11,6 +11,7 @@ import time
 DUENO, AYUDANTE, MIRAR = "dueno", "ayudante", "mirar"
 PERMISOS = (DUENO, AYUDANTE, MIRAR)
 NOMBRES = {DUENO: "Dueño", AYUDANTE: "Ayudante", MIRAR: "Solo mirar"}
+MAX_ACCION = 2_500_000          # lo que puede medir lo que se manda a /api/accion: un archivo de texto de 1 MB, escrito en JSON
 
 RUTAS_MIRAR = {
     "/api/ping", "/api/sesion", "/api/servidores", "/api/estado", "/api/avance", "/api/avisos/eventos", "/api/jugadores", "/api/respaldos", "/api/mundos", "/api/diagnostico", "/api/fluidez", "/api/paso", "/api/tunel", "/api/amigo", "/api/despertador", "/api/horarios", "/api/bedrock",
@@ -41,6 +42,7 @@ FRASES = {
     "mundo_crear": ("Creó un mundo", "nombre"), "mundo_traer": ("Trajo un mundo", "nombre"), "mundo_cambiar": ("Cambió de mundo", "nombre"), "mundo_duplicar": ("Duplicó un mundo", "origen"),
     "mundo_renombrar": ("Cambió el nombre de un mundo", "nombre"), "mundo_renombrar_activo": ("Cambió el nombre de un mundo", "nombre"), "mundo_borrar": ("Borró un mundo", "nombre"),
     "datapack_agregar": ("Agregó un datapack", "archivo"), "datapack_estado": ("Activó o desactivó un datapack", "archivo"), "datapack_quitar": ("Quitó un datapack", "archivo"),
+    "archivo_guardar": ("Cambió un archivo del servidor", "ruta"), "archivo_deshacer": ("Deshizo un cambio en un archivo", "ruta"),
     "icono_servidor": ("Cambió la imagen del servidor", None), "pendientes_aplicar": ("Aplicó los cambios pendientes", None), "pendientes_quitar": ("Quitó un cambio pendiente", None),
     "energia": ("Apagó la PC del servidor", "modo"), "instalar_servidor": ("Creó un servidor", "version"), "cambiar_version": ("Cambió la versión del servidor", "version"), "aceptar_eula": ("Aceptó la licencia de Minecraft", None),
     "actualizar_blockhost": ("Actualizó BlockHost en la PC del servidor", None), "despertador": ("Cambió el apagado automático", None), "seguir_despierto": ("Pidió que siga despierto", None), "horarios": ("Cambió los horarios del servidor", None),

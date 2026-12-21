@@ -42,7 +42,7 @@ definir("datapacks", {
   carta(x) {
     const sw = interruptor(x.activo, { "aria-label": `Usar ${x.nombre}`, class: "interruptor solo-dueno" });
     sw.addEventListener("change", () => this.cambiar(x, sw));
-    return el("div", { class: "carta carta-mod" + (x.activo ? "" : " apagado") },
+    return el("div", { class: "carta carta-mod" },
       el("div", { class: "carta-cab" }, orbe("cubo", x.activo ? "verde" : "gris", true),
         el("div", { class: "columna apretada" }, el("b", { class: "carta-titulo", "data-no-tr": "", title: x.archivo }, x.nombre), el("span", { class: "muted peq" }, x.kb >= 1024 ? mbTxt(x.kb / 1024) : `${x.kb} KB`)),
         el("span", { class: "espacio" }), sw),
