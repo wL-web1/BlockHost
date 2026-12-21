@@ -378,7 +378,8 @@ async function pedirPwRoot(error) {
 }
 async function apiReal(ruta, cuerpo) {
   const op = { method: cuerpo ? "POST" : "GET", headers: { "X-Token": TOKEN || "" } };
-  if (cuerpo) { op.headers["Content-Type"] = "application/json"; op.body = JSON.stringify(cuerpo); }
+  if (cuerpo instanceof Blob) { op.headers["Content-Type"] = "application/octet-stream"; op.body = cuerpo; }          // un archivo va tal cual
+  else if (cuerpo) { op.headers["Content-Type"] = "application/json"; op.body = JSON.stringify(cuerpo); }
   let r;
   try { r = await fetch(ruta, op); } catch { throw new Error("El programa se cerró. Vuelve a abrir BlockHost."); }
   const j = await r.json().catch(() => ({}));

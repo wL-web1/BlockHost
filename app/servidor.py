@@ -39,7 +39,9 @@ from conexion import (
 from crear import estado_instalacion
 from diagnostico import diagnostico
 import internet
+import modpacks
 from imagenes import cabeza_jugador, iconos_mods, imagen_modrinth
+from para_jugar import para_jugar
 from nucleo import (
     CATEGORIAS_MODS, CONFIG, CONFIG_F, HOST_OK, LOCK_F, LOG_F, MINIPC, MUNDO_OK, OPCION_RARA, OPERACION, PROTOCOLO, PUEDE_LOCAL, PUEDE_WINDOWS,
     SISTEMA, TAREAS_F, TOKEN, USER_OK, USUARIO_LOCAL, WEB, anotar, cargar, guardar, para_la_persona,
@@ -285,7 +287,29 @@ class Manejador(BaseHTTPRequestHandler):
         except Exception as e:
             return self._json({"error": para_la_persona(e)}, 500)
 
+    def _recibir_modpack(self):
+        """El .mrpack llega tal cual, sin JSON. Solo en la PC donde esta el servidor: es grande para mandarlo por la red."""
+        if not self._api_ok() or self.headers.get("Content-Type") != "application/octet-stream":
+            return self._json({"error": "prohibido"}, 403)
+        if self._con_pin(self.path):
+            return self._json({"error": "sin_pin"}, 423)
+        if SESION._pw is None:
+            return self._json({"error": "sin_sesion"}, 401)
+        if SESION.modo == "agente":
+            return self._json({"error": "Para usar un archivo, abre BlockHost en la PC del servidor."}, 400)
+        try:
+            return self._json(modpacks.recibir(self.rfile, int(self.headers.get("Content-Length") or 0)))
+        except ValueError as e:
+            self.close_connection = True          # lo que falte por llegar no se lee
+            return self._json({"error": str(e)}, 400)
+        except OSError as e:
+            anotar(f"modpack: {type(e).__name__}: {e}")
+            self.close_connection = True
+            return self._json({"error": "No se pudo guardar el modpack. Revisa que haya espacio en el disco."}, 500)
+
     def do_POST(self):
+        if self.path == "/api/modpack/archivo":
+            return self._recibir_modpack()
         if not self._api_ok() or not (self.headers.get("Content-Type") or "").startswith("application/json"):
             return self._json({"error": "prohibido"}, 403)
         largo = int(self.headers.get("Content-Length") or 0)
@@ -428,7 +452,7 @@ class Manejador(BaseHTTPRequestHandler):
                 if SESION._pw is None:
                     return self._json({"error": "sin_sesion"}, 401)
                 return self._json(_gm("lista-ver", _nombre_mundo(d.get("nombre"))))
-            if ruta in ("/api/instalado", "/api/instalar/versiones", "/api/instalar/detalle", "/api/instalar/eula"):
+            if ruta in ("/api/instalado", "/api/instalar/versiones", "/api/instalar/detalle", "/api/instalar/eula", "/api/modpack/buscar", "/api/modpack/versiones"):
                 if SESION._pw is None:
                     return self._json({"error": "sin_sesion"}, 401)
                 if ruta == "/api/instalado":
@@ -436,6 +460,10 @@ class Manejador(BaseHTTPRequestHandler):
                 if ruta == "/api/instalar/eula":
                     return self._json(abrir_eula())
                 try:
+                    if ruta == "/api/modpack/buscar":
+                        return self._json(modpacks.buscar_modpacks(d.get("texto", "")))
+                    if ruta == "/api/modpack/versiones":
+                        return self._json(modpacks.versiones_modpack(d.get("slug")))
                     if ruta == "/api/instalar/detalle":
                         return self._json(detalle_version(d.get("tipo"), d.get("version")))
                     return self._json(versiones_minecraft(d.get("tipo") or "vanilla", d.get("snapshots") is True))
@@ -492,6 +520,10 @@ class Manejador(BaseHTTPRequestHandler):
                 if SESION._pw is None:
                     return self._json({"error": "sin_sesion"}, 401)
                 return self._json(iconos_mods())
+            if ruta == "/api/para_jugar":
+                if SESION._pw is None:
+                    return self._json({"error": "sin_sesion"}, 401)
+                return self._json(para_jugar())
             if ruta == "/api/imagen":     # iconos de Modrinth (la pagina no puede cargar imagenes de afuera)
                 return self._json({"img": imagen_modrinth(d.get("url"))})
             if ruta == "/api/mods/buscar":

@@ -59,6 +59,7 @@ OTRA_PC = ("#bvOtraPC",)
 CON_CODIGO = (*OTRA_PC, "#bvSi")
 CON_PLUGINS = (".inst-tarjeta:nth-child(2)",)
 CON_MODS = (".inst-tarjeta:nth-child(3)",)
+CON_MODPACK = ".inst-tarjeta[data-jugar=modpack]"
 VENTANA = "#cubiertaModal .modal"
 PENDIENTES = ({"id": "p1", "tipo": "mod_instalar", "datos": {"slug": "ferrite-core"}, "desc": "Instalar el mod FerriteCore", "cuando": "vacio"},
               {"id": "p2", "tipo": "mod_estado", "datos": {"archivo": "lithium-0.14.3.jar", "accion": "desactivar"}, "desc": "Desactivar el mod lithium-0.14.3.jar", "cuando": "manual"})
@@ -148,12 +149,15 @@ PANTALLAS = (
     Pantalla("invitar", "invitar-cerrada", "#pag-invitar .pie-cat .btn", INVITAR, angosta=True),
     Pantalla("invitar", "invitar-abierta", "#pag-invitar .alerta.OK", INVITAR, paso="abierto"),
     Pantalla("invitar", "invitar-por-que", "#pag-invitar .alerta.AVISO .btn", INVITAR, ("#porQue input", "Beto_99"), "#porQue .btn", paso="abierto", angosta=True),
+    Pantalla("invitar", "invitar-modpack", "#paraJugar .fila-dir", INVITAR, con_modpack=True, angosta=True),
     Pantalla("invitar", "invitar-tunel", ".pasos-tunel", INVITAR, paso="sin_router", vacio=True, angosta=True),
     Pantalla("inicio", "inicio-solo-mirar", "#miPermiso", modo="agente", permiso="mirar"),
     Pantalla("ajustes", "ajustes-otras-red", "[data-cat=otras] .alerta.AVISO", *ajuste("otras"), modo="agente", otra_red=True),
     Pantalla("ajustes", "ajustes-otras-codigo", VENTANA + " .codigo", *ajuste("otras"), "[data-cat=otras] .pie-cat .btn:last-child", modo="agente"),
     # ---- el asistente Crear servidor
     Pantalla("crear", "crear-tipo", ".inst-jugar", servidor="sin crear", vacio=True, angosta=True),
+    Pantalla("crear", "crear-modpack", ".c-tienda", CON_MODPACK, servidor="sin crear", vacio=True, angosta=True),
+    Pantalla("crear", "crear-modpack-listo", ".inst-pack", CON_MODPACK, ".c-tienda .btn", "#pag-instalar summary", servidor="sin crear", vacio=True, angosta=True),
     Pantalla("crear", "crear-listo", ".inst-resumen .pill", *CON_PLUGINS, "#instEula", servidor="sin crear", vacio=True, angosta=True),
     Pantalla("crear", "crear-version", ".inst-ver.elegido", *CON_PLUGINS, "#pag-instalar summary", servidor="sin crear", vacio=True, angosta=True),
     Pantalla("crear", "crear-sin-internet", ".alerta.AVISO .btn", *CON_PLUGINS, servidor="sin crear", vacio=True, sin_internet=True),

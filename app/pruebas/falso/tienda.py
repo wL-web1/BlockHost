@@ -55,7 +55,7 @@ class Tienda:
         with open(os.path.join(self.carpeta, archivo), "wb") as f:
             f.write(datos)
         fila = lambda s, como: {"project_id": self.proyectos[s]["id"], "dependency_type": como}
-        p["versiones"].insert(0, {"id": f"V{len(self.proyectos)}{len(p['versiones'])}", "project_id": p["id"], "version_number": version, "version_type": clase, "loaders": list(loaders),
+        p["versiones"].insert(0, {"id": f"V{len(self.proyectos):03d}{len(p['versiones']):03d}", "project_id": p["id"], "version_number": version, "version_type": clase, "loaders": list(loaders),
                                   "game_versions": [mc or self.mc], "date_published": fecha or f"2026-01-{len(p['versiones']) + 1:02d}T00:00:00Z",
                                   "dependencies": [fila(s, "required") for s in pide] + [fila(s, "incompatible") for s in choca],
                                   "files": [{"primary": True, "url": f"{modrinth.CDN}{p['id']}/{archivo}", "filename": archivo,

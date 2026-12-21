@@ -6,6 +6,7 @@ import shlex
 import subprocess
 
 import diario
+import modpacks
 from nucleo import anotar, cargar
 from ordenes import _texto
 from sesiones import SESION, _winsrv, script_cmd
@@ -103,7 +104,8 @@ def instalar_servidor(d):
           "dificultad": d.get("dificultad") if d.get("dificultad") in ("peaceful", "easy", "normal", "hard") else "easy",
           "modo": d.get("modo") if d.get("modo") in ("survival", "creative", "adventure") else "survival",
           "max_jugadores": max(1, min(maximo, 100)), "ram_mb": ram,
-          "mods": list(MODS_FABRIC) if tipo == "fabric" else [], "reemplazar": d.get("reemplazar") is True}
+          "mods": list(MODS_FABRIC) if tipo == "fabric" else [], "reemplazar": d.get("reemplazar") is True,
+          **({"modpack": m} if (m := modpacks.validar(d)) else {})}
     est = estado_instalacion()
     if (est["carpeta"] or est["servicio"]) and not op["reemplazar"]:
         raise ValueError("Ya hay un servidor en esta PC. Marca la casilla para guardarlo aparte y crear uno nuevo.")
@@ -111,6 +113,9 @@ def instalar_servidor(d):
         raise ValueError("Ya se está instalando. Espera a que termine.")
     if not est["apt"]:
         raise ValueError("Por ahora solo puedo crear servidores en Debian, Ubuntu o Linux Mint.")
+    if op.get("modpack", {}).get("archivo"):
+        with open(modpacks.SUBIDO, "rb") as f:
+            SESION.escribir_bytes("BlockHost/modpack.mrpack", f.read())
     with diario.operacion():          # ni un cambio ni el guardian a la vez
         return _empezar(op, est["carpeta"] and op["reemplazar"])
 

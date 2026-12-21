@@ -189,13 +189,14 @@ class Panel:
     """Un BlockHost de mentira con su estado en memoria. Se usa con `with` o con cerrar()."""
     ahora = AHORA
 
-    def __init__(self, modo="windows", servidor="prendido", vacio=False, guardados=(), linux=None, actualizacion=None, pendientes=(), puerto=0, otra_red=False, permiso="dueno", fluidez="bien", sin_internet=False, paso="cerrado", pin=None, tipo="fabric", novedades=()):
+    def __init__(self, modo="windows", servidor="prendido", vacio=False, guardados=(), linux=None, actualizacion=None, pendientes=(), puerto=0, otra_red=False, permiso="dueno", fluidez="bien", sin_internet=False, paso="cerrado", pin=None, tipo="fabric", novedades=(), con_modpack=False):
         if modo not in MODOS or servidor not in SERVIDOR:
             raise ValueError(f"modo {MODOS} y servidor {SERVIDOR}")
         self.modo = None if modo == "entrada" else modo
         self.linux = modo == "local" if linux is None else linux      # sistema de ESTA PC (no el de la PC del servidor)
         self.fluidez, self.sin_internet, self.paso = fluidez, sin_internet, paso
         self.otra_red, self.permiso = otra_red, permiso
+        self.con_modpack = con_modpack
         self.tipo, self.novedades = tipo, [dict(n) for n in novedades]
         self.bitacora = [] if vacio else [
             {"hora": AHORA - 300, "id": "b2", "pc": "PC-DE-JUAN", "tipo": "whitelist", "bien": True, "dato": "Beto_99", "frase": "Cambió la lista blanca"},
@@ -415,12 +416,26 @@ class Panel:
         return {"instalado": hay, "carpeta": hay, "servicio": hay, "instalando": self.servidor == "creando", "apt": True, "windows": self.en_windows,
                 "progreso": creando if self.servidor == "creando" else None, "servidor": {"tipo": "fabric", "version": MC} if hay else None}
 
+    def para_jugar(self, d):
+        """con_modpack: el servidor se creo con uno. Si no, un mod que tambien pide el juego (los plugins no piden nada)."""
+        pack = {"nombre": "Cobblemon Official", "version": "1.6.1", "slug": "cobblemon-fabric"} if self.con_modpack else None
+        mods = [] if pack or self.tipo != "fabric" else [{"titulo": "Sophisticated Backpacks", "slug": "sophisticated-backpacks"}]
+        return {"tipo": self.tipo, "minecraft": MC, "modpack": pack, "mods": mods}
+
     def versiones(self, d):
         ids = VERSIONES[d["tipo"]]
         lista = [{"id": v, "snapshot": False, "recomendada": v == ids[0]} for v in ids]
         if d.get("snapshots"):
             lista.insert(0, {"id": "25w02a", "snapshot": True, "recomendada": False})
         return {"tipo": d.get("tipo"), "versiones": lista, "recomendada": ids[0], "snapshots": bool(d.get("snapshots")), "guardada": AHORA - 9 * DIA if self.sin_internet else None}
+
+    def buscar_modpacks(self, d):
+        return {"ok": True, "resultados": [] if d.get("texto") == "nada" else [
+            _de_tienda("cobblemon-fabric", "Cobblemon Official", "Cobblemon", 7_200_000, "The official modpack of the Cobblemon mod."),
+            _de_tienda("adrenaline", "Adrenaline", "skywardmc", 2_100_000, "Performance for servers and players.")]}
+
+    def recibir_modpack(self, d):
+        return {"ok": True, "nombre": "Aldea de Ana", "version": "2.0", "tipo": "neoforge", "minecraft": MC, "loader": "21.4.1", "mods": 34, "solo_jugador": 12}
 
     def detalle_version(self, d):
         t = d.get("tipo")
@@ -622,6 +637,11 @@ RUTAS = {
     ("POST", "/api/instalar/versiones"): Panel.versiones,
     ("POST", "/api/instalar/detalle"): Panel.detalle_version,
     ("POST", "/api/instalar/eula"): OK,
+    ("POST", "/api/modpack/buscar"): Panel.buscar_modpacks,
+    ("POST", "/api/modpack/versiones"): _fijo({"ok": True, "versiones": [
+        {"id": "VERS0002", "nombre": "1.6.1", "tipo": "fabric", "minecraft": MC, "terminada": True}, {"id": "VERS0001", "nombre": "1.5.0", "tipo": "fabric", "minecraft": "1.20.1", "terminada": True}]}),
+    ("POST", "/api/modpack/archivo"): Panel.recibir_modpack,
+    ("POST", "/api/para_jugar"): Panel.para_jugar,
     ("POST", "/api/memoria"): _fijo(MEMORIA),
     ("POST", "/api/loader"): _fijo({"ok": True, "actual": "0.16.9", "ultima": "0.16.14", "hay_copia": False, "desactualizado": True}),
     ("POST", "/api/icono"): lambda p, d: {"png": "" if p.vacio else ICONO_SERVIDOR},
@@ -661,7 +681,9 @@ class _Manejador(S.Manejador):
         super().do_GET()
 
     def do_POST(self):
-        self._responder(json.loads(self.rfile.read(int(self.headers.get("Content-Length") or 0)) or b"{}"))
+        cuerpo = self.rfile.read(int(self.headers.get("Content-Length") or 0))
+        es_archivo = self.headers.get("Content-Type") == "application/octet-stream"
+        self._responder({"bytes": len(cuerpo)} if es_archivo else json.loads(cuerpo or b"{}"))
 
 
 if __name__ == "__main__":

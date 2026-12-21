@@ -18,11 +18,12 @@ const TIPOS_SRV = [
   ["forge", "yunque", "Forge", "Mods grandes"],
   ["neoforge", "martillo", "NeoForge", "Mods grandes, la versión nueva de Forge"]];
 // La primera pregunta: que quieres jugar. `tipos` son los que sirven para eso; el primero ya viene elegido.
-// Para agregar los modpacks basta otra fila aqui (con sus tipos) y su dibujo en dibujos.js.
+// Un modpack trae su programa y su version: se elige en modpacks.js.
 const PARA_JUGAR = [
   { id: "normal", dibujo: "terreno", titulo: "Normal", texto: "El Minecraft de siempre, sin nada extra.", tipos: ["vanilla"] },
   { id: "plugins", dibujo: "letrero", titulo: "Con plugins", texto: "Comandos y protecciones. Tus amigos no instalan nada.", tipos: ["paper", "purpur"] },
-  { id: "mods", dibujo: "mesa", titulo: "Con mods", texto: "Cosas nuevas en el juego. Cada quien pone los mismos mods en su PC.", tipos: ["fabric", "quilt", "forge", "neoforge"] }];
+  { id: "mods", dibujo: "mesa", titulo: "Con mods", texto: "Cosas nuevas en el juego. Cada quien pone los mismos mods en su PC.", tipos: ["fabric", "quilt", "forge", "neoforge"] },
+  { id: "modpack", dibujo: "paquete", titulo: "Un modpack", texto: "Muchos mods ya juntos. Cada quien pone el mismo modpack en su PC.", tipos: [] }];
 const NOMBRE_TIPO = Object.fromEntries(TIPOS_SRV.map(t => [t[0], t[2]]));
 const CON_LOADER = new Set(["fabric", "quilt", "forge", "neoforge"]);
 const MODOS_TXT = { survival: "Supervivencia", creative: "Creativo", adventure: "Aventura" };
@@ -34,7 +35,7 @@ definir("instalar", {
     this.cuerpo = el("div", { class: "inst" });
     vaciar(r, this.cuerpo);
     const m = $("#menuInstalar"); m.setAttribute("aria-label", "Crear servidor"); const tip = $(".tip", m); if (tip) tip.textContent = "Crear servidor";
-    this.sel = { para: null, tipo: null, version: null, loader: null, suya: false, snapshots: false, motd: "Servidor de mis amigos", ram: null,
+    this.sel = { para: null, pack: null, tipo: null, version: null, loader: null, suya: false, snapshots: false, motd: "Servidor de mis amigos", ram: null,
       modo: "survival", dificultad: "easy", max: 10, jugador: "", eula: false, reemplazar: false };
     this.paso = 1; this.listas = {}; this.detalles = {};
   },
@@ -51,7 +52,8 @@ definir("instalar", {
     if (this.vista !== "asistente") { this.vista = "asistente"; this.pintar(); }
   },
   hayServidor() { return !!(this.est && (this.est.carpeta || this.est.servicio)); },
-  // ---- armazon: cabecera, contenido y, en la segunda pantalla, Atras y Crear servidor
+  esPack() { return !!this.sel.para && this.sel.para.id === "modpack"; },
+  // ---- armazon: cabecera, contenido y pie. Pantallas: 1 que quieres jugar, 2 crear, 3 elegir el modpack
   pintar() {
     const nuevo = !this.hayServidor(), puede = !this.est || this.est.apt;
     this.contenido = el("div", { class: "inst-contenido" });
@@ -62,13 +64,13 @@ definir("instalar", {
         el("p", { class: "muted" }, nuevo ? "Todo se descarga de las páginas oficiales." : "El servidor que ya tienes se guarda aparte, no se borra.")),
       puede ? null : alerta("CRITICO", "Aquí no se puede crear un servidor", "En Linux funciona con Linux Mint, Ubuntu o Debian."),
       this.contenido,
-      this.paso > 1 ? el("div", { class: "inst-pie" }, boton("Atrás", "volver", "gris", () => this.ir(1)), el("span", { class: "espacio" }), this.btnCrear) : null);
-    if (this.paso === 1) this.pasoJugar(); else this.pasoCrear();
+      this.paso > 1 ? el("div", { class: "inst-pie" }, boton("Atrás", "volver", "gris", () => this.ir(this.paso === 2 && this.esPack() ? 3 : 1)), el("span", { class: "espacio" }), this.paso === 2 ? this.btnCrear : null) : null);
+    if (this.paso === 1) this.pasoJugar(); else if (this.paso === 3) Modpacks.elegir(this); else this.pasoCrear();
   },
   ir(n) { this.paso = n; this.pintar(); animarEntrada(this.contenido, "entra-der"); $(".contenido").scrollTop = 0; },
   listo() {     // ya se puede crear?
     const s = this.sel, d = this.detalles[`${s.tipo}|${s.version}`];
-    const version = s.version && d && !d.error && (!CON_LOADER.has(s.tipo) || s.loader) && (!["paper", "purpur"].includes(s.tipo) || d.build);
+    const version = this.esPack() ? s.pack : s.version && d && !d.error && (!CON_LOADER.has(s.tipo) || s.loader) && (!["paper", "purpur"].includes(s.tipo) || d.build);
     const ram = Number.isFinite(s.ram) && s.ram >= 512 && (!this.mem || s.ram <= this.mem.maximo_mb);
     return !!(version && ram && !this.errorOpciones() && s.eula && (!this.hayServidor() || s.reemplazar) && this.est && this.est.apt);
   },
@@ -83,7 +85,7 @@ definir("instalar", {
   elegir(j) {
     if (this.sel.para !== j) { this.sel.suya = false; this.ponerTipo(j.tipos[0]); }
     this.sel.para = j;
-    this.ir(2);
+    this.ir(this.esPack() ? 3 : 2);
   },
   // la version que eligio la persona se queda si ese programa tambien la tiene; si no eligio, va la recomendada
   ponerTipo(t) { const s = this.sel; Object.assign(s, { tipo: t, loader: null, version: s.suya ? s.version : null }); },
@@ -102,11 +104,13 @@ definir("instalar", {
         el("label", { class: "campo" }, el("span", {}, "Nombre del servidor"), nombre), this.resumen)),
       this.avisoVer, this.avisoOpc, this.guardarAparte(),
       el("div", { class: "inst-eula" }, el("label", { class: "fila-chk", for: "instEula" }, eula, el("span", {}, "Acepto la licencia de Minecraft (EULA) de Mojang")), leerEula),
-      masDetalles("Cambiar la versión", this.motor, this.versiones()),
+      this.esPack() ? Modpacks.versiones(this) : masDetalles("Cambiar la versión", this.motor, this.versiones()),
       masDetalles("Más opciones", this.opciones),
       el("p", { class: "muted peq" }, document.body.classList.contains("modo-windows") ? "Tarda de 5 a 15 minutos."
         : "Tarda de 5 a 15 minutos. Linux te va a pedir tu contraseña."));
-    this.revisar(); this.pintarMotor(); this.cargarVersiones(); this.pintarOpciones();
+    this.revisar(); this.pintarOpciones();
+    if (this.esPack()) return this.pintarResumen();
+    this.pintarMotor(); this.cargarVersiones();
   },
   guardarAparte() {
     if (!this.hayServidor()) return null;
@@ -130,6 +134,7 @@ definir("instalar", {
   pintarResumen(problema) {
     const s = this.sel, d = this.detalles[`${s.tipo}|${s.version}`];
     if (problema) return vaciar(this.resumen, problema);
+    if (this.esPack()) return vaciar(this.resumen, Modpacks.resumen(s.pack));
     if (!d) return vaciar(this.resumen, el("p", { class: "muted" }, el("span", { class: "girando" }), " Buscando la última versión..."));
     vaciar(this.resumen, el("b", {}, `Minecraft ${s.version}`), el("span", { class: "muted" }, NOMBRE_TIPO[s.tipo]),
       s.version === (this.listas[`${s.tipo}|${s.snapshots}`] || {}).recomendada ? el("span", { class: "pill ok" }, "Recomendada") : null);
@@ -251,7 +256,7 @@ definir("instalar", {
     const s = this.sel;
     let r;
     try {
-      r = await api("/api/accion", { tipo: "instalar_servidor", servidor: s.tipo, version: s.version, loader: s.loader || "", motd: s.motd.trim(), jugador: s.jugador,
+      r = await api("/api/accion", { tipo: "instalar_servidor", ...(this.esPack() ? Modpacks.pedido(s.pack) : { servidor: s.tipo, version: s.version, loader: s.loader || "" }), motd: s.motd.trim(), jugador: s.jugador,
         dificultad: s.dificultad, modo: s.modo, max_jugadores: Number(s.max), ram_mb: s.ram, eula: s.eula, reemplazar: s.reemplazar });
     } catch (e) { return aviso(e.message, "mal"); }
     if (r && r.cancelado) return;
@@ -290,7 +295,7 @@ definir("instalar", {
   },
   terminar(aInicio) {
     this.mirando = false; this.vista = null; this.paso = 1;
-    Object.assign(this.sel, { para: null, tipo: null, version: null, suya: false, loader: null, eula: false, reemplazar: false });
+    Object.assign(this.sel, { para: null, pack: null, tipo: null, version: null, suya: false, loader: null, eula: false, reemplazar: false });
     if (aInicio) { $("#menuInstalar").classList.add("oculto"); irA("inicio"); } else programar();
   }
 });

@@ -55,18 +55,18 @@ def _modrinth_json(ruta, datos=None, timeout=8):
         return json.loads(r.read(2_000_000))
 
 
-def _huellas_mods():
+def _huellas_mods(carpetas=CARPETAS_MODS):
     """{archivo.jar: sha1} de los mods instalados."""
     if SESION.modo == "windows":
         archivos = {}
-        for carpeta in CARPETAS_MODS:
+        for carpeta in carpetas:
             ruta = SESION._ruta("minecraft-server/" + carpeta)
             for archivo in sorted(os.listdir(ruta)) if os.path.isdir(ruta) else []:
                 if JAR_OK.match(archivo):
                     with open(os.path.join(ruta, archivo), "rb") as f:
                         archivos[archivo] = hashlib.file_digest(f, "sha1").hexdigest()
         return archivos
-    _, out, _ = SESION.ejecutar("cd ~/minecraft-server && sha1sum " + " ".join(c + "/*.jar" for c in CARPETAS_MODS) + " 2>/dev/null")
+    _, out, _ = SESION.ejecutar("cd ~/minecraft-server && sha1sum " + " ".join(c + "/*.jar" for c in carpetas) + " 2>/dev/null")
     archivos = {}
     for linea in out.splitlines()[:600]:
         partes = linea.strip().split(None, 1)
@@ -74,7 +74,7 @@ def _huellas_mods():
             continue
         h, ruta = partes[0].lower(), partes[1].lstrip("*")
         carpeta, _, archivo = ruta.partition("/")
-        if SHA1_OK.match(h) and carpeta in CARPETAS_MODS and JAR_OK.match(archivo):
+        if SHA1_OK.match(h) and carpeta in carpetas and JAR_OK.match(archivo):
             archivos[archivo] = h
     return archivos
 

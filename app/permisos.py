@@ -15,7 +15,7 @@ NOMBRES = {DUENO: "Dueño", AYUDANTE: "Ayudante", MIRAR: "Solo mirar"}
 RUTAS_MIRAR = {
     "/api/ping", "/api/sesion", "/api/estado", "/api/jugadores", "/api/respaldos", "/api/mundos", "/api/diagnostico", "/api/fluidez", "/api/paso", "/api/amigo", "/api/despertador",
     "/api/pendientes", "/api/mundos/lista", "/api/mundos/detalle", "/api/roles", "/api/reglas", "/api/loader", "/api/icono", "/api/memoria",
-    "/api/instalado", "/api/cabeza", "/api/iconos_mods", "/api/imagen", "/api/windows", "/api/procesos",
+    "/api/instalado", "/api/cabeza", "/api/iconos_mods", "/api/para_jugar", "/api/imagen", "/api/windows", "/api/procesos",
 }
 RUTAS_AYUDANTE = RUTAS_MIRAR | {"/api/mods/buscar", "/api/mods/novedades", "/api/texturas/buscar", "/api/texturas/elegir", "/api/registro", "/api/seguridad", "/api/agente/bajar"}
 ACCIONES_AYUDANTE = {

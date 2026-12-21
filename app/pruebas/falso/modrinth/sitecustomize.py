@@ -52,7 +52,11 @@ def contestar(url, datos):
         return json.dumps(_buscar(proyectos, q)).encode()
     if ruta.startswith("/version_files"):
         return json.dumps(_versiones_por_huella(proyectos, json.loads(datos), ruta)).encode()
+    if ruta == "/projects":
+        return json.dumps([{k: p[k] for k in ("id", "server_side")} for p in proyectos if p["id"] in json.loads(q["ids"][0])]).encode()
     trozos = ruta.strip("/").split("/")
+    if trozos[0] == "version":
+        return json.dumps(next(v for p in proyectos for v in p["versiones"] if v["id"] == trozos[1])).encode()
     p = next((p for p in proyectos if trozos[1] in (p["id"], p["slug"])), None)
     if p is None:
         raise urllib.error.HTTPError(url, 404, "no", {}, None)

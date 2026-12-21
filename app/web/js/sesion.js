@@ -39,6 +39,7 @@ function mostrarApp(info) {
   const ag = info.modo === "agente" ? info.agente : null, real = ag ? ag.modo_real : info.modo;
   const local = info.modo === "local" || info.modo === "windows" || (!!ag && ag.id === "local");
   document.body.classList.toggle("modo-windows", real === "windows");
+  document.body.classList.toggle("modo-agente", !!ag);
   // Ajustes > Otras PCs: con codigo, o si esta PC puede ser servidor (alli se da el codigo para otra PC)
   document.body.classList.toggle("con-otras-pcs", !!ag || estaPCDaCodigos() || (local && puedeDarCodigos()));
   sesionInfo = { modo: local ? "local" : "remoto", windows: real === "windows", agente: ag,

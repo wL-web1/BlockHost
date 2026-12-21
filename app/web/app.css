@@ -716,7 +716,7 @@ input, select, textarea { transition: border-color var(--rapido) var(--ease), bo
 .inst-titulo { font-size: var(--t-20); font-weight: var(--p-negrita); line-height: var(--i-titulo); letter-spacing: -.01em; margin: 0; }
 .inst-sub { font-size: var(--t-16); font-weight: var(--p-semi); margin: 0; }
 /* que quieres jugar: una tarjeta con su dibujo para cada cosa */
-.inst-jugar { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: var(--e-4); }
+.inst-jugar { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: var(--e-4); }
 .inst-tarjeta { display: flex; flex-direction: column; align-items: center; gap: var(--e-2); padding: var(--e-6) var(--e-5); font: inherit; color: var(--texto); text-align: center; cursor: pointer;
   background: var(--cielo-dia), var(--sup); border: 1px solid var(--borde); border-radius: var(--r-tarjeta); box-shadow: var(--sombra-1), var(--filo); transition: transform var(--medio) var(--ease), box-shadow var(--medio) var(--ease), border-color var(--medio); }
 .inst-tarjeta:hover { transform: translateY(-2px); box-shadow: var(--sombra-2); border-color: var(--borde-fuerte); }
@@ -725,6 +725,7 @@ input, select, textarea { transition: border-color var(--rapido) var(--ease), bo
 .inst-ficha > .columna { flex: 1 1 280px; }
 .inst-contenido > div:empty { display: none; }
 .inst-resumen { display: flex; align-items: center; flex-wrap: wrap; gap: var(--e-2) var(--e-3); min-height: var(--h-mini); }
+.inst-pack { font-weight: var(--p-semi); }
 .inst-tipos { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: var(--e-3); }
 .inst-tipo { position: relative; display: flex; align-items: center; gap: var(--e-4); min-height: 92px; padding: var(--e-4) var(--e-5) var(--e-4) var(--e-4);
   background: var(--sup); color: var(--texto); border: 1px solid var(--borde); border-radius: var(--r-tarjeta); box-shadow: var(--sombra-1);

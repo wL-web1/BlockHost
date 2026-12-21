@@ -34,10 +34,47 @@ class PruebaCrear(pi.ConNavegador):
                 g.p.locator(".barra-instalar").wait_for()
                 self.assertEqual(g.problemas(), [])
 
-    def test_se_pregunta_que_quieres_jugar_y_no_se_ofrece_lo_que_falta(self):
+    def test_se_pregunta_que_quieres_jugar(self):
         with Panel(**NUEVO) as p, self.navegador.abrir(p) as g:
-            self.assertEqual(g.p.locator(".inst-tarjeta").evaluate_all("x => x.map(e => e.dataset.jugar)"), list(JUGAR))
-            self.assertNotIn("modpack", g.p.locator("#pag-instalar").inner_text().lower())
+            self.assertEqual(g.p.locator(".inst-tarjeta").evaluate_all("x => x.map(e => e.dataset.jugar)"), [*JUGAR, "modpack"])
+
+    def test_un_modpack_de_modrinth(self):
+        with Panel(**NUEVO) as p, self.navegador.abrir(p) as g:
+            pi.andar(g, (jugar("modpack"), ".c-tienda .btn >> nth=0", "#instEula"))
+            self.assertIn("Cobblemon Official", g.p.locator(".inst-resumen").inner_text())
+            self.abrir_mas(g, "Cambiar la versión")
+            g.p.locator("[aria-label='Versión del modpack']").select_option("VERS0001")
+            self.assertIn("1.20.1", g.p.locator(".inst-resumen").inner_text())
+            g.tocar(CREAR)
+            pedido, = self.pedido(p)
+            self.assertEqual((pedido["servidor"], pedido["version"], pedido["modpack"]), ("fabric", "1.20.1", {"version": "VERS0001", "slug": "cobblemon-fabric"}))
+            self.assertEqual(g.problemas(), [])
+
+    def test_un_modpack_de_un_archivo(self):
+        with Panel(**NUEVO) as p, self.navegador.abrir(p) as g:
+            g.tocar(jugar("modpack"))
+            g.p.locator("input[type=file]").set_input_files({"name": "aldea.mrpack", "mimeType": "application/octet-stream", "buffer": b"PK de mentira"})
+            g.p.locator(".inst-pack", has_text="Aldea de Ana").wait_for()
+            self.assertEqual(p.enviadas("/api/modpack/archivo"), [{"bytes": 13}])
+            self.assertIn("Otros 12 son solo para quien juega", g.p.locator(".inst-resumen").inner_text())
+            pi.andar(g, ("#instEula", CREAR))
+            pedido, = self.pedido(p)
+            self.assertEqual((pedido["servidor"], pedido["modpack"]), ("neoforge", {"archivo": True}))
+
+    def test_un_archivo_que_no_sirve_lo_dice(self):
+        with Panel(**NUEVO) as p, self.navegador.abrir(p) as g:
+            p.fallar("/api/modpack/archivo", 400, "Ese archivo no es un modpack de Modrinth (.mrpack).")
+            g.esperados.add("/api/modpack/archivo")
+            g.tocar(jugar("modpack"))
+            g.p.locator("input[type=file]").set_input_files({"name": "x.mrpack", "mimeType": "application/octet-stream", "buffer": b"x"})
+            g.p.locator(".alerta.AVISO", has_text="Ese archivo no sirve").wait_for()
+
+    def test_atras_vuelve_a_elegir_el_modpack(self):
+        with Panel(**NUEVO) as p, self.navegador.abrir(p) as g:
+            pi.andar(g, (jugar("modpack"), ".c-tienda .btn >> nth=0", ".inst-pie .btn:has-text('Atrás')"))
+            g.p.locator(".c-tienda").first.wait_for()
+            g.tocar(".inst-pie .btn:has-text('Atrás')")
+            g.p.locator(".inst-jugar").wait_for()
 
     def test_la_licencia_nunca_se_acepta_sola(self):
         with Panel(**NUEVO) as p, self.navegador.abrir(p) as g:

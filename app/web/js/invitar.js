@@ -19,16 +19,19 @@ const Paso = {
 definir("invitar", {
   crear(r) {
     this.dirs = el("div"); this.fuera = el("div", { class: "columna" }); this.causas = el("div", { class: "columna" });
+    this.necesitan = tarjeta(0, 0, "Tus amigos necesitan esto", el("div", { class: "columna", id: "paraJugar" })); this.necesitan.classList.add("oculto");
     this.amigo = el("input", { type: "text", maxlength: "17", placeholder: "Nombre en Minecraft", "aria-label": "Nombre en Minecraft", spellcheck: "false", autocapitalize: "off" });
     this.amigo.addEventListener("keydown", e => { if (e.key === "Enter") btnAmigo.click(); });
     const btnAmigo = boton("Revisar", "buscar", "", () => this.porQue());
     vaciar(r, el("div", {}, boton("Volver", "volver", "gris", () => irA("inicio"))),
       tarjeta(0, 0, "Tu dirección", this.dirs),
+      this.necesitan,
       tarjeta(0, 0, "Desde otra casa", this.fuera),
       tarjeta(0, 0, "¿Tu amigo no puede entrar?", el("p", { class: "muted" }, "Escribe su nombre y BlockHost busca la causa."), el("div", { class: "fila-tunel", id: "porQue" }, this.amigo, btnAmigo), this.causas));
   },
   async cargar() {
     this.pintarDirs(await api("/api/proyecto"));
+    ParaJugar.cargar(this.necesitan);
     await this.revisar();
   },
   pintarDirs(p) {
@@ -51,7 +54,7 @@ definir("invitar", {
   },
   async copiarInvitacion(dir) {
     const v = ((ultimoEstado || {}).minecraft || {}).estado || {}, nombre = (PAGINAS.inicio.p || {}).nombre;
-    const lineas = [tr(`Entra a mi servidor de Minecraft: ${nombre && nombre !== "Mi servidor" ? nombre : tr("Mi servidor")}`), tr("Dirección:") + " " + dir, v.version ? tr("Versión:") + " " + v.version : ""];
+    const lineas = [tr(`Entra a mi servidor de Minecraft: ${nombre && nombre !== "Mi servidor" ? nombre : tr("Mi servidor")}`), tr("Dirección:") + " " + dir, v.version ? tr("Versión:") + " " + v.version : "", ...ParaJugar.lineas()];
     await navigator.clipboard.writeText(lineas.filter(Boolean).join("\n"));
     aviso("Invitación copiada. Pégala en el chat con tus amigos.");
   },

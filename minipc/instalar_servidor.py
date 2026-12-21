@@ -38,6 +38,7 @@ import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import internet  # noqa: E402
+import modpack  # noqa: E402
 import respaldo_diario  # noqa: E402
 from reemplazo import Reemplazo  # noqa: E402
 
@@ -679,7 +680,56 @@ def _dijo_done():
         return False
 
 
-def guardar_config(tipo, version, loader):
+def traer_modpack(m):
+    """Deja el .mrpack en BlockHost/modpack.mrpack y dice que trae. El de Modrinth se baja con su huella; el de la persona ya esta ahi."""
+    ruta = os.path.join(NOVA, "modpack.mrpack")
+    if m.get("archivo") is True:
+        return ruta, modpack.leer(ruta)
+    import extras
+    v = extras.pedir(f"/version/{m['version']}")
+    f = next((f for f in v.get("files") or [] if f.get("primary")), (v.get("files") or [{}])[0])
+    if not str(f.get("url", "")).startswith("https://cdn.modrinth.com/"):
+        raise ValueError("Ese modpack no es válido. Elige otro de la lista.")
+    datos = internet.leer(f["url"], timeout=120)
+    if hashlib.sha512(datos).hexdigest() != (f.get("hashes") or {}).get("sha512"):
+        raise ValueError("El modpack llegó dañado y no se instaló. Prueba otra vez.")
+    with open(ruta, "wb") as s:
+        s.write(datos)
+    return ruta, modpack.leer(ruta)
+
+
+def abrir_modpack(m):
+    """El modpack que pidio la persona. Si algo falla, termina con una frase."""
+    estado(1, "Bajando el modpack...")
+    try:
+        ruta, pack = traer_modpack(m)
+    except (ValueError, OSError) as e:
+        log(f"modpack: {type(e).__name__}: {e}")
+        fallar(1, _frase(e, "No se pudo traer el modpack. Prueba otra vez."))
+    if not VERSION_OK.match(pack["minecraft"]) or not LOADER_OK.match(pack["loader"]):
+        fallar(1, "Ese modpack no dice bien para qué versión es. Elige otro.")
+    return ruta, pack
+
+
+def poner_modpack(ruta, pack):
+    """Pone los mods y la configuracion. -> los nombres de los que no se pusieron"""
+    estado(5, f"Instalando los mods de {pack['nombre']}...")
+    try:
+        r = modpack.poner(ruta, DIR, lambda n, de: n % 5 == 0 and estado(5, f"Instalando mods: {n} de {de}..."))
+    except (ValueError, OSError) as e:
+        log(f"modpack: {type(e).__name__}: {e}")
+        fallar(5, _frase(e, "No se pudo instalar el modpack. Prueba otra vez."))
+    log(f"modpack: {r['puestos']} mods puestos; {r['solo_jugador']} son solo para quien juega; sin poner: {r['omitidos']}")
+    todo_del_usuario(DIR)
+    return [os.path.basename(x) for x in r["omitidos"]]
+
+
+def _frase(e, si_no):
+    """Lo que dice el error si esta escrito para la persona; si no, la frase de siempre."""
+    return str(e) if type(e) in (ValueError, internet.SinInternet) else si_no
+
+
+def guardar_config(tipo, version, loader, pack=None):
     ruta = os.path.join(NOVA, "config.json")
     try:
         with open(ruta, encoding="utf-8") as f:
@@ -688,7 +738,7 @@ def guardar_config(tipo, version, loader):
             cfg = {}
     except (OSError, ValueError):
         cfg = {}
-    cfg["servidor"] = {"tipo": tipo, "version": version, "loader": loader, "instalado": time.strftime("%Y-%m-%d %H:%M")}
+    cfg["servidor"] = {"tipo": tipo, "version": version, "loader": loader, "instalado": time.strftime("%Y-%m-%d %H:%M"), **({"modpack": pack} if pack else {})}
     tmp = ruta + ".tmp"
     with open(tmp, "w", encoding="utf-8") as f:
         json.dump(cfg, f, indent=2)
@@ -727,6 +777,10 @@ def main():
             fallar(1, "Esta PC no usa apt (Debian, Ubuntu o Linux Mint). El instalador solo funciona en esos sistemas.")
         if not shutil.which("systemctl"):
             fallar(1, "Esta PC no usa systemd y no puedo crear el servidor en ella.")
+    pack, mrpack = None, op.get("modpack")
+    if isinstance(mrpack, dict):          # el modpack manda: dice el tipo, la version y el cargador
+        ruta_pack, pack = abrir_modpack(mrpack)
+        tipo, version, loader, mods = pack["tipo"], pack["minecraft"], pack["loader"], []
     hay_carpeta = os.path.isdir(DIR) and bool(os.listdir(DIR))
     hay_servicio = os.path.isfile(os.path.join(SYSTEMD, "minecraft.service"))
     anterior = ""
@@ -798,6 +852,8 @@ def main():
         "rcon.ip": "127.0.0.1",          # solo Paper y Purpur lo leen; en los demas lo corta rcon_local.py
         "broadcast-rcon-to-ops": "false", "level-name": "world", "online-mode": "true", "sync-chunk-writes": "false",
     }
+    if pack:
+        props.update(pack["ajustes"])          # como se juega (tipo de mundo, volar...); nunca puertos ni claves
     if os.environ.get("BLOCKHOST_PRUEBA_LOCAL") == "1":      # pruebas: solo escucha en esta PC (sin aviso del firewall)
         props["server-ip"] = "127.0.0.1"
     with open(os.path.join(DIR, "server.properties"), "w") as f:
@@ -813,11 +869,13 @@ def main():
         else:
             log(f"No se encontro la cuenta {jugador}; se agrega despues desde el panel.")
     todo_del_usuario(DIR)
-    guardar_config(tipo, version, loader)
+    guardar_config(tipo, version, loader, {"nombre": pack["nombre"], "version": pack["version"], "slug": mrpack.get("slug") or ""} if pack else None)
 
     # 5. mods (solo Fabric: los demas tipos empiezan sin mods)
     instalados, fallidos = [], []
-    if not mods:
+    if pack:
+        fallidos = poner_modpack(ruta_pack, pack)
+    elif not mods:
         estado(5, "Sin mods por ahora (los puedes agregar después).")
     for i, m in enumerate(mods, 1):
         estado(5, f"Instalando mods ({i} de {len(mods)}): {m}...")

@@ -130,6 +130,16 @@ class PruebaFlujos(pi.ConNavegador):
             self.assertNotIn("203.0.113.9", [d["direccion"] for d in panel.proyecto["direcciones"]])      # la que no sirve no se queda
             self.assertEqual(g.problemas(), [])
 
+    def test_la_invitacion_dice_que_hay_que_instalar(self):
+        for datos, espera in (({"con_modpack": True}, "https://modrinth.com/modpack/cobblemon-fabric"), ({}, "https://modrinth.com/mod/sophisticated-backpacks")):
+            with self.subTest(datos=datos), Panel(**datos) as panel, self.navegador.abrir(panel) as g:
+                g.p.evaluate("navigator.clipboard.writeText = t => { window.copiado = t; return Promise.resolve(); }")
+                g.tocar(pi.INVITAR)
+                g.p.locator("#paraJugar .fila-dir").first.wait_for()
+                g.tocar("#pag-invitar .invitacion .btn:has-text('Copiar invitación')")
+                self.assertIn(espera, g.p.evaluate("window.copiado"))
+                self.assertEqual(g.problemas(), [])
+
     def test_guardar_la_direccion_del_tunel(self):
         with Panel(paso="proveedor", vacio=True) as panel, self.navegador.abrir(panel) as g:
             g.tocar(pi.INVITAR)
