@@ -645,6 +645,11 @@ def _props_servidor():
                            leer(os.path.join(CONFIG["server_dir"], "server.properties"), "") or "", re.M))
 
 
+def puerto_mc():
+    v = _props_servidor().get("server-port", "").strip()
+    return int(v) if v.isdigit() and 0 < int(v) < 65536 else 25565
+
+
 def conectar_rcon():
     p = _props_servidor()
     if p.get("enable-rcon") != "true" or not p.get("rcon.password"):

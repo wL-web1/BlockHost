@@ -423,6 +423,17 @@ IDIOMAS.agregar("en", {
   "Falta decir si se actualiza sola o no.": "Say whether it should update by itself or not.",
   "Esta PC está en una red que no es la tuya, así que nadie más puede controlarla.": "This PC is on a network that isn't yours, so nobody else can control it.",
   "No se pudo reconocer esta red. Revisa que la PC tenga internet.": "Couldn't recognize this network. Check that the PC has internet.",
+  // ---- la entrada para amigos (paso.py)
+  "Listo, tus amigos ya pueden entrar desde su casa.": "Done, your friends can now join from their homes.",
+  "Listo, la entrada quedó cerrada.": "Done, the entrance is closed.",
+  "Tu router no deja abrir la entrada solo. Usa un túnel.": "Your router doesn't let BlockHost open the entrance. Use a tunnel.",
+  "Tu compañía de internet no deja abrir la entrada. Usa un túnel.": "Your internet company doesn't allow opening the entrance. Use a tunnel.",
+  "Otra PC de tu casa ya usa esa entrada. Usa un túnel.": "Another PC at home already uses that entrance. Use a tunnel.",
+  "Primero activa la lista blanca. Así solo entran tus amigos.": "First turn on the whitelist. That way only your friends can join.",
+  "Tu servidor no revisa las cuentas de Minecraft, así que no es seguro abrirlo a internet.": "Your server doesn't check Minecraft accounts, so opening it to the internet isn't safe.",
+  "No se pudo revisar el router. Prueba otra vez.": "Couldn't check the router. Try again.",
+  "Abriendo la página de playit.gg...": "Opening the playit.gg page...",
+  "Abrió o cerró la entrada para amigos": "Opened or closed the entrance for friends",
   // ---- sin internet (internet.py)
   "No hay internet. Revísalo y prueba otra vez.": "There's no internet. Check it and try again.",
   "Minecraft no contesta. Reinicia el servidor.": "Minecraft isn't answering. Restart the server.",

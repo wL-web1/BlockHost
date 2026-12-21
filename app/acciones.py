@@ -15,6 +15,7 @@ from nucleo import (
     anotar, guardar,
 )
 from ordenes import _ints, _jugador, _lista_agregar, _lista_blanca_activa, _lista_quitar, _mc, _mc_windows, _num, _rcon, _texto
+from paso import TUNEL_URL, cambiar_paso
 from red import _wol, red_casa
 from seguridad import ARREGLOS
 from sesiones import SESION, _winsrv
@@ -42,6 +43,11 @@ def accion(d):
     if tipo == "abrir_pagina_blockhost":
         abrir_url(buscar_actualizacion()["url"])
         return 0, "Abriendo la página de BlockHost..."
+    if tipo == "abrir_tunel":
+        abrir_url(TUNEL_URL)
+        return 0, "Abriendo la página de playit.gg..."
+    if tipo == "paso":
+        return cambiar_paso(d)
     if tipo == "opciones_windows":
         if SESION.modo != "windows":
             raise ValueError("Esto solo se puede cuando el servidor está en esta PC.")

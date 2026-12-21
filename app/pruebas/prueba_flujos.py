@@ -84,6 +84,29 @@ class PruebaFlujos(pi.ConNavegador):
             self.assertEqual(panel.enviadas("/api/accion")[0], {"tipo": "ajustes_servidor", "cambios": {"view-distance": "8"}, "cuando": "ahora"})
             self.assertEqual(g.problemas(), [])
 
+    def test_abrir_la_entrada_y_que_quede_la_direccion(self):
+        with Panel() as panel, self.navegador.abrir(panel) as g:
+            for paso in (pi.INVITAR, "#pag-invitar .pie-cat .btn"):
+                g.tocar(paso)
+            g.p.locator("#pag-invitar .alerta.OK").wait_for()
+            self.assertEqual(panel.enviadas("/api/accion"), [{"tipo": "paso", "abrir": True}])
+            self.assertIn("203.0.113.9", g.p.locator("#pag-invitar .dir-valor").all_inner_texts())
+            self.assertIn("203.0.113.9", [d["direccion"] for d in panel.proyecto["direcciones"]])
+            g.tocar("#pag-invitar .pie-cat .btn")
+            g.tocar(CONFIRMAR)
+            g.p.locator("#pag-invitar .alerta.OK").wait_for(state="detached")
+            self.assertNotIn("203.0.113.9", [d["direccion"] for d in panel.proyecto["direcciones"]])      # la que no sirve no se queda
+            self.assertEqual(g.problemas(), [])
+
+    def test_guardar_la_direccion_del_tunel(self):
+        with Panel(paso="proveedor", vacio=True) as panel, self.navegador.abrir(panel) as g:
+            g.tocar(pi.INVITAR)
+            for texto, guardadas in (("192.168.1.50", []), ("mis primos", []), (" Primos.gl.joinmc.link:4021 ", [("primos.gl.joinmc.link", "4021")])):
+                g.p.locator(".fila-tunel input").fill(texto)
+                g.tocar(".fila-tunel .btn")
+                self.assertEqual([(d["direccion"], d["puerto"]) for d in panel.proyecto["direcciones"]], guardadas)
+            self.assertEqual(g.problemas(), [])
+
 
 if __name__ == "__main__":
     unittest.main()

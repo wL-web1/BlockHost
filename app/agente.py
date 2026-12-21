@@ -722,6 +722,7 @@ def main_agente(app):
     except OSError as e:
         app.anotar(f"agente: no se pudo responder busquedas en la red: {e}")
     threading.Thread(target=app.vigilar_pendientes, daemon=True).start()
+    threading.Thread(target=app.mantener_paso, daemon=True).start()
     if sys.platform.startswith("win"):
         threading.Thread(target=app.vigilar_windows, daemon=True).start()
     threading.Thread(target=_actualizar_solo, args=(app,), daemon=True).start()

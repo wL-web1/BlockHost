@@ -13,7 +13,7 @@ PERMISOS = (DUENO, AYUDANTE, MIRAR)
 NOMBRES = {DUENO: "Dueño", AYUDANTE: "Ayudante", MIRAR: "Solo mirar"}
 
 RUTAS_MIRAR = {
-    "/api/ping", "/api/sesion", "/api/estado", "/api/jugadores", "/api/respaldos", "/api/mundos", "/api/diagnostico", "/api/fluidez", "/api/despertador",
+    "/api/ping", "/api/sesion", "/api/estado", "/api/jugadores", "/api/respaldos", "/api/mundos", "/api/diagnostico", "/api/fluidez", "/api/paso", "/api/despertador",
     "/api/pendientes", "/api/mundos/lista", "/api/mundos/detalle", "/api/roles", "/api/reglas", "/api/loader", "/api/icono", "/api/memoria",
     "/api/instalado", "/api/cabeza", "/api/iconos_mods", "/api/imagen", "/api/windows", "/api/procesos",
 }
@@ -24,6 +24,7 @@ ACCIONES_AYUDANTE = {
 }
 # lo que queda escrito en "Quien hizo que": tipo -> (frase, dato que la acompana)
 FRASES = {
+    "paso": ("Abrió o cerró la entrada para amigos", None),
     "servicio": ("Cambió el servidor", "accion"), "mensaje": ("Mandó un mensaje", None), "expulsar": ("Expulsó a un jugador", "nombre"),
     "teleport": ("Teletransportó a un jugador", "jugador"), "modo_jugador": ("Cambió el modo de un jugador", "nombre"), "rol": ("Cambió los permisos de un jugador", "nombre"),
     "whitelist": ("Cambió la lista blanca", "nombre"), "lista_mundo": ("Cambió la lista blanca de un mundo", "nombre"), "regla": ("Cambió una regla del mundo", "nombre"),

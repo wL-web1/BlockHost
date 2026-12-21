@@ -19,6 +19,7 @@ definir("inicio", {
     this.stats = el("div", { class: "stats" });
     this.dirs = el("div");
     this.btnEditar = boton("Editar", "lapiz", "gris mini", () => this.editarDirs());
+    const invitar = boton("Invitar", "jugadores", "mini", () => irA("invitar")); invitar.id = "btnInvitar";
     this.jug = el("div");
     this.alertas = el("div", { class: "columna" });
     this.lento = el("div");
@@ -26,7 +27,7 @@ definir("inicio", {
     this.diag = el("div");
     this.queSigue = el("div");
     this.pasos = el("div");
-    this.tarjetaDirs = el("section", { class: "tarjeta" }, h3(0, 0, "Cómo entrar", el("span", { class: "acciones" }, this.btnEditar)), this.dirs);
+    this.tarjetaDirs = el("section", { class: "tarjeta" }, h3(0, 0, "Cómo entrar", el("span", { class: "acciones" }, this.btnEditar, invitar)), this.dirs);
     vaciar(r,
       el("section", { class: "tarjeta hero" },
         el("div", { class: "hero-fila" }, this.iconoSrv, el("div", { class: "hero-txt" }, this.cajaNombre, this.datosSrv), el("span", { class: "espacio" }), this.accionesSrv),
@@ -81,6 +82,7 @@ definir("inicio", {
     const luego = () => Guia.pintar(this);
     if (this.instalado === undefined && viejo("instHora", 60000))
       api("/api/instalado", {}).then(i => { this.instalado = !!(i.instalado || i.carpeta || i.servicio); luego(); }).catch(() => {});
+    if (((this.p || {}).direcciones || []).some(d => d.nota === Paso.nota) && viejo("pasoHora", 1800000)) Paso.revisar().catch(() => {});
     if (viejo("jugHora", 30000)) api("/api/jugadores").then(j => { ultimosJugadores = j; luego(); }).catch(() => {});
     if (viejo("respHora", 300000)) api("/api/respaldos").then(rs => { guardarInfoRespaldos(rs); luego(); }).catch(() => {});
   },
@@ -322,7 +324,7 @@ const Guia = {
       { hecho: wl.nombres.length > 0, t: "Agregarte a la lista blanca", ir: ["Agregar", () => this.agregarALista()] },
       { hecho: wl.activa, t: "Activar la lista blanca", ir: ["Activar", () => this.activarLista()] },
       { hecho: s.diario === true, t: "Respaldo diario", ir: ["Ver", () => irA("deshacer")] },
-      { hecho: !!(s.dirs && s.dirs.some(esDirInternet)), t: "Dirección para amigos de internet", ir: ["Ver cómo", () => this.irAyuda("ayuda-internet")] },
+      { hecho: !!(s.dirs && s.dirs.some(esDirInternet)), t: "Dirección para amigos de internet", ir: ["Invitar", () => irA("invitar")] },
     ];
   },
   pintar(ini) {

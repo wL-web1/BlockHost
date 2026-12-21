@@ -64,6 +64,7 @@ VENTANA = "#cubiertaModal .modal"
 PENDIENTES = ({"id": "p1", "tipo": "mod_instalar", "datos": {"slug": "ferrite-core"}, "desc": "Instalar el mod FerriteCore", "cuando": "vacio"},
               {"id": "p2", "tipo": "mod_estado", "datos": {"archivo": "lithium-0.14.3.jar", "accion": "desactivar"}, "desc": "Desactivar el mod lithium-0.14.3.jar", "cuando": "manual"})
 
+INVITAR = "#btnInvitar"
 PANTALLAS = (
     # ---- la entrada
     Pantalla("entrada", "entrada-pregunta", "#bvPregunta", modo="entrada", angosta=True),
@@ -136,6 +137,9 @@ PANTALLAS = (
     Pantalla("ajustes", "ajustes-ayudante", ".categorias", menu("ajustes"), modo="agente", permiso="ayudante"),
     Pantalla("inicio", "inicio-lento", "#pag-inicio .alerta.AVISO .btn", fluidez="lento", angosta=True),
     Pantalla("ajustes", "ajustes-rendimiento-justo", "#pag-rendimiento .alerta.AVISO .btn", *ajuste("rendimiento"), modo="remoto", fluidez="justo"),
+    Pantalla("invitar", "invitar-cerrada", "#pag-invitar .pie-cat .btn", INVITAR, angosta=True),
+    Pantalla("invitar", "invitar-abierta", "#pag-invitar .alerta.OK", INVITAR, paso="abierto"),
+    Pantalla("invitar", "invitar-tunel", ".pasos-tunel", INVITAR, paso="sin_router", vacio=True, angosta=True),
     Pantalla("inicio", "inicio-solo-mirar", "#miPermiso", modo="agente", permiso="mirar"),
     Pantalla("ajustes", "ajustes-otras-red", "[data-cat=otras] .alerta.AVISO", *ajuste("otras"), modo="agente", otra_red=True),
     Pantalla("ajustes", "ajustes-otras-codigo", VENTANA + " .codigo", *ajuste("otras"), "[data-cat=otras] .pie-cat .btn:last-child", modo="agente"),
@@ -204,6 +208,11 @@ class PruebaPantallas(ConNavegador):
     def test_claro_en_contenido(self): self.zona("claro", "en", "contenido")
     def test_claro_en_ajustes(self): self.zona("claro", "en", "ajustes")
     def test_claro_en_crear(self): self.zona("claro", "en", "crear")
+
+    def test_oscuro_es_invitar(self): self.zona("oscuro", "es", "invitar")
+    def test_claro_es_invitar(self): self.zona("claro", "es", "invitar")
+    def test_oscuro_en_invitar(self): self.zona("oscuro", "en", "invitar")
+    def test_claro_en_invitar(self): self.zona("claro", "en", "invitar")
 
     def test_ventana_angosta_es(self): self.angosta("es")
     def test_ventana_angosta_en(self): self.angosta("en")

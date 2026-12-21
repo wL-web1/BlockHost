@@ -536,6 +536,12 @@ td.cmd { max-width: 300px; overflow: hidden; text-overflow: ellipsis; color: var
 .pasos { display: flex; flex-direction: column; gap: 6px; }
 .paso { display: flex; align-items: center; gap: 10px; color: var(--suave); }
 .paso-num { width: 24px; height: 24px; border-radius: 50%; background: var(--sup2); display: grid; place-items: center; font-size: var(--t-12); font-weight: var(--p-negrita); font-variant-numeric: tabular-nums; }
+.pasos-tunel { display: flex; flex-direction: column; gap: var(--e-4); margin: 0; padding: 0; list-style: none; }
+.paso-tunel { display: flex; gap: var(--e-3); }
+.paso-tunel > .columna { flex: 1; min-width: 0; }
+.paso-tunel .paso-num { flex: none; }
+.fila-tunel { display: flex; flex-wrap: wrap; gap: var(--e-2); }
+.fila-tunel input { flex: 1 1 220px; }
 .paso-num .icono { width: 14px; height: 14px; }
 .paso.hecho { color: var(--texto); } .paso.hecho .paso-num { background: var(--ok-tenue); color: var(--ok); }
 .paso.ahora { color: var(--texto); font-weight: var(--p-semi); } .paso.ahora .paso-num { background: var(--acento); color: var(--sobre-acento); }

@@ -1,0 +1,175 @@
+"""Contra un router de mentira: la entrada se abre, se recuerda, se vuelve a abrir y se cierra. Solo la de Minecraft."""
+import http.server
+import os
+import re
+import shutil
+import socket
+import sys
+import tempfile
+import threading
+import unittest
+from unittest import mock
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+import novamc  # noqa: E402
+import router as R  # noqa: E402
+
+DESCRIPCION = """<?xml version="1.0"?><root xmlns="urn:schemas-upnp-org:device-1-0"><device><deviceList><device><serviceList><service>
+<serviceType>urn:schemas-upnp-org:service:WANIPConnection:1</serviceType><controlURL>{control}</controlURL></service></serviceList></device></deviceList></device></root>"""
+
+
+class RouterFalso:
+    """Contesta la busqueda (UDP) y las ordenes (HTTP) como un router de casa."""
+
+    def __init__(self, ip="203.0.113.9", permite=True, control="/ctl", location=None):
+        self.ip, self.permite, self.control = ip, permite, control
+        self.entradas = {}                          # puerto -> ip de casa
+        falso = self
+
+        class Pagina(http.server.BaseHTTPRequestHandler):
+            def do_GET(self):
+                self._contestar(200, DESCRIPCION.format(control=falso.control))
+
+            def do_POST(self):
+                cuerpo = self.rfile.read(int(self.headers["Content-Length"])).decode()
+                nombre = re.search(r"#(\w+)", self.headers["SOAPAction"]).group(1)
+                d = dict(re.findall(r"<(New\w+)>([^<]*)</", cuerpo))
+                self._contestar(*falso.orden(nombre, d))
+
+            def _contestar(self, codigo, texto):
+                self.send_response(codigo)
+                self.end_headers()
+                self.wfile.write(texto.encode())
+
+            def log_message(self, *a):
+                pass
+
+        self.http = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Pagina)
+        self.udp = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        self.udp.bind(("127.0.0.1", 0))
+        self.location = location or f"http://127.0.0.1:{self.http.server_address[1]}/d.xml"
+        threading.Thread(target=self.http.serve_forever, daemon=True).start()
+        threading.Thread(target=self._buscar, daemon=True).start()
+
+    def _buscar(self):
+        while True:
+            try:
+                _, quien = self.udp.recvfrom(2048)
+                self.udp.sendto(f"HTTP/1.1 200 OK\r\nLOCATION: {self.location}\r\n\r\n".encode(), quien)
+            except OSError:
+                return
+
+    def orden(self, nombre, d):
+        falla = lambda n: (500, f"<e><errorCode>{n}</errorCode></e>")
+        puerto = int(d.get("NewExternalPort") or 0)
+        if nombre == "GetExternalIPAddress":
+            return 200, f"<r><NewExternalIPAddress>{self.ip}</NewExternalIPAddress></r>"
+        if nombre == "GetSpecificPortMappingEntry":
+            return (200, f"<r><NewInternalClient>{self.entradas[puerto]}</NewInternalClient></r>") if puerto in self.entradas else falla(714)
+        if not self.permite:
+            return falla(606)
+        if nombre == "AddPortMapping":
+            self.entradas[puerto] = d["NewInternalClient"]
+        else:
+            self.entradas.pop(puerto, None)
+        return 200, "<r/>"
+
+    def cerrar(self):
+        self.http.shutdown()
+        self.http.server_close()
+        self.udp.close()
+
+
+class PruebaRouter(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.tmp, True)
+        self.props(puerto=25570)
+        for p in (mock.patch.dict(novamc.CONFIG, server_dir=self.tmp), mock.patch.object(R, "GUARDADO", os.path.join(self.tmp, "b", "router.json")),
+                  mock.patch.object(R, "ESPERA_S", 0.6), mock.patch.object(R, "_publica", lambda ip: ip == "203.0.113.9")):
+            p.start()
+            self.addCleanup(p.stop)
+
+    def props(self, puerto=25565, lista="true", cuentas="true"):
+        with open(os.path.join(self.tmp, "server.properties"), "w") as f:
+            f.write(f"server-port={puerto}\nwhite-list={lista}\nonline-mode={cuentas}\nrcon.port=25575\n")
+
+    def con(self, **k):
+        r = RouterFalso(**k)
+        self.addCleanup(r.cerrar)
+        p = mock.patch.object(R, "BUSCAR", r.udp.getsockname())
+        p.start()
+        self.addCleanup(p.stop)
+        return r
+
+    def test_abre_y_cierra_solo_el_puerto_de_minecraft(self):
+        r = self.con()
+        self.assertEqual(R.hacer("ver")["estado"], "cerrado")
+        self.assertEqual(r.entradas, {})
+        d = R.hacer("abrir")
+        self.assertEqual((d["ok"], d["estado"], d["ip"], d["puerto"]), (True, "abierto", "203.0.113.9", 25570))
+        self.assertEqual(r.entradas, {25570: "127.0.0.1"})
+        self.assertEqual(R.hacer("ver")["estado"], "abierto")
+        self.assertTrue(R.hacer("cerrar")["ok"])
+        self.assertEqual(r.entradas, {})
+
+    def test_si_el_router_se_reinicia_se_vuelve_a_abrir_solo_si_estaba_abierta(self):
+        r = self.con()
+        R.hacer("mantener")
+        self.assertEqual(r.entradas, {})
+        R.hacer("abrir")
+        r.entradas.clear()
+        self.assertEqual(R.hacer("mantener")["estado"], "abierto")
+        self.assertEqual(list(r.entradas), [25570])
+        R.hacer("cerrar")
+        R.hacer("mantener")
+        self.assertEqual(r.entradas, {})
+
+    def test_si_cambia_el_puerto_del_servidor_se_cierra_el_viejo(self):
+        r = self.con()
+        R.hacer("abrir")
+        self.props(puerto=25580)
+        R.hacer("mantener")
+        self.assertEqual(list(r.entradas), [25580])
+
+    def test_la_entrada_de_otra_pc_no_se_toca(self):
+        r = self.con()
+        r.entradas[25570] = "192.168.1.77"
+        self.assertEqual(R.hacer("abrir"), {"ok": False, "estado": "ocupado", "ip_antes": None})
+        R.hacer("cerrar")
+        self.assertEqual(r.entradas, {25570: "192.168.1.77"})
+
+    def test_si_no_se_puede_dice_por_que(self):
+        r = self.con(ip="100.72.1.4")
+        self.assertEqual(R.hacer("abrir")["estado"], "proveedor")
+        r.ip, r.permite = "203.0.113.9", False
+        self.assertEqual(R.hacer("abrir")["estado"], "sin_router")
+        with mock.patch.object(R, "BUSCAR", ("127.0.0.1", 9)):
+            self.assertEqual(R.hacer("ver")["estado"], "sin_router")
+        self.assertFalse(R._leer().get("abierto"))
+
+    def test_sin_lista_blanca_o_sin_cuentas_no_se_abre(self):
+        r = self.con()
+        self.props(lista="false")
+        self.assertEqual(R.hacer("abrir")["estado"], "sin_lista")
+        self.props(cuentas="false")
+        self.assertEqual(R.hacer("abrir", sin_lista=True)["estado"], "sin_cuentas")
+        self.assertEqual(r.entradas, {})
+
+    def test_no_se_habla_con_una_direccion_de_afuera(self):
+        """Un aparato que miente no puede mandar a BlockHost a pedir otra pagina."""
+        for k in ({"location": "http://198.51.100.7/d.xml"}, {"control": "http://198.51.100.7/ctl"}):
+            with self.subTest(k), mock.patch.object(R, "_pedir", wraps=R._pedir) as pedir:
+                self.con(**k)
+                self.assertIsNone(R.buscar())
+                self.assertFalse([c for c in pedir.call_args_list if "198.51" in c.args[0]])
+
+
+class PruebaIpPublica(unittest.TestCase):
+    def test_que_direcciones_sirven(self):
+        for ip, sirve in (("8.8.8.8", True), ("10.1.2.3", False), ("100.64.0.9", False), ("192.168.0.2", False), ("0.0.0.0", False), ("", False)):
+            self.assertEqual(R._publica(ip), sirve, ip)
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -44,6 +44,7 @@ from nucleo import (
     para_la_persona,
 )
 from ordenes import _gm
+from paso import mantener_paso, ver_paso
 from proyecto import guardar_proyecto, proyecto
 from red import buscar_pcs
 from reporte import armar, guardar_reporte
@@ -80,7 +81,7 @@ RUTAS_LOCALES = {"/api/ping", "/api/actualizacion", "/api/sesion", "/api/proyect
                  "/api/agente/estado_local", "/api/agente/activar_remoto", "/api/abrir_descargas", "/api/reporte"}
 REPORTE = [""]                      # el ultimo reporte que vio la persona
 ACCIONES_LOCALES = ("copiar_respaldo", "actualizar_blockhost", "reiniciar_actualizacion", "descargar_actualizacion", "actualizar_solo",
-                    "abrir_pagina_blockhost")
+                    "abrir_pagina_blockhost", "abrir_tunel")
 
 
 class ServidorLocal(ThreadingHTTPServer):
@@ -265,6 +266,8 @@ class Manejador(BaseHTTPRequestHandler):
                 return self._json(_gm("info", timeout=180))
             if ruta == "/api/seguridad":
                 return self._json({"revisiones": seguridad_completa()})
+            if ruta == "/api/paso":
+                return self._json(ver_paso())
             if ruta == "/api/fluidez":            # "¿Por que va lento?": mide unos segundos en la PC del servidor
                 codigo, out, err = SESION.ejecutar("python3 ~/BlockHost/fluidez.py", timeout=40)
                 try:
@@ -550,6 +553,7 @@ def main():
         SESION.usar(inicial)
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     threading.Thread(target=vigilar_pendientes, daemon=True).start()
+    threading.Thread(target=mantener_paso, daemon=True).start()
     if PUEDE_WINDOWS:
         threading.Thread(target=vigilar_windows, daemon=True).start()
     if ventana_propia(url):           # al cerrar la ventana se cierra todo

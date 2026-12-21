@@ -4,7 +4,7 @@
 // ------------------------------------------------------------ navegacion y refresco
 const PAGINAS = {};
 let actual = "inicio", reloj = null, ultimoEstado = null, ultimosJugadores = null;
-const TITULOS = { inicio: "Inicio", jugadores: "Jugadores", contenido: "Contenido", deshacer: "Respaldos", consola: "Consola", ajustes: "Ajustes", instalar: "Crear servidor", ayuda: "Ayuda" };
+const TITULOS = { inicio: "Inicio", jugadores: "Jugadores", contenido: "Contenido", deshacer: "Respaldos", consola: "Consola", ajustes: "Ajustes", instalar: "Crear servidor", ayuda: "Ayuda", invitar: "Invitar amigos" };
 // nombres viejos de paginas -> [seccion, pestana o categoria]
 const ALIAS = { mods: ["contenido", "mods"], texturas: ["contenido", "texturas"], mundos: ["contenido", "mundos"],
   tareas: ["ajustes", "rendimiento"], rendimiento: ["ajustes", "rendimiento"], seguridad: ["ajustes", "seguridad"],

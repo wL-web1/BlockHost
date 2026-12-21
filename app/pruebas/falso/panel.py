@@ -50,7 +50,7 @@ SIN_SESION = ("/api/ping", "/api/sesion", "/api/actualizacion", "/api/proyecto",
 ACCIONES = {"servicio", "whitelist", "rol", "modo_jugador", "rcon", "mensaje", "expulsar", "teleport", "respaldo_ahora", "borrar_respaldo",
             "copiar_respaldo", "restaurar", "opciones_windows", "firewall_windows", "despertador", "aceptar_eula", "energia", "matar", "prioridad",
             "regla", "arreglar", "password", "nombre_mensajes", "ajustes_vivo", "lista_mundo", "mundo_renombrar", "mundo_borrar", "mundo_duplicar",
-            "mod_borrar", "pendientes_aplicar", "pendientes_quitar", "instalar_servidor", "abrir_pagina_blockhost", "reiniciar_actualizacion", "actualizar_solo", "descargar_actualizacion",
+            "mod_borrar", "pendientes_aplicar", "pendientes_quitar", "instalar_servidor", "abrir_pagina_blockhost", "reiniciar_actualizacion", "actualizar_solo", "descargar_actualizacion", "paso", "abrir_tunel",
             *S.CON_REINICIO}
 
 
@@ -171,12 +171,12 @@ class Panel:
     """Un BlockHost de mentira con su estado en memoria. Se usa con `with` o con cerrar()."""
     ahora = AHORA
 
-    def __init__(self, modo="windows", servidor="prendido", vacio=False, guardados=(), linux=None, actualizacion=None, pendientes=(), puerto=0, otra_red=False, permiso="dueno", fluidez="bien", sin_internet=False):
+    def __init__(self, modo="windows", servidor="prendido", vacio=False, guardados=(), linux=None, actualizacion=None, pendientes=(), puerto=0, otra_red=False, permiso="dueno", fluidez="bien", sin_internet=False, paso="cerrado"):
         if modo not in MODOS or servidor not in SERVIDOR:
             raise ValueError(f"modo {MODOS} y servidor {SERVIDOR}")
         self.modo = None if modo == "entrada" else modo
         self.linux = modo == "local" if linux is None else linux      # sistema de ESTA PC (no el de la PC del servidor)
-        self.fluidez, self.sin_internet = fluidez, sin_internet
+        self.fluidez, self.sin_internet, self.paso = fluidez, sin_internet, paso
         self.otra_red, self.permiso = otra_red, permiso
         self.bitacora = [] if vacio else [
             {"hora": AHORA - 300, "id": "b2", "pc": "PC-DE-JUAN", "tipo": "whitelist", "bien": True, "dato": "Beto_99", "frase": "Cambió la lista blanca"},
@@ -448,6 +448,14 @@ class Panel:
         cambio = getattr(self, "_a_" + tipo, None)
         return {"ok": True, "mensaje": (cambio(d) if cambio else None) or "Hecho."}
 
+    def ver_paso(self, d):
+        abierto = self.paso == "abierto"
+        return {"estado": self.paso, "texto": S.PASO_MENSAJES.get(self.paso, "") if self.paso in ("sin_router", "proveedor", "ocupado") else "",
+                "ip": "203.0.113.9" if abierto else "", "puerto": "25565" if abierto else ""}
+
+    def _a_paso(self, d):
+        self.paso = "abierto" if d["abrir"] else "cerrado"
+
     def ver_fluidez(self, d):
         m = {"encendido": self.servidor == "prendido", "mspt": 12, "vision": 10, "simulacion": 8, "total_mb": 16000, "disponible_mb": 9000, "xmx_mb": 3072}
         return veredicto({**m, **{"bien": {}, "justo": {"mspt": 45, "vision": 16}, "lento": {"mspt": 80, "xmx_mb": 1024}}[self.fluidez]})
@@ -513,6 +521,7 @@ RUTAS = {
     ("GET", "/api/proyecto"): Panel.ver_proyecto,
     ("GET", "/api/registro"): _fijo({"lineas": ["2026-01-15 18:02:11  whitelist add Diego_Builds", "2026-01-15 17:58:40  sesion iniciada en walter@192.168.1.60"]}),
     ("GET", "/api/fluidez"): Panel.ver_fluidez,
+    ("GET", "/api/paso"): Panel.ver_paso,
     ("GET", "/api/estado"): Panel.estado,
     ("GET", "/api/procesos"): Panel.ver_procesos,
     ("GET", "/api/jugadores"): Panel.ver_jugadores,
