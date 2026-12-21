@@ -95,6 +95,13 @@ class PruebaOtraCasa(unittest.TestCase):
         self._poner(False)
         self.assertEqual(s.recv(1), b"")
 
+    def test_si_el_corte_no_llega_la_peticion_tampoco_pasa(self):
+        self._poner(True)
+        validar = self.estado["pcs"].validar
+        with mock.patch.object(self.srv, "_se_atiende", side_effect=[True, False]), mock.patch.object(self.estado["pcs"], "validar", side_effect=validar) as v:          # al conectar si; al leer la credencial ya no
+            self.assertEqual(self._pedir(AMIGO, PROPIA)[0], 401)
+        self.assertEqual(v.call_count, 0)
+
     def test_el_interruptor_es_solo_del_dueno(self):
         medida = self.estado["pcs"].agregar("pc2", "M", "medida", list(agente.permisos.INTERRUPTORES))
         ayudante = self.estado["pcs"].agregar("pc3", "A", "ayudante")

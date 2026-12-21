@@ -9,7 +9,7 @@ Programa en español para crear y manejar un servidor de Minecraft en tu casa, s
 
 - Prender, apagar y reiniciar el servidor, y ver quién está jugando
 - Jugadores: lista blanca, operadores, expulsar o banear, modo de juego
-- Ayudantes: da acceso a otras personas, con lo que puede hacer cada una, y mira quién hizo qué
+- Ayudantes: da acceso a otras personas, desde tu casa o desde otra (con Tailscale), elige qué puede hacer cada una y mira quién hizo qué
 - Contenido: buscar e instalar mods y texturas de Modrinth. Si el servidor no arranca, el cambio se deshace solo
 - Mundos: crear, cambiar, copiar y ajustar las reglas del juego
 - Respaldos diarios del mundo, en varios lugares a la vez (USB, otro disco, disco de red, la carpeta de Google Drive, OneDrive o Dropbox, Nextcloud, SFTP o S3), y restaurar con un clic. Antes de cambiar de versión o de tipo de servidor siempre se hace una copia

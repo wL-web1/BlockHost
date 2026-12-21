@@ -257,6 +257,8 @@ def _clase_manejador(app, estado):
                 self._permiso, self._pc = permisos.DUENO, estado["nombre"]
                 self._identificada()
                 return ID_LOCAL
+            if not self.server._se_atiende(self.connection.getsockname()[0], self.client_address[0]):          # apagaron "Desde otra casa" con esta conexion abierta
+                return None
             pc = estado["pcs"].validar(cred)
             if pc and pc["id"] not in self._anotadas:      # primero se anota y luego se vuelve a mirar: si la pausan en medio, o se corta o no pasa
                 self._anotadas = (*self._anotadas, pc["id"])

@@ -26,7 +26,7 @@ class PruebaLeer(unittest.TestCase):
         self.assertEqual(P.leer(lambda: {**ESTADO, "Peer": None})["equipos"], [])
 
     def test_si_el_programa_falla(self):
-        for e in (OSError("no"), json.JSONDecodeError("x", "", 0), subprocess.TimeoutExpired("t", 8)):
+        for e in (OSError("no"), json.JSONDecodeError("x", "", 0), subprocess.TimeoutExpired("t", 8), RecursionError()):
             def falla(e=e):
                 raise e
             self.assertFalse(P.leer(falla)["conectado"])
@@ -56,6 +56,7 @@ class PruebaAtiende(unittest.TestCase):
             with self.subTest(propia=propia, remota=remota):
                 self.assertFalse(self.red.atiende(propia, remota))
         self.assertTrue(self.red.es_de_ella("100.90.1.9", "192.168.1.9"))
+        self.assertTrue(self.red.es_de_ella("::ffff:100.90.1.9", "::ffff:192.168.1.9"))
         self.assertFalse(self.red.es_de_ella("192.168.1.5", "192.168.1.9"))
 
     def test_no_pregunta_en_cada_conexion(self):

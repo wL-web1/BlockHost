@@ -55,7 +55,7 @@ def leer(preguntar=_preguntar):
     nada = {"instalado": True, "conectado": False, "ip": None, "equipos": []}
     try:
         d = preguntar()
-    except (OSError, ValueError, subprocess.SubprocessError):
+    except (OSError, ValueError, RecursionError, subprocess.SubprocessError):
         return nada
     if d is None:
         return {**nada, "instalado": False}
@@ -69,9 +69,10 @@ def leer(preguntar=_preguntar):
 
 def _en_red(texto):
     try:
-        return ipaddress.ip_address(texto) in RED
+        ip = ipaddress.ip_address(texto)
     except ValueError:
         return False
+    return (getattr(ip, "ipv4_mapped", None) or ip) in RED          # ::ffff:100.64.1.2 es la misma
 
 
 class RedPrivada:
