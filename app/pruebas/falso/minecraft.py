@@ -474,6 +474,15 @@ class Servidor:
         reglas[nombre] = (8, valor)
         return f"Gamerule {nombre} is now set to: {valor}"
 
+    def cmd_scoreboard(self, resto):
+        """Solo `objectives add NOMBRE dummy` y `objectives list`. Se guardan con el mundo."""
+        nombres = self.datos.get("Marcas", (8, ""))[1].split()
+        if resto == "objectives list":
+            return f"There are {len(nombres)} objective(s): " + ", ".join(f"[{n}]" for n in nombres)
+        nombre = resto.split()[2]
+        self.datos["Marcas"] = (8, " ".join([*nombres, nombre]))
+        return f"Created new objective [{nombre}]"
+
     def cmd_tick(self, _):
         return ("The game is running normally\nTarget tick rate: 20.0 per second.\nAverage time per tick: 3.2ms (Target: 50.0ms)\n"
                 "Percentiles: P50: 3.1ms P95: 5.0ms P99: 7.2ms, sample: 100")

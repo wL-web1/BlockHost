@@ -47,9 +47,23 @@ jobs:
             build/salida/*.sha256
           if-no-files-found: error
 
+  noches:          # una version nueva pide 7 noches seguidas en verde con Minecraft de verdad (noche.yml)
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-22.04
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
+      - name: 7 noches seguidas en verde
+        if: vars.PUBLICAR_SIN_NOCHES != github.ref_name          # una urgencia: solo vale para esa etiqueta
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: python3 build/noches.py
+
   publicar:
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: paquete
+    needs: [paquete, noches]
     runs-on: ubuntu-22.04
     permissions:
       contents: write

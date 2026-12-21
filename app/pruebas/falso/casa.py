@@ -125,6 +125,9 @@ class Casa:
         entorno.start()
         prueba.addCleanup(entorno.stop)
         prueba.addCleanup(_poner_modulos, _poner_modulos(self.modulos))
+        minipc = os.path.dirname(self.W.__file__)
+        if minipc not in sys.path:          # winsrv carga sus vecinos cuando los necesita
+            sys.path.append(minipc)
         assert os.path.realpath(os.path.expanduser("~")) == self.raiz
         prueba.addCleanup(self.matar)
         self.nuevo_servidor()

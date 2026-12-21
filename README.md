@@ -59,6 +59,8 @@ python build/empaquetar.py
 
 El resultado queda en `build/salida/`. Para el instalador de Windows hace falta Inno Setup 6: `python build/empaquetar.py --instalador`. Para probar sin compilar: `python app/servidor.py`. Para revisar todo (linter y pruebas): `python build/revisar.py`.
 
+Cada noche GitHub crea servidores de Minecraft de verdad (Vanilla, Paper y Fabric, en Windows y Linux), los respalda, los restaura y los apaga. Una versión nueva solo se publica después de 7 noches seguidas sin fallos. Para correrlo a mano: `python build/probar_minecraft.py --tipo paper --acepto-la-eula`. Lee antes la [licencia de Minecraft](https://aka.ms/MinecraftEULA).
+
 ## Estructura
 
 | Carpeta | Qué hay |

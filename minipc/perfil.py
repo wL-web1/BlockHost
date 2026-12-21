@@ -109,6 +109,9 @@ def puerto_rcon(props):
 
 def puertos_para(ident, hogar=None):
     """(juego, consola) para un servidor nuevo: los de siempre, o los primeros que no usa otro servidor de la lista."""
+    prueba = os.environ.get("BLOCKHOST_PRUEBA_PUERTO") or ""          # build/probar_minecraft.py: que no choque con un servidor de esta PC
+    if prueba.isdigit():
+        return int(prueba), int(prueba) + 1
     usados = set()
     for p in todos(hogar):
         if p.id != ident:

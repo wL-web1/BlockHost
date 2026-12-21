@@ -30,6 +30,8 @@
 !/build/instalar.sh
 !/build/desinstalar.sh
 !/build/probar_instalador.py
+!/build/probar_minecraft.py
+!/build/noches.py
 !/build/revisar.py
 !/build/firmar.py
 !/build/piezas.in
