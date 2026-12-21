@@ -7,7 +7,8 @@
   router.py mantener    si estaba abierta y el router la olvido (se reinicio), la vuelve a abrir
   router.py mantener-todos   lo mismo, con cada servidor de esta PC
 
-Solo el puerto de Minecraft: nunca la consola interna (RCON), SSH ni BlockHost. Solo se habla con un router de la red de casa.
+Si tambien se entra desde consola y celular (bedrock.py), abre y cierra con ella su puerto, por TCP y por UDP.
+Solo los puertos de Minecraft: nunca la consola interna (RCON), SSH ni BlockHost. Solo se habla con un router de la red de casa.
 """
 import ipaddress
 import json
@@ -24,6 +25,7 @@ import xml.etree.ElementTree as ET
 from xml.sax.saxutils import escape
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import bedrock  # noqa: E402
 import novamc  # noqa: E402
 import perfil  # noqa: E402
 
@@ -132,21 +134,21 @@ class Router:
     def ip_publica(self):
         return self.orden("GetExternalIPAddress").get("NewExternalIPAddress", "")
 
-    def duenno(self, puerto):
+    def duenno(self, puerto, por="TCP"):
         """IP de casa a la que ya entra ese puerto, o None."""
         try:
-            return self.orden("GetSpecificPortMappingEntry", NewRemoteHost="", NewExternalPort=puerto, NewProtocol="TCP").get("NewInternalClient") or None
+            return self.orden("GetSpecificPortMappingEntry", NewRemoteHost="", NewExternalPort=puerto, NewProtocol=por).get("NewInternalClient") or None
         except ErrorRouter as e:
             if e.codigo in (NO_EXISTE, 713, 402):
                 return None
             raise
 
-    def abrir(self, puerto):
-        self.orden("AddPortMapping", NewRemoteHost="", NewExternalPort=puerto, NewProtocol="TCP", NewInternalPort=puerto,
+    def abrir(self, puerto, por="TCP"):
+        self.orden("AddPortMapping", NewRemoteHost="", NewExternalPort=puerto, NewProtocol=por, NewInternalPort=puerto,
                    NewInternalClient=self.mi_ip, NewEnabled=1, NewPortMappingDescription=NOMBRE, NewLeaseDuration=0)
 
-    def cerrar(self, puerto):
-        self.orden("DeletePortMapping", NewRemoteHost="", NewExternalPort=puerto, NewProtocol="TCP")
+    def cerrar(self, puerto, por="TCP"):
+        self.orden("DeletePortMapping", NewRemoteHost="", NewExternalPort=puerto, NewProtocol=por)
 
 
 def buscar():
@@ -209,6 +211,26 @@ def _riesgo(sin_lista):
     return "sin_lista" if p.get("white-list", "false").strip() != "true" and not sin_lista else None
 
 
+def _bedrock_abierto(router, puerto):
+    return bool(puerto) and all(router.duenno(puerto, por) == router.mi_ip for por in ("TCP", "UDP"))
+
+
+def _bedrock(router, puerto, viejo):
+    """Deja abierto el de consola y celular (None: ninguno) y cierra el que ya no se usa. -> el que quedo abierto, o None.
+
+    Si el router no quiere, la entrada de Java sigue igual."""
+    try:
+        for por in ("TCP", "UDP"):
+            if viejo and viejo != puerto and router.duenno(viejo, por) == router.mi_ip:
+                router.cerrar(viejo, por)
+            if puerto and not router.duenno(puerto, por):
+                router.abrir(puerto, por)
+        return puerto if _bedrock_abierto(router, puerto) else None
+    except ErrorRouter as x:
+        print("router:", x, "(Bedrock)", file=sys.stderr)
+        return None
+
+
 def hacer(que, puerto=None, sin_lista=False):
     guardado = _leer()
     riesgo = _riesgo(sin_lista) if que == "abrir" else None
@@ -216,7 +238,7 @@ def hacer(que, puerto=None, sin_lista=False):
         return {"ok": False, "estado": riesgo}
     if que == "mantener" and not guardado.get("abierto"):
         return {"ok": True, "estado": "cerrado"}
-    puerto = puerto or novamc.puerto_mc()
+    puerto, consolas = puerto or novamc.puerto_mc(), bedrock.puerto_puesto(novamc.CONFIG["server_dir"])
     try:
         router = buscar()
         e = como_esta(router, puerto)
@@ -228,13 +250,18 @@ def hacer(que, puerto=None, sin_lista=False):
                 router.abrir(puerto)
                 e = como_esta(router, puerto)
             if e["estado"] == "abierto":
-                _guardar({"version": 1, "abierto": True, "puerto": puerto, "ip": e["ip"]})
+                e["bedrock"] = _bedrock(router, consolas, guardado.get("bedrock"))
+                _guardar({"version": 1, "abierto": True, "puerto": puerto, "ip": e["ip"], "bedrock": consolas or guardado.get("bedrock")})
         elif que == "cerrar":
             for p in {puerto, viejo} - {None}:
                 if router is not None and router.duenno(p) == router.mi_ip:             # la de otra PC no se toca
                     router.cerrar(p)
+            if router is not None:
+                _bedrock(router, None, guardado.get("bedrock") or consolas)
             _guardar({"version": 1, "abierto": False})
             e = {"estado": "cerrado"} if router is not None else e
+        elif que == "ver" and e["estado"] == "abierto":
+            e["bedrock"] = consolas if _bedrock_abierto(router, consolas) else None
     except ErrorRouter as x:
         print(f"router: {x}", file=sys.stderr)
         e = {"estado": "ocupado" if x.codigo == OCUPADO else "sin_router"}

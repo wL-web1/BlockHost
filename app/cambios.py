@@ -14,6 +14,7 @@ import time
 import diario
 import perfil
 import progreso
+from consolas import se_puede
 from crear import recuperar_reemplazo
 from lugar import EN_USO
 from nucleo import (
@@ -31,9 +32,9 @@ from sesiones import SESION, _winsrv
 PENDIENTES_F = os.path.join(DATOS, "pendientes.json")
 PEND_LOCK = threading.Lock()
 CON_REINICIO = ("mundo_crear", "mundo_cambiar", "mundo_renombrar_activo", "ajustes_servidor",
-                "mod_estado", "mod_instalar", "mods_actualizar", "mods_restaurar", "loader_actualizar", "icono_servidor", "memoria_servidor")
+                "mod_estado", "mod_instalar", "mods_actualizar", "mods_restaurar", "loader_actualizar", "icono_servidor", "memoria_servidor", "bedrock")
 # cambios que pueden impedir que el servidor prenda: si falla el arranque, se prueba sin ellos
-RIESGOSOS = ("mod_estado", "mod_instalar", "mods_actualizar", "mods_restaurar", "loader_actualizar", "memoria_servidor")
+RIESGOSOS = ("mod_estado", "mod_instalar", "mods_actualizar", "mods_restaurar", "loader_actualizar", "memoria_servidor", "bedrock")
 MAX_POR_SEPARADO = 4             # cuantos se prueban a quitar de uno en uno: cada intento es prender el servidor
 LIMITE_PROBANDO_S = 900
 MAX_RECUPERAR = 3                # veces que se intenta deshacer un cambio cortado antes de darlo por perdido
@@ -114,6 +115,12 @@ def validar_cambio(tipo, d):
             raise ValueError("Elige entre 512 MB y 64 GB de RAM.")
         xms = min(xmx, max(512, xmx // 2 // 64 * 64))
         return {"xms": xms, "xmx": xmx}, f"Darle {xmx / 1024:.2f} GB de RAM a Minecraft".replace(".00", "")
+    if tipo == "bedrock":
+        activo = d.get("activo")
+        if not isinstance(activo, bool):
+            raise ValueError(OPCION_RARA)
+        # con "slug", si Minecraft nombra a Geyser en su error se prueba primero sin el (_sospechosos)
+        return {"activo": activo, "slug": "geyser"}, "Entrar desde consola y celular" if activo else "Quitar la entrada desde consola y celular"
     if tipo == "icono_servidor":
         b64 = d.get("png")
         if not isinstance(b64, str) or len(b64) > 140000:
@@ -471,6 +478,8 @@ def cambio_con_reinicio(tipo, d):
         if codigo:
             texto = (err or out).strip().splitlines()[-1] if (err or out).strip() else "No se pudo revisar si se puede instalar. Prueba otra vez."
             return 1, texto.replace("FALTA_LOADER|", "")
+    if tipo == "bedrock" and datos["activo"] and (motivo := se_puede()):
+        return 1, motivo
     cuando = d.get("cuando") or "ahora"
     if cuando not in ("ahora", "vacio", "manual"):
         raise ValueError(OPCION_RARA)

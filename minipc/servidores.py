@@ -23,7 +23,7 @@ SYSTEMD = "/etc/systemd/system"
 MAX_NOMBRE, MAX_SERVIDORES, MAX_ID = 40, 12, 24
 RESPALDO_S = 3600
 # en el primero, sus datos comparten carpeta con los programas de BlockHost: solo se borra lo que es de un servidor
-DEL_SERVIDOR = re.compile(r"arranque\.json\.borrando|(?:arranque|caidas|cambiando|config|instalacion|opciones-instalacion|opciones-windows|reemplazo|router|despertador-estado|dormido|horarios|horarios-estado)\.json"
+DEL_SERVIDOR = re.compile(r"arranque\.json\.borrando|(?:arranque|caidas|cambiando|config|instalacion|opciones-instalacion|opciones-windows|reemplazo|router|bedrock|despertador-estado|dormido|horarios|horarios-estado)\.json"
                           r"|instalacion.*\.log|guardian\.log.*|(?:guardian|servidor)\.pid|parado|soltar-puerto|horario-en-marcha|cambio-en-curso|modpack\.mrpack")
 
 

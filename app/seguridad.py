@@ -28,7 +28,7 @@ ARREGLOS = {
                    "python3 {CASA}/BlockHost/rcon_local.py --proteger {CASA}/{SRV} {SERVICIO}", True),
     "permisos": ("Proteger archivos con contraseñas",
                  "cd ~ && chmod 600 {SRV}/server.properties .config/playit_gg/playit.toml"
-                 " viaproxy/plugins/Geyser/key.pem {SRV}/config/floodgate/key.pem 2>/dev/null;"
+                 " viaproxy/plugins/Geyser/key.pem {SRV}/config/floodgate/key.pem {SRV}/plugins/floodgate/key.pem 2>/dev/null;"
                  " chmod 700 .config/playit_gg 2>/dev/null; true", False),
 }
 

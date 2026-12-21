@@ -1011,7 +1011,8 @@ def revisar_seguridad():
     malos = []
     srv = CONFIG["server_dir"]
     for ruta in (os.path.join(srv, "server.properties"), os.path.join(HOME, ".config/playit_gg/playit.toml"),
-                 os.path.join(HOME, "viaproxy/plugins/Geyser/key.pem"), os.path.join(srv, "config/floodgate/key.pem")):
+                 os.path.join(HOME, "viaproxy/plugins/Geyser/key.pem"), os.path.join(srv, "config/floodgate/key.pem"),
+                 os.path.join(srv, "plugins/floodgate/key.pem")):
         if os.path.exists(ruta) and os.stat(ruta).st_mode & 0o077:
             malos.append(os.path.relpath(ruta, PERFIL.casa if ruta.startswith(srv) else HOME))
     chk("permisos", not malos, "Archivos con contraseñas protegidos",

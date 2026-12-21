@@ -463,18 +463,9 @@ def lanzar_agente():
 
 # ------------------------------------------------------------------ firewall
 def _puerto_bedrock():
-    """Si hay Geyser (plugin o mod), su puerto UDP; si no, None."""
-    for ruta in (os.path.join(DIR, "plugins", "Geyser-Spigot", "config.yml"), os.path.join(DIR, "config", "Geyser-Fabric", "config.yml"),
-                 os.path.join(DIR, "config", "Geyser-NeoForge", "config.yml")):
-        try:
-            with open(ruta, encoding="utf-8", errors="replace") as f:
-                texto = f.read()
-        except OSError:
-            continue
-        import re
-        m = re.search(r"^bedrock:\s*$.*?^\s+port:\s*(\d+)", texto, re.M | re.S)
-        return int(m.group(1)) if m else perfil.PUERTO_BEDROCK
-    return None
+    """Si hay Geyser (plugin o mod), su puerto; si no, None."""
+    import bedrock
+    return bedrock.puerto_puesto(DIR)
 
 
 def _expandir_puertos(texto):
@@ -598,7 +589,7 @@ def cerrar_consola():
 
 
 def abrir_firewall():
-    """Crea las reglas (TCP+UDP del puerto del juego y UDP de Bedrock si hay Geyser) y deja pasar al agente
+    """Crea las reglas (TCP+UDP del puerto del juego y del de Bedrock, si hay Geyser) y deja pasar al agente
     (sus puertos y su .exe, en red privada y publica, quitando bloqueos viejos). Windows pide permiso una vez."""
     juego, bedrock = _puerto_juego(), _puerto_bedrock()
     base = f'netsh advfirewall firewall delete rule name="{REGLA_FW}" >$null; '

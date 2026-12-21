@@ -11,7 +11,7 @@ INTENTOS = 3
 ESPERAS = (1, 3)                          # segundos antes del segundo y del tercer intento
 PASAJEROS = (429, 500, 502, 503, 504)     # la pagina esta ocupada o caida un momento
 PAGINAS = (("modrinth.com", "Modrinth"), ("mojang.com", "Mojang"), ("papermc.io", "Paper"), ("purpurmc.org", "Purpur"), ("fabricmc.net", "Fabric"),
-           ("quiltmc.org", "Quilt"), ("neoforged.net", "NeoForge"), ("minecraftforge.net", "Forge"), ("adoptium.net", "Adoptium"), ("github", "GitHub"))
+           ("quiltmc.org", "Quilt"), ("neoforged.net", "NeoForge"), ("minecraftforge.net", "Forge"), ("adoptium.net", "Adoptium"), ("geysermc.org", "GeyserMC"), ("github", "GitHub"))
 SIN_RED = re.compile(r"getaddrinfo|name resolution|Name or service not known|nodename nor servname|unreachable|1100[1-4]|1005[01]", re.I)
 
 

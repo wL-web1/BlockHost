@@ -11,6 +11,7 @@ from actualizar import buscar_actualizacion, descargar_actualizacion, instalar_a
 from autoapagado import despertador_poner
 from cambiar import cambiar_version
 from cambios import accion_mundos_mods, turno
+from consolas import GUIA_URL, accion_puerto
 from crear import instalar_servidor
 from nucleo import (
     CONFIG, CONFIG_F, COPIAS_PC, DIMENSIONES, MODOS_JUEGO, NOMBRE_OK, OPCION_RARA, OPERACION, REGLAS_OK, RESPALDO_OK, SERVICIOS,
@@ -64,6 +65,11 @@ def accion(d):
     if tipo == "abrir_tunel":
         abrir_url(TUNEL_URL)
         return 0, "Abriendo la página de playit.gg..."
+    if tipo == "abrir_guia_consolas":
+        abrir_url(GUIA_URL)
+        return 0, "Abriendo la guía de Geyser..."
+    if tipo == "puerto_bedrock":
+        return accion_puerto()
     if tipo == "paso":
         return cambiar_paso(d)
     if tipo == "opciones_windows":
@@ -83,7 +89,7 @@ def accion(d):
         return 0, "Listo: el puerto " + ", ".join(map(str, e["puertos"])) + " está abierto para tus amigos."
     if tipo == "mundo_traer":
         return traer_mundo(d)
-    if tipo.startswith(("mundo_", "mod_", "mods_", "ajustes_", "pendientes_", "lista_mundo", "loader_", "icono_", "memoria_")) if isinstance(tipo, str) else False:
+    if tipo.startswith(("mundo_", "mod_", "mods_", "ajustes_", "pendientes_", "lista_mundo", "loader_", "icono_", "memoria_", "bedrock")) if isinstance(tipo, str) else False:
         if tipo in ("mundo_borrar", "mundo_duplicar", "mod_borrar") and OPERACION.locked():
             raise ValueError("Se están aplicando cambios al servidor. Espera a que terminen.")
         r = accion_mundos_mods(tipo, d)

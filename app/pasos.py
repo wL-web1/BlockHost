@@ -10,6 +10,7 @@ import shlex
 import shutil
 import time
 
+from consolas import abrir_puerto, cambiar_piezas
 from nucleo import OPCION_RARA
 from ordenes import _gm, de_servicio
 from sesiones import SESION, _winsrv
@@ -150,7 +151,18 @@ def _icono_servidor(d, apuntar):
         raise RuntimeError("No se pudo guardar la imagen en la PC del servidor. Prueba otra vez.")
 
 
-HACER = {"mundo_crear": _mundo_crear, "mundo_cambiar": _mundo_cambiar, "mundo_renombrar_activo": _mundo_renombrar,
+def _bedrock(d, apuntar):
+    copia = _nombre_libre("mods-respaldo", _gm("info")["carpetas"])
+    apuntar(["mods", copia])
+    r = cambiar_piezas(d["activo"], copia)
+    if r["chat"]:
+        _poner_props({"enforce-secure-profile": r["chat"]}, apuntar)
+    if SESION.modo != "windows" and r["abierto"] != d["activo"]:
+        apuntar(["puerto_bedrock", r["puerto"], r["abierto"]])
+        abrir_puerto(r["puerto"], d["activo"])
+
+
+HACER = {"bedrock": _bedrock, "mundo_crear": _mundo_crear, "mundo_cambiar": _mundo_cambiar, "mundo_renombrar_activo": _mundo_renombrar,
          "ajustes_servidor": lambda d, apuntar: _poner_props(d["cambios"], apuntar), "mod_estado": _mod_estado,
          "mod_instalar": _mod_instalar, "mods_actualizar": _mods_actualizar, "mods_restaurar": _mods_restaurar, "loader_actualizar": _loader_actualizar,
          "memoria_servidor": _memoria_servidor, "icono_servidor": _icono_servidor}
@@ -207,7 +219,7 @@ def _volver_icono(habia):
 DESHACER = {"props": lambda antes: _gm("props-volver", json.dumps(antes)), "lista": lambda mundo: _gm("lista-cargar", mundo, "copiar"),
             "mundo_nuevo": lambda nombre: _gm("quitar-mundo-nuevo", nombre), "nombre": _volver_nombre, "mod": _volver_mod,
             "mods": _volver_mods, "mods_fallido": lambda fallido: _gm("mods-volver", fallido), "loader": lambda: _gm("loader-deshacer"),
-            "ram": _volver_ram, "icono": _volver_icono}
+            "puerto_bedrock": abrir_puerto, "ram": _volver_ram, "icono": _volver_icono}
 
 
 def deshacer_paso(paso):

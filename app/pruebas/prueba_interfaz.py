@@ -60,6 +60,7 @@ def RESPALDANDO(g):
     g.p.locator(".avance-pasos").wait_for()
 
 
+BEDROCK = {"puesto": True, "floodgate": True, "abierto": True}
 OTRA_PC = ("#bvOtraPC",)
 CON_CODIGO = (*OTRA_PC, "#bvSi")
 CON_PLUGINS = (".inst-tarjeta:nth-child(2)",)
@@ -111,6 +112,7 @@ PANTALLAS = (
     # ---- Jugadores, Contenido y Respaldos
     Pantalla("contenido", "jugadores-conectados", ".c-jug", menu("jugadores"), angosta=True),
     Pantalla("contenido", "jugadores-lista", "#jp-lista .chip-jug", menu("jugadores"), "#tab-lista"),
+    Pantalla("contenido", "jugadores-agregar-consola", VENTANA, menu("jugadores"), "#tab-lista", "#jp-lista .acciones .btn:last-child", ("#modal input[type=text]", "Steve 123"), "#modal .interruptor"),
     Pantalla("contenido", "jugadores-roles", ".c-rol", menu("jugadores"), "#tab-roles", angosta=True),
     Pantalla("contenido", "jugadores-estadisticas", "#jp-estadisticas td", menu("jugadores"), "#tab-estadisticas", angosta=True),
     Pantalla("contenido", "jugadores-vacio", "#jp-conectados .vacio", menu("jugadores"), vacio=True),
@@ -146,6 +148,10 @@ PANTALLAS = (
     Pantalla("ajustes", "ajustes-horarios-vacio", "[data-cat=horarios] .fila-icono", *ajuste("horarios"), vacio=True),
     Pantalla("ajustes", "ajustes-horarios-mensaje", VENTANA, *ajuste("horarios"), "[data-cat=horarios] .pie-cat .btn"),
     Pantalla("ajustes", "ajustes-horarios-parados", "[data-cat=horarios] .alerta.AVISO .btn", *ajuste("horarios"), modo="local"),
+    Pantalla("ajustes", "ajustes-bedrock", "[data-cat=bedrock] .opcion-pc", *ajuste("bedrock")),
+    Pantalla("ajustes", "ajustes-bedrock-puesto", "[data-cat=bedrock] .lista-dirs", *ajuste("bedrock"), "[data-cat=bedrock] summary", angosta=True, bedrock=BEDROCK),
+    Pantalla("ajustes", "ajustes-bedrock-avisos", "[data-cat=bedrock] .alerta.INFO", *ajuste("bedrock"), modo="remoto", bedrock={**BEDROCK, "abierto": False, "novedad": True}),
+    Pantalla("ajustes", "ajustes-bedrock-no", "[data-cat=bedrock] .alerta.AVISO", *ajuste("bedrock"), tipo="vanilla"),
     Pantalla("ajustes", "ajustes-ram", ".ram-consejo", *ajuste("ram"), angosta=True),
     Pantalla("ajustes", "ajustes-mundo", "[data-cat=mundo] .ajustes-rejilla select", *ajuste("mundo"), angosta=True),
     Pantalla("ajustes", "ajustes-mundo-imagen", VENTANA, *ajuste("mundo"), "[data-cat=mundo] .fila-icono .btn:has(.icono)"),

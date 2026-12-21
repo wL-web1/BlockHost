@@ -18,6 +18,7 @@ PASO_MENSAJES = {
     "sin_lista": "Primero activa la lista blanca. Así solo entran tus amigos.",
     "sin_cuentas": "Tu servidor no revisa las cuentas de Minecraft, así que no es seguro abrirlo a internet.",
 }
+ROUTER_YA = threading.Event()       # cambio un puerto del servidor: mantener_paso no espera a su media hora
 _CERROJO = threading.Lock()          # dos ordenes a la vez al router se pisan
 
 
@@ -37,7 +38,7 @@ def ver_paso():
     r = _router("ver")
     e = r["estado"]
     return {"estado": e, "texto": PASO_MENSAJES[e] if e in ("sin_router", "proveedor", "ocupado") else "",
-            "ip": r["ip"] if e == "abierto" else "", "puerto": str(r["puerto"]) if e == "abierto" else ""}
+            "ip": r["ip"] if e == "abierto" else "", "puerto": str(r["puerto"]) if e == "abierto" else "", "bedrock": str(r.get("bedrock") or "")}
 
 
 def cambiar_paso(d):
@@ -59,4 +60,5 @@ def mantener_paso():
                     _router("mantener-todos")
         except Exception as e:
             anotar(f"router: no se pudo comprobar la entrada ({type(e).__name__})")
-        time.sleep(CADA_S)
+        ROUTER_YA.wait(CADA_S)
+        ROUTER_YA.clear()

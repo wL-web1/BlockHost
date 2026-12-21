@@ -10,6 +10,7 @@ const Paso = {
     const p = await api("/api/proyecto"), antes = p.direcciones || [];
     const nuevas = antes.filter(d => d.nota !== this.nota);
     if (r.estado === "abierto") nuevas.push({ para: "Java (por internet)", direccion: r.ip, puerto: r.puerto, nota: this.nota });
+    if (r.estado === "abierto" && r.bedrock) nuevas.push({ para: "Bedrock (por internet)", direccion: r.ip, puerto: r.bedrock, nota: this.nota });
     if (JSON.stringify(nuevas) === JSON.stringify(antes) || nuevas.length > 12) return;
     await api("/api/proyecto/guardar", { nombre: p.nombre, direcciones: nuevas });
     PAGINAS.inicio.p = await api("/api/proyecto"); PAGINAS.inicio.pintarDirs();

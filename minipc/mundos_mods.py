@@ -86,6 +86,7 @@ AJUSTES = {
     "max-players": ("numero", 1, 100), "spawn-protection": ("numero", 0, 64),
     "view-distance": ("numero", 3, 16), "simulation-distance": ("numero", 3, 16),
     "player-idle-timeout": ("numero", 0, 240),
+    "enforce-secure-profile": ("si_no",),        # lo cambia pasos.py con consola y celular: sin apagarlo no pueden escribir en el chat
     "online-mode": ("opcion", ("true",)),          # solo se puede poner seguro, nunca al reves
     "resource-pack": ("url",), "resource-pack-sha1": ("sha1",), "require-resource-pack": ("si_no",),
 }

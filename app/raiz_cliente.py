@@ -65,6 +65,8 @@ def traducir(comando):
                 return [["horarios", "poner", *t[4:]]]
             if t[2] == "quitar" and len(t) in (3, 4):
                 return [["horarios", *t[2:]]]
+        if re.fullmatch(_SCRIPT + "bedrock_puertos.py", t[1]) and len(t) == 4 and t[2] in ("abrir", "cerrar"):
+            return [["bedrock", *t[2:]]]
     return None
 
 

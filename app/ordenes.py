@@ -96,12 +96,29 @@ def _lista_blanca_activa(activa):
     return f"Lista blanca {estado}, pero falta reiniciar el servidor para que se note. ({fallo})"
 
 
+ESPERA_CONSOLA_S, INTENTOS_CONSOLA = 1, 8        # Floodgate pregunta por la cuenta a internet y agrega el nombre un momento despues
+
+
+def _agregar_de_consola(nombre):
+    """Una cuenta de Xbox que nunca ha entrado: Minecraft no la conoce, Floodgate si."""
+    if re.search(r"Unknown or incomplete|Unknown command", _rcon(f"fwhitelist add {nombre[1:]}"), re.I):
+        return 1, "Este servidor no deja entrar desde consola ni celular. Actívalo en Ajustes, Consola y celular."
+    for _ in range(INTENTOS_CONSOLA):
+        time.sleep(ESPERA_CONSOLA_S)
+        if nombre.lower() in re.split(r"[\s,:]+", _rcon("whitelist list").lower()):
+            return 0, f"Agregaste a {nombre} a la lista blanca."
+    return 1, (f"No se encontró la cuenta de Xbox de {nombre[1:]}. Revisa cómo se escribe. "
+               "Si su nombre lleva espacios, apaga la lista, que entre una vez y agrégalo.")
+
+
 def _lista_agregar(nombre):
     """whitelist add; Minecraft contesta sin error aunque el jugador no exista, asi que se revisa la respuesta."""
     r = _rcon(f"whitelist add {nombre}")
     if re.search(r"does not exist|Unknown player|No player was found|Incorrect argument", r, re.I):
+        if nombre.startswith("."):
+            return _agregar_de_consola(nombre)
         return 1, (f"Minecraft no encontró la cuenta '{nombre}'. Revisa cómo se escribe. "
-                   "Si juega en Bedrock, pon un punto antes (.Steve123) y que entre una vez con la lista apagada.")
+                   "Si juega en consola o celular, activa su interruptor al agregarlo.")
     return 0, r
 
 

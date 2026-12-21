@@ -13,7 +13,7 @@ definir("jugadores", {
     this.roles = el("div", {}, el("p", { class: "muted" }, "Cargando..."));
     this.rkCab = el("tr"); this.tablaRk = el("div", { class: "tabla-caja" }, el("table", {}, el("thead", {}, this.rkCab), this.rk));
     const ay = ayuda("Operador: puede usar todos los comandos. Jugador: juega normal. Bloqueado: no puede entrar. El modo de juego solo se cambia a quien está jugando.");
-    const ayWl = ayuda("Con la lista activada solo entran los que estén en ella. Cada mundo tiene la suya. Bedrock: pon un punto antes del nombre (ej. .Steve123).");
+    const ayWl = ayuda("Con la lista activada solo entran los que estén en ella. Cada mundo tiene la suya. Los que juegan en consola o celular llevan un punto antes del nombre.");
     this.wlBoton = boton("…", "candado", "mini gris", () => this.wlCambiar());
     this.paneles = {
       conectados: el("div", { class: "panel", id: "jp-conectados", role: "tabpanel", "aria-labelledby": "tab-conectados" }, this.res,
@@ -156,8 +156,7 @@ definir("jugadores", {
     hacer({ tipo: "expulsar", nombre: j, razon }, `${j} fue expulsado.`);
   },
   async wlAgregar() {
-    const n = await pedir([orbe("mas", "verde"), "Agregar a la lista blanca"], "Nombre del jugador, escrito igual", "",
-      "Bedrock: pon un punto antes del nombre (ej. .Steve123). Si nunca ha entrado, desactiva la lista, deja que entre y luego agrégalo.", "Agregar");
+    const n = await pedirJugador();
     if (n) { await hacer({ tipo: "whitelist", op: "add", nombre: n }); this.cargar(); }
   },
   async wlQuitar(n) {

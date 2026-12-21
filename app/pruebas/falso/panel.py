@@ -52,7 +52,7 @@ AGENTES = {"a1b2": "PC-SALA", "dormida": "PC-CUARTO", "huella": "PC-RARA"}
 SIN_SESION = ("/api/ping", "/api/sesion", "/api/actualizacion", "/api/proyecto", "/api/registro", "/api/login", "/api/logout", "/api/buscar",
               "/api/prender", "/api/pendientes", "/api/cabeza", "/api/imagen", "/api/abrir_descargas", "/api/reporte")
 ACCIONES = {*S.ACCIONES_VARIOS, "servicio", "whitelist", "rol", "modo_jugador", "rcon", "mensaje", "expulsar", "teleport", "respaldo_ahora", "borrar_respaldo",
-            "copiar_respaldo", "restaurar", "opciones_respaldos", "opciones_windows", "firewall_windows", "despertador", "horarios", "aceptar_eula", "energia", "matar", "prioridad",
+            "copiar_respaldo", "restaurar", "opciones_respaldos", "opciones_windows", "firewall_windows", "despertador", "horarios", "puerto_bedrock", "abrir_guia_consolas", "aceptar_eula", "energia", "matar", "prioridad",
             "regla", "arreglar", "password", "nombre_mensajes", "ajustes_vivo", "lista_mundo", "mundo_renombrar", "mundo_borrar", "mundo_duplicar", "mundo_traer",
             "mod_borrar", "mods_actualizar", "pendientes_aplicar", "pendientes_quitar", "instalar_servidor", "cambiar_version", "abrir_pagina_blockhost", "reiniciar_actualizacion", "actualizar_solo", "descargar_actualizacion", "paso", "abrir_tunel",
             *S.CON_REINICIO}
@@ -190,7 +190,7 @@ class Panel:
     """Un BlockHost de mentira con su estado en memoria. Se usa con `with` o con cerrar()."""
     ahora = AHORA
 
-    def __init__(self, modo="windows", servidor="prendido", vacio=False, guardados=(), linux=None, actualizacion=None, pendientes=(), puerto=0, otra_red=False, permiso="dueno", fluidez="bien", sin_internet=False, paso="cerrado", pin=None, tipo="fabric", novedades=(), con_modpack=False, varios=False, trabajo=None):
+    def __init__(self, modo="windows", servidor="prendido", vacio=False, guardados=(), linux=None, actualizacion=None, pendientes=(), puerto=0, otra_red=False, permiso="dueno", fluidez="bien", sin_internet=False, paso="cerrado", pin=None, tipo="fabric", novedades=(), con_modpack=False, varios=False, trabajo=None, bedrock=None):
         if modo not in MODOS or servidor not in SERVIDOR:
             raise ValueError(f"modo {MODOS} y servidor {SERVIDOR}")
         self.modo = None if modo == "entrada" else modo
@@ -230,6 +230,11 @@ class Panel:
         self.ultimo_horario = None if vacio else {"que": "reinicio", "hora": AHORA - 48600, "como": "tarde" if modo == "remoto" else "hecho"}
         self.horarios = {"reinicio": {"activo": not vacio, "hora": "05:00"}, "prender": {"activo": False, "hora": "16:00"}, "apagar": {"activo": False, "hora": "23:00"},
                          "mensajes": [] if vacio else [{"id": "0000000a", "hora": "18:00", "texto": "Hoy a las 8 hay evento en la arena"}], "emisor": "Servidor"}
+        self.bedrock = {"puesto": False, "floodgate": False, "puerto": 19132, "version": "1.21.11", "mods": tipo not in ("paper", "vanilla"), "abierto": False, "puede": True,
+                        "motivo": "", "sin_revisar": False, "novedad": False, "casa": "192.168.1.50", "windows": modo == "windows"}
+        if tipo == "vanilla":
+            self.bedrock.update(puede=False, motivo="Vanilla no deja instalar lo que hace falta. Crea otro servidor con plugins o con mods.")
+        self.bedrock.update(bedrock or {})
         self.opciones_respaldos = {"conservar": 7, "carpeta": "" if vacio else "E:\\", "lugares": [
             {"ruta": "C:\\Users\\walter\\OneDrive", "tipo": "nube", "nombre": "OneDrive"}, {"ruta": "E:\\", "tipo": "usb", "nombre": "E:"}]}
         self.copia = None if vacio else {"hora": AHORA, "bien": False, "carpeta": "E:\\",
@@ -619,6 +624,17 @@ class Panel:
     def _a_horarios(self, d):
         self.horarios = {**d["horarios"], "mensajes": [{"id": f"{i:08x}", **m} for i, m in enumerate(d["horarios"]["mensajes"])]}
 
+    def ver_bedrock(self, d):
+        return self.bedrock
+
+    def _a_bedrock(self, d):
+        self.bedrock.update(puesto=d["activo"], floodgate=d["activo"], novedad=False)
+
+    def _a_puerto_bedrock(self, d):
+        self.bedrock["abierto"] = True
+
+    _a_firewall_windows = _a_puerto_bedrock
+
     def _a_opciones_windows(self, d):
         self.opciones.update(d["cambios"])
 
@@ -659,6 +675,7 @@ RUTAS = {
     ("GET", "/api/diagnostico"): Panel.diagnostico,
     ("GET", "/api/despertador"): Panel.despertador,
     ("GET", "/api/horarios"): Panel.ver_horarios,
+    ("GET", "/api/bedrock"): Panel.ver_bedrock,
     ("GET", "/api/windows"): Panel.ver_windows,
     ("GET", "/api/agente/bitacora"): lambda p, d: {"lineas": p.bitacora, "yo": "local"},
     ("POST", "/api/agente/permiso"): Panel.poner_permiso,

@@ -38,6 +38,7 @@ from conexion import (
     _aviso_ayudante_viejo, _olvidar_ultimo, _preparar_linux, activar_agente, activar_remoto_ssh, buscar_agentes,
     elegir_sesion_inicial, emparejar_agente, entrar_agente, prender_agente,
 )
+from consolas import ver_bedrock
 from crear import estado_instalacion
 from diagnostico import diagnostico
 import internet
@@ -94,7 +95,7 @@ RUTAS_LOCALES = {"/api/ping", "/api/actualizacion", "/api/sesion", "/api/proyect
                  "/api/agente/estado_local", "/api/agente/activar_remoto", "/api/abrir_descargas", "/api/reporte", "/api/pin"}
 REPORTE = [""]                      # el ultimo reporte que vio la persona
 ACCIONES_LOCALES = ("copiar_respaldo", "actualizar_blockhost", "reiniciar_actualizacion", "descargar_actualizacion", "actualizar_solo",
-                    "abrir_pagina_blockhost", "abrir_tunel")
+                    "abrir_pagina_blockhost", "abrir_tunel", "abrir_guia_consolas")
 
 
 RECIBEN = {"/api/modpack/archivo": modpacks.recibir, "/api/traer/archivo": traidos.recibir}          # rutas que reciben un archivo tal cual
@@ -322,6 +323,8 @@ class Manejador(BaseHTTPRequestHandler):
                 return self._json(diagnostico())
             if ruta == "/api/horarios":
                 return self._json(ver_horarios())
+            if ruta == "/api/bedrock":
+                return self._json(ver_bedrock())
             if ruta == "/api/despertador":
                 return self._json(despertador_estado())
             if ruta == "/api/windows":

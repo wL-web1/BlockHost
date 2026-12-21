@@ -23,7 +23,7 @@ class RouterFalso:
 
     def __init__(self, ip="203.0.113.9", permite=True, control="/ctl", location=None):
         self.ip, self.permite, self.control = ip, permite, control
-        self.entradas = {}                          # puerto -> ip de casa
+        self.entradas = {}                          # puerto (TCP) o (puerto, "UDP") -> ip de casa
         falso = self
 
         class Pagina(http.server.BaseHTTPRequestHandler):
@@ -62,6 +62,7 @@ class RouterFalso:
     def orden(self, nombre, d):
         falla = lambda n: (500, f"<e><errorCode>{n}</errorCode></e>")
         puerto = int(d.get("NewExternalPort") or 0)
+        puerto = (puerto, "UDP") if d.get("NewProtocol") == "UDP" else puerto
         if nombre == "GetExternalIPAddress":
             return 200, f"<r><NewExternalIPAddress>{self.ip}</NewExternalIPAddress></r>"
         if nombre == "GetSpecificPortMappingEntry":
@@ -111,6 +112,25 @@ class PruebaRouter(unittest.TestCase):
         self.assertEqual(r.entradas, {25570: "127.0.0.1"})
         self.assertEqual(R.hacer("ver")["estado"], "abierto")
         self.assertTrue(R.hacer("cerrar")["ok"])
+        self.assertEqual(r.entradas, {})
+
+    def test_consola_y_celular_abre_su_puerto_por_tcp_y_por_udp(self):
+        r = self.con()
+        with mock.patch.object(R.bedrock, "puerto_puesto", lambda srv: 19132):
+            self.assertEqual(R.hacer("abrir")["bedrock"], 19132)
+            self.assertEqual(set(r.entradas), {25570, 19132, (19132, "UDP")})
+            self.assertEqual(R.hacer("ver")["bedrock"], 19132)
+            r.entradas.clear()
+            self.assertEqual(R.hacer("mantener")["bedrock"], 19132)
+            r.entradas[19132, "UDP"] = "192.168.1.77"                        # otra PC de la casa ya la usa
+            d = R.hacer("mantener")
+            self.assertEqual((d["ok"], d["estado"], d["bedrock"]), (True, "abierto", None))
+            r.entradas[19132, "UDP"] = "127.0.0.1"
+        R.hacer("mantener")                                                 # ya se quito: se cierra sola
+        self.assertEqual(set(r.entradas), {25570})
+        with mock.patch.object(R.bedrock, "puerto_puesto", lambda srv: 19132):
+            R.hacer("mantener")
+            R.hacer("cerrar")
         self.assertEqual(r.entradas, {})
 
     def test_si_el_router_se_reinicia_se_vuelve_a_abrir_solo_si_estaba_abierta(self):

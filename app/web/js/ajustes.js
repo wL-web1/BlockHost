@@ -149,6 +149,7 @@ const CATEGORIAS = [
   ["sesion", "enlace", "Sesión y conexión", "PC, usuario y cerrar sesión"],
   ["energia", "energia", "Energía de la PC", "Reiniciar o apagar la PC del servidor"],
   ["horarios", "reloj", "Horarios", "Reiniciar, prender y apagar solo"],
+  ["bedrock", "juego", "Consola y celular", "Que entren desde Xbox, Switch o el celular"],
   ["dormido", "luna", "Servidor dormido", "Se apaga solo si nadie juega"],
   ["ram", "ram", "Memoria RAM", "Cuánta memoria usa Minecraft"],
   ["mundo", "varita", "Mundo y reglas del servidor", "Plantillas, mensaje, imagen, dificultad"],
@@ -200,6 +201,7 @@ definir("ajustes", {
           grande("energia", "Apagar la PC", "El servidor deja de funcionar", "peligro", () => energiaPC("poweroff"))),
         nota("Antes se avisa en el chat y el mundo se guarda solo.")],
       horarios: Horarios.panel(),
+      bedrock: Bedrock.panel(),
       dormido: [this.cajaDormido],
       ram: [reinicia(), this.ram],
       mundo: [el("div", { class: "fila-icono" }, el("span", { class: "icono-servidor" }, this.iconoImg),
@@ -390,6 +392,7 @@ definir("ajustes", {
     if (c === "sesion") this.pintarSesion();
     if (c === "chat") api("/api/sesion").then(s => { if (document.activeElement !== this.nombreMsg) this.nombreMsg.value = s.nombre_mensajes || ""; }).catch(() => {});
     if (c === "horarios") Horarios.cargar();
+    if (c === "bedrock") Bedrock.cargar();
     if (c === "dormido") this.cargarDormido();
     if (c === "ram") this.cargarRam();
     if (c === "loader") this.cargarLoader();

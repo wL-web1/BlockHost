@@ -885,7 +885,6 @@ IDIOMAS.agregar("en", {
   [/^La consola del servidor no pudo hacerlo: (.+)$/, "The server console couldn't do it: $1"],
   [/^No se pudo guardar el cambio: (.+)$/, "Couldn't save the change: $t1"],
   [/^Lista blanca (prendida|apagada), pero falta reiniciar el servidor para que se note\. \((.*)\)$/, "Whitelist $t1, but the server needs a restart for it to take effect. ($t2)"],
-  [/^Minecraft no encontró la cuenta '(.+)'\. Revisa cómo se escribe\. Si juega en Bedrock, pon un punto antes \(\.Steve123\) y que entre una vez con la lista apagada\.$/, "Minecraft couldn't find the account '$1'. Check the spelling. If they play on Bedrock, put a dot in front (.Steve123) and have them join once with the whitelist off."],
   [/^Lista guardada\. Faltó (.+?): nunca ha entrado al servidor\. Agrégalo cuando juegues ese mundo\.$/, "List saved. $1 is missing: they've never joined the server. Add them when you play that world."],
   [/^Quitaste a (\S+) de la lista blanca\.$/, "You removed $1 from the whitelist."],
   [/^No se pudo prender el servidor: ?(.*)$/, "Couldn't turn on the server: $1"],
@@ -1007,4 +1006,33 @@ IDIOMAS.agregar("en", {
   [/^El servidor se apaga en (\d+) segundos\.$/, "The server turns off in $1 seconds."],
   [/^Puedes tener hasta (\d+) mensajes\.$/, "You can have up to $1 messages."],
   [/^Escribe un mensaje de una línea, de hasta (\d+) letras\.$/, "Write a one-line message, up to $1 characters."]
+]);
+
+// ---------------------------------------------------------------- consola y celular (minipc/bedrock.py, app/consolas.py)
+IDIOMAS.agregar("en", {
+  "GeyserMC contestó algo raro. Prueba otra vez.": "GeyserMC sent an odd reply. Try again.",
+  "Geyser no tiene una versión para este servidor.": "Geyser has no version for this server.",
+  "Vanilla no deja instalar lo que hace falta. Crea otro servidor con plugins o con mods.": "Vanilla can't install what's needed. Create another server with plugins or with mods.",
+  "Este servidor no deja entrar desde consola ni celular. Actívalo en Ajustes, Consola y celular.": "This server doesn't let people join from console or phone. Turn it on in Settings, Console and phone.",
+  "No se pudo revisar si pueden entrar desde consola y celular. Prueba otra vez.": "Couldn't check if people can join from console and phone. Try again.",
+  "Puerto abierto. Ya pueden entrar desde consola y celular.": "Port opened. People can now join from console and phone.",
+  "No se pudo abrir el puerto. Prueba otra vez.": "Couldn't open the port. Try again.",
+  "No se pudo cambiar ese puerto. Prueba otra vez.": "Couldn't change that port. Try again.",
+  "Ese puerto no es válido.": "That port isn't valid.",
+  "Abriendo la guía de Geyser...": "Opening the Geyser guide...",
+  "Entrar desde consola y celular": "Join from console and phone",
+  "Quitar la entrada desde consola y celular": "Stop people joining from console and phone",
+  "Cambió la entrada desde consola y celular": "Changed joining from console and phone",
+  "Abrió el puerto de consola y celular": "Opened the console and phone port"
+}, [
+  [/^Geyser todavía no funciona con Minecraft (\S+)\. Por ahora llega hasta (\S+)\.$/, "Geyser doesn't work with Minecraft $1 yet. For now it goes up to $2."],
+  [/^Con (\S+), Geyser solo funciona en Minecraft (\S+), y tu servidor tiene (\S+)\.$/, "With $1, Geyser only works on Minecraft $2, and your server has $3."],
+  [/^Geyser necesita Minecraft (\S+) o más nuevo, y tu servidor tiene (\S+)\.$/, "Geyser needs Minecraft $1 or newer, and your server has $2."],
+  [/^Geyser no tiene versión oficial para (\S+)\. Funciona con Paper, Purpur, Fabric y NeoForge\.$/, "Geyser has no official version for $1. It works with Paper, Purpur, Fabric and NeoForge."],
+  [/^Falta una de las piezas para Minecraft (\S+) con (\S+)\. Prueba otra vez en unos días\.$/, "One of the pieces for Minecraft $1 with $2 is missing. Try again in a few days."],
+  [/^Otro programa de la PC del servidor ya usa el puerto (\d+)\. Si es ViaProxy, tus amigos de Bedrock ya pueden entrar\.$/, "Another program on the server PC already uses port $1. If it's ViaProxy, your Bedrock friends can already join."],
+  [/^Otro programa de la PC del servidor ya usa el puerto (\d+)\. No se instaló nada\.$/, "Another program on the server PC already uses port $1. Nothing was installed."],
+  [/^Agregaste a (\S+) a la lista blanca\.$/, "You added $1 to the whitelist."],
+  [/^No se encontró la cuenta de Xbox de (\S+)\. Revisa cómo se escribe\. Si su nombre lleva espacios, apaga la lista, que entre una vez y agrégalo\.$/, "Couldn't find the Xbox account $1. Check the spelling. If the name has spaces, turn off the list, let them join once and add them."],
+  [/^Minecraft no encontró la cuenta '(.+)'\. Revisa cómo se escribe\. Si juega en consola o celular, activa su interruptor al agregarlo\.$/, "Minecraft couldn't find the account '$1'. Check the spelling. If they play on console or phone, turn on their switch when adding them."]
 ]);

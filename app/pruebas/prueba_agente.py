@@ -352,7 +352,7 @@ class PruebaAgente(unittest.TestCase):
                 texto += f.read()
         con_reinicio = re.findall(r'"([a-z_]+)"', re.search(r"^CON_REINICIO = \((.*?)\)", texto, re.S | re.M).group(1))
         tipos = {t for m in re.findall(r"\btipo (?:== (\"[a-z_]+\")|in \(([^)]*)\))", texto) for t in re.findall(r'"([a-z_]+)"', "".join(m))} | set(con_reinicio)
-        solo_locales = {"abrir_pagina_blockhost", "abrir_tunel", "actualizar_solo", "copiar_respaldo", "descargar_actualizacion", "reiniciar_actualizacion"}
+        solo_locales = {"abrir_guia_consolas", "abrir_pagina_blockhost", "abrir_tunel", "actualizar_solo", "copiar_respaldo", "descargar_actualizacion", "reiniciar_actualizacion"}
         self.assertEqual(tipos - solo_locales - set(permisos.FRASES), set())
         self.assertEqual(permisos.ACCIONES_AYUDANTE - tipos, set())
 

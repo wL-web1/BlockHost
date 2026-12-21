@@ -45,6 +45,7 @@ RE_USUARIO = re.compile(r"^[a-z_][a-z0-9_-]{0,31}$")
 RE_RESPALDO = re.compile(r"/home/([a-z_][a-z0-9_-]{0,31})(?:/BlockHost/servidores/(" + ID + r"))?/respaldos/novamc-\d{4}-\d{2}-\d{2}_\d{4}\.tar\.gz")
 RE_MUNDO = re.compile(r"^[A-Za-z0-9_ -]{1,64}$")
 RE_HORA = re.compile(r"^([01][0-9]|2[0-3]):[0-5][0-9]\Z")
+RE_BEDROCK = re.compile(r"19(?:13[2-9]|1[4-9][0-9])")      # los mismos que bedrock_puertos.py
 RE_NUM = re.compile(r"^[0-9]{1,9}$")
 RE_NICE = re.compile(r"^-?[0-9]{1,2}$")
 LIMITE_S = 3600
@@ -206,6 +207,8 @@ def construir(argv, env=None, sis=None):
     if verbo == "horarios" and a[:1] in (["poner"], ["quitar"]):
         quien = [_quien_llama(env, sis)[0]] if a[0] == "poner" else []
         return [("run", [PYTHON, "-I", DIR_LIB + "/horarios_systemd.py", a[0], *quien, *_servicio(a[1:])], False)]
+    if verbo == "bedrock" and len(a) == 2 and a[0] in ("abrir", "cerrar") and RE_BEDROCK.fullmatch(a[1]):
+        return [("run", [PYTHON, "-I", DIR_LIB + "/bedrock_puertos.py", *a], False)]
     if verbo == "restaurar" and len(a) == 1:
         m = RE_RESPALDO.fullmatch(a[0])
         nombre, uid, gid, casa = _quien_llama(env, sis)
