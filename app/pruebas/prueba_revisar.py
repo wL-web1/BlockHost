@@ -73,6 +73,25 @@ class PruebaRevisar(unittest.TestCase):
             f.write("const x = ;\n")
         self.assertFalse(revisar.revisar_js(self.raiz).bien)
 
+    def _piezas(self, piezas=None, paso="run: pip install --require-hashes -r build/piezas.txt", usa="actions/checkout@" + "a" * 40):
+        os.makedirs(os.path.join(self.raiz, "build"), exist_ok=True)
+        os.makedirs(os.path.join(self.raiz, ".github", "workflows"), exist_ok=True)
+        with open(os.path.join(self.raiz, "build", "piezas.txt"), "w", encoding="utf-8") as f:
+            f.write(piezas or "ruff==0.17.8 \\\n    --hash=sha256:" + "0" * 64 + "\n    # via -r piezas.in\n")
+        with open(os.path.join(self.raiz, ".github", "workflows", "x.yml"), "w", encoding="utf-8") as f:
+            f.write(f"steps:\n  - uses: {usa}\n  - {paso}\n")
+        return revisar.revisar_piezas(self.raiz)
+
+    def test_piezas_fijadas(self):
+        self.assertTrue(self._piezas().bien)
+        self.assertTrue(revisar.revisar_piezas().bien)          # las de verdad
+
+    def test_una_pieza_sin_fijar_falla(self):
+        for mala in ({"piezas": "ruff>=0.1 \\\n    --hash=sha256:" + "0" * 64}, {"piezas": "ruff==0.17.8\n"}, {"paso": "run: pip install ruff"},
+                     {"usa": "actions/checkout@v4"}):
+            with self.subTest(mala):
+                self.assertFalse(self._piezas(**mala).bien)
+
 
 if __name__ == "__main__":
     unittest.main()

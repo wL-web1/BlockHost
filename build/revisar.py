@@ -3,7 +3,7 @@
     python build/revisar.py                 todo
     python build/revisar.py pareo motor     solo las pruebas cuyo archivo contenga esas palabras (mas el linter)
 
-Sale con 0 si todo esta bien y con 1 si algo falla. Necesita: pip install ruff (y Node para el JavaScript).
+Sale con 0 si todo esta bien y con 1 si algo falla. Necesita: pip install -r build/piezas.txt (y Node para el JavaScript).
 """
 import glob
 import json
@@ -53,6 +53,26 @@ def revisar_js(raiz=RAIZ):
         if codigo:
             malos.append(salida)
     return Resultado("JavaScript", not malos, "\n".join(malos))
+
+
+def revisar_piezas(raiz=RAIZ):
+    """Todo lo que construye la app esta fijado: las librerias con su huella y las acciones de GitHub por su commit."""
+    malos = []
+    with open(os.path.join(raiz, "build", "piezas.txt"), encoding="utf-8") as f:
+        for pieza in re.split(r"\n(?=[A-Za-z])", re.sub(r"(?m)^\s*#.*\n?", "", f.read()).strip()):
+            nombre = pieza.split()[0]
+            if not re.fullmatch(r"[A-Za-z0-9._-]+==[\w.+!-]+", nombre) or not re.search(r"--hash=sha256:[0-9a-f]{64}", pieza):
+                malos.append(f"piezas.txt: {nombre} sin version exacta o sin huella")
+    for ruta in sorted(glob.glob(os.path.join(raiz, ".github", "workflows", "*.y*ml"))):
+        with open(ruta, encoding="utf-8") as f:
+            lineas = f.read().splitlines()
+        for n, linea in enumerate(lineas, 1):
+            usa = re.search(r"\buses:\s*(\S+)", linea)
+            if usa and not re.search(r"@[0-9a-f]{40}$", usa.group(1)):
+                malos.append(f"{os.path.basename(ruta)}:{n}: {usa.group(1)} no esta fijada por su commit")
+            if re.search(r"\bpip3? install\b", linea) and "--require-hashes -r build/piezas.txt" not in linea:
+                malos.append(f"{os.path.basename(ruta)}:{n}: instala algo que no esta en piezas.txt")
+    return Resultado("piezas fijadas", not malos, "\n".join(malos))
 
 
 def archivos_de_pruebas(raiz=RAIZ, filtros=()):
@@ -125,8 +145,8 @@ def main(filtros):
     if not rutas:
         print("Ningun archivo de pruebas coincide.")
         return 1
-    with ThreadPoolExecutor(2) as hilos:
-        lint = [hilos.submit(revisar_python), hilos.submit(revisar_js)]
+    with ThreadPoolExecutor(3) as hilos:
+        lint = [hilos.submit(f) for f in (revisar_python, revisar_js, revisar_piezas)]
         resultados = [x.result() for x in lint] + correr_pruebas(rutas)
     malos = [r for r in resultados if not r.bien]
     for r in resultados:

@@ -64,6 +64,8 @@ IDIOMAS.agregar("en", {
   "Para que sepas": "Heads up",
   "Copiar para pedir ayuda": "Copy to ask for help",
   "Pedir ayuda": "Ask for help",
+  "Sin verificar": "Not verified",
+  "No está en Modrinth, así que BlockHost no puede comprobar de dónde salió.": "It isn't on Modrinth, so BlockHost can't check where it came from.",
   "Reportar un problema": "Report a problem",
   "Armando el reporte...": "Preparing the report...",
   "No se pudo armar el reporte.": "Couldn't prepare the report.",

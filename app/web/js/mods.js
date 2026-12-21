@@ -43,12 +43,18 @@ definir("mods", {
     if (img) vaciar(caja, el("img", { src: img, alt: "", draggable: "false" }));
     return caja;
   },
+  marcar(marca) {
+    marca.classList.toggle("oculto", !(this.sinVerificar && this.sinVerificar.has(marca.dataset.archivo)));
+    return marca;
+  },
   pedirIconos(archivos) {
     const clave = archivos.slice().sort().join("|");
     if (!archivos.length || clave === this.iconosClave) return;
     this.iconosClave = clave;
     api("/api/iconos_mods", {}).then(r => {
       this.iconos = { ...(this.iconos || {}), ...(r.iconos || {}) };
+      this.sinVerificar = new Set(r.sin_verificar || []);
+      for (const marca of this.instalados.querySelectorAll(".sin-verificar")) this.marcar(marca);
       for (const caja of this.instalados.querySelectorAll(".img-remota[data-archivo]")) {
         const src = this.iconos[caja.dataset.archivo];
         if (!src || caja.querySelector("img")) continue;
@@ -72,6 +78,8 @@ definir("mods", {
           el("span", { class: "espacio" }), sw),
         m.descripcion ? el("span", { class: "muted peq recorte" }, m.descripcion) : null,
         activo && (m.lo_usan || []).length ? el("span", { class: "muted peq" }, "Lo necesitan: " + (m.lo_usan || []).join(", ")) : null,
+        this.marcar(el("div", { class: "sin-verificar muted peq", "data-archivo": m.archivo,
+          title: "No está en Modrinth, así que BlockHost no puede comprobar de dónde salió." }, ico("info"), "Sin verificar")),
         (m.falta || []).length ? el("div", { class: "etiqueta-peligro peq" }, ico("alerta"), "Le falta: " + (m.falta || []).join(", ")) : null,
         m.entorno === "client" ? el("div", { class: "etiqueta-peligro peq" }, ico("alerta"), "No sirve en servidores, solo en el juego") : null,
         activo ? null : el("div", { class: "carta-acciones" }, el("span", { class: "muted peq" }, "Desactivado"), el("span", { class: "espacio" }),

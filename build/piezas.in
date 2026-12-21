@@ -1,0 +1,11 @@
+# Lo que se usa para construir y probar BlockHost, con su version exacta. Despues de cambiar algo aqui:
+#   uv pip compile build/piezas.in --universal --python-version 3.12 --generate-hashes --no-header -o build/piezas.txt
+pyinstaller==6.21.0
+paramiko==5.1.0
+psutil==7.2.2
+pywebview==6.2.1
+spake2==0.9
+cryptography==51.0.1
+certifi
+ruff==0.17.8
+playwright==1.66.1

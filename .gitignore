@@ -28,6 +28,8 @@
 !/build/empaquetar.py
 !/build/revisar.py
 !/build/firmar.py
+!/build/piezas.in
+!/build/piezas.txt
 
 __pycache__/
 *.pyc

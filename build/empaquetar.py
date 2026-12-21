@@ -6,7 +6,7 @@ Resultado en build/salida/:
   BlockHost/                     la carpeta lista para usar (app/BlockHost[.exe], app/web, minipc/...)
   BlockHost-windows.zip          en Windows; en Linux BlockHost-linux-<x86_64|arm64>.tar.gz
   <paquete>.sha256               su huella (la app la revisa antes de actualizarse)
-Necesita: pip install pyinstaller paramiko psutil pywebview spake2 cryptography
+Necesita: pip install --require-hashes -r build/piezas.txt
 """
 import hashlib, importlib.util, os, platform, re, shutil, subprocess, sys, tarfile, zipfile
 
@@ -94,7 +94,7 @@ def main():
         return
     falta = faltan()
     if falta:
-        sys.exit("Falta instalar: " + " ".join(falta) + "\n(pip install pyinstaller paramiko psutil pywebview spake2 cryptography)")
+        sys.exit("Falta instalar: " + " ".join(falta) + "\n(pip install --require-hashes -r build/piezas.txt)")
     try:
         paquete = nombre_paquete(platform.system(), platform.machine())
     except ValueError as e:

@@ -526,7 +526,7 @@ RUTAS = {
     ("POST", "/api/icono"): lambda p, d: {"png": "" if p.vacio else ICONO_SERVIDOR},
     ("POST", "/api/cabeza"): lambda p, d: {"img": "" if d["nombre"].startswith(".") else CARA},
     ("POST", "/api/imagen"): _fijo({"img": ICONO_MOD}),
-    ("POST", "/api/iconos_mods"): lambda p, d: {"iconos": {m["archivo"]: ICONO_MOD for m in p.mods[:3]}},
+    ("POST", "/api/iconos_mods"): lambda p, d: {"iconos": {m["archivo"]: ICONO_MOD for m in p.mods[:3]}, "sin_verificar": [m["archivo"] for m in p.mods[3:4]]},
     ("POST", "/api/roles"): Panel.roles,
     ("POST", "/api/reglas"): _fijo({"ok": True, "reglas": {k: {"nombre": n, "valor": v, "tipo": t} for k, (n, v, t) in REGLAS.items()}}),
     ("POST", "/api/mundos/detalle"): Panel.detalle_mundo,

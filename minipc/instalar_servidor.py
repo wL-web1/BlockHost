@@ -157,7 +157,9 @@ def bajar(url, destino, sha1=None, sha256=None, md5=None, paso=3):
     """Descarga a un archivo revisando la firma. Si no coincide, lo borra y se detiene."""
     if not url.startswith("https://"):
         fallar(paso, "Esa descarga no es segura. No se instaló nada.")
-    algos = [(n, v.lower(), hashlib.new(n)) for n, v in (("sha1", sha1), ("sha256", sha256), ("md5", md5)) if v]
+    algos = [(n, str(v).strip().lower(), hashlib.new(n)) for n, v in (("sha1", sha1), ("sha256", sha256), ("md5", md5)) if v]
+    if not algos:                         # nunca se instala algo que no se puede comprobar
+        fallar(paso, f"No hay cómo comprobar {os.path.basename(destino)}. No se instaló nada.")
     tmp = destino + ".parcial"
     try:
         with abrir(url, 120) as r, open(tmp, "wb") as f:
@@ -179,7 +181,7 @@ def bajar(url, destino, sha1=None, sha256=None, md5=None, paso=3):
     os.replace(tmp, destino)
     de_usuario(destino)
     log(f"descargado {os.path.basename(destino)} ({os.path.getsize(destino) // 1024} KB), firma "
-        + (", ".join(n for n, _, _ in algos) + " correcta" if algos else "no disponible (solo HTTPS)"))
+        + ", ".join(n for n, _, _ in algos) + " correcta")
     return destino
 
 
@@ -440,20 +442,27 @@ def descargar_purpur(version, build):
     return ["-jar", "server.jar", "nogui"], n
 
 
-def descargar_fabric(version, loader, info):
+def descargar_fabric(version, loader, info, java):
     try:
         if not loader:
             ls = leer_json(f"https://meta.fabricmc.net/v2/versions/loader/{version}")
             loader = next((x["loader"]["version"] for x in ls if x["loader"].get("stable")), ls[0]["loader"]["version"])
         inst = next(i for i in leer_json("https://meta.fabricmc.net/v2/versions/installer") if i.get("stable"))["version"]
+        url = f"https://maven.fabricmc.net/net/fabricmc/fabric-installer/{inst}/fabric-installer-{inst}.jar"
+        sha256 = leer(url + ".sha256").decode().strip().split()[0]
     except Exception as e:
         fallar(3, f"Fabric no funciona con Minecraft {version} o no contesta: {e}")
-    if not (LOADER_OK.match(loader) and re.fullmatch(r"[\d.]+", inst)):
+    if not (LOADER_OK.match(loader) and re.fullmatch(r"[\d.]+", inst) and re.fullmatch(r"[0-9a-f]{64}", sha256)):
         fallar(3, "Fabric contestó algo raro. Prueba otra vez.")
     # el lanzador usa server.jar de la misma carpeta: se baja de Mojang con su firma
     descargar_vanilla(version, info)
-    bajar(f"https://meta.fabricmc.net/v2/versions/loader/{version}/{loader}/{inst}/server/jar",
-          os.path.join(DIR, "fabric-server-launch.jar"))
+    # con el instalador (y no con el .jar ya armado de meta.fabricmc.net) porque es lo que Fabric publica con su huella
+    jar = bajar(url, os.path.join(DIR, ".fabric-installer.jar"), sha256=sha256)
+    estado(3, f"Instalando Fabric Loader {loader} para Minecraft {version}...")
+    c, s = correr([java, "-jar", jar, "server", "-mcversion", version, "-loader", loader, "-dir", DIR], como_usuario=True, cwd=DIR)
+    os.remove(jar)
+    if not SIMULAR and (c != 0 or not os.path.isfile(os.path.join(DIR, "fabric-server-launch.jar"))):
+        fallar(3, "No se pudo instalar Fabric: " + s[-300:])
     return ["-jar", "fabric-server-launch.jar", "nogui"], loader
 
 
@@ -730,7 +739,7 @@ def main():
     elif tipo == "purpur":
         arranque, loader = descargar_purpur(version, loader)
     elif tipo == "fabric":
-        arranque, loader = descargar_fabric(version, loader, info)
+        arranque, loader = descargar_fabric(version, loader, info, java)
     elif tipo == "quilt":
         arranque, loader = descargar_quilt(version, loader, java)
     else:

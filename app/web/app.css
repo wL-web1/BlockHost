@@ -353,8 +353,9 @@ body.oscuro .pestana.activo { background: var(--sup3); box-shadow: var(--sombra-
 .alerta.CRITICO { background: var(--peligro-tenue); } .alerta.CRITICO > .icono { color: var(--peligro); }
 /* revision de seguridad: filas neutras, solo el icono lleva color */
 #pag-seguridad .tarjeta > .columna .alerta { background: var(--sup2); }
-.etiqueta-peligro { display: flex; align-items: center; gap: 6px; color: var(--aviso); }
-.etiqueta-peligro .icono { width: 15px; height: 15px; }
+.etiqueta-peligro, .sin-verificar { display: flex; align-items: center; gap: 6px; }
+.etiqueta-peligro { color: var(--aviso); }
+.etiqueta-peligro .icono, .sin-verificar .icono { width: 15px; height: 15px; }
 
 /* filas clave-valor y listas */
 .fila { display: flex; align-items: center; justify-content: space-between; gap: var(--e-4); padding: 9px 0; border-bottom: 1px solid var(--borde); min-height: 40px; }

@@ -781,9 +781,9 @@ def loader_actualizar(version):
         error("Fabric contestó algo raro. Prueba otra vez.")
     base = f"https://maven.fabricmc.net/net/fabricmc/fabric-installer/{inst}/fabric-installer-{inst}.jar"
     datos = _url(base)
-    firma = _url(base + ".sha1").decode().strip().split()[0]
+    firma = _url(base + ".sha256").decode().strip().split()[0]
     import hashlib
-    if hashlib.sha1(datos).hexdigest() != firma:
+    if hashlib.sha256(datos).hexdigest() != firma:
         error("El instalador de Fabric llegó dañado. No se instaló nada. Prueba otra vez.")
     tmp = os.path.join(SRV, ".fabric-installer.jar")
     with open(tmp, "wb") as f:

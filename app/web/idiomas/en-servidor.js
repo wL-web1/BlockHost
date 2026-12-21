@@ -456,6 +456,8 @@ IDIOMAS.agregar("en", {
 }, [
   // ---------------------------------------------------------------- cambios con reinicio (mensajes armados por partes)
   [/^El servidor no prendió con los cambios\. (Todo quedó como estaba y el servidor volvió a prender\.|Todo quedó como estaba, pero el servidor sigue sin prender\. Mira por qué en Inicio\.) ?(.*)$/, "The server didn't turn on with the changes. $t1 $t2"],
+  [/^No hay cómo comprobar (.+)\. No se instaló nada\.$/, "There's no way to check $1. Nothing was installed."],
+  [/^Instalando Fabric Loader (.+) para Minecraft (.+)\.\.\.$/, "Installing Fabric Loader $1 for Minecraft $2..."],
   [/^Se aplicó: (.+?) No se aplicó: (.+)$/, "Applied: $t1 Not applied: $t2"],
   [/^No se aplicó: (.+)$/, "Not applied: $t1"],
   [/^Guardado\. Se aplica cuando nadie esté jugando \(deja BlockHost abierto\): (.+)$/, "Saved. It applies when nobody is playing (leave BlockHost open): $t1"],
