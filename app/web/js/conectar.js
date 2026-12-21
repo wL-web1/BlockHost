@@ -91,7 +91,7 @@ const pieVolver = (volver, ...extra) => pieConectar(boton("Volver", "volver", "g
 const volverBienvenida = () => { Conectar.parar(); mostrarBienvenida(); };
 const datosError = e => e.datos && Object.keys(e.datos).length ? e.datos : { error: e.message };
 function errorConectar(titulo, texto, reintentar, volver) {
-  Conectar.mostrar(cabConectar(titulo), alerta("AVISO", texto),
+  Conectar.mostrar(cabConectar(titulo), alerta("AVISO", sinTecnico(tr(texto))),
     el("div", { class: "grupo-btn centrado" }, boton("Reintentar", "reiniciar", "", reintentar)), pieVolver(volver));
 }
 
@@ -111,7 +111,7 @@ async function pantallaAyudanteViejo(error) {
   aviso("Actualizando...");
   let res; try { res = await api("/api/agente/activar", { pw: r, solo_ayudante: true }); } catch (x) { res = datosError(x); }
   if (res.ok) { infoLogin.ayudante_viejo = false; return aviso("Listo, BlockHost quedó actualizado en esta PC"); }
-  pantallaAyudanteViejo(res.error || "No se pudo actualizar.");
+  pantallaAyudanteViejo(textoError(res.error || "No se pudo actualizar."));
 }
 // --- en la otra PC: escribir el codigo que muestra la PC del servidor
 // donde sale el codigo en la otra PC: a la vista, no detras de un desplegable
@@ -153,7 +153,7 @@ function pantallaControlar(volver) {
       return;
     }
     if (r.error || !r.ok) {
-      err.textContent = r.error || "No se pudo conectar.";
+      err.textContent = textoError(r.error || "No se pudo conectar.");
       elegir.classList.add("oculto"); btn.classList.remove("oculto"); lineaIp.classList.remove("oculto"); return;
     }
     entrarAgente(r.id, r.nombre, volver);
@@ -197,7 +197,7 @@ function pantallaDormida(id, nombre, puedePrender, volver) {
     el("div", { class: "grupo-btn centrado" },
       puedePrender ? boton("Prender", "energia", "", async () => {
         try { const r = await api("/api/agente/prender", { id }); estado.textContent = r.error || r.mensaje || "Le mandé la señal para prender. Puede tardar 1 o 2 minutos."; }
-        catch (e) { estado.textContent = e.message; }
+        catch (e) { estado.textContent = textoError(e.message); }
       }) : null,
       boton("Reintentar", "reiniciar", puedePrender ? "gris" : "", () => entrarAgente(id, nombre, volver))),
     estado, pieVolver(volver));
@@ -258,8 +258,8 @@ async function pedirPwLinux(error) {
   const pw = el("input", { type: "password", autocomplete: "off" });
   pw.addEventListener("keydown", e => { if (e.key === "Enter" && pw.value) $("#modal").cerrar(pw.value); });
   return modal("Contraseña de Linux", el("div", {}, el("div", { class: "campo" }, el("label", {}, "Contraseña de Linux"), pw),
-    el("p", { class: "muted peq" }, "Se pide una sola vez, para dejar esta PC lista."), error ? el("div", { class: "error", role: "alert" }, error) : null),
-    [{ texto: "Cancelar", clase: "gris", valor: null }, { texto: "Continuar", valor: () => pw.value || null }]);
+    el("p", { class: "muted peq" }, "Se pide una sola vez, para dejar esta PC lista."), error ? el("div", { class: "error", role: "alert" }, textoError(error)) : null),
+    [{ texto: "Cancelar", clase: "gris", valor: null }, { texto: "Preparar esta PC", valor: () => pw.value || null }]);
 }
 // en una red nueva (un cafe, la escuela) nadie mas puede manejar esta PC hasta que la persona diga que esa red es suya
 const TITULO_OTRA_RED = "Estás en otra red", TEXTO_OTRA_RED = "Por seguridad, tus otras PCs no pueden manejar esta PC desde aquí. Si estás en tu casa o confías en esta red, dilo.";

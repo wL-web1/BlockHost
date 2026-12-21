@@ -39,6 +39,8 @@ definir("instalar", {
     $("#menuInstalar").classList.toggle("oculto", !!e.instalado && !e.instalando && !(e.progreso && !e.progreso.fin) && !this.mirando);
     if (e.instalando || (e.progreso && (!e.progreso.fin || this.mirando))) {
       this.mirando = true; this.vista = "progreso";
+      const ini = PAGINAS.inicio;
+      if (e.progreso && e.progreso.fin && e.progreso.ok && ini.instalado === false) { ini.instHora = 0; ini.cargar().catch(() => {}); }     // ya se puede prender desde arriba
       return this.progreso(e.progreso || { paso: 0, total: 8, pasos: [], texto: "Empezando..." }, e.instalando);
     }
     if (this.vista !== "asistente") { this.vista = "asistente"; this.pintar(); }
@@ -112,7 +114,7 @@ definir("instalar", {
     const s = this.sel, clave = `${s.tipo}|${s.snapshots}`;
     if (!this.listas[clave]) {
       try { this.listas[clave] = await api("/api/instalar/versiones", { tipo: s.tipo, snapshots: s.snapshots }); }
-      catch (e) { return vaciar(this.lista, alerta("AVISO", "No se pudo traer la lista de versiones", e.message), boton("Reintentar", "reiniciar", "mini gris", () => this.cargarVersiones())); }
+      catch (e) { return vaciar(this.lista, noCargo("No se pudo traer la lista de versiones", e.message, () => this.cargarVersiones())); }
     }
     if (this.paso !== 2 || `${s.tipo}|${s.snapshots}` !== clave) return;
     const r = this.listas[clave];
@@ -148,7 +150,7 @@ definir("instalar", {
     }
     if (this.paso !== 2 || s.version !== v) return;
     const d = this.detalles[clave];
-    if (d.error) { this.revisar(); return vaciar(this.detalle, el("h3", { class: "inst-sub" }, `Minecraft ${v}`), alerta("AVISO", "No se pudo revisar esta versión", d.error)); }
+    if (d.error) { this.revisar(); return vaciar(this.detalle, el("h3", { class: "inst-sub" }, `Minecraft ${v}`), noCargo("No se pudo revisar esta versión", d.error, () => { delete this.detalles[clave]; return this.elegirVersion(v); })); }
     if (CON_LOADER.has(s.tipo) && !s.loader) s.loader = d.loader;
     if (["paper", "purpur"].includes(s.tipo)) s.loader = d.build ? d.build.id : null;
     const filas = [fila("Java que necesita", `Java ${d.java}`), el("p", { class: "muted peq" }, "Si falta, se instala solo.")];
@@ -271,7 +273,7 @@ definir("instalar", {
         p.mods_fallidos && p.mods_fallidos.length ? fila("Mods que no se instalaron", p.mods_fallidos.join(", ")) : null,
         el("p", { class: "muted peq" }, "Para que tus amigos entren por internet, instala Playit (playit.gg) en esta PC. Luego crea ahí un túnel Minecraft Java al puerto 25565."),
         el("div", { class: "grupo-btn" }, boton("Ir a Inicio", "inicio", "", () => this.terminar(true)))));
-    else if (p.fin) final = el("div", { class: "columna" }, alerta("CRITICO", "No se pudo terminar la instalación", p.error || p.texto),
+    else if (p.fin) final = el("div", { class: "columna" }, alerta("CRITICO", "No se pudo terminar la instalación", sinTecnico(tr(p.error || p.texto))),
       el("p", { class: "muted peq" }, "Lo que ya se descargó se queda guardado. Corrige el problema y prueba otra vez."),
       el("div", { class: "grupo-btn" }, boton("Volver a los pasos", "volver", "gris", () => this.terminar(false))));
     vaciar(this.cuerpo, el("div", { class: "inst-cab" }, el("h2", {}, p.fin ? (p.ok ? "Servidor creado" : "No se pudo crear el servidor") : "Creando tu servidor..."),
@@ -283,6 +285,6 @@ definir("instalar", {
   terminar(aInicio) {
     this.mirando = false; this.vista = null; this.paso = 1;
     Object.assign(this.sel, { tipo: null, version: null, loader: null, eula: false, reemplazar: false });
-    if (aInicio) { $("#menuInstalar").classList.add("oculto"); irA("inicio"); } else this.cargar().catch(e => aviso(e.message, "mal"));
+    if (aInicio) { $("#menuInstalar").classList.add("oculto"); irA("inicio"); } else programar();
   }
 });

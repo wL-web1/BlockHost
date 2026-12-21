@@ -18,7 +18,7 @@ Sin punto final en botones, titulos ni etiquetas; con punto en frases completas.
 | va lento / va bien | lag, TPS, tick, ms por tick (solo en modo experto y en Rendimiento) |
 | contraseña, código | password, pin, clave, token |
 | "abrir el puerto" solo donde se hace; explicado una vez | port forwarding, NAT, firewall sin explicar (Firewall de Windows si es su nombre) |
-| Guardar, Cancelar, Cerrar, Volver, Entendido | Aceptar, OK, Ok, Sí continuar, Hecho (como boton) |
+| Guardar, Cancelar, Cerrar, Volver, Entendido | Aceptar, OK, Ok, Continuar, Sí continuar, Hecho (como boton) |
 | "No se pudo ..." + que hacer | Error, Fallo, Excepcion, Operacion fallida |
 
 Los comandos de Minecraft, los nombres de archivos, los nombres propios (Fabric Loader, Modrinth, Paper) y lo que devuelve Minecraft no se traducen ni se corrigen.

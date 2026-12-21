@@ -558,10 +558,20 @@ td.cmd { max-width: 300px; overflow: hidden; text-overflow: ellipsis; color: var
 .modal .botones { display: flex; justify-content: flex-end; gap: var(--e-2); margin-top: var(--e-1); }
 .modal .mono { background: var(--sup2); padding: 10px var(--e-3); border-radius: var(--r-ctl); overflow-wrap: anywhere; }
 
-/* toasts: abajo a la derecha, una franja de color dice si salio bien o mal */
-.avisos { position: fixed; right: var(--e-5); bottom: var(--e-5); display: flex; flex-direction: column; gap: var(--e-2); z-index: 60; max-width: 380px; }
-.avisos .aviso { background: var(--sup); border: 1px solid var(--borde); border-left: 4px solid var(--ok); border-radius: var(--r-item); padding: var(--e-3) var(--e-4); box-shadow: var(--sombra-3); animation: toast var(--medio) var(--ease); font-weight: var(--p-medio); }
-.avisos .aviso.mal { border-left-color: var(--peligro); }
+/* avisos: abajo a la derecha; el icono dice si salio bien o mal. La esquina los apila con .banner-act para que ninguno tape a otro */
+.esquina { position: fixed; right: var(--e-5); bottom: var(--e-5); z-index: 60; width: min(440px, calc(100vw - 2 * var(--e-5))); max-height: calc(100vh - 2 * var(--e-5));
+  display: flex; flex-direction: column; align-items: flex-end; gap: var(--e-2); pointer-events: none; }
+.esquina > * { flex: none; }
+.esquina > .avisos { flex: 0 1 auto; min-height: 0; padding: var(--e-5); margin: calc(-1 * var(--e-5)); overflow-y: auto; scrollbar-width: thin; display: flex; flex-direction: column; align-items: flex-end; gap: var(--e-2); }
+.avisos:empty { display: none; }
+.avisos .aviso, .banner-act { pointer-events: auto; }
+.avisos .aviso { flex: none; display: flex; align-items: center; gap: var(--e-2); max-width: 100%; background: var(--sup); border: 1px solid var(--borde-fuerte);
+  border-radius: var(--r-item); padding: var(--e-3) var(--e-4); box-shadow: var(--sombra-2); animation: toast var(--medio) var(--ease); font-weight: var(--p-medio); line-height: 1.45; }
+.avisos .aviso > .icono { flex: none; color: var(--ok); }
+.avisos .aviso.mal { padding-right: var(--e-2); }
+.avisos .aviso.mal > .icono { color: var(--peligro); }
+.aviso-txt { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.avisos .aviso .btn { flex: none; }
 .avisos .aviso.saliendo { opacity: 0; transform: translateX(24px); transition: opacity var(--medio) var(--ease-sale), transform var(--medio) var(--ease-sale); }
 
 /* barra flotante "Aplicando cambios..." */
@@ -796,10 +806,8 @@ body:not(.modo-windows) .categoria[data-cat="pc"] { display: none; }
 .opcion-pc { display: flex; flex-direction: column; gap: 4px; margin-bottom: 10px; }
 .opcion-pc > p { margin: 0 2px; }
 .fila-diario { margin-bottom: 4px; }
-.banner-act { position: fixed; right: 18px; bottom: 18px; z-index: 60; display: flex; align-items: center; gap: 12px;
-  max-width: 560px; padding: 12px 14px; border-radius: 14px; background: var(--sup);
-  border: 1px solid var(--borde-fuerte); box-shadow: 0 10px 30px rgba(0,0,0,.35);
-  animation: banner-entra .22s ease-out; }
+.banner-act { width: 100%; display: flex; align-items: center; gap: var(--e-3); padding: var(--e-3) var(--e-4); border-radius: var(--r-item); background: var(--sup);
+  border: 1px solid var(--borde-fuerte); box-shadow: var(--sombra-3); animation: banner-entra var(--medio) var(--ease); }
 .banner-act .fila-item-txt { display: flex; flex-direction: column; min-width: 0; flex: 1; }
 .notas-version { white-space: pre-wrap; max-height: 50vh; overflow: auto; font: inherit; margin: 0; }
 @keyframes banner-entra { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
@@ -1015,10 +1023,8 @@ body.oscuro .pantalla-login .login-cab img { box-shadow: 0 0 0 2px rgba(255, 255
 .modal { width: min(520px, 100%); }
 .modal .botones { flex-wrap: wrap; }
 .casillas-lista { grid-template-columns: repeat(auto-fill, minmax(min(100%, 200px), 1fr)); }
-/* avisos (toasts): mas anchos, texto normal */
-.avisos { max-width: min(440px, calc(100vw - 40px)); }
-.avisos .aviso { line-height: 1.45; }
-.banner-act { flex-wrap: wrap; max-width: min(600px, calc(100vw - 36px)); }
+.banner-act { flex-wrap: wrap; }
+.banner-act .grupo-btn { flex: 1 1 100%; justify-content: flex-end; }
 .banner-act .fila-item-txt { flex: 1 1 260px; }
 /* consola: el asistente baja debajo de la lista antes de quedar angosto */
 .asistente { grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); }

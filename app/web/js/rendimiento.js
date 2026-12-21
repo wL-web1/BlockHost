@@ -158,7 +158,7 @@ definir("rendimiento", {
   },
   elegidos() { return this.datos.procesos.filter(p => this.sel.has(p.pid)); },
   async matar(senal) {
-    const ps = this.elegidos(); if (!ps.length) return aviso("Elige un proceso.", "mal");
+    const ps = this.elegidos(); if (!ps.length) return aviso("Elige un proceso de la tabla.", "mal");
     const nombre = { 15: "Finalizar", 9: "Forzar el cierre de", 19: "Pausar", 18: "Reanudar" }[senal];
     const avisos = [];
     for (const p of ps) {
@@ -174,7 +174,7 @@ definir("rendimiento", {
     setTimeout(() => this.cargar(), 800);
   },
   async prioridad(valor) {
-    const ps = this.elegidos(); if (!ps.length) return aviso("Elige un proceso.", "mal");
+    const ps = this.elegidos(); if (!ps.length) return aviso("Elige un proceso de la tabla.", "mal");
     await hacer({ tipo: "prioridad", pids: ps.map(p => p.pid), valor }, "Prioridad cambiada.");
     setTimeout(() => this.cargar(), 800);
   }

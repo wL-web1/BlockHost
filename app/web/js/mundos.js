@@ -37,7 +37,7 @@ definir("mundos", {
     const ay = ayuda("Solo se juega un mundo a la vez. Los demás quedan guardados y puedes volver cuando quieras. Cada mundo tiene su lista blanca, sus casas y sus inventarios. Los operadores y los mods son los mismos en todos.");
     this.reglas = el("div", { class: "ajustes-rejilla" }, el("p", { class: "muted" }, "Cargando..."));
     vaciar(r, barraPag(this.resumen, el("span", { class: "espacio" }), ay.boton,
-        botonIco("reiniciar", "gris", "Actualizar", () => this.cargar().catch(e => aviso(e.message, "mal"))),
+        botonIco("reiniciar", "gris", "Actualizar", () => programar()),
         boton("Crear mundo", "mas", "no-mirar", () => this.nuevo())),
       ay.texto, this.estado, this.tabla,
       el("section", { class: "tarjeta" }, h3(0, 0, "Reglas del mundo activo", el("span", { class: "muted peq" }, "Se aplican al instante"),
@@ -48,7 +48,7 @@ definir("mundos", {
   },
   async cargarReglas() {
     vaciar(this.reglas, el("p", { class: "muted" }, "Cargando..."));
-    let r; try { r = await api("/api/reglas", {}); } catch (e) { return vaciar(this.reglas, alerta("AVISO", "No se pudieron leer las reglas", e.message)); }
+    let r; try { r = await api("/api/reglas", {}); } catch (e) { return vaciar(this.reglas, noCargo("No se pudieron leer las reglas", e.message, () => this.cargarReglas())); }
     const filas = Object.entries(REGLAS_INFO).filter(([k]) => r.reglas[k]).map(([k, t]) => {
       const g = r.reglas[k];
       if (g.tipo === "bool") {
@@ -89,7 +89,7 @@ definir("mundos", {
     const fila = n => { const c = el("input", { type: "checkbox", checked: elegidos.has(n.toLowerCase()), value: n }); return el("label", { class: "item" }, c, n); };
     vaciar(caja, todos.map(fila));
     const nuevo = el("input", { type: "text", placeholder: "Nombre del jugador, escrito igual", maxlength: 17 });
-    const agregar = () => { const n = nuevo.value.trim(); if (!/^\.?[A-Za-z0-9_]{1,16}$/.test(n)) return aviso("Nombre no válido.", "mal");
+    const agregar = () => { const n = nuevo.value.trim(); if (!/^\.?[A-Za-z0-9_]{1,16}$/.test(n)) return aviso("Ese nombre no es válido. Usa letras, números o _.", "mal");
       if (![...caja.querySelectorAll("input")].some(i => i.value.toLowerCase() === n.toLowerCase())) caja.append(fila(n));
       caja.querySelectorAll("input").forEach(i => { if (i.value.toLowerCase() === n.toLowerCase()) i.checked = true; }); nuevo.value = ""; };
     nuevo.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); agregar(); } });
@@ -153,12 +153,12 @@ definir("mundos", {
       el("div", { class: "campo" }, el("label", {}, "Semilla (opcional)"), semilla),
       el("div", { class: "campo" }, el("label", {}, "Lista blanca del mundo nuevo"), lista),
       el("p", { class: "muted peq" }, "El servidor pasa al mundo nuevo. El de ahora no se borra: queda guardado con su propia lista blanca.")),
-      [{ texto: "Cancelar", clase: "gris", valor: false }, { texto: "Siguiente", clase: "verde", icono: "flecha", valor: true }]);
+      [{ texto: "Cancelar", clase: "gris", valor: false }, { texto: "Crear mundo", clase: "verde", icono: "mas", valor: true }]);
     if (!ok) return;
     const n = nombre.value.trim(), s = semilla.value.trim();
     if (!NOMBRE_MUNDO_RE.test(n)) return aviso("Nombre no válido: usa letras, números, - o _ (sin espacios ni acentos).", "mal");
-    if (this.datos && this.datos.mundos.some(m => m.nombre.toLowerCase() === n.toLowerCase())) return aviso(`Ya existe un mundo llamado "${n}".`, "mal");
-    if (!/^-?[A-Za-z0-9_ ]{0,40}$/.test(s)) return aviso("La semilla solo puede tener letras, números, espacios o _.", "mal");
+    if (this.datos && this.datos.mundos.some(m => m.nombre.toLowerCase() === n.toLowerCase())) return aviso(`Ya existe un mundo llamado "${n}". Elige otro nombre.`, "mal");
+    if (!/^-?[A-Za-z0-9_ ]{0,40}$/.test(s)) return aviso("Esa semilla no es válida. Usa letras, números, espacios o _.", "mal");
     await cambioConReinicio(this, "Crear mundo nuevo", `El servidor pasará a jugar el mundo nuevo "${n}". Crearlo tarda de 1 a 3 minutos.`,
       `Creando el mundo "${n}"...`, { tipo: "mundo_crear", nombre: n, tipo_mundo: tipo, semilla: s, lista: lista.value });
   },

@@ -107,16 +107,28 @@ const orbe = (nombre, color, grande) => el("span", { class: `orbe ${color || ""}
 // cabecera de tarjeta: titulo a la izquierda, acciones a la derecha (icono y color se ignoran: diseno plano)
 const h3 = (icono, color, titulo, ...extra) => el("div", { class: "tarjeta-cab" }, el("h3", {}, titulo), ...extra);
 const tarjeta = (icono, color, titulo, ...hijos) => el("section", { class: "tarjeta" }, titulo ? h3(icono, color, titulo) : null, ...hijos);
-// Si la accion de un boton tarda (devuelve una promesa), el boton muestra que esta trabajando
-// y no se puede volver a pulsar hasta que termine.
+// Si la accion de un boton tarda (devuelve una promesa), el boton muestra que esta trabajando y no se puede volver a pulsar
+// hasta que termine. Detras de una ventana abierta no gira: ahi quien tiene que hacer algo es la persona.
+const TRABAJANDO = new Map();     // boton -> temporizador que lo pone a girar
+const ventanaAbierta = () => !$("#cubiertaModal").classList.contains("oculto");
+function girar(b, si) {
+  b.classList.toggle("ocupado", si);
+  if (si) b.setAttribute("aria-busy", "true"); else b.removeAttribute("aria-busy");
+}
+function girarPronto(b) {
+  clearTimeout(TRABAJANDO.get(b));
+  TRABAJANDO.set(b, setTimeout(() => { if (!ventanaAbierta() || $("#modal").contains(b)) girar(b, true); }, 120));
+}
+function pausarGiros() { for (const [b, t] of TRABAJANDO) { clearTimeout(t); girar(b, false); } }
+function seguirGiros() { for (const b of TRABAJANDO.keys()) girarPronto(b); }
 function conEspera(b, fn) {
   if (fn) b.addEventListener("click", async ev => {
-    if (b.classList.contains("ocupado")) return;
+    if (TRABAJANDO.has(b)) return;
     const r = fn(ev);
     if (!r || typeof r.then !== "function") return;
-    const t = setTimeout(() => { b.classList.add("ocupado"); b.setAttribute("aria-busy", "true"); }, 120);
+    girarPronto(b);
     try { await r; } catch (_) { /* el aviso ya lo muestra quien llama */ }
-    finally { clearTimeout(t); b.classList.remove("ocupado"); b.removeAttribute("aria-busy"); }
+    finally { clearTimeout(TRABAJANDO.get(b)); TRABAJANDO.delete(b); girar(b, false); }
   });
   return b;
 }
@@ -205,6 +217,35 @@ function barra(p, clase, clave) {     // con clave, la barra anima desde su valo
 const alerta = (nivel, titulo, detalle, ...extra) => el("div", { class: "alerta " + nivel },
   ico({ CRITICO: "alerta", AVISO: "alerta", INFO: "info", OK: "ok" }[nivel] || "info"),
   el("div", { class: "texto" }, el("div", { class: "alerta-titulo" }, titulo), detalle ? el("div", { class: "muted peq" }, detalle) : null), ...extra);
+
+// ------------------------------------------------------------ errores: que paso y que hacer, sin nada tecnico
+// lo que escribe Python o el sistema cuando algo truena; a la persona no le sirve
+const TECNICO = /\b\w+(Error|Exception)\b|Traceback|\b(Errno|WinError)\b|\bHTTP \d{3}\b|\b(c[oó]digo|code|respuesta) -?\d+\b|<urlopen|getaddrinfo|Connection (refused|reset)|timed out|\bSSL:/i;
+// el mensaje ya dice que hacer
+const DICE_QUE_HACER = /\b(prueba|revisa|rev[ií]sal[oa]s?|espera|elige|escribe|escr[ií]bel[oa]s?|usa|toca|cierra|abre|vuelve (a|m[aá]s)|instala|inst[aá]lal[oa]s?|actualiza|actual[ií]zal[oa]|pide|p[ií]del[oa]|haz|hazlo|busca|b[uú]scal[oa]|mira|reinicia|conecta|cambia|acepta|borra|recarga|copia|c[oó]pial[oa]|crea|dale|qu[ií]tal[oa]|desactiva|desact[ií]val[oa]|pon|ponl[oa]|marca|pr[eé]ndel[oa]|agrega|agr[eé]gal[oa]s?|entra con|tiene que|debe|descarga la|anota)\b/i;
+const ALGO_SALIO_MAL = "Algo salió mal.";
+function sinTecnico(texto) {
+  let t = String(texto || "").replace(/\s*\(([^()]*)\)/g, (todo, dentro) => TECNICO.test(dentro) ? "" : todo).trim();
+  const donde = t.search(TECNICO);
+  if (donde >= 0) {     // "No se pudo leer X: [Errno 5] ..." -> "No se pudo leer X"
+    t = t.slice(0, donde); t = t.slice(0, Math.max(t.lastIndexOf(":"), t.lastIndexOf("("), t.lastIndexOf(". ") + 1, 0)).trim();
+  }
+  if (t.split(/\s+/).length < 3) return ALGO_SALIO_MAL;
+  return /[.!?…]$/.test(t) ? t : t + ".";
+}
+// [que paso, que hacer]: el segundo falta si el mensaje ya lo dice. Se traduce antes de recortar: el diccionario conoce el mensaje entero.
+function explicarError(texto) {
+  const limpio = sinTecnico(texto), traducido = limpio === ALGO_SALIO_MAL ? limpio : sinTecnico(tr(String(texto)));
+  if (limpio === ALGO_SALIO_MAL) return [limpio, "Prueba otra vez. Si sigue igual, arma un reporte en Ayuda."];
+  if (DICE_QUE_HACER.test(limpio)) return [traducido];
+  return [traducido, /^(No se p|No pud)/.test(limpio) ? "Prueba otra vez." : "Revísalo y prueba otra vez."];
+}
+const textoError = texto => explicarError(texto).map(tr).join(" ");
+// algo de la pantalla que no cargo: que paso y el boton para volver a intentarlo
+function noCargo(titulo, error, reintentar) {
+  const [paso] = explicarError(error);
+  return alerta("AVISO", titulo, paso === ALGO_SALIO_MAL || tr(titulo) + "." === paso ? null : paso, boton("Reintentar", "reiniciar", "mini gris", reintentar));
+}
 
 // ------------------------------------------------------------ tema claro / oscuro
 const alCambiarTema = [];
@@ -303,8 +344,8 @@ async function pedirPwRoot(error) {
   const r = await modal("Contraseña de Linux de la PC del servidor",
     el("div", {}, el("div", { class: "campo" }, el("label", {}, "Contraseña"), pw),
       el("p", { class: "muted peq" }, "Solo se usa para esto y no se guarda."),
-      error ? el("div", { class: "error", role: "alert" }, error) : null),
-    [{ texto: "Cancelar", clase: "gris", valor: null }, { texto: "Continuar", valor: () => pw.value || null }]);
+      error ? el("div", { class: "error", role: "alert" }, textoError(error)) : null),
+    [{ texto: "Cancelar", clase: "gris", valor: null }, { texto: "Usar esta contraseña", valor: () => pw.value || null }]);
   pw.value = "";
   return r;
 }
@@ -330,10 +371,35 @@ function sinAcceso() {
   sinAcceso.yendo = false;
 }
 
-function aviso(texto, tipo = "bien") {
-  const a = el("div", { class: `aviso ${tipo}` }, texto);
+// Los buenos se van solos. Los malos se quedan hasta que la persona los cierra, y siempre dicen que hacer.
+const AVISO_BIEN_MS = 4000;
+function aviso(texto, tipo = "bien", reintentar = null) {
+  if (tipo !== "mal") {
+    const a = el("div", { class: `aviso ${tipo}`, role: "status" }, ico("ok"), el("div", { class: "aviso-txt" }, texto));
+    $("#avisos").append(a);
+    setTimeout(() => cerrarAviso(a), AVISO_BIEN_MS);
+    return a;
+  }
+  for (const otro of [...$("#avisos").children]) if (otro.dataset.mensaje === String(texto)) otro.remove();     // el mismo otra vez: uno solo
+  const [paso, hacer] = explicarError(texto);
+  const a = el("div", { class: "aviso mal", role: "alert", "data-mensaje": String(texto) },
+    ico("alerta"), el("div", { class: "aviso-txt" }, paso, hacer && !reintentar ? [" ", hacer] : null),
+    reintentar ? boton("Reintentar", "reiniciar", "mini gris", () => { cerrarAviso(a); return reintentar(); }) : null,
+    botonIco("x", "mini gris", "Cerrar aviso", () => cerrarAviso(a)));
+  a.addEventListener("focusin", e => { if (!a.contains(e.relatedTarget)) a.antes = e.relatedTarget; });
+  a.addEventListener("keydown", e => { if (e.key === "Escape") { e.stopPropagation(); cerrarAviso(a); } });
   $("#avisos").append(a);
-  setTimeout(() => { a.classList.add("saliendo"); setTimeout(() => a.remove(), 200); }, tipo === "mal" ? 7000 : 4000);
+  a.scrollIntoView({ block: "nearest" });
+  return a;
+}
+function cerrarAviso(a) {
+  if (!a.isConnected || a.classList.contains("saliendo")) return;
+  if (a.contains(document.activeElement)) {     // que el foco no se pierda: a donde estaba, o al aviso que queda
+    const queda = [...$("#avisos").children].find(o => o !== a && o.matches(".mal:not(.saliendo)"));
+    const destino = a.antes && a.antes.isConnected ? a.antes : queda ? $("button", queda) : $("#menu .activo");
+    if (destino) destino.focus();
+  }
+  a.classList.add("saliendo"); setTimeout(() => a.remove(), 200);
 }
 
 async function hacer(datos, exito) {
@@ -361,11 +427,12 @@ function modal(titulo, cuerpo, botones) {
   return new Promise(res => {
     const cub = $("#cubiertaModal"), caja = $("#modal");
     const turno = caja.turno = (caja.turno || 0) + 1;
+    const ocultar = () => { if (caja.turno === turno) { cub.classList.add("oculto"); cub.classList.remove("cerrando"); seguirGiros(); } };
     const cerrar = v => {
       document.removeEventListener("keydown", tecla); res(v);
-      if (matchMedia("(prefers-reduced-motion: reduce)").matches) return cub.classList.add("oculto");
+      if (matchMedia("(prefers-reduced-motion: reduce)").matches) return ocultar();
       cub.classList.add("cerrando");
-      setTimeout(() => { if (caja.turno === turno) { cub.classList.add("oculto"); cub.classList.remove("cerrando"); } }, 130);
+      setTimeout(ocultar, 130);
     };
     const tecla = e => { if (e.key === "Escape") cerrar(null); };
     document.addEventListener("keydown", tecla);
@@ -373,7 +440,7 @@ function modal(titulo, cuerpo, botones) {
     vaciar(caja, el("h3", {}, titulo), cuerpo,
       el("div", { class: "botones" }, botones.map(b => el("button", { class: "btn " + (b.clase || ""), type: "button",
         onclick: () => cerrar(b.valor === undefined ? true : (typeof b.valor === "function" ? b.valor() : b.valor)) }, b.icono ? ico(b.icono) : null, b.texto))));
-    cub.classList.remove("oculto", "cerrando");
+    cub.classList.remove("oculto", "cerrando"); pausarGiros();
     animarEntrada(caja, "entra-modal");
     const primero = caja.querySelector("input,select"); if (primero) primero.focus();
   });

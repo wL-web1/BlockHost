@@ -560,7 +560,6 @@ IDIOMAS.agregar("en", {
   "Se aplica solo cuando salga el último jugador. Deja el programa abierto.": "It's applied by itself when the last player leaves. Keep the app open.",
   "Queda en la lista de cambios pendientes hasta que toques \"Aplicar ahora\".": "It stays in the pending changes list until you tap \"Apply now\".",
   "Este cambio reinicia el servidor. ¿Cuándo lo aplico?": "This change restarts the server. When should I apply it?",
-  "Continuar": "Continue",
   "Se aplica cuando no haya nadie jugando": "Applied when nobody is playing",
   "Se aplica cuando toques \"Aplicar ahora\" arriba": "Applied when you tap \"Apply now\" above",
   "Aplicando cambios al servidor...": "Applying changes to the server...",
@@ -1456,3 +1455,35 @@ IDIOMAS.agregar("en", {
   "Elige el día y toca Restaurar.": "Pick the day and tap Restore.",
   "El mundo actual se guarda aparte, por si acaso.": "The current world is kept aside, just in case.",
 });
+
+// botones y avisos claros
+IDIOMAS.agregar("en", {
+  "No cambiaste ningún ajuste. Cambia alguno y guarda.": "You didn't change any setting. Change one and save.",
+  "La imagen es muy grande. Elige una de menos de 15 MB.": "The image is too big. Pick one under 15 MB.",
+  "No se pudo abrir esa imagen. Prueba con otra.": "Couldn't open that image. Try another one.",
+  "Usar esta imagen": "Use this image",
+  "No se pudieron leer los ajustes": "Couldn't read the settings",
+  "Algo salió mal.": "Something went wrong.",
+  "Prueba otra vez. Si sigue igual, arma un reporte en Ayuda.": "Try again. If it keeps happening, make a report in Help.",
+  "Prueba otra vez.": "Try again.",
+  "Revísalo y prueba otra vez.": "Check it and try again.",
+  "Usar esta contraseña": "Use this password",
+  "Cerrar aviso": "Close message",
+  "Aplicar cuando no haya nadie": "Apply when nobody is on",
+  "Dejar para más tarde": "Leave for later",
+  "Preparar esta PC": "Set up this PC",
+  "Sin servidor": "No server",
+  "Nadie está jugando ahora. Espera a que alguien entre.": "Nobody is playing right now. Wait for someone to join.",
+  "Elegir jugador": "Choose player",
+  "Ese nombre no es válido. Usa letras, números o _.": "That name isn't valid. Use letters, numbers or _.",
+  "Esa semilla no es válida. Usa letras, números, espacios o _.": "That seed isn't valid. Use letters, numbers, spaces or _.",
+  "Elige un proceso de la tabla.": "Pick a process from the table.",
+  "No se pudo revisar la seguridad": "Couldn't check security",
+  "Escribe una contraseña de 10 caracteres o más.": "Type a password with 10 or more characters.",
+  "Las dos contraseñas no coinciden. Escríbelas otra vez.": "The two passwords don't match. Type them again.",
+  "No se pudo buscar. Escribe la IP.": "Couldn't search. Type the IP.",
+  "Usar este paquete": "Use this pack",
+  "Google Drive y MediaFire no sirven. Usa un enlace que descargue el .zip directo.": "Google Drive and MediaFire don't work. Use a link that downloads the .zip directly.",
+}, [
+  [/^Ya existe un mundo llamado "(.+)"\. Elige otro nombre\.$/, "There's already a world called \"$1\". Pick another name."],
+]);

@@ -40,7 +40,7 @@ definir("jugadores", {
     for (const [k, p] of Object.entries(this.paneles)) p.classList.toggle("oculto", k !== v);
   },
   async cargarRoles() {
-    let r; try { r = await api("/api/roles", {}); } catch (e) { return vaciar(this.roles, alerta("AVISO", "No se pudieron leer los roles", e.message)); }
+    let r; try { r = await api("/api/roles", {}); } catch (e) { return vaciar(this.roles, noCargo("No se pudieron leer los roles", e.message, () => this.cargarRoles())); }
     const admins = new Set(r.admins.map(a => a.nombre.toLowerCase())), ban = new Map(r.baneados.map(b => [b.nombre.toLowerCase(), b]));
     const online = new Set(((this.datos || {}).conectados || []).map(c => c.nombre.toLowerCase()));
     const nombres = [...new Map([...r.lista_blanca, ...r.admins.map(a => a.nombre), ...r.baneados.map(b => b.nombre), ...r.conocidos,
@@ -112,9 +112,9 @@ definir("jugadores", {
   },
   async elegir(titulo) {
     if (this.sel) return this.sel;
-    if (!(this.online || []).length) { aviso("Nadie está jugando ahora.", "mal"); return null; }
+    if (!(this.online || []).length) { aviso("Nadie está jugando ahora. Espera a que alguien entre.", "mal"); return null; }
     const s = el("select", {}, this.online.map(n => el("option", { value: n }, n)));
-    return await modal(titulo, el("div", { class: "campo" }, el("label", {}, "Jugador"), s), [{ texto: "Cancelar", clase: "gris", valor: null }, { texto: "Siguiente", valor: () => s.value }]);
+    return await modal(titulo, el("div", { class: "campo" }, el("label", {}, "Jugador"), s), [{ texto: "Cancelar", clase: "gris", valor: null }, { texto: "Elegir jugador", valor: () => s.value }]);
   },
   async mensaje(todos) {
     const destino = todos ? "@a" : await this.elegir("Mensaje privado");

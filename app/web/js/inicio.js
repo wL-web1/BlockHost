@@ -62,7 +62,7 @@ definir("inicio", {
     this.datosGuia();
     let e;
     try { e = await api("/api/estado"); this.sinRespuesta = false; }
-    catch (err) { if (err.message !== "Sin sesion") { this.sinRespuesta = true; Guia.pintar(this); } throw err; }
+    catch (err) { if (err.message !== "Sin sesion") { this.sinRespuesta = true; Guia.pintar(this); err.yaSeVe = actual === "inicio"; } throw err; }
     ultimoEstado = e;
     vaciar($("#infoHora"), new Date().toLocaleTimeString(IDIOMAS.local, { hour: "2-digit", minute: "2-digit" }));
     const mem = e.memoria, cpu = e.cpu.uso_pct ?? 0, temp = e.temperatura.max_c, disco = e.disco.usado_pct ?? 0;
@@ -80,8 +80,10 @@ definir("inicio", {
   datosGuia() {
     const viejo = (k, ms) => { if (this[k] && Date.now() - this[k] < ms) return false; this[k] = Date.now(); return true; };
     const luego = () => Guia.pintar(this);
-    if (this.instalado === undefined && viejo("instHora", 60000))
-      api("/api/instalado", {}).then(i => { this.instalado = !!(i.instalado || i.carpeta || i.servicio); luego(); }).catch(() => {});
+    // sin servidor se vuelve a preguntar seguido: en cuanto se crea, sale el boton Prender
+    if (this.instalado !== true && viejo("instHora", this.instalado === false ? 5000 : 60000))
+      api("/api/instalado", {}).then(i => { this.instalado = !!(i.instalado || i.carpeta || i.servicio); }).catch(() => { this.instalado ??= null; })
+        .then(() => { if (ultimoEstado) this.pintarMc(ultimoEstado); });
     if (((this.p || {}).direcciones || []).some(d => d.nota === Paso.nota) && viejo("pasoHora", 1800000)) Paso.revisar().catch(() => {});
     if (viejo("jugHora", 30000)) api("/api/jugadores").then(j => { ultimosJugadores = j; luego(); }).catch(() => {});
     if (viejo("respHora", 300000)) api("/api/respaldos").then(rs => { guardarInfoRespaldos(rs); luego(); }).catch(() => {});
@@ -153,14 +155,16 @@ definir("inicio", {
     const mc = e.minecraft || {}, est = mc.estado || {}, sv = (e.servicios || {}).minecraft || {};
     const desp = (this.desp || {}).estado;
     const st = est.en_linea ? "linea" : est.lento ? "lento" : desp === "durmiendo" ? "durmiendo" : desp === "despertando" ? "despertando" : sv.activo ? "iniciando" : "apagado";
-    const [cls, txt] = ESTADOS_SRV[st];
+    const sinServidor = this.instalado === false && !sv.activo;     // null = no se pudo saber: se trata como que si hay
+    const [cls, txt] = sinServidor ? ["gris", "Sin servidor"] : ESTADOS_SRV[st];
     this.st = st;
     if (["linea", "lento", "durmiendo"].includes(st)) Guia.marcarPrendido();
     const pill = () => el("span", { class: "pill " + cls, title: st === "durmiendo" ? "Se prende solo cuando alguien intenta entrar" : null }, txt);
     const prendido = !!sv.activo;
     // barra superior: estado + un boton principal
     vaciar($("#estadoSrv"), pill());
-    vaciar($("#accionSrv"), prendido ? boton("Apagar", "stop", "gris", () => servicio("minecraft", "stop"))
+    const sinBotones = sinServidor || this.instalado === undefined && !prendido;     // no se ofrece prender lo que no existe
+    vaciar($("#accionSrv"), sinBotones ? null : prendido ? boton("Apagar", "stop", "gris", () => servicio("minecraft", "stop"))
       : boton("Prender", "play", "verde", () => servicio("minecraft", "start")));
     // tarjeta del servidor
     const partes = [est.version ? `Minecraft ${est.version}` : null,
@@ -171,7 +175,7 @@ definir("inicio", {
     pintarFluidez();
     vaciar(this.datosSrv, pill(), st === "linea" && Fluidez.hay() ? Fluidez.pastilla() : null, partes.map(t => el("span", { class: "muted" }, t)));
     const revisarBtn = botonIco("seguridad", "gris", "Buscar problemas", () => this.revisar(true));
-    vaciar(this.accionesSrv, prendido
+    vaciar(this.accionesSrv, sinBotones ? null : prendido
       ? [revisarBtn, boton("Reiniciar", "reiniciar", "gris", () => servicio("minecraft", "restart")), boton("Apagar", "stop", "rojo", () => servicio("minecraft", "stop"))]
       : [revisarBtn, boton("Prender", "play", "verde", () => servicio("minecraft", "start"))]);
     // diagnostico: al entrar, cuando cambia el estado y cada 2 min (si hay problema, cada 30 s)
@@ -299,7 +303,7 @@ const Guia = {
     const remoto = sesionInfo.modo !== "local";
     if (s.sinRespuesta) return remoto
       ? { icono: "energia", color: "rojo", titulo: "La PC del servidor no responde", texto: "Puede estar apagada o sin internet.", boton: ["Prender la PC", "energia", () => this.prenderPC()] }
-      : { icono: "alerta", color: "rojo", titulo: "No se pudo leer el servidor", texto: "Prueba otra vez en unos segundos.", boton: ["Reintentar", "reiniciar", () => ini.cargar().catch(e => aviso(e.message, "mal"))] };
+      : { icono: "alerta", color: "rojo", titulo: "No se pudo leer el servidor", texto: "Prueba otra vez en unos segundos.", boton: ["Reintentar", "reiniciar", () => programar()] };
     if (s.instalado === false) return { icono: "descarga", titulo: "Todavía no hay servidor", texto: "Créalo en unos pocos pasos.", boton: ["Crear servidor", "mas", () => irA("instalar")] };
     if (s.grave) return { icono: "alerta", color: "rojo", titulo: "El servidor tuvo un problema", texto: "Abajo dice qué pasó y cómo arreglarlo.", boton: ["Ver qué pasó", "flecha", () => this.verTarjeta(ini.diag)] };
     if (!s.st) return null;
@@ -320,7 +324,7 @@ const Guia = {
     const wl = s.wl || { activa: false, nombres: [] };
     return [
       { hecho: s.instalado !== false && (s.instalado === true || s.prendido), t: "Crear el servidor", ir: ["Crear", () => irA("instalar")] },
-      { hecho: s.prendido, t: "Prenderlo por primera vez", ir: ["Prender", () => servicio("minecraft", "start")] },
+      { hecho: s.prendido, t: "Prenderlo por primera vez", ir: s.instalado === false ? null : ["Prender", () => servicio("minecraft", "start")] },
       { hecho: wl.nombres.length > 0, t: "Agregarte a la lista blanca", ir: ["Agregar", () => this.agregarALista()] },
       { hecho: wl.activa, t: "Activar la lista blanca", ir: ["Activar", () => this.activarLista()] },
       { hecho: s.diario === true, t: "Respaldo diario", ir: ["Ver", () => irA("deshacer")] },
@@ -330,7 +334,7 @@ const Guia = {
   pintar(ini) {
     if (!ini || !ini.queSigue || !sesionActiva) return;
     const s = this.datos(ini), sig = this.siguiente(s, ini), pasos = this.pasos(s, ini), ocultos = this.pasosOcultos();
-    const firma = JSON.stringify([IDIOMAS.actual, sig && [sig.titulo, sig.texto, sig.dir], pasos.map(p => p.hecho), ocultos]);
+    const firma = JSON.stringify([IDIOMAS.actual, sig && [sig.titulo, sig.texto, sig.dir], pasos.map(p => [p.hecho, !!p.ir]), ocultos]);
     if (firma === this.firma) return;
     this.firma = firma;
     this.pintarSiguiente(ini, sig);
@@ -364,7 +368,7 @@ const Guia = {
     vaciar(ini.pasosLista, pasos.map(p => el("div", { class: "paso" + (p.hecho ? " hecho" : "") },
       el("span", { class: "paso-marca", "aria-hidden": "true" }, p.hecho ? ico("check") : null),
       el("span", { class: "paso-txt" }, p.t, el("span", { class: "visualmente-oculto" }, p.hecho ? " (listo)" : " (falta)")),
-      p.hecho ? null : boton(p.ir[0], null, "mini gris", p.ir[1]))));
+      p.hecho || !p.ir ? null : boton(p.ir[0], null, "mini gris", p.ir[1]))));
     vaciar(ini.pasos, ini.pasosCaja);
   },
   verTarjeta(e) { if (e) { e.scrollIntoView({ behavior: "smooth", block: "start" }); e.classList.remove("resalta"); void e.offsetWidth; e.classList.add("resalta"); } },

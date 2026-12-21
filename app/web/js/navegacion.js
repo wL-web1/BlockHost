@@ -19,19 +19,36 @@ function irA(nombre) {
   document.querySelectorAll("#menu button[data-pag]").forEach(b => { const si = b.dataset.pag === sec; b.classList.toggle("activo", si); if (si) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current"); });
   $("#tituloPag").textContent = TITULOS[sec] || "";
   document.querySelectorAll(".pagina").forEach(p => p.classList.toggle("visible", p.id === "pag-" + sec));
-  if (cambio) $(".contenido").scrollTop = 0;
+  if (cambio) { $(".contenido").scrollTop = 0; CargaMala.quitar(); }
   programar();
 }
-function programar() {
+// La pagina no cargo: un solo aviso con Reintentar aunque se siga intentando, y se quita solo cuando vuelve a cargar.
+const CargaMala = {
+  aviso: null, mensaje: null,
+  avisar(e) {
+    if (e.message === "Sin sesion" || e.yaSeVe || e.message === this.mensaje) return;
+    this.quitar();
+    this.mensaje = e.message;
+    this.aviso = aviso(e.message, "mal", () => { this.mensaje = null; return programar(); });
+  },
+  quitar() { this.mensaje = null; if (this.aviso) cerrarAviso(this.aviso); this.aviso = null; }
+};
+// lee la pagina de ahora (y otra vez cada tanto); la promesa termina con la primera lectura
+async function programar() {
   clearTimeout(reloj);
   const p = PAGINAS[actual];
   if (!p || !p.cargar || !sesionActiva) return;
   const ciclo = async () => {
-    if (!p.pausado) { try { await p.cargar(); } catch (e) { if (e.message !== "Sin sesion") aviso(e.message, "mal"); } }
+    if (!p.pausado) {
+      let error = null;
+      try { await p.cargar(); } catch (e) { error = e; }
+      if (actual !== p.nombre) return;       // ya se fue a otra pagina
+      if (error) CargaMala.avisar(error); else CargaMala.quitar();
+    }
     const t = typeof p.cada === "function" ? p.cada() : p.cada;
-    if (t && actual === p.nombre && sesionActiva) reloj = setTimeout(ciclo, t);
+    if (t && sesionActiva) { clearTimeout(reloj); reloj = setTimeout(ciclo, t); }
   };
-  ciclo();
+  await ciclo();
 }
 function definir(nombre, def) { def.nombre = nombre; PAGINAS[nombre] = def; def.raiz = $("#pag-" + nombre); }
 // las crea app.js cuando ya cargaron todos los archivos: asi una pantalla puede usar funciones de cualquier otro

@@ -39,7 +39,7 @@ definir("invitar", {
     vaciar(this.fuera, el("p", { class: "muted" }, el("span", { class: "girando" }), " Revisando tu router..."));
     let r;
     try { r = await Paso.revisar(); }
-    catch (e) { return vaciar(this.fuera, alerta("AVISO", "No se pudo revisar el router", e.message, boton("Reintentar", "reiniciar", "mini", () => this.revisar()))); }
+    catch (e) { return vaciar(this.fuera, noCargo("No se pudo revisar el router", e.message, () => this.revisar())); }
     this.pintarDirs(await api("/api/proyecto"));
     if (r.estado === "abierto") return vaciar(this.fuera,
       alerta("OK", "La entrada está abierta", "Tus amigos entran con la dirección de arriba. Si tu compañía de internet la cambia, aquí sale la nueva."),

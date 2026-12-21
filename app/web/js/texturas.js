@@ -30,7 +30,7 @@ definir("texturas", {
       this.cajaRes,
       this.estado,
       el("div", { class: "seccion-cab" }, el("h2", {}, "Instalado"), el("span", { class: "espacio" }),
-        botonIco("reiniciar", "mini gris", "Actualizar", () => this.cargar().catch(e => aviso(e.message, "mal")))),
+        botonIco("reiniciar", "mini gris", "Actualizar", () => programar())),
       this.actual,
       masDetalles("Usar un enlace propio",
         el("p", { class: "muted peq" }, "El enlace tiene que descargar el .zip directamente. Dropbox funciona cambiando el final a ?dl=1. Google Drive y MediaFire no funcionan."),
@@ -76,7 +76,7 @@ definir("texturas", {
   async buscar() {
     vaciar(this.resultados, el("p", { class: "muted" }, "Buscando..."));
     let r; try { r = await api("/api/texturas/buscar", { q: this.q.value.trim().slice(0, 60) }); }
-    catch (e) { return vaciar(this.resultados, alerta("AVISO", "No se pudo buscar", e.message)); }
+    catch (e) { return vaciar(this.resultados, noCargo("No se pudo buscar", e.message, () => this.buscar())); }
     const actual = (this.aj || {})["resource-pack"] || "";
     const pendientes = Pendientes.de("ajustes_servidor").map(p => ((p.datos || {}).cambios || {})["resource-pack"] || "").filter(Boolean);
     for (const m of r.resultados) if (m.id && actual.includes(`/data/${m.id}/`) && !metaTexturas.de(actual)) metaTexturas.poner(actual, { titulo: m.titulo, icono: m.icono, autor: m.autor });
@@ -96,7 +96,7 @@ definir("texturas", {
     const ok = await modal([orbe("pincel", "morado"), titulo], el("div", { class: "columna" }, extra,
       el("label", { class: "fila" }, el("span", { class: "k" }, "Obligatorio: quien lo rechace no puede entrar"), el("span", { class: "v" }, chk)),
       el("p", { class: "muted peq" }, "Si no es obligatorio, cada jugador elige al entrar si lo quiere usar.")),
-      [{ texto: "Cancelar", clase: "gris", valor: false }, { texto: "Siguiente", icono: "flecha", valor: true }]);
+      [{ texto: "Cancelar", clase: "gris", valor: false }, { texto: "Usar este paquete", icono: "check", valor: true }]);
     return ok ? (chk.checked ? "true" : "false") : null;
   },
   async usarModrinth(m) {
@@ -111,7 +111,7 @@ definir("texturas", {
   async usarEnlace() {
     const url = this.url.value.trim(), sha = this.sha.value.trim().toLowerCase();
     if (!/^https?:\/\/[^\s"'<>\\]{5,490}$/.test(url)) return aviso("El enlace no es válido: debe empezar con https://", "mal");
-    if (/drive\.google\.com|mediafire\.com/i.test(url)) return aviso("Google Drive y MediaFire no sirven: el enlace tiene que descargar el .zip directo.", "mal");
+    if (/drive\.google\.com|mediafire\.com/i.test(url)) return aviso("Google Drive y MediaFire no sirven. Usa un enlace que descargue el .zip directo.", "mal");
     if (sha && !/^[0-9a-f]{40}$/.test(sha)) return aviso("La firma SHA-1 debe tener 40 letras (a-f) y números.", "mal");
     const obl = await this.preguntarObligatorio("Usar un enlace propio", el("p", {}, nombreDeEnlace(url)));
     if (obl === null) return;

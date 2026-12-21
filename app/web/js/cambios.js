@@ -13,22 +13,25 @@ async function operacionLarga(pag, texto, datos, exito) {
     vaciar(pag.estado, r.ok ? null : alerta("CRITICO", "Algo no se aplicó", "Abajo dice qué se aplicó, qué no y por qué."));
   } finally {
     pag.ocupado = false; pag.raiz.classList.remove("ocupado");
-    pag.cargar().catch(e => aviso(e.message, "mal"));
+    programar();
   }
 }
 
 // Cambios que reinician el servidor: ahora, cuando no haya nadie, o pendiente hasta pulsar "Aplicar ahora".
+const QUE_HACE = { ahora: "Aplicar ahora", vacio: "Aplicar cuando no haya nadie", manual: "Dejar para más tarde" };
 async function preguntarCuando(titulo, texto, peligro) {
   let elegido = "ahora";
   const OPS = [["ahora", "play", "verde", "Ahora", "El servidor se reinicia ya (1 a 3 minutos). Los que estén jugando saldrán."],
     ["vacio", "jugadores", "aqua", "Cuando no haya nadie jugando", "Se aplica solo cuando salga el último jugador. Deja el programa abierto."],
     ["manual", "reloj", "naranja", "Más tarde", "Queda en la lista de cambios pendientes hasta que toques \"Aplicar ahora\"."]];
   const ops = el("div", { class: "opciones" }, OPS.map(([v, i, c, t, d]) => el("button", { class: "opcion" + (v === "ahora" ? " activo" : ""), type: "button",
-    onclick: ev => { elegido = v; ops.querySelectorAll(".opcion").forEach(o => o.classList.toggle("activo", o === ev.currentTarget)); } },
+    onclick: ev => { elegido = v; btnAplicar.textContent = tr(QUE_HACE[v]); ops.querySelectorAll(".opcion").forEach(o => o.classList.toggle("activo", o === ev.currentTarget)); } },
     orbe(i, c), el("div", {}, el("b", {}, t), el("span", {}, d)))));
-  const ok = await modal([orbe(peligro ? "alerta" : "reiniciar", peligro ? "rojo" : ""), titulo], el("div", { class: "columna" },
+  const respuesta = modal([orbe(peligro ? "alerta" : "reiniciar", peligro ? "rojo" : ""), titulo], el("div", { class: "columna" },
     el("p", {}, texto), el("div", { class: "campo" }, el("label", {}, "Este cambio reinicia el servidor. ¿Cuándo lo aplico?"), ops)),
-    [{ texto: "Cancelar", clase: "gris", valor: false }, { texto: "Continuar", clase: peligro ? "rojo" : "", valor: true }]);
+    [{ texto: "Cancelar", clase: "gris", valor: false }, { texto: QUE_HACE.ahora, clase: peligro ? "rojo" : "", valor: true }]);
+  const btnAplicar = $("#modal .botones .btn:last-child");
+  const ok = await respuesta;
   return ok ? elegido : null;
 }
 async function cambioConReinicio(pag, titulo, texto, trabajando, datos, peligro) {

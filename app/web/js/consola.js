@@ -151,22 +151,22 @@ definir("consola", {
     this.salida.scrollTop = this.salida.scrollHeight;
   },
   async enviar(cmd) {
-    try { const r = await api("/api/accion", { tipo: "rcon", comando: cmd }); return r.mensaje || ""; }
-    catch (e) { return "No se pudo: " + e.message; }
+    try { const r = await api("/api/accion", { tipo: "rcon", comando: cmd }); return { bien: true, dice: r.mensaje || "" }; }
+    catch (e) { return { bien: false, dice: textoError(e.message) }; }
   },
   async ejecutarAsistente(c, campos) {
     const r = this.armar(c, campos);
     if (r.error) return aviso("Falta completar: " + r.error, "mal");
     if (c.peligro && !await confirmar("Ejecutar comando", `Se ejecutará: /${r.cmd}`, true)) return;
     const resp = await this.enviar(r.cmd);
-    this.escribir(r.cmd, resp);
-    if (r.alt && /unknown|incorrect|invalid|expected|desconocid/i.test(resp)) this.escribir(r.alt, await this.enviar(r.alt));
-    aviso("Comando enviado.");
+    this.escribir(r.cmd, resp.dice);
+    if (r.alt && /unknown|incorrect|invalid|expected|desconocid/i.test(resp.dice)) this.escribir(r.alt, (await this.enviar(r.alt)).dice);
+    if (resp.bien) aviso("Comando enviado.");
   },
   async libreEjecutar() {
     const c = this.libre.value.trim().replace(/^\//, ""); if (!c) return;
     if (/^(stop|ban |op |deop|kill @|whitelist off|save-off|clear )/i.test(c) && !await confirmar("Ejecutar comando", `"${c}" puede afectar a los jugadores o al servidor.`, true)) return;
     this.historial.push(c); this.pos = this.historial.length; this.libre.value = "";
-    this.escribir(c, await this.enviar(c));
+    this.escribir(c, (await this.enviar(c)).dice);
   }
 });

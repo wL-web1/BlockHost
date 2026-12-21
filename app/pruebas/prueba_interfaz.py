@@ -25,14 +25,18 @@ class Pantalla:
 
     def llegar(self, g):
         g.esperados.update(self.esperados)
-        for paso in self.pasos:
-            if callable(paso):
-                paso(g)
-            elif isinstance(paso, tuple):
-                g.escribir(*paso)
-            else:
-                g.tocar(paso)
+        andar(g, self.pasos)
         g.p.locator(self.ver).first.wait_for(state="visible")
+
+
+def andar(g, pasos):
+    for paso in pasos:
+        if callable(paso):
+            paso(g)
+        elif isinstance(paso, tuple):
+            g.escribir(*paso)
+        else:
+            g.tocar(paso)
 
 
 def menu(pagina):

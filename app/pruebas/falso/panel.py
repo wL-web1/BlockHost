@@ -221,6 +221,10 @@ class Panel:
         """Desde ahora esa ruta responde este error."""
         self.errores[ruta] = (codigo, texto)
 
+    def sanar(self, ruta):
+        """Esa ruta vuelve a contestar bien."""
+        self.errores.pop(ruta)
+
     def enviadas(self, ruta):
         """Los cuerpos que la interfaz mando a esa ruta, en orden."""
         with self._cerrojo:

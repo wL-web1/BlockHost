@@ -145,7 +145,7 @@ async function buscarEnRed() {
   vaciar(caja, el("span", { class: "muted peq buscando" }, el("span", { class: "girando", "aria-hidden": "true" }), "Buscando en tu red... (unos segundos)"));
   let r;
   try { r = await api("/api/buscar", {}); }
-  catch (e) { return vaciar(caja, el("span", { class: "muted peq" }, "No se pudo buscar (" + e.message + "). Escribe la IP.")); }
+  catch { return vaciar(caja, el("span", { class: "muted peq" }, "No se pudo buscar. Escribe la IP.")); }
   finally { btn.disabled = false; }
   const lista = r.encontrados || [];
   if (!lista.length) return vaciar(caja, el("span", { class: "muted peq" }, "No se encontró nada. Escribe la IP."));
@@ -186,7 +186,7 @@ $("#formLogin").addEventListener("submit", async ev => {
     let s = null; try { s = await api("/api/sesion"); } catch { /* se usan los datos del formulario */ }
     mostrarApp(infoDeSesion(s, local ? { modo: "local", host: "", usuario: (s && (s.usuario_local || s.usuario)) || infoLogin.usuario_local }
       : { modo: "remoto", host: datos.host, usuario: datos.usuario }));
-  } catch (e) { $("#lError").textContent = e.message; }
+  } catch (e) { $("#lError").textContent = textoError(e.message); }
   finally { $("#lBtn").disabled = false; $("#lBtn").textContent = "Entrar"; }
 });
 // el servidor corre en esta misma PC con Windows: no hay contrasena
@@ -197,5 +197,5 @@ async function entrarWindows() {
     localStorage.setItem("modoLogin", "local"); localStorage.setItem("bienvenidaVista", "1");
     let s = null; try { s = infoLogin = await api("/api/sesion"); } catch { /* se usan los datos que ya habia */ }
     mostrarApp(infoDeSesion(s, { modo: "windows", host: "", usuario: infoLogin.usuario_local }));
-  } catch (e) { mostrarBienvenida(e.message); }
+  } catch (e) { mostrarBienvenida(textoError(e.message)); }
 }

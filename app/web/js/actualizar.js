@@ -30,9 +30,9 @@ var Actualizacion = {     // var: pintarSesion la puede leer aunque se llame ant
     if (i.descargando) vaciar(caja, el("span", { class: "act-bajando" }, el("span", { class: "girando", "aria-hidden": "true" }), "Descargando actualización…"));
     else if (i.lista) vaciar(caja, boton("Reiniciar para actualizar", "reiniciar", "mini act-reiniciar", () => this.reiniciar()));
     else if (i.error) {
-      vaciar(caja, el("span", { class: "act-error", title: i.error }, ico("alerta"), "No se pudo actualizar"),
+      vaciar(caja, el("span", { class: "act-error", title: textoError(i.error) }, ico("alerta"), "No se pudo actualizar"),
         boton("Reintentar", null, "mini gris", () => this.revisar(true)));
-      if (this.errorAvisado !== i.error) { this.errorAvisado = i.error; aviso(i.error, "mal"); }     // el detalle, una vez
+      if (this.errorAvisado !== i.error) { this.errorAvisado = i.error; aviso(i.error, "mal", () => this.revisar(true)); }     // el detalle, una vez
     }
     else caja.remove();
   },
@@ -67,7 +67,7 @@ var Actualizacion = {     // var: pintarSesion la puede leer aunque se llame ant
           if (r.ok) { caja.remove(); this.revisar(false); }
         }),
         botonIco("x", "mini gris", "Más tarde", () => caja.remove())));
-    document.body.append(caja);
+    $("#esquina").append(caja);
   },
   // sin preguntar: pantalla "Actualizando…", BlockHost se cierra y se vuelve a abrir en la misma seccion
   async reiniciar() {

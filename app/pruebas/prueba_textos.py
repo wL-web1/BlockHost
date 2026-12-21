@@ -97,7 +97,7 @@ _SIN_TILDE = re.compile(r"\b(" + "|".join(SIN_TILDE) + r")\b", re.I)
 # ---------------------------------------------------------------- mayusculas, botones
 SIGLAS = set("""PC IP RAM CPU GB MB KB TB PVP EULA USB LAN BIOS SHA URL PNG HTTPS HTTP SSH UUID TPS RCON PID PSS TLS
     DHCP AC UDP TCP DNS UTC II III IV""".split())
-FRASES_GENERICAS = {"aceptar", "ok", "si, continuar", "sí, continuar", "confirmar", "hecho", "atención", "error", "aviso", "¿seguro?", "¿estás seguro?",
+FRASES_GENERICAS = {"aceptar", "ok", "si, continuar", "sí, continuar", "continuar", "confirmar", "hecho", "atención", "error", "aviso", "¿seguro?", "¿estás seguro?",
                     "trabajando...", "trabajando…", "procesando...", "espera...", "operación fallida"}
 EMOJI = re.compile("[\U0001F000-\U0001FAFF\u2600-\u27BF\uFE0F]")
 

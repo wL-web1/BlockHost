@@ -26,7 +26,9 @@ definir("seguridad", {
   },
   async cargar() {
     vaciar(this.lista, el("p", { class: "muted" }, "Revisando..."));
-    const [s, reg] = await Promise.all([api("/api/seguridad"), api("/api/registro")]);
+    let s, reg;
+    try { [s, reg] = await Promise.all([api("/api/seguridad"), api("/api/registro")]); }
+    catch (e) { this.puntaje.textContent = "—"; return vaciar(this.lista, noCargo("No se pudo revisar la seguridad", e.message, () => this.cargar())); }
     const rv = s.revisiones, buenos = rv.filter(c => c.ok).length;
     this.puntaje.className = "pill " + (buenos === rv.length ? "ok" : buenos >= rv.length - 2 ? "aviso" : "critico");
     this.puntaje.textContent = `${buenos} de ${rv.length} en orden`;
@@ -39,8 +41,8 @@ definir("seguridad", {
     await hacer({ tipo: "arreglar", id: c.arreglo }, `${c.titulo}: aplicado.`); this.cargar();
   },
   async cambiarPw() {
-    if (this.pw1.value.length < 10) return aviso("Debe tener al menos 10 caracteres.", "mal");
-    if (this.pw1.value !== this.pw2.value) return aviso("Las dos contraseñas no coinciden.", "mal");
+    if (this.pw1.value.length < 10) return aviso("Escribe una contraseña de 10 caracteres o más.", "mal");
+    if (this.pw1.value !== this.pw2.value) return aviso("Las dos contraseñas no coinciden. Escríbelas otra vez.", "mal");
     if (!await confirmar("Cambiar contraseña", "La próxima vez entras con la contraseña nueva.")) return;
     const r = await hacer({ tipo: "password", nueva: this.pw1.value }, "Contraseña cambiada. Guárdala en un lugar seguro.");
     if (r.ok) { this.pw1.value = this.pw2.value = ""; }

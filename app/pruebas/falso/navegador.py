@@ -55,12 +55,11 @@ DESBORDES = """() => {
 }"""
 
 # cuantas capturas hacen falta para ver la pantalla entera (con una ventana encima, una)
-# el boton que abrio la ventana pasa a "ocupado" a los 120 ms: se espera para que salga siempre igual
 TRAMOS = """async () => {
   // se repinta todo de una vez: una imagen que llego despues del primer cuadro deja un borde un poco distinto
   const cuadro = () => new Promise(r => requestAnimationFrame(r));
   document.body.style.opacity = ".99"; await cuadro(); await cuadro(); document.body.style.opacity = "";
-  if (document.querySelector("#cubiertaModal").checkVisibility()) return new Promise(r => setTimeout(() => r(1), 200));
+  if (document.querySelector("#cubiertaModal").checkVisibility()) return 1;
   const c = [...document.querySelectorAll(".contenido, .pantalla-login")].find(x => x.clientHeight);
   return c ? Math.ceil((c.scrollHeight - 1) / c.clientHeight) : 1;
 }"""

@@ -50,7 +50,7 @@ function selectorPermiso(pc, alCambiar) {
 async function pintarBitacora(caja) {
   let d;
   try { d = await api("/api/agente/bitacora"); }
-  catch (e) { return vaciar(caja, alerta("AVISO", "No se pudo leer quién hizo qué", e.message)); }
+  catch (e) { return vaciar(caja, noCargo("No se pudo leer quién hizo qué", e.message, () => pintarBitacora(caja))); }
   const lineas = (d.lineas || []).slice(0, 100);
   vaciar(caja, lineas.length ? el("div", { class: "lista-filas", id: "bitacora" }, lineas.map(x => el("div", { class: "fila-item" },
     el("div", { class: "fila-item-txt" },
@@ -80,6 +80,6 @@ const PCNueva = {
         el("span", { class: "muted peq" }, "Si no la conoces, quítale el acceso.")),
       el("div", { class: "grupo-btn" }, boton("Ver PCs", "pcs", "mini", () => { caja.remove(); irASub("ajustes", "otras"); }),
         botonIco("x", "mini gris", "Cerrar", () => caja.remove())));
-    document.body.append(caja);
+    $("#esquina").append(caja);
   }
 };

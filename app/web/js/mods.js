@@ -30,7 +30,7 @@ definir("mods", {
       this.estado,
       el("div", { class: "seccion-cab" }, el("h2", {}, "Instalados"), this.cuenta, el("span", { class: "espacio" }),
         boton("Fabric Loader", "engranaje", "mini gris", () => irA("ajustes/loader")),
-        botonIco("reiniciar", "mini gris", "Actualizar", () => this.cargar().catch(e => aviso(e.message, "mal")))),
+        botonIco("reiniciar", "mini gris", "Actualizar", () => programar())),
       this.instalados,
       masDetalles("Copias de la carpeta de mods", ayCopias.texto, this.copias),
       resultado(this.salida));
@@ -114,7 +114,7 @@ definir("mods", {
     vaciar(this.resultados, el("p", { class: "muted" }, "Buscando..."));
     let r;
     try { r = await api("/api/mods/buscar", { q: this.q.value.trim().slice(0, 60), categoria: this.categoria }); }
-    catch (e) { return vaciar(this.resultados, alerta("AVISO", "No se pudo buscar", e.message)); }
+    catch (e) { return vaciar(this.resultados, noCargo("No se pudo buscar", e.message, () => this.buscar())); }
     this.metaSlug = this.metaSlug || (() => { try { return JSON.parse(localStorage.getItem("modsMeta") || "{}"); } catch { return {}; } })();
     for (const m of r.resultados) this.metaSlug[m.slug] = { titulo: m.titulo, icono: m.icono, autor: m.autor };
     const claves = Object.keys(this.metaSlug); for (const k of claves.slice(0, Math.max(0, claves.length - 200))) delete this.metaSlug[k];

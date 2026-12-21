@@ -24,7 +24,7 @@ const AJUSTES_MOVIDOS = {
   },
   async guardarAjustes() {
     const c = this.cambios || {}, n = Object.keys(c).length;
-    if (!n) return aviso("No cambiaste ningún ajuste.", "mal");
+    if (!n) return aviso("No cambiaste ningún ajuste. Cambia alguno y guarda.", "mal");
     for (const [k, t, tipo] of AJUSTES_INFO) if (k in c && Array.isArray(tipo) && typeof tipo[0] === "number") {
       const v = Number(c[k]); if (!Number.isInteger(v) || v < tipo[0] || v > tipo[1]) return aviso(`"${t}" debe estar entre ${tipo[0]} y ${tipo[1]}.`, "mal");
     }
@@ -43,8 +43,8 @@ const AJUSTES_MOVIDOS = {
     if (await cambioConReinicio(this, "Guardar ajustes", `Se cambiará: ${lista2.join(" · ")}.`, "Guardando ajustes y reiniciando...", { tipo: "ajustes_servidor", cambios: resto })) this.cambios = {};
   },
   async cargarRam() {
-    let m; try { m = await api("/api/memoria", {}); } catch (e) { return vaciar(this.ram, alerta("AVISO", "No se pudo revisar la memoria", e.message)); }
-    if (!m.ok) return vaciar(this.ram, alerta("AVISO", "No se pudo revisar la memoria", m.error || ""));
+    let m; try { m = await api("/api/memoria", {}); } catch (e) { m = { error: e.message }; }
+    if (!m.ok) return vaciar(this.ram, noCargo("No se pudo revisar la memoria", m.error, () => this.cargarRam()));
     // se muestra en GB y en MB
     const gb = v => `${(v / 1024).toFixed(2).replace(/\.?0+$/, "")} GB`;
     const ambos = v => `${gb(v)} (${v} MB)`;
@@ -103,9 +103,9 @@ const AJUSTES_MOVIDOS = {
       inp.addEventListener("change", () => res(inp.files[0] || null)); inp.click();
     });
     if (!archivo) return;
-    if (archivo.size > 15 * 1024 * 1024) return aviso("La imagen es muy grande (máximo 15 MB).", "mal");
+    if (archivo.size > 15 * 1024 * 1024) return aviso("La imagen es muy grande. Elige una de menos de 15 MB.", "mal");
     let img;
-    try { img = await createImageBitmap(archivo); } catch { return aviso("No se pudo abrir esa imagen.", "mal"); }
+    try { img = await createImageBitmap(archivo); } catch { return aviso("No se pudo abrir esa imagen. Prueba con otra.", "mal"); }
     // recorta al centro (cuadrada) y la achica a 64x64, que es lo que pide Minecraft
     const lado = Math.min(img.width, img.height), cv = el("canvas", { width: 64, height: 64 }), ctx = cv.getContext("2d");
     ctx.imageSmoothingQuality = "high";
@@ -114,12 +114,12 @@ const AJUSTES_MOVIDOS = {
     const vista = el("div", { class: "icono-vista" }, el("img", { src: url, width: 64, height: 64, alt: "" }), el("img", { src: url, width: 128, height: 128, alt: "", class: "grande" }));
     const ok = await modal([orbe("pincel", "morado"), "Nueva imagen del servidor"], el("div", { class: "columna" }, vista,
       el("p", { class: "muted peq" }, "Así se verá. Se recorta al centro y se achica a 64x64, como pide Minecraft.")),
-      [{ texto: "Cancelar", clase: "gris", valor: false }, { texto: "Siguiente", icono: "flecha", valor: true }]);
+      [{ texto: "Cancelar", clase: "gris", valor: false }, { texto: "Usar esta imagen", icono: "check", valor: true }]);
     if (!ok) return;
     await cambioConReinicio(this, "Cambiar imagen del servidor", "La imagen nueva saldrá en la lista de servidores.", "Cambiando la imagen...", { tipo: "icono_servidor", png: b64 });
   },
   async cargarLoader() {
-    let l; try { l = await api("/api/loader", {}); } catch (e) { return vaciar(this.loader, alerta("AVISO", "No se pudo revisar Fabric Loader", e.message)); }
+    let l; try { l = await api("/api/loader", {}); } catch (e) { return vaciar(this.loader, noCargo("No se pudo revisar Fabric Loader", e.message, () => this.cargarLoader())); }
     vaciar(this.loader, el("div", { class: "ajustes-rejilla" },
         control("Versión instalada", el("span", { class: "ctl-dato" }, l.actual || "no se pudo leer"), "div"),
         control("Última versión", el("span", { class: "ctl-dato" }, l.ultima || "no se pudo revisar"), "div")),
@@ -265,7 +265,7 @@ definir("ajustes", {
   async cargarPc() {
     let d;
     try { d = await api("/api/windows"); }
-    catch (e) { return vaciar(this.cajaPc, alerta("AVISO", "No se pudo revisar esta PC", e.message)); }
+    catch (e) { return vaciar(this.cajaPc, noCargo("No se pudo revisar esta PC", e.message, () => this.cargarPc())); }
     if (this.cajaPc.contains(document.activeElement) && document.activeElement.tagName === "INPUT") return;
     const o = d.opciones || {}, fw = d.firewall || {};
     const opcion = (clave, titulo, texto) => {
@@ -305,7 +305,7 @@ definir("ajustes", {
     let d;
     let casa = true;
     try { d = await api("/api/agente/pcs"); casa = (await api("/api/agente/red").catch(() => ({ casa: true }))).casa; }
-    catch (e) { if (e.message !== "Sin sesion") vaciar(this.cajaOtras, alerta("AVISO", "No se pudo ver la lista de PCs", e.message)); return; }
+    catch (e) { if (e.message !== "Sin sesion") vaciar(this.cajaOtras, noCargo("No se pudo ver la lista de PCs", e.message, () => this.cargarOtras())); return; }
     const pcs = d.pcs || [];
     const otraRed = casa ? null : el("div", { class: "columna" }, alerta("AVISO", TITULO_OTRA_RED, TEXTO_OTRA_RED),
       el("div", { class: "grupo-btn" }, boton("Esta también es mi red", "red", "mini", async () => { if (await confiarEnRed()) this.cargarOtras(); })));
@@ -332,7 +332,7 @@ definir("ajustes", {
   async cargarDormido() {
     let d;
     try { d = await api("/api/despertador"); }
-    catch (e) { return vaciar(this.cajaDormido, alerta("AVISO", "No se pudo revisar el servidor dormido", e.message)); }
+    catch (e) { return vaciar(this.cajaDormido, noCargo("No se pudo revisar el servidor dormido", e.message, () => this.cargarDormido())); }
     const min = Number(d.minutos) || 10;
     const sw = interruptor(d.activo, { id: "swDormido", "aria-label": "Servidor dormido" });
     const sel = el("select", { "aria-label": "Minutos sin jugadores antes de dormir" },
@@ -384,7 +384,7 @@ definir("ajustes", {
     if (c === "mundo") {
       api("/api/proyecto").then(p => { if (document.activeElement !== this.nombreSrv) this.nombreSrv.value = p.nombre || ""; }).catch(() => {});
       api("/api/icono", {}).then(r => { if (r.png) this.iconoImg.src = "data:image/png;base64," + r.png; else this.iconoImg.removeAttribute("src"); }).catch(() => {});
-      const d = await api("/api/mundos");
+      let d; try { d = await api("/api/mundos"); } catch (e) { return vaciar(this.ajustes, noCargo("No se pudieron leer los ajustes", e.message, () => this.cargar())); }
       this.pintarAjustes(d.ajustes || {});
     }
   }
