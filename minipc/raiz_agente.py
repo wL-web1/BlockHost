@@ -14,6 +14,7 @@ agente puede correr con `sudo -n` sin contrasena. Acepta solo estas ordenes, las
   energia reboot|poweroff      en 3 segundos
   memoria poner XMS XMX [SERVICIO] | memoria deshacer [SERVICIO]
   respaldo poner HH:MM [SERVICIO] | respaldo quitar [SERVICIO]    a que hora se hace el respaldo diario (lo corre quien llamo con sudo)
+  horarios poner [SERVICIO] | horarios quitar [SERVICIO]    mirar cada minuto los horarios de ese servidor (idem)
   restaurar RUTA               /home/USUARIO/respaldos/novamc-....tar.gz (USUARIO = quien llamo con sudo), o el de otro
                                servidor suyo: /home/USUARIO/BlockHost/servidores/ID/respaldos/...
 
@@ -202,6 +203,9 @@ def construir(argv, env=None, sis=None):
         if len(a) >= 2 and a[0] == "poner" and RE_HORA.match(a[1]):
             return [("run", [PYTHON, "-I", script, "poner", _quien_llama(env, sis)[0], a[1], *_servicio(a[2:])], False)]
         raise Rechazo("Esa hora no es válida. Escríbela así: 04:00.")
+    if verbo == "horarios" and a[:1] in (["poner"], ["quitar"]):
+        quien = [_quien_llama(env, sis)[0]] if a[0] == "poner" else []
+        return [("run", [PYTHON, "-I", DIR_LIB + "/horarios_systemd.py", a[0], *quien, *_servicio(a[1:])], False)]
     if verbo == "restaurar" and len(a) == 1:
         m = RE_RESPALDO.fullmatch(a[0])
         nombre, uid, gid, casa = _quien_llama(env, sis)

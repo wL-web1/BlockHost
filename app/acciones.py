@@ -6,6 +6,7 @@ import shlex
 import threading
 import time
 
+from agenda import cambio_el_nombre, poner_horarios
 from actualizar import buscar_actualizacion, descargar_actualizacion, instalar_actualizacion, poner_actualiza_sola, reiniciar_actualizacion
 from autoapagado import despertador_poner
 from cambiar import cambiar_version
@@ -138,6 +139,8 @@ def accion(d):
         return codigo, "Respaldo borrado." if codigo == 0 else (out + err).strip()
     if tipo == "opciones_respaldos":
         return poner_opciones(d)
+    if tipo == "horarios":
+        return poner_horarios(d)
     if tipo == "copiar_respaldo":
         archivo = d.get("archivo")
         if not (isinstance(archivo, str) and RESPALDO_OK.match(archivo)):
@@ -312,6 +315,7 @@ def accion(d):
     if tipo == "nombre_mensajes":
         CONFIG["nombre_mensajes"] = _texto(d.get("valor"), 24)
         guardar(CONFIG_F, CONFIG)
+        cambio_el_nombre()
         return 0, "Guardado."
     raise ValueError(OPCION_RARA)
 

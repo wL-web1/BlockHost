@@ -384,28 +384,15 @@ def _linea_comando(partes):
 
 
 def inicio_activado():
-    if os.name != "nt":
-        return False
-    import winreg
-    try:
-        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, RUN_KEY) as k:
-            winreg.QueryValueEx(k, RUN_SERVIDOR)
-            return True
-    except OSError:
-        return False
+    """Si el servidor se prende con Windows. Sin --prender esta solo el vigilante, que cumple los horarios."""
+    return os.name == "nt" and "--prender" in (_run_leer(RUN_SERVIDOR) or "")
 
 
 def poner_inicio(activo):
-    """Al iniciar sesion en Windows: prender el servidor y el vigilante (sin abrir ventanas)."""
-    import winreg
-    with winreg.OpenKey(winreg.HKEY_CURRENT_USER, RUN_KEY, 0, winreg.KEY_SET_VALUE) as k:
-        if activo:
-            winreg.SetValueEx(k, RUN_SERVIDOR, 0, winreg.REG_SZ, _linea_comando(comando_guardian() + ["--prender"]))
-        else:
-            try:
-                winreg.DeleteValue(k, RUN_SERVIDOR)
-            except OSError:
-                pass
+    """Al iniciar sesion en Windows: prender el servidor y el vigilante (sin abrir ventanas). Con horarios, el vigilante va siempre."""
+    import horarios
+    partes = [*comando_guardian(), "--prender"] if activo else comando_guardian() if horarios.hay(NOVA) else None
+    _run_escribir(RUN_SERVIDOR, _linea_comando(partes) if partes else None)
 
 
 def tarea_activada():
@@ -688,6 +675,7 @@ def vigilar_paso(estado_previo):
     """Una vuelta del vigilante. Devuelve el estado a guardar para la siguiente vuelta."""
     if cambiando():          # apagado o caido a mitad de un cambio: de prenderlo se encarga quien lo esta cambiando
         return estado_previo
+    _horarios()
     e = estado()
     if e["caido"] and not e["frenado"]:
         n = anotar_caida()
@@ -707,6 +695,14 @@ def vigilar_paso(estado_previo):
             estado_previo["otro_intento"] = time.time() + OTRO_RESPALDO_S
     estado_previo["despierta"] = despierta
     return estado_previo
+
+
+def _horarios():
+    import horarios
+    try:
+        horarios.en_windows(sys.modules[__name__])
+    except Exception as ex:
+        _anotar(f"horarios -> error: {ex}")
 
 
 def _ultimo_respaldo_dia():

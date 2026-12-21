@@ -63,15 +63,22 @@ class Dormilon(despertador.Demonio):
                 self.estado = "desconocido"          # lo desactivaron: ya no hay nada que atender
 
 
+def soltar(w):
+    """Pide al vigilante que deje de contestar por el servidor dormido."""
+    run, bandera = _rutas(w)
+    if (despertador.leer_json_dict(run) or {}).get("durmiendo") is True:
+        with open(bandera, "w", encoding="utf-8") as f:
+            f.write("1")
+
+
 def soltar_puerto(w, espera=10.0):
     """Antes de prender por fuera: el vigilante deja el puerto si estaba contestando por el servidor dormido."""
-    run, bandera = _rutas(w)
+    run, _ = _rutas(w)
     info = despertador.leer_json_dict(run) or {}
     puerto = w._puerto_juego()
     if info.get("durmiendo") is not True or info.get("pid") == os.getpid() or despertador.puerto_libre(puerto):
         return
-    with open(bandera, "w", encoding="utf-8") as f:
-        f.write("1")
+    soltar(w)
     fin = time.monotonic() + espera
     while time.monotonic() < fin and not despertador.puerto_libre(puerto):
         time.sleep(0.2)

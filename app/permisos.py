@@ -13,7 +13,7 @@ PERMISOS = (DUENO, AYUDANTE, MIRAR)
 NOMBRES = {DUENO: "Dueño", AYUDANTE: "Ayudante", MIRAR: "Solo mirar"}
 
 RUTAS_MIRAR = {
-    "/api/ping", "/api/sesion", "/api/servidores", "/api/estado", "/api/avance", "/api/jugadores", "/api/respaldos", "/api/mundos", "/api/diagnostico", "/api/fluidez", "/api/paso", "/api/amigo", "/api/despertador",
+    "/api/ping", "/api/sesion", "/api/servidores", "/api/estado", "/api/avance", "/api/jugadores", "/api/respaldos", "/api/mundos", "/api/diagnostico", "/api/fluidez", "/api/paso", "/api/amigo", "/api/despertador", "/api/horarios",
     "/api/pendientes", "/api/mundos/lista", "/api/mundos/detalle", "/api/roles", "/api/reglas", "/api/loader", "/api/icono", "/api/memoria",
     "/api/instalado", "/api/cabeza", "/api/iconos_mods", "/api/para_jugar", "/api/imagen", "/api/windows", "/api/procesos",
 }
@@ -38,7 +38,7 @@ FRASES = {
     "mundo_renombrar": ("Cambió el nombre de un mundo", "nombre"), "mundo_renombrar_activo": ("Cambió el nombre de un mundo", "nombre"), "mundo_borrar": ("Borró un mundo", "nombre"),
     "icono_servidor": ("Cambió la imagen del servidor", None), "pendientes_aplicar": ("Aplicó los cambios pendientes", None), "pendientes_quitar": ("Quitó un cambio pendiente", None),
     "energia": ("Apagó la PC del servidor", "modo"), "instalar_servidor": ("Creó un servidor", "version"), "cambiar_version": ("Cambió la versión del servidor", "version"), "aceptar_eula": ("Aceptó la licencia de Minecraft", None),
-    "actualizar_blockhost": ("Actualizó BlockHost en la PC del servidor", None), "despertador": ("Cambió el apagado automático", None),
+    "actualizar_blockhost": ("Actualizó BlockHost en la PC del servidor", None), "despertador": ("Cambió el apagado automático", None), "horarios": ("Cambió los horarios del servidor", None),
     "opciones_windows": ("Cambió las opciones de la PC del servidor", None), "firewall_windows": ("Abrió los puertos en Windows", None), "arreglar": ("Arregló un punto de seguridad", None),
     "matar": ("Cerró un programa de la PC del servidor", None), "prioridad": ("Cambió la prioridad de un programa", None), "password": ("Cambió la contraseña de la PC del servidor", None),
     "nombre_mensajes": ("Cambió el nombre con que habla el servidor", None),

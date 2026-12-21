@@ -1757,3 +1757,41 @@ IDIOMAS.agregar("en", {
   [/^Se desactivará "(.+?)" \(queda guardado\)\. Si agrega bloques u objetos, desaparecen del mundo\. Ojo: lo necesitan (.+)\. Si el servidor no prende sin él, se vuelve a activar solo\.$/, "\"$1\" will be turned off (it stays saved). If it adds blocks or items, they disappear from the world. Heads up: $2 need it. If the server doesn't start without it, it's turned back on automatically."],
   [/^Copiando (\S+) MB a esta PC\.\.\.$/, "Copying $1 MB to this PC..."],
 ]);
+
+// ---------------------------------------------------------------- Ajustes > Horarios
+IDIOMAS.agregar("en", {
+  "Horarios": "Schedules",
+  "Reiniciar, prender y apagar solo": "Restart, turn on and off by itself",
+  "Reiniciar cada día": "Restart every day",
+  "Ayuda a que el servidor no se ponga lento. Se avisa en el chat 5 minutos antes.": "Helps keep the server from slowing down. The chat gets a 5-minute warning.",
+  "Prender el servidor": "Turn on the server",
+  "Se prende solo a esa hora, si estaba apagado.": "It turns on by itself at that time, if it was off.",
+  "Se avisa en el chat 5 minutos antes y el mundo se guarda.": "The chat gets a 5-minute warning and the world is saved.",
+  "Se reinició": "It restarted",
+  "Se prendió": "It turned on",
+  "Se apagó": "It turned off",
+  "Lo último: ": "Last one: ",
+  "El último reinicio no hizo falta": "The last restart wasn't needed",
+  "El servidor estaba apagado a esa hora.": "The server was off at that time.",
+  "El último horario se saltó": "The last schedule was skipped",
+  "La PC del servidor estaba apagada, dormida u ocupada a esa hora.": "The server PC was off, asleep or busy at that time.",
+  "El último horario no se pudo hacer": "The last schedule couldn't be done",
+  "El servidor no se dejó apagar. Mira por qué en Inicio.": "The server wouldn't turn off. See why in Home.",
+  "No se pudieron leer los horarios": "Couldn't read the schedules",
+  "Solo el dueño cambia los horarios.": "Only the owner changes the schedules.",
+  "Los horarios no están corriendo": "The schedules aren't running",
+  "Están guardados, pero la PC del servidor no los está mirando.": "They're saved, but the server PC isn't checking them.",
+  "Mensajes en el chat": "Chat messages",
+  "Mensaje de cada día": "Daily message",
+  "Hora del mensaje": "Message time",
+  "Por ejemplo: \"Hoy a las 8 hay evento\".": "For example: \"Event tonight at 8\".",
+  "Agregar mensaje": "Add message",
+  "No hay mensajes.": "No messages.",
+  "Escribe el mensaje y su hora.": "Write the message and its time.",
+  "Si la PC está dormida o apagada a esa hora, prender y apagar se hacen en cuanto vuelve. El reinicio se salta si ya pasó media hora.": "If the PC is asleep or off at that time, turning on and off happens as soon as it's back. The restart is skipped if half an hour has passed.",
+  "Si reinicias la PC, entra a tu usuario de Windows para que los horarios sigan.": "If you restart the PC, sign in to your Windows user so the schedules keep going."
+}, [
+  [/^Se cumplen solos, aunque cierres BlockHost\. En la PC del servidor son las (.+)\.$/, "They run by themselves, even if you close BlockHost. On the server PC it's $1."],
+  [/^Cada día a las (.+)$/, "Every day at $1"],
+  [/^Hora: (.+)$/, "Time: $1"]
+]);

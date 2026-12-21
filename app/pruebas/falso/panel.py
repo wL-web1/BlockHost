@@ -52,7 +52,7 @@ AGENTES = {"a1b2": "PC-SALA", "dormida": "PC-CUARTO", "huella": "PC-RARA"}
 SIN_SESION = ("/api/ping", "/api/sesion", "/api/actualizacion", "/api/proyecto", "/api/registro", "/api/login", "/api/logout", "/api/buscar",
               "/api/prender", "/api/pendientes", "/api/cabeza", "/api/imagen", "/api/abrir_descargas", "/api/reporte")
 ACCIONES = {*S.ACCIONES_VARIOS, "servicio", "whitelist", "rol", "modo_jugador", "rcon", "mensaje", "expulsar", "teleport", "respaldo_ahora", "borrar_respaldo",
-            "copiar_respaldo", "restaurar", "opciones_respaldos", "opciones_windows", "firewall_windows", "despertador", "aceptar_eula", "energia", "matar", "prioridad",
+            "copiar_respaldo", "restaurar", "opciones_respaldos", "opciones_windows", "firewall_windows", "despertador", "horarios", "aceptar_eula", "energia", "matar", "prioridad",
             "regla", "arreglar", "password", "nombre_mensajes", "ajustes_vivo", "lista_mundo", "mundo_renombrar", "mundo_borrar", "mundo_duplicar", "mundo_traer",
             "mod_borrar", "mods_actualizar", "pendientes_aplicar", "pendientes_quitar", "instalar_servidor", "cambiar_version", "abrir_pagina_blockhost", "reiniciar_actualizacion", "actualizar_solo", "descargar_actualizacion", "paso", "abrir_tunel",
             *S.CON_REINICIO}
@@ -227,6 +227,9 @@ class Panel:
             {"para": "Java (en casa)", "direccion": "192.168.1.50", "puerto": "25565", "nota": "Solo conectado a la misma red"}]}
         self.sugeridas = [{"para": "Java (en casa)", "direccion": "192.168.1.50", "puerto": "25565", "nota": "Solo conectado a la misma red"}]
         self.opciones = {"inicio": True, "no_dormir": True, "nunca_dormir": False, "respaldo_diario": not vacio, "hora_respaldo": "04:00"}
+        self.ultimo_horario = None if vacio else {"que": "reinicio", "hora": AHORA - 48600, "como": "tarde" if modo == "remoto" else "hecho"}
+        self.horarios = {"reinicio": {"activo": not vacio, "hora": "05:00"}, "prender": {"activo": False, "hora": "16:00"}, "apagar": {"activo": False, "hora": "23:00"},
+                         "mensajes": [] if vacio else [{"id": "0000000a", "hora": "18:00", "texto": "Hoy a las 8 hay evento en la arena"}], "emisor": "Servidor"}
         self.opciones_respaldos = {"conservar": 7, "carpeta": "" if vacio else "E:\\", "lugares": [
             {"ruta": "C:\\Users\\walter\\OneDrive", "tipo": "nube", "nombre": "OneDrive"}, {"ruta": "E:\\", "tipo": "usb", "nombre": "E:"}]}
         self.copia = None if vacio else {"hora": AHORA, "bien": False, "carpeta": "E:\\",
@@ -608,6 +611,14 @@ class Panel:
         for k, v in d["cambios"].items():
             (self.opciones if k in self.opciones else self.opciones_respaldos)[k] = v
 
+    def ver_horarios(self, d):
+        h = self.horarios
+        return {"horarios": h, "ultimo": self.ultimo_horario, "ahora": "18:30", "programado": self.modo != "local", "windows": self.modo == "windows",
+                "hay": bool(h["mensajes"]) or any(h[t]["activo"] for t in ("reinicio", "prender", "apagar"))}
+
+    def _a_horarios(self, d):
+        self.horarios = {**d["horarios"], "mensajes": [{"id": f"{i:08x}", **m} for i, m in enumerate(d["horarios"]["mensajes"])]}
+
     def _a_opciones_windows(self, d):
         self.opciones.update(d["cambios"])
 
@@ -647,6 +658,7 @@ RUTAS = {
     ("GET", "/api/seguridad"): Panel.ver_seguridad,
     ("GET", "/api/diagnostico"): Panel.diagnostico,
     ("GET", "/api/despertador"): Panel.despertador,
+    ("GET", "/api/horarios"): Panel.ver_horarios,
     ("GET", "/api/windows"): Panel.ver_windows,
     ("GET", "/api/agente/bitacora"): lambda p, d: {"lineas": p.bitacora, "yo": "local"},
     ("POST", "/api/agente/permiso"): Panel.poner_permiso,

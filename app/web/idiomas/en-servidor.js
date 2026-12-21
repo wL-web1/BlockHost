@@ -988,3 +988,23 @@ IDIOMAS.agregar("en", {
   "Copiar el mundo": "Copy the world",
   "Copiar a esta PC": "Copy to this PC",
 });
+
+// ---------------------------------------------------------------- horarios
+IDIOMAS.agregar("en", {
+  "Cambió los horarios del servidor": "Changed the server schedules",
+  "Prender y apagar no pueden ser a la misma hora.": "Turning on and off can't be at the same time.",
+  "No se pudieron leer los horarios. Prueba otra vez.": "Couldn't read the schedules. Try again.",
+  "No se pudieron programar los horarios. Prueba otra vez.": "Couldn't set up the schedules. Try again.",
+  "No se pudieron quitar los horarios. Prueba otra vez.": "Couldn't remove the schedules. Try again.",
+  "Se guardaron, pero no se pudieron programar en la PC del servidor. Toca Reintentar.": "They were saved, but couldn't be set up on the server PC. Tap Retry.",
+  "El servidor se está apagando o reiniciando por su horario. Prueba otra vez en 3 minutos.": "The server is turning off or restarting on schedule. Try again in 3 minutes."
+}, [
+  [/^El servidor se reinicia en (\d+) minutos\.$/, "The server restarts in $1 minutes."],
+  [/^El servidor se reinicia en (\d+) minuto\.$/, "The server restarts in $1 minute."],
+  [/^El servidor se reinicia en (\d+) segundos\.$/, "The server restarts in $1 seconds."],
+  [/^El servidor se apaga en (\d+) minutos\.$/, "The server turns off in $1 minutes."],
+  [/^El servidor se apaga en (\d+) minuto\.$/, "The server turns off in $1 minute."],
+  [/^El servidor se apaga en (\d+) segundos\.$/, "The server turns off in $1 seconds."],
+  [/^Puedes tener hasta (\d+) mensajes\.$/, "You can have up to $1 messages."],
+  [/^Escribe un mensaje de una línea, de hasta (\d+) letras\.$/, "Write a one-line message, up to $1 characters."]
+]);

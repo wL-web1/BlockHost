@@ -30,6 +30,7 @@ import paramiko
 from amigo import por_que_no_entra
 from acciones import abrir_eula, accion, prender
 from actualizar import SECCION_OK, aplicar_al_abrir, info_actualizacion
+from agenda import ver_horarios
 from autoapagado import despertador_estado
 from cambiar import revisar_cambio
 from cambios import ESTADO_CAMBIOS, REVISAR_YA, _nombre_mundo, _pendientes, vigilar_pendientes
@@ -319,6 +320,8 @@ class Manejador(BaseHTTPRequestHandler):
                     return self._json({"error": "No se pudo medir cómo va el servidor. Prueba otra vez."}, 500)
             if ruta == "/api/diagnostico":
                 return self._json(diagnostico())
+            if ruta == "/api/horarios":
+                return self._json(ver_horarios())
             if ruta == "/api/despertador":
                 return self._json(despertador_estado())
             if ruta == "/api/windows":

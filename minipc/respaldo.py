@@ -21,6 +21,7 @@ from datetime import datetime
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import avance  # noqa: E402
+import horarios  # noqa: E402
 import perfil  # noqa: E402
 
 HOME = os.path.expanduser("~")
@@ -520,6 +521,7 @@ def _crear():
     parcial, mundo, t0 = archivo + ".parcial", _mundo_activo(), time.time()
     try:
         for _ in range(2):          # si el servidor se prendio o se apago a la mitad, el mundo pudo cambiar: otra vez
+            horarios.esperar_turno(NOVA)
             quieto = [False]
             with _guardado_en_pausa(quieto):
                 (_comprimir_windows if WINDOWS else _comprimir_linux)(parcial)

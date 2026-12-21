@@ -732,12 +732,12 @@ class NadaAMedias(ConPcLinux):
 
     def test_si_estaba_apagado_apagado_se_queda(self):
         self.pc.estado = "inactive"
-        self.assertEqual(self.cortar_en(5, self.cambio("ajustes_servidor", cambios={"pvp": "false"})), "aplicando")
+        self.assertEqual(self.cortar_en(6, self.cambio("ajustes_servidor", cambios={"pvp": "false"})), "aplicando")
         self.S.recuperar_cambio()
         self.assertEqual((casa.prop("pvp"), self.pc.estado, self.pc.encendidos, self.S.hay()), (None, "inactive", 0, False))
 
     def test_un_cambio_nuevo_primero_arregla_el_que_quedo_a_medias(self):
-        self.assertEqual(self.cortar_en(5, self.cambio("ajustes_servidor", cambios={"pvp": "false"})), "aplicando")
+        self.assertEqual(self.cortar_en(6, self.cambio("ajustes_servidor", cambios={"pvp": "false"})), "aplicando")
         self.assertEqual(self.aplicar(self.cambio("ajustes_servidor", cambios={"difficulty": "hard"}))[0], 0)
         self.assertEqual((casa.prop("pvp"), casa.prop("difficulty"), self.S.hay()), (None, "hard", False))
 
@@ -749,7 +749,7 @@ class NadaAMedias(ConPcLinux):
         self.assertTrue(os.path.exists(casa.ruta("Isla", "level.dat")))
 
     def test_si_no_se_puede_deshacer_se_reintenta_y_al_final_se_dice(self):
-        self.assertEqual(self.cortar_en(5, self.cambio("ajustes_servidor", cambios={"pvp": "false"})), "aplicando")
+        self.assertEqual(self.cortar_en(6, self.cambio("ajustes_servidor", cambios={"pvp": "false"})), "aplicando")
         with mock.patch.object(self.S, "deshacer_paso", side_effect=RuntimeError("x")):
             for _ in range(2):
                 with self.assertRaisesRegex(RuntimeError, "quedó a medias"):

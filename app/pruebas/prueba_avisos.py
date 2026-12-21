@@ -32,6 +32,7 @@ PANTALLAS_ROTAS = (
     ("por que no entra", "/api/amigo", (pi.INVITAR, "#porQue .btn"), {}),
     ("respaldos", "/api/respaldos", (menu("deshacer"),), {}),
     ("servidor dormido", "/api/despertador", ajuste("dormido"), {"modo": "remoto"}),
+    ("horarios", "/api/horarios", ajuste("horarios"), {}),
     ("memoria", "/api/memoria", ajuste("ram"), {}),
     ("ajustes del servidor", "/api/mundos", ajuste("mundo"), {}),
     ("fabric loader", "/api/loader", ajuste("loader"), {"modo": "remoto"}),

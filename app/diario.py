@@ -15,12 +15,14 @@ import os
 import re
 
 from nucleo import DATOS, OPERACION, anotar, cargar, guardar
+import horarios
 from sesiones import SESION, _winsrv
 import perfil          # despues de nucleo, que pone minipc/ en la ruta
 
 VERSION_DIARIO = 1
 ESPERA_CIERRE_S = 900              # cerrar BlockHost espera a que termine el cambio, pero no para siempre
 YA_HAY = "Ya se están aplicando cambios. Espera a que terminen."
+HORARIO_EN_MARCHA = "El servidor se está apagando o reiniciando por su horario. Prueba otra vez en 3 minutos."
 
 
 def marca(ident=None):
@@ -134,16 +136,39 @@ def operacion():
 
 @contextlib.contextmanager
 def _sin_vigilante():
-    """En Windows el vigilante prende el servidor si lo ve caido: a mitad de un cambio no debe."""
+    """En Windows el vigilante prende el servidor si lo ve caido, y los horarios lo prenden y apagan: a mitad de un cambio no deben.
+    Primero se deja la marca y despues se mira si un horario ya empezo; horarios.py lo hace al reves."""
     if SESION.modo != "windows":
-        yield
+        with _sin_horarios_linux():
+            yield
         return
     w = _winsrv()
     w.marcar_cambio(True)
     try:
+        if horarios.en_marcha(w.NOVA):
+            raise ValueError(HORARIO_EN_MARCHA)
         yield
     finally:
         w.marcar_cambio(False)
+
+
+@contextlib.contextmanager
+def _sin_horarios_linux():
+    if SESION._pw is None or SESION.modo == "agente":
+        yield
+        return
+    casa = SESION.sh(SESION.en_casa("BlockHost"))
+    marca = f"{casa}/{horarios.CAMBIO}"
+    try:
+        _, sale, _ = SESION.ejecutar(f"mkdir -p {casa} && touch {marca} && find {casa}/{horarios.MARCHA} -mmin -{horarios.MARCHA_S // 60} 2>/dev/null")
+        if sale.strip():
+            raise ValueError(HORARIO_EN_MARCHA)
+        yield
+    finally:
+        try:
+            SESION.ejecutar(f"rm -f {marca}")
+        except Exception as e:          # se corto la conexion: la marca deja de valer sola
+            anotar(f"no se pudo quitar la marca del cambio: {type(e).__name__}")
 
 
 def esperar(limite_s=ESPERA_CIERRE_S):
