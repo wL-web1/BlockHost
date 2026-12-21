@@ -78,7 +78,7 @@ NOMBRE_OK = re.compile(r"^\.?[A-Za-z0-9_]{1,16}$")
 HOST_OK = re.compile(r"^[A-Za-z0-9.\-:]{1,100}$")
 USER_OK = re.compile(r"^[a-z_][a-z0-9_-]{0,31}$")
 REMOTO = "python3 ~/BlockHost/novamc.py"
-ARCHIVOS_REMOTOS = ("novamc.py", "respaldo.py", "seguridad.sh", "instalar-respaldos.sh", "instalar_mod.py", "restaurar.sh", "mundos_mods.py", "memoria.py", "instalar_servidor.py", "despertador.py", "alerta_discord.py")
+ARCHIVOS_REMOTOS = ("novamc.py", "respaldo.py", "seguridad.sh", "instalar-respaldos.sh", "instalar_mod.py", "restaurar.sh", "mundos_mods.py", "memoria.py", "instalar_servidor.py", "despertador.py", "alerta_discord.py", "rcon_local.py")
 PUEDE_LOCAL = SISTEMA == "linux" and os.path.isdir("/run/systemd/system")     # la app corre en la PC del servidor
 PUEDE_WINDOWS = SISTEMA == "windows"          # el servidor corre en esta misma PC con Windows (sin Linux)
 NO_WIN = "Esto todavia no esta disponible cuando el servidor corre en Windows."
@@ -772,6 +772,8 @@ def _emparejar_con(ip, puerto, codigo, id_esperado=None):
                                          "msg": base64.b64encode(pc.paso1()).decode("ascii")})
         if st == 409:
             return {"error": "Esa PC no tiene un codigo abierto o ya vencio. Pide uno nuevo."}
+        if st == 429:
+            return {"error": "Fallaste el código varias veces. Espera 10 minutos y pide uno nuevo."}
         if st != 200:
             return {"error": "Esa PC no quiso emparejarse. Pide un codigo nuevo e intenta otra vez."}
         prueba_c = pc.paso2(base64.b64decode(r["msg"]), huella_vista[0])
@@ -1171,6 +1173,8 @@ ARREGLOS = {
                "sh -c 'mkdir -p /etc/systemd/system/minecraft.service.d && printf \"[Unit]\\nStartLimitIntervalSec=300\\nStartLimitBurst=4\\n"
                "\\n[Service]\\nRestart=on-failure\\nRestartSec=15\\n\" > /etc/systemd/system/minecraft.service.d/blockhost-caidas.conf"
                " && systemctl daemon-reload'", True),
+    "rcon_local": ("Consola interna solo desde la PC del servidor",
+                   "python3 {CASA}/BlockHost/rcon_local.py --proteger {CASA}/minecraft-server", True),
     "permisos": ("Proteger archivos con claves",
                  "cd ~ && chmod 600 minecraft-server/server.properties .config/playit_gg/playit.toml"
                  " viaproxy/plugins/Geyser/key.pem minecraft-server/config/floodgate/key.pem 2>/dev/null;"
@@ -3093,6 +3097,7 @@ def accion(d):
             if not red:
                 return 1, "Para esto hay que entrar al servidor con su IP de casa (ej. 192.168.1.50), no con un nombre o IP de internet."
             cmd = cmd.replace("{RED}", red)
+        cmd = cmd.replace("{CASA}", f"/home/{SESION.usuario}")
         codigo, out, err = SESION.root(cmd) if como_root else SESION.ejecutar(cmd)
         anotar(f"seguridad: {titulo} -> {'ok' if codigo == 0 else 'error'}")
         return codigo, (out + err).strip()
@@ -3252,6 +3257,12 @@ def seguridad_completa():
         lista.append({"id": "caidas", "ok": ok, "titulo": "Reinicio automatico con freno",
                       "detalle": "Si el servidor se cae, se vuelve a prender solo; si se cae muchas veces seguidas, se detiene y te avisa." if ok
                       else "Si el servidor se cae, podria quedarse apagado o prendiendo y cayendo sin parar.", "arreglo": "caidas"})
+    _, out, _ = SESION.ejecutar("systemctl show minecraft -p DropInPaths --value 2>/dev/null; grep -h '^rcon.ip=127.0.0.1' ~/minecraft-server/server.properties")
+    cerrada = "blockhost-rcon.conf" in out or (
+        "rcon.ip=127.0.0.1" in out and (estado_instalacion()["servidor"] or {}).get("tipo") in ("paper", "purpur"))
+    lista.append({"id": "rcon_local", "ok": cerrada, "titulo": "Consola interna solo desde esta PC",
+                  "detalle": "Nadie de la red puede usar la consola de Minecraft." if cerrada
+                  else "Otra PC de la red podria intentar entrar a la consola de Minecraft.", "arreglo": "rcon_local"})
     codigo, sshd, _ = SESION.root("sshd -T")
     if codigo == 0:
         pw = "passwordauthentication yes" in sshd

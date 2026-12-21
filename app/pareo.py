@@ -24,6 +24,7 @@ ID_CONTROLADOR = b"blockhost-controlador"
 ID_AGENTE = b"blockhost-agente"
 VIDA_CODIGO_S = 300
 MAX_FALLOS = 3
+BLOQUEO_S = 600           # una PC que falla MAX_FALLOS veces no puede probar mas codigos durante este rato
 ESPERA_FALLO_S = 1.0
 
 
@@ -141,6 +142,36 @@ class Codigos:
     def usar(self) -> None:
         with self._lock:
             self._codigo = None
+
+
+class IntentosPorPC:
+    """Fallos por direccion: quien se equivoca MAX_FALLOS veces en BLOQUEO_S no puede seguir probando, aunque se abra
+    un codigo nuevo."""
+    MAX_DIRECCIONES = 1000
+
+    def __init__(self, ahora=time.time):
+        self._ahora = ahora
+        self._fallos = {}                    # direccion -> horas de sus fallos
+        self._lock = threading.Lock()
+
+    def _limpiar(self):
+        limite = self._ahora() - BLOQUEO_S
+        self._fallos = {d: v for d, v in ((d, [h for h in horas if h > limite]) for d, horas in self._fallos.items()) if v}
+
+    def bloqueada(self, direccion) -> bool:
+        with self._lock:
+            self._limpiar()
+            return len(self._fallos.get(direccion, ())) >= MAX_FALLOS
+
+    def fallo(self, direccion) -> None:
+        with self._lock:
+            self._limpiar()
+            if direccion in self._fallos or len(self._fallos) < self.MAX_DIRECCIONES:
+                self._fallos.setdefault(direccion, []).append(self._ahora())
+
+    def bien(self, direccion) -> None:
+        with self._lock:
+            self._fallos.pop(direccion, None)
 
 
 # ---------- SPAKE2 ----------

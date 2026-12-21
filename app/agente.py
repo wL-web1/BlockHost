@@ -37,6 +37,8 @@ MAX_CUERPO_PAREO = 8192
 MAX_SESIONES = 64                                # pareos a medio hacer
 VIDA_SESION_S = 120
 MAX_CONEXIONES = 32                              # hilos de conexion a la vez; las demas se cierran
+MAX_POR_PC = 16                                  # de esas, cuantas puede ocupar una sola direccion
+MAX_SESIONES_POR_PC = 8                          # pareos a medio hacer de una sola direccion
 TOCAR_CADA_S = 300                               # "ultima vez vista" se guarda como mucho cada 5 min
 ACTUALIZAR_CADA_S = 6 * 3600
 PRIMERA_REVISION_S = 600
@@ -93,6 +95,7 @@ class ServidorAgente(ThreadingHTTPServer):
         self._ctx = ctx
         self._anotar = anotar
         self._cupo = threading.BoundedSemaphore(MAX_CONEXIONES)
+        self._por_pc, self._lock_pc = {}, threading.Lock()
         super().__init__(direccion, manejador)
 
     def server_bind(self):
@@ -108,20 +111,34 @@ class ServidorAgente(ThreadingHTTPServer):
         return self._ctx.wrap_socket(sock, server_side=True, do_handshake_on_connect=False), direccion
 
     def process_request(self, request, client_address):
-        if not self._cupo.acquire(blocking=False):        # demasiadas conexiones a la vez: se corta esta
+        if not self._entra(client_address[0]):            # demasiadas conexiones a la vez: se corta esta
             self.shutdown_request(request)
             return
         try:
             super().process_request(request, client_address)
         except Exception:
-            self._cupo.release()
+            self._sale(client_address[0])
             raise
+
+    def _entra(self, ip):
+        with self._lock_pc:
+            if self._por_pc.get(ip, 0) >= MAX_POR_PC or not self._cupo.acquire(blocking=False):
+                return False
+            self._por_pc[ip] = self._por_pc.get(ip, 0) + 1
+            return True
+
+    def _sale(self, ip):
+        with self._lock_pc:
+            self._por_pc[ip] -= 1
+            if not self._por_pc[ip]:
+                del self._por_pc[ip]
+            self._cupo.release()
 
     def process_request_thread(self, request, client_address):
         try:
             super().process_request_thread(request, client_address)
         finally:
-            self._cupo.release()
+            self._sale(client_address[0])
 
     def finish_request(self, request, client_address):
         request.do_handshake()
@@ -294,6 +311,8 @@ def _clase_manejador(app, estado):
             _PETICION.caja = {"pw": None, "pide": False, "mala": False}
             try:
                 if self.path.startswith("/api/"):
+                    if self._autenticar() is None:        # sin acceso no se lee ni un byte del cuerpo
+                        return self._enviar({"error": "sin_acceso"}, 401)
                     self._sacar_pw_root()
                 return self._post()
             finally:
@@ -362,6 +381,9 @@ def _clase_manejador(app, estado):
             return super().do_POST()
 
         def _pareo_inicio(self):
+            ip = self.client_address[0]
+            if estado["intentos"].bloqueada(ip):
+                return self._enviar({"error": "espera"}, 429)
             try:
                 d = self._cuerpo(MAX_CUERPO_PAREO)
                 id_pc, nombre, msg = d.get("id_pc"), d.get("nombre_pc"), _de_b64(d.get("msg"))
@@ -388,9 +410,9 @@ def _clase_manejador(app, estado):
                 ses = estado["sesiones"]
                 for k in [k for k, v in ses.items() if ahora - v["creada"] > VIDA_SESION_S]:
                     del ses[k]
-                if len(ses) >= MAX_SESIONES:
+                if len(ses) >= MAX_SESIONES or sum(v["ip"] == ip for v in ses.values()) >= MAX_SESIONES_POR_PC:
                     return self._enviar({"error": "ocupado"}, 503)
-                ses[sesion] = {"pareo": pa, "codigo": codigo, "id_pc": id_pc, "nombre": nombre, "creada": ahora}
+                ses[sesion] = {"pareo": pa, "codigo": codigo, "id_pc": id_pc, "nombre": nombre, "creada": ahora, "ip": ip}
             return self._enviar({"sesion": sesion, "msg": _b64(msg_s)})
 
         def _pareo_confirmar(self):
@@ -413,8 +435,10 @@ def _clase_manejador(app, estado):
                     prueba_s = s["pareo"].confirmar(prueba_c)
                     if prueba_s is None:
                         cod.fallo(esperar=False)          # se cuenta aqui, contra el codigo de esta sesion
+                        estado["intentos"].fallo(self.client_address[0])
                     else:
                         cod.usar()
+                        estado["intentos"].bien(self.client_address[0])
                         cred = estado["pcs"].agregar(s["id_pc"], s["nombre"])
                         estado["conectada"] = s["nombre"]
             if vencido:
@@ -445,7 +469,7 @@ def crear_servidor(app, datos, puerto=PUERTO_TLS, host="0.0.0.0"):
     os.makedirs(datos, exist_ok=True)
     cert, llave, huella = pareo.generar_certificado(datos)
     yo = _identidad(datos)
-    estado = {"codigos": pareo.Codigos(), "pcs": pareo.PCsConAcceso(os.path.join(datos, "agente-pcs.json")),
+    estado = {"codigos": pareo.Codigos(), "intentos": pareo.IntentosPorPC(), "pcs": pareo.PCsConAcceso(os.path.join(datos, "agente-pcs.json")),
               "huella": huella, "id": yo["id"], "nombre": yo["nombre"], "credencial_local": _credencial_local(datos),
               "conectada": None, "sesiones": {}, "visto": {}, "lock": threading.Lock()}
     ctx = _contexto_tls(cert, llave)

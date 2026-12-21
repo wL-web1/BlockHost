@@ -44,7 +44,8 @@ NOMBRE_DROPIN = "blockhost-despertador.conf"
 
 MIN_MINUTOS, MAX_MINUTOS, MINUTOS_DEFECTO = 5, 240, 10
 SERVICIO_DEFECTO = "minecraft"
-RE_SERVICIO = re.compile(r"^[a-z][a-z0-9_-]{0,40}$")
+# el config lo puede cambiar cualquier programa del usuario y esto corre como root: solo servicios de Minecraft
+RE_SERVICIO = re.compile(r"^(?:minecraft|mc)(?:-[a-z0-9_-]{1,32})?$")
 RE_USUARIO = re.compile(r"^[a-z_][a-z0-9_-]{0,31}$")
 ESTADOS = ("despierto", "durmiendo", "despertando", "apagado", "desconocido")
 

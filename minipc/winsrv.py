@@ -35,6 +35,7 @@ GUARDIAN_F = os.path.join(NOVA, "guardian.pid")
 OPCIONES_DEF = {"inicio": False, "no_dormir": True, "respaldo_diario": True, "hora_respaldo": "04:00", "nunca_dormir": False}
 REGLA_FW = "BlockHost Minecraft"
 REGLA_FW_AGENTE = "BlockHost Agente"
+REGLA_FW_RCON = "BlockHost consola interna"
 AGENTE_TCP = "25590-25599"          # el agente usa 25590 (o el primero libre hasta 25599)
 AGENTE_UDP = 25591                  # descubrimiento en la red local
 RUN_AGENTE = "BlockHostAgente"
@@ -115,6 +116,14 @@ def _props():
             return dict(l.rstrip("\n").split("=", 1) for l in f if "=" in l and not l.startswith("#"))
     except OSError:
         return {}
+
+
+def _puerto_rcon():
+    try:
+        n = int(_props().get("rcon.port") or 25575)
+        return n if 0 < n < 65536 else 25575
+    except ValueError:
+        return 25575
 
 
 def _puerto_juego():
@@ -450,9 +459,12 @@ def abrir_firewall():
     cmds = [f'netsh advfirewall firewall add rule name="{REGLA_FW}" dir=in action=allow protocol={pr} localport={p} profile=any'
             for p, pr in ((juego, "TCP"), (juego, "UDP")) + (((bedrock, "UDP"), (bedrock, "TCP")) if bedrock else ())]
     base += f'$exe = {_ps_texto(programa_agente())}; netsh advfirewall firewall delete rule name="{REGLA_FW_AGENTE}" >$null; '
-    cmds += [f'netsh advfirewall firewall add rule name="{REGLA_FW_AGENTE}" dir=in action=allow protocol={pr} localport={p} profile=private,public'
+    cmds += [f'netsh advfirewall firewall add rule name="{REGLA_FW_AGENTE}" dir=in action=allow protocol={pr} localport={p} remoteip=LocalSubnet profile=private,public'
              for p, pr in ((AGENTE_TCP, "TCP"), (AGENTE_UDP, "UDP"))]
-    cmds.append(f'netsh advfirewall firewall add rule name="{REGLA_FW_AGENTE}" dir=in action=allow "program=$exe" enable=yes profile=private,public')
+    cmds.append(f'netsh advfirewall firewall add rule name="{REGLA_FW_AGENTE}" dir=in action=allow "program=$exe" enable=yes remoteip=LocalSubnet profile=private,public')
+    # la consola interna (RCON): nadie de la red, aunque Windows haya dejado pasar a Java. Desde esta PC sigue funcionando
+    base += f'netsh advfirewall firewall delete rule name="{REGLA_FW_RCON}" >$null; '
+    cmds.append(f'netsh advfirewall firewall add rule name="{REGLA_FW_RCON}" dir=in action=block protocol=TCP localport={_puerto_rcon()} profile=any')
     cmds.append(f"{_PS_BLOQUEOS} | Remove-NetFirewallRule")
     import base64
     interno = base64.b64encode((base + "; ".join(cmds)).encode("utf-16-le")).decode()

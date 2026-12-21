@@ -96,6 +96,7 @@ class PruebaFirewall(unittest.TestCase):
             return mock.Mock(stdout=b"", stderr=b"")
         with mock.patch.object(W.subprocess, "run", side_effect=falso), \
                 mock.patch.object(W, "_puerto_juego", return_value=25565), mock.patch.object(W, "_puerto_bedrock", return_value=None), \
+                mock.patch.object(W, "_puerto_rcon", return_value=25575), \
                 mock.patch.object(W, "estado_firewall", return_value={"abierto": True, "puertos": [25565], "faltan": []}), \
                 mock.patch.object(W, "programa_agente", return_value="C:\\Mi App\\it's\\BlockHost.exe"):
             W.abrir_firewall()
@@ -104,10 +105,11 @@ class PruebaFirewall(unittest.TestCase):
         script = base64.b64decode(interno).decode("utf-16-le")
         self.assertEqual(len(capturado), 1)                      # una sola elevacion UAC
         self.assertIn('name="BlockHost Agente"', script)
-        self.assertIn("protocol=TCP localport=25590-25599 profile=private,public", script)
-        self.assertIn("protocol=UDP localport=25591 profile=private,public", script)
+        self.assertIn("protocol=TCP localport=25590-25599 remoteip=LocalSubnet profile=private,public", script)
+        self.assertIn("protocol=UDP localport=25591 remoteip=LocalSubnet profile=private,public", script)
         self.assertIn('name="BlockHost Minecraft"', script)
-        self.assertIn('"program=$exe" enable=yes profile=private,public', script)     # sin el aviso de Windows
+        self.assertIn('"program=$exe" enable=yes remoteip=LocalSubnet profile=private,public', script)     # sin el aviso de Windows
+        self.assertIn('name="BlockHost consola interna" dir=in action=block protocol=TCP localport=25575 profile=any', script)
         self.assertIn("$exe = 'C:\\Mi App\\it''s\\BlockHost.exe';", script)
         self.assertIn("Action -eq 'Block' } | Remove-NetFirewallRule", script)        # quita bloqueos viejos
         self.assertNotIn("Set-NetConnectionProfile", script)                          # no cambia el tipo de red

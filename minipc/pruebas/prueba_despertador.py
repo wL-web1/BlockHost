@@ -463,11 +463,11 @@ class PruebaConfig(Base):
 
     def test_servicio_raro_se_ignora(self):
         D._AVISADO.clear()
-        for raro in ("../../etc/x", "Minecraft", "mc fabric", "mc.service.x", "1mc", "a" * 42, "x; rm -rf /", "", 5, ["minecraft"]):
+        for raro in ("../../etc/x", "Minecraft", "mc fabric", "mc.service.x", "1mc", "ufw", "ssh", "minecraftx", "mc-" + "a" * 33, "x; rm -rf /", "", 5, ["minecraft"]):
             self.avisos.clear()
             self.assertEqual(D.normalizar_config({"servicio": raro}, "/h")["servicio"], "minecraft", raro)
             self.assertEqual(len(self.avisos), 1, raro)      # lo anota
-        self.assertEqual(D.normalizar_config({"servicio": "a" * 41}, "/h")["servicio"], "a" * 41)
+        self.assertEqual(D.normalizar_config({"servicio": "mc-" + "a" * 32}, "/h")["servicio"], "mc-" + "a" * 32)
         self.assertEqual(D.normalizar_config({"servicio": "mc-fabric.service"}, "/h")["servicio"], "mc-fabric")
         self.avisos.clear()
         D.normalizar_config({"servicio": 5}, "/h")

@@ -13,10 +13,13 @@ fi
 id "$USUARIO" >/dev/null 2>&1 || { echo "No existe el usuario $USUARIO"; exit 1; }
 SRV=/home/$USUARIO/minecraft-server
 SERVICIO=$(python3 -c "import json;print(json.load(open('/home/$USUARIO/BlockHost/config.json')).get('servicio') or 'minecraft')" 2>/dev/null || echo minecraft)
-[[ "$SERVICIO" =~ ^[A-Za-z0-9_.@-]{1,60}$ ]] || SERVICIO=minecraft
+# el config lo puede cambiar cualquier programa del usuario: root solo toca servicios de Minecraft
+[[ "$SERVICIO" =~ ^(minecraft|mc)(-[a-z0-9_-]{1,32})?$ ]] || SERVICIO=minecraft
 [ -f "$ARCHIVO" ] || { echo "No existe $ARCHIVO"; exit 1; }
-MUNDO=$(grep -E '^level-name=' "$SRV/server.properties" | cut -d= -f2-)
+MUNDO=$(grep -E '^level-name=' "$SRV/server.properties" | head -n 1 | cut -d= -f2-)
+MUNDO=${MUNDO%$'\r'}
 MUNDO=${MUNDO:-world}
+[[ "$MUNDO" =~ ^[A-Za-z0-9_][A-Za-z0-9_\ .-]{0,63}$ ]] || { echo "El nombre del mundo no es valido."; exit 1; }
 FECHA=$(date +%Y%m%d-%H%M%S)
 TMP=$(mktemp -d /home/$USUARIO/.restaurar-XXXXXX)
 chown $USUARIO:$USUARIO "$TMP"

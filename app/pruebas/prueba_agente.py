@@ -301,7 +301,53 @@ class PruebaAgente(unittest.TestCase):
             self.assertEqual(st, 403)
         co = pareo.PareoControlador(codigo)
         st, r, _ = self._llamar("POST", "/pareo/inicio", {"id_pc": "pc1", "nombre_pc": "x", "msg": _b64(co.paso1())})
-        self.assertEqual((st, r), (409, {"error": "sin_codigo"}))
+        self.assertIsNone(self.estado["codigos"].vigente())
+        self.assertEqual((st, r), (429, {"error": "espera"}))
+
+    def test_el_cuarto_intento_queda_bloqueado_diez_minutos(self):
+        reloj = [1000.0]
+        self.estado["intentos"]._ahora = lambda: reloj[0]
+        with mock.patch.object(pareo, "ESPERA_FALLO_S", 0):
+            for _ in range(3):
+                codigo = self.estado["codigos"].nuevo()              # un codigo nuevo cada vez no borra la cuenta
+                self.assertEqual(self._emparejar(f"{(int(codigo) + 1) % 1000000:06d}")[0], 403)
+        self.assertEqual(self._emparejar(self.estado["codigos"].nuevo())[0], 429)     # ni con el codigo bueno
+        reloj[0] += pareo.BLOQUEO_S - 1
+        self.assertEqual(self._emparejar(self.estado["codigos"].nuevo())[0], 429)
+        reloj[0] += 2
+        self.assertEqual(self._emparejar(self.estado["codigos"].nuevo())[0], 200)
+
+    def test_los_fallos_de_una_pc_no_bloquean_a_otra(self):
+        i = pareo.IntentosPorPC()
+        for _ in range(3):
+            i.fallo("192.168.1.50")
+        self.assertTrue(i.bloqueada("192.168.1.50"))
+        self.assertFalse(i.bloqueada("192.168.1.51"))
+
+    def test_una_pc_no_llena_los_pareos(self):
+        self.estado["codigos"].nuevo()
+        def abrir():
+            co = pareo.PareoControlador("123456")
+            return self._llamar("POST", "/pareo/inicio", {"id_pc": "x", "nombre_pc": "x", "msg": _b64(co.paso1())})[0]
+        self.assertEqual([abrir() for _ in range(agente.MAX_SESIONES_POR_PC + 1)], [200] * agente.MAX_SESIONES_POR_PC + [503])
+
+    def test_sin_acceso_no_espera_el_cuerpo(self):
+        import socket
+        ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+        ctx.check_hostname, ctx.verify_mode = False, ssl.CERT_NONE
+        with ctx.wrap_socket(socket.create_connection(("127.0.0.1", self.puerto), timeout=5)) as s:
+            s.sendall(b"POST /api/accion HTTP/1.1\r\nHost: x\r\nContent-Type: application/json\r\nContent-Length: 90000\r\n\r\n")
+            self.assertIn(b"401", s.recv(200))               # contesta sin que llegue el cuerpo
+
+    def test_cupo_por_direccion(self):
+        for _ in range(agente.MAX_POR_PC):
+            self.assertTrue(self.srv._entra("10.0.0.9"))
+        self.assertFalse(self.srv._entra("10.0.0.9"))
+        self.assertTrue(self.srv._entra("10.0.0.10"))
+        self.srv._sale("10.0.0.10")
+        for _ in range(agente.MAX_POR_PC):
+            self.srv._sale("10.0.0.9")
+        self.assertEqual(self.srv._por_pc, {})
 
     def test_codigo_desde_pc_emparejada(self):
         st, d = self._emparejar(self.estado["codigos"].nuevo())

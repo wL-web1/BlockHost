@@ -751,6 +751,7 @@ def main():
         "max-players": str(maximo),
         "white-list": "true", "enforce-whitelist": "true", "spawn-protection": "0", "view-distance": "8",
         "simulation-distance": "6", "enable-rcon": "true", "rcon.port": "25575", "rcon.password": secrets.token_urlsafe(24),
+        "rcon.ip": "127.0.0.1",          # solo Paper y Purpur lo leen; en los demas lo corta rcon_local.py
         "broadcast-rcon-to-ops": "false", "level-name": "world", "online-mode": "true", "sync-chunk-writes": "false",
     }
     if os.environ.get("BLOCKHOST_PRUEBA_LOCAL") == "1":      # pruebas: solo escucha en esta PC (sin aviso del firewall)
@@ -827,6 +828,13 @@ RestrictRealtime=yes
 [Install]
 WantedBy=multi-user.target
 """)
+    try:                                # la consola interna, solo desde esta PC
+        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+        import rcon_local
+        if not rcon_local.proteger(DIR, systemd=SYSTEMD, correr=lambda o: correr(o)[0]):
+            log("sin iptables: la consola interna (RCON) queda visible en la red")
+    except Exception as e:
+        log(f"no se pudo proteger la consola interna: {e}")
     correr(["systemctl", "daemon-reload"])
     correr(["systemctl", "enable", "--now", "minecraft"])
 
