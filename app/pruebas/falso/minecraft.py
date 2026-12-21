@@ -337,6 +337,8 @@ class Servidor:
             with open(os.path.join(self.mundo, "region", "r.0.0.mca"), "wb") as f:
                 f.write(random.Random(self.datos["WorldGenSettings"][1]["seed"][1]).randbytes(8192))
         self.bloqueo = _bloquear(os.path.join(self.mundo, "session.lock"))
+        self.tomados = {}
+        self._mirar_datapacks()
         self.guardar()
 
     @property
@@ -495,6 +497,56 @@ class Servidor:
 
     def cmd_worldborder(self, _):
         return "The world border is currently 59999968 block(s) wide"
+
+    # Los datapacks: que hay lo dice la carpeta; cuales van, level.dat. Uno que no estaba se activa solo al recargar.
+    def _en_carpeta(self):
+        c = os.path.join(self.mundo, "datapacks")
+        return ["file/" + n for n in sorted(os.listdir(c)) if n.endswith(".zip") or os.path.isdir(os.path.join(c, n))] if os.path.isdir(c) else []
+
+    def _listas(self, activos=None, apagados=None):
+        if activos is not None:
+            self.datos["DataPacks"] = (10, {"Enabled": (9, [(8, n) for n in activos]), "Disabled": (9, [(8, n) for n in apagados])})
+        d = self.datos.get("DataPacks", (10, {}))[1]
+        return tuple([v for _, v in d.get(k, (9, []))[1]] for k in ("Enabled", "Disabled"))
+
+    def _mirar_datapacks(self):
+        hay = self._en_carpeta()
+        activos, apagados = self._listas()
+        apagados = [n for n in apagados if n in hay]
+        activos = [n for n in activos if n in hay and n not in apagados]
+        self._listas(["vanilla", *activos, *(n for n in hay if n not in activos and n not in apagados)], apagados)
+        self._tomar()
+
+    def _tomar(self):
+        """Java tiene abiertos los .zip que usa: en Windows nadie los puede borrar hasta un momento despues de soltarlos."""
+        usa = [n for n in self._listas()[0] if n.endswith(".zip")]
+        for n in [n for n in self.tomados if n not in usa]:
+            threading.Timer(0.3, self.tomados.pop(n).close).start()
+        for n in usa:
+            if n not in self.tomados:
+                self.tomados[n] = open(os.path.join(self.mundo, "datapacks", n[5:]), "rb")
+
+    def cmd_reload(self, _):
+        self._mirar_datapacks()
+        return "Reloading!"
+
+    def cmd_datapack(self, resto):
+        que, _, nombre = resto.partition(" ")
+        activos, apagados = self._listas()
+        if que == "list":
+            self.conocidos = self._en_carpeta()
+            nombres = ", ".join(f"[{n} ({'world' if n.startswith('file/') else 'built-in'})]" for n in activos)
+            return f"There are {len(activos)} data pack(s) enabled: {nombres}"
+        nombre = nombre.strip('"')
+        if nombre not in getattr(self, "conocidos", ()):
+            return f"Unknown data pack '{nombre}'"
+        if (nombre in activos) == (que == "enable"):
+            return f"Pack '{nombre}' is {'already' if que == 'enable' else 'not'} enabled!"
+        if que == "enable" and "necesita" in nombre:
+            return f"Pack '{nombre}' cannot be enabled, since required flags are not enabled in this world: minecraft:update"
+        self._listas(*(([*activos, nombre], [n for n in apagados if n != nombre]) if que == "enable" else ([n for n in activos if n != nombre], [*apagados, nombre])))
+        self._tomar()
+        return f"{'Enabling' if que == 'enable' else 'Disabling'} data pack [{nombre} (world)]"
 
     def cmd_kick(self, resto):
         nombre, _, motivo = resto.partition(" ")

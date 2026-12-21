@@ -31,7 +31,7 @@ DATOS = {"servicio": {"nombre": "minecraft", "accion": "stop"}, "whitelist": {"o
          "matar": {"pids": [999999], "senal": 15}, "prioridad": {"pids": [999999], "valor": 10}, "regla": {"nombre": "keep_inventory", "valor": "true"},
          "nombre_mensajes": {"valor": "Casa"}, "ajustes_vivo": {"clave": "difficulty", "valor": "easy"}, "lista_mundo": {"nombre": "world", "op": "guardar"},
          "mundo_duplicar": {"nombre": "world", "nuevo": "copia"}, "mundo_borrar": {"nombre": "copia"}, "mundo_renombrar": {"nombre": "copia", "nuevo": "otro"},
-         "mod_borrar": {"archivo": "x-1.0.jar"}}
+         "mod_borrar": {"archivo": "x-1.0.jar"}, "datapack_estado": {"mundo": "world", "archivo": "x.zip", "activo": True}, "datapack_quitar": {"mundo": "world", "archivo": "x.zip"}}
 ENTRADA = b"\x10\x00\xfd\x05\x09localhost\x63\xdd\x02" + b"\x05\x00\x03Ana"          # saludo y nombre de quien toca Unirse
 
 

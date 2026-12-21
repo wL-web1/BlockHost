@@ -24,6 +24,25 @@ class PruebaFlujos(pi.ConNavegador):
             self.assertEqual(panel.enviadas("/api/accion")[-1], {"tipo": "descargar_actualizacion"})
             self.assertEqual(g.problemas(), [])
 
+    def test_agregar_apagar_y_quitar_un_datapack(self):
+        """Con codigo desde otra PC, que es donde los demas archivos no se pueden mandar."""
+        with Panel(modo="agente") as panel, self.navegador.abrir(panel) as g:
+            hecho = lambda: panel.enviadas("/api/accion")[-1]
+            for paso in (pi.menu("mundo"), "#tab-datapacks"):
+                g.tocar(paso)
+            pi.archivo(b"x" * 200)(g)
+            g.tocar(CONFIRMAR)
+            self.assertEqual(hecho(), {"tipo": "datapack_agregar", "mundo": "world", "archivo": "mas-cofres.zip", "huella": "a" * 64})
+            suya = "#pag-datapacks .carta:has-text('mas-cofres')"
+            g.tocar(suya + " .interruptor")
+            self.assertEqual(hecho(), {"tipo": "datapack_estado", "mundo": "world", "archivo": "mas-cofres.zip", "activo": False})
+            g.p.locator(suya + ".apagado").wait_for()
+            g.tocar(suya + " .btn.rojo")
+            g.tocar(CONFIRMAR)
+            self.assertEqual(hecho()["tipo"], "datapack_quitar")
+            g.p.locator(suya).wait_for(state="detached")
+            self.assertEqual(g.problemas(), [])
+
     def test_reportar_un_problema_se_ve_antes_de_guardarse(self):
         with Panel() as panel, self.navegador.abrir(panel) as g:
             g.tocar(pi.menu("ayuda"))

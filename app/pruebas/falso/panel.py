@@ -53,7 +53,7 @@ SIN_SESION = ("/api/ping", "/api/sesion", "/api/actualizacion", "/api/proyecto",
               "/api/prender", "/api/pendientes", "/api/cabeza", "/api/imagen", "/api/abrir_descargas", "/api/abrir_guia", "/api/reporte")
 ACCIONES = {*S.ACCIONES_VARIOS, "servicio", "whitelist", "rol", "modo_jugador", "rcon", "mensaje", "expulsar", "teleport", "respaldo_ahora", "borrar_respaldo",
             "copiar_respaldo", "restaurar", "opciones_respaldos", "lugares_respaldos", "opciones_windows", "firewall_windows", "despertador", "seguir_despierto", "horarios", "puerto_bedrock", "abrir_guia_consolas", "aceptar_eula", "energia", "matar", "prioridad",
-            "regla", "arreglar", "password", "nombre_mensajes", "ajustes_vivo", "lista_mundo", "mundo_renombrar", "mundo_borrar", "mundo_duplicar", "mundo_traer",
+            "regla", "arreglar", "password", "nombre_mensajes", "ajustes_vivo", "lista_mundo", "mundo_renombrar", "mundo_borrar", "mundo_duplicar", "mundo_traer", "datapack_agregar", "datapack_estado", "datapack_quitar",
             "mod_borrar", "mods_actualizar", "pendientes_aplicar", "pendientes_quitar", "instalar_servidor", "cambiar_version", "abrir_pagina_blockhost", "reiniciar_actualizacion", "actualizar_solo", "descargar_actualizacion", "paso", "abrir_tunel",
             "afuera_permiso", "nombre_fijo", "abrir_nombre_fijo", "boton", "botones_guardar", "avisos_guardar", "avisos_probar",
             *S.CON_REINICIO}
@@ -113,6 +113,11 @@ def _plugins():
                 "entorno": "*", "provee": [], "depende": [], "lo_usan": [], "falta": [], **extra}
     return ([plugin("LuckPerms", "5.4.150", 1474, "A permissions plugin"), plugin("Vault", "1.7.3", 281, "Economy and permissions API", lo_usan=["Tienda"]),
              plugin("Tienda", "2.1", 96, "Tiendas con cofres", depende=["Vault"])], [plugin("Chunky", "1.4.10", 318, "Pre-generates chunks")])
+
+
+def _datapacks():
+    return [{"archivo": n + ".zip", "nombre": n, "activo": activo, "kb": kb, "descripcion": texto, "roto": False, "otra_version": otra} for n, activo, kb, texto, otra in (
+        ("graves-3.0", True, 84, "Tus cosas quedan en una tumba al morir", False), ("nuevas_recetas", False, 12, "Más recetas para bloques decorativos", False), ("dungeons-antiguo", True, 2300, "", True))]
 
 
 def _mundos():
@@ -236,6 +241,7 @@ class Panel:
         self.quieren = list(quieren)            # nombres que quisieron entrar sin estar en la lista blanca
         self.mods, self.apagados = ([], []) if vacio or tipo == "vanilla" else _plugins() if tipo == "paper" else _mods()
         self.mundos = [] if vacio else _mundos()
+        self.datapacks = {} if vacio else {"world": _datapacks()}
         self.ajustes = {k: "" if k.startswith("resource") and vacio else v for k, v in AJUSTES.items()}
         self.respaldos = [] if vacio else _respaldos()
         self.pendientes = [dict(p) for p in pendientes]
@@ -487,6 +493,26 @@ class Panel:
 
     def recibir_modpack(self, d):
         return {"ok": True, "nombre": "Aldea de Ana", "version": "2.0", "tipo": "neoforge", "minecraft": MC, "loader": "21.4.1", "mods": 34, "solo_jugador": 12}
+
+    def ver_datapacks(self, d):
+        return {"ok": True, "hay": True, "version": MC, "datapacks": self.datapacks.get(d["nombre"], []), "de_fabrica": ["vanilla", "fabric-convention-tags-v2"]}
+
+    def recibir_datapack(self, d):
+        """Uno de menos de 100 bytes no es un .zip: la prueba lo manda asi."""
+        if d["bytes"] < 100:
+            return 400, {"error": "Ese archivo no es un .zip o está dañado. Descárgalo otra vez."}
+        return {"ok": True, "huella": "a" * 64, "descripcion": "Más cofres por el mundo", "version": MC, "otra_version": True}
+
+    def _a_datapack_agregar(self, d):
+        self.datapacks.setdefault(d["mundo"], []).append({**_datapacks()[0], "archivo": d["archivo"], "nombre": d["archivo"][:-4]})
+        return "Datapack agregado y activo."
+
+    def _a_datapack_estado(self, d):
+        self.datapacks[d["mundo"]] = [{**x, "activo": d["activo"]} if x["archivo"] == d["archivo"] else x for x in self.datapacks[d["mundo"]]]
+
+    def _a_datapack_quitar(self, d):
+        self.datapacks[d["mundo"]] = [x for x in self.datapacks[d["mundo"]] if x["archivo"] != d["archivo"]]
+        return "Datapack quitado."
 
     def traer(self, d):
         """Lo que diria de un servidor de Aternos; en Mundos da igual que sea un servidor: solo se trae su mundo."""
@@ -810,6 +836,8 @@ RUTAS = {
     ("POST", "/api/modpack/versiones"): _fijo({"ok": True, "versiones": [
         {"id": "VERS0002", "nombre": "1.6.1", "tipo": "fabric", "minecraft": MC, "terminada": True}, {"id": "VERS0001", "nombre": "1.5.0", "tipo": "fabric", "minecraft": "1.20.1", "terminada": True}]}),
     ("POST", "/api/modpack/archivo"): Panel.recibir_modpack,
+    ("POST", "/api/datapacks"): Panel.ver_datapacks,
+    ("POST", "/api/datapacks/archivo"): Panel.recibir_datapack,
     ("POST", "/api/version/revisar"): Panel.revisar_version,
     ("POST", "/api/traer/archivo"): Panel.traer,
     ("POST", "/api/traer/carpeta"): Panel.traer,

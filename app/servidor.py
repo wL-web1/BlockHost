@@ -40,7 +40,9 @@ from conexion import (
 )
 from consolas import ver_bedrock
 from crear import estado_instalacion
+from datapacks import recibir_datapack, ver_datapacks
 from diagnostico import diagnostico
+import datapack
 import internet
 import modpacks
 import traidos
@@ -103,7 +105,8 @@ ACCIONES_LOCALES = ("copiar_respaldo", "actualizar_blockhost", "reiniciar_actual
                     "abrir_pagina_blockhost", "abrir_tunel", "abrir_nombre_fijo", "abrir_guia_consolas")
 
 
-RECIBEN = {"/api/modpack/archivo": modpacks.recibir, "/api/traer/archivo": traidos.recibir}          # rutas que reciben un archivo tal cual
+RECIBEN = {"/api/modpack/archivo": modpacks.recibir, "/api/traer/archivo": traidos.recibir, "/api/datapacks/archivo": recibir_datapack}          # rutas que reciben un archivo tal cual
+POR_LA_RED = {"/api/datapacks/archivo": datapack.MAX_ZIP}          # y las que tambien van a una PC con codigo: son pequenos
 
 
 def abrir_guia(d):
@@ -177,12 +180,12 @@ class Manejador(BaseHTTPRequestHandler):
         aqui = ruta in RUTAS_LOCALES or (ruta == "/api/avance" and progreso.ver()["trabajo"])          # copiar un respaldo lo hace esta PC
         return SESION.modo == "agente" and SESION._pw is not None and not aqui
 
-    def _reenviar(self, cuerpo=None):
+    def _reenviar(self, cuerpo=None, **mas):
         """Pasa la llamada tal cual a la PC del servidor y devuelve su respuesta tal cual."""
         largo = 1900 if self.path.startswith("/api/accion") else 300      # respaldos e instalaciones tardan
         try:
             visto = self.headers.get(CABECERA_SERVIDOR)
-            codigo, tipo, datos = SESION.pedir(self.command, self.path, cuerpo, timeout=largo, **({"servidor": visto} if visto else {}))
+            codigo, tipo, datos = SESION.pedir(self.command, self.path, cuerpo, timeout=largo, **({"servidor": visto} if visto else {}), **mas)
         except HuellaCambiada:
             anotar("ALERTA: el certificado de la PC del servidor cambio durante la sesion; se cerro")
             SESION.cerrar()
@@ -366,7 +369,7 @@ class Manejador(BaseHTTPRequestHandler):
             return self._json({"error": para_la_persona(e)}, 500)
 
     def _recibir_archivo(self):
-        """Un .mrpack o un .zip llega tal cual, sin JSON. No va a una PC con codigo: es grande para mandarlo por la red."""
+        """Un .mrpack o un .zip llega tal cual, sin JSON. A una PC con codigo solo van los pequenos (POR_LA_RED)."""
         if not self._api_ok() or self.headers.get("Content-Type") != "application/octet-stream":
             return self._json({"error": "prohibido"}, 403)
         if self._con_pin(self.path):
@@ -374,7 +377,13 @@ class Manejador(BaseHTTPRequestHandler):
         if SESION._pw is None:
             return self._json({"error": "sin_sesion"}, 401)
         if SESION.modo == "agente":
-            return self._json({"error": "Para usar un archivo, abre BlockHost en la PC del servidor."}, 400)
+            if self.path not in POR_LA_RED:
+                return self._json({"error": "Para usar un archivo, abre BlockHost en la PC del servidor."}, 400)
+            largo = int(self.headers.get("Content-Length") or 0)
+            if not 0 < largo <= POR_LA_RED[self.path]:
+                self.close_connection = True
+                return self._json({"error": "Eso es demasiado grande. Prueba con algo más pequeño."}, 413)
+            return self._reenviar(self.rfile.read(largo), contenido="application/octet-stream")
         try:
             return self._json(RECIBEN[self.path](self.rfile, int(self.headers.get("Content-Length") or 0)))
         except ValueError as e:
@@ -384,6 +393,8 @@ class Manejador(BaseHTTPRequestHandler):
             anotar(f"{self.path}: {type(e).__name__}: {e}")
             self.close_connection = True
             return self._json({"error": internet.motivo(e, "No se pudo leer ese archivo. Revisa que haya espacio en el disco.")}, 500)
+        except RuntimeError as e:                 # no contesto la PC del servidor
+            return self._json({"error": para_la_persona(e)}, 500)
 
     def do_POST(self):
         if self.path in RECIBEN:
@@ -554,6 +565,10 @@ class Manejador(BaseHTTPRequestHandler):
             if ruta == "/api/pendientes":
                 return self._json({"lista": _pendientes(), "aplicando": ESTADO_CAMBIOS["aplicando"],
                                    "ultimo": ESTADO_CAMBIOS["ultimo"]})
+            if ruta == "/api/datapacks":
+                if SESION._pw is None:
+                    return self._json({"error": "sin_sesion"}, 401)
+                return self._json(ver_datapacks(d))
             if ruta == "/api/mundos/lista":
                 if SESION._pw is None:
                     return self._json({"error": "sin_sesion"}, 401)

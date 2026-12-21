@@ -691,7 +691,14 @@ class Rcon:
 
     def cmd(self, texto):
         self._pedir(2, texto)
-        return re.sub(r"§.", "", self.ultimo)   # quitar codigos de color
+        todo = self.ultimo
+        while len(self.ultimo) >= 4096:         # Minecraft parte las respuestas largas en trozos de ese tamano
+            try:
+                self.ultimo = self._leer(struct.unpack("<i", self._leer(4))[0])[8:-2].decode("utf-8", "replace")
+            except socket.timeout:              # media justo eso: no habia otro
+                break
+            todo += self.ultimo
+        return re.sub(r"§.", "", todo)   # quitar codigos de color
 
     def cerrar(self):
         self.s.close()

@@ -1,7 +1,7 @@
-/* Mundo: los mundos guardados (mundos.js) y las reglas del juego, todas en un solo lugar */
+/* Mundo: los mundos guardados (mundos.js), las reglas del juego y los datapacks (datapacks.js) */
 "use strict";
 
-definir("mundo", paginaPestanas([["mundos", "Mundos"], ["reglas", "Reglas de juego"]], "Qué ver del mundo"));
+definir("mundo", paginaPestanas([["mundos", "Mundos"], ["reglas", "Reglas de juego"], ["datapacks", "Datapacks"]], "Qué ver del mundo"));
 
 const EN_SERVIDOR = ["motd", ...DISTANCIAS];      // esas van en Servidor
 definir("reglas", {

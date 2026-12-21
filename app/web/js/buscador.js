@@ -13,6 +13,7 @@ const LUGARES_BUSCADOR = {
   "jugadores/invitar/celular": ["enlace", "Invitar a celular o consola", "bedrock, xbox, playstation, switch, teléfono, código qr"],
   "mundo/mundos": ["red", "Mundos", "crear mundo, traer mundo, cambiar de mundo, semilla, copiar mapa"],
   "mundo/reglas": ["tareas", "Reglas de juego", "dificultad, modo de juego, creativo, supervivencia, pvp"],
+  "mundo/datapacks": ["cubo", "Datapacks", "data pack, recetas, misiones, estructuras, cambiar el juego, zip"],
   "contenido/mods": ["cubo", "Mods y plugins", "instalar, agregar, complementos"],
   "contenido/modpacks": ["cubo", "Modpacks", "muchos mods juntos, paquete"],
   "contenido/texturas": ["pincel", "Texturas", "paquete de recursos, apariencia de los bloques"],

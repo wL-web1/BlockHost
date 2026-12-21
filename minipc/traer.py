@@ -75,6 +75,13 @@ class Zip:
         except (OSError, zipfile.BadZipFile):
             raise ValueError("Ese archivo no es un .zip o está dañado. Descárgalo otra vez.") from None
         self.archivos, self.de = {}, {}
+        try:
+            self._mirar()
+        except ValueError:          # si no se cierra, en Windows ya no se puede borrar
+            self.z.close()
+            raise
+
+    def _mirar(self):
         for i in self.z.infolist():
             if i.is_dir() or i.external_attr >> 16 & 0o170000 == 0o120000:          # un enlace no se sigue
                 continue

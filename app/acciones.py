@@ -16,6 +16,7 @@ from botones import guardar_botones, tocar_boton
 from cambios import accion_mundos_mods, turno
 from consolas import GUIA_URL, accion_puerto
 from crear import instalar_servidor
+from datapacks import accion_datapack
 from nucleo import (
     CONFIG, CONFIG_F, COPIAS_PC, DIMENSIONES, MODOS_JUEGO, NOMBRE_OK, OPCION_RARA, OPERACION, REGLAS_OK, RESPALDO_OK, SERVICIOS,
     anotar, guardar,
@@ -99,6 +100,8 @@ def accion(d):
         e = _winsrv().abrir_firewall()
         anotar(f"firewall: puertos {e['puertos']} abiertos")
         return 0, "Listo: el puerto " + ", ".join(map(str, e["puertos"])) + " está abierto para tus amigos."
+    if isinstance(tipo, str) and tipo.startswith("datapack_"):
+        return accion_datapack(tipo, d)
     if tipo == "mundo_traer":
         return traer_mundo(d)
     if tipo.startswith(("mundo_", "mod_", "mods_", "ajustes_", "pendientes_", "lista_mundo", "loader_", "icono_", "memoria_", "bedrock")) if isinstance(tipo, str) else False:

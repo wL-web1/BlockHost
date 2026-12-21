@@ -458,11 +458,11 @@ class SesionAgente(_Comun):
         con.sock.settimeout(timeout)
         return con
 
-    def pedir(self, metodo, ruta, cuerpo=None, timeout=60, servidor=None):
+    def pedir(self, metodo, ruta, cuerpo=None, timeout=60, servidor=None, contenido="application/json"):
         """-> (codigo, tipo, cuerpo) tal cual los da el agente. `servidor`: con cual cree la pantalla que esta trabajando."""
-        r = self._pedir(metodo, ruta, cuerpo, timeout, servidor)
+        r = self._pedir(metodo, ruta, cuerpo, timeout, servidor, contenido)
         if self.id == "local" and self.sin_acceso(r[0], r[2]) and self._releer_local():
-            r = self._pedir(metodo, ruta, cuerpo, timeout, servidor)         # el agente de esta PC se reinicio: una vez mas
+            r = self._pedir(metodo, ruta, cuerpo, timeout, servidor, contenido)         # el agente de esta PC se reinicio: una vez mas
         return r
 
     def _releer_local(self):
@@ -473,12 +473,12 @@ class SesionAgente(_Comun):
         self._credencial, self.puerto = nueva._credencial, nueva.puerto
         return True
 
-    def _pedir(self, metodo, ruta, cuerpo, timeout, servidor=None):
+    def _pedir(self, metodo, ruta, cuerpo, timeout, servidor=None, contenido="application/json"):
         con = self._conexion(timeout)
         try:
             cab = {CABECERA_AGENTE: self._credencial, **({CABECERA_SERVIDOR: servidor} if servidor else {})}
             if metodo == "POST":
-                cab["Content-Type"] = "application/json"
+                cab["Content-Type"] = contenido
             con.request(metodo, ruta, body=(cuerpo or b"{}") if metodo == "POST" else None, headers=cab)
             r = con.getresponse()
             abierto = r.getheader(CABECERA_SERVIDOR) or ""          # una PC con un BlockHost de antes solo tiene uno

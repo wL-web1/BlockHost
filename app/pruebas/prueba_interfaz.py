@@ -74,6 +74,16 @@ def codigo(numeros):
     return escribir
 
 
+def archivo(datos):
+    def elegir(g):
+        g.p.locator("#pag-datapacks input[type=file]").set_input_files({"name": "mas-cofres.zip", "mimeType": "application/zip", "buffer": datos})
+    return elegir
+
+
+def OTRO_MUNDO(g):
+    g.p.locator("#pag-datapacks select").select_option(index=1)
+
+
 def RESPALDANDO(g):
     g.p.evaluate("() => { Avances.empezar(PAGINAS.copias.estado, 'Creando el respaldo...', 'El servidor sigue prendido.'); }")
     g.p.locator(".avance-pasos").wait_for()
@@ -169,6 +179,10 @@ PANTALLAS = (
     Pantalla("contenido", "contenido-mundo-datos", ".detalle-mundo", menu("mundo"), ".c-mundo .carta-acciones .btn-solo"),
     Pantalla("contenido", "contenido-mundo-malo", ".error-campo", menu("mundo"), "#pag-mundos .barra-pag .btn:last-child", ("#modal input", "mal nombre"), "#modal .botones .btn:last-child", angosta=True),
     Pantalla("contenido", "contenido-mundo-nuevo", VENTANA, menu("mundo"), "#pag-mundos .barra-pag .btn:last-child"),
+    Pantalla("contenido", "contenido-datapacks", "#pag-datapacks .carta", menu("mundo"), "#tab-datapacks", angosta=True),
+    Pantalla("contenido", "contenido-datapacks-vacio", "#pag-datapacks .vacio", menu("mundo"), "#tab-datapacks", OTRO_MUNDO),
+    Pantalla("contenido", "contenido-datapack-nuevo", VENTANA + " .alerta", menu("mundo"), "#tab-datapacks", archivo(b"x" * 200)),
+    Pantalla("contenido", "contenido-datapack-malo", "#pag-datapacks .alerta", menu("mundo"), "#tab-datapacks", archivo(b"no es un zip"), esperados=("/api/datapacks/archivo",)),
     Pantalla("contenido", "respaldos", ".fila-item", menu("deshacer"), angosta=True),
     Pantalla("contenido", "respaldos-avance", ".avance [role=progressbar]", menu("deshacer"), RESPALDANDO, angosta=True,
              trabajo={"pasos": ["Guardar el mundo", "Copiar el servidor", "Comprobar el respaldo", "Copiar a los otros lugares"], "paso": 2, "pct": 43}),
