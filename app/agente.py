@@ -15,19 +15,18 @@ import re
 import secrets
 import shutil
 import socket
-import socketserver
 import ssl
 import sys
 import threading
 import time
 import urllib.parse
 import uuid
-from http.server import ThreadingHTTPServer
 
 import pareo
 import permisos
 import raiz_cliente
 from descubrir import PUERTO_TLS, Anunciador
+from puerta import CabeceraConTope, Entrada, ServidorAgente, contexto_tls, cortar
 from red_conocida import RedDeCasa
 
 CABECERA = "X-BlockHost-Credencial"
@@ -38,11 +37,9 @@ MAC_OK = re.compile(r"^([0-9a-f]{2}:){5}[0-9a-f]{2}$")
 MAX_CUERPO_PAREO = 8192
 MAX_SESIONES = 64                                # pareos a medio hacer
 VIDA_SESION_S = 120
+ESPERA_S = 60                                    # con acceso: cuanto puede quedarse callada una conexion
 VIDA_INVITACION_S = 600                          # lo que dura el codigo de una invitacion, y despues lo que se espera a que el dueno acepte
 VIDA_RECHAZO_S = 600                             # cuanto se recuerda, para decirselo a la otra PC
-VIGILAR_CADA_S = 2                               # a quien se le acaba el acceso se le corta lo que tenga abierto
-MAX_CONEXIONES = 32                              # hilos de conexion a la vez; las demas se cierran
-MAX_POR_PC = 16                                  # de esas, cuantas puede ocupar una sola direccion
 MAX_SESIONES_POR_PC = 8                          # pareos a medio hacer de una sola direccion
 TOCAR_CADA_S = 300                               # "ultima vez vista" se guarda como mucho cada 5 min
 ACTUALIZAR_CADA_S = 6 * 3600
@@ -119,100 +116,6 @@ class Conexiones:
             cortar(s)
 
 
-def cortar(sock):
-    """Corta una conexion que otro hilo esta usando. Directo al sistema: el shutdown de TLS la dejaria a medias en ese hilo."""
-    try:
-        socket.socket.shutdown(sock, socket.SHUT_RDWR)
-    except OSError:
-        pass                              # ya se habia cerrado
-
-
-# ---------- servidor TLS ----------
-class ServidorAgente(ThreadingHTTPServer):
-    allow_reuse_address = False           # en Windows SO_REUSEADDR deja que otro programa use el mismo puerto
-    daemon_threads = True
-    vigilar, _vigilar_a_las = None, 0     # corta a quien se le acabo el acceso
-    casa = None                           # RedDeCasa, si solo se atiende en las redes de la persona
-
-    def __init__(self, direccion, manejador, ctx, anotar=None):
-        self._ctx = ctx
-        self._anotar = anotar
-        self._cupo = threading.BoundedSemaphore(MAX_CONEXIONES)
-        self._por_pc, self._lock_pc = {}, threading.Lock()
-        super().__init__(direccion, manejador)
-
-    def server_bind(self):
-        if hasattr(socket, "SO_EXCLUSIVEADDRUSE"):
-            self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
-        socketserver.TCPServer.server_bind(self)      # sin getfqdn (puede tardar en Windows)
-        self.server_name, self.server_port = self.server_address[:2]
-
-    def service_actions(self):            # serve_forever la llama cada medio segundo
-        if self.vigilar and time.monotonic() >= self._vigilar_a_las:
-            self._vigilar_a_las = time.monotonic() + VIGILAR_CADA_S
-            self.vigilar()
-
-    def get_request(self):
-        sock, direccion = self.socket.accept()
-        sock.settimeout(30)
-        # el saludo TLS se hace en el hilo de cada conexion (finish_request), no aqui
-        return self._ctx.wrap_socket(sock, server_side=True, do_handshake_on_connect=False), direccion
-
-    def process_request(self, request, client_address):
-        if not self._entra(client_address[0]):            # demasiadas conexiones a la vez: se corta esta
-            self.shutdown_request(request)
-            return
-        try:
-            super().process_request(request, client_address)
-        except Exception:
-            self._sale(client_address[0])
-            raise
-
-    def _entra(self, ip):
-        with self._lock_pc:
-            if self._por_pc.get(ip, 0) >= MAX_POR_PC or not self._cupo.acquire(blocking=False):
-                return False
-            self._por_pc[ip] = self._por_pc.get(ip, 0) + 1
-            return True
-
-    def _sale(self, ip):
-        with self._lock_pc:
-            self._por_pc[ip] -= 1
-            if not self._por_pc[ip]:
-                del self._por_pc[ip]
-            self._cupo.release()
-
-    def process_request_thread(self, request, client_address):
-        try:
-            super().process_request_thread(request, client_address)
-        finally:
-            self._sale(client_address[0])
-
-    def finish_request(self, request, client_address):
-        # fuera de las redes de la persona no se atiende a nadie mas que a esta misma PC
-        if self.casa and not client_address[0].startswith("127.") and not self.casa.en_casa():
-            raise ConnectionAbortedError
-        request.do_handshake()
-        super().finish_request(request, client_address)
-
-    def handle_error(self, request, client_address):
-        e = sys.exc_info()[1]
-        if isinstance(e, (ssl.SSLError, ConnectionError, TimeoutError)):
-            return                        # conexiones rotas o saludos TLS fallidos: normal en la red
-        if self._anotar:
-            try:
-                self._anotar(f"agente: error con {client_address[0]}: {type(e).__name__}: {str(e)[:150]}")
-            except Exception:
-                pass
-
-
-def _contexto_tls(cert, llave):
-    ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
-    ctx.minimum_version = ssl.TLSVersion.TLSv1_2
-    ctx.load_cert_chain(cert, llave)
-    return ctx
-
-
 def _b64(b):
     return base64.b64encode(b).decode("ascii")
 
@@ -249,13 +152,33 @@ def _clase_manejador(app, estado):
 
     class ManejadorAgente(app.Manejador):
         """El Manejador de siempre, pero con la credencial de PC en lugar del token + Host/Origin."""
-        timeout = 60
+        timeout = None                    # el de la puerta mientras es un extrano, y ESPERA_S despues
         _quien = None                     # id de la PC que llama ("local" = esta PC), o None
         _permiso = None                   # lo que puede hacer (permisos.py)
         _medida = ()                      # y, si es a medida, sus interruptores
         _pc = ""                          # su nombre
         _bien = True                      # si la accion salio bien (para "Quien hizo que")
         _anotada = None                   # con que id esta en estado["conexiones"]
+
+        def setup(self):
+            super().setup()
+            self._lugar = self.connection.lugar
+            self.rfile.close()
+            self._entero = io.BufferedReader(Entrada(self._lugar))
+            self.rfile = CabeceraConTope(self._entero)
+
+        def _identificada(self):
+            self.server.lugares.identificada(self._lugar)
+            self.connection.settimeout(ESPERA_S)
+
+        def finish(self):
+            self.rfile = self._entero
+            super().finish()
+
+        def parse_request(self):
+            bien = super().parse_request()
+            self.rfile = self._entero         # las cabeceras ya cupieron; el cuerpo tiene su propio limite
+            return bien
 
         def handle(self):
             try:
@@ -308,6 +231,7 @@ def _clase_manejador(app, estado):
                 return None
             if hmac.compare_digest(cred.encode("utf-8"), estado["credencial_local"].encode("utf-8")):
                 self._permiso, self._pc = permisos.DUENO, estado["nombre"]
+                self._identificada()
                 return ID_LOCAL
             pc = estado["pcs"].validar(cred)
             if pc and not self._anotada:      # primero se anota y luego se vuelve a mirar: si la pausan en medio, o se corta o no pasa
@@ -317,6 +241,7 @@ def _clase_manejador(app, estado):
             if not pc:
                 return None
             self._permiso, self._medida, self._pc = pc.get("permiso", permisos.DUENO), pc.get("puede") or (), str(pc.get("nombre") or "")
+            self._identificada()
             ahora = time.time()
             if ahora - estado["visto"].get(pc["id"], 0) > TOCAR_CADA_S:
                 estado["visto"][pc["id"]] = ahora
@@ -324,6 +249,7 @@ def _clase_manejador(app, estado):
             return pc["id"]
 
         def _sin_acceso(self):
+            self.server.lugares.desconocer(self.client_address[0])
             cred = (self.headers.get(CABECERA) or "")[:200]
             motivo = estado["pcs"].por_que_no(cred) or _como_va(cred)
             if motivo:                        # es alguien conocido: que alcance a leer por que no entra
@@ -761,7 +687,10 @@ def _cortar_cerradas(estado):
 
 
 def crear_servidor(app, datos, puerto=PUERTO_TLS, host="0.0.0.0", casa=None):
-    """Arma el servidor TLS del agente (sin arrancarlo). casa: RedDeCasa (None = atiende en cualquier red). -> (servidor, estado)."""
+    """Arma el servidor TLS del agente (sin arrancarlo). -> (servidor, estado).
+    host: la direccion de esta PC donde escucha. "0.0.0.0" = todas; con una sola (la de una red privada, por ejemplo) por las demas
+    no contesta nadie, tampoco por 127.0.0.1, que es por donde entra la ventana de esta PC.
+    casa: RedDeCasa (None = atiende en cualquier red)."""
     os.makedirs(datos, exist_ok=True)
     cert, llave, huella = pareo.generar_certificado(datos)
     yo = _identidad(datos)
@@ -769,7 +698,7 @@ def crear_servidor(app, datos, puerto=PUERTO_TLS, host="0.0.0.0", casa=None):
               "huella": huella, "id": yo["id"], "nombre": yo["nombre"], "credencial_local": _credencial_local(datos),
               "casa": casa, "oferta": {"permiso": permisos.DUENO, "puede": [], "dura": 0, "aceptar": False}, "piden": {}, "conectada": None,
               "bitacora": permisos.Bitacora(os.path.join(datos, "quien-hizo.jsonl")), "sesiones": {}, "visto": {}, "conexiones": Conexiones(), "lock": threading.Lock()}
-    ctx = _contexto_tls(cert, llave)
+    ctx = contexto_tls(cert, llave)
     manejador = _clase_manejador(app, estado)
     candidatos = [puerto] if puerto == 0 else [puerto] + [p for p in PUERTOS_RESERVA if p != puerto]
     error = None

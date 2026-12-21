@@ -568,16 +568,6 @@ class PruebaAgente(unittest.TestCase):
             s.sendall(b"POST /api/accion HTTP/1.1\r\nHost: x\r\nContent-Type: application/json\r\nContent-Length: 90000\r\n\r\n")
             self.assertIn(b"401", s.recv(200))               # contesta sin que llegue el cuerpo
 
-    def test_cupo_por_direccion(self):
-        for _ in range(agente.MAX_POR_PC):
-            self.assertTrue(self.srv._entra("10.0.0.9"))
-        self.assertFalse(self.srv._entra("10.0.0.9"))
-        self.assertTrue(self.srv._entra("10.0.0.10"))
-        self.srv._sale("10.0.0.10")
-        for _ in range(agente.MAX_POR_PC):
-            self.srv._sale("10.0.0.9")
-        self.assertEqual(self.srv._por_pc, {})
-
     def test_codigo_desde_pc_emparejada(self):
         st, d = self._emparejar(self.estado["codigos"].nuevo())
         st, r, _ = self._llamar("POST", "/api/agente/codigo", {}, cred=d["credencial"])

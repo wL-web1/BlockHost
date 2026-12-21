@@ -15,6 +15,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."
 import agente
 import pareo
 import permisos
+import puerta
 from pruebas import prueba_agente
 
 UNA_SEMANA = 7 * 86400
@@ -188,7 +189,7 @@ class PruebaInvitacion(unittest.TestCase):
             h.start()
             self.assertTrue(entro.wait(10))
             self.estado["pcs"]._cambiar("pc1", vence=1)
-            h.join(agente.VIGILAR_CADA_S + 6)
+            h.join(puerta.VIGILAR_CADA_S + 6)
             seguir.set()
         self.assertFalse(h.is_alive())
         self.assertIsInstance(fin[0], str)
