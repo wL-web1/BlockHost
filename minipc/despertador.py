@@ -1012,7 +1012,8 @@ def main(argv):
             print(json.dumps({"instalado": False, "activo": False, "minutos": MINUTOS_DEFECTO,
                               "estado": "desconocido", "desde": None, "vacio_desde": None, "jugadores": None}))
             return 0
-        print(json.dumps({"ok": False, "error": "Algo salió mal (%s). Prueba otra vez." % str(e)[:200]}))
+        print("%s: %s" % (type(e).__name__, str(e)[:200]), file=sys.stderr)
+        print(json.dumps({"ok": False, "error": "Algo salió mal. Prueba otra vez."}))
         return 1
 
 

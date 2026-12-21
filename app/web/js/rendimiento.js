@@ -70,14 +70,14 @@ definir("rendimiento", {
       mc.carpeta ? fila("Carpeta del servidor", mc.carpeta) : null);
   },
   async cargar() {
-    if (this.ocupado) return; this.ocupado = true;
+    if (this.leyendo) return; this.leyendo = true;
     if (!this.estHora || Date.now() - this.estHora > 10000) {
       this.estHora = Date.now();
       if (ultimoEstado && !this.pintado) { this.pintado = true; this.pintarEstado(ultimoEstado); }
       Fluidez.medir(60, () => this.pintarFluidez()); this.pintarFluidez();
       api("/api/estado").then(e => { ultimoEstado = e; this.pintarEstado(e); }).catch(() => {});
     }
-    try { this.datos = await api("/api/procesos"); } finally { this.ocupado = false; }
+    try { this.datos = await api("/api/procesos"); } finally { this.leyendo = false; }
     const d = this.datos, mem = d.memoria;
     for (const p of d.procesos) { const h = this.hist[p.pid] ||= { cpu: [], ram: [] }; h.cpu.push(p.cpu_pct); h.ram.push(p.ram_mb); if (h.cpu.length > 40) { h.cpu.shift(); h.ram.shift(); } }
     const vivos = new Set(d.procesos.map(p => p.pid)); for (const k of Object.keys(this.hist)) if (!vivos.has(Number(k))) delete this.hist[k];

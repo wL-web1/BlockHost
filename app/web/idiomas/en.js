@@ -65,6 +65,7 @@ IDIOMAS.agregar("en", {
   "Copiar para pedir ayuda": "Copy to ask for help",
   "Pedir ayuda": "Ask for help",
   "Sin verificar": "Not verified",
+  "No hay internet": "No internet",
   "Va justo": "Barely keeping up",
   "Va lento": "Running slow",
   "Hay que reiniciar el servidor. Lo puedes cambiar después en Ajustes.": "The server has to restart. You can change it later in Settings.",
@@ -431,6 +432,7 @@ IDIOMAS.agregar("en", {
 }, [
   [/^No se pudo\. Prueba otra vez \(respuesta (\d+)\)\.$/, "It didn't work. Try again (response $1)."],
   [/^No se pudo: (.+)$/, "It didn't work: $t1"],
+  [/^La lista se guardó el (.+)\. Para crear el servidor hace falta internet\.$/, "This list was saved on $1. You need internet to create the server."],
   [/^Tu PC tiene permiso de (.+)$/, "Your PC has $t1 permission"],
   [/^Permiso de (.+)$/, "Permission for $t1"],
   [/^Entró una PC nueva: (.+)$/, "A new PC joined: $t1"],

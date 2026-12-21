@@ -30,8 +30,11 @@ BlockHost - mundos y mods del servidor (lo usa el panel; responde en JSON).
 
 No reinicia el servidor: eso lo hace el panel.
 """
-import gzip, json, os, re, shutil, struct, sys, urllib.parse, urllib.request, zipfile
+import gzip, json, os, re, shutil, struct, sys, urllib.parse, zipfile
 from datetime import datetime
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import internet  # noqa: E402
 
 SRV = os.path.join(os.path.expanduser("~"), "minecraft-server")
 PROPS = os.path.join(SRV, "server.properties")
@@ -408,8 +411,8 @@ def reglas():
     try:
         import novamc
         rc = novamc.conectar_rcon()
-    except Exception as e:
-        error(f"La consola del servidor no contesta: {e}")
+    except Exception:
+        error("La consola del servidor no contesta. Espera un momento y prueba otra vez.")
     res = {}
     try:
         for nuevo, (viejo, tipo) in REGLAS.items():
@@ -626,13 +629,7 @@ def buscar(texto, categoria=""):
         facetas.append([f"categories:{categoria}"])
     q = urllib.parse.urlencode({"query": texto, "limit": 20, "index": "relevance" if texto else "downloads",
                                 "facets": json.dumps(facetas)})
-    req = urllib.request.Request(f"https://api.modrinth.com/v2/search?{q}",
-                                 headers={"User-Agent": "BlockHost/2.0"})
-    try:
-        with urllib.request.urlopen(req, timeout=20) as r:
-            hits = json.loads(r.read()).get("hits", [])
-    except Exception as e:
-        error(f"No se pudo buscar en Modrinth: {e}")
+    hits = _modrinth(f"/search?{q}").get("hits", [])
     limpio = lambda t: re.sub(r"[-_]|fabric$", "", t.lower())
     instalados = {limpio(m["id"]) for m in lista_mods(MODS) + lista_mods(APAGADOS) if m["id"]}
     res = []
@@ -649,12 +646,10 @@ def buscar(texto, categoria=""):
 
 
 def _modrinth(url):
-    req = urllib.request.Request("https://api.modrinth.com/v2" + url, headers={"User-Agent": "BlockHost/2.0"})
     try:
-        with urllib.request.urlopen(req, timeout=20) as r:
-            return json.loads(r.read())
+        return internet.leer_json("https://api.modrinth.com/v2" + url)
     except Exception as e:
-        error(f"No se pudo hablar con Modrinth: {e}")
+        error(internet.motivo(e, "Modrinth contestó algo raro. Prueba otra vez."))
 
 
 def buscar_texturas(texto):
@@ -751,9 +746,7 @@ def cumple(version, regla):
 
 
 def _url(url):
-    req = urllib.request.Request(url, headers={"User-Agent": "BlockHost/2.0"})
-    with urllib.request.urlopen(req, timeout=60) as r:
-        return r.read()
+    return internet.leer(url, timeout=60)
 
 
 def loader():
@@ -775,13 +768,16 @@ def loader_actualizar(version):
         error("Esa versión no es válida. Elige otra de la lista.")
     if not os.path.isfile(LANZADOR):
         error("Este servidor no se instaló con Fabric, así que no se puede actualizar desde aquí.")
-    instaladores = json.loads(_url("https://meta.fabricmc.net/v2/versions/installer"))
-    inst = next((i for i in instaladores if i.get("stable")), instaladores[0])["version"]
-    if not re.fullmatch(r"[\d.]+", inst):
-        error("Fabric contestó algo raro. Prueba otra vez.")
-    base = f"https://maven.fabricmc.net/net/fabricmc/fabric-installer/{inst}/fabric-installer-{inst}.jar"
-    datos = _url(base)
-    firma = _url(base + ".sha256").decode().strip().split()[0]
+    try:
+        instaladores = json.loads(_url("https://meta.fabricmc.net/v2/versions/installer"))
+        inst = next((i for i in instaladores if i.get("stable")), instaladores[0])["version"]
+        if not re.fullmatch(r"[\d.]+", inst):
+            raise ValueError(inst)
+        base = f"https://maven.fabricmc.net/net/fabricmc/fabric-installer/{inst}/fabric-installer-{inst}.jar"
+        datos = _url(base)
+        firma = _url(base + ".sha256").decode().strip().split()[0]
+    except Exception as e:
+        error(internet.motivo(e, "Fabric contestó algo raro. Prueba otra vez."))
     import hashlib
     if hashlib.sha256(datos).hexdigest() != firma:
         error("El instalador de Fabric llegó dañado. No se instaló nada. Prueba otra vez.")

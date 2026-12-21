@@ -36,10 +36,12 @@ from conexion import (
 )
 from crear import estado_instalacion
 from diagnostico import diagnostico
+import internet
 from imagenes import cabeza_jugador, iconos_mods, imagen_modrinth
 from nucleo import (
     CATEGORIAS_MODS, CONFIG, CONFIG_F, HOST_OK, LOCK_F, LOG_F, MINIPC, MUNDO_OK, OPCION_RARA, PROTOCOLO, PUEDE_LOCAL, PUEDE_WINDOWS,
     RESPALDO_OK, SISTEMA, TAREAS_F, TOKEN, USER_OK, USUARIO_LOCAL, WEB, anotar, cargar, guardar,
+    para_la_persona,
 )
 from ordenes import _gm
 from proyecto import guardar_proyecto, proyecto
@@ -160,7 +162,8 @@ class Manejador(BaseHTTPRequestHandler):
         try:
             subidos = SESION.sincronizar()
         except Exception as e:
-            subidos = [f"(no se pudo sincronizar: {e})"]
+            anotar(f"no se pudo sincronizar: {type(e).__name__}: {str(e)[:200]}")
+            subidos = []
         try:
             SESION.guardar_macs()
         except Exception:
@@ -183,7 +186,8 @@ class Manejador(BaseHTTPRequestHandler):
             anotar(f"intento de entrada local fallido ({USUARIO_LOCAL})")
             return self._json({"error": str(e)}, 401)
         except (OSError, subprocess.SubprocessError) as e:
-            return self._json({"error": f"No se pudo comprobar la contraseña: {e}"}, 502)
+            anotar(f"entrada local: {type(e).__name__}: {str(e)[:200]}")
+            return self._json({"error": "No se pudo comprobar la contraseña. Prueba otra vez."}, 502)
         SESION.usar(nueva)
         CONFIG["modo"] = "local"
         guardar(CONFIG_F, CONFIG)
@@ -279,7 +283,7 @@ class Manejador(BaseHTTPRequestHandler):
                 return self._json({"opciones": w.opciones(), "firewall": w.estado_firewall(), "vigilante": bool(w.guardian_vivo())})
             return self._json({"error": "BlockHost no encontró eso. Actualízalo en todas tus PCs."}, 404)
         except Exception as e:
-            return self._json({"error": str(e)[:300]}, 500)
+            return self._json({"error": para_la_persona(e)}, 500)
 
     def do_POST(self):
         if not self._api_ok() or not (self.headers.get("Content-Type") or "").startswith("application/json"):
@@ -380,7 +384,8 @@ class Manejador(BaseHTTPRequestHandler):
                     anotar(f"intento de entrada fallido a {usuario}@{host}")
                     return self._json({"error": "El usuario o la contraseña no son correctos."}, 401)
                 except (OSError, paramiko.SSHException) as e:
-                    return self._json({"error": f"No se pudo conectar con {host}: {e}"}, 502)
+                    anotar(f"no se pudo conectar con {host}: {type(e).__name__}: {str(e)[:200]}")
+                    return self._json({"error": f"No se pudo conectar con {host}. Revisa que esté prendida y en tu misma red."}, 502)
                 SESION.usar(REMOTA)
                 CONFIG.update(host=host, usuario=usuario, modo="remoto")
                 guardar(CONFIG_F, CONFIG)
@@ -429,7 +434,8 @@ class Manejador(BaseHTTPRequestHandler):
                         return self._json(detalle_version(d.get("tipo"), d.get("version")))
                     return self._json(versiones_minecraft(d.get("tipo") or "vanilla", d.get("snapshots") is True))
                 except (OSError, KeyError, IndexError, TypeError) as e:
-                    return self._json({"error": f"No se pudo ver la lista de versiones. Revisa tu internet. ({e})"[:300]}, 502)
+                    anotar(f"versiones: {type(e).__name__}: {str(e)[:200]}")
+                    return self._json({"error": internet.motivo(e, "La página de versiones contestó algo raro. Prueba otra vez.")}, 502)
             if ruta == "/api/memoria":
                 if SESION._pw is None:
                     return self._json({"error": "sin_sesion"}, 401)
@@ -492,9 +498,9 @@ class Manejador(BaseHTTPRequestHandler):
                 return self._json({"ok": codigo == 0, "mensaje": msg or ("Hecho." if codigo == 0 else "No se pudo hacer. Prueba otra vez.")})
             return self._json({"error": "BlockHost no encontró eso. Actualízalo en todas tus PCs."}, 404)
         except ValueError as e:
-            return self._json({"error": str(e) or "Faltan datos o están mal escritos. Revísalos y prueba otra vez."}, 400)
+            return self._json({"error": para_la_persona(e) if str(e) else "Faltan datos o están mal escritos. Revísalos y prueba otra vez."}, 400)
         except Exception as e:
-            return self._json({"error": str(e)[:300] or f"Algo salió mal ({type(e).__name__}). Prueba otra vez."}, 500)
+            return self._json({"error": para_la_persona(e)}, 500)
 
 
 def vigilante():

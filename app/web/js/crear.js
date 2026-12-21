@@ -98,7 +98,9 @@ definir("instalar", {
     sw.addEventListener("change", () => { s.snapshots = sw.checked; this.cargarVersiones(); });
     this.lista = el("div", { class: "inst-lista", role: "listbox", "aria-label": "Versiones de Minecraft" }, el("p", { class: "muted inst-cargando" }, el("span", { class: "girando" }), "Buscando versiones..."));
     this.detalle = el("div", { class: "columna" }, el("p", { class: "muted" }, "Elige una versión de la lista."));
+    this.sinRed = el("div");
     vaciar(this.contenido, el("h3", { class: "inst-titulo" }, `¿Qué versión de ${NOMBRE_TIPO[s.tipo]}?`),
+      this.sinRed,
       el("div", { class: "inst-dos" },
         el("section", { class: "tarjeta" }, el("div", { class: "inst-herr" }, this.buscar,
           el("label", { class: "fila-interruptor peq" }, sw, el("span", {}, "Mostrar versiones de prueba"))), this.lista),
@@ -114,6 +116,8 @@ definir("instalar", {
     }
     if (this.paso !== 2 || `${s.tipo}|${s.snapshots}` !== clave) return;
     const r = this.listas[clave];
+    vaciar(this.sinRed, r.guardada ? alerta("AVISO", "No hay internet", `La lista se guardó el ${new Date(r.guardada * 1000).toLocaleDateString(IDIOMAS.local, { day: "numeric", month: "long" })}. Para crear el servidor hace falta internet.`,
+      boton("Reintentar", "reiniciar", "mini", () => { delete this.listas[clave]; this.cargarVersiones(); })) : null);
     if (!s.version || !r.versiones.some(v => v.id === s.version)) s.version = r.recomendada;
     this.pintarLista(true);
     if (s.version) this.elegirVersion(s.version);

@@ -5,13 +5,15 @@ para la version del servidor. Verifica la firma SHA-512 de cada archivo.
 Uso: python3 instalar_mod.py ledger
 No reinicia el servidor: eso lo hace la app (o: sudo systemctl restart minecraft).
 """
-import hashlib, json, os, re, shutil, sys, urllib.parse, urllib.request, zipfile
+import hashlib, json, os, re, shutil, sys, urllib.parse, zipfile
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import internet  # noqa: E402
 from datetime import datetime
 
 HOME = os.path.expanduser("~")
 MODS = os.path.join(HOME, "minecraft-server", "mods")
 API = "https://api.modrinth.com/v2"
-UA = {"User-Agent": "BlockHost/2.0"}
 
 
 def detectar_version(srv):
@@ -38,8 +40,10 @@ VERSION_MC = detectar_version(os.path.join(HOME, "minecraft-server"))
 
 
 def get(url):
-    with urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=30) as r:
-        return r.read()
+    try:
+        return internet.leer(url, timeout=30)
+    except Exception as e:
+        raise SystemExit(internet.motivo(e, "Ese mod ya no está en Modrinth. Elige otro."))
 
 
 def mods_instalados():

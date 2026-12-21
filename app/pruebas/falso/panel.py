@@ -171,12 +171,12 @@ class Panel:
     """Un BlockHost de mentira con su estado en memoria. Se usa con `with` o con cerrar()."""
     ahora = AHORA
 
-    def __init__(self, modo="windows", servidor="prendido", vacio=False, guardados=(), linux=None, actualizacion=None, pendientes=(), puerto=0, otra_red=False, permiso="dueno", fluidez="bien"):
+    def __init__(self, modo="windows", servidor="prendido", vacio=False, guardados=(), linux=None, actualizacion=None, pendientes=(), puerto=0, otra_red=False, permiso="dueno", fluidez="bien", sin_internet=False):
         if modo not in MODOS or servidor not in SERVIDOR:
             raise ValueError(f"modo {MODOS} y servidor {SERVIDOR}")
         self.modo = None if modo == "entrada" else modo
         self.linux = modo == "local" if linux is None else linux      # sistema de ESTA PC (no el de la PC del servidor)
-        self.fluidez = fluidez
+        self.fluidez, self.sin_internet = fluidez, sin_internet
         self.otra_red, self.permiso = otra_red, permiso
         self.bitacora = [] if vacio else [
             {"hora": AHORA - 300, "id": "b2", "pc": "PC-DE-JUAN", "tipo": "whitelist", "bien": True, "dato": "Beto_99", "frase": "Cambió la lista blanca"},
@@ -388,7 +388,7 @@ class Panel:
         lista = [{"id": v, "snapshot": False, "recomendada": v == MC} for v in ids]
         if d.get("snapshots"):
             lista.insert(0, {"id": "25w02a", "snapshot": True, "recomendada": False})
-        return {"tipo": d.get("tipo"), "versiones": lista, "recomendada": MC, "snapshots": bool(d.get("snapshots"))}
+        return {"tipo": d.get("tipo"), "versiones": lista, "recomendada": MC, "snapshots": bool(d.get("snapshots")), "guardada": AHORA - 9 * DIA if self.sin_internet else None}
 
     def detalle_version(self, d):
         t = d.get("tipo")

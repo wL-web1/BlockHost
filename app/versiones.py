@@ -1,45 +1,83 @@
 """Que versiones y tipos de servidor hay para elegir."""
+import hashlib
 import json
+import os
 import re
 import threading
 import time
-import urllib.request
+import urllib.error
+import urllib.parse
 
+from nucleo import DATOS, anotar, cargar, guardar
+import internet          # de minipc/: nucleo pone esa carpeta en la ruta
 
 TIPOS_SERVIDOR = ("vanilla", "paper", "purpur", "fabric", "quilt", "forge", "neoforge")
 MODS_FABRIC = ("fabric-api", "lithium", "ferrite-core")      # se instalan solos en un servidor Fabric nuevo
 VERSION_MC_OK = re.compile(r"^[0-9a-z][0-9a-z.\-_]{0,40}$")
 LOADER_MC_OK = re.compile(r"^[0-9A-Za-z][0-9A-Za-z.+\-_]{0,60}$")
 EULA_URL = "https://aka.ms/MinecraftEULA"
-_CACHE_RED = {}      # url -> (hora, datos): las listas de versiones se guardan 1 hora
+_CACHE_RED = {}      # url -> (hora, datos, hora de la copia o None): las listas de versiones se guardan 1 hora
+_CAIDAS = {}         # pagina -> (hora, error): la que acaba de fallar
+_USADA = threading.local()       # .hora: la copia mas vieja que se uso para contestar esta peticion
+LISTAS = os.path.join(DATOS, "listas")
+MAX_LISTAS = 80
 _CACHE_LOCK = threading.Lock()
 
 
+def _copia(url):
+    return os.path.join(LISTAS, hashlib.sha256(url.encode()).hexdigest()[:24] + ".json")
+
+
+def _guardar_copia(url, datos):
+    """La ultima lista buena queda en el disco para cuando no haya internet. Se guardan las MAX_LISTAS mas nuevas."""
+    try:
+        os.makedirs(LISTAS, exist_ok=True)
+        guardar(_copia(url), {"url": url, "hora": time.time(), "datos": datos})
+        viejas = sorted((os.path.join(LISTAS, f) for f in os.listdir(LISTAS)), key=os.path.getmtime, reverse=True)[MAX_LISTAS:]
+        for f in viejas:
+            os.remove(f)
+    except OSError as e:
+        anotar(f"listas de versiones: no se pudo guardar la copia ({e})")
+
+
+def _leer_copia(url):
+    c = cargar(_copia(url), None)
+    return c if isinstance(c, dict) and c.get("url") == url and "datos" in c and isinstance(c.get("hora"), (int, float)) else None
+
+
 def _red(url, crudo=False, ttl=3600):
-    """GET con cache de 1 h (JSON salvo crudo=True)."""
+    """GET con cache de 1 h (JSON salvo crudo=True). Si la pagina no contesta, sirve la ultima copia guardada."""
     with _CACHE_LOCK:
         c = _CACHE_RED.get(url)
         if c and time.time() - c[0] < ttl:
+            _anotar_copia(c[2])
             return c[1]
-    req = urllib.request.Request(url, headers={"User-Agent": "BlockHost/2.0 (https://github.com/blockhost)"})
+    host = urllib.parse.urlsplit(url).hostname
     try:
-        with urllib.request.urlopen(req, timeout=25) as r:
-            datos = r.read()
-    except urllib.error.URLError as e:
-        # algunos Windows no tienen la raiz nueva de Let's Encrypt (pasa con Quilt): se reintenta con la lista
-        # de certificados de certifi si esta instalada. La verificacion nunca se apaga.
-        if "CERTIFICATE_VERIFY_FAILED" not in str(e):
-            raise
-        try:
-            import ssl, certifi
-        except ImportError:
-            raise e
-        with urllib.request.urlopen(req, timeout=25, context=ssl.create_default_context(cafile=certifi.where())) as r:
-            datos = r.read()
-    datos = datos.decode("utf-8", "replace") if crudo else json.loads(datos)
+        if time.time() - _CAIDAS.get(host, (0,))[0] < 60:        # hace nada no contestaba: no se hace esperar otra vez
+            raise _CAIDAS[host][1]
+        datos = internet.leer(url, timeout=10, intentos=2)
+        datos = datos.decode("utf-8", "replace") if crudo else json.loads(datos)
+    except (internet.SinInternet, json.JSONDecodeError) as e:
+        error = e if isinstance(e, internet.SinInternet) else internet.SinInternet("La página de versiones contestó algo raro. Prueba otra vez.")
+        _CAIDAS[host] = (time.time(), error)
+        copia = _leer_copia(url)
+        if copia is None:
+            raise error
+        with _CACHE_LOCK:
+            _CACHE_RED[url] = (time.time() - ttl + 60, copia["datos"], copia["hora"])       # en un minuto se vuelve a probar
+        _anotar_copia(copia["hora"])
+        return copia["datos"]
+    _CAIDAS.pop(host, None)
     with _CACHE_LOCK:
-        _CACHE_RED[url] = (time.time(), datos)
+        _CACHE_RED[url] = (time.time(), datos, None)
+    _guardar_copia(url, datos)
     return datos
+
+
+def _anotar_copia(hora):
+    if hora is not None:
+        _USADA.hora = min(hora, getattr(_USADA, "hora", None) or hora)
 
 
 def _tupla_v(v):
@@ -97,6 +135,7 @@ def versiones_minecraft(tipo="vanilla", snapshots=False):
     """Versiones de Minecraft para un tipo de servidor, la mas nueva primero, con la recomendada marcada."""
     if tipo not in TIPOS_SERVIDOR:
         raise ValueError("Elige qué tipo de servidor quieres.")
+    _USADA.hora = None
     moj, ultima_release = _mojang()
     recomendada = None
     if tipo == "vanilla":
@@ -143,7 +182,7 @@ def versiones_minecraft(tipo="vanilla", snapshots=False):
         recomendada = next((v for v in orden if not _es_snapshot(v, moj)), orden[0] if orden else None)
     lista = [{"id": v, "snapshot": _es_snapshot(v, moj), "recomendada": v == recomendada}
              for v in orden if snapshots or not _es_snapshot(v, moj) or v == recomendada]
-    return {"tipo": tipo, "versiones": lista, "recomendada": recomendada, "snapshots": bool(snapshots)}
+    return {"tipo": tipo, "versiones": lista, "recomendada": recomendada, "snapshots": bool(snapshots), "guardada": _USADA.hora}
 
 
 def _java_de(version):

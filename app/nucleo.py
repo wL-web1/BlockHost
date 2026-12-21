@@ -45,6 +45,8 @@ BASE = os.path.dirname(sys.executable if getattr(sys, "frozen", False) else os.p
 WEB = os.path.join(BASE, "web")
 RAIZ = os.path.dirname(BASE)
 MINIPC = os.path.join(RAIZ, "minipc")
+if MINIPC not in sys.path:            # al final: lo de app/ manda
+    sys.path.append(MINIPC)
 _LOCAL = _carpeta_base()
 DATOS = os.path.join(_LOCAL, "BlockHost")
 if not os.path.isdir(DATOS) and os.path.isdir(os.path.join(_LOCAL, "NovaMC")):    # antes se llamaba NovaMC
@@ -62,7 +64,7 @@ NOMBRE_OK = re.compile(r"^\.?[A-Za-z0-9_]{1,16}$")
 HOST_OK = re.compile(r"^[A-Za-z0-9.\-:]{1,100}$")
 USER_OK = re.compile(r"^[a-z_][a-z0-9_-]{0,31}$")
 REMOTO = "python3 ~/BlockHost/novamc.py"
-ARCHIVOS_REMOTOS = ("novamc.py", "respaldo.py", "seguridad.sh", "instalar-respaldos.sh", "instalar_mod.py", "restaurar.sh", "mundos_mods.py", "memoria.py", "instalar_servidor.py", "despertador.py", "alerta_discord.py", "rcon_local.py", "fluidez.py")
+ARCHIVOS_REMOTOS = ("novamc.py", "respaldo.py", "seguridad.sh", "instalar-respaldos.sh", "instalar_mod.py", "restaurar.sh", "mundos_mods.py", "memoria.py", "instalar_servidor.py", "despertador.py", "alerta_discord.py", "rcon_local.py", "fluidez.py", "internet.py")
 PUEDE_LOCAL = SISTEMA == "linux" and os.path.isdir("/run/systemd/system")     # la app corre en la PC del servidor
 PUEDE_WINDOWS = SISTEMA == "windows"          # el servidor corre en esta misma PC con Windows (sin Linux)
 NO_WIN = "Esto todavía no funciona cuando el servidor está en Windows."
@@ -125,6 +127,15 @@ def rotar(ruta, maximo=MAX_LOG):
             os.replace(ruta, ruta + ".anterior")
     except OSError:                       # todavia no existe, u otro proceso lo tiene abierto: la proxima vez
         pass
+
+
+def para_la_persona(e):
+    """Lo que se enseña de un error. Los nuestros son frases con su punto; los del sistema ("[Errno 13]...", "'clave'") solo van al registro."""
+    texto = str(e).strip()
+    if texto.endswith((".", "?", "!")) and not re.search(r"Errno|WinError|urlopen|Traceback|\bat 0x", texto):
+        return texto[:300]
+    anotar(f"error: {type(e).__name__}: {texto[:300]}")
+    return "Algo salió mal. Prueba otra vez."
 
 
 def anotar(texto):

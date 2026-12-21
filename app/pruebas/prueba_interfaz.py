@@ -142,6 +142,7 @@ PANTALLAS = (
     # ---- el asistente Crear servidor
     Pantalla("crear", "crear-tipo", ".inst-tipos", servidor="sin crear", vacio=True, angosta=True),
     Pantalla("crear", "crear-version", ".inst-ver.elegido", *TIPO_PAPER, servidor="sin crear", vacio=True, angosta=True),
+    Pantalla("crear", "crear-sin-internet", ".alerta.AVISO .btn", *TIPO_PAPER, servidor="sin crear", vacio=True, sin_internet=True),
     Pantalla("crear", "crear-version-fabric", ".inst-dos select", ".inst-tipo:nth-child(4)", servidor="sin crear", vacio=True),
     Pantalla("crear", "crear-opciones", ".inst-eula", *OPCIONES, servidor="sin crear", vacio=True, angosta=True),
     Pantalla("crear", "crear-revisa", ".inst-pie .btn.grande", *OPCIONES, *pasar(1), servidor="sin crear", vacio=True, angosta=True),

@@ -61,7 +61,8 @@ def buscar_actualizacion(forzar=False):
         _ACT["assets"] = assets
         info["assets"] = assets           # la descarga usa los de esta misma version (no los de una revision posterior)
     except Exception as e:
-        info["error"] = "No se pudo revisar si hay una versión nueva. Revisa tu internet. (" + str(e)[:80] + ")"
+        anotar(f"buscar actualizacion: {type(e).__name__}: {str(e)[:150]}")
+        info["error"] = "No se pudo revisar si hay una versión nueva. Revisa tu internet."
     _ACT.update(hora=time.time(), info=info)
     return info
 

@@ -418,7 +418,7 @@ class SesionAgente(_Comun):
         try:
             con, vista = _tls_agente(self.ip, self.puerto, timeout=5)
         except (OSError, ValueError) as e:
-            raise ConnectionError(f"No se pudo conectar con {self.ip}: {e}") from e
+            raise ConnectionError(f"No se pudo conectar con {self.ip}. Revisa que esté prendida y en tu misma red.") from e
         if not _misma_huella(vista, self.huella):
             con.close()
             raise HuellaCambiada(vista)
@@ -450,7 +450,7 @@ class SesionAgente(_Comun):
             r = con.getresponse()
             return r.status, r.getheader("Content-Type") or "application/json; charset=utf-8", r.read()
         except (OSError, http.client.HTTPException) as e:
-            raise ConnectionError(f"La PC del servidor no contestó: {e}") from e
+            raise ConnectionError("La PC del servidor no contestó. Prueba otra vez.") from e
         finally:
             con.close()
 

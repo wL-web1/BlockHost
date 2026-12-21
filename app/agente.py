@@ -463,7 +463,7 @@ def _clase_manejador(app, estado):
                 except ValueError as e:
                     return self._enviar({"error": str(e) or "Faltan datos o están mal escritos. Revísalos y prueba otra vez."}, 400)
                 except Exception as e:
-                    return self._enviar({"error": str(e)[:300]}, 500)
+                    return self._enviar({"error": app.para_la_persona(e)}, 500)
                 self._bien = codigo == 0
                 return self._enviar({"ok": codigo == 0, "mensaje": msg or ("Hecho." if codigo == 0 else "No se pudo hacer. Prueba otra vez.")})
             self.rfile = io.BytesIO(cuerpo)                   # el Manejador de siempre lo vuelve a leer

@@ -32,9 +32,10 @@ import socket
 import subprocess
 import sys
 import time
-import urllib.request
 
-UA = {"User-Agent": "BlockHost/2.0 (https://github.com/blockhost)"}
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import internet  # noqa: E402
+
 TIPOS = ("vanilla", "paper", "purpur", "fabric", "quilt", "forge", "neoforge")
 NOMBRES = {"vanilla": "Vanilla", "paper": "Paper", "purpur": "Purpur", "fabric": "Fabric", "quilt": "Quilt",
            "forge": "Forge", "neoforge": "NeoForge"}
@@ -129,19 +130,7 @@ def correr(cmd, como_usuario=False, timeout=1800, **kw):
 
 
 def abrir(url, timeout):
-    """urlopen; si falla la cadena de certificados se reintenta con certifi (si existe). Nunca sin verificar."""
-    req = urllib.request.Request(url, headers=UA)
-    try:
-        return urllib.request.urlopen(req, timeout=timeout)
-    except urllib.error.URLError as e:
-        if "CERTIFICATE_VERIFY_FAILED" not in str(e):
-            raise
-        try:
-            import ssl
-            import certifi
-        except ImportError:
-            raise e
-        return urllib.request.urlopen(req, timeout=timeout, context=ssl.create_default_context(cafile=certifi.where()))
+    return internet.abrir(url, timeout=timeout)
 
 
 def leer(url, timeout=60):
@@ -151,6 +140,11 @@ def leer(url, timeout=60):
 
 def leer_json(url, timeout=60):
     return json.loads(leer(url, timeout))
+
+
+def sin_version(paso, tipo, version, e):
+    log(f"{tipo} {version}: {type(e).__name__}: {e}")
+    fallar(paso, internet.motivo(e, f"{tipo} no tiene Minecraft {version}. Elige otra versión."))
 
 
 def bajar(url, destino, sha1=None, sha256=None, md5=None, paso=3):
@@ -173,7 +167,8 @@ def bajar(url, destino, sha1=None, sha256=None, md5=None, paso=3):
     except Exception as e:
         if os.path.exists(tmp):
             os.remove(tmp)
-        fallar(paso, f"No se pudo descargar {os.path.basename(destino)}: {e}")
+        log(f"{os.path.basename(destino)}: {type(e).__name__}: {e}")
+        fallar(paso, internet.motivo(e, "La descarga se cortó. Prueba otra vez."))
     for nombre, esperado, h in algos:
         if h.hexdigest() != esperado:
             os.remove(tmp)
@@ -221,7 +216,8 @@ def adoptium(n):
                       f"&os={'windows' if WINDOWS else 'linux'}&vendor=eclipse")
         paquete = a[0]["binary"]["package"]
     except Exception as e:
-        fallar(2, f"No se pudo consultar Java {n} en Adoptium: {e}")
+        log(f"Adoptium: {type(e).__name__}: {e}")
+        fallar(2, internet.motivo(e, f"No encontré Java {n} para esta PC. Prueba otra vez."))
     if SIMULAR:
         log(f"(simulado) se descargaria Java {n} de Adoptium: {paquete['link']} sha256 {paquete['checksum']}")
         return f"/opt/novamc-java-{n}/bin/java"
@@ -418,7 +414,7 @@ def descargar_paper(version, build):
     try:
         builds = leer_json(base)
     except Exception as e:
-        fallar(3, f"Paper no tiene Minecraft {version} o no contesta: {e}")
+        sin_version(3, "Paper", version, e)
     if build:
         b = next((x for x in builds if str(x.get("id")) == str(build)), None)
     else:
@@ -434,7 +430,7 @@ def descargar_purpur(version, build):
     try:
         b = leer_json(f"https://api.purpurmc.org/v2/purpur/{version}/{build or 'latest'}")
     except Exception as e:
-        fallar(3, f"Purpur no tiene Minecraft {version} o no contesta: {e}")
+        sin_version(3, "Purpur", version, e)
     n = str(b.get("build", ""))
     if not n.isdigit() or b.get("result") != "SUCCESS":
         fallar(3, "Esa compilación de Purpur no es válida.")
@@ -451,7 +447,7 @@ def descargar_fabric(version, loader, info, java):
         url = f"https://maven.fabricmc.net/net/fabricmc/fabric-installer/{inst}/fabric-installer-{inst}.jar"
         sha256 = leer(url + ".sha256").decode().strip().split()[0]
     except Exception as e:
-        fallar(3, f"Fabric no funciona con Minecraft {version} o no contesta: {e}")
+        sin_version(3, "Fabric", version, e)
     if not (LOADER_OK.match(loader) and re.fullmatch(r"[\d.]+", inst) and re.fullmatch(r"[0-9a-f]{64}", sha256)):
         fallar(3, "Fabric contestó algo raro. Prueba otra vez.")
     # el lanzador usa server.jar de la misma carpeta: se baja de Mojang con su firma
@@ -474,7 +470,7 @@ def descargar_quilt(version, loader, java):
             loader = next((v for v in ls if "-" not in v), ls[0])
         inst = leer_json("https://meta.quiltmc.org/v3/versions/installer")[0]
     except Exception as e:
-        fallar(3, f"Quilt no funciona con Minecraft {version} o no contesta: {e}")
+        sin_version(3, "Quilt", version, e)
     if not LOADER_OK.match(loader) or not inst["url"].startswith("https://maven.quiltmc.org/"):
         fallar(3, "Quilt contestó algo raro. Prueba otra vez.")
     jar = bajar(inst["url"], os.path.join(DIR, ".quilt-installer.jar"), sha256=inst.get("hashes", {}).get("sha256"))
@@ -512,7 +508,7 @@ def descargar_forge(tipo, version, loader, java):
             raise ValueError("sin versión")
         sha1 = leer(url + ".sha1").decode().strip().split()[0]
     except Exception as e:
-        fallar(3, f"{NOMBRES[tipo]} no funciona con Minecraft {version} o no contesta: {e}")
+        sin_version(3, NOMBRES[tipo], version, e)
     if not re.fullmatch(r"[0-9a-f]{40}", sha1):
         fallar(3, f"Firma de {NOMBRES[tipo]} no válida.")
     jar = bajar(url, os.path.join(DIR, ".installer.jar"), sha1=sha1)
@@ -714,7 +710,8 @@ def main():
     try:
         java_n, info = java_de_mojang(version)
     except Exception as e:
-        fallar(2, f"No se pudo hablar con Mojang (revisa el internet de la PC): {e}")
+        log(f"Mojang: {type(e).__name__}: {e}")
+        fallar(2, internet.motivo(e))
     if java_n is None:
         if tipo == "vanilla" or tipo == "fabric":
             fallar(2, f"Minecraft {version} no existe.")
@@ -906,4 +903,5 @@ if __name__ == "__main__":
     except SystemExit:
         raise
     except Exception as e:
-        fallar(PASO[0], f"Algo salió mal: {e}")
+        log(f"{type(e).__name__}: {e}")
+        fallar(PASO[0], internet.motivo(e, "Algo salió mal y no se terminó de instalar. Prueba otra vez."))

@@ -454,7 +454,7 @@ def alertas(r):
             mc["estado"]["lento"] = True    # el proceso sigue vivo: solo tardo en contestar
             a.append(("AVISO", "Minecraft está prendido, pero tardó en contestar. Puede estar guardando o ir lento"))
         else:
-            a.append(("CRITICO", f"Minecraft no contesta: {mc.get('estado', {}).get('error')}"))
+            a.append(("CRITICO", "Minecraft no contesta. Reinicia el servidor."))
     total = r["memoria"]["total_mb"] or 1
     sis_pct = round(100 * r["procesos"]["sistema_rss_mb"] / total, 1)
     r["procesos"]["sistema_pct"] = sis_pct

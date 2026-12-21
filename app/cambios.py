@@ -13,6 +13,7 @@ import time
 from nucleo import (
     AJUSTES_OK, DATOS, JAR_OK, MODOS_JUEGO, MUNDO_OK, NOMBRE_OK, OPCION_RARA, OPERACION, SEMILLA_OK, SLUG_OK, TIPOS_MUNDO, anotar, cargar,
     guardar,
+    para_la_persona,
 )
 from ordenes import _avisar, _errores_log, _gm, _lista_agregar, _lista_quitar, _mc, _rcon, _texto_errores, servidor_arranca
 from sesiones import SESION, _winsrv
@@ -247,7 +248,7 @@ def _aplicar_lista(items):
             deshacer.append(aplicar_paso(it["tipo"], it["datos"]))
             hechos.append(it)
         except Exception as e:
-            fallidos.append((it, str(e)[:300]))
+            fallidos.append((it, para_la_persona(e)))
     return deshacer, hechos, fallidos
 
 
@@ -407,8 +408,8 @@ def ajustes_en_vivo(cambios):
     for k, v in cambios.items():
         try:
             salida.append(_rcon(EN_VIVO[k][1].format(v)) or "ok")
-        except Exception as e:
-            salida.append(f"(se aplicará al prender el servidor: {str(e)[:80]})")
+        except Exception:
+            salida.append("(se aplicará al prender el servidor)")
     anotar("ajustes sin reiniciar: " + ", ".join(f"{k}={v}" for k, v in cambios.items()))
     return 0, "Listo, sin reiniciar.\n" + "\n".join(salida)
 
