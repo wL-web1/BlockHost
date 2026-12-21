@@ -1,0 +1,11 @@
+# Linter de BlockHost: solo errores de verdad (nombres sin definir, variables sin uso, trampas de Python).
+# El estilo (lineas largas, imports juntos) es libre a proposito. Se corre con: python build/revisar.py
+target-version = "py38"                # los scripts de minipc/ corren con el Python que tenga el Linux de la persona
+extend-exclude = ["build/dist", "build/work", "build/salida", "app/_internal"]
+
+[lint]
+select = ["E9", "F", "B", "PLE"]
+ignore = [
+  "B904",                              # los errores se vuelven a lanzar con un texto para la persona; la causa ya va encadenada
+  "B905",                              # zip(strict=) no existe en Python 3.8
+]

@@ -268,7 +268,7 @@ class PruebaDurmiendo(Base):
         self.dormido()
         for basura in (b"GET / HTTP/1.1\r\nHost: x\r\n\r\n", b"\x16\x03\x01\x02\x00\x01\x00\x01\xfc\x03\x03",
                        b"\x05\x01\x02\x03\x04\x05", os.urandom(64)):
-            res = self.con_cliente(lambda s: (s.sendall(basura), s.recv(100))[1])
+            res = self.con_cliente(lambda s, basura=basura: (s.sendall(basura), s.recv(100))[1])
             self.assertEqual(res.get("valor", b""), b"")
         self.assertEqual(self.sc.cuantas("start"), 0)
         self.assertEqual(self.d.estado, "durmiendo")

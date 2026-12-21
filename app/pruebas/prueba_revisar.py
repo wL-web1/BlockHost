@@ -1,0 +1,64 @@
+"""Pruebas de build/revisar.py: que un fallo de verdad se note."""
+import importlib.util
+import os
+import tempfile
+import unittest
+
+RAIZ = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
+_spec = importlib.util.spec_from_file_location("revisar", os.path.join(RAIZ, "build", "revisar.py"))
+revisar = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(revisar)
+
+BUENA = "import unittest\nclass P(unittest.TestCase):\n" + "".join(f"    def test_{i}(self):\n        pass\n" for i in range(8))
+
+
+class PruebaRevisar(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.raiz = tmp.name
+        self.pruebas = os.path.join(self.raiz, "minipc", "pruebas")
+        os.makedirs(self.pruebas)
+
+    def escribir(self, nombre, texto):
+        ruta = os.path.join(self.pruebas, nombre)
+        with open(ruta, "w", encoding="utf-8") as f:
+            f.write(texto)
+        return ruta
+
+    def test_corre_todas_aunque_se_repartan(self):
+        r, = revisar.correr_pruebas([self.escribir("prueba_buena.py", BUENA)])
+        self.assertTrue(r.bien, r.detalle)
+        self.assertEqual(r.pruebas, 8)
+
+    def test_una_prueba_rota_falla(self):
+        rota = self.escribir("prueba_rota.py", BUENA + "    def test_rota(self):\n        self.fail('a proposito')\n")
+        r, = revisar.correr_pruebas([rota])
+        self.assertFalse(r.bien)
+        self.assertIn("a proposito", r.detalle)
+
+    def test_un_archivo_que_no_carga_falla(self):
+        r, = revisar.correr_pruebas([self.escribir("prueba_no_carga.py", "import no_existe_esto\n")])
+        self.assertFalse(r.bien)
+
+    def test_un_archivo_sin_pruebas_falla(self):
+        r, = revisar.correr_pruebas([self.escribir("prueba_vacia.py", "import unittest\n")])
+        self.assertFalse(r.bien)
+
+    def test_el_linter_ve_un_nombre_sin_definir(self):
+        with open(os.path.join(self.raiz, "minipc", "malo.py"), "w", encoding="utf-8") as f:
+            f.write("def f():\n    return no_definido\n")
+        r = revisar.revisar_python(self.raiz)
+        self.assertFalse(r.bien)
+        self.assertIn("no_definido", r.detalle)
+
+    def test_el_javascript_roto_falla(self):
+        web = os.path.join(self.raiz, "app", "web")
+        os.makedirs(web)
+        with open(os.path.join(web, "a.js"), "w", encoding="utf-8") as f:
+            f.write("const x = ;\n")
+        self.assertFalse(revisar.revisar_js(self.raiz).bien)
+
+
+if __name__ == "__main__":
+    unittest.main()

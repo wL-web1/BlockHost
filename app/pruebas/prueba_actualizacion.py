@@ -99,7 +99,6 @@ class PruebaDescargaEnFondo(Base):
 
     def test_otro_proceso_actualizando_no_descarga(self):
         self.assertTrue(servidor._tomar_cerrojo_act())
-        hilos = []
         with self._github() as g, mock.patch.object(servidor, "ES_VENTANA", [True]):
             servidor.descargar_en_fondo(_info(), iniciar=lambda f: f())
         g.assert_not_called()

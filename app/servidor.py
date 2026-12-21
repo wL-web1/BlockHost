@@ -1461,7 +1461,6 @@ def diagnostico():
     est = dict(l.split("=", 1) for l in partes[0].splitlines() if "=" in l)
     activo, sub, resultado, reinicios = (est.get(k, "") for k in ("ActiveState", "SubState", "Result", "NRestarts"))
     log, crash = partes[1], partes[2].strip()
-    crash_nombre = crash.splitlines()[0] if crash else ""
     try:
         _, journal, _ = SESION.root("journalctl -u minecraft -n 120 --no-pager -o cat")
     except Exception:

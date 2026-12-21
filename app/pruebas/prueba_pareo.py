@@ -4,6 +4,8 @@ import tempfile
 import unittest
 from unittest import mock
 
+from cryptography.exceptions import InvalidTag
+
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 import pareo
 
@@ -38,7 +40,7 @@ class PruebaPareo(unittest.TestCase):
         ag, co, ps = _ronda("482913", "482913", H)
         c = bytearray(ag.cifrar(b"secreto"))
         c[-1] ^= 1
-        with self.assertRaises(Exception):
+        with self.assertRaises(InvalidTag):
             co.descifrar(bytes(c))
 
     def test_confirmar_antes_de_paso1(self):

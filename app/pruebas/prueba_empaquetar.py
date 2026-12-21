@@ -1,4 +1,4 @@
-import hashlib, importlib.util, os, re, tarfile, tempfile, unittest
+import hashlib, importlib.util, os, tarfile, tempfile, unittest
 
 RAIZ = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 _spec = importlib.util.spec_from_file_location("empaquetar", os.path.join(RAIZ, "build", "empaquetar.py"))

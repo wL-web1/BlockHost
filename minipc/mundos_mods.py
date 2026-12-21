@@ -28,7 +28,7 @@ BlockHost - mundos y mods del servidor (lo usa el panel; responde en JSON).
 
 No reinicia el servidor: eso lo hace el panel.
 """
-import gzip, json, os, re, shutil, struct, sys, time, urllib.parse, urllib.request, zipfile
+import gzip, json, os, re, shutil, struct, sys, urllib.parse, urllib.request, zipfile
 from datetime import datetime
 
 SRV = os.path.join(os.path.expanduser("~"), "minecraft-server")

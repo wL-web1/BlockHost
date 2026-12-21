@@ -59,7 +59,7 @@ def _js_textos(src):
 def _js_textos_pos(src):
     """Lista de (texto, posicion). de textos literales de un JS. Las plantilla `a ${x} b` salen como 'a 7 b'."""
     out = []
-    i, n = 0, len(src)
+    n = len(src)
     ultimo = ""            # ultimo token significativo (para saber si / es regex)
 
     def leer_plantilla(j):

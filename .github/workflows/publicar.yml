@@ -21,11 +21,9 @@ jobs:
         if: startsWith(github.ref, 'refs/tags/v')
         run: python build/empaquetar.py --revisar-etiqueta "${{ github.ref_name }}"
       - name: Dependencias
-        run: pip install pyinstaller paramiko psutil pywebview spake2 cryptography
-      - name: Pruebas de la app
-        run: python -B -m unittest discover -s app/pruebas -p "prueba_*.py"
-      - name: Pruebas del servidor
-        run: python -B -m unittest discover -s minipc/pruebas -p "prueba_*.py"
+        run: pip install ruff==0.17.8 pyinstaller paramiko psutil pywebview spake2 cryptography
+      - name: Linter y todas las pruebas
+        run: python build/revisar.py
       - name: Armar paquete
         run: python build/empaquetar.py
       - uses: actions/upload-artifact@v4

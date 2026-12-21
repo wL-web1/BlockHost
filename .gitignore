@@ -9,6 +9,7 @@
 !/build/
 !/docs/
 !/.github/
+!/ruff.toml
 
 /docs/*
 !/docs/DISENO.md
@@ -24,6 +25,7 @@
 /build/*
 !/build/BlockHost.spec
 !/build/empaquetar.py
+!/build/revisar.py
 
 __pycache__/
 *.pyc

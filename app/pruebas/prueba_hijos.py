@@ -3,7 +3,6 @@
     cd app && python -m unittest pruebas.prueba_hijos -v
 """
 import os
-import subprocess
 import sys
 import tempfile
 import types
