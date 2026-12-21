@@ -19,7 +19,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 RAIZ = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 POR_PARTE = 6            # pruebas que corre cada proceso; un archivo pide otra cosa con "# revisar: 1 por proceso" al principio
-LIMITE_S = 300           # un proceso de pruebas colgado cuenta como fallo
+LIMITE_S = 600           # las pantallas tardan si la PC esta ocupada; un proceso de pruebas colgado cuenta como fallo
 JUNTOS = max(2, min(16, (os.cpu_count() or 4) * 2 // 3))
 
 

@@ -411,6 +411,12 @@ class Panel:
                 "respaldos_mods": [] if self.vacio else ["mods-respaldo-20260110-2115", "mods-respaldo-20251228-1030"], "loader": "0.16.9" if self.tipo == "fabric" else None,
                 "tipo_servidor": self.tipo, "usa": {"paper": "plugins", "vanilla": ""}.get(self.tipo, "mods"), "disco_libre_mb": 191795, "disco_total_mb": 523264, "version": MC}
 
+    def ver_ajustes_todos(self, d):
+        otros = {"accepts-transfers": "false", "broadcast-rcon-to-ops": "true", "level-name": "world", "max-tick-time": "60000", "online-mode": "true",
+                 "rcon.password": "", "server-port": "25565", "text-filtering-config": ""}
+        todos = {**self.ajustes, **otros}
+        return {"ok": True, "ajustes": [{"clave": k, "valor": v, "fijo": k in ("level-name", "rcon.password", "server-port")} for k, v in sorted(todos.items())]}
+
     def ver_respaldos(self, d):
         return {"respaldos": self.respaldos, "ledger": False, "diario": {k: self.opciones[k] for k in ("respaldo_diario", "hora_respaldo")},
                 "opciones": self.opciones_respaldos, "ultimo": {"hora": AHORA, "bien": True, "error": ""}, "copia": self.copia}
@@ -692,6 +698,7 @@ RUTAS = {
     ("GET", "/api/jugadores"): Panel.ver_jugadores,
     ("GET", "/api/respaldos"): Panel.ver_respaldos,
     ("GET", "/api/mundos"): Panel.ver_mundos,
+    ("GET", "/api/ajustes_todos"): Panel.ver_ajustes_todos,
     ("GET", "/api/seguridad"): Panel.ver_seguridad,
     ("GET", "/api/diagnostico"): Panel.diagnostico,
     ("GET", "/api/despertador"): Panel.despertador,

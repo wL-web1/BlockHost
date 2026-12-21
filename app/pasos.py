@@ -24,6 +24,11 @@ def _poner_props(cambios, apuntar=None):
     _gm("props", *[f"{k}={v}" for k, v in cambios.items()])
 
 
+def _poner_libres(cambios, apuntar):
+    apuntar(["props", _gm("props-ver", *cambios)["antes"]])
+    _gm("props-libres", json.dumps(cambios))
+
+
 def _guardar_lista_actual(info, apuntar):
     """La lista blanca del mundo que sale se queda en su carpeta. Sin mundo todavia, no hay donde guardarla."""
     actual = info["mundo_activo"]
@@ -164,6 +169,7 @@ def _bedrock(d, apuntar):
 
 HACER = {"bedrock": _bedrock, "mundo_crear": _mundo_crear, "mundo_cambiar": _mundo_cambiar, "mundo_renombrar_activo": _mundo_renombrar,
          "ajustes_servidor": lambda d, apuntar: _poner_props(d["cambios"], apuntar), "mod_estado": _mod_estado,
+         "ajustes_todos": lambda d, apuntar: _poner_libres(d["cambios"], apuntar),
          "mod_instalar": _mod_instalar, "mods_actualizar": _mods_actualizar, "mods_restaurar": _mods_restaurar, "loader_actualizar": _loader_actualizar,
          "memoria_servidor": _memoria_servidor, "icono_servidor": _icono_servidor}
 

@@ -31,14 +31,15 @@ from sesiones import SESION, _winsrv
 # Varios cambios pendientes se aplican juntos con UN solo reinicio. Si el servidor no prende, se deshace todo.
 PENDIENTES_F = os.path.join(DATOS, "pendientes.json")
 PEND_LOCK = threading.Lock()
-CON_REINICIO = ("mundo_crear", "mundo_cambiar", "mundo_renombrar_activo", "ajustes_servidor",
+CON_REINICIO = ("mundo_crear", "mundo_cambiar", "mundo_renombrar_activo", "ajustes_servidor", "ajustes_todos",
                 "mod_estado", "mod_instalar", "mods_actualizar", "mods_restaurar", "loader_actualizar", "icono_servidor", "memoria_servidor", "bedrock")
 # cambios que pueden impedir que el servidor prenda: si falla el arranque, se prueba sin ellos
-RIESGOSOS = ("mod_estado", "mod_instalar", "mods_actualizar", "mods_restaurar", "loader_actualizar", "memoria_servidor", "bedrock")
+RIESGOSOS = ("ajustes_todos", "mod_estado", "mod_instalar", "mods_actualizar", "mods_restaurar", "loader_actualizar", "memoria_servidor", "bedrock")
 MAX_POR_SEPARADO = 4             # cuantos se prueban a quitar de uno en uno: cada intento es prender el servidor
 LIMITE_PROBANDO_S = 900
 MAX_RECUPERAR = 3                # veces que se intenta deshacer un cambio cortado antes de darlo por perdido
 COLOR, MOTD_MAX = re.compile("§[0-9a-fk-or]", re.I), 400       # igual que en minipc/mundos_mods.py
+CLAVE_LIBRE = re.compile(r"[a-z0-9][a-z0-9.-]{0,60}")
 REVISAR_YA = threading.Event()   # alguien acaba de entrar: vigilar_pendientes no espera a su siguiente vuelta
 ESTADO_CAMBIOS = {"aplicando": None, "ultimo": None}
 
@@ -81,6 +82,14 @@ def validar_cambio(tipo, d):
             titulo = d.get("titulo") if isinstance(d.get("titulo"), str) and len(d.get("titulo")) <= 80 else ""
             desc = f"Poner el paquete de texturas {titulo}".strip() if cambios["resource-pack"] else "Quitar el paquete de texturas"
             return {"cambios": cambios}, desc
+        return {"cambios": cambios}, "Ajustes: " + ", ".join(f"{k}={COLOR.sub('', v)}" for k, v in cambios.items())
+    if tipo == "ajustes_todos":          # modo experto; cual se puede y con que valor lo decide mundos_mods.py, que ve el archivo
+        cambios = d.get("cambios")
+        if not isinstance(cambios, dict) or not 0 < len(cambios) <= 100:
+            raise ValueError("No hay nada que cambiar.")
+        for k, v in cambios.items():
+            if not CLAVE_LIBRE.fullmatch(k) or not isinstance(v, str) or len(v) > 500 or not v.isprintable():
+                raise ValueError(f"El ajuste {k} no se puede guardar así. Revisa lo que escribiste.")
         return {"cambios": cambios}, "Ajustes: " + ", ".join(f"{k}={COLOR.sub('', v)}" for k, v in cambios.items())
     if tipo == "mod_estado":
         archivo, acc = d.get("archivo"), d.get("accion")

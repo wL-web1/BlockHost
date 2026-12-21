@@ -611,6 +611,7 @@ class Reglas(ConPcLinux):
                  ("mundo_crear", {"nombre": "a", "semilla": "x;y"}), ("mundo_cambiar", {}), ("mundo_renombrar_activo", {"nombre": "a", "nuevo": "b c"}),
                  ("ajustes_servidor", {"cambios": {}}), ("ajustes_servidor", {"cambios": {"rcon.password": "x"}}),
                  ("ajustes_servidor", {"cambios": {"motd": "a\nrcon.password=x"}}), ("ajustes_servidor", {"cambios": {"max-players": 5}}),
+                 ("ajustes_todos", {"cambios": {}}), ("ajustes_todos", {"cambios": {"a b": "x"}}), ("ajustes_todos", {"cambios": {"motd": "a\nb"}}), ("ajustes_todos", {"cambios": {"max-players": 5}}),
                  ("mod_estado", {"archivo": "../x.jar", "accion": "activar"}), ("mod_estado", {"archivo": "x.jar", "accion": "borrar"}),
                  ("mod_instalar", {"slug": "a; rm"}), ("mods_restaurar", {"carpeta": "mods"}), ("loader_actualizar", {"version": "1"}),
                  ("memoria_servidor", {"xmx": True}), ("memoria_servidor", {"xmx": 100}), ("icono_servidor", {"png": "aG9sYQ=="}),
@@ -639,6 +640,7 @@ class Reglas(ConPcLinux):
         antes = foto(casa.srv)
         for tipo, datos in (
                 ("ajustes_servidor", {"cambios": {"motd": "Otro", "view-distance": "6", "resource-pack": "", "pvp": "false"}}),
+                ("ajustes_todos", {"cambios": {"motd": "§6Otro", "view-distance": "40", "resource-pack": ""}}),
                 ("mundo_crear", {"nombre": "Isla", "semilla": "9", "tipo_mundo": "plano", "lista": "vacia"}),
                 ("mundo_cambiar", {"nombre": "Otro"}), ("mundo_renombrar_activo", {"nombre": "world", "nuevo": "Casa"}),
                 ("mod_estado", {"archivo": activo, "accion": "desactivar"}), ("mod_estado", {"archivo": apagado, "accion": "activar"}),

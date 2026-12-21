@@ -319,6 +319,8 @@ class Manejador(BaseHTTPRequestHandler):
                 return self._json(ver_respaldos())
             if ruta == "/api/mundos":
                 return self._json(_gm("info", timeout=180))
+            if ruta == "/api/ajustes_todos":
+                return self._json(_gm("props-todos"))
             if ruta == "/api/seguridad":
                 return self._json({"revisiones": seguridad_completa()})
             if ruta == "/api/paso":

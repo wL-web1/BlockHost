@@ -10,6 +10,7 @@ import os, sys, tempfile, unittest
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from falso.navegador import CAPTURAS, Navegador, SinNavegador, comparar  # noqa: E402
 from falso.panel import Panel  # noqa: E402
+from prueba_textos import palabras_tecnicas  # noqa: E402
 
 ANGOSTA = (700, 800)
 
@@ -17,11 +18,12 @@ ANGOSTA = (700, 800)
 # ---------------------------------------------------------------- las pantallas
 class Pantalla:
     """`panel`: con que se arma el backend falso. `pasos`: selector que se toca, (selector, texto) que se escribe, o funcion(pagina).
+    `experto`: solo se llega en modo experto; las demas se abren en simple, y ahi no puede salir ninguna palabra tecnica.
     `ver`: algo que tiene que estar a la vista al final (si no, la prueba no llego a donde creia)."""
 
-    def __init__(self, zona, nombre, ver, *pasos, angosta=False, esperados=(), **panel):
+    def __init__(self, zona, nombre, ver, *pasos, angosta=False, esperados=(), experto=False, **panel):
         self.zona, self.nombre, self.ver, self.pasos = zona, nombre, ver, pasos
-        self.angosta, self.esperados, self.panel = angosta, esperados, panel
+        self.angosta, self.esperados, self.panel, self.experto = angosta, esperados, panel, experto
 
     def llegar(self, g):
         g.esperados.update(self.esperados)
@@ -112,7 +114,7 @@ PANTALLAS = (
     Pantalla("inicio", "confirmar", VENTANA, "#accionSrv .btn", angosta=True),
     Pantalla("inicio", "servidores", VENTANA, "#infoConexion", modo="agente", guardados=("a1b2", "dormida")),
     Pantalla("inicio", "servidores-varios", VENTANA, "#infoConexion", modo="windows", varios=True, guardados=("a1b2",)),
-    Pantalla("inicio", "consola", ".consola", menu("consola"), angosta=True),
+    Pantalla("inicio", "consola", ".consola", menu("consola"), angosta=True, experto=True),
     Pantalla("inicio", "ayuda-reporte", VENTANA, menu("ayuda"), "#ayuda-reporte .btn"),
     Pantalla("inicio", "ayuda", ".ayuda-rejilla", menu("ayuda"), angosta=True),
     # ---- Jugadores, Contenido y Respaldos
@@ -163,21 +165,23 @@ PANTALLAS = (
     Pantalla("ajustes", "ajustes-ram", ".ram-consejo", *ajuste("ram"), angosta=True),
     Pantalla("ajustes", "ajustes-mundo", "[data-cat=mundo] .ajustes-rejilla select", *ajuste("mundo"), angosta=True),
     Pantalla("ajustes", "ajustes-mundo-imagen", VENTANA, *ajuste("mundo"), "[data-cat=mundo] .fila-icono .btn:has(.icono)"),
-    Pantalla("ajustes", "ajustes-loader", "[data-cat=loader] .ajustes-rejilla", *ajuste("loader"), modo="remoto"),
-    Pantalla("ajustes", "ajustes-rendimiento", "#pag-rendimiento .detalle .cmdbox", *ajuste("rendimiento"), "#pag-rendimiento tbody tr", modo="remoto", angosta=True),
+    Pantalla("ajustes", "ajustes-experto", "[data-cat=todos]", menu("ajustes"), experto=True, angosta=True),
+    Pantalla("ajustes", "ajustes-todos", ".todos-ajustes .fila-item", *ajuste("todos"), experto=True, angosta=True),
+    Pantalla("ajustes", "ajustes-loader", "[data-cat=loader] .ajustes-rejilla", *ajuste("loader"), modo="remoto", experto=True),
+    Pantalla("ajustes", "ajustes-rendimiento", "#pag-rendimiento .detalle .cmdbox", *ajuste("rendimiento"), "#pag-rendimiento tbody tr", modo="remoto", angosta=True, experto=True),
     Pantalla("ajustes", "ajustes-seguridad", "#pag-seguridad .alerta", *ajuste("seguridad"), "#pag-seguridad summary", modo="remoto"),
     Pantalla("ajustes", "ajustes-seguridad-windows", "#pag-seguridad .alerta.AVISO .btn", *ajuste("seguridad"), angosta=True),
     Pantalla("ajustes", "ajustes-pin", VENTANA, *ajuste("seguridad"), "#cajaPin .btn"),
     Pantalla("entrada", "pin", "#formPin", pin="4821", angosta=True),
     Pantalla("ajustes", "ajustes-pc", ".opcion-pc", *ajuste("pc")),
     Pantalla("ajustes", "ajustes-dormido-windows", ".fila-dormido", *ajuste("dormido")),
-    Pantalla("ajustes", "ajustes-loader-windows", "[data-cat=loader] .ajustes-rejilla", *ajuste("loader")),
-    Pantalla("ajustes", "ajustes-rendimiento-windows", "#pag-rendimiento .detalle .cmdbox", *ajuste("rendimiento"), "#pag-rendimiento tbody tr"),
+    Pantalla("ajustes", "ajustes-loader-windows", "[data-cat=loader] .ajustes-rejilla", *ajuste("loader"), experto=True),
+    Pantalla("ajustes", "ajustes-rendimiento-windows", "#pag-rendimiento .detalle .cmdbox", *ajuste("rendimiento"), "#pag-rendimiento tbody tr", experto=True),
     Pantalla("ajustes", "ajustes-otras", "[data-cat=otras] .fila-item", *ajuste("otras"), modo="agente"),
     Pantalla("ajustes", "ajustes-otras-quien", "#bitacora .fila-item", *ajuste("otras"), "[data-cat=otras] summary", modo="agente", angosta=True),
     Pantalla("ajustes", "ajustes-ayudante", ".categorias", menu("ajustes"), modo="agente", permiso="ayudante"),
     Pantalla("inicio", "inicio-lento", "#pag-inicio .alerta.AVISO .btn", fluidez="lento", angosta=True),
-    Pantalla("ajustes", "ajustes-rendimiento-justo", "#pag-rendimiento .alerta.AVISO .btn", *ajuste("rendimiento"), modo="remoto", fluidez="justo"),
+    Pantalla("ajustes", "ajustes-rendimiento-justo", "#pag-rendimiento .alerta.AVISO .btn", *ajuste("rendimiento"), modo="remoto", fluidez="justo", experto=True),
     Pantalla("invitar", "invitar-cerrada", "#pag-invitar .pie-cat .btn", INVITAR, angosta=True),
     Pantalla("invitar", "invitar-abierta", "#pag-invitar .alerta.OK", INVITAR, paso="abierto"),
     Pantalla("invitar", "invitar-por-que", "#pag-invitar .alerta.AVISO .btn", INVITAR, ("#porQue input", "Beto_99"), "#porQue .btn", paso="abierto", angosta=True),
@@ -222,12 +226,14 @@ class ConNavegador(unittest.TestCase):
         self.assertTrue(pantallas)
         for x in pantallas:
             with self.subTest(pantalla=x.nombre, tema=tema, idioma=idioma), Panel(**x.panel) as panel, \
-                    self.navegador.abrir(panel, tema, idioma, **abrir) as g:
+                    self.navegador.abrir(panel, tema, idioma, experto=x.experto, **abrir) as g:
                 try:
                     x.llegar(g)
                 finally:
                     g.capturar(os.path.join(CAPTURAS, carpeta, x.nombre))      # tambien si fallo: ayuda a ver por que
                 self.assertEqual(g.problemas(), [])
+                if idioma == "es" and not x.experto:
+                    self.assertEqual(palabras_tecnicas(g.texto()), [], "en modo simple no se habla asi: docs/TEXTOS.md")
 
 
 class PruebaPantallas(ConNavegador):

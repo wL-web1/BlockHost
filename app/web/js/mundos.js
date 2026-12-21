@@ -23,6 +23,7 @@ const AJUSTES_INFO = [
   ["view-distance", "Distancia de visión", [3, 16], "chunks"],
   ["simulation-distance", "Distancia de simulación", [3, 16], "chunks"],
   ["player-idle-timeout", "Expulsar inactivos (0 = nunca)", [0, 240], "min"]];
+const AJUSTES_EXPERTOS = ["force-gamemode", "enable-command-block", "spawn-protection", "view-distance", "simulation-distance", "player-idle-timeout"];
 const REGLAS_INFO = { keep_inventory: "Conservar el inventario al morir", mob_griefing: "Creepers y mobs rompen bloques",
   advance_time: "Ciclo de día y noche", advance_weather: "Cambios de clima", spawn_mobs: "Aparecen mobs", pvp: "PVP (pelear entre jugadores)",
   fire_damage: "Daño por fuego", fall_damage: "Daño por caída", immediate_respawn: "Reaparecer sin pantalla de muerte",
@@ -67,18 +68,18 @@ definir("mundos", {
   },
   async detalles(m) {
     let d; try { d = await api("/api/mundos/detalle", { nombre: m.nombre }); } catch (e) { return aviso(e.message, "mal"); }
-    const tabla = (pares) => el("div", {}, pares.filter(p => p[1] !== undefined && p[1] !== null && p[1] !== "").map(([k, v]) => fila(k, String(v))));
+    const tabla = (pares) => el("div", {}, pares.filter(p => p && p[1] !== undefined && p[1] !== null && p[1] !== "").map(([k, v]) => fila(k, String(v))));
     const reglas = Object.entries(d.reglas || {});
     await modal([orbe("red", "verde"), `Mundo "${m.nombre}"`], el("div", { class: "columna detalle-mundo" },
       d.error ? alerta("AVISO", d.error) : null,
-      el("div", { class: "detalle-grid" }, tabla([["Versión de Minecraft", d.version + (d.version_snapshot ? " (de prueba)" : "")], ["Versión de datos", d.version_datos],
+      el("div", { class: "detalle-grid" }, tabla([["Versión de Minecraft", d.version + (d.version_snapshot ? " (de prueba)" : "")], Modo.experto() && ["Versión de datos", d.version_datos],
         ["Semilla", d.semilla], ["Tipo de mundo", delJuego(d.tipo)], ["Modo de juego", delJuego(d.modo)], ["Dificultad", delJuego(d.dificultad) + (d.dificultad_bloqueada ? " (bloqueada)" : "")],
         ["Hardcore", sino(d.hardcore)], ["Trucos (comandos)", sino(d.trucos)], ["Estructuras (aldeas, templos)", sino(d.estructuras)],
-        ["Punto de aparición (spawn)", d.spawn], ["Día del juego", d.dia], ["Clima", d.tormenta ? "tormenta" : d.lluvia ? "lluvia" : "despejado"],
+        ["Punto donde aparecen", d.spawn], ["Día del juego", d.dia], ["Clima", d.tormenta ? "tormenta" : d.lluvia ? "lluvia" : "despejado"],
         ["Nether / End explorados", `${sino(d.dimensiones?.nether)} / ${sino(d.dimensiones?.end)}`],
         ["Jugadores que han entrado", d.jugadores_guardados], ["Tamaño", mbTxt(d.mb)], ["Última vez jugado", fechaCorta(d.ultima_vez)],
         ["Cargado con", (d.mods_detectados || []).join(", ")], ["Nombre interno", d.nombre_interno]])),
-      reglas.length ? [el("h3", {}, orbe("cubo", "aqua"), `Reglas guardadas (${reglas.length})`),
+      reglas.length && Modo.experto() ? [el("h3", {}, orbe("cubo", "aqua"), `Reglas guardadas (${reglas.length})`),
         el("div", { class: "lista reglas-lista", tabindex: "0", role: "group", "aria-label": "Reglas guardadas" }, reglas.map(([k, v]) => fila(k, sino(v))))] : null),
       [{ texto: "Cerrar", valor: true }]);
   },

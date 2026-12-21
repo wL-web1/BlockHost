@@ -43,6 +43,16 @@ GLOSARIO = (
     (_re(r"\b(por favor|simplemente|f[aá]cilmente|de forma|correctamente|exitosamente|con [eé]xito)\b"), "relleno: quitalo"),
 )
 JERGA = _re(r"\b(tps|ticks?|lag|rcon|swap|pid|xmx|xms|kernel|crash|(?<!fabric )(?<!quilt )loader)\b")
+# en modo simple no sale ninguna (prueba_interfaz.py la busca en cada pantalla). "IP" y "RAM" no estan: quien juega Minecraft las dice
+TECNICAS_SIMPLE = _re(r"\b(tps|ticks?|lag|rcon|swap|pid|pss|xmx|xms|jvm|kernel|crash|loader|chunks?|spawn|cpu|ssh|dhcp|nat|upnp|tcp|udp|tls|uuid|sha-?\d*|"
+                      r"scripts?|root|sudo|systemd|daemon|firewall(?! de windows)|proxy|socket|token|api|log|server\.properties)\b")
+
+
+def palabras_tecnicas(texto):
+    """Las lineas de `texto` que dicen algo tecnico."""
+    return sorted({linea.strip()[:120] for linea in texto.splitlines() if TECNICAS_SIMPLE.search(linea)})
+
+
 # nombres propios, comandos y archivos: no cuentan como palabras fuera del glosario
 NO_SON_PALABRAS = re.compile(
     r"[\w./~-]*\w\.(properties|json|jar|zip|sh|py|txt|log|gg)\b|minecraft-server[\w-]*|\[Server\]|--\w[\w-]*|https?://\S+|"

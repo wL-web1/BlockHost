@@ -128,8 +128,8 @@ img { display: block; }
 /* utilidades */
 .oculto { display: none !important; }
 /* lo que esta PC no puede hacer (js/permisos.js) */
-.no-dueno .solo-dueno, .solo-mirar .no-mirar { display: none !important; }
-.no-dueno .categoria:is([data-cat=energia], [data-cat=ram], [data-cat=loader], [data-cat=pc], [data-cat=dormido], [data-cat=chat], [data-cat=crear]),
+.no-dueno .solo-dueno, .solo-mirar .no-mirar, .simple .solo-experto, .simple .categoria:is([data-cat=loader], [data-cat=rendimiento], [data-cat=todos]) { display: none !important; }
+.no-dueno .categoria:is([data-cat=energia], [data-cat=ram], [data-cat=loader], [data-cat=pc], [data-cat=dormido], [data-cat=chat], [data-cat=crear], [data-cat=todos]),
 .solo-mirar .categoria:is([data-cat=mundo], [data-cat=seguridad]) { display: none; }
 .muted { color: var(--suave); }
 .peq { font-size: var(--t-12); }
@@ -318,6 +318,11 @@ label.ctl:hover, .ctl-boton:hover { border-color: var(--borde-fuerte); }
 .pie-cat { display: flex; align-items: center; gap: 10px; }
 
 /* categorias de Ajustes */
+.modo-ver { display: flex; align-items: center; flex-wrap: wrap; gap: var(--e-2) var(--e-4); margin-bottom: var(--e-4); }
+.modo-ver .segmentos { width: 240px; }
+.todos-ajustes .fila-item > :is(input[type=text], select, .ctl-dato) { width: 45%; }
+.todos-ajustes .ctl-dato { text-align: right; overflow-wrap: anywhere; }
+.todos-ajustes code { overflow-wrap: anywhere; }
 .categorias { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--e-3); }
 .categoria { display: flex; align-items: center; gap: var(--e-4); height: 76px; padding: 0 var(--e-5) 0 var(--e-4); text-align: left; cursor: pointer;
   background: var(--sup); border: 1px solid var(--borde); border-radius: var(--r-tarjeta); box-shadow: var(--sombra-1); }

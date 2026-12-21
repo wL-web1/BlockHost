@@ -35,7 +35,7 @@ definir("texturas", {
       masDetalles("Usar un enlace propio",
         el("p", { class: "muted peq" }, "El enlace tiene que descargar el .zip directamente. Dropbox funciona cambiando el final a ?dl=1. Google Drive y MediaFire no funcionan."),
         el("label", { class: "campo" }, el("span", {}, "Enlace de descarga directa"), this.url),
-        el("label", { class: "campo" }, el("span", {}, "Firma SHA-1 (opcional)"), this.sha),
+        el("label", { class: "campo solo-experto" }, el("span", {}, "Firma SHA-1 (opcional)"), this.sha),
         pie(boton("Usar este enlace", "check", "", () => this.usarEnlace()))),
       resultado(this.salida));
   },
@@ -85,7 +85,7 @@ definir("texturas", {
         return el("div", { class: "carta carta-tienda" + (enUso ? " instalado" : "") },
           el("div", { class: "carta-cab" }, imagenRemota(m.icono, orbe("pincel", "morado", true)), el("div", { class: "columna apretada" },
             el("b", { class: "carta-titulo" }, m.titulo), el("span", { class: "muted peq" }, `por ${m.autor || "?"}`))),
-          el("span", { class: "peq recorte" }, m.descripcion),
+          crudo(m.descripcion, "peq recorte"),
           el("div", { class: "grupo-chips" }, chip(miles(m.descargas), "descarga"), (m.versiones || []).length ? chip((m.versiones || []).slice(-1)[0], "cubo") : null),
           el("div", { class: "carta-acciones" }, enUso ? el("span", { class: "pill ok" }, ico("check"), "Instalado")
             : pend ? el("span", { class: "pill aviso" }, ico("reloj"), "Pendiente") : boton("Usar", "check", "mini", () => this.usarModrinth(m)))); }),

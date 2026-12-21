@@ -65,6 +65,46 @@ class PruebaMundosMods(unittest.TestCase):
                 self.assertFalse(self.correr("props-volver", malo)["ok"])
         self.assertEqual(self.props(), PROPS)
 
+    def poner_crudo(self, crudo):
+        with open(os.path.join(self.srv, "server.properties"), "wb") as f:
+            f.write(crudo)
+
+    def leer_crudo(self):
+        with open(os.path.join(self.srv, "server.properties"), "rb") as f:
+            return f.read().replace(b"\r\n", b"\n")
+
+    # lo que alguien escribio a mano: comentarios, huecos, repetidos, una letra vieja y un separador raro
+    A_MANO = ("#Minecraft server properties\n! otra nota = no es un ajuste\n\nmotd=Hola\nmax-tick-time=60000\nallow-flight=false\n"
+              "# max-tick-time=1 (no tocar)\ngenerator-settings={}\ninitial-disabled-packs=\nraro=a\u2028b\n").encode() + b"viejo=caf\xe9\nrcon.password=secreta\nlevel-name=world\n\n"
+
+    def test_el_modo_experto_no_pierde_ajustes_ni_comentarios(self):
+        self.poner_crudo(self.A_MANO)
+        antes = self.correr("props-ver", "max-tick-time", "generator-settings", "initial-disabled-packs")["antes"]
+        self.assertTrue(self.correr("props-libres", json.dumps({"max-tick-time": "-1", "generator-settings": '{"a": "ñ\\\\😀"}', "initial-disabled-packs": " x"}))["ok"])
+        esperado = (self.A_MANO.replace(b"\nmax-tick-time=60000", b"\nmax-tick-time=-1").replace(b"generator-settings={}", b'generator-settings={"a": "\\u00F1\\\\\\\\\\uD83D\\uDE00"}')
+                    .replace(b"initial-disabled-packs=", b"initial-disabled-packs=\\ x"))
+        self.assertEqual(self.leer_crudo(), esperado)
+        dice = {a["clave"]: a["valor"] for a in self.correr("props-todos")["ajustes"]}
+        self.assertEqual((dice["generator-settings"], dice["initial-disabled-packs"]), ('{"a": "ñ\\\\😀"}', " x"))
+        self.assertTrue(self.correr("props-volver", json.dumps(antes))["ok"])
+        self.assertEqual(self.leer_crudo(), self.A_MANO)
+
+    def test_el_modo_experto_ensena_todo_menos_los_secretos(self):
+        self.poner_crudo(self.A_MANO)
+        d = self.correr("props-todos")
+        self.assertEqual([a["clave"] for a in d["ajustes"]],
+                         ["motd", "max-tick-time", "allow-flight", "generator-settings", "initial-disabled-packs", "raro", "viejo", "rcon.password", "level-name"])
+        self.assertEqual([a["clave"] for a in d["ajustes"] if a["fijo"]], ["raro", "viejo", "rcon.password", "level-name"])
+        self.assertNotIn("secreta", json.dumps(d))
+
+    def test_el_modo_experto_no_deja_poner_cualquier_cosa(self):
+        self.poner_crudo(self.A_MANO)
+        for malo in ({"rcon.password": "x"}, {"level-name": "otro"}, {"inventado": "1"}, {"max-tick-time": "mucho"}, {"allow-flight": "quiza"}, {"motd": "a\nrcon.password=x"},
+                     {"generator-settings": "x" * 501}, {"max-tick-time": 5}, {}, []):
+            with self.subTest(malo=malo):
+                self.assertFalse(self.correr("props-libres", json.dumps(malo))["ok"])
+        self.assertEqual(self.leer_crudo(), self.A_MANO)
+
     def test_borrar_mundo_solo_borra_mundos(self):
         self.escribir("a-medias/session.lock", "")          # Minecraft se cayo antes de escribir level.dat
         self.assertTrue(self.correr("borrar-mundo", "a-medias")["ok"])

@@ -36,6 +36,7 @@ PANTALLAS_ROTAS = (
     ("consola y celular", "/api/bedrock", ajuste("bedrock"), {}),
     ("memoria", "/api/memoria", ajuste("ram"), {}),
     ("ajustes del servidor", "/api/mundos", ajuste("mundo"), {}),
+    ("todos los ajustes", "/api/ajustes_todos", ajuste("todos"), {}),
     ("fabric loader", "/api/loader", ajuste("loader"), {"modo": "remoto"}),
     ("rendimiento", "/api/procesos", ajuste("rendimiento"), {"modo": "remoto"}),
     ("seguridad", "/api/seguridad", ajuste("seguridad"), {"modo": "remoto"}),

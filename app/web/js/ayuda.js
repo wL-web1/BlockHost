@@ -58,7 +58,7 @@ definir("ayuda", {
           pasosNum("Instala un túnel como playit.gg en la PC del servidor.", "Copia la dirección que te da.", "Agrégala en Cómo entrar para no perderla."),
           boton("Editar Cómo entrar", "lapiz", "", () => { irA("inicio"); ini().editarDirs(); })),
         caso("ayuda-ip", "pin", "", "Cambió la IP de la PC del servidor",
-          "En el router busca \"Reserva DHCP\" o \"IP fija\" y elige la PC del servidor. Así siempre tiene la misma dirección. Después corrige la dirección de casa en Cómo entrar.",
+          "En el router busca \"IP fija\" y elige la PC del servidor. Así siempre tiene la misma dirección. Después corrige la dirección de casa en Cómo entrar.",
           el("p", { class: "muted" }, "BlockHost la vuelve a encontrar solo. Para que no cambie, reserva la IP en tu router."),
           boton("Editar Cómo entrar", "lapiz", "gris", () => { irA("inicio"); ini().editarDirs(); })),
         caso("ayuda-reporte", "registro", "", "Pedir ayuda", null,

@@ -115,7 +115,7 @@ def error(texto):
 def escribir_seguro(ruta, texto):
     """Se escribe aparte y se cambia de una vez: si se va la luz queda el archivo de antes o el nuevo, nunca medio."""
     tmp = ruta + ".nuevo"
-    with open(tmp, "w", encoding="utf-8") as f:
+    with open(tmp, "w", encoding="utf-8", errors="surrogateescape") as f:
         f.write(texto)
         f.flush()
         os.fsync(f.fileno())
@@ -124,30 +124,44 @@ def escribir_seguro(ruta, texto):
     os.replace(tmp, ruta)
 
 
+def _lineas_props():
+    """Tal cual: una letra que no es UTF-8 (archivo viejo) se guarda igual que estaba."""
+    with open(PROPS, encoding="utf-8", errors="surrogateescape") as f:
+        texto = f.read()
+    return (texto[:-1] if texto.endswith("\n") else texto).split("\n")
+
+
 def leer_props():
     res = {}
-    with open(PROPS, encoding="utf-8") as f:
-        for l in f:
-            if "=" in l and not l.startswith("#"):
-                k, v = l.rstrip("\n").split("=", 1)
-                res[k.strip()] = v
+    for l in _lineas_props():
+        if "=" in l and l[0] not in "#!":
+            k, v = l.split("=", 1)
+            res[k.strip()] = v
     return res
 
 
 def texto_de_java(v):
     """Minecraft guarda los textos con barras (Hola\\: \\u00f1): asi los escribio la persona."""
-    v = re.sub(r"\\u([0-9a-fA-F]{4})", lambda m: chr(int(m.group(1), 16)), v)
-    return re.sub(r"\\(.)", r"\1", v)
+    v = re.sub(r"\\(u[0-9a-fA-F]{4}|.)", lambda m: chr(int(m.group(1)[1:], 16)) if len(m.group(1)) > 1 else {"n": "\n", "t": "\t", "r": "\r"}.get(m.group(1), m.group(1)), v)
+    return v.encode("utf-16", "surrogatepass").decode("utf-16", "replace")          # un emoji va en dos \\u
+
+
+def texto_a_java(v):
+    """Al reves: solo letras de siempre, para que cualquier Java lo lea igual."""
+    v = v.replace("\\", "\\\\")
+    v = "\\" + v if v.startswith(" ") else v
+    crudo = v.encode("utf-16-be")
+    unidades = [int.from_bytes(crudo[i:i + 2], "big") for i in range(0, len(crudo), 2)]
+    return "".join(chr(u) if 32 <= u < 127 else f"\\u{u:04X}" for u in unidades)
 
 
 def escribir_props(cambios):
     """Cambia o agrega cada clave; None quita su linea."""
-    with open(PROPS, encoding="utf-8") as f:
-        lineas = f.read().splitlines()
+    lineas = _lineas_props()
     vistos = set()
     for i, l in enumerate(lineas):
         k = l.split("=", 1)[0].strip()
-        if "=" in l and not l.startswith("#") and k in cambios:
+        if "=" in l and l[0] not in "#!" and k in cambios:
             lineas[i] = None if cambios[k] is None else f"{k}={cambios[k]}"
             vistos.add(k)
     lineas = [l for l in lineas if l is not None] + [f"{k}={v}" for k, v in cambios.items() if k not in vistos and v is not None]
@@ -247,7 +261,53 @@ def props(pares):
 
 
 def _clave_props(k):
-    return k in AJUSTES or k in ("level-name", "level-seed", "level-type")
+    return k in AJUSTES or k in ("level-name", "level-seed", "level-type") or _clave_libre(k)
+
+
+# ---------------------------------------------------------------- todos los ajustes (modo experto)
+# los lleva BlockHost en otra pantalla (mundos, lista blanca, puertos) o son secretos: se ven, sin cambiarlos
+FIJOS = re.compile(r"level-(name|seed|type)|server-(port|ip)|query\.port|enable-rcon|rcon\..*|white-list|enforce-whitelist|management-server-.*|.*(password|secret).*")
+SECRETO = re.compile(r"password|secret")
+
+
+def _clave_libre(k):
+    return bool(isinstance(k, str) and re.fullmatch(r"[a-z0-9][a-z0-9.-]{0,60}", k)) and not FIJOS.fullmatch(k)
+
+
+def props_todos():
+    """Cada ajuste de server.properties, en su orden. Los secretos van sin su valor."""
+    lista = []
+    for k, crudo in leer_props().items():
+        v = "" if SECRETO.search(k) else texto_de_java(crudo)
+        lista.append({"clave": k, "valor": v, "fijo": not _clave_libre(k) or not v.isprintable() or "\ufffd" in v})
+    salir({"ok": True, "ajustes": lista})
+
+
+def valor_libre(k, v, actual):
+    """El valor nuevo es de la misma clase que el que ya estaba: si/no, numero o texto. No se inventan ajustes."""
+    if not _clave_libre(k) or actual is None:
+        error(f"No se puede cambiar '{k}' desde aquí.")
+    if not isinstance(v, str) or len(v) > 500 or not v.isprintable():
+        error("Escribe un texto corto, en una sola línea.")
+    if k == "motd" or k in AJUSTES and AJUSTES[k][0] in ("opcion", "url", "sha1"):
+        return valor_ajuste(k, v)
+    if actual in ("true", "false") and v not in ("true", "false"):
+        error(f"Valor no válido para {k}.")
+    if re.fullmatch(r"-?\d+", actual) and not re.fullmatch(r"-?\d{1,10}", v):
+        error(f"El ajuste {k} tiene que ser un número.")
+    return texto_a_java(v)
+
+
+def props_libres(texto):
+    try:
+        pedidos = json.loads(texto)
+    except ValueError:
+        pedidos = None
+    if not isinstance(pedidos, dict) or not pedidos:
+        error("Esos ajustes no son válidos. Revísalos y prueba otra vez.")
+    actual = leer_props()
+    escribir_props({k: valor_libre(k, v, actual.get(k)) for k, v in pedidos.items()})
+    salir({"ok": True})
 
 
 def props_ver(claves):
@@ -944,6 +1004,10 @@ def main():
         info()
     elif orden == "props" and len(a) >= 2:
         props(a[1:])
+    elif orden == "props-todos":
+        props_todos()
+    elif orden == "props-libres" and len(a) == 2:
+        props_libres(a[1])
     elif orden == "props-ver" and len(a) >= 2:
         props_ver(a[1:])
     elif orden == "props-volver" and len(a) == 2:

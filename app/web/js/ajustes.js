@@ -18,7 +18,9 @@ const AJUSTES_MOVIDOS = {
         if (v === (aj[k] ?? "")) delete this.cambios[k]; else this.cambios[k] = v;
         marcar();
       });
-      return control(t, unidad ? [ctl, el("span", { class: "ctl-unidad" }, unidad)] : ctl);
+      const fila = control(t, unidad ? [ctl, el("span", { class: "ctl-unidad" }, unidad)] : ctl);
+      if (AJUSTES_EXPERTOS.includes(k)) fila.classList.add("solo-experto");
+      return fila;
     });
     marcar();
     vaciar(this.ajustes, filas.length ? filas : el("p", { class: "muted" }, "No se encontraron ajustes."));
@@ -154,6 +156,7 @@ const CATEGORIAS = [
   ["dormido", "luna", "Servidor dormido", "Se apaga solo si nadie juega"],
   ["ram", "ram", "Memoria RAM", "Cuánta memoria usa Minecraft"],
   ["mundo", "varita", "Mundo y reglas del servidor", "Plantillas, mensaje, imagen, dificultad"],
+  ["todos", "lista", "Todos los ajustes", "Cada uno de Minecraft, con buscador"],
   ["loader", "engranaje", "Fabric Loader", "El programa que carga los mods"],
   ["rendimiento", "tareas", "Rendimiento", "Memoria, red y programas de la PC"],
   ["seguridad", "seguridad", "Seguridad", "Revisión y bloqueo con PIN"],
@@ -211,6 +214,7 @@ definir("ajustes", {
           el("span", { class: "espacio" }), boton("Cambiar imagen", "pincel", "mini gris", () => this.cambiarIcono())),
         this.colorServidor = el("div", { class: "ajustes-rejilla" }),
         el("h3", { class: "sub-seccion" }, "Plantillas"), this.plantillas, el("h3", { class: "sub-seccion" }, "Ajustes uno por uno", ayProps.boton), ayProps.texto, this.ajustes, pie(boton("Reglas de juego", "cubo", "gris", () => irA("mundos")), this.btnGuardar)],
+      todos: TodosLosAjustes.panel(this),
       loader: [this.loader],
       pc: [this.cajaPc],
       otras: [this.cajaOtras, pie(this.btnCodigo = boton("Permitir conectar con código", "enlace", "gris oculto", permitirConCodigo),
@@ -225,7 +229,8 @@ definir("ajustes", {
     this.vistaCat = el("div", { class: "vista-cat oculto" },
       el("div", { class: "sub-cab" }, boton("Volver", "volver", "gris", () => this.abrir(null)), this.titulo),
       this.estado, Object.values(this.paneles), resultado(this.salida));
-    vaciar(r, this.rejilla, this.vistaCat);
+    this.menuCat = el("div", {}, Modo.selector(), this.rejilla);
+    vaciar(r, this.menuCat, this.vistaCat);
     document.addEventListener("keydown", ev => {
       if (ev.key === "Escape" && actual === "ajustes" && this.cat && $("#cubiertaModal").classList.contains("oculto")) { this.abrir(null); ev.preventDefault(); }
     });
@@ -238,8 +243,8 @@ definir("ajustes", {
     if (v && !this.paneles[v]) v = null;
     const antes = this.cat; this.cat = v || null;
     if (v) sessionStorage.setItem("catAjustes", v); else sessionStorage.removeItem("catAjustes");
-    this.rejilla.classList.toggle("oculto", !!v); this.vistaCat.classList.toggle("oculto", !v);
-    if (antes !== this.cat && !sinCargar) animarEntrada(v ? this.vistaCat : this.rejilla, v ? "entra-der" : "entra-izq");
+    this.menuCat.classList.toggle("oculto", !!v); this.vistaCat.classList.toggle("oculto", !v);
+    if (antes !== this.cat && !sinCargar) animarEntrada(v ? this.vistaCat : this.menuCat, v ? "entra-der" : "entra-izq");
     for (const [k, p] of Object.entries(this.paneles)) p.classList.toggle("oculto", k !== v);
     const c = CATEGORIAS.find(x => x[0] === v); this.titulo.textContent = c ? c[2] : "";
     if (antes !== this.cat) $(".contenido").scrollTop = 0;
@@ -399,6 +404,7 @@ definir("ajustes", {
     if (c === "bedrock") Bedrock.cargar();
     if (c === "dormido") this.cargarDormido();
     if (c === "ram") this.cargarRam();
+    if (c === "todos") TodosLosAjustes.cargar();
     if (c === "loader") this.cargarLoader();
     if (c === "pc") this.cargarPc();
     if (c === "otras") this.cargarOtras();
