@@ -74,7 +74,26 @@ const ParaJugar = {
     const que = d.modpack ? [this.fila(d.modpack.nombre, d.modpack.version, d.modpack.slug && this.enlace("modpack", d.modpack.slug))]
       : [this.fila(NOMBRE_TIPO[d.tipo], `Minecraft ${d.minecraft}`, null), ...d.mods.map(m => this.fila(m.titulo, "", this.enlace("mod", m.slug)))];
     vaciar($("#paraJugar"), el("p", { class: "muted" }, d.modpack ? "Cada amigo instala este modpack en su PC antes de entrar." : "Cada amigo instala esto en su PC antes de entrar. Va también en la invitación."),
-      el("div", { class: "lista-dirs" }, que));
+      el("div", { class: "lista-dirs" }, que), d.modpack ? null : this.paquete = el("div", { class: "columna", id: "paqueteAmigos" }, this.pedirPaquete()));
+  },
+  // un archivo con esos mods, para que el amigo no los busque uno por uno (app/paquete.py)
+  pedirPaquete() {
+    const b = boton("Guardar el paquete de mods", "descarga", "", async () => {
+      const r = await sinTocar([b], () => api("/api/paquete/guardar", {})).catch(e => aviso(e.message, "mal"));
+      if (r) vaciar(this.paquete, this.guardado(r));
+    });
+    return [el("p", { class: "muted peq" }, "BlockHost los junta en un archivo. Tu amigo lo abre y no tiene que buscar nada."), pie(b)];
+  },
+  PASOS_AMIGO: ["Instala Modrinth App. Es gratis, en modrinth.com/app", "Ábrela, toca el botón + y luego From File. Elige el archivo que te mandé.", "Toca Play y entra al servidor."],
+  guardado(r) {
+    return [alerta("OK", "El paquete está en tu carpeta de Descargas", "Mándaselo a tus amigos por el chat."), crudo(r.archivo, "codigo-ruta"),
+      r.aparte.length ? alerta("AVISO", "Estos no van en el paquete", ["BlockHost no los pudo comprobar. Pregunta a quien los hizo si tus amigos también los necesitan: ", crudo(r.aparte.join(", ")), "."]) : null,
+      el("b", {}, "Lo que hace tu amigo"), el("ol", { class: "ayuda-pasos" }, this.PASOS_AMIGO.map(p => el("li", {}, p))),
+      pie(boton("Copiar pasos", "copiar", "", () => this.copiarPasos()))];
+  },
+  async copiarPasos() {
+    await navigator.clipboard.writeText(this.PASOS_AMIGO.map((p, i) => `${i + 1}. ${tr(p)}`).join("\n"));
+    aviso("Pasos copiados. Pégalos en el chat con tus amigos.");
   },
   fila(nombre, detalle, enlace) {
     return el("div", { class: "fila-dir" }, el("div", { class: "dir-txt" }, el("b", { "data-no-tr": "" }, nombre), detalle ? crudo(detalle, "muted peq") : null),

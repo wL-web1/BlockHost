@@ -465,6 +465,10 @@ class Panel:
         mods = [] if pack or self.tipo != "fabric" else [{"titulo": "Sophisticated Backpacks", "slug": "sophisticated-backpacks"}]
         return {"tipo": self.tipo, "minecraft": MC, "modpack": pack, "mods": mods}
 
+    def paquete(self, d):
+        """Uno de los mods no salio de Modrinth: se dice aparte."""
+        return {"ok": True, "ruta": "C:\\Users\\walter\\Downloads\\Los primos.mrpack", "archivo": "Los primos.mrpack", "mods": 2, "aparte": ["Minimapa de prueba"]}
+
     def versiones(self, d):
         ids = VERSIONES[d["tipo"]]
         lista = [{"id": v, "snapshot": False, "recomendada": v == ids[0]} for v in ids]
@@ -787,6 +791,7 @@ RUTAS = {
     ("POST", "/api/traer/archivo"): Panel.traer,
     ("POST", "/api/traer/carpeta"): Panel.traer,
     ("POST", "/api/para_jugar"): Panel.para_jugar,
+    ("POST", "/api/paquete/guardar"): Panel.paquete,
     ("POST", "/api/memoria"): _fijo(MEMORIA),
     ("POST", "/api/loader"): lambda p, d: {"ok": True, "actual": "0.16.9" if p.fabric_viejo else "0.16.14", "ultima": "0.16.14", "hay_copia": False, "desactualizado": p.fabric_viejo}
     if p.tipo == "fabric" else {"ok": True, "actual": None, "ultima": None, "hay_copia": False, "desactualizado": False},

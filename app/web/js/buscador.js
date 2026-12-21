@@ -9,7 +9,7 @@ const LUGARES_BUSCADOR = {
   "jugadores/lista": ["candado", "Lista blanca", "permitir, dejar entrar, whitelist, solo mis amigos"],
   "jugadores/roles": ["llave", "Roles", "operador, administrador, permisos, op, moderador"],
   "jugadores/estadisticas": ["grafica", "Estadísticas", "horas jugadas, muertes, ranking"],
-  "jugadores/invitar/pc": ["enlace", "Invitar amigos", "cómo entrar, dirección, ip, compartir, internet, túnel, playit"],
+  "jugadores/invitar/pc": ["enlace", "Invitar amigos", "cómo entrar, dirección, ip, compartir, internet, túnel, playit, paquete de mods para amigos"],
   "jugadores/invitar/celular": ["enlace", "Invitar a celular o consola", "bedrock, xbox, playstation, switch, teléfono, código qr"],
   "mundo/mundos": ["red", "Mundos", "crear mundo, traer mundo, cambiar de mundo, semilla, copiar mapa"],
   "mundo/reglas": ["tareas", "Reglas de juego", "dificultad, modo de juego, creativo, supervivencia, pvp"],

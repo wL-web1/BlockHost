@@ -131,6 +131,8 @@ definir("invitar", {
         "Si está en otra casa, que no use la dirección de tu casa."].filter(Boolean).map(x => el("li", {}, x))));
   },
   async arreglar(a) {
+    // "Ver qué necesita" ya esta en esta misma pantalla, mas arriba. Si no se sabe que piden sus mods, la lista de mods
+    if (a.ir === "invitar/pc") return this.necesitan.classList.contains("oculto") ? irA("contenido/mods") : this.necesitan.scrollIntoView({ block: "start" });
     if (a.ir) return irA(a.ir);
     const r = await hacer(a.accion);
     if (r.ok) await this.porQue();

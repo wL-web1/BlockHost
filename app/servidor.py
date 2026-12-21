@@ -48,6 +48,7 @@ import progreso
 from avisos import avisar_aqui, usar_avisos_pc, ver_avisos, ver_avisos_pc, ver_eventos, vigilar
 from botones import ver_botones
 from imagenes import cabeza_jugador, iconos_mods, imagen_modrinth
+import paquete
 from para_jugar import para_jugar
 from lugar import EN_USO
 from nucleo import (
@@ -95,7 +96,7 @@ PUERTOS_VENTANA = (25610, 25611, 25612)      # fuera de los del agente y de los 
 RUTAS_LOCALES = {"/api/ping", "/api/actualizacion", "/api/sesion", "/api/proyecto", "/api/proyecto/guardar",
                  "/api/login", "/api/logout", "/api/imagen", "/api/cabeza", "/api/agente/buscar",
                  "/api/agente/emparejar", "/api/agente/prender", "/api/agente/olvidar", "/api/agente/activar",
-                 "/api/agente/estado_local", "/api/agente/activar_remoto", "/api/abrir_descargas", "/api/abrir_guia", "/api/reporte", "/api/pin", "/api/avisos/pc"}
+                 "/api/agente/estado_local", "/api/agente/activar_remoto", "/api/abrir_descargas", "/api/abrir_guia", "/api/reporte", "/api/paquete/guardar", "/api/pin", "/api/avisos/pc"}
 REPORTE = [""]                      # el ultimo reporte que vio la persona
 ACCIONES_LOCALES = ("copiar_respaldo", "actualizar_blockhost", "reiniciar_actualizacion", "descargar_actualizacion", "actualizar_solo",
                     "abrir_pagina_blockhost", "abrir_tunel", "abrir_guia_consolas")
@@ -294,6 +295,8 @@ class Manejador(BaseHTTPRequestHandler):
                 return self._json(ver_avisos_pc())
             if ruta == "/api/avisos/eventos":
                 return self._json(ver_eventos())
+            if ruta == "/api/paquete":
+                return self._json(paquete.armar()) if SESION._pw is not None else self._json({"error": "sin_sesion"}, 401)
             if ruta == "/api/avisos":
                 return self._json(ver_avisos())
             if ruta == "/api/botones":
@@ -449,6 +452,10 @@ class Manejador(BaseHTTPRequestHandler):
                 return self._json(usar_pin(d))
             if ruta == "/api/avisos/pc" and self._ventana():
                 return self._json(usar_avisos_pc(d))
+            if ruta == "/api/paquete/guardar" and self._ventana():          # los mods para los amigos, en Descargas de esta PC
+                if SESION._pw is None:
+                    return self._json({"error": "sin_sesion"}, 401)
+                return self._json({"ok": True, **paquete.guardar()})
             if ruta == "/api/reporte":             # "Reportar un problema": primero se ve, y luego se guarda ese mismo texto
                 if not self._ventana():
                     return self._json({"error": "BlockHost no encontró eso. Actualízalo en todas tus PCs."}, 404)

@@ -233,6 +233,7 @@ PANTALLAS = (
     Pantalla("invitar", "invitar-abierta", "#pag-invitar .alerta.OK", INVITAR, paso="abierto"),
     Pantalla("invitar", "invitar-por-que", "#pag-invitar .alerta.AVISO .btn", INVITAR, ("#porQue input", "Beto_99"), "#porQue .btn", paso="abierto", angosta=True),
     Pantalla("invitar", "invitar-modpack", "#paraJugar .fila-dir", INVITAR, con_modpack=True, angosta=True),
+    Pantalla("invitar", "invitar-paquete", "#paqueteAmigos .ayuda-pasos", INVITAR, "#paqueteAmigos .btn", paso="abierto", angosta=True),
     Pantalla("invitar", "invitar-tunel-malo", ".error-campo", INVITAR, (".fila-tunel input", "hola"), ".fila-tunel .btn", paso="sin_router", vacio=True, angosta=True),
     Pantalla("invitar", "invitar-tunel", ".pasos-tunel", INVITAR, paso="sin_router", vacio=True, angosta=True),
     Pantalla("invitar", "invitar-celular", "#panelInvitar .qr", *CELULAR, bedrock=BEDROCK, angosta=True),

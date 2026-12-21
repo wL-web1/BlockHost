@@ -9,16 +9,24 @@ from nucleo import SLUG_OK, anotar
 
 CON_MODS = ("fabric", "quilt", "forge", "neoforge")
 PROYECTO_OK = re.compile(r"[A-Za-z0-9]{4,16}")
+DE_UNA_VEZ = 40          # mods por pregunta: la respuesta trae las notas de cada version y pesa
 RECORDADO = {}          # huellas de los mods puestos -> la respuesta
 
 
+def de_modrinth(huellas):
+    """Lo que Modrinth sabe de esos archivos: ({huella: su version}, {proyecto: sus datos})."""
+    versiones, proyectos = {}, []
+    for i in range(0, len(huellas), DE_UNA_VEZ):
+        versiones.update(_modrinth_json("version_files", {"hashes": huellas[i:i + DE_UNA_VEZ], "algorithm": "sha1"}))
+    versiones = {h: v for h, v in versiones.items() if isinstance(v, dict) and PROYECTO_OK.fullmatch(str(v.get("project_id")))}
+    ids = sorted({v["project_id"] for v in versiones.values()})
+    for i in range(0, len(ids), DE_UNA_VEZ):
+        proyectos += _modrinth_json("projects?ids=" + urllib.parse.quote(json.dumps(ids[i:i + DE_UNA_VEZ])))
+    return versiones, {p["id"]: p for p in proyectos}
+
+
 def _que_pide_el_juego(huellas):
-    versiones = _modrinth_json("version_files", {"hashes": huellas, "algorithm": "sha1"})
-    ids = sorted({v["project_id"] for v in versiones.values() if isinstance(v, dict) and PROYECTO_OK.fullmatch(str(v.get("project_id")))})
-    if not ids:
-        return []
-    proyectos = _modrinth_json("projects?ids=" + urllib.parse.quote(json.dumps(ids)))
-    return sorted(({"titulo": str(p.get("title") or p["slug"])[:80], "slug": p["slug"]} for p in proyectos
+    return sorted(({"titulo": str(p.get("title") or p["slug"])[:80], "slug": p["slug"]} for p in de_modrinth(huellas)[1].values()
                    if p.get("client_side") == "required" and SLUG_OK.match(p.get("slug") or "")), key=lambda m: m["titulo"].lower())
 
 

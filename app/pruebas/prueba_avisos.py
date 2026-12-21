@@ -56,6 +56,7 @@ PANTALLAS_ROTAS = (
 ACCIONES_ROTAS = (
     ("apagar", "/api/accion", (".hero [data-foco=prender-apagar]", "#modal .botones .btn:last-child"), {}),
     ("reporte", "/api/reporte", (menu("ayuda"), *REPORTAR), {}),
+    ("paquete para amigos", "/api/paquete/guardar", (pi.INVITAR, "#paqueteAmigos .btn"), {}),
     ("datos de un mundo", "/api/mundos/detalle", (menu("mundo"), ".c-mundo .carta-acciones .btn-solo"), {}),
     ("elegir texturas", "/api/texturas/elegir", (menu("contenido"), "#tab-texturas", TIENDA.format("texturas"), "#pag-texturas .c-tienda .carta-acciones .btn"), {}),
     ("dar un codigo", "/api/agente/codigo", (*ajuste("otras"), "[data-cat=otras] .pie-cat .btn:last-child"), {"modo": "agente"}),

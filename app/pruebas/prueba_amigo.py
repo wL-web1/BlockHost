@@ -33,7 +33,7 @@ class PruebaCausas(unittest.TestCase):
                 ({"firewall": False}, "windows", {"tipo": "firewall_windows"}),
                 ({"maximo": 1}, "lleno", "mundo/reglas"),
                 ({"registro": ["version_distinta"]}, "version", None),
-                ({"registro": ["mods_amigo"]}, "mods", "contenido/mods"),
+                ({"registro": ["mods_amigo"]}, "mods", "invitar/pc"),
                 ({"registro": ["cuenta"]}, "cuenta", None),
                 ({"conectados": ["Beto_99"]}, "dentro", None)):
             with self.subTest(causa):

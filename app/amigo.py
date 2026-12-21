@@ -35,7 +35,7 @@ def causas(d):
     if "version_distinta" in intento:
         lista.append(_causa("version", "Tiene otra versión de Minecraft", f"En el launcher tiene que elegir {version} antes de jugar."))
     if "mods_amigo" in intento:
-        lista.append(_causa("mods", "Le faltan mods", "Tiene que instalar en su PC los mismos mods que usa tu servidor.", {"ir": "contenido/mods", "texto": "Ver mods"}))
+        lista.append(_causa("mods", "Le faltan mods", "El servidor lo saca porque su juego no tiene los mods que usa. Mándale el paquete con lo que necesita.", {"ir": "invitar/pc", "texto": "Ver qué necesita"}))
     if "cuenta" in intento:
         lista.append(_causa("cuenta", "No se pudo comprobar su cuenta", "Que cierre Minecraft y lo abra otra vez con su cuenta oficial."))
     return lista

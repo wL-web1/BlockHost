@@ -73,8 +73,9 @@ REGLAS_DIAG = [
     ("version_distinta", "info", re.compile(QUIEN + r"lost connection: (?:Outdated (client|server)|Incompatible client)[^\n]*"),
      lambda m: (f"{m.group(1)} tiene otra versión de Minecraft", f"{m.group(1)} no pudo entrar porque su juego y el servidor tienen versiones distintas. "
                 "Tiene que abrir Minecraft en la misma versión que el servidor.", None)),
-    ("mods_amigo", "info", re.compile(QUIEN + r"(?:lost connection|disconnected)[^\n]*?(?:requires (?:you to have )?(?:Fabric|Quilt|Forge|NeoForge)|[Mm]ismatched mod|missing mods|Incompatible mod|registry entr)[^\n]*"),
-     lambda m: (f"A {m.group(1)} le faltan mods", f"{m.group(1)} no pudo entrar porque no tiene los mods que usa tu servidor. Tiene que instalar los mismos en su PC.", None)),
+    ("mods_amigo", "info", re.compile(QUIEN + r"(?:lost connection|disconnected)[^\n]*?(?:requires? (?:you to have )?(?:Fabric|Quilt|FML|Forge|NeoForge)|running NeoForge, but you are not|channel mismatch|[Mm]ismatched mod|missing mods|Incompatible mod|registry entr)[^\n]*"),
+     lambda m: (f"A {m.group(1)} le faltan mods", f"El servidor sacó a {m.group(1)} porque su juego no tiene los mods que usa. En Invitar amigos está el paquete para mandárselo.",
+                {"ir": "invitar/pc", "texto": "Ver qué necesita"})),
     ("cuenta", "info", re.compile(QUIEN + r"lost connection: Failed to verify username"),
      lambda m: (f"No se pudo verificar la cuenta de {m.group(1)}", "Los servidores de Microsoft no confirmaron su cuenta. Que abra Minecraft con su cuenta oficial y pruebe en unos minutos.", None)),
 ]
