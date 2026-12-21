@@ -541,8 +541,8 @@ td.cmd { max-width: 300px; overflow: hidden; text-overflow: ellipsis; color: var
 .srv-nombre-fila .btn-nombre { opacity: .55; }
 .hero:hover .btn-nombre, .btn-nombre:focus-visible { opacity: 1; }
 .srv-nombre-campo { font-size: var(--t-24) !important; font-weight: var(--p-negrita); height: 42px !important; width: min(360px, 60vw) !important; letter-spacing: -.02em; }
-.srv-datos { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; font-size: var(--t-13); font-variant-numeric: tabular-nums; }
-.srv-datos .muted + .muted::before { content: ""; display: inline-block; width: 4px; height: 4px; border-radius: var(--r-pixel); background: var(--deshabilitado); margin-right: 14px; vertical-align: middle; }
+.srv-datos { display: flex; align-items: center; gap: 6px 14px; flex-wrap: wrap; font-size: var(--t-13); font-variant-numeric: tabular-nums; }
+.srv-datos .muted:has(+ .muted)::after { content: ""; display: inline-block; width: 4px; height: 4px; border-radius: var(--r-pixel); background: var(--deshabilitado); margin-left: 14px; vertical-align: middle; }
 .nota-dormido { display: flex; align-items: center; gap: var(--e-2); background: var(--dormido-tenue); color: var(--texto); padding: 10px 14px; border-radius: var(--r-item); }
 .nota-dormido .icono { color: var(--dormido); }
 .dir-txt { flex: 1; display: flex; flex-direction: column; min-width: 0; }
