@@ -17,6 +17,10 @@ Programa en español para crear y manejar un servidor de Minecraft en tu casa, s
 - Windows: prender el servidor al iniciar la PC, evitar que la PC se duerma mientras hay jugadores y abrir el puerto en el Firewall
 - Se actualiza solo cuando sale una versión nueva
 
+## Guía para empezar
+
+¿Nunca has hecho un servidor? La [guía](docs/guia/index.html) va paso a paso y con imágenes: instalar, crear, invitar amigos, mods, respaldos y qué hacer si algo falla. También está [en inglés](docs/guia/en/index.html). Por ahora se lee bajando el código y abriendo `docs/guia/index.html` en tu navegador.
+
 ## Descargar
 
 Ve a **[Releases](https://github.com/wL-web1/BlockHost/releases/latest)** y baja `BlockHost-instalar.exe`. Ábrelo y listo: BlockHost queda en el menú de Inicio. No pide permiso de administrador.
@@ -69,6 +73,7 @@ Cada noche GitHub crea servidores de Minecraft de verdad (Vanilla, Paper y Fabri
 | `app/web/` | La interfaz (HTML, CSS y JS, sin librerías); cada pantalla en `js/` |
 | `minipc/` | Scripts que corren donde está el servidor: estado, respaldos, instalador, mods y mundos, vigilante de Windows |
 | `build/` | Archivos para compilar el `.exe` y armar la descarga |
+| `docs/guia/` | La guía. Sus imágenes salen de la app con datos inventados: `python build/capturas.py` las hace otra vez |
 
 ## Licencia
 

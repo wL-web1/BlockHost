@@ -50,7 +50,7 @@ VERSIONES = {"vanilla": _TODAS, "paper": _TODAS, "purpur": _TODAS[:9], "fabric":
 AGENTES = {"a1b2": "PC-SALA", "dormida": "PC-CUARTO", "huella": "PC-RARA"}
 # rutas que contestan aunque no haya un servidor abierto
 SIN_SESION = ("/api/ping", "/api/sesion", "/api/actualizacion", "/api/proyecto", "/api/registro", "/api/login", "/api/logout", "/api/buscar",
-              "/api/prender", "/api/pendientes", "/api/cabeza", "/api/imagen", "/api/abrir_descargas", "/api/reporte")
+              "/api/prender", "/api/pendientes", "/api/cabeza", "/api/imagen", "/api/abrir_descargas", "/api/abrir_guia", "/api/reporte")
 ACCIONES = {*S.ACCIONES_VARIOS, "servicio", "whitelist", "rol", "modo_jugador", "rcon", "mensaje", "expulsar", "teleport", "respaldo_ahora", "borrar_respaldo",
             "copiar_respaldo", "restaurar", "opciones_respaldos", "opciones_windows", "firewall_windows", "despertador", "horarios", "puerto_bedrock", "abrir_guia_consolas", "aceptar_eula", "energia", "matar", "prioridad",
             "regla", "arreglar", "password", "nombre_mensajes", "ajustes_vivo", "lista_mundo", "mundo_renombrar", "mundo_borrar", "mundo_duplicar", "mundo_traer",
@@ -192,7 +192,7 @@ class Panel:
     """Un BlockHost de mentira con su estado en memoria. Se usa con `with` o con cerrar()."""
     ahora = AHORA
 
-    def __init__(self, modo="windows", servidor="prendido", vacio=False, guardados=(), linux=None, actualizacion=None, pendientes=(), puerto=0, otra_red=False, permiso="dueno", fluidez="bien", sin_internet=False, paso="cerrado", pin=None, tipo="fabric", novedades=(), con_modpack=False, varios=False, trabajo=None, bedrock=None, botones=(), discord=False):
+    def __init__(self, modo="windows", servidor="prendido", vacio=False, guardados=(), linux=None, actualizacion=None, pendientes=(), puerto=0, otra_red=False, permiso="dueno", fluidez="bien", sin_internet=False, paso="cerrado", pin=None, tipo="fabric", novedades=(), con_modpack=False, varios=False, trabajo=None, bedrock=None, botones=(), discord=False, guia=False):
         if modo not in MODOS or servidor not in SERVIDOR:
             raise ValueError(f"modo {MODOS} y servidor {SERVIDOR}")
         self.modo = None if modo == "entrada" else modo
@@ -216,7 +216,7 @@ class Panel:
             {"hora": AHORA - 9000, "id": "b2", "pc": "PC-DE-JUAN", "tipo": "pc_nueva", "bien": True, "dato": "Ayudante", "frase": "Entró una PC nueva"}]
         self.arreglados, self.el_pin, self.bloqueada = set(), pin, pin is not None
         self.agente = "a1b2" if modo == "agente" else None
-        self.servidor, self.vacio, self.actualizacion = servidor, vacio, actualizacion
+        self.servidor, self.vacio, self.actualizacion, self.guia = servidor, vacio, actualizacion, guia
         self.guardados = tuple(guardados) or (("a1b2",) if modo == "agente" else ())     # "a1b2", "dormida", "huella" o "ip"
         self.errores, self.llamadas, self._cerrojo = {}, [], threading.Lock()
         self.jugadores = {k: [] for k in _jugadores()} if vacio else _jugadores()
@@ -301,7 +301,7 @@ class Panel:
     def sesion(self, d):
         ip = "ip" in self.guardados or self.modo == "remoto"
         ag = {"id": self.agente, "nombre": AGENTES[self.agente], "modo_real": "windows", "permiso": self.permiso, "protocolo_ok": True} if self.agente else None
-        return {"conectado": self.modo is not None, "modo": self.modo, "puede_local": self.linux, "puede_windows": not self.linux,
+        return {"conectado": self.modo is not None, "modo": self.modo, "puede_local": self.linux, "puede_windows": not self.linux, "guia": self.guia,
                 "host": "192.168.1.60" if ip else "", "usuario": "walter" if ip else "", "usuario_local": "walter", "nombre_mensajes": "Servidor",
                 "macs": [], "sistema": "linux" if self.linux else "windows", "protocolo": S.PROTOCOLO,
                 "ultimo_modo": self.modo if self.modo in ("windows", "local") else "remoto", "agente": ag, "ultimo_agente": None,
@@ -716,6 +716,7 @@ RUTAS = {
     ("POST", "/api/prender"): _fijo({"ok": True, "mensaje": "Se mandó la señal para prender la PC."}),
     ("POST", "/api/buscar"): _fijo({"encontrados": [{"ip": "192.168.1.60", "nombre": "mini-pc", "propia": False}, {"ip": "192.168.1.50", "nombre": "PC-SALA", "propia": True}]}),
     ("POST", "/api/abrir_descargas"): OK,
+    ("POST", "/api/abrir_guia"): OK,
     ("POST", "/api/reporte"): Panel.reporte,
     ("POST", "/api/agente/buscar"): Panel.buscar_agentes,
     ("POST", "/api/agente/emparejar"): Panel.emparejar,

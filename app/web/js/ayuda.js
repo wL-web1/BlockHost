@@ -3,6 +3,7 @@
 
 definir("ayuda", {
   cada: null,
+  cargar() { this.abrirGuia.classList.toggle("oculto", !infoLogin.guia); },       // solo si ya esta publicada en algun lado
   // primero se ve, y luego se guarda o se copia ese mismo texto
   async reportar() {
     aviso("Armando el reporte...");
@@ -33,8 +34,12 @@ definir("ayuda", {
     };
     const opcionEmpezar = (icono, titulo, texto, fn) => el("button", { type: "button", class: "opcion", onclick: fn },
       orbe(icono, "", true), el("div", {}, el("b", {}, titulo), el("span", {}, texto)), ico("flecha", "opcion-flecha"));
+    this.abrirGuia = boton("Abrir la guía", "enlace", "gris mini oculto", () => api("/api/abrir_guia", { idioma: IDIOMAS.actual })
+      .then(x => x.ok ? aviso("Abriendo la guía...") : aviso(x.error, "mal")).catch(e => aviso(e.message, "mal")));
+    this.abrirGuia.id = "abrirGuia";
     vaciar(r,
       barraPag(el("p", { class: "muted" }, "Elige lo que te pasa y sigue los pasos."), el("span", { class: "espacio" }),
+        this.abrirGuia,
         boton("Mostrar primeros pasos", "lista", "gris mini", () => Guia.mostrarPasos())),
       el("div", { class: "rejilla dos ayuda-rejilla" },
         caso("ayuda-empezar", "play", "verde", "Empezar", null,

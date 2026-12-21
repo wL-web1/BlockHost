@@ -1,0 +1,58 @@
+{
+ "inicio": {
+  "es": "Inicio Esta Prendido Apagar Los primos Prendido bien Minecraft jugadores prendido hace Reiniciar Apagar Cómo entrar Editar Invitar Java por internet que comparte los primos joinmc link Java casa Solo conectado misma red Jugando ahora Ver jugadores Alex SofiaCraft Mateo Cómo",
+  "en": "Home This Turn off Los primos Running well Minecraft players for Restart Turn off How join Edit Invite Java por internet que comparte los primos joinmc link Java casa Solo conectado misma red Playing now See players Alex SofiaCraft Mateo How the doing"
+ },
+ "donde": {
+  "es": "Dónde está servidor Minecraft esta Créalo ábrelo aquí otra Contrólalo desde aquí",
+  "en": "Where your Minecraft server this Create open here another Control from here"
+ },
+ "que-jugar": {
+  "es": "Normal Minecraft siempre sin nada extra Con plugins Comandos protecciones Tus amigos instalan nada Con mods Cosas nuevas juego Cada quien pone los mismos mods modpack Muchos mods juntos Cada quien pone mismo modpack",
+  "en": "Normal Regular Minecraft nothing extra With plugins Commands and protections Your friends install nothing With mods New things the game Everyone puts the same mods their modpack Many mods already bundled Everyone installs the same modpack their"
+ },
+ "crear": {
+  "es": "Crea servidor Todo descarga las páginas oficiales Nombre del servidor Minecraft Paper Recomendada Acepto licencia Minecraft EULA Mojang Leer EULA Cambiar versión Más opciones Tarda minutos Atrás Crear servidor",
+  "en": "Create your server Everything downloaded from the official sites Server name Minecraft Paper Recommended accept Mojang Minecraft license EULA Read the EULA Change the version More options takes minutes Back Create server"
+ },
+ "lista-blanca": {
+  "es": "Lista blanca Desactivar lista Agregar Activada solo entran los lista Mateo Alex Diego Builds NombreMuyLargo SofiaCraft",
+  "en": "Whitelist Turn off whitelist Add only players the list can join Mateo Alex Diego Builds NombreMuyLargo SofiaCraft"
+ },
+ "direccion": {
+  "es": "dirección Desde otra casa Java por internet los primos joinmc link casa Java casa Minecraft Multijugador Agregar servidor pegan dirección Copiar invitación Para celular",
+  "en": "Your address From another home Java por internet los primos joinmc link your home Java casa Minecraft Multiplayer Add Server and paste the address Copy invitation For the phone"
+ },
+ "entrada": {
+  "es": "Desde otra casa BlockHost puede abrir entrada router Solo abre Minecraft nada más Abrir entrada",
+  "en": "From another home BlockHost can open the entrance your router Only Minecraft opened nothing else your Open the entrance"
+ },
+ "tunel": {
+  "es": "Desde otra casa router deja abrir entrada solo Usa túnel Instala playit del servidor gratis dirección cambia Crea cuenta sigue sus pasos Abrir playit Crea túnel Elige Minecraft Java deja puerto como está Pega aquí dirección que dio Guardar",
+  "en": "From another home Your router doesn let BlockHost open the entrance Use tunnel Install playit the server free and the address doesn change Create your account and follow its steps Open playit Create tunnel Choose Minecraft Java and leave the port Paste the address gave you here Save"
+ },
+ "por-que": {
+  "es": "amigo puede entrar Escribe nombre BlockHost busca causa Revisar Beto está lista blanca Solo entran los lista Agrégalo dile que pruebe otra vez Dejar entrar Beto",
+  "en": "Can your friend join Type their name and BlockHost finds the cause Check Beto isn the whitelist Only people the list can join Add them and tell them try again Let Beto"
+ },
+ "mods": {
+  "es": "Buscar Populares Rendimiento Utilidades Administración Mecánicas Aventura Generación mundo Almacenamiento Tecnología Criaturas Resultados Lithium por jellysquid compromises game logic optimization mod Instalado FerriteCore por malte Memory usage optimizations Instalar Sophisticated Backpacks por Fancy and functional backpacks mil Los jugadores también tienen que instalar Los Bedrock podrán entrar Instalar",
+  "en": "Search Popular Performance Utilities Management Mechanics Adventure World generation Storage Technology Mobs Results Lithium jellysquid compromises game logic optimization mod Installed FerriteCore malte Memory usage optimizations Install Sophisticated Backpacks Fancy and functional backpacks Players also have install Bedrock players won able join Install"
+ },
+ "respaldos": {
+  "es": "jueves enero hoy más nuevo Restaurar miércoles enero ayer Restaurar martes enero hace días Restaurar lunes enero hace días Restaurar sábado enero hace días Restaurar",
+  "en": "Thursday January today Newest Restore Wednesday January yesterday Restore Tuesday January days ago Restore Monday January days ago Restore Saturday January days ago Restore"
+ },
+ "codigo-dar": {
+  "es": "Agregar otra Dueño Ayudante Solo mirar Puede hacer todo también dar acceso restaurar borrar otra abre BlockHost toca otra luego código vence Cerrar",
+  "en": "Add another Owner Helper View only Can everything including giving access restoring and deleting the other open BlockHost tap another and then Yes The code expires Close"
+ },
+ "codigo-escribir": {
+  "es": "Escribe código Son números Conectar esa abre BlockHost Ajustes Otras PCs Agregar otra Linux sin pantalla código sale terminal Volver",
+  "en": "Enter the code digits Connect that open BlockHost Settings Other PCs Add another Linux without screen the code shows the terminal Back"
+ },
+ "que-paso": {
+  "es": "Qué pasó Copiar para pedir ayuda Ver registro Falta mod que otro necesita mod Chunky necesita Cardinal Components para funcionar está instalado Búscalo Contenido instálalo desactiva Chunky Mods",
+  "en": "What happened Copy ask for help View log mod that another one needs missing The mod Chunky needs Cardinal Components work and isn installed Find Content and install turn off Chunky Mods"
+ }
+}

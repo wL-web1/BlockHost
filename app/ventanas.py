@@ -107,6 +107,7 @@ def abrir_ventana(url):
 
 
 DESCARGAS_URL = f"https://github.com/{REPO}/releases/latest"
+GUIA_URL = ""        # donde esta publicada docs/guia, con / al final. Vacia = todavia en ningun lado, y Ayuda no ofrece abrirla
 
 
 def abrir_url(url):

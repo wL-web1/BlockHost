@@ -1755,6 +1755,8 @@ IDIOMAS.agregar("pt", {
   "Ahí va un número entero.": "Aí vai um número inteiro.",
   "Sin verificar: no está en Modrinth": "Sem verificar: não está no Modrinth",
   "Conectar con otra PC": "Conectar a outro PC",
+  "Abrir la guía": "Abrir o guia",
+  "Abriendo la guía...": "Abrindo o guia...",
 });
 
 // fase 11: menos preguntas y avance de los trabajos largos

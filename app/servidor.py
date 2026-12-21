@@ -68,7 +68,7 @@ from sesiones import (
     vigilar_windows,
 )
 from varios import ACCIONES_VARIOS, accion_varios, retomar, ver_servidores
-from ventanas import DESCARGAS_URL, ES_VENTANA, abrir_url, abrir_ventana, instancia_existente, ventana_propia
+from ventanas import DESCARGAS_URL, ES_VENTANA, GUIA_URL, abrir_url, abrir_ventana, instancia_existente, ventana_propia
 from versiones import detalle_version, versiones_minecraft
 
 # agente.py y linux_agente.py no importan servidor: reciben este modulo como `app` y tambien usan esto
@@ -94,13 +94,21 @@ PUERTOS_VENTANA = (25610, 25611, 25612)      # fuera de los del agente y de los 
 RUTAS_LOCALES = {"/api/ping", "/api/actualizacion", "/api/sesion", "/api/proyecto", "/api/proyecto/guardar",
                  "/api/login", "/api/logout", "/api/imagen", "/api/cabeza", "/api/agente/buscar",
                  "/api/agente/emparejar", "/api/agente/prender", "/api/agente/olvidar", "/api/agente/activar",
-                 "/api/agente/estado_local", "/api/agente/activar_remoto", "/api/abrir_descargas", "/api/reporte", "/api/pin", "/api/avisos/pc"}
+                 "/api/agente/estado_local", "/api/agente/activar_remoto", "/api/abrir_descargas", "/api/abrir_guia", "/api/reporte", "/api/pin", "/api/avisos/pc"}
 REPORTE = [""]                      # el ultimo reporte que vio la persona
 ACCIONES_LOCALES = ("copiar_respaldo", "actualizar_blockhost", "reiniciar_actualizacion", "descargar_actualizacion", "actualizar_solo",
                     "abrir_pagina_blockhost", "abrir_tunel", "abrir_guia_consolas")
 
 
 RECIBEN = {"/api/modpack/archivo": modpacks.recibir, "/api/traer/archivo": traidos.recibir}          # rutas que reciben un archivo tal cual
+
+
+def abrir_guia(d):
+    """Ayuda > Abrir la guia: direccion fija; de la interfaz solo se toma si esta en ingles."""
+    if not GUIA_URL:
+        return {"ok": False, "error": "BlockHost no encontró eso. Actualízalo en todas tus PCs."}
+    abrir_url(GUIA_URL + ("en/" if d.get("idioma") == "en" else ""))
+    return {"ok": True}
 
 
 class ServidorLocal(ThreadingHTTPServer):
@@ -294,7 +302,7 @@ class Manejador(BaseHTTPRequestHandler):
             if ruta == "/api/sesion":
                 conectado = SESION._pw is not None
                 return self._json({"conectado": conectado, "modo": SESION.modo if conectado else None,
-                                   "puede_local": PUEDE_LOCAL, "puede_windows": PUEDE_WINDOWS, "host": CONFIG["host"], "usuario": CONFIG["usuario"],
+                                   "puede_local": PUEDE_LOCAL, "puede_windows": PUEDE_WINDOWS, "guia": bool(GUIA_URL), "host": CONFIG["host"], "usuario": CONFIG["usuario"],
                                    "usuario_local": USUARIO_LOCAL, "nombre_mensajes": CONFIG["nombre_mensajes"],
                                    "macs": CONFIG.get("macs") or [], "sistema": SISTEMA, "protocolo": PROTOCOLO,
                                    "ultimo_modo": CONFIG.get("modo") if CONFIG.get("modo") in ("remoto", "local", "windows") else "remoto",
@@ -450,6 +458,8 @@ class Manejador(BaseHTTPRequestHandler):
             if ruta == "/api/abrir_descargas":     # inicio: "Instala BlockHost en esa PC" (direccion fija, sin datos del usuario)
                 abrir_url(DESCARGAS_URL)
                 return self._json({"ok": True})
+            if ruta == "/api/abrir_guia":
+                return self._json(abrir_guia(d))
             if ruta == "/api/agente/activar_remoto":
                 return self._json(activar_remoto_ssh())
             if ruta == "/api/agente/estado_local":

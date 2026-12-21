@@ -1526,6 +1526,8 @@ IDIOMAS.agregar("en", {
   "Agregarme primero": "Add me first",
   "Lista blanca activada.": "Whitelist turned on.",
   "Elige lo que te pasa y sigue los pasos.": "Pick what's happening and follow the steps.",
+  "Abrir la guía": "Open the guide",
+  "Abriendo la guía...": "Opening the guide...",
   "Mostrar primeros pasos": "Show first steps",
   "Empezar": "Getting started",
   "Crear un servidor en esta PC": "Create a server on this PC",

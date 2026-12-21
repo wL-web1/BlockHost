@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>BlockHost guide: make your own Minecraft server</title>
+  <meta name="description" content="How to run a Minecraft server on your PC and invite your friends, step by step and with no commands.">
+  <meta name="theme-color" content="#eaf4fc" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#11151b" media="(prefers-color-scheme: dark)">
+  <link rel="icon" href="../icono.png">
+  <link rel="alternate" hreflang="es" href="../">
+  <link rel="stylesheet" href="../guia.css">
+</head>
+<body>
+  <a class="saltar" href="#contenido">Skip to content</a>
+  <header class="cielo">
+    <div class="ancho barra">
+      <span class="marca"><img src="../icono.png" alt="" width="36" height="36">BlockHost</span>
+      <a href="../" lang="es" hreflang="es">Español</a>
+    </div>
+    <div class="ancho portada">
+      <div>
+        <h1>Your own Minecraft server, on your PC</h1>
+        <p>BlockHost creates it, looks after it and helps you invite your friends. No commands to learn.</p>
+        <a class="btn" href="https://github.com/wL-web1/BlockHost/releases/latest">Download BlockHost</a>
+      </div>
+      <img class="casas" src="../casas.svg" alt="" width="416" height="156">
+    </div>
+    <div class="suelo"></div>
+  </header>
+
+  <div class="ancho cuerpo">
+    <nav class="indice" aria-label="In this guide">
+      <ol>
+        <li><a href="#antes">Before you start</a></li>
+        <li><a href="#instalar">Install</a></li>
+        <li><a href="#crear">Create the server</a></li>
+        <li><a href="#invitar">Invite friends</a></li>
+        <li><a href="#mods">Mods and plugins</a></li>
+        <li><a href="#respaldos">Backups</a></li>
+        <li><a href="#otra-pc">From another PC</a></li>
+        <li><a href="#mas">More it can do</a></li>
+        <li><a href="#falla">If something fails</a></li>
+      </ol>
+    </nav>
+
+    <main id="contenido" tabindex="-1">
+      <section id="antes">
+        <h2>Before you start</h2>
+        <p>A server is a Minecraft world that stays on so your friends can join. Yours will live on your PC.</p>
+        <ul>
+          <li>You need a PC with Windows 10 or newer. A Linux one works too.</li>
+          <li>To play, everyone uses their own Minecraft Java. Consoles and phones can join too: <a href="#mas">see how</a>.</li>
+          <li>Your friends can play while your PC is on.</li>
+        </ul>
+        <figure><picture>
+          <source media="(prefers-color-scheme: dark)" srcset="../capturas/en/inicio-oscuro.webp">
+          <img src="../capturas/en/inicio-claro.webp" alt="The BlockHost Home screen, with the server on, the address to join and who is playing" width="1100" height="580" loading="lazy">
+        </picture></figure>
+      </section>
+
+      <section id="instalar">
+        <h2>Install</h2>
+        <ol>
+          <li>Go to the <a href="https://github.com/wL-web1/BlockHost/releases/latest">download page</a> and get <code>BlockHost-instalar.exe</code>.</li>
+          <li>Open it. It doesn't ask for administrator permission.</li>
+          <li>Find BlockHost in the Windows menu and open it.</li>
+        </ol>
+        <p class="nota">Do you see “Windows protected your PC”? Tap “More info” and then “Run anyway”. It shows up because the program isn't signed yet. Only get it from the download page.</p>
+        <details>
+          <summary>I have Linux</summary>
+          <div class="adentro">
+            <p>Get <code>BlockHost-linux-x86_64.tar.gz</code>. For a Raspberry Pi, <code>BlockHost-linux-arm64.tar.gz</code>.</p>
+            <p>Unpack it and run <code>./BlockHost/instalar.sh</code>. It will be in your applications menu.</p>
+          </div>
+        </details>
+      </section>
+
+      <section id="crear">
+        <h2>Create the server</h2>
+        <p>When you open BlockHost, tap <b>On this PC</b>.</p>
+        <figure><picture>
+          <source media="(prefers-color-scheme: dark)" srcset="../capturas/en/donde-oscuro.webp">
+          <img src="../capturas/en/donde-claro.webp" alt="The first question: Where is your Minecraft server? On this PC or on another PC" width="508" height="360" loading="lazy">
+        </picture></figure>
+        <p>Then choose what you want to play. Not sure? Choose <b>Normal</b>: you can change it later without losing the world.</p>
+        <figure><picture>
+          <source media="(prefers-color-scheme: dark)" srcset="../capturas/en/que-jugar-oscuro.webp">
+          <img src="../capturas/en/que-jugar-claro.webp" alt="Four options to choose from: Normal, With plugins, With mods and A modpack" width="614" height="499" loading="lazy">
+        </picture></figure>
+        <p>Give it a name, read and accept the <a href="https://aka.ms/MinecraftEULA">Minecraft license</a>, and tap <b>Create server</b>. It takes 5 to 15 minutes.</p>
+        <figure><picture>
+          <source media="(prefers-color-scheme: dark)" srcset="../capturas/en/crear-oscuro.webp">
+          <img src="../capturas/en/crear-claro.webp" alt="The screen to create the server: the name, the Minecraft license and the Create server button" width="614" height="591" loading="lazy">
+        </picture></figure>
+        <p>When it finishes, your server is already on.</p>
+        <h3>Do you already have a server or a world?</h3>
+        <p>Tap <b>Bring a server or world I already have</b>. It works with a server from another program or from Aternos, or a world of yours or from Realms. It gets copied: the original isn't touched.</p>
+      </section>
+
+      <section id="invitar">
+        <h2>Invite friends</h2>
+        <p>First put them on the whitelist, so only the people you choose can join. It's in <b>Players</b>, <b>Whitelist</b>: tap <b>Add</b> and type their Minecraft name.</p>
+        <figure><picture>
+          <source media="(prefers-color-scheme: dark)" srcset="../capturas/en/lista-blanca-oscuro.webp">
+          <img src="../capturas/en/lista-blanca-claro.webp" alt="The whitelist with five players and the Add button" width="614" height="248" loading="lazy">
+        </picture></figure>
+
+        <h3 id="casa">If they are at your home</h3>
+        <ol>
+          <li>On Windows, open <b>Settings</b>, <b>This PC</b>, and tap <b>Open port</b>. You only do it once.</li>
+          <li>On Home tap <b>Invite</b> and then <b>Copy invitation</b>. Send it in your chat.</li>
+          <li>In Minecraft, your friend goes to “Multiplayer”, taps “Add Server” and pastes the address.</li>
+        </ol>
+        <figure><picture>
+          <source media="(prefers-color-scheme: dark)" srcset="../capturas/en/direccion-oscuro.webp">
+          <img src="../capturas/en/direccion-claro.webp" alt="Your address to invite people, with the Copy invitation button and a code for the phone" width="614" height="523" loading="lazy">
+        </picture></figure>
+
+        <h3 id="internet">If they are at another home</h3>
+        <p>On the same screen, find <b>From another home</b> and tap <b>Open the entrance</b>. BlockHost asks your router to let Minecraft through, and nothing else.</p>
+        <figure><picture>
+          <source media="(prefers-color-scheme: dark)" srcset="../capturas/en/entrada-oscuro.webp">
+          <img src="../capturas/en/entrada-claro.webp" alt="The From another home card, with the Open the entrance button" width="614" height="211" loading="lazy">
+        </picture></figure>
+        <p>If your router can't, BlockHost guides you to use <a href="https://playit.gg/download">playit.gg</a>. It's free: it makes a tunnel, and your friends join through it.</p>
+        <figure><picture>
+          <source media="(prefers-color-scheme: dark)" srcset="../capturas/en/tunel-oscuro.webp">
+          <img src="../capturas/en/tunel-claro.webp" alt="The three tunnel steps: install playit.gg, create a tunnel and paste the address" width="614" height="411" loading="lazy">
+        </picture></figure>
+        <p class="nota">Your internet address is like your home address: only give it to your friends.</p>
+      </section>
+
+      <section id="mods">
+        <h2>Mods and plugins</h2>
+        <p>Mods add things to the game. Plugins add commands and protections, and your friends install nothing.</p>
+        <ol>
+          <li>Open <b>Content</b> and search for what you want. You only see what works on your server.</li>
+          <li>Tap <b>Install</b>. The server restarts on its own.</li>
+          <li>If it says players also have to install it, let them know. It's in the invitation.</li>
+        </ol>
+        <figure><picture>
+          <source media="(prefers-color-scheme: dark)" srcset="../capturas/en/mods-oscuro.webp">
+          <img src="../capturas/en/mods-claro.webp" alt="The mod search, with the results and the Install button" width="614" height="873" loading="lazy">
+        </picture></figure>
+        <p>If the server doesn't turn on with the new mod, BlockHost removes it and everything stays as it was.</p>
+        <p>On Windows, BlockHost locks Minecraft in so mods can't read your files. Check how it's doing in <b>Settings</b>, <b>Security</b>.</p>
+      </section>
+
+      <section id="respaldos">
+        <h2>Backups</h2>
+        <p>A backup is a copy of your world. BlockHost makes one every day, with nothing for you to do.</p>
+        <ol>
+          <li>Did something go wrong? Open <b>Backups</b> and find the day you want to go back to.</li>
+          <li>Tap <b>Restore</b>. The server turns off for a few minutes.</li>
+          <li>The current world isn't deleted: it's kept separately.</li>
+        </ol>
+        <figure><picture>
+          <source media="(prefers-color-scheme: dark)" srcset="../capturas/en/respaldos-oscuro.webp">
+          <img src="../capturas/en/respaldos-claro.webp" alt="The list of backups, one per day, each with its Restore button" width="614" height="409" loading="lazy">
+        </picture></figure>
+        <p>With <b>Second copy</b>, each backup also goes to a USB drive or another disk. That way you don't lose everything if your PC's disk breaks.</p>
+      </section>
+
+      <section id="otra-pc">
+        <h2>Manage it from another PC</h2>
+        <p>You can leave the server on one PC and manage it from another. Both have to be on your home network.</p>
+        <ol>
+          <li>Install BlockHost on both.</li>
+          <li>On the server PC, open <b>Settings</b>, <b>Other PCs</b>, and tap <b>Add another PC</b>. You get a 6-digit code.</li>
+          <li>On the other PC, tap <b>On another PC</b> and then <b>Yes</b>. Type the code.</li>
+        </ol>
+        <figure><picture>
+          <source media="(prefers-color-scheme: dark)" srcset="../capturas/en/codigo-dar-oscuro.webp">
+          <img src="../capturas/en/codigo-dar-claro.webp" alt="The Add another PC window, with a 6-digit code and the permissions Owner, Helper and View only" width="548" height="381" loading="lazy">
+        </picture></figure>
+        <figure><picture>
+          <source media="(prefers-color-scheme: dark)" srcset="../capturas/en/codigo-escribir-oscuro.webp">
+          <img src="../capturas/en/codigo-escribir-claro.webp" alt="The screen on the other PC to type the 6 digits of the code" width="508" height="483" loading="lazy">
+        </picture></figure>
+        <p>You decide what it can do: <b>Owner</b> can do everything, <b>Helper</b> helps day to day and <b>View only</b> changes nothing.</p>
+      </section>
+
+      <section id="mas">
+        <h2>More it can do</h2>
+        <p>All of this is in <b>Settings</b>.</p>
+        <dl>
+          <div><dt><b>Console and phone</b></dt>
+            <dd>Your friends join from Xbox, PlayStation, Switch or their phone with their Xbox account. It doesn't work with every type of server: it tells you right there.</dd></div>
+          <div><dt><b>Schedules</b></dt>
+            <dd>The server turns on, turns off or restarts on its own at the time you choose. It warns in the chat first.</dd></div>
+          <div><dt><b>Change the version</b></dt>
+            <dd>Move to a newer Minecraft version or another type, with the same world. It makes a backup first.</dd></div>
+          <div><dt><b>Create another server</b></dt>
+            <dd>You can have several on the same PC, each with its own world, mods and backups.</dd></div>
+          <div><dt><b>Expert</b></dt>
+            <dd>At the very top of Settings. Shows the console and every Minecraft setting, with search.</dd></div>
+        </dl>
+      </section>
+
+      <section id="falla">
+        <h2>If something fails</h2>
+        <div class="casos">
+          <details open>
+            <summary>The server doesn't turn on</summary>
+            <div class="adentro">
+              <p>Look at the <b>What happened</b> card on Home. It says the cause, and it almost always has a button that fixes it.</p>
+              <figure><picture>
+          <source media="(prefers-color-scheme: dark)" srcset="../capturas/en/que-paso-oscuro.webp">
+          <img src="../capturas/en/que-paso-claro.webp" alt="The What happened card says a mod that another one needs is missing, with the Go to Mods button" width="614" height="223" loading="lazy">
+        </picture></figure>
+            </div>
+          </details>
+          <details open>
+            <summary>My friend can't join</summary>
+            <div class="adentro">
+              <p>On Home tap <b>Invite</b>. At the bottom, type their name and tap <b>Check</b>. BlockHost finds the cause.</p>
+              <figure><picture>
+          <source media="(prefers-color-scheme: dark)" srcset="../capturas/en/por-que-oscuro.webp">
+          <img src="../capturas/en/por-que-claro.webp" alt="The check says the friend isn't on the whitelist, with a button to let them in" width="614" height="296" loading="lazy">
+        </picture></figure>
+            </div>
+          </details>
+          <details>
+            <summary>I want to go back to how it was</summary>
+            <div class="adentro"><p>Open <b>Backups</b>, choose the day and tap <b>Restore</b>. <a href="#respaldos">Here it is step by step</a>.</p></div>
+          </details>
+          <details>
+            <summary>I can't find the other PC</summary>
+            <div class="adentro"><p>Check that it's on and on the same network. If the code expired, ask for a new one.</p></div>
+          </details>
+          <details>
+            <summary>None of this worked</summary>
+            <div class="adentro"><p>Open <b>Help</b> and tap <b>Report a problem</b>. It makes a file without passwords or personal data, to give to whoever helps you.</p></div>
+          </details>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <footer>
+    <div class="ancho">
+      <p>BlockHost is free and its <a href="https://github.com/wL-web1/BlockHost">code is open</a>. The names and addresses in the pictures are made up.</p>
+      <p>BlockHost isn't an official Minecraft product. It isn't approved by or associated with Mojang or Microsoft.</p>
+    </div>
+  </footer>
+</body>
+</html>

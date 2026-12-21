@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Guía de BlockHost: haz tu servidor de Minecraft</title>
+  <meta name="description" content="Cómo hacer un servidor de Minecraft en tu PC e invitar a tus amigos, paso a paso y sin saber de comandos.">
+  <meta name="theme-color" content="#eaf4fc" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#11151b" media="(prefers-color-scheme: dark)">
+  <link rel="icon" href="icono.png">
+  <link rel="alternate" hreflang="en" href="en/">
+  <link rel="stylesheet" href="guia.css">
+</head>
+<body>
+  <a class="saltar" href="#contenido">Ir al contenido</a>
+  <header class="cielo">
+    <div class="ancho barra">
+      <span class="marca"><img src="icono.png" alt="" width="36" height="36">BlockHost</span>
+      <a href="en/" lang="en" hreflang="en">English</a>
+    </div>
+    <div class="ancho portada">
+      <div>
+        <h1>Tu propio servidor de Minecraft, en tu PC</h1>
+        <p>BlockHost lo crea, lo cuida y te ayuda a invitar a tus amigos. No hay que saber de comandos.</p>
+        <a class="btn" href="https://github.com/wL-web1/BlockHost/releases/latest">Descargar BlockHost</a>
+      </div>
+      <img class="casas" src="casas.svg" alt="" width="416" height="156">
+    </div>
+    <div class="suelo"></div>
+  </header>
+
+  <div class="ancho cuerpo">
+    <nav class="indice" aria-label="En esta guía">
+      <ol>
+        <li><a href="#antes">Antes de empezar</a></li>
+        <li><a href="#instalar">Instalar</a></li>
+        <li><a href="#crear">Crear el servidor</a></li>
+        <li><a href="#invitar">Invitar amigos</a></li>
+        <li><a href="#mods">Mods y plugins</a></li>
+        <li><a href="#respaldos">Respaldos</a></li>
+        <li><a href="#otra-pc">Desde otra PC</a></li>
+        <li><a href="#mas">Más cosas que hace</a></li>
+        <li><a href="#falla">Si algo falla</a></li>
+      </ol>
+    </nav>
+
+    <main id="contenido" tabindex="-1">
+      <section id="antes">
+        <h2>Antes de empezar</h2>
+        <p>Un servidor es un mundo de Minecraft que se queda prendido para que entren tus amigos. El tuyo va a vivir en tu PC.</p>
+        <ul>
+          <li>Necesitas una PC con Windows 10 o más nuevo. También sirve una con Linux.</li>
+          <li>Para jugar, cada quien usa su Minecraft Java. Con consola o celular también se puede: <a href="#mas">mira cómo</a>.</li>
+          <li>Tus amigos pueden jugar mientras tu PC esté prendida.</li>
+        </ul>
+        <figure><picture>
+          <source media="(prefers-color-scheme: dark)" srcset="capturas/es/inicio-oscuro.webp">
+          <img src="capturas/es/inicio-claro.webp" alt="La pantalla de Inicio de BlockHost, con el servidor prendido, la dirección para entrar y quién está jugando" width="1100" height="580" loading="lazy">
+        </picture></figure>
+      </section>
+
+      <section id="instalar">
+        <h2>Instalar</h2>
+        <ol>
+          <li>Entra a la <a href="https://github.com/wL-web1/BlockHost/releases/latest">página de descargas</a> y baja <code>BlockHost-instalar.exe</code>.</li>
+          <li>Ábrelo. No pide permiso de administrador.</li>
+          <li>Busca BlockHost en el menú de Windows y ábrelo.</li>
+        </ol>
+        <p class="nota">¿Sale el aviso «Windows protegió su PC»? Toca «Más información» y luego «Ejecutar de todas formas». Sale porque el programa todavía no está firmado. Bájalo solo de la página de descargas.</p>
+        <details>
+          <summary>Tengo Linux</summary>
+          <div class="adentro">
+            <p>Baja <code>BlockHost-linux-x86_64.tar.gz</code>. Para una Raspberry Pi, <code>BlockHost-linux-arm64.tar.gz</code>.</p>
+            <p>Descomprímelo y corre <code>./BlockHost/instalar.sh</code>. Queda en tu menú de aplicaciones.</p>
+          </div>
+        </details>
+      </section>
+
+      <section id="crear">
+        <h2>Crear el servidor</h2>
+        <p>Al abrir BlockHost, toca <b>En esta PC</b>.</p>
+        <figure><picture>
+          <source media="(prefers-color-scheme: dark)" srcset="capturas/es/donde-oscuro.webp">
+          <img src="capturas/es/donde-claro.webp" alt="La primera pregunta: ¿Dónde está tu servidor de Minecraft? En esta PC o en otra PC" width="508" height="390" loading="lazy">
+        </picture></figure>
+        <p>Luego elige qué quieres jugar. ¿No sabes cuál? Elige <b>Normal</b>: después se puede cambiar sin perder el mundo.</p>
+        <figure><picture>
+          <source media="(prefers-color-scheme: dark)" srcset="capturas/es/que-jugar-oscuro.webp">
+          <img src="capturas/es/que-jugar-claro.webp" alt="Cuatro opciones para elegir: Normal, Con plugins, Con mods y Un modpack" width="614" height="499" loading="lazy">
+        </picture></figure>
+        <p>Ponle nombre, lee y acepta la <a href="https://aka.ms/MinecraftEULA">licencia de Minecraft</a>, y toca <b>Crear servidor</b>. Tarda de 5 a 15 minutos.</p>
+        <figure><picture>
+          <source media="(prefers-color-scheme: dark)" srcset="capturas/es/crear-oscuro.webp">
+          <img src="capturas/es/crear-claro.webp" alt="La pantalla para crear el servidor: el nombre, la licencia de Minecraft y el botón Crear servidor" width="614" height="591" loading="lazy">
+        </picture></figure>
+        <p>Cuando termina, tu servidor ya está prendido.</p>
+        <h3>¿Ya tienes un servidor o un mundo?</h3>
+        <p>Toca <b>Traer un servidor o un mundo que ya tengo</b>. Sirve un servidor de otro programa o de Aternos, o un mundo tuyo o de Realms. Se copia: el original no se toca.</p>
+      </section>
+
+      <section id="invitar">
+        <h2>Invitar amigos</h2>
+        <p>Primero ponlos en la lista blanca. Así solo entra quien tú digas. Está en <b>Jugadores</b>, <b>Lista blanca</b>: toca <b>Agregar</b> y escribe su nombre en Minecraft.</p>
+        <figure><picture>
+          <source media="(prefers-color-scheme: dark)" srcset="capturas/es/lista-blanca-oscuro.webp">
+          <img src="capturas/es/lista-blanca-claro.webp" alt="La lista blanca con cinco jugadores y el botón Agregar" width="614" height="248" loading="lazy">
+        </picture></figure>
+
+        <h3 id="casa">Si están en tu casa</h3>
+        <ol>
+          <li>En Windows, abre <b>Ajustes</b>, <b>Esta PC</b>, y toca <b>Abrir puerto</b>. Se hace una sola vez.</li>
+          <li>En Inicio toca <b>Invitar</b> y luego <b>Copiar invitación</b>. Mándala por el chat.</li>
+          <li>En Minecraft, tu amigo entra a «Multijugador», toca «Agregar servidor» y pega la dirección.</li>
+        </ol>
+        <figure><picture>
+          <source media="(prefers-color-scheme: dark)" srcset="capturas/es/direccion-oscuro.webp">
+          <img src="capturas/es/direccion-claro.webp" alt="Tu dirección para invitar, con el botón Copiar invitación y un código para el celular" width="614" height="523" loading="lazy">
+        </picture></figure>
+
+        <h3 id="internet">Si están en otra casa</h3>
+        <p>En la misma pantalla, busca <b>Desde otra casa</b> y toca <b>Abrir la entrada</b>. BlockHost le pide a tu router que deje pasar a Minecraft, y nada más.</p>
+        <figure><picture>
+          <source media="(prefers-color-scheme: dark)" srcset="capturas/es/entrada-oscuro.webp">
+          <img src="capturas/es/entrada-claro.webp" alt="La tarjeta Desde otra casa, con el botón Abrir la entrada" width="614" height="211" loading="lazy">
+        </picture></figure>
+        <p>Si tu router no puede, BlockHost te guía para usar <a href="https://playit.gg/download">playit.gg</a>. Es gratis: hace un túnel, y tus amigos entran por ahí.</p>
+        <figure><picture>
+          <source media="(prefers-color-scheme: dark)" srcset="capturas/es/tunel-oscuro.webp">
+          <img src="capturas/es/tunel-claro.webp" alt="Los tres pasos del túnel: instalar playit.gg, crear un túnel y pegar la dirección" width="614" height="411" loading="lazy">
+        </picture></figure>
+        <p class="nota">Tu dirección para internet es como la de tu casa: dásela solo a tus amigos.</p>
+      </section>
+
+      <section id="mods">
+        <h2>Mods y plugins</h2>
+        <p>Los mods agregan cosas al juego. Los plugins agregan comandos y protecciones, y tus amigos no instalan nada.</p>
+        <ol>
+          <li>Abre <b>Contenido</b> y busca lo que quieras. Solo sale lo que sirve en tu servidor.</li>
+          <li>Toca <b>Instalar</b>. El servidor se reinicia solo.</li>
+          <li>Si dice que los jugadores también lo tienen que instalar, avísales. Va en la invitación.</li>
+        </ol>
+        <figure><picture>
+          <source media="(prefers-color-scheme: dark)" srcset="capturas/es/mods-oscuro.webp">
+          <img src="capturas/es/mods-claro.webp" alt="La búsqueda de mods, con los resultados y el botón Instalar" width="614" height="909" loading="lazy">
+        </picture></figure>
+        <p>Si el servidor no prende con el mod nuevo, BlockHost lo quita y todo queda como estaba.</p>
+        <p>En Windows, BlockHost encierra Minecraft para que los mods no puedan leer tus archivos. Mira cómo está en <b>Ajustes</b>, <b>Seguridad</b>.</p>
+      </section>
+
+      <section id="respaldos">
+        <h2>Respaldos</h2>
+        <p>Un respaldo es una copia de tu mundo. BlockHost hace uno cada día, sin que hagas nada.</p>
+        <ol>
+          <li>¿Algo salió mal? Abre <b>Respaldos</b> y busca el día al que quieres volver.</li>
+          <li>Toca <b>Restaurar</b>. El servidor se apaga unos minutos.</li>
+          <li>El mundo de ahora no se borra: se guarda aparte.</li>
+        </ol>
+        <figure><picture>
+          <source media="(prefers-color-scheme: dark)" srcset="capturas/es/respaldos-oscuro.webp">
+          <img src="capturas/es/respaldos-claro.webp" alt="La lista de respaldos, uno por día, cada uno con su botón Restaurar" width="614" height="409" loading="lazy">
+        </picture></figure>
+        <p>Con <b>Segunda copia</b>, cada respaldo va también a una USB o a otro disco. Así no pierdes todo si se daña el de tu PC.</p>
+      </section>
+
+      <section id="otra-pc">
+        <h2>Manejarlo desde otra PC</h2>
+        <p>Puedes dejar el servidor en una PC y manejarlo desde otra. Las dos tienen que estar en la red de tu casa.</p>
+        <ol>
+          <li>Instala BlockHost en las dos.</li>
+          <li>En la PC del servidor, abre <b>Ajustes</b>, <b>Otras PCs</b>, y toca <b>Agregar otra PC</b>. Sale un código de 6 números.</li>
+          <li>En la otra PC, toca <b>En otra PC</b> y luego <b>Sí</b>. Escribe el código.</li>
+        </ol>
+        <figure><picture>
+          <source media="(prefers-color-scheme: dark)" srcset="capturas/es/codigo-dar-oscuro.webp">
+          <img src="capturas/es/codigo-dar-claro.webp" alt="La ventana Agregar otra PC, con un código de 6 números y los permisos Dueño, Ayudante y Solo mirar" width="548" height="381" loading="lazy">
+        </picture></figure>
+        <figure><picture>
+          <source media="(prefers-color-scheme: dark)" srcset="capturas/es/codigo-escribir-oscuro.webp">
+          <img src="capturas/es/codigo-escribir-claro.webp" alt="La pantalla de la otra PC para escribir los 6 números del código" width="508" height="483" loading="lazy">
+        </picture></figure>
+        <p>Tú decides qué puede hacer: <b>Dueño</b> puede todo, <b>Ayudante</b> ayuda en el día a día y <b>Solo mirar</b> no cambia nada.</p>
+      </section>
+
+      <section id="mas">
+        <h2>Más cosas que hace</h2>
+        <p>Todo esto está en <b>Ajustes</b>.</p>
+        <dl>
+          <div><dt><b>Consola y celular</b></dt>
+            <dd>Tus amigos entran desde Xbox, PlayStation, Switch o el celular con su cuenta de Xbox. No sirve en todos los tipos de servidor: ahí mismo te dice.</dd></div>
+          <div><dt><b>Horarios</b></dt>
+            <dd>El servidor se prende, se apaga o se reinicia solo a la hora que digas. Antes avisa en el chat.</dd></div>
+          <div><dt><b>Cambiar la versión</b></dt>
+            <dd>Pasa a otra versión más nueva de Minecraft o a otro tipo, con el mismo mundo. Antes hace un respaldo.</dd></div>
+          <div><dt><b>Crear otro servidor</b></dt>
+            <dd>Puedes tener varios en la misma PC, cada uno con su mundo, sus mods y sus respaldos.</dd></div>
+          <div><dt><b>Experto</b></dt>
+            <dd>Hasta arriba de Ajustes. Muestra la consola y cada ajuste de Minecraft, con buscador.</dd></div>
+        </dl>
+      </section>
+
+      <section id="falla">
+        <h2>Si algo falla</h2>
+        <div class="casos">
+          <details open>
+            <summary>El servidor no prende</summary>
+            <div class="adentro">
+              <p>Mira la tarjeta <b>Qué pasó</b> en Inicio. Dice la causa y casi siempre trae un botón que la arregla.</p>
+              <figure><picture>
+          <source media="(prefers-color-scheme: dark)" srcset="capturas/es/que-paso-oscuro.webp">
+          <img src="capturas/es/que-paso-claro.webp" alt="La tarjeta Qué pasó dice que falta un mod que otro necesita, con el botón Ir a Mods" width="614" height="223" loading="lazy">
+        </picture></figure>
+            </div>
+          </details>
+          <details open>
+            <summary>Mi amigo no puede entrar</summary>
+            <div class="adentro">
+              <p>En Inicio toca <b>Invitar</b>. Hasta abajo, escribe su nombre y toca <b>Revisar</b>. BlockHost busca la causa.</p>
+              <figure><picture>
+          <source media="(prefers-color-scheme: dark)" srcset="capturas/es/por-que-oscuro.webp">
+          <img src="capturas/es/por-que-claro.webp" alt="La revisión dice que el amigo no está en la lista blanca, con un botón para dejarlo entrar" width="614" height="296" loading="lazy">
+        </picture></figure>
+            </div>
+          </details>
+          <details>
+            <summary>Quiero volver a como estaba antes</summary>
+            <div class="adentro"><p>Abre <b>Respaldos</b>, elige el día y toca <b>Restaurar</b>. <a href="#respaldos">Aquí está paso a paso</a>.</p></div>
+          </details>
+          <details>
+            <summary>No encuentro la otra PC</summary>
+            <div class="adentro"><p>Revisa que esté prendida y en la misma red. Si el código venció, pide uno nuevo.</p></div>
+          </details>
+          <details>
+            <summary>Nada de esto sirvió</summary>
+            <div class="adentro"><p>Abre <b>Ayuda</b> y toca <b>Reportar un problema</b>. Arma un archivo sin contraseñas ni datos tuyos, para dárselo a quien te ayude.</p></div>
+          </details>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <footer>
+    <div class="ancho">
+      <p>BlockHost es gratis y su <a href="https://github.com/wL-web1/BlockHost">código está a la vista</a>. Los nombres y direcciones de las imágenes son inventados.</p>
+      <p>BlockHost no es un producto oficial de Minecraft. No está aprobado ni asociado con Mojang ni Microsoft.</p>
+    </div>
+  </footer>
+</body>
+</html>
