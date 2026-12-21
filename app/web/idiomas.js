@@ -1,20 +1,28 @@
-/* BlockHost - idiomas. El texto del programa esta escrito en espanol; en ingles cada texto se busca en
-   idiomas/en.js (la interfaz) e idiomas/en-servidor.js (mensajes del programa). Lo que no tenga traduccion queda igual.
-   Idioma: localStorage "idioma" = "auto" (el del dispositivo) | "es" | "en". */
+/* BlockHost - idiomas. El texto del programa esta escrito en espanol; en otro idioma cada texto se busca en
+   idiomas/<idioma>.js (la interfaz) e idiomas/<idioma>-servidor.js (mensajes del programa). Lo que no tenga traduccion queda igual.
+   Para agregar un idioma: su linea en LISTA y sus archivos. Ver docs/TRADUCIR.md.
+   Idioma: localStorage "idioma" = "auto" (el del dispositivo) | uno de LISTA. */
 "use strict";
 const IDIOMAS = (() => {
-  const DISPONIBLES = ["es", "en"];
+  // cada uno en su propio idioma, asi quien no entiende el actual reconoce el suyo
+  const LISTA = {
+    es: "Español",
+    en: "English",
+    pt: "Português (Brasil)",
+  };
+  const ORIGINAL = "es", SI_NO_ESTA = "en";      // en el que esta escrito todo, y el de quien no habla ninguno de la lista
+  const conocido = v => Object.hasOwn(LISTA, v);
   const ATRIBUTOS = ["title", "placeholder", "aria-label", "alt"];
   const SALTAR = new Set(["SCRIPT", "STYLE", "CODE", "TEXTAREA", "PRE"]);
-  const dic = { en: new Map() }, patrones = { en: [] };
+  const dic = {}, patrones = {};
   const LIMITE_CACHE = 4000;
   let cache = new Map();             // texto normalizado -> traduccion (o null si no hay)
   const salidas = new Set();         // textos ya traducidos: no se vuelven a buscar
 
-  const elegido = () => { try { const v = localStorage.getItem("idioma"); return v === "es" || v === "en" ? v : "auto"; } catch (_) { return "auto"; } };
+  const elegido = () => { try { const v = localStorage.getItem("idioma"); return conocido(v) ? v : "auto"; } catch (_) { return "auto"; } };
   const delDispositivo = () => {
     const lista = (navigator.languages && navigator.languages.length) ? navigator.languages : [navigator.language || ""];
-    return String(lista[0] || "").toLowerCase().startsWith("es") ? "es" : "en";
+    return lista.map(v => String(v).toLowerCase().split("-")[0]).find(conocido) || SI_NO_ESTA;
   };
   const pref = elegido();
   const actual = pref === "auto" ? delDispositivo() : pref;
@@ -23,6 +31,9 @@ const IDIOMAS = (() => {
     const n = String(navigator.language || "");
     return n.toLowerCase().startsWith(actual) ? n : actual;
   })();
+
+  // solo se cargan los textos del idioma en uso; van aqui, antes que los demas guiones de index.html
+  if (actual !== ORIGINAL) for (const f of [actual, actual + "-servidor"]) document.write(`<script src="/idiomas/${f}.js"></script>`);
 
   const normalizar = s => s.replace(/\s+/g, " ").trim();
   const TIENE_LETRAS = /[A-Za-zÀ-ÿ]/;
@@ -43,7 +54,7 @@ const IDIOMAS = (() => {
   }
 
   function buscar(clave) {
-    if (actual === "es" || !clave || !TIENE_LETRAS.test(clave)) return null;
+    if (actual === ORIGINAL || !clave || !TIENE_LETRAS.test(clave)) return null;
     const d = dic[actual];
     if (!d) return null;
     if (d.has(clave)) return d.get(clave);
@@ -59,7 +70,7 @@ const IDIOMAS = (() => {
 
   // traduce un texto conservando los espacios de las puntas (para trozos como "Hola " + nombre)
   function tr(texto) {
-    if (actual === "es" || typeof texto !== "string" || !texto) return texto;
+    if (actual === ORIGINAL || typeof texto !== "string" || !texto) return texto;
     const m = texto.match(/^(\s*)([\s\S]*?)(\s*)$/);
     // varias lineas (mensajes largos del programa): si el texto entero no esta tal cual, linea por linea
     if (m[2].includes("\n") && !(dic[actual] && dic[actual].has(normalizar(m[2])))) {
@@ -79,13 +90,17 @@ const IDIOMAS = (() => {
     const r = tr(v);
     if (r !== v) { puestos.set(nodo, r); nodo.nodeValue = r; }
   }
+  const atributosPuestos = new WeakMap();      // elemento -> { atributo: lo que puso la traduccion }: "Rojo" es "Red", pero "Red" es "Network"
+  function traducirAtributo(e, a) {
+    const v = e.getAttribute(a), ya = atributosPuestos.get(e);
+    if (!v || (ya && ya[a] === v)) return;
+    const r = tr(v);
+    if (r === v) return;
+    atributosPuestos.set(e, { ...ya, [a]: r });
+    e.setAttribute(a, r);
+  }
   function traducirAtributos(e) {
-    for (const a of ATRIBUTOS) {
-      const v = e.getAttribute(a);
-      if (!v) continue;
-      const r = tr(v);
-      if (r !== v) e.setAttribute(a, r);
-    }
+    for (const a of ATRIBUTOS) traducirAtributo(e, a);
   }
   function traducirArbol(raiz) {
     if (raiz.nodeType === 3) return traducirTexto(raiz);
@@ -102,16 +117,13 @@ const IDIOMAS = (() => {
   function vigilar() {
     document.documentElement.lang = actual;
     document.title = tr(document.title);
-    if (actual === "es") return;
+    if (actual === ORIGINAL) return;
     traducirArbol(document.body);
     new MutationObserver(cambios => {
       for (const c of cambios) {
         if (c.type === "childList") c.addedNodes.forEach(traducirArbol);
         else if (c.type === "characterData") traducirTexto(c.target);
-        else if (c.type === "attributes" && !saltar(c.target)) {
-          const v = c.target.getAttribute(c.attributeName), r = v ? tr(v) : v;
-          if (r !== v) c.target.setAttribute(c.attributeName, r);
-        }
+        else if (c.type === "attributes" && !saltar(c.target)) traducirAtributo(c.target, c.attributeName);
       }
     }).observe(document.body, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ATRIBUTOS });
   }
@@ -124,6 +136,6 @@ const IDIOMAS = (() => {
 
   // para las pruebas: si el texto tiene traduccion (exacta o por patron)
   const cubre = texto => buscar(normalizar(String(texto))) !== null;
-  return { actual, preferido: pref, local, disponibles: DISPONIBLES, delDispositivo, agregar, tr, cubre, traducirArbol, vigilar, cambiar };
+  return { actual, preferido: pref, local, nombres: LISTA, delDispositivo, agregar, tr, cubre, traducirArbol, vigilar, cambiar };
 })();
 const tr = IDIOMAS.tr;

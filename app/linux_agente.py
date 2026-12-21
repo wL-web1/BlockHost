@@ -12,6 +12,7 @@ import subprocess
 import sys
 import time
 
+import idiomas
 from hijos import entorno_hijo
 from raiz_cliente import PW_MALA_SUDO
 
@@ -106,13 +107,12 @@ def _escribir_acceso(nombre, texto):
 
 def crear_acceso_menu(exe):
     """Pone BlockHost, y como quitarlo, en el menu de aplicaciones. Devuelve la ruta del .desktop de BlockHost."""
-    import instalado          # hasta aqui: es quien usa este modulo
-    desinstalar = instalado.Callado(instalado.idioma_de_la_pc()).texto("menu")
+    textos = idiomas.de("instalado")[idiomas.de_la_pc()]
     icono = f"Icon={os.path.join(os.path.dirname(exe), 'icono.png')}\n"
-    _escribir_acceso("blockhost-desinstalar.desktop", f"[Desktop Entry]\nType=Application\nName={desinstalar}\n"
+    _escribir_acceso("blockhost-desinstalar.desktop", f"[Desktop Entry]\nType=Application\nName={textos['menu']}\n"
                      f"Exec={_comillas_exec(exe)} --desinstalar --menu\n{icono}Terminal=true\nCategories=Settings;\n")
-    return _escribir_acceso("blockhost.desktop", "[Desktop Entry]\nType=Application\nName=BlockHost\nComment=Controla tu servidor de Minecraft\n"
-                            f"Exec={_comillas_exec(exe)}\n{icono}Terminal=false\nCategories=Game;Utility;\n")
+    return _escribir_acceso("blockhost.desktop", "[Desktop Entry]\nType=Application\nName=BlockHost\n"
+                            f"Comment={textos['programa']}\nExec={_comillas_exec(exe)}\n{icono}Terminal=false\nCategories=Game;Utility;\n")
 
 
 def reiniciar_agente(correr=subprocess.run):

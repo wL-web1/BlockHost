@@ -1,7 +1,7 @@
 """Saca de app/*.py y minipc/*.py los textos que ve la persona (errores, avisos, titulos, pasos del instalador...).
 
     cd app && python pruebas/extraer_mensajes.py             # todos
-    cd app && python pruebas/extraer_mensajes.py --faltan    # los que no tienen traduccion en web/idiomas/en-servidor.js
+    cd app && python pruebas/extraer_mensajes.py --faltan    # los que no tienen traduccion en algun idioma
 
 `mensajes()` -> [(archivo, linea, texto)]: lo que va entre llaves (o con %s, %d) sale como "7", y un texto con
 `"a" if x else "b"` sale una vez por cada caso. Se queda con todo lo que parece una frase; lo que no es para la
@@ -37,8 +37,7 @@ NO_SON = [re.compile(p) for p in (
     r"^\s*\W*(CPU|RAM|Temperatura max|Disco|Red|Reparto|Log|Mods|MOTD|TPS|EN LINEA|FUERA DE LINEA)\b.*[:|(]",
 )]
 # privacidad.py: lo que busca en los registros. reporte.py: el archivo que lee quien ayuda (siempre en espanol)
-# instalado.py y textos_avisos.py traen sus textos en los dos idiomas: los revisan prueba_desinstalar.py y sus pruebas
-SIN_MENSAJES = {"privacidad.py", "reporte.py", "instalado.py", "textos_avisos.py"}
+SIN_MENSAJES = {"privacidad.py", "reporte.py"}
 INFORMES = {"imprimir", "imprimir_jugadores"}            # el informe de novamc.py en la terminal: solo numeros y nombres tecnicos
 PALABRA = re.compile(r"[A-Za-zÁÉÍÓÚÜÑáéíóúüñ]{2,}")
 CLAVES = {"mensaje", "error", "titulo", "detalle", "texto", "aviso", "nota", "para", "confirmar"}
@@ -153,7 +152,7 @@ if __name__ == "__main__":
     if "--faltan" in sys.argv:
         sys.path.insert(0, AQUI)
         import extraer_textos
-        faltan = set(extraer_textos.sin_traduccion([t for _, _, t in lista]))
-        lista = [m for m in lista if m[2] in faltan]
+        faltan = {i: set(extraer_textos.sin_traduccion([t for _, _, t in lista], i)) for i in extraer_textos.traducidos()}
+        lista = [(a, n, t + "   (falta: " + ", ".join(i for i in faltan if t in faltan[i]) + ")") for a, n, t in lista if any(t in f for f in faltan.values())]
     for archivo, linea, texto in lista:
         print(f"{archivo}:{linea}: {texto!r}")

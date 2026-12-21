@@ -35,7 +35,7 @@ definir("instalar", {
     this.cuerpo = el("div", { class: "inst" });
     vaciar(r, this.cuerpo);
     const m = $("#menuInstalar"); m.setAttribute("aria-label", "Crear servidor"); const tip = $(".tip", m); if (tip) tip.textContent = "Crear servidor";
-    this.sel = { para: null, pack: null, tipo: null, version: null, loader: null, suya: false, snapshots: false, motd: "Servidor de mis amigos", ram: null,
+    this.sel = { para: null, pack: null, tipo: null, version: null, loader: null, suya: false, snapshots: false, motd: tr("Servidor de mis amigos"), ram: null,
       modo: "survival", dificultad: "easy", max: 10, jugador: "", eula: false, reemplazar: false };
     this.paso = 1; this.listas = {}; this.detalles = {};
   },

@@ -55,6 +55,6 @@ function panelApariencia(tema) {
       grupoApariencia("acento", "Color"), grupoApariencia("letra", "Tamaño de letra"),
       grupoApariencia("espacio", "Espacio entre cosas"), grupoApariencia("aero", "Brillo y cielo")),
     muestraApariencia(),
-    el("p", { class: "muted peq" }, `Automático usa el idioma de esta PC (${NOMBRES_IDIOMA[IDIOMAS.delDispositivo()]}).`),
+    el("p", { class: "muted peq" }, `Automático usa el idioma de esta PC (${IDIOMAS.nombres[IDIOMAS.delDispositivo()]}).`),
     pie(volver)];
 }

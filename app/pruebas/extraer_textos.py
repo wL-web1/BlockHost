@@ -1,6 +1,6 @@
 """Saca de app.js, js/*.js e index.html los textos que ve la persona (para revisar que todos tengan traduccion).
 
-    cd app && python pruebas/extraer_textos.py          # lista los textos sin traduccion al ingles
+    cd app && python pruebas/extraer_textos.py          # lista los textos que faltan en cada idioma
 
 No es una prueba: lo usan prueba_idiomas.py, prueba_textos.py y quien agrega textos nuevos.
 """
@@ -236,16 +236,48 @@ def claves_de(archivo):
     return exactas + patrones
 
 
-def sin_traduccion(textos):
-    """Pregunta a node cuales textos no cambian con el idioma en ingles. None si no hay node."""
+def lista():
+    """{idioma: nombre} de la LISTA de idiomas.js: los que ofrece BlockHost."""
+    with open(os.path.join(WEB, "idiomas.js"), encoding="utf-8") as f:
+        dentro = re.search(r"const LISTA = \{(.*?)\};", f.read(), re.S).group(1)
+    return dict(re.findall(r'(\w+): "([^"]+)"', dentro))
+
+
+def traducidos():
+    """Todos menos el espanol, que es en el que esta escrito BlockHost."""
+    return [i for i in lista() if i != "es"]
+
+
+def preguntar(datos, *orden):
+    """Lo que contesta revisar_idiomas.js. None si no hay node."""
     node = shutil.which("node")
     if not node:
         return None
-    guion = os.path.join(AQUI, "revisar_idiomas.js")
-    r = subprocess.run([node, guion, WEB], input=json.dumps(textos), capture_output=True, text=True, encoding="utf-8")
+    r = subprocess.run([node, os.path.join(AQUI, "revisar_idiomas.js"), WEB, *orden], input=json.dumps(datos), capture_output=True, text=True, encoding="utf-8")
     if r.returncode:
         raise RuntimeError(r.stderr)
     return json.loads(r.stdout)
+
+
+# palabras y letras que solo son del espanol. A cada idioma se le suman las suyas: "de" y "que" no delatan nada en portugues
+_SOLO_ESPANOL = r"[ñ¿¡]|\b(el|los|las|del|y|una|con|muy|hay|ya|también|todavía|aquí|puedes?|mis|pudo|otra vez|respaldos?|jugador(?:es)?|carpeta|prender|apagado|prendido)\b|\b\w+ción\b"
+_ESPANOL_EN = {"en": r"[áéíóú]|\b(de|que|la|servidor|mundo|no se|esta|otra)\b", "pt": r"\b(en|un|otr[oa]s?|tus?|sus?|sin|nada que|la|lo|su|más|está[ns]?n|cuando)\b"}
+_NO_CUENTA = re.compile(r"\{\w+\}|--servidor|minecraft-server-anterior|-antes-de-restaurar-|usuario:root|mods-respaldo-\d|D:.Respaldos|ajustes/mundo|Type y |"
+                        + "|".join(("Español", "English", "Português")))
+
+
+def pedazos_en_espanol(texto, idioma):
+    """Las palabras en espanol que quedaron en `texto`, que ya deberia estar en `idioma`."""
+    todo = "|".join(filter(None, (_SOLO_ESPANOL, _ESPANOL_EN.get(idioma))))
+    return [m.group(0) for m in re.finditer(todo, _NO_CUENTA.sub("", texto), re.I)]
+
+
+def sin_traduccion(textos, idioma="en"):
+    return preguntar(textos, idioma)
+
+
+def traducir(textos, idioma):
+    return preguntar(textos, idioma, "--traducir")
 
 
 if __name__ == "__main__":
@@ -253,6 +285,7 @@ if __name__ == "__main__":
     todos = textos_visibles()
     if "--todos" in sys.argv:
         print("\n".join(todos)); sys.exit()
-    faltan = sin_traduccion(todos)
-    print("\n".join(faltan or []))
-    print(f"# {len(todos) - len(faltan or [])} de {len(todos)} con traduccion", file=sys.stderr)
+    for idioma in traducidos():
+        faltan = sin_traduccion(todos, idioma) or []
+        print("\n".join(f"{idioma}: {t}" for t in faltan))
+        print(f"# {idioma}: {len(todos) - len(faltan)} de {len(todos)} con traduccion", file=sys.stderr)

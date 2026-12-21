@@ -18,12 +18,12 @@ import urllib.request
 from collections import deque
 
 import burbuja
+import idiomas
 import pareo
 from agente import _tomar_lock
 from nucleo import DATOS, NOMBRE_OK, VERSION, anotar
 from proyecto import clave_servidor, proyecto
 from sesiones import SESION
-from textos_avisos import TEXTOS
 from ventanas import ES_VENTANA
 
 AVISOS_F = os.path.join(DATOS, "avisos.json")               # los de Discord: van con la PC que vigila
@@ -34,6 +34,7 @@ OYENTE_S = 90                    # una ventana que pregunto hace menos de esto s
 YA_DICHO_S = 600                 # quien se cae y vuelve a entrar no se anuncia otra vez
 RECIEN_DIAS = 0.1                # un respaldo de hoy, no uno viejo que quedo de primero al borrar otro
 EVENTOS = ("prendio", "apago", "cayo", "entro", "respaldo")
+TEXTOS = idiomas.de("avisos")        # ahi no traduce la pantalla
 DE_FABRICA = ("prendio", "cayo", "entro")
 
 VEZ = secrets.token_hex(4)       # cambia si el programa se reinicia: los numeros de evento empiezan de nuevo

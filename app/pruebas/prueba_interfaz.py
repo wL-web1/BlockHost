@@ -8,11 +8,14 @@ Para agregar una pantalla: una linea mas en PANTALLAS.
 import os, sys, tempfile, unittest
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import extraer_textos  # noqa: E402
 from falso.navegador import CAPTURAS, Navegador, SinNavegador, comparar  # noqa: E402
 from falso.panel import Panel  # noqa: E402
 from prueba_textos import palabras_tecnicas  # noqa: E402
 
 ANGOSTA = (700, 800)
+CON_DOS_TEMAS = ("es", "en")
+MAS_IDIOMAS = [i for i in extraer_textos.lista() if i not in CON_DOS_TEMAS]
 
 
 # ---------------------------------------------------------------- las pantallas
@@ -275,11 +278,31 @@ class PruebaPantallas(ConNavegador):
         self.revisar([x for x in PANTALLAS if x.angosta], f"angosta-{idioma}", "oscuro", idioma, tamano=ANGOSTA)
 
 
+class PruebaMasIdiomas(ConNavegador):
+    """Los demas idiomas de la LISTA de idiomas.js, en un solo tema: aqui importa que nada se desborde."""
+
+    def zona(self, zona):
+        for idioma in MAS_IDIOMAS:
+            self.revisar([x for x in PANTALLAS if x.zona == zona], f"oscuro-{idioma}", "oscuro", idioma)
+
+    def test_entrada(self): self.zona("entrada")
+    def test_inicio(self): self.zona("inicio")
+    def test_contenido(self): self.zona("contenido")
+    def test_ajustes(self): self.zona("ajustes")
+    def test_crear(self): self.zona("crear")
+    def test_invitar(self): self.zona("invitar")
+
+    def test_ventana_angosta(self):
+        for idioma in MAS_IDIOMAS:
+            self.revisar([x for x in PANTALLAS if x.angosta], f"angosta-{idioma}", "oscuro", idioma, tamano=ANGOSTA)
+
+
 class PruebaTabla(unittest.TestCase):
     def test_ninguna_pantalla_se_queda_sin_abrir(self):
         for zona in {x.zona for x in PANTALLAS}:
+            self.assertTrue(hasattr(PruebaMasIdiomas, f"test_{zona}"), f"falta test_{zona}")
             for tema in ("oscuro", "claro"):
-                for idioma in ("es", "en"):
+                for idioma in CON_DOS_TEMAS:
                     self.assertTrue(hasattr(PruebaPantallas, f"test_{tema}_{idioma}_{zona}"), f"falta test_{tema}_{idioma}_{zona}")
         nombres = [x.nombre for x in PANTALLAS]
         self.assertEqual(len(nombres), len(set(nombres)), "dos pantallas con el mismo nombre se pisan la captura")

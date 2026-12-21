@@ -11,8 +11,8 @@ CANALES = ("msedge", "chrome", None)       # None = el Chromium de "playwright i
 # sin tarjeta de video tarda la mitad con muchos a la vez; las demas hacen que la misma pantalla salga igual pixel por pixel
 OPCIONES = ("--disable-gpu", "--disable-partial-raster", "--disable-lcd-text", "--disable-checker-imaging",
             "--run-all-compositor-stages-before-draw", "--force-color-profile=srgb")
-LOCAL = {"es": "es-MX", "en": "en-US"}
-ESPERA_MS = 20000      # las maquinas de GitHub son lentas, y esta tambien si corre varias revisiones a la vez
+LOCAL = {"es": "es-MX", "en": "en-US", "pt": "pt-BR"}
+ESPERA_MS = 45000      # las maquinas de GitHub son lentas, y esta tambien si corre varias revisiones a la vez
 
 # cuenta las llamadas a la API en curso (hasta tener la respuesta entera), para saber cuando la pantalla ya termino de cargar
 CONTAR_LLAMADAS = """(() => {
@@ -113,11 +113,11 @@ class Navegador:
         return Pagina(self.pestanas[clave], panel)
 
     def _pestana(self, tema, idioma, tamano, primera_vez, experto):
-        contexto = self.navegador.new_context(viewport={"width": tamano[0], "height": tamano[1]}, locale=LOCAL[idioma], timezone_id="America/Mexico_City",
+        contexto = self.navegador.new_context(viewport={"width": tamano[0], "height": tamano[1]}, locale=LOCAL.get(idioma, idioma), timezone_id="America/Mexico_City",
                                               color_scheme="dark" if tema == "oscuro" else "light", reduced_motion="reduce", device_scale_factor=1)
         contexto.set_default_timeout(ESPERA_MS)
         contexto.add_init_script(CONTAR_LLAMADAS)
-        contexto.add_init_script(f"if (location.protocol === 'http:') {{ localStorage.setItem('tema', '{tema}'); localStorage.setItem('idioma', '{idioma}'); }}")
+        contexto.add_init_script(f"if (location.protocol === 'http:') {{ localStorage.setItem('tema', '{tema}'); if (!localStorage.getItem('idioma')) localStorage.setItem('idioma', '{idioma}'); }}")
         if experto is not None:          # None: como lo decide la pantalla sola
             contexto.add_init_script(f"if (location.protocol === 'http:' && !localStorage.getItem('modo')) localStorage.setItem('modo', '{'experto' if experto else 'simple'}')")
         if not primera_vez:      # el recorrido taparia todas las demas pantallas

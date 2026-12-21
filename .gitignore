@@ -14,6 +14,7 @@
 /docs/*
 !/docs/DISENO.md
 !/docs/TEXTOS.md
+!/docs/TRADUCIR.md
 
 /app/*
 !/app/*.py

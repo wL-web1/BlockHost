@@ -1,14 +1,11 @@
-"""Todo mensaje de Python que llega a la app tiene ingles en web/idiomas/en-servidor.js.
+"""Todo mensaje de Python que llega a la app tiene traduccion en web/idiomas/<idioma>-servidor.js, en cada idioma.
 (Las palabras, tildes y largo los vigila prueba_textos.py.)
 
     cd app && python -m unittest pruebas.prueba_mensajes
     cd app && python pruebas/extraer_mensajes.py --faltan      los que faltan, con su archivo
 """
-import json
 import os
-import re
 import shutil
-import subprocess
 import sys
 import unittest
 
@@ -20,7 +17,7 @@ import extraer_textos  # noqa: E402
 NODE = shutil.which("node")
 # se leen en la terminal de Linux o en Discord: la app nunca los traduce
 SOLO_TERMINAL = {"minipc/alerta_discord.py", "minipc/seguridad.sh", "minipc/instalar-respaldos.sh"}
-SIN_INGLES = {
+SIN_TRADUCIR = {
     # lo que imprime `BlockHost --servidor` / `--codigo` en la terminal
     "Contraseña de Linux (solo para instalar el acceso con código): ",
     "\nTu PC: 7\n\n    Código:  7\n\nEn la otra PC abre BlockHost, toca En otra PC y luego Sí",
@@ -57,7 +54,7 @@ ARMADOS = {
 
 def _para_la_app():
     """[(archivo, linea, texto)] de lo que puede salir en la app, con los textos armados ya completos."""
-    return [(a, n, t) for a, n, texto in extraer_mensajes.mensajes() if a not in SOLO_TERMINAL and texto not in SIN_INGLES
+    return [(a, n, t) for a, n, texto in extraer_mensajes.mensajes() if a not in SOLO_TERMINAL and texto not in SIN_TRADUCIR
             for t in ARMADOS.get(texto, [texto])]
 
 
@@ -65,23 +62,24 @@ def _para_la_app():
 class PruebaMensajes(unittest.TestCase):
     maxDiff = None
 
-    def test_todos_tienen_ingles(self):
+    def test_todos_tienen_traduccion(self):
         lista = _para_la_app()
         self.assertGreater(len(lista), 400)
-        faltan = set(extraer_textos.sin_traduccion([t for _, _, t in lista]))
-        self.assertFalse(faltan, "sin ingles en en-servidor.js:\n" + "\n".join(f"{a}:{n}  {t!r}" for a, n, t in lista if t in faltan))
+        for idioma in extraer_textos.traducidos():
+            with self.subTest(idioma):
+                faltan = set(extraer_textos.sin_traduccion([t for _, _, t in lista], idioma))
+                self.assertFalse(faltan, f"faltan en {idioma}-servidor.js:\n" + "\n".join(f"{a}:{n}  {t!r}" for a, n, t in lista if t in faltan))
 
-    def test_el_ingles_no_deja_pedazos_en_espanol(self):
+    def test_no_quedan_pedazos_en_espanol(self):
         textos = sorted({t for _, _, t in _para_la_app()})
-        r = subprocess.run([NODE, os.path.join(AQUI, "revisar_idiomas.js"), extraer_textos.WEB, "--traducir"], input=json.dumps(textos),
-                           capture_output=True, text=True, encoding="utf-8", check=True)
-        espanol = re.compile(r"[áéíóúñ¿¡]|\b(el|la|los|de|que|servidor|mundo|no se|otra|esta)\b", re.I)
-        malos = [f"{t!r} -> {en!r}" for t, en in zip(textos, json.loads(r.stdout)) if espanol.search(en.replace("--servidor", "").replace("-antes-de-restaurar-", ""))]
-        self.assertFalse(malos, "\n".join(malos))
+        for idioma in extraer_textos.traducidos():
+            with self.subTest(idioma):
+                malos = [f"{t!r} -> {r!r}" for t, r in zip(textos, extraer_textos.traducir(textos, idioma)) if extraer_textos.pedazos_en_espanol(r, idioma)]
+                self.assertFalse(malos, "\n".join(malos))
 
     def test_las_excepciones_siguen_existiendo(self):
         textos = {t for _, _, t in extraer_mensajes.mensajes()}
-        self.assertEqual((SIN_INGLES | set(ARMADOS)) - textos, set())
+        self.assertEqual((SIN_TRADUCIR | set(ARMADOS)) - textos, set())
 
 
 if __name__ == "__main__":

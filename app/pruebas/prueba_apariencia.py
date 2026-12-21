@@ -3,9 +3,10 @@
 import base64, os, re, sys, unittest
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import extraer_textos  # noqa: E402
 from falso.panel import Panel, S  # noqa: E402
 from prueba_css import contraste, encima, leer, rgb, tokens  # noqa: E402
-from prueba_interfaz import PANTALLAS, ConNavegador, ajuste, andar, menu  # noqa: E402
+from prueba_interfaz import MAS_IDIOMAS, PANTALLAS, ConNavegador, ajuste, andar, menu  # noqa: E402
 
 JS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "web", "js", "apariencia.js")
 MINIMA = (1040, 700)            # lo mas chica que puede ser la ventana (min_size en ventanas.py)
@@ -109,6 +110,10 @@ class PruebaLetraGrande(ConNavegador):
                 self.assertEqual(g.p.evaluate(CORTADOS), [])
                 self.assertEqual(g.problemas(), [])
 
+    def mas(self, zona):
+        for idioma in MAS_IDIOMAS:
+            self.zona(zona, idioma)
+
     def test_entrada(self): self.zona("entrada")
     def test_inicio(self): self.zona("inicio")
     def test_contenido(self): self.zona("contenido")
@@ -119,6 +124,12 @@ class PruebaLetraGrande(ConNavegador):
     def test_en_contenido(self): self.zona("contenido", "en")
     def test_en_ajustes(self): self.zona("ajustes", "en")
     def test_en_crear(self): self.zona("crear", "en")
+    def test_mas_idiomas_entrada(self): self.mas("entrada")
+    def test_mas_idiomas_inicio(self): self.mas("inicio")
+    def test_mas_idiomas_contenido(self): self.mas("contenido")
+    def test_mas_idiomas_ajustes(self): self.mas("ajustes")
+    def test_mas_idiomas_crear(self): self.mas("crear")
+    def test_mas_idiomas_invitar(self): self.mas("invitar")
 
     def test_todas_las_zonas_se_revisan(self):
         for zona in {x.zona for x in PANTALLAS}:
@@ -188,6 +199,41 @@ class PruebaPantalla(ConNavegador):
                     for letra in ("--texto", "--suave", "--tenue"):
                         peor = min(contraste(rgb(v(letra)), c) for c in colores)
                         self.assertGreaterEqual(round(peor, 2), TEXTO, letra)
+
+
+class PruebaElegirIdioma(ConNavegador):
+    def nombres(self, g, caja):
+        return g.p.locator(f"{caja} .segmentos.varios .segmento").all_inner_texts()
+
+    def test_la_primera_vez_usa_el_de_la_pc(self):
+        for idioma, dice in (("es", "Esta PC"), ("en", "This PC"), ("pt", "Este PC")):
+            with self.subTest(idioma), Panel() as panel, self.navegador.abrir(panel, idioma=idioma) as g:
+                g.p.evaluate("localStorage.setItem('idioma', 'auto')")          # igual que sin guardar nada
+                g.p.reload()
+                g.quieta()
+                self.assertEqual(g.p.evaluate("[IDIOMAS.preferido, IDIOMAS.actual, document.documentElement.lang]"), ["auto", idioma, idioma])
+                self.assertEqual(g.p.locator("#infoConexion").inner_text().strip(), dice)
+
+    def test_se_cambia_en_la_entrada(self):
+        with Panel(modo="entrada") as panel, self.navegador.abrir(panel) as g:
+            self.assertEqual(g.p.locator("#btnIdiomaBv").inner_text().strip(), "Español")
+            g.tocar("#btnIdiomaBv")
+            self.assertEqual(self.nombres(g, "#modal"), ["Automático", *extraer_textos.lista().values()])
+            g.tocar("#modal .segmento[lang=pt]")
+            g.p.locator("#bvPregunta", has_text="Onde está").wait_for()
+            g.quieta()
+            self.assertEqual(g.p.locator("#btnIdiomaBv").inner_text().strip(), "Português (Brasil)")
+            self.assertEqual(g.problemas(), [])
+
+    def test_se_cambia_en_ajustes(self):
+        with Panel() as panel, self.navegador.abrir(panel) as g:
+            andar(g, ajuste("apariencia"))
+            self.assertEqual(self.nombres(g, "[data-cat=apariencia]"), ["Automático", *extraer_textos.lista().values()])
+            g.tocar("[data-cat=apariencia] .segmento[lang=pt]")
+            g.p.wait_for_function("IDIOMAS.actual === 'pt'")
+            g.quieta()
+            self.assertEqual(g.p.locator("[data-cat=apariencia] .segmento[lang=pt]").get_attribute("aria-pressed"), "true")
+            self.assertEqual(g.problemas(), [])
 
 
 class PruebaPuerto(unittest.TestCase):

@@ -36,7 +36,7 @@ definir("invitar", {
     await this.revisar();
   },
   pintarDirs(p) {
-    const guardadas = p.direcciones || [], casa = guardadas.some(d => !esDirInternet(d)) ? [] : (p.sugeridas || []).slice(0, 1);
+    const guardadas = p.direcciones || [], casa = guardadas.some(d => !esDirInternet(d)) ? [] : (p.sugeridas || []).slice(0, 1).map(d => ({ ...d, para: tr(d.para) }));
     const todas = [...guardadas.filter(esDirInternet), ...guardadas.filter(d => !esDirInternet(d)), ...casa];
     const mejor = todas.find(d => !/bedrock/i.test(d.para)) || todas[0], completaDe = d => d.direccion + (d.puerto && d.puerto !== "25565" ? ":" + d.puerto : "");
     const otras = el("div", { class: "lista-dirs" }, todas.map(d => {

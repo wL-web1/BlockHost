@@ -8,7 +8,6 @@ Firewall y los demas procesos estan simulados.
 """
 import json
 import os
-import re
 import sys
 import tempfile
 import unittest
@@ -18,7 +17,6 @@ AQUI = os.path.dirname(os.path.abspath(__file__))
 for carpeta in (os.path.join(AQUI, ".."), os.path.join(AQUI, "..", "..", "minipc")):
     sys.path.insert(0, carpeta)
 from pruebas.falso.casa import Casa  # noqa: E402
-from pruebas.prueba_textos import problemas  # noqa: E402
 
 CASA = Casa()
 S, W = CASA.S, CASA.W
@@ -254,7 +252,7 @@ class Conversacion(Base):
         with mock.patch.object(D, "mundos_y_respaldos", return_value=()):
             habla = Habla()
             self.assertEqual(I.quitar_blockhost(habla), I.BIEN)
-        self.assertNotIn(I.TEXTOS["quedan"][0][:20], habla.leyo[-1])
+        self.assertNotIn(I.TEXTOS["es"]["quedan"][:20], habla.leyo[-1])
 
     def test_pide_cerrar_la_ventana(self):
         self.sistema["ventana_abierta"].side_effect = [True, True, False]
@@ -266,7 +264,7 @@ class Conversacion(Base):
         with mock.patch.object(D, "quitar", side_effect=RuntimeError("x")), mock.patch.object(I.Callado, "avisar") as avisar, \
                 mock.patch.object(os, "geteuid", return_value=1000, create=True):
             self.assertEqual(I.cli(["--desinstalar", "--silencio", "--idioma", "en"]), I.MAL)
-        avisar.assert_called_with(I.TEXTOS["raro"][1])
+        avisar.assert_called_with(I.TEXTOS["en"]["raro"])
 
 
 class DelZipAlInstalado(Base):
@@ -314,15 +312,6 @@ class JavaOtraVez(Base):
     def test_sin_internet_lo_dice(self):
         with self.assertRaisesRegex(RuntimeError, "No se pudo bajar Java"):
             self.prender(False)
-
-
-class Textos(unittest.TestCase):
-    def test_bien_escritos_y_en_los_dos_idiomas(self):
-        for clave, (es, en) in I.TEXTOS.items():
-            with self.subTest(clave):
-                self.assertEqual([p for parrafo in es.split("\n") for p in problemas(parrafo)], [])
-                self.assertNotRegex(en, r"[áéíóúñ¿¡]")
-                self.assertEqual(re.findall(r"{\w+}", es), re.findall(r"{\w+}", en))
 
 
 class AccesosDeLinux(unittest.TestCase):

@@ -824,7 +824,7 @@ IDIOMAS.agregar("en", {
   [/^No se pudo cambiar el mundo\. Quedó el de antes\.( \(.*\))?$/, "Couldn't change the world. The previous one stayed.$1"],
   [/^Mundo restaurado desde (.+)\.$/, "World restored from $1."],
   // ---------------------------------------------------------------- energia / auto-apagado
-  [/^No existe el usuario (.+)\.$/, "The user $1 doesn't exist."],
+  [/^No existe el usuario (?!.+ en esa PC)(.+)\.$/, "The user $1 doesn't exist."],
   // ---------------------------------------------------------------- crear servidor / instalador
   [/^No se pudo descargar (\S+): (.+)$/, "Couldn't download $1: $2"],
   [/^No hay Java (\d+) para este procesador \((.+)\)\.$/, "There's no Java $1 for this processor ($2)."],

@@ -290,23 +290,17 @@ aplicarTema(localStorage.getItem("tema") || "oscuro");
 $("#btnTemaBv").addEventListener("click", cambiarTema);
 
 // ------------------------------------------------------------ idioma (ver idiomas.js)
-// cada idioma se nombra en su propio idioma, asi quien no entiende el actual reconoce el suyo
-const NOMBRES_IDIOMA = { es: "Español", en: "English" };
-(() => {     // en las pantallas de entrada: un boton para pasar al otro idioma
-  const otro = IDIOMAS.actual === "es" ? "en" : "es";
-  const b = $("#btnIdiomaBv");
-  b.setAttribute("lang", otro);
-  vaciar(b, ico("red"), el("span", { "data-no-tr": "" }, NOMBRES_IDIOMA[otro]));
-  b.addEventListener("click", () => IDIOMAS.cambiar(otro));
-})();
 function selectorIdioma() {
-  const opciones = [["auto", "Automático"], ["es", NOMBRES_IDIOMA.es], ["en", NOMBRES_IDIOMA.en]];
-  return el("div", { class: "segmentos", role: "group", "aria-label": "Idioma" }, opciones.map(([v, t]) => {
+  const opciones = [["auto", "Automático"], ...Object.entries(IDIOMAS.nombres)];
+  return el("div", { class: "segmentos varios", role: "group", "aria-label": "Idioma" }, opciones.map(([v, t]) => {
     const si = IDIOMAS.preferido === v;
     return el("button", { type: "button", class: "segmento" + (si ? " activo" : ""), "aria-pressed": String(si), lang: v === "auto" ? null : v,
       onclick: () => { if (!si) IDIOMAS.cambiar(v); } }, v === "auto" ? t : el("span", { "data-no-tr": "" }, t));
   }));
 }
+// en las pantallas de entrada: el idioma de ahora, y al tocarlo salen todos
+vaciar($("#btnIdiomaBv"), ico("red"), el("span", { "data-no-tr": "" }, IDIOMAS.nombres[IDIOMAS.actual]));
+$("#btnIdiomaBv").addEventListener("click", () => modal("Idioma / Language", selectorIdioma(), [{ texto: "Cerrar", clase: "gris", valor: null }]));
 
 // boton "?" que muestra u oculta un texto de ayuda largo (para que las tarjetas tengan menos texto)
 function ayuda(texto, abierta) {

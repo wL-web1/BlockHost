@@ -33,14 +33,17 @@ OutputBaseFilename=BlockHost-instalar
 [Languages]
 Name: "en"; MessagesFile: "compiler:Default.isl"
 Name: "es"; MessagesFile: "compiler:Languages\Spanish.isl"
+Name: "pt"; MessagesFile: "compiler:Languages\BrazilianPortuguese.isl"
 
 [Messages]
 en.ConfirmUninstall=Uninstall BlockHost? If you have worlds, it asks whether to keep them first.
 es.ConfirmUninstall=¿Desinstalar BlockHost? Si tienes mundos, antes te pregunta si los conservas.
+pt.ConfirmUninstall=Desinstalar o BlockHost? Se você tem mundos, antes ele pergunta se quer manter.
 
 [CustomMessages]
 en.Soltar=Couldn't close BlockHost to replace it. Close it and try again.
 es.Soltar=No se pudo cerrar BlockHost para cambiarlo. Ciérralo y prueba otra vez.
+pt.Soltar=Não foi possível fechar o BlockHost para trocar. Feche e tente de novo.
 
 [Tasks]
 Name: "escritorio"; Description: "{cm:CreateDesktopIcon}"

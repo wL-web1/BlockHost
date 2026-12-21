@@ -344,6 +344,8 @@ label.ctl:hover, .ctl-boton:hover { border-color: var(--borde-fuerte); }
 /* segmentado: pista hundida y una pieza activa en relieve */
 .segmentos { display: flex; background: var(--pista-seg); border-radius: var(--r-ctl); padding: 3px; gap: 3px; }
 .segmento { flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 32px; border: 0; border-radius: var(--r-chico); background: transparent; color: var(--suave); font-weight: var(--p-semi); font-size: var(--t-13); cursor: pointer; }
+.segmentos.varios { flex-wrap: wrap; }
+.segmentos.varios .segmento { flex: 1 0 auto; }
 .segmento:hover { color: var(--texto); }
 .segmento.activo { background: var(--seg-activo); color: var(--texto); box-shadow: var(--sombra-pieza); }
 .segmento .icono { width: 15px; height: 15px; }

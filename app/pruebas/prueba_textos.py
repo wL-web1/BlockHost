@@ -1,5 +1,5 @@
 """Vigila que todo lo que lee la persona siga docs/TEXTOS.md: palabras del glosario, tildes, ¿ y ¡, frases cortas.
-(Que todo tenga ingles lo revisan prueba_idiomas.py y prueba_mensajes.py.)
+(Que todo tenga traduccion lo revisan prueba_idiomas.py y prueba_mensajes.py.)
 
     cd app && python -m unittest pruebas.prueba_textos
     cd app && python pruebas/prueba_textos.py --lista [pantallas|programa]     los textos que faltan por arreglar, con su archivo

@@ -258,7 +258,8 @@ definir("inicio", {
   async editarDirs(conSugeridas) {
     let p = this.p;
     if (!p) { try { p = this.p = await api("/api/proyecto"); } catch (e) { return aviso(e.message, "mal"); } }
-    let filas = (p.direcciones.length ? p.direcciones : (conSugeridas ? p.sugeridas : [])).map(d => ({ ...d }));
+    const sugeridas = p.sugeridas.map(d => ({ ...d, para: tr(d.para), nota: tr(d.nota) }));      // se guardan ya en su idioma
+    let filas = p.direcciones.length ? p.direcciones.map(d => ({ ...d })) : conSugeridas ? sugeridas.map(d => ({ ...d })) : [];
     if (!filas.length) filas = [{ para: "", direccion: "", puerto: "", nota: "" }];
     const caja = el("div", { class: "editor-dirs" });
     const botonesExtra = el("div", { class: "grupo-btn" });
@@ -275,7 +276,7 @@ definir("inicio", {
       }));
       vaciar(botonesExtra,
         filas.length < 12 ? boton("Agregar fila", "mas", "mini gris", () => { if (filas.length < 12) { filas.push({ para: "", direccion: "", puerto: "", nota: "" }); pintar(); } }) : null,
-        p.sugeridas.length ? boton("Agregar las de casa", "inicio", "mini gris", () => { filas.push(...p.sugeridas.map(x => ({ ...x }))); filas = filas.filter(f => f.para || f.direccion).slice(0, 12); pintar(); }) : null);
+        sugeridas.length ? boton("Agregar las de casa", "inicio", "mini gris", () => { filas.push(...sugeridas.map(x => ({ ...x }))); filas = filas.filter(f => f.para || f.direccion).slice(0, 12); pintar(); }) : null);
     };
     pintar();
     const prom = modal("Cómo entrar", el("div", { class: "columna" },

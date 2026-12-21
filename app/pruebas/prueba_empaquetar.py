@@ -1,4 +1,7 @@
-import hashlib, importlib.util, os, re, tarfile, tempfile, unittest
+import hashlib, importlib.util, os, re, sys, tarfile, tempfile, unittest
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import extraer_textos  # noqa: E402
 
 RAIZ = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 _spec = importlib.util.spec_from_file_location("empaquetar", os.path.join(RAIZ, "build", "empaquetar.py"))
@@ -55,7 +58,10 @@ class PruebaEmpaquetar(unittest.TestCase):
         self.assertTrue(all(r.startswith("{app}\\") for r in borra), borra)          # solo del programa: los mundos los ve desinstalar.py
         for orden in ("--soltar", "--estrenar", "--desinstalar", "--silencio", "--mundos borrar"):
             self.assertIn(orden, texto)
-        self.assertEqual(set(re.findall(r"^(\w\w)\.Soltar=", texto, re.M)), {"en", "es"})
+        idiomas = set(re.findall(r'^Name: "(\w\w)"; MessagesFile:', texto, re.M))
+        self.assertTrue({"es", "en", "pt"} <= idiomas <= set(extraer_textos.lista()), idiomas)
+        for mensaje in ("Soltar", "ConfirmUninstall"):
+            self.assertEqual(set(re.findall(rf"^(\w\w)\.{mensaje}=", texto, re.M)), idiomas)
 
     def test_la_descarga_trae_el_instalador_probado(self):
         with open(os.path.join(RAIZ, ".github", "workflows", "publicar.yml"), encoding="utf-8") as f:
