@@ -45,12 +45,12 @@ class PruebaServidorInseguro(unittest.TestCase):
                 mock.patch.object(S, "_rcon", side_effect=RuntimeError(S.RCON_APAGADO)):
             if a["tipo"] == "ajustes_servidor":
                 self.assertTrue(punto["arreglo"]["reinicio"])
-                return S._poner_props(a["cambios"])
+                return S._poner_props(a["cambios"], lambda paso: None)
             return S.accion(a)
 
     def test_se_detecta_se_arregla_y_sale_bien(self):
         antes = self.revisar()
-        self.assertEqual({i for i, p in antes.items() if p["ok"] is False}, {"whitelist", "online_mode", "rcon", "operadores", "respaldos"})
+        self.assertEqual({i for i, p in antes.items() if p["ok"] is False}, {"whitelist", "online_mode", "rcon", "operadores", "respaldos", "respaldo_usb"})
         for i in ("whitelist", "online_mode", "rcon"):
             self.arreglar(antes[i])
             self.assertIs(self.revisar()[i]["ok"], True, i)

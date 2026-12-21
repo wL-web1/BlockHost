@@ -42,8 +42,7 @@ import internet
 from imagenes import cabeza_jugador, iconos_mods, imagen_modrinth
 from nucleo import (
     CATEGORIAS_MODS, CONFIG, CONFIG_F, HOST_OK, LOCK_F, LOG_F, MINIPC, MUNDO_OK, OPCION_RARA, OPERACION, PROTOCOLO, PUEDE_LOCAL, PUEDE_WINDOWS,
-    RESPALDO_OK, SISTEMA, TAREAS_F, TOKEN, USER_OK, USUARIO_LOCAL, WEB, anotar, cargar, guardar,
-    para_la_persona,
+    SISTEMA, TAREAS_F, TOKEN, USER_OK, USUARIO_LOCAL, WEB, anotar, cargar, guardar, para_la_persona,
 )
 from ordenes import _gm
 from pin import RUTAS_SIN_PIN, bloqueada, usar_pin
@@ -52,6 +51,7 @@ from pasos import _memoria
 from proyecto import guardar_proyecto, proyecto
 from red import buscar_pcs
 from reporte import armar, guardar_reporte
+from respaldos import ver_respaldos
 from seguridad import seguridad_completa
 from sesiones import (
     CONOCIDOS, REMOTA, SESION, _agente_local, _winsrv, HuellaCambiada, HuellaNueva, SesionAgente, SesionLocal, SesionWindows,
@@ -257,22 +257,8 @@ class Manejador(BaseHTTPRequestHandler):
                 return self._json(SESION.json_remoto("--procesos"))
             if ruta == "/api/jugadores":
                 return self._json(SESION.json_remoto("--jugadores --json"))
-            if ruta == "/api/respaldos" and SESION.modo == "windows":
-                _, out, _ = SESION.ejecutar("python3 ~/BlockHost/respaldo.py --lista")
-                try:
-                    lista = [r for r in json.loads(out)["respaldos"] if RESPALDO_OK.match(r.get("archivo", ""))]
-                except (ValueError, KeyError, TypeError):
-                    lista = []
-                return self._json({"respaldos": lista, "diario": _winsrv().opciones()})
             if ruta == "/api/respaldos":
-                codigo, out, _ = SESION.ejecutar("cd ~/respaldos 2>/dev/null && stat -c '%n|%s|%Y' novamc-*.tar.gz 2>/dev/null")
-                lista = []
-                for l in out.strip().splitlines():
-                    n, t, m = (l.split("|") + ["", "", ""])[:3]
-                    if RESPALDO_OK.match(n):
-                        lista.append({"archivo": n, "mb": round(int(t) / 1e6, 1), "fecha": int(m)})
-                lista.sort(key=lambda x: x["fecha"], reverse=True)
-                return self._json({"respaldos": lista})
+                return self._json(ver_respaldos())
             if ruta == "/api/mundos":
                 return self._json(_gm("info", timeout=180))
             if ruta == "/api/seguridad":

@@ -1,0 +1,369 @@
+"""Los respaldos: uno danado se detecta, restaurar deja el mundo identico y la copia llega a la segunda carpeta.
+
+Todo con una carpeta personal temporal; la consola de Minecraft es de mentira.
+"""
+import contextlib
+import gzip
+import hashlib
+import importlib.util
+import io
+import json
+import os
+import random
+import shutil
+import sys
+import tarfile
+import tempfile
+import types
+import unittest
+from unittest import mock
+
+MINIPC = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, MINIPC)
+import raiz_agente  # noqa: E402
+import respaldo_diario  # noqa: E402
+import winsrv  # noqa: E402
+
+VIEJOS = [f"novamc-2026-01-{d:02d}_0400.tar.gz" for d in range(1, 6)]
+
+
+def foto(carpeta):
+    r = {}
+    for raiz, subcarpetas, archivos in os.walk(carpeta):
+        for n in subcarpetas:
+            r[os.path.relpath(os.path.join(raiz, n), carpeta)] = "carpeta"
+        for n in archivos:
+            with open(os.path.join(raiz, n), "rb") as f:
+                r[os.path.relpath(os.path.join(raiz, n), carpeta)] = hashlib.sha256(f.read()).hexdigest()
+    return r
+
+
+class Consola:
+    """RCON de mentira. `se_cae`: el servidor se apaga justo al empezar a copiar esas veces."""
+
+    def __init__(self, se_cae=0):
+        self.ordenes, self.se_cae, self.viva = [], se_cae, True
+
+    def cmd(self, texto, espera=10):
+        if not self.viva:
+            raise ConnectionError("la consola cerró la conexión")
+        self.ordenes.append(texto)
+        if texto.startswith("save-all") and self.se_cae:
+            self.se_cae, self.viva = self.se_cae - 1, False
+        return ""
+
+    def cerrar(self):
+        pass
+
+
+class ConCasa(unittest.TestCase):
+    def setUp(self):
+        self.casa = os.path.realpath(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.casa, True)
+        self.srv, self.respaldos = os.path.join(self.casa, "minecraft-server"), os.path.join(self.casa, "respaldos")
+        entorno = mock.patch.dict(os.environ, {"HOME": self.casa, "USERPROFILE": self.casa, "OneDrive": ""})
+        entorno.start()
+        self.addCleanup(entorno.stop)
+        os.environ.pop("NOVAMC_DIR", None)
+        spec = importlib.util.spec_from_file_location("respaldo_de_prueba", os.path.join(MINIPC, "respaldo.py"))
+        self.R = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(self.R)
+        self.assertTrue(self.R.DESTINO.startswith(self.casa))
+        self.R.ESPERA_GUARDADO_S = self.R.PAUSA_MOVER_S = 0
+        for n in ("_discos_windows", "_discos_linux"):          # sin mirar los discos de verdad
+            setattr(self.R, n, lambda: [])
+        self.escribir("server.properties", b"level-name=Mi mundo\nmotd=Hola\n")
+        self.escribir("Mi mundo/level.dat", gzip.compress(b"datos del mundo"))
+        self.escribir("Mi mundo/region/r.0.0.mca", random.Random(1).randbytes(300_000))
+        self.escribir("Mi mundo/region/vacio.mca", b"")
+        self.escribir("Mi mundo/datapacks/ñandú/pack.mcmeta", "¡Hola!".encode())
+        os.makedirs(os.path.join(self.srv, "Mi mundo", "playerdata"))
+        self.escribir("mods/lithium.jar", b"PK")
+        self.escribir("logs/latest.log", b"no se respalda")
+
+    def escribir(self, ruta, datos):
+        ruta = os.path.join(self.srv, ruta)
+        os.makedirs(os.path.dirname(ruta), exist_ok=True)
+        with open(ruta, "wb") as f:
+            f.write(datos)
+
+    def correr(self, funcion, *args):
+        """-> (codigo, lo que imprimio)"""
+        salida, codigo = io.StringIO(), 0
+        with contextlib.redirect_stdout(salida):
+            try:
+                funcion(*args)
+            except SystemExit as e:
+                codigo = e.code
+        return codigo, salida.getvalue()
+
+    def respaldar(self, consola=None, bien=True):
+        with mock.patch.object(self.R, "conectar_rcon", lambda avisar=True: consola if consola and consola.viva else None):
+            codigo, salida = self.correr(self.R.main)
+        self.assertEqual(codigo == 0, bien, salida)
+        return salida
+
+    def lista(self):
+        return json.loads(self.correr(self.R.lista)[1])
+
+    def nombres(self, carpeta=None):
+        return sorted(os.listdir(carpeta or self.respaldos))
+
+    def poner_viejos(self, cuantos=5, carpeta=None, bueno=True):
+        carpeta = carpeta or self.respaldos
+        os.makedirs(carpeta, exist_ok=True)
+        for n in VIEJOS[:cuantos]:
+            with tarfile.open(os.path.join(carpeta, n), "w:gz") as t:
+                t.add(os.path.join(self.srv, "Mi mundo"), "minecraft-server/Mi mundo")
+            if not bueno:
+                self.danar(os.path.join(carpeta, n))
+
+    @staticmethod
+    def danar(ruta):
+        with open(ruta, "r+b") as f:
+            f.seek(os.path.getsize(ruta) // 2)
+            trozo = f.read(50)
+            f.seek(-len(trozo), 1)
+            f.write(bytes(b ^ 0xFF for b in trozo))
+
+    def opciones(self, **cambios):
+        return self.correr(self.R.guardar_opciones, json.dumps(cambios))
+
+
+class PruebaRespaldo(ConCasa):
+    def test_uno_danado_se_detecta(self):
+        self.respaldar()
+        nombre = self.nombres()[0]
+        ruta = os.path.join(self.respaldos, nombre)
+        self.assertEqual((self.R.revisar(ruta, "Mi mundo"), self.lista()["respaldos"][0]["bien"]), ("", True))
+        with open(ruta, "rb") as f:
+            bueno = f.read()
+        for caso, datos in (("cortado", bueno[:len(bueno) // 2]), ("sin el final", bueno[:-8]), ("vacio", b""), ("otra cosa", b"hola" * 100)):
+            with self.subTest(caso=caso):
+                with open(ruta, "wb") as f:
+                    f.write(datos)
+                self.assertNotEqual(self.R.revisar(ruta), "")
+        with open(ruta, "wb") as f:
+            f.write(bueno)
+        self.danar(ruta)
+        self.assertIn(self.lista()["respaldos"][0]["bien"], (True, None))          # la lista no lee gigas; revisar si
+        codigo, texto = self.correr(self.R.revisar_uno, nombre)
+        self.assertEqual((codigo, self.lista()["respaldos"][0]["bien"]), (1, False))
+        self.assertIn("está dañado", texto)
+
+    def test_uno_que_sale_mal_no_cuenta_y_no_borra_los_buenos(self):
+        self.poner_viejos()
+        self.opciones(conservar=1)
+        comprimir = "_comprimir_windows" if self.R.WINDOWS else "_comprimir_linux"
+        original = getattr(self.R, comprimir)
+
+        def cortado(ruta):
+            original(ruta)
+            self.danar(ruta)
+
+        def sin_mundo(ruta):
+            with tarfile.open(ruta, "w:gz") as t:
+                t.add(os.path.join(self.srv, "mods"), "minecraft-server/mods")
+
+        def lleno(ruta):
+            raise OSError(28, "No space left on device")
+        for falla in (cortado, sin_mundo, lleno):
+            with self.subTest(falla=falla.__name__), mock.patch.object(self.R, comprimir, falla):
+                self.respaldar(bien=False)
+                self.assertEqual(self.nombres(), VIEJOS)
+                self.assertFalse(self.lista()["ultimo"]["bien"])
+                self.assertTrue(self.lista()["ultimo"]["error"])
+        self.respaldar()
+        self.assertTrue(self.lista()["ultimo"]["bien"])
+        self.assertEqual(len(self.nombres()), 1)
+
+    @unittest.skipUnless(os.name == "nt", "en Linux lo hace tar")
+    def test_un_archivo_que_no_se_puede_leer(self):
+        original = self.R._abrir
+
+        def abrir(ruta):
+            if ruta.endswith(no_se_lee):
+                raise PermissionError("en uso")
+            return original(ruta)
+        with mock.patch.object(self.R, "_abrir", abrir):
+            no_se_lee = ".mca"
+            self.assertRegex(self.respaldar(bien=False), r"No se pudo leer .*r\.0\.0\.mca")          # a un mundo no le puede faltar nada
+            no_se_lee = "lithium.jar"
+            self.assertIn("No se pudo copiar mods", self.respaldar())
+
+    def test_restaurar_deja_el_mundo_identico(self):
+        antes = foto(os.path.join(self.srv, "Mi mundo"))
+        self.respaldar()
+        nombre = self.nombres()[0]
+        for modo in ("windows", "agente") if os.name == "nt" else ("agente",):
+            with self.subTest(modo=modo):
+                self.escribir("Mi mundo/region/r.0.0.mca", b"explotado")
+                self.escribir("Mi mundo/region/nuevo.mca", b"nuevo")
+                os.remove(os.path.join(self.srv, "Mi mundo", "level.dat"))
+                if modo == "agente":
+                    raiz_agente.restaurar_como_usuario(os.path.join(self.respaldos, nombre), self.casa, os.lstat(self.srv).st_uid, fecha="F", salida=lambda t: None)
+                else:
+                    falso = types.SimpleNamespace(_props=lambda: {"level-name": "Mi mundo"}, proceso=lambda: None, detener=lambda: True, prender=self.fail)
+                    with mock.patch.dict(sys.modules, winsrv=falso):
+                        self.assertEqual(self.correr(self.R.restaurar_windows, nombre)[0], 0)
+                self.assertEqual(foto(os.path.join(self.srv, "Mi mundo")), antes)
+        apartado = next(n for n in os.listdir(self.srv) if "-antes-de-restaurar-" in n)
+        self.assertIn(os.path.join("region", "nuevo.mca"), foto(os.path.join(self.srv, apartado)))
+
+    def test_nunca_se_borra_el_ultimo_bueno(self):
+        self.poner_viejos()
+        self.opciones(conservar=2)
+        self.respaldar()
+        nuevo = self.nombres()[-1]
+        self.assertEqual(self.nombres(), [VIEJOS[-1], nuevo])
+        self.danar(os.path.join(self.respaldos, VIEJOS[-1]))
+        codigo, texto = self.correr(self.R.borrar, nuevo)
+        self.assertEqual((codigo, self.nombres()), (1, [VIEJOS[-1], nuevo]))
+        self.assertIn("último respaldo bueno", texto)
+        self.assertEqual(self.correr(self.R.borrar, VIEJOS[-1])[0], 0)          # el danado si
+        self.assertEqual(self.correr(self.R.borrar, nuevo)[0], 1)
+        self.poner_viejos(1)
+        self.assertEqual(self.correr(self.R.borrar, nuevo)[0], 0)
+
+    def test_con_el_reloj_atrasado_el_nuevo_no_se_borra(self):
+        self.poner_viejos()
+        self.opciones(conservar=2)
+        with mock.patch.object(self.R, "datetime") as d:
+            d.now.return_value.__format__ = lambda s, f: "2000-01-01_0000" if "%H%M" in f and "_" in f else "hora"
+            self.respaldar()
+        self.assertEqual(self.nombres(), ["novamc-2000-01-01_0000.tar.gz", VIEJOS[-1]])
+
+    def test_los_danados_no_ocupan_el_lugar_de_uno_bueno(self):
+        self.poner_viejos()
+        self.opciones(conservar=3)
+        for n in VIEJOS[-2:]:
+            self.danar(os.path.join(self.respaldos, n))
+            self.correr(self.R.revisar_uno, n)
+        self.respaldar()
+        self.assertEqual(self.nombres()[:2], VIEJOS[1:3])
+
+    def test_sin_espacio_se_dice_y_no_se_empieza(self):
+        self.poner_viejos(1)
+        with mock.patch.object(self.R.shutil, "disk_usage", return_value=types.SimpleNamespace(free=1000)):
+            self.assertIn("No hay espacio para otro respaldo", self.respaldar(bien=False))
+        self.assertEqual(self.nombres(), VIEJOS[:1])
+
+    def test_dos_a_la_vez_no(self):
+        with self.R._uno_a_la_vez():
+            self.assertIn("Ya se está haciendo un respaldo", self.respaldar(bien=False))
+
+
+class PruebaConsola(ConCasa):
+    def test_pausa_el_guardado_y_lo_reanuda_aunque_falle(self):
+        consola = Consola()
+        self.respaldar(consola)
+        self.assertEqual([o for o in consola.ordenes if o.startswith("save")], ["save-off", "save-all flush", "save-on"])
+        consola = Consola()
+        with mock.patch.object(self.R, "_comprimir_windows" if self.R.WINDOWS else "_comprimir_linux", side_effect=OSError("disco")):
+            self.respaldar(consola, bien=False)
+        self.assertEqual(consola.ordenes[-2], "save-on")
+
+    def test_si_el_servidor_se_apaga_a_la_mitad_se_copia_otra_vez(self):
+        copias = []
+        nombre = "_comprimir_windows" if self.R.WINDOWS else "_comprimir_linux"
+        original = getattr(self.R, nombre)
+        with mock.patch.object(self.R, nombre, lambda ruta: (copias.append(1), original(ruta))):
+            self.respaldar(Consola(se_cae=1))
+        self.assertEqual((len(copias), len(self.nombres())), (2, 1))
+
+
+class PruebaSegundaCarpeta(ConCasa):
+    def setUp(self):
+        super().setUp()
+        self.usb = os.path.join(self.casa, "usb")
+        os.makedirs(self.usb)
+        self.copias = os.path.join(self.usb, "novamc-respaldos")
+
+    def test_la_copia_llega_y_ahi_tambien_se_conservan_los_ultimos(self):
+        self.assertEqual(self.opciones(carpeta=self.usb, conservar=3)[0], 0)
+        self.poner_viejos(carpeta=self.copias)
+        self.respaldar()
+        nuevo = self.nombres()[0]
+        self.assertEqual(self.nombres(self.copias), [*VIEJOS[-2:], nuevo])
+        self.assertEqual(self.R._huella(os.path.join(self.copias, nuevo)), self.R._huella(os.path.join(self.respaldos, nuevo)))
+        self.assertTrue(self.lista()["copia"]["bien"])
+
+    def test_con_el_disco_desconectado_el_respaldo_se_hace_y_se_avisa(self):
+        self.opciones(carpeta=self.usb)
+        shutil.rmtree(self.copias)          # /mnt/usb sigue ahi, pero vacia: es el disco de siempre
+        self.assertIn("No encontré la segunda carpeta", self.respaldar())
+        self.assertEqual((os.listdir(self.usb), len(self.nombres())), ([], 1))
+        d = self.lista()
+        self.assertEqual((d["ultimo"]["bien"], d["copia"]["bien"]), (True, False))
+        self.opciones(carpeta="")
+        self.assertIsNone(self.lista()["copia"])
+
+    def test_una_copia_que_no_queda_igual_no_reemplaza_a_las_de_antes(self):
+        self.opciones(carpeta=self.usb, conservar=1)
+        self.poner_viejos(carpeta=self.copias)
+        with mock.patch.object(self.R, "_huella", side_effect=["a", "b"]):
+            self.assertIn("La copia no quedó igual", self.respaldar())
+        self.assertEqual(self.nombres(self.copias), VIEJOS)
+
+    def test_opciones_validas(self):
+        config = os.path.join(self.casa, "BlockHost", "config.json")
+        self.assertEqual(self.opciones(conservar=10)[0], 0)
+        with open(config, "w", encoding="utf-8") as f:
+            json.dump({"dormir": 1, "respaldos": {"conservar": 10}}, f)
+        for malo in ({"conservar": 0}, {"conservar": 61}, {"conservar": "7"}, {"conservar": True}, {"otra": 1}, {}, {"carpeta": "usb"}, {"carpeta": 5},
+                     {"carpeta": os.path.join(self.casa, "no-esta")}, {"carpeta": self.srv}, {"carpeta": self.casa + "/respaldos/../minecraft-server/Mi mundo"}):
+            with self.subTest(malo=malo):
+                codigo, texto = self.opciones(**malo)
+                self.assertEqual(codigo, 1)
+                self.assertTrue(texto.strip())
+        self.assertEqual(self.correr(self.R.guardar_opciones, "no es json")[0], 1)
+        self.opciones(carpeta=self.usb)
+        with open(config, encoding="utf-8") as f:
+            self.assertEqual(json.load(f), {"dormir": 1, "respaldos": {"conservar": 10, "carpeta": self.usb}})
+
+    def test_ofrece_las_carpetas_de_la_nube(self):
+        os.makedirs(os.path.join(self.casa, "Dropbox"))
+        self.assertEqual(self.lista()["opciones"]["lugares"], [{"ruta": os.path.join(self.casa, "Dropbox"), "tipo": "nube", "nombre": "Dropbox"}])
+
+
+class PruebaDiario(unittest.TestCase):
+    def test_linux_programa_la_hora_que_se_elige(self):
+        with tempfile.TemporaryDirectory() as systemd:
+            ordenes = []
+
+            def systemctl(*a):
+                ordenes.append(a)
+                quieto = os.path.join(systemd, "timers.target.wants")
+                if a[0] == "enable":
+                    os.makedirs(quieto, exist_ok=True)
+                    open(os.path.join(quieto, a[1]), "w").close()
+                return 0
+            self.assertEqual(respaldo_diario.estado(systemd), {"respaldo_diario": False, "hora_respaldo": "04:00"})
+            self.assertFalse(respaldo_diario.programado(systemd))
+            self.assertEqual(respaldo_diario.poner("ana", "/home/ana", "21:30", systemd, systemctl), "")
+            self.assertEqual(respaldo_diario.estado(systemd), {"respaldo_diario": True, "hora_respaldo": "21:30"})
+            self.assertEqual([o[0] for o in ordenes], ["daemon-reload", "enable", "restart"])
+            with open(os.path.join(systemd, respaldo_diario.SERVICIO), encoding="utf-8") as f:
+                servicio = f.read()
+            self.assertIn("\nUser=ana\nExecStart=/usr/bin/python3 /home/ana/BlockHost/respaldo.py\n", servicio)
+            for usuario, casa, hora in (("root", "/root", "04:00"), ("ana", "/home/ana\nUser=root", "04:00"), ("ana", "/home/ana", "4:00"),
+                                        ("ana\n", "/home/ana", "04:00"), ("ana", "/home/ana", "04:00\n"), ("ana", "/home/ana", "25:00")):
+                self.assertTrue(respaldo_diario.poner(usuario, casa, hora, systemd, systemctl), (usuario, casa, hora))
+            self.assertEqual(len(ordenes), 3)
+            self.assertTrue(respaldo_diario.poner("ana", "/home/ana", "04:00", systemd, lambda *a: 1))
+
+    def test_windows_si_el_diario_falla_se_prueba_mas_tarde(self):
+        opciones = {**winsrv.OPCIONES_DEF, "no_dormir": False, "hora_respaldo": "00:00"}
+        resultados = [False, True]
+        with mock.patch.multiple(winsrv, cambiando=lambda: False, estado=lambda: {"caido": False, "frenado": False, "activo": False, "instalado": True},
+                                 opciones=lambda: opciones, _ultimo_respaldo_dia=lambda: "2000-01-01", _respaldar=lambda: resultados.pop(0)):
+            e = winsrv.vigilar_paso({"despierta": False})
+            winsrv.vigilar_paso(e)
+            self.assertEqual(resultados, [True])          # todavia no ha pasado una hora
+            e = winsrv.vigilar_paso({**e, "otro_intento": 0})
+            winsrv.vigilar_paso({**e, "otro_intento": 0})
+        self.assertEqual(resultados, [])
+
+
+if __name__ == "__main__":
+    unittest.main()

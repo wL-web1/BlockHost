@@ -407,6 +407,32 @@ class Motor(Base):
         self.assertEqual([n for n in os.listdir(casa.raiz) if "restaurando" in n], [])
         casa.esperar(self.en_linea)
 
+    def test_respaldar_con_el_servidor_prendido_restaurar_y_segunda_carpeta(self):
+        usb = os.path.join(casa.raiz, "usb")
+        os.makedirs(usb, exist_ok=True)
+        self.addCleanup(shutil.rmtree, usb, True)
+        self.prender()
+        self.assertEqual(self.cambiar("opciones_respaldos", cambios={"conservar": 3, "carpeta": usb, "hora_respaldo": "21:30"}), (0, "Guardado."))
+        casa.escribir("world/marca.txt", "del respaldo")
+        codigo, msg = self.cambiar("respaldo_ahora")
+        self.assertEqual(codigo, 0, msg)
+        d = self.S.ver_respaldos()
+        nombre = d["respaldos"][0]["archivo"]
+        self.assertEqual((d["respaldos"][0]["bien"], d["diario"], d["opciones"]["conservar"], d["copia"]["bien"]),
+                         (True, {"respaldo_diario": True, "hora_respaldo": "21:30"}, 3, True))
+        self.assertEqual(os.listdir(os.path.join(usb, "novamc-respaldos")), [nombre])
+        self.assertIn("ultimo respaldo bueno", self.cambiar("borrar_respaldo", archivo=nombre)[1].replace("ú", "u"))
+        casa.escribir("world/marca.txt", "de ahora")
+        self.assertEqual(self.cambiar("restaurar", archivo=nombre)[0], 0)
+        self.assertEqual(casa.leer("world/marca.txt"), "del respaldo")
+        casa.esperar(self.en_linea)
+        pid = casa.vivos()[0].pid
+        with open(os.path.join(casa.raiz, "respaldos", nombre), "r+b") as f:
+            f.truncate(500)
+        codigo, msg = self.cambiar("restaurar", archivo=nombre)
+        self.assertEqual((codigo, casa.vivos()[0].pid), (1, pid))          # ni se apago
+        self.assertIn("está dañado", msg)
+
     def test_ram_en_el_siguiente_arranque(self):
         self.prender()
         self.assertEqual(self.cambiar("memoria_servidor", xmx=1536)[0], 0)
@@ -725,6 +751,22 @@ class NadaAMedias(ConPcLinux):
             with self.assertRaisesRegex(ValueError, "Ya se están aplicando"):
                 self.aplicar(self.cambio("ajustes_servidor", cambios={"pvp": "false"}))
         self.assertFalse(self.S.OPERACION.locked())
+
+
+class RespaldosEnLinux(ConPcLinux):
+    def test_la_hora_se_programa_como_root_y_lo_demas_como_el_usuario(self):
+        pedido = []
+        with mock.patch.object(self.pc, "root", lambda c, extra="", timeout=60: pedido.append(c) or (0, "Guardado.", "")), \
+                mock.patch.object(self.pc, "ejecutar", lambda c, entrada=None, timeout=60: pedido.append((c, entrada)) or (0, "Guardado.", "")):
+            for cambios in ({"respaldo_diario": True, "hora_respaldo": "21:30"}, {"respaldo_diario": False}, {"conservar": 9}):
+                self.assertEqual(self.S.accion({"tipo": "opciones_respaldos", "cambios": cambios}), (0, "Guardado."))
+            guion = f"python3 /home/{self.pc.usuario}/BlockHost/respaldo_diario.py "
+            self.assertEqual(pedido, [guion + f"poner {self.pc.usuario} 21:30", guion + "quitar",
+                                      ("python3 ~/BlockHost/respaldo.py --opciones", '{"conservar": 9}')])
+            for malo in ({}, None, {"hora_respaldo": "21:30; id"}, {"hora_respaldo": "25:00"}, {"respaldo_diario": "si"}):
+                with self.subTest(malo=malo), self.assertRaises(ValueError):
+                    self.S.accion({"tipo": "opciones_respaldos", "cambios": malo})
+            self.assertEqual(len(pedido), 3)
 
 
 class CerrarBlockHost(Base):

@@ -948,6 +948,17 @@ def _punto(id_, ok, titulo, detalle, arreglo=None):
     return {"id": id_, "ok": ok, "titulo": titulo, "detalle": detalle, "arreglo": arreglo}
 
 
+def _respaldos_en_otro_disco():
+    try:
+        with open(os.path.join(HOME, "BlockHost", "config.json"), encoding="utf-8") as f:
+            elegida = (json.load(f).get("respaldos") or {}).get("carpeta") or ""
+    except (OSError, ValueError, AttributeError):
+        elegida = ""
+    donde = [os.path.join(elegida, "novamc-respaldos"), elegida] if elegida else []
+    usb = glob.glob(f"/media/{os.environ.get('USER', '')}/*/novamc-respaldos") + glob.glob("/mnt/*/novamc-respaldos")
+    return any(glob.glob(os.path.join(glob.escape(d), "novamc-*.tar.gz")) for d in donde + usb)
+
+
 def revisar_servidor():
     """Lo que depende solo de los archivos del servidor: igual en Windows y en Linux."""
     r = []
@@ -971,6 +982,9 @@ def revisar_servidor():
     dias = rp["dias_desde_ultimo"]
     chk("respaldos", rp["cantidad"] > 0 and (99 if dias is None else dias) <= 2, "Respaldos recientes",
         "No hay ningún respaldo." if not rp["cantidad"] else "El último es de hoy." if not dias or dias < 1 else f"El último es de hace {int(dias)} días.", "respaldos")
+    fuera = _respaldos_en_otro_disco()
+    chk("respaldo_usb", fuera, "Respaldos en otro disco", "Hay una copia fuera de este disco." if fuera
+        else "Los respaldos están solo en este disco. Si se daña, se pierden. Elige una segunda carpeta en Respaldos.", "respaldo_usb")
     return r
 
 
@@ -997,10 +1011,6 @@ def revisar_seguridad():
             malos.append(f)
     chk("permisos", not malos, "Archivos con contraseñas protegidos",
         "Solo tu usuario puede leerlos." if not malos else "Otros pueden leer: " + ", ".join(malos), "permisos")
-    usb = glob.glob(f"/media/{os.environ.get('USER', '')}/*/novamc-respaldos") + glob.glob("/mnt/*/novamc-respaldos")
-    chk("respaldo_usb", bool(usb), "Respaldo en una USB",
-        "Hay una USB con respaldos." if usb else "Los respaldos están solo en este disco. Conecta una USB "
-        "con una carpeta llamada novamc-respaldos.")
     return r
 
 

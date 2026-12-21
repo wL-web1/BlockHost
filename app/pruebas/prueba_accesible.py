@@ -59,11 +59,13 @@ class PruebaAxe(ConNavegador):
     def test_oscuro_contenido(self): self.zona("oscuro", "contenido")
     def test_oscuro_ajustes(self): self.zona("oscuro", "ajustes")
     def test_oscuro_crear(self): self.zona("oscuro", "crear")
+    def test_oscuro_invitar(self): self.zona("oscuro", "invitar")
     def test_claro_entrada(self): self.zona("claro", "entrada")
     def test_claro_inicio(self): self.zona("claro", "inicio")
     def test_claro_contenido(self): self.zona("claro", "contenido")
     def test_claro_ajustes(self): self.zona("claro", "ajustes")
     def test_claro_crear(self): self.zona("claro", "crear")
+    def test_claro_invitar(self): self.zona("claro", "invitar")
 
     def test_nota_un_fallo_de_verdad(self):
         with Panel() as panel, self.navegador.abrir(panel) as g:

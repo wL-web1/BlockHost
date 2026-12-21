@@ -67,6 +67,26 @@ class PruebaFlujos(pi.ConNavegador):
                     self.assertGreater(g.p.locator(selector).count(), 0, selector)
                     self.assertEqual(g.p.locator(selector + ":visible").count(), 0, selector)
 
+    def test_elegir_como_se_hacen_los_respaldos(self):
+        with Panel() as panel, self.navegador.abrir(panel) as g:
+            g.tocar(pi.menu("deshacer"))
+            cambios = lambda: [c["cambios"] for c in panel.enviadas("/api/accion")]
+            self.assertIn("No encontré la segunda carpeta", g.p.locator("#pag-deshacer .alerta").inner_text())
+            for etiqueta, valor in (("Cuántos respaldos guardar", "12"), ("Hora del respaldo diario", "21:30")):
+                g.p.locator(f"#pag-deshacer [aria-label='{etiqueta}']").fill(valor)
+                g.p.keyboard.press("Tab")
+                g.quieta()
+            carpeta = g.p.locator("#pag-deshacer select")
+            carpeta.select_option("otra")
+            g.p.locator("#modal input").fill("F:\\Mis respaldos")
+            g.tocar(CONFIRMAR)
+            self.assertEqual(cambios(), [{"conservar": 12}, {"respaldo_diario": True, "hora_respaldo": "21:30"}, {"carpeta": "F:\\Mis respaldos"}])
+            self.assertEqual(carpeta.input_value(), "F:\\Mis respaldos")
+            carpeta.select_option("")
+            g.quieta()
+            self.assertEqual(cambios()[-1], {"carpeta": ""})
+            self.assertEqual(g.problemas(), [])
+
     def test_avisa_cuando_entra_una_pc_nueva(self):
         with Panel(modo="agente") as panel, self.navegador.abrir(panel) as g:
             self.assertEqual(g.p.locator("#bannerPC").count(), 0)               # la de antes no se avisa

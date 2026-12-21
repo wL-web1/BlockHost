@@ -48,7 +48,7 @@ AGENTES = {"a1b2": "PC-SALA", "dormida": "PC-CUARTO", "huella": "PC-RARA"}
 SIN_SESION = ("/api/ping", "/api/sesion", "/api/actualizacion", "/api/proyecto", "/api/registro", "/api/login", "/api/logout", "/api/buscar",
               "/api/prender", "/api/pendientes", "/api/cabeza", "/api/imagen", "/api/abrir_descargas", "/api/reporte")
 ACCIONES = {"servicio", "whitelist", "rol", "modo_jugador", "rcon", "mensaje", "expulsar", "teleport", "respaldo_ahora", "borrar_respaldo",
-            "copiar_respaldo", "restaurar", "opciones_windows", "firewall_windows", "despertador", "aceptar_eula", "energia", "matar", "prioridad",
+            "copiar_respaldo", "restaurar", "opciones_respaldos", "opciones_windows", "firewall_windows", "despertador", "aceptar_eula", "energia", "matar", "prioridad",
             "regla", "arreglar", "password", "nombre_mensajes", "ajustes_vivo", "lista_mundo", "mundo_renombrar", "mundo_borrar", "mundo_duplicar",
             "mod_borrar", "pendientes_aplicar", "pendientes_quitar", "instalar_servidor", "abrir_pagina_blockhost", "reiniciar_actualizacion", "actualizar_solo", "descargar_actualizacion", "paso", "abrir_tunel",
             *S.CON_REINICIO}
@@ -143,8 +143,8 @@ SEGURIDAD = [
     {"id": "firewall", "ok": True, "titulo": "Puertos cerrados a desconocidos", "detalle": "El cortafuegos de Linux bloquea todo lo que no hace falta."},
     {"id": "ssh_lan", "ok": False, "titulo": "Entrada a distancia solo desde tu casa", "detalle": "Alguien de fuera podría intentar entrar a la PC del servidor.", "arreglo": "ssh_lan"},
     {"id": "whitelist", "ok": True, "titulo": "Lista blanca", "detalle": "Solo entran los jugadores de la lista.", "arreglo": "whitelist"},
-    {"id": "respaldo_usb", "ok": False, "titulo": "Respaldo en una USB",
-     "detalle": "Los respaldos están solo en este disco. Conecta una USB con una carpeta llamada novamc-respaldos.", "arreglo": "respaldo_usb"},
+    {"id": "respaldo_usb", "ok": False, "titulo": "Respaldos en otro disco",
+     "detalle": "Los respaldos están solo en este disco. Si se daña, se pierden. Elige una segunda carpeta en Respaldos.", "arreglo": "respaldo_usb"},
     {"id": "ssh_pw", "ok": None, "titulo": "Contraseña de la PC del servidor", "detalle": "Usa una larga que no uses en otro sitio. Puedes cambiarla abajo."}]
 
 SEGURIDAD_WINDOWS = [
@@ -205,6 +205,10 @@ class Panel:
             {"para": "Java por internet", "direccion": "los-primos.gl.joinmc.link", "puerto": "", "nota": "La que se comparte"},
             {"para": "Java (en casa)", "direccion": "192.168.1.50", "puerto": "25565", "nota": "Solo conectado a la misma red"}]}
         self.opciones = {"inicio": True, "no_dormir": True, "nunca_dormir": False, "respaldo_diario": not vacio, "hora_respaldo": "04:00"}
+        self.opciones_respaldos = {"conservar": 7, "carpeta": "" if vacio else "E:\\", "lugares": [
+            {"ruta": "C:\\Users\\walter\\OneDrive", "tipo": "nube", "nombre": "OneDrive"}, {"ruta": "E:\\", "tipo": "usb", "nombre": "E:"}]}
+        self.copia = None if vacio else {"hora": AHORA, "bien": False, "carpeta": "E:\\",
+                                         "error": "No encontré la segunda carpeta: E:\\novamc-respaldos. Conecta el disco o elige otra."}
         self.dormir = {"instalado": not vacio, "activo": servidor == "durmiendo", "minutos": 10}
         self.pcs = [] if vacio else [{"id": "local", "nombre": "PC-SALA", "desde": AHORA - 40 * DIA, "visto": AHORA - 20},
                                      {"id": "c9", "nombre": "PC-DE-JUAN", "desde": AHORA - 12 * DIA, "visto": AHORA - 5 * HORA}]
@@ -372,7 +376,8 @@ class Panel:
                 "disco_libre_mb": 191795, "disco_total_mb": 523264, "version": MC}
 
     def ver_respaldos(self, d):
-        return {"respaldos": self.respaldos, "ledger": False, **({"diario": self.opciones} if self.en_windows else {})}
+        return {"respaldos": self.respaldos, "ledger": False, "diario": {k: self.opciones[k] for k in ("respaldo_diario", "hora_respaldo")},
+                "opciones": self.opciones_respaldos, "ultimo": {"hora": AHORA, "bien": True, "error": ""}, "copia": self.copia}
 
     def diagnostico(self, d):
         registro = "" if self.vacio else {"prendido": REGISTRO_BIEN, "apagado": REGISTRO_MAL}.get(self.servidor, "")
@@ -525,6 +530,10 @@ class Panel:
 
     def _a_borrar_respaldo(self, d):
         self.respaldos = [r for r in self.respaldos if r["archivo"] != d["archivo"]]
+
+    def _a_opciones_respaldos(self, d):
+        for k, v in d["cambios"].items():
+            (self.opciones if k in self.opciones else self.opciones_respaldos)[k] = v
 
     def _a_opciones_windows(self, d):
         self.opciones.update(d["cambios"])

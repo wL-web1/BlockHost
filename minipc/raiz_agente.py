@@ -13,6 +13,7 @@ agente puede correr con `sudo -n` sin contrasena. Acepta solo estas ordenes, las
   prioridad PID NICE           -10..19; mismos procesos
   energia reboot|poweroff      en 3 segundos
   memoria poner XMS XMX | memoria deshacer
+  respaldo poner HH:MM | respaldo quitar    a que hora se hace el respaldo diario (lo corre quien llamo con sudo)
   restaurar RUTA               /home/USUARIO/respaldos/novamc-....tar.gz (USUARIO = quien llamo con sudo)
 
 Root solo hace `systemctl stop/start minecraft` en restaurar; copiar y mover archivos lo hace el usuario
@@ -36,6 +37,7 @@ SENALES = (15, 9, 19, 18)
 RE_USUARIO = re.compile(r"^[a-z_][a-z0-9_-]{0,31}$")
 RE_RESPALDO = re.compile(r"^/home/([a-z_][a-z0-9_-]{0,31})/respaldos/novamc-\d{4}-\d{2}-\d{2}_\d{4}\.tar\.gz$")
 RE_MUNDO = re.compile(r"^[A-Za-z0-9_ -]{1,64}$")
+RE_HORA = re.compile(r"^([01][0-9]|2[0-3]):[0-5][0-9]\Z")
 RE_NUM = re.compile(r"^[0-9]{1,9}$")
 RE_NICE = re.compile(r"^-?[0-9]{1,2}$")
 CARPETAS_BIN = ("/usr/bin", "/bin", "/usr/sbin", "/sbin")
@@ -182,6 +184,13 @@ def construir(argv, env=None, sis=None):
         if len(a) == 3 and a[0] == "poner" and RE_NUM.match(a[1]) and RE_NUM.match(a[2]):
             return [("run", [PYTHON, "-I", script, "poner", str(int(a[1])), str(int(a[2]))], False)]
         raise Rechazo("La RAM tiene que ser un número.")
+    if verbo == "respaldo":
+        script = DIR_LIB + "/respaldo_diario.py"
+        if a == ["quitar"]:
+            return [("run", [PYTHON, "-I", script, "quitar"], False)]
+        if len(a) == 2 and a[0] == "poner" and RE_HORA.match(a[1]):
+            return [("run", [PYTHON, "-I", script, "poner", _quien_llama(env, sis)[0], a[1]], False)]
+        raise Rechazo("Esa hora no es válida. Escríbela así: 04:00.")
     if verbo == "restaurar" and len(a) == 1:
         m = RE_RESPALDO.match(a[0])
         nombre, uid, gid, casa = _quien_llama(env, sis)

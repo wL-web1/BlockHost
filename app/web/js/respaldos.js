@@ -1,37 +1,74 @@
 /* Respaldos */
 "use strict";
 
+const OTRA = "otra";          // en el selector de carpeta: escribirla a mano
+
 definir("deshacer", {
   cada: null,
   crear(r) {
     this.salida = nuevaSalida();
     this.resp = el("div");
-    this.diario = el("div");
-    const ay = ayuda("Cada día se hace uno automático y se guardan los últimos 7. También se hace uno antes de crear otro servidor. Restaurar devuelve el mundo a ese día; el de ahora se guarda aparte.");
+    this.avisos = el("div", { class: "columna" });
+    this.opciones = el("div", { class: "solo-dueno" });
+    const ay = ayuda("BlockHost comprueba cada respaldo al hacerlo y nunca borra el último bueno. También hace uno antes de crear otro servidor. Restaurar devuelve el mundo a ese día; el de ahora se guarda aparte.");
     vaciar(r, barraPag(el("p", { class: "muted" }, "Para volver atrás si algo sale mal."), el("span", { class: "espacio" }),
         ay.boton, boton("Crear respaldo ahora", "mas", "no-mirar", () => this.respaldoAhora())),
-      ay.texto, this.diario, this.resp, resultado(this.salida));
+      ay.texto, this.avisos, this.opciones, this.resp, resultado(this.salida));
   },
-  pintarDiario(o) {          // solo en Windows: el respaldo diario lo hace el vigilante de BlockHost
-    if (!o) return vaciar(this.diario);
-    if (this.diario.contains(document.activeElement)) return;
+  pintarAvisos(rs) {
+    const { ultimo, copia } = rs;
+    vaciar(this.avisos, ultimo && !ultimo.bien ? alerta("AVISO", "El último respaldo falló", ultimo.error) : null,
+      copia && !copia.bien ? alerta("AVISO", "La segunda copia falló", copia.error) : null);
+  },
+  pintarOpciones(rs) {
+    if (!rs.diario) return vaciar(this.opciones);
+    if (this.opciones.contains(document.activeElement)) return;
+    const o = { ...rs.diario, ...rs.opciones };
+    this.conservar = o.conservar || 7;
     const sw = interruptor(o.respaldo_diario, { "aria-label": "Respaldo diario" });
-    const hora = el("input", { type: "time", value: o.hora_respaldo || "04:00", "aria-label": "Hora del respaldo diario", disabled: !o.respaldo_diario });
+    const hora = el("input", { type: "time", value: o.hora_respaldo || "04:00", "aria-label": "Hora del respaldo diario" });
+    const cuantos = el("input", { type: "number", min: 1, max: 60, step: 1, value: this.conservar, "aria-label": "Cuántos respaldos guardar" });
+    const carpeta = this.selectorCarpeta(o);
+    const mostrar = () => { sw.checked = !!o.respaldo_diario; hora.value = o.hora_respaldo; cuantos.value = this.conservar = o.conservar || 7; carpeta.value = o.carpeta || ""; };
+    const activar = si => { for (const c of [sw, hora, cuantos, carpeta]) c.disabled = !si; if (si) hora.disabled = !o.respaldo_diario; };
     const guardar = async cambios => {
-      sw.disabled = hora.disabled = true;
-      const r = await hacer({ tipo: "opciones_windows", cambios }, "Guardado.");
-      if (!r.ok) sw.checked = !!o.respaldo_diario;
-      sw.disabled = false; hora.disabled = !sw.checked;
+      activar(false);
+      // una PC con un BlockHost anterior solo conoce las opciones de Windows
+      const r = await hacer({ tipo: rs.opciones ? "opciones_respaldos" : "opciones_windows", cambios }, "Guardado.");
+      if (r.ok) Object.assign(o, cambios);
+      mostrar(); activar(true);
+      return r.ok;
     };
-    sw.addEventListener("change", () => guardar({ respaldo_diario: sw.checked }));
-    hora.addEventListener("change", () => { if (/^\d{2}:\d{2}$/.test(hora.value)) guardar({ hora_respaldo: hora.value }); });
-    vaciar(this.diario, el("div", { class: "ajustes-rejilla fila-diario" }, control("Respaldo diario", sw), control("Hora", hora)),
-      el("p", { class: "muted peq" }, "Si la PC está apagada a esa hora, se hace en cuanto se prenda."));
+    activar(true);
+    sw.addEventListener("change", () => guardar(sw.checked ? { respaldo_diario: true, hora_respaldo: hora.value || "04:00" } : { respaldo_diario: false }));
+    hora.addEventListener("change", () => { if (/^\d{2}:\d{2}$/.test(hora.value)) guardar({ respaldo_diario: true, hora_respaldo: hora.value }); });
+    cuantos.addEventListener("change", () => guardar({ conservar: Number(cuantos.value) }));
+    carpeta.addEventListener("change", async () => {
+      const ruta = carpeta.value === OTRA ? await this.pedirCarpeta(o.carpeta) : carpeta.value;
+      if (ruta === null || ruta === undefined || ruta === false) return mostrar();
+      if (await guardar({ carpeta: ruta })) { carpeta.blur(); this.cargar(); }
+    });
+    vaciar(this.opciones, el("div", { class: "ajustes-rejilla fila-diario" }, control("Respaldo diario", sw), control("Hora", hora),
+        ...(rs.opciones ? [control("Cuántos guardar", cuantos), control("Segunda copia", carpeta)] : [])),
+      el("p", { class: "muted peq" }, "Si la PC está apagada a esa hora, se hace en cuanto se prenda."),
+      rs.opciones ? el("p", { class: "muted peq" }, "La segunda copia va a una USB, otro disco o una carpeta de la nube de la PC del servidor. Así no pierdes todo si se daña el disco.") : null);
+  },
+  selectorCarpeta(o) {
+    const lugares = o.lugares || [], de = { usb: n => `USB ${n}`, disco: n => `Disco ${n}`, nube: n => n };
+    const opciones = [["", "Ninguna"], ...lugares.map(l => [l.ruta, de[l.tipo](l.nombre)])];
+    if (o.carpeta && !lugares.some(l => l.ruta === o.carpeta)) opciones.push([o.carpeta, o.carpeta]);
+    return el("select", { "aria-label": "Carpeta de la segunda copia" }, [...opciones, [OTRA, "Otra carpeta..."]].map(([v, t]) =>
+      el("option", { value: v, selected: v === (o.carpeta || "") }, t)));
+  },
+  pedirCarpeta(actual) {
+    const inp = el("input", { type: "text", value: actual || "", maxlength: 400, "aria-label": "Carpeta de la segunda copia" });
+    return modal("Segunda copia", el("div", {}, el("p", {}, "Escribe la carpeta completa. Tiene que existir en la PC del servidor."), el("div", { class: "campo separado" }, inp)),
+      [{ texto: "Cancelar", clase: "gris", valor: null }, { texto: "Guardar", valor: () => inp.value.trim() || false }]);
   },
   async cargar() {
     const rs = await api("/api/respaldos");
     guardarInfoRespaldos(rs);
-    this.pintarDiario(rs.diario);
+    this.pintarAvisos(rs); this.pintarOpciones(rs);
     this.cantidad = rs.respaldos.length;
     const hace = t => { const d = (Date.now() / 1000 - t) / 86400; return d < 1 ? "hoy" : d < 2 ? "ayer" : `hace ${Math.floor(d)} días`; };
     vaciar(this.resp, rs.respaldos.length ? el("div", { class: "lista-filas" }, rs.respaldos.map((b, i) => { const f = new Date(b.fecha * 1000);
@@ -40,7 +77,7 @@ definir("deshacer", {
         el("div", { class: "fila-item-txt" },
           el("b", {}, f.toLocaleDateString(IDIOMAS.local, { weekday: "long", day: "numeric", month: "long" })),
           el("span", { class: "muted peq" }, `${f.toLocaleTimeString(IDIOMAS.local, { hour: "2-digit", minute: "2-digit" })} · ${hace(b.fecha)}`)),
-        i === 0 ? el("span", { class: "pill ok" }, "El más nuevo") : null,
+        b.bien === false ? el("span", { class: "pill critico" }, "Dañado") : i === 0 ? el("span", { class: "pill ok" }, "El más nuevo") : null,
         el("span", { class: "fila-item-tam muted num" }, b.mb + " MB"),
         el("div", { class: "grupo-btn" },
           boton("Restaurar", "historial", "mini gris solo-dueno", () => this.restaurar(b)),
@@ -50,15 +87,15 @@ definir("deshacer", {
         boton("Crear respaldo ahora", "mas", "mini no-mirar", () => this.respaldoAhora()))));
   },
   async respaldoAhora() {
-    if (!await confirmar("Crear respaldo", "Tarda 1 o 2 minutos y el servidor sigue prendido. Si ya hay 7, se borra el más viejo.")) return;
+    if (!await confirmar("Crear respaldo", `Tarda 1 o 2 minutos y el servidor sigue prendido. Si ya hay ${this.conservar || 7}, se borra el más viejo.`)) return;
     aviso("Creando el respaldo. Tarda 1 o 2 minutos.");
     const r = await hacer({ tipo: "respaldo_ahora" }, "Respaldo creado.");
     this.salida.textContent = r.mensaje || ""; this.cargar();
   },
   async borrar(b) {
+    if (this.cantidad <= 1 && b.bien !== false) return aviso("Es el último respaldo bueno que te queda. Crea otro antes de borrarlo.", "mal");
     const fecha = new Date(b.fecha * 1000).toLocaleString(IDIOMAS.local);
-    const extra = this.cantidad <= 1 ? " ¡Es el único que tienes! Si algo le pasa al mundo, no podrás recuperarlo." : "";
-    if (!await confirmar("Borrar respaldo", `¿Borrar para siempre el respaldo del ${fecha} (${b.mb} MB)?${extra}`, true)) return;
+    if (!await confirmar("Borrar respaldo", `¿Borrar para siempre el respaldo del ${fecha} (${b.mb} MB)?`, true)) return;
     await hacer({ tipo: "borrar_respaldo", archivo: b.archivo }, "Respaldo borrado."); this.cargar();
   },
   async copiar(b) {

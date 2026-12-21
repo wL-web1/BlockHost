@@ -50,7 +50,7 @@ class PruebaInstalarAgente(unittest.TestCase):
     def test_copia_el_ayudante_y_lo_que_corre_root(self):
         I.cmd_instalar("walid", "/home/walid/app", self.raiz, validar_sudoers=visudo_ok)
         lib = os.path.join(self.raiz, "usr/local/lib/blockhost")
-        self.assertEqual(sorted(os.listdir(lib)), ["memoria.py", "raiz_agente.py"])
+        self.assertEqual(sorted(os.listdir(lib)), ["memoria.py", "raiz_agente.py", "respaldo_diario.py"])
         for n in os.listdir(lib):
             with open(os.path.join(lib, n), "rb") as a, open(os.path.join(MINIPC, n), "rb") as b:
                 self.assertEqual(a.read(), b.read().replace(b"\r\n", b"\n"))
@@ -342,7 +342,7 @@ class PruebaInstalarAgente(unittest.TestCase):
         self.assertEqual(self.leer(self.sudoers), I.sudoers("a"))
         self.assertEqual(self.leer(self.unidad).count("ExecStart="), 1)
         self.assertEqual(sorted(os.listdir(os.path.dirname(self.sudoers))), ["blockhost-agente"])
-        self.assertEqual(sorted(os.listdir(os.path.join(self.raiz, "usr/local/lib/blockhost"))), ["memoria.py", "raiz_agente.py"])
+        self.assertEqual(sorted(os.listdir(os.path.join(self.raiz, "usr/local/lib/blockhost"))), ["memoria.py", "raiz_agente.py", "respaldo_diario.py"])
 
     def test_quitar_firewalld(self):
         ej = self.ejecutor_fw()

@@ -29,7 +29,7 @@ FRASES = {
     "teleport": ("Teletransportó a un jugador", "jugador"), "modo_jugador": ("Cambió el modo de un jugador", "nombre"), "rol": ("Cambió los permisos de un jugador", "nombre"),
     "whitelist": ("Cambió la lista blanca", "nombre"), "lista_mundo": ("Cambió la lista blanca de un mundo", "nombre"), "regla": ("Cambió una regla del mundo", "nombre"),
     "rcon": ("Usó la consola", "comando"), "respaldo_ahora": ("Hizo un respaldo", None), "restaurar": ("Restauró un respaldo", "archivo"),
-    "borrar_respaldo": ("Borró un respaldo", "archivo"), "ajustes_vivo": ("Cambió los ajustes del servidor", None), "ajustes_servidor": ("Cambió los ajustes del servidor", None),
+    "borrar_respaldo": ("Borró un respaldo", "archivo"), "opciones_respaldos": ("Cambió las opciones de los respaldos", None), "ajustes_vivo": ("Cambió los ajustes del servidor", None), "ajustes_servidor": ("Cambió los ajustes del servidor", None),
     "mod_instalar": ("Instaló un mod", "slug"), "mod_estado": ("Activó o desactivó un mod", "archivo"), "mod_borrar": ("Borró un mod", "archivo"),
     "mods_restaurar": ("Restauró los mods de antes", None), "loader_actualizar": ("Actualizó Fabric Loader", "version"), "memoria_servidor": ("Cambió la memoria del servidor", None),
     "mundo_crear": ("Creó un mundo", "nombre"), "mundo_cambiar": ("Cambió de mundo", "nombre"), "mundo_duplicar": ("Duplicó un mundo", "origen"),

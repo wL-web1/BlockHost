@@ -38,6 +38,7 @@ import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import internet  # noqa: E402
+import respaldo_diario  # noqa: E402
 from reemplazo import Reemplazo  # noqa: E402
 
 TIPOS = ("vanilla", "paper", "purpur", "fabric", "quilt", "forge", "neoforge")
@@ -901,16 +902,11 @@ WantedBy=multi-user.target
     reemplazo().terminar()
 
     # 8. respaldos
-    estado(8, "Programando un respaldo diario a las 4:00...")
-    if os.path.isfile(os.path.join(NOVA, "respaldo.py")) or SIMULAR:
-        with open(os.path.join(SYSTEMD, "novamc-respaldo.service"), "w") as f:
-            f.write(f"[Unit]\nDescription=BlockHost - respaldo del mundo\nAfter=minecraft.service\n\n[Service]\nType=oneshot\n"
-                    f"User={USUARIO}\nExecStart=/usr/bin/python3 {NOVA}/respaldo.py\n")
-        with open(os.path.join(SYSTEMD, "novamc-respaldo.timer"), "w") as f:
-            f.write("[Unit]\nDescription=BlockHost - respaldo diario\n\n[Timer]\nOnCalendar=*-*-* 04:00:00\nPersistent=true\n\n"
-                    "[Install]\nWantedBy=timers.target\n")
-        correr(["systemctl", "daemon-reload"])
-        correr(["systemctl", "enable", "--now", "novamc-respaldo.timer"])
+    if not respaldo_diario.programado(SYSTEMD):          # si ya estaba, se queda con la hora que eligio la persona
+        estado(8, "Programando un respaldo diario a las 4:00...")
+        error = respaldo_diario.poner(USUARIO, HOME, respaldo_diario.HORA_NORMAL, SYSTEMD, lambda *a: correr(["systemctl", *a])[0])
+        if error:
+            log(error)
 
     _terminar(tipo, version, loader, java_n, xmx, instalados, fallidos, anterior, jugador)
 

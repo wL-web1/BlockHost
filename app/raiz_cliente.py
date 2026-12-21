@@ -55,6 +55,11 @@ def traducir(comando):
     if t[0] == "python3" and len(t) >= 3:
         if re.fullmatch(_SCRIPT + "memoria.py", t[1]) and t[2] in ("poner", "deshacer"):
             return [["memoria", *t[2:]]]
+        if re.fullmatch(_SCRIPT + "respaldo_diario.py", t[1]):
+            if t[2] == "poner" and len(t) == 5:
+                return [["respaldo", "poner", t[4]]]          # el usuario lo pone el ayudante: siempre es quien lo llama
+            if t[2:] == ["quitar"]:
+                return [["respaldo", "quitar"]]
     return None
 
 

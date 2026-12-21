@@ -34,6 +34,7 @@ CAMBIANDO_F = os.path.join(NOVA, "cambiando.json")
 CONSOLA = os.path.join(DIR, "logs", "blockhost-consola.log")
 OPCIONES_F = os.path.join(NOVA, "opciones-windows.json")
 GUARDIAN_F = os.path.join(NOVA, "guardian.pid")
+OTRO_RESPALDO_S = 3600            # si el diario falla (disco lleno, servidor apagandose), se prueba cada hora
 OPCIONES_DEF = {"inicio": False, "no_dormir": True, "respaldo_diario": True, "hora_respaldo": "04:00", "nunca_dormir": False}
 REGLA_FW = "BlockHost Minecraft"
 REGLA_FW_AGENTE = "BlockHost Agente"
@@ -644,9 +645,11 @@ def vigilar_paso(estado_previo):
         _mantener_despierta(despierta)
     hoy = time.strftime("%Y-%m-%d")
     if (o["respaldo_diario"] and e["instalado"] and time.strftime("%H:%M") >= o["hora_respaldo"]
-            and estado_previo.get("respaldo") != hoy and _ultimo_respaldo_dia() != hoy):
-        estado_previo["respaldo"] = hoy
-        _respaldar()
+            and estado_previo.get("respaldo") != hoy and _ultimo_respaldo_dia() != hoy and time.time() >= estado_previo.get("otro_intento", 0)):
+        if _respaldar():
+            estado_previo["respaldo"] = hoy
+        else:
+            estado_previo["otro_intento"] = time.time() + OTRO_RESPALDO_S
     estado_previo["despierta"] = despierta
     return estado_previo
 
@@ -665,8 +668,10 @@ def _respaldar():
     try:
         r = subprocess.run(cmd, capture_output=True, creationflags=0x08000000, timeout=3600, cwd=HOME)
         _anotar("respaldo diario -> " + ("ok" if r.returncode == 0 else "error: " + r.stdout.decode("utf-8", "replace")[-200:]))
+        return r.returncode == 0
     except Exception as ex:
         _anotar(f"respaldo diario -> error: {ex}")
+        return False
 
 
 def _anotar(msg):

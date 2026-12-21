@@ -90,6 +90,8 @@ class PruebaAyudante(unittest.TestCase):
             ("prioridad", "500", "-11"), ("prioridad", "500", "20"),
             ("prioridad", "500", "abc"), ("energia", "kexec"), ("energia", "reboot", "now"),
             ("memoria", "poner", "512"), ("memoria", "poner", "a", "b"), ("memoria", "ver"), ("memoria", "poner", "1;x", "2"),
+            ("respaldo",), ("respaldo", "poner"), ("respaldo", "poner", "24:00"), ("respaldo", "poner", "4:00"), ("respaldo", "poner", "04:00\n"),
+            ("respaldo", "poner", "otro", "04:00"), ("respaldo", "quitar", "x"), ("respaldo", "ver"),
             ("despertador", "instalar", "walid", "10"), ("despertador", "desinstalar"),
             ("matar", "510", "9"), ("matar", "511", "9"), ("matar", "512", "9"), ("matar", "701", "9"), ("matar", "702", "9"), ("matar", "703", "9"),
             ("servicio", "start", "blockhost-despertador"),
@@ -127,6 +129,8 @@ class PruebaAyudante(unittest.TestCase):
         self.assertEqual(construir("memoria", "poner", "1024", "2048")[0][1],
                          ["/usr/bin/python3", "-I", "/usr/local/lib/blockhost/memoria.py", "poner", "1024", "2048"])
         self.assertEqual(construir("memoria", "deshacer")[0][1][-1], "deshacer")
+        self.assertEqual(construir("respaldo", "poner", "21:30")[0][1],          # siempre para quien lo llamo
+                         ["/usr/bin/python3", "-I", "/usr/local/lib/blockhost/respaldo_diario.py", "poner", "walid", "21:30"])
 
     def test_restaurar_root_solo_para_y_prende_minecraft(self):
         pasos = construir("restaurar", RESPALDO)
@@ -307,6 +311,9 @@ LLAMADAS_SERVIDOR = [
     # _memoria
     ("python3 /home/walid/BlockHost/memoria.py poner 1024 2048", [["memoria", "poner", "1024", "2048"]]),
     ("python3 /home/walid/BlockHost/memoria.py deshacer", [["memoria", "deshacer"]]),
+    # respaldo diario
+    ("python3 /home/walid/BlockHost/respaldo_diario.py poner walid 21:30", [["respaldo", "poner", "21:30"]]),
+    ("python3 /home/walid/BlockHost/respaldo_diario.py quitar", [["respaldo", "quitar"]]),
     # restaurar
     ("bash /home/walid/BlockHost/restaurar.sh /home/walid/respaldos/novamc-2026-01-02_0304.tar.gz",
      [["restaurar", "/home/walid/respaldos/novamc-2026-01-02_0304.tar.gz"]]),
@@ -361,7 +368,7 @@ class PruebaTraduccion(unittest.TestCase):
         for ruta in glob.glob(os.path.join(os.path.dirname(MINIPC), "app", "*.py")):
             with open(ruta, encoding="utf-8") as f:
                 n += f.read().count("SESION.root(")
-        self.assertEqual(n, 16)
+        self.assertEqual(n, 17)
 
 
 if __name__ == "__main__":

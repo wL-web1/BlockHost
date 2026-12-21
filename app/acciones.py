@@ -17,6 +17,7 @@ from nucleo import (
 from ordenes import _gm, _ints, _jugador, _lista_agregar, _lista_blanca_activa, _lista_quitar, _mc, _mc_windows, _num, _rcon, _texto
 from paso import TUNEL_URL, cambiar_paso
 from red import _wol, red_casa
+from respaldos import poner_opciones
 from seguridad import ARREGLOS, arreglar_windows
 from sesiones import SESION, _winsrv
 from ventanas import abrir_url
@@ -108,6 +109,9 @@ def accion(d):
         archivo = d.get("archivo")
         if not (isinstance(archivo, str) and RESPALDO_OK.match(archivo)):
             raise ValueError("Ese respaldo no es válido. Elige otro de la lista.")
+        codigo, out, err = SESION.ejecutar(f"python3 ~/BlockHost/respaldo.py --revisar {archivo}", timeout=1800)
+        if codigo:          # antes de apagar nada
+            return codigo, (out + err).strip()[-600:]
         with turno():
             if SESION.modo == "windows":
                 codigo, out, err = SESION.ejecutar(f"python3 ~/BlockHost/respaldo.py --restaurar {archivo}", timeout=1800)
@@ -120,12 +124,11 @@ def accion(d):
         archivo = d.get("archivo")
         if not (isinstance(archivo, str) and RESPALDO_OK.match(archivo)):
             raise ValueError("Ese respaldo no es válido. Elige otro de la lista.")
-        if SESION.modo == "windows":
-            codigo, out, err = SESION.ejecutar(f"python3 ~/BlockHost/respaldo.py --borrar {archivo}")
-        else:
-            codigo, out, err = SESION.ejecutar(f"rm -f -- ~/respaldos/{archivo}")
+        codigo, out, err = SESION.ejecutar(f"python3 ~/BlockHost/respaldo.py --borrar {archivo}", timeout=1800)
         anotar(f"respaldo borrado: {archivo} -> {'ok' if codigo == 0 else 'error'}")
         return codigo, "Respaldo borrado." if codigo == 0 else (out + err).strip()
+    if tipo == "opciones_respaldos":
+        return poner_opciones(d)
     if tipo == "copiar_respaldo":
         archivo = d.get("archivo")
         if not (isinstance(archivo, str) and RESPALDO_OK.match(archivo)):
