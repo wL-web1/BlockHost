@@ -261,6 +261,13 @@ class Manejador(BaseHTTPRequestHandler):
                 return self._json(_gm("info", timeout=180))
             if ruta == "/api/seguridad":
                 return self._json({"revisiones": seguridad_completa()})
+            if ruta == "/api/fluidez":            # "¿Por que va lento?": mide unos segundos en la PC del servidor
+                codigo, out, err = SESION.ejecutar("python3 ~/BlockHost/fluidez.py", timeout=40)
+                try:
+                    return self._json(json.loads(out))
+                except ValueError:
+                    anotar(f"fluidez: no se pudo medir ({codigo}) {(err or out).strip()[-200:]}")
+                    return self._json({"error": "No se pudo medir cómo va el servidor. Prueba otra vez."}, 500)
             if ruta == "/api/diagnostico":
                 return self._json(diagnostico())
             if ruta == "/api/despertador":

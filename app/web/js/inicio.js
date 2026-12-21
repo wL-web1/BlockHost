@@ -21,6 +21,8 @@ definir("inicio", {
     this.btnEditar = boton("Editar", "lapiz", "gris mini", () => this.editarDirs());
     this.jug = el("div");
     this.alertas = el("div", { class: "columna" });
+    this.lento = el("div");
+    this.estado = el("div"); this.salida = nuevaSalida();
     this.diag = el("div");
     this.queSigue = el("div");
     this.pasos = el("div");
@@ -31,7 +33,10 @@ definir("inicio", {
         this.notaSrv),
       this.queSigue,
       this.diag,
+      this.estado,
+      this.lento,
       this.alertas,
+      resultado(this.salida),
       this.pasos,
       this.stats,
       el("div", { class: "rejilla dos" },
@@ -159,7 +164,10 @@ definir("inicio", {
     const partes = [est.version ? `Minecraft ${est.version}` : null,
       est.en_linea ? `${est.jugadores} / ${est.max_jugadores} jugadores` : null,
       prendido && sv.activo_s != null ? `prendido hace ${dur(sv.activo_s)}` : null].filter(Boolean);
-    vaciar(this.datosSrv, pill(), partes.map(t => el("span", { class: "muted" }, t)));
+    const pintarFluidez = () => vaciar(this.lento, this.st === "linea" ? Fluidez.causa(this, pintarFluidez) : null);
+    if (st === "linea") Fluidez.medir(120, () => { if (ultimoEstado) this.pintarMc(ultimoEstado); });
+    pintarFluidez();
+    vaciar(this.datosSrv, pill(), st === "linea" && Fluidez.hay() ? Fluidez.pastilla() : null, partes.map(t => el("span", { class: "muted" }, t)));
     const revisarBtn = botonIco("seguridad", "gris", "Buscar problemas", () => this.revisar(true));
     vaciar(this.accionesSrv, prendido
       ? [revisarBtn, boton("Reiniciar", "reiniciar", "gris", () => servicio("minecraft", "restart")), boton("Apagar", "stop", "rojo", () => servicio("minecraft", "stop"))]

@@ -134,6 +134,8 @@ PANTALLAS = (
     Pantalla("ajustes", "ajustes-otras", "[data-cat=otras] .fila-item", *ajuste("otras"), modo="agente"),
     Pantalla("ajustes", "ajustes-otras-quien", "#bitacora .fila-item", *ajuste("otras"), "[data-cat=otras] summary", modo="agente", angosta=True),
     Pantalla("ajustes", "ajustes-ayudante", ".categorias", menu("ajustes"), modo="agente", permiso="ayudante"),
+    Pantalla("inicio", "inicio-lento", "#pag-inicio .alerta.AVISO .btn", fluidez="lento", angosta=True),
+    Pantalla("ajustes", "ajustes-rendimiento-justo", "#pag-rendimiento .alerta.AVISO .btn", *ajuste("rendimiento"), modo="remoto", fluidez="justo"),
     Pantalla("inicio", "inicio-solo-mirar", "#miPermiso", modo="agente", permiso="mirar"),
     Pantalla("ajustes", "ajustes-otras-red", "[data-cat=otras] .alerta.AVISO", *ajuste("otras"), modo="agente", otra_red=True),
     Pantalla("ajustes", "ajustes-otras-codigo", VENTANA + " .codigo", *ajuste("otras"), "[data-cat=otras] .pie-cat .btn:last-child", modo="agente"),

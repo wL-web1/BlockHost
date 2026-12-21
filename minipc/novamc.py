@@ -31,7 +31,6 @@ CONFIG = {
     "max_temp_c": 80,
     "max_disco_pct": 90,
     "max_swap_pct": 50,
-    "max_cant_keep_up": 5,         # avisos de lag en el log actual
     "max_dias_sin_respaldo": 2,
 }
 
@@ -470,8 +469,6 @@ def alertas(r):
     if carga1 > nucleos:
         a.append(("AVISO", f"El procesador no da abasto (carga {carga1} para {nucleos} núcleos)"))
     log = mc.get("log", {})
-    if log.get("cant_keep_up", 0) > C["max_cant_keep_up"]:
-        a.append(("AVISO", f"El servidor se atrasó {log['cant_keep_up']} veces (la peor, {log['peor_lag_ms']} ms)"))
     if log.get("errores"):
         a.append(("AVISO", f"Hay {log['errores']} problemas anotados en latest.log"))
     for puerto, ok in r["red"]["puertos"].items():

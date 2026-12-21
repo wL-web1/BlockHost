@@ -77,6 +77,13 @@ class PruebaFlujos(pi.ConNavegador):
             g.tocar("#bannerPC .btn.mini:not(.gris)")
             g.p.locator("[data-cat=otras] .fila-item").first.wait_for(state="visible")
 
+    def test_va_justo_y_se_arregla_con_un_boton(self):
+        with Panel(fluidez="justo") as panel, self.navegador.abrir(panel) as g:
+            g.tocar("#pag-inicio .alerta.AVISO .btn.mini:not(.gris)")
+            g.tocar(CONFIRMAR)
+            self.assertEqual(panel.enviadas("/api/accion")[0], {"tipo": "ajustes_servidor", "cambios": {"view-distance": "8"}, "cuando": "ahora"})
+            self.assertEqual(g.problemas(), [])
+
 
 if __name__ == "__main__":
     unittest.main()

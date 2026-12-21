@@ -562,9 +562,6 @@ def estado_windows():
         a.append({"nivel": "CRITICO", "mensaje": "El servidor se cayó varias veces seguidas y se quedó apagado. Mira 'Qué pasó'."})
     elif e["caido"]:
         a.append({"nivel": "CRITICO", "mensaje": "El servidor se cerró solo. BlockHost lo vuelve a prender."})
-    log = mc.get("log") or {}
-    if log.get("cant_keep_up", 0) > 5:
-        a.append({"nivel": "AVISO", "mensaje": f"El servidor se atrasó {log['cant_keep_up']} veces (la peor, {log.get('peor_lag_ms')} ms)."})
     if d.percent > 90:
         a.append({"nivel": "CRITICO", "mensaje": f"El disco está casi lleno ({d.percent:.0f}%). Borra respaldos o mundos viejos."})
     r["alertas"] = a

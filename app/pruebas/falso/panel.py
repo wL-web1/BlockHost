@@ -15,6 +15,8 @@ import argparse, atexit, base64, json, os, shutil, struct, sys, tempfile, thread
 from http.server import ThreadingHTTPServer
 
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..")))
+sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "..", "minipc")))
+from fluidez import veredicto
 
 
 def _importar_programa():
@@ -169,11 +171,12 @@ class Panel:
     """Un BlockHost de mentira con su estado en memoria. Se usa con `with` o con cerrar()."""
     ahora = AHORA
 
-    def __init__(self, modo="windows", servidor="prendido", vacio=False, guardados=(), linux=None, actualizacion=None, pendientes=(), puerto=0, otra_red=False, permiso="dueno"):
+    def __init__(self, modo="windows", servidor="prendido", vacio=False, guardados=(), linux=None, actualizacion=None, pendientes=(), puerto=0, otra_red=False, permiso="dueno", fluidez="bien"):
         if modo not in MODOS or servidor not in SERVIDOR:
             raise ValueError(f"modo {MODOS} y servidor {SERVIDOR}")
         self.modo = None if modo == "entrada" else modo
         self.linux = modo == "local" if linux is None else linux      # sistema de ESTA PC (no el de la PC del servidor)
+        self.fluidez = fluidez
         self.otra_red, self.permiso = otra_red, permiso
         self.bitacora = [] if vacio else [
             {"hora": AHORA - 300, "id": "b2", "pc": "PC-DE-JUAN", "tipo": "whitelist", "bien": True, "dato": "Beto_99", "frase": "Cambió la lista blanca"},
@@ -313,7 +316,7 @@ class Panel:
         def servicio(activo, **extra):
             return {"activo": activo, "estado": "active (running)" if activo else "inactive (dead)", "arranque_auto": True, "reinicios": 0,
                     "memoria_mb": 2610.0 if activo else 0, "activo_s": 26 * HORA + 12 * MIN if activo else None, "pid": 1201 if activo else None, **extra}
-        r = {"fecha": "2026-01-15T18:30:00", "salud": "OK", "alertas": [{"nivel": "AVISO", "mensaje": "El servidor se atrasó 7 veces (la peor, 2410 ms)"}] if on else [],
+        r = {"fecha": "2026-01-15T18:30:00", "salud": "OK", "alertas": [],
              "sistema": {"hostname": "PC-SALA", "os": "Windows", "nucleos": 8, "carga": [0, 0, 0], "modo_arranque": ""}, "cpu": {"uso_pct": 23.0},
              "memoria": {"total_mb": 16021.0, "disponible_mb": 9310.0, "usada_mb": 6711.0, "usada_pct": 41.9, "cache_mb": 2100.0,
                          "swap_total_mb": 2048.0, "swap_usada_mb": 120.0, "swap_pct": 5.9},
@@ -445,6 +448,10 @@ class Panel:
         cambio = getattr(self, "_a_" + tipo, None)
         return {"ok": True, "mensaje": (cambio(d) if cambio else None) or "Hecho."}
 
+    def ver_fluidez(self, d):
+        m = {"encendido": self.servidor == "prendido", "mspt": 12, "vision": 10, "simulacion": 8, "total_mb": 16000, "disponible_mb": 9000, "xmx_mb": 3072}
+        return veredicto({**m, **{"bien": {}, "justo": {"mspt": 45, "vision": 16}, "lento": {"mspt": 80, "xmx_mb": 1024}}[self.fluidez]})
+
     def reporte(self, d):
         if d.get("guardar"):
             return {"ok": True, "ruta": "C:\\Users\\walter\\Downloads\\BlockHost-reporte-2026-01-15.txt"}
@@ -505,6 +512,7 @@ RUTAS = {
     ("GET", "/api/actualizacion"): Panel.ver_actualizacion,
     ("GET", "/api/proyecto"): Panel.ver_proyecto,
     ("GET", "/api/registro"): _fijo({"lineas": ["2026-01-15 18:02:11  whitelist add Diego_Builds", "2026-01-15 17:58:40  sesion iniciada en walter@192.168.1.60"]}),
+    ("GET", "/api/fluidez"): Panel.ver_fluidez,
     ("GET", "/api/estado"): Panel.estado,
     ("GET", "/api/procesos"): Panel.ver_procesos,
     ("GET", "/api/jugadores"): Panel.ver_jugadores,

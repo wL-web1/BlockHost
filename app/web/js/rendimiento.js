@@ -22,7 +22,9 @@ definir("rendimiento", {
     this.thead = el("tr"); this.tbody = el("tbody"); this.cuenta = el("span", { class: "muted peq" });
     this.det = el("div", { class: "detalle" }, el("div", { class: "vacio" }, "Toca un proceso para ver todos sus datos."));
     document.addEventListener("keydown", ev => { if (actual === "ajustes" && PAGINAS.ajustes.cat === "rendimiento" && ev.key === "Delete" && this.sel.size && $("#cubiertaModal").classList.contains("oculto") && ev.target.tagName !== "INPUT") this.matar(15); });
+    this.fluidez = el("div", { class: "columna" }); this.estado = el("div"); this.salida = nuevaSalida();
     vaciar(r,
+      this.estado, this.fluidez, resultado(this.salida),
       el("div", { class: "rejilla dos" }, tarjeta(0, 0, "Programas del servidor", this.srv), tarjeta(0, 0, "Tu servidor", this.pc), tarjeta(0, 0, "Memoria", this.mem), tarjeta(0, 0, "Red", this.red)),
       el("div", { class: "seccion-cab" }, el("h2", {}, "Administrador de tareas"), el("span", { class: "muted peq" }, "En tiempo real")),
       this.resumen,
@@ -31,6 +33,9 @@ definir("rendimiento", {
       el("div", { class: "tareas" },
         el("div", { class: "tabla-caja tarjeta sin-relleno" }, el("table", {}, el("thead", {}, this.thead), this.tbody)),
         this.det));
+  },
+  pintarFluidez() {
+    vaciar(this.fluidez, Fluidez.hay() ? el("div", {}, Fluidez.pastilla()) : null, Fluidez.causa(this, () => this.pintarFluidez()));
   },
   pintarEstado(e) {
     const s = e.sistema || {}, mem = e.memoria || {}, p = e.procesos || {}, est = (e.minecraft || {}).estado || {};
@@ -69,6 +74,7 @@ definir("rendimiento", {
     if (!this.estHora || Date.now() - this.estHora > 10000) {
       this.estHora = Date.now();
       if (ultimoEstado && !this.pintado) { this.pintado = true; this.pintarEstado(ultimoEstado); }
+      Fluidez.medir(60, () => this.pintarFluidez()); this.pintarFluidez();
       api("/api/estado").then(e => { ultimoEstado = e; this.pintarEstado(e); }).catch(() => {});
     }
     try { this.datos = await api("/api/procesos"); } finally { this.ocupado = false; }
