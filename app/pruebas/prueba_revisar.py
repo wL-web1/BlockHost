@@ -31,6 +31,20 @@ class PruebaRevisar(unittest.TestCase):
         self.assertTrue(r.bien, r.detalle)
         self.assertEqual(r.pruebas, 8)
 
+    def test_un_archivo_puede_pedir_otro_reparto(self):
+        lenta = self.escribir("prueba_lenta.py", "# revisar: 1 por proceso\n" + BUENA)
+        self.assertEqual(revisar.partes_de(lenta), 8)
+        self.assertEqual(revisar.partes_de(self.escribir("prueba_normal.py", BUENA)), 2)
+        r, = revisar.correr_pruebas([lenta])
+        self.assertTrue(r.bien, r.detalle)
+        self.assertEqual(r.pruebas, 8)
+
+    def test_dice_por_que_se_salto_una_prueba(self):
+        salta = self.escribir("prueba_salta.py", BUENA + "    def test_salta(self):\n        self.skipTest('sin navegador')\n")
+        r, = revisar.correr_pruebas([salta])
+        self.assertTrue(r.bien, r.detalle)
+        self.assertEqual(r.saltadas, ["sin navegador"])
+
     def test_una_prueba_rota_falla(self):
         rota = self.escribir("prueba_rota.py", BUENA + "    def test_rota(self):\n        self.fail('a proposito')\n")
         r, = revisar.correr_pruebas([rota])

@@ -1,0 +1,563 @@
+"""Backend de mentira: la interfaz de verdad (archivos y CSP de servidor.py) con respuestas inventadas en /api/*.
+
+    python app/pruebas/falso/panel.py [--modo windows|local|remoto|agente|entrada] [--servidor prendido] [--vacio] [puerto]
+
+En las pruebas:
+
+    with Panel(modo="windows", servidor="apagado") as p:
+        p.fallar("/api/respaldos", 500, "No hay disco")     # esa ruta responde ese error
+        ...abrir p.url...
+        p.enviadas("/api/accion")                            # lo que mando la interfaz
+
+Todo es fijo (nombres, IPs y horas) para que dos capturas de lo mismo salgan iguales.
+"""
+import argparse, atexit, base64, json, os, shutil, struct, sys, tempfile, threading, zlib
+from http.server import ThreadingHTTPServer
+
+sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..")))
+
+
+def _importar_servidor():
+    """servidor.py calcula su carpeta de datos al importarse: se le da una temporal, nunca la de la persona."""
+    tmp = tempfile.mkdtemp(prefix="blockhost-falso-")
+    atexit.register(shutil.rmtree, tmp, ignore_errors=True)
+    antes = {k: os.environ.get(k) for k in ("LOCALAPPDATA", "XDG_CONFIG_HOME")}
+    os.environ.update({k: tmp for k in antes})
+    try:
+        import servidor
+    finally:
+        for k, v in antes.items():
+            if v is None:
+                os.environ.pop(k)
+            else:
+                os.environ[k] = v
+    return servidor
+
+
+S = _importar_servidor()
+
+AHORA = 1768523400          # jueves 15 de enero de 2026, 18:30 en Mexico: el "hoy" de todas las pruebas
+MIN, HORA, DIA = 60, 3600, 86400
+MODOS = ("windows", "local", "remoto", "agente", "entrada")      # entrada = todavia no se abrio ningun servidor
+SERVIDOR = ("prendido", "apagado", "durmiendo", "sin crear", "creando")
+MC = "1.21.4"
+AGENTES = {"a1b2": "PC-SALA", "dormida": "PC-CUARTO", "huella": "PC-RARA"}
+# rutas que contestan aunque no haya un servidor abierto
+SIN_SESION = ("/api/ping", "/api/sesion", "/api/actualizacion", "/api/proyecto", "/api/registro", "/api/login", "/api/logout", "/api/buscar",
+              "/api/prender", "/api/pendientes", "/api/cabeza", "/api/imagen", "/api/abrir_descargas")
+ACCIONES = {"servicio", "whitelist", "rol", "modo_jugador", "rcon", "mensaje", "expulsar", "teleport", "respaldo_ahora", "borrar_respaldo",
+            "copiar_respaldo", "restaurar", "opciones_windows", "firewall_windows", "despertador", "aceptar_eula", "energia", "matar", "prioridad",
+            "regla", "arreglar", "password", "nombre_mensajes", "ajustes_vivo", "lista_mundo", "mundo_renombrar", "mundo_borrar", "mundo_duplicar",
+            "mod_borrar", "pendientes_aplicar", "pendientes_quitar", "instalar_servidor", "abrir_pagina_blockhost", "reiniciar_actualizacion",
+            *S.CON_REINICIO}
+
+
+def _png(fondo, frente):
+    """Dibujo de 8x8 (dos colores) para las caras y los iconos, sin pedir nada a internet."""
+    dibujo = ("11111111", "11111111", "10000001", "00000000", "01100110", "00000000", "00011000", "00000000")
+    filas = b"".join(b"\0" + b"".join(bytes(frente if c == "1" else fondo) for c in fila) for fila in dibujo)
+
+    def trozo(tipo, datos):
+        return struct.pack(">I", len(datos)) + tipo + datos + struct.pack(">I", zlib.crc32(tipo + datos))
+    crudo = b"\x89PNG\r\n\x1a\n" + trozo(b"IHDR", struct.pack(">2I5B", 8, 8, 8, 2, 0, 0, 0)) + trozo(b"IDAT", zlib.compress(filas)) + trozo(b"IEND", b"")
+    return base64.b64encode(crudo).decode()
+
+
+CARA = "data:image/png;base64," + _png((214, 164, 124), (74, 48, 30))
+ICONO_MOD = "data:image/png;base64," + _png((62, 132, 92), (222, 240, 226))
+ICONO_SERVIDOR = _png((72, 140, 200), (230, 240, 250))
+
+
+# ---------------------------------------------------------------- datos fijos
+def _jugadores():
+    def fila(nombre, horas, muertes, mobs, pvp, bloques, km, ultima):
+        return {"nombre": nombre, "uuid": "0", "horas_jugadas": horas, "muertes": muertes, "mobs_matados": mobs, "jugadores_matados": pvp,
+                "bloques_minados": bloques, "km_caminados": km, "ultima_vez": ultima}
+    return {
+        "conectados": [
+            {"nombre": "Alex_MX", "bedrock": False, "pos": [128, 71, -342], "dimension": "Mundo normal", "vida": 18.0, "comida": 14.0, "nivel": 27.0, "modo": "survival"},
+            {"nombre": "SofiaCraft", "bedrock": False, "pos": [-1204, 34, 889], "dimension": "Nether", "vida": 7.5, "comida": 20.0, "nivel": 4.0, "modo": "survival"},
+            {"nombre": ".Mateo2011", "bedrock": True, "pos": [12, 64, 30], "dimension": "Mundo normal", "vida": 20.0, "comida": 9.0, "nivel": 0.0, "modo": "creativo"}],
+        "estadisticas": [fila("Alex_MX", 212.4, 31, 4820, 2, 98412, 641.7, "2026-01-15T18:29"), fila("SofiaCraft", 148.0, 54, 3011, 5, 60233, 402.1, "2026-01-15T18:29"),
+                         fila(".Mateo2011", 36.5, 77, 640, 0, 12890, 98.3, "2026-01-15T18:20"), fila("Diego_Builds", 9.2, 3, 71, 0, 4102, 21.0, "2026-01-02T21:05"),
+                         fila("NombreMuyLargo16", 0.4, 1, 0, 0, 12, 0.6, None)],
+        "lista_blanca": ["Alex_MX", "SofiaCraft", ".Mateo2011", "Diego_Builds", "NombreMuyLargo16"],
+        "operadores": ["Alex_MX"], "baneados": [{"nombre": "Griefer99", "razon": "Rompio la casa de Sofia"}],
+        "actividad_hoy": [{"hora": "16:02:11", "nombre": "Alex_MX", "evento": "entro"}, {"hora": "16:40:53", "nombre": "Diego_Builds", "evento": "entro"},
+                          {"hora": "17:15:08", "nombre": "Diego_Builds", "evento": "salio"}, {"hora": "17:31:40", "nombre": "SofiaCraft", "evento": "entro"}]}
+
+
+def _mods():
+    """(activos, desactivados)"""
+    def mod(id_, nombre, version, kb, descripcion, **extra):
+        return {"archivo": f"{id_}-{version}.jar", "kb": kb, "id": id_, "nombre": nombre, "version": version, "descripcion": descripcion, "autores": "",
+                "entorno": "*", "provee": [], "depende": [], "lo_usan": [], "falta": [], **extra}
+    return ([mod("fabric-api", "Fabric API", "0.114.0", 2310, "Core API module providing key hooks and intercompatibility features.", lo_usan=["Lithium", "Chunky"]),
+             mod("lithium", "Lithium", "0.14.3", 702, "No-compromises game logic optimization mod.", depende=["fabric-api"]),
+             mod("chunky", "Chunky", "1.4.23", 318, "Pre-generates chunks, quickly and efficiently.", depende=["fabric-api"]),
+             mod("travelersbackpack", "Traveler's Backpack", "10.1.6", 1890, "Unique upgradeable backpacks.", depende=["cardinal-components"], falta=["cardinal-components"]),
+             mod("minimapa", "Minimapa de prueba", "2.0", 96, "Un minimapa que solo sirve en el juego.", entorno="client")],
+            [mod("spark", "spark", "1.10.121", 2650, "A performance profiler for Minecraft clients, servers and proxies.")])
+
+
+def _mundos():
+    def mundo(nombre, mb, jugado, **extra):
+        return {"nombre": nombre, "activo": False, "mb": mb, "version": MC, "tipo": "normal", "modo": "survival", "dificultad": "normal",
+                "jugado": jugado, "creado": AHORA - 90 * DIA, "copia": False, "valido": True, **extra}
+    return [mundo("world", 1843.2, AHORA - 5 * MIN, activo=True), mundo("creativo-plano", 96.4, AHORA - 12 * DIA, tipo="plano", modo="creativo"),
+            mundo("world-antes-de-restaurar-20251220", 1702.8, AHORA - 26 * DIA, copia=True)]
+
+
+AJUSTES = {"motd": "Servidor de los primos", "difficulty": "normal", "gamemode": "survival", "force-gamemode": "false", "pvp": "true", "hardcore": "false",
+           "allow-flight": "false", "allow-nether": "true", "spawn-monsters": "true", "spawn-animals": "true", "spawn-npcs": "true",
+           "enable-command-block": "false", "max-players": "10", "spawn-protection": "16", "view-distance": "10", "simulation-distance": "8",
+           "player-idle-timeout": "0", "resource-pack": "https://cdn.modrinth.com/data/abc123/versions/x/Faithful-32x.zip",
+           "resource-pack-sha1": "0123456789abcdef0123456789abcdef01234567", "require-resource-pack": "false"}
+
+
+def _respaldos():
+    return [{"archivo": f"novamc-2026-01-{d:02d}_0400.tar.gz", "mb": mb, "fecha": AHORA - (15 - d) * DIA - 14 * HORA - 30 * MIN}
+            for d, mb in ((15, 912.4), (14, 908.1), (13, 899.7), (12, 871.0), (10, 850.3))]
+
+
+def _procesos():
+    def p(pid, nombre, usuario, cpu, ram, cmd, **extra):
+        return {"pid": pid, "ppid": 1, "nombre": nombre, "usuario": usuario, "estado": "S", "estado_txt": "durmiendo", "cpu_pct": cpu, "cpu_tiempo_s": 3120.5,
+                "ram_mb": ram, "ram_pct": round(ram / 78.2, 2), "pss_mb": max(0, ram - 1.5), "swap_mb": 0, "virtual_mb": ram * 3, "hilos": 4, "nice": 0,
+                "lectura_kbs": 0.0, "escritura_kbs": 12.5, "archivos_abiertos": 42, "activo_s": 3 * DIA, "kernel": False, "cmd": cmd, "hijos": 0, **extra}
+    sin_permiso = {"pss_mb": None, "lectura_kbs": None, "escritura_kbs": None, "archivos_abiertos": None}
+    return [p(1201, "java", "walter", 22.4, 2610.0, "/usr/bin/java -Xms1024M -Xmx3072M -jar fabric-server-launch.jar nogui", estado="R", estado_txt="ejecutando", hilos=61),
+            p(988, "playitd", "walter", 0.6, 24.3, "/opt/playit/playitd --secret-path /etc/playit/playit.toml"),
+            p(1, "systemd", "root", 0.1, 12.8, "/sbin/init splash", **sin_permiso),
+            p(740, "sshd", "root", 0.0, 8.1, "sshd: /usr/sbin/sshd -D [listener] 0 of 10-100 startups", **sin_permiso),
+            {**p(17, "kworker/0:1", "root", 0.0, 0, "[kworker/0:1]", **sin_permiso), "kernel": True}]
+
+
+REGISTRO_MAL = """[18:20:11] [main/ERROR]: Incompatible mods found!
+Mod 'Chunky' (chunky) 1.4.23 requires any version of 'Cardinal Components' (cardinal-components), which is missing!"""
+REGISTRO_BIEN = "[18:20:12] [Server thread/INFO]: Disconnecting Griefer99 (/192.168.1.80:51234): You are not white-listed on this server!"
+
+SEGURIDAD = [
+    {"id": "firewall", "ok": True, "titulo": "Firewall activo", "detalle": "Bloquea todo lo que no es necesario."},
+    {"id": "ssh_lan", "ok": False, "titulo": "SSH solo desde tu casa", "detalle": "El firewall permite SSH desde cualquier lugar.", "arreglo": "ssh_lan"},
+    {"id": "whitelist", "ok": True, "titulo": "Lista blanca", "detalle": "Solo entran los jugadores de la lista.", "arreglo": "whitelist"},
+    {"id": "respaldo_usb", "ok": False, "titulo": "Copia de respaldo en USB",
+     "detalle": "Los respaldos estan solo en el mismo disco. Conecta una USB con una carpeta llamada novamc-respaldos.", "arreglo": None},
+    {"id": "ssh_pw", "ok": None, "titulo": "Entrada por contrasena", "detalle": "SSH acepta contrasena: usa una larga y unica (puedes cambiarla abajo)."}]
+
+REGLAS = {"keep_inventory": ("keepInventory", "false", "bool"), "mob_griefing": ("mobGriefing", "true", "bool"),
+          "advance_time": ("doDaylightCycle", "true", "bool"), "advance_weather": ("doWeatherCycle", "true", "bool"),
+          "spawn_mobs": ("doMobSpawning", "true", "bool"), "fire_damage": ("fireDamage", "true", "bool"), "fall_damage": ("fallDamage", "true", "bool"),
+          "players_sleeping_percentage": ("playersSleepingPercentage", "50", "int")}
+
+PASOS_INSTALAR = ["Revisar la computadora", "Descargar Java", "Descargar el servidor", "Configurar el servidor", "Instalar mods", "Preparar el arranque",
+                  "Primer arranque (crea el mundo)", "Listo"]
+MEMORIA = {"ok": True, "total_mb": 7821, "swap_mb": 2048, "otros_mb": 300, "xmx_mb": 3072, "xms_mb": 1024, "recomendado_mb": 4096, "maximo_mb": 6200, "hay_copia": False}
+
+
+def _de_tienda(slug, titulo, autor, descargas, descripcion, **extra):
+    return {"slug": slug, "id": slug[:6], "titulo": titulo, "autor": autor, "descargas": descargas, "descripcion": descripcion,
+            "icono": f"https://cdn.modrinth.com/data/{slug}/icon.png", "cliente": "optional", "servidor": "required", "instalado": False, **extra}
+
+
+# ---------------------------------------------------------------- el panel
+class _Servidor(ThreadingHTTPServer):
+    request_queue_size = 64      # con la cola normal (5) y la PC muy ocupada, Windows rechaza conexiones del navegador
+
+
+class Panel:
+    """Un BlockHost de mentira con su estado en memoria. Se usa con `with` o con cerrar()."""
+    ahora = AHORA
+
+    def __init__(self, modo="windows", servidor="prendido", vacio=False, guardados=(), linux=None, actualizacion=None, pendientes=(), puerto=0):
+        if modo not in MODOS or servidor not in SERVIDOR:
+            raise ValueError(f"modo {MODOS} y servidor {SERVIDOR}")
+        self.modo = None if modo == "entrada" else modo
+        self.linux = modo == "local" if linux is None else linux      # sistema de ESTA PC (no el de la PC del servidor)
+        self.agente = "a1b2" if modo == "agente" else None
+        self.servidor, self.vacio, self.actualizacion = servidor, vacio, actualizacion
+        self.guardados = tuple(guardados) or (("a1b2",) if modo == "agente" else ())     # "a1b2", "dormida", "huella" o "ip"
+        self.errores, self.llamadas, self._cerrojo = {}, [], threading.Lock()
+        self.jugadores = {k: [] for k in _jugadores()} if vacio else _jugadores()
+        self.lista_activa = not vacio
+        self.mods, self.apagados = ([], []) if vacio else _mods()
+        self.mundos = [] if vacio else _mundos()
+        self.ajustes = {k: "" if k.startswith("resource") and vacio else v for k, v in AJUSTES.items()}
+        self.respaldos = [] if vacio else _respaldos()
+        self.pendientes = [dict(p) for p in pendientes]
+        self.proyecto = {"nombre": "Mi servidor", "direcciones": []} if vacio else {"nombre": "Los primos", "direcciones": [
+            {"para": "Java por internet", "direccion": "los-primos.gl.joinmc.link", "puerto": "", "nota": "La que se comparte"},
+            {"para": "Java (en casa)", "direccion": "192.168.1.50", "puerto": "25565", "nota": "Solo conectado a la misma red"}]}
+        self.opciones = {"inicio": True, "no_dormir": True, "nunca_dormir": False, "respaldo_diario": not vacio, "hora_respaldo": "04:00"}
+        self.dormir = {"instalado": not vacio, "activo": servidor == "durmiendo", "minutos": 10}
+        self.pcs = [] if vacio else [{"id": "local", "nombre": "PC-SALA", "desde": AHORA - 40 * DIA, "visto": AHORA - 20},
+                                     {"id": "c9", "nombre": "PC-DE-JUAN", "desde": AHORA - 12 * DIA, "visto": AHORA - 5 * HORA}]
+        self.codigo = None
+        self.http = _Servidor(("127.0.0.1", puerto), _Manejador)
+        self.http.panel = self
+        self.puerto = self.http.server_address[1]
+        self.url = f"http://127.0.0.1:{self.puerto}/#t={S.TOKEN}"
+        threading.Thread(target=self.http.serve_forever, kwargs={"poll_interval": .05}, daemon=True).start()
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *_):
+        self.cerrar()
+
+    def cerrar(self):
+        self.http.shutdown()
+        self.http.server_close()
+
+    def fallar(self, ruta, codigo=500, texto="Algo salio mal"):
+        """Desde ahora esa ruta responde este error."""
+        self.errores[ruta] = (codigo, texto)
+
+    def enviadas(self, ruta):
+        """Los cuerpos que la interfaz mando a esa ruta, en orden."""
+        with self._cerrojo:
+            return [c for _, r, c in self.llamadas if r == ruta]
+
+    def responder(self, metodo, ruta, d):
+        with self._cerrojo:
+            self.llamadas.append((metodo, ruta, d))
+            if ruta in self.errores:
+                codigo, texto = self.errores[ruta]
+                return codigo, {"error": texto}
+            if self.modo is None and ruta not in SIN_SESION and not ruta.startswith("/api/agente/"):
+                return 401, {"error": "sin_sesion"}
+            hacer = RUTAS.get((metodo, ruta))
+            if not hacer:
+                return 404, {"error": "no encontrado"}
+            r = hacer(self, d)
+            return r if isinstance(r, tuple) else (200, r)
+
+    # ---- quien esta conectado
+    @property
+    def en_windows(self):
+        """El servidor de Minecraft corre en Windows (aqui o en la PC con codigo)."""
+        return self.modo in ("windows", "agente")
+
+    def sesion(self, d):
+        ip = "ip" in self.guardados or self.modo == "remoto"
+        ag = {"id": self.agente, "nombre": AGENTES[self.agente], "modo_real": "windows", "protocolo_ok": True} if self.agente else None
+        return {"conectado": self.modo is not None, "modo": self.modo, "puede_local": self.linux, "puede_windows": not self.linux,
+                "host": "192.168.1.60" if ip else "", "usuario": "walter" if ip else "", "usuario_local": "walter", "nombre_mensajes": "Servidor",
+                "macs": [], "sistema": "linux" if self.linux else "windows", "protocolo": S.PROTOCOLO,
+                "ultimo_modo": self.modo if self.modo in ("windows", "local") else "remoto", "agente": ag, "ultimo_agente": None,
+                "agente_local": {"activo": False}, "agentes": [{"id": i, "nombre": AGENTES[i]} for i in self.guardados if i in AGENTES]}
+
+    def login(self, d):
+        modo = d.get("modo") or "remoto"
+        if modo == "agente":
+            if d.get("id") == "dormida":
+                return {"error": "La PC del servidor esta apagada o en otra red.", "dormida": True, "puede_prender": True}
+            if d.get("id") == "huella":
+                return {"error": "PELIGRO: esta no parece tu PC del servidor", "huella": True}
+            self.agente = d.get("id")
+        elif modo != "windows" and d.get("pw") != "bien":       # la contrasena buena de las pruebas
+            return 401, {"error": "Usuario o contraseña incorrectos."}
+        self.modo = modo
+        return {"ok": True, "sincronizados": []}
+
+    def logout(self, d):
+        self.modo = self.agente = None
+        return {"ok": True}
+
+    def emparejar(self, d):
+        if d.get("codigo") == "000000":
+            return {"error": "El codigo no es correcto. Revisa los numeros."}
+        if d.get("codigo") == "111111" and not d.get("id"):
+            return {"elegir": [{"id": "a1b2", "nombre": "PC-SALA"}, {"id": "dormida", "nombre": "PC-CUARTO"}]}
+        id_ag = d.get("id") or "a1b2"
+        return {"ok": True, "id": id_ag, "nombre": AGENTES[id_ag]}
+
+    def dar_codigo(self, d):
+        self.codigo = "482915"
+        return {"ok": True, "codigo": self.codigo, "expira_s": 300, "nombre": "PC-SALA"}
+
+    def quitar_pc(self, d):
+        self.pcs = [p for p in self.pcs if p["id"] != d.get("id")]
+        return {"ok": True}
+
+    def olvidar(self, d):
+        self.guardados = tuple(i for i in self.guardados if i != d.get("id"))
+        return {"ok": True}
+
+    def buscar_agentes(self, d):
+        return {"agentes": [{"id": i, "nombre": n, "ip": "192.168.1.50", "puerto": 25590, "version": "1.3.0", "codigo_abierto": False,
+                             "emparejado": i in self.guardados} for i, n in AGENTES.items()]}
+
+    # ---- el servidor
+    def estado(self, d):
+        on = self.servidor == "prendido"
+        nombres = [c["nombre"] for c in self.jugadores["conectados"]]
+        mc = {"en_linea": True, "version": MC, "protocolo": 769, "motd": self.ajustes["motd"], "jugadores": len(nombres), "max_jugadores": 10,
+              "nombres": nombres, "latencia_ms": 3.2} if on else {"en_linea": False, "error": "conexion rechazada"}
+
+        def servicio(activo, **extra):
+            return {"activo": activo, "estado": "active (running)" if activo else "inactive (dead)", "arranque_auto": True, "reinicios": 0,
+                    "memoria_mb": 2610.0 if activo else 0, "activo_s": 26 * HORA + 12 * MIN if activo else None, "pid": 1201 if activo else None, **extra}
+        r = {"fecha": "2026-01-15T18:30:00", "salud": "OK", "alertas": [{"nivel": "AVISO", "mensaje": "7 avisos de lag en el registro (peor: 2410 ms)"}] if on else [],
+             "sistema": {"hostname": "PC-SALA", "os": "Windows", "nucleos": 8, "carga": [0, 0, 0], "modo_arranque": ""}, "cpu": {"uso_pct": 23.0},
+             "memoria": {"total_mb": 16021.0, "disponible_mb": 9310.0, "usada_mb": 6711.0, "usada_pct": 41.9, "cache_mb": 2100.0,
+                         "swap_total_mb": 2048.0, "swap_usada_mb": 120.0, "swap_pct": 5.9},
+             "temperatura": {"sensores": {}, "max_c": None}, "disco": {"total_gb": 511.0, "libre_gb": 187.3, "usado_pct": 63.3},
+             "servicios": {"minecraft": servicio(on)}, "minecraft": {"carpeta": "C:/Users/walter/minecraft-server", "existe": True, "estado": mc},
+             "respaldos": {"cantidad": len(self.respaldos), "ultimo": None, "dias_desde_ultimo": .6}}
+        if self.en_windows:
+            return r
+        r["sistema"] = {"hostname": "mini-pc", "os": "Linux Mint 22", "kernel": "6.8.0", "cpu_modelo": "Intel(R) N100", "nucleos": 4, "uptime_s": 9 * DIA,
+                        "uptime": "9d 0h", "carga": [0.62, 0.48, 0.41], "modo_arranque": "multi-user.target"}
+        r["temperatura"] = {"sensores": {"zona:0": 71.0}, "max_c": 71.0}
+        r["servicios"].update(playit=servicio(True), viaproxy=servicio(False, arranque_auto=False))
+        r["red"] = {"ips": ["192.168.1.60", "fe80::1"], "interfaces": {}, "puertos": {"25565/tcp (Java)": on, "19132/udp (Bedrock)": False, "22/tcp (SSH)": True}}
+        java = [{"pid": 1201, "es": "minecraft", "rss_mb": 2610.0, "xmx": "3072M", "xms": "1024M", "hilos": 61}] if on else []
+        r["procesos"] = {"java": java, "sistema_rss_mb": 1420.0, "java_rss_mb": 2610.0, "top": [], "cantidad": 212}
+        r["minecraft"]["carpeta"] = "/home/walter/minecraft-server"
+        return r
+
+    def ver_procesos(self, d):
+        return {"fecha": "2026-01-15T18:30:00", "cpu_total_pct": 24.0, "nucleos": [31.0, 18.0, 27.0, 20.0], "carga": [0.62, 0.48, 0.41],
+                "memoria": self.estado(d)["memoria"], "procesos": _procesos(), "total_hilos": 77}
+
+    def ver_jugadores(self, d):
+        j = {**self.jugadores, "fecha": "2026-01-15T18:30:00", "whitelist_activa": self.lista_activa}
+        if self.servidor != "prendido":
+            return {**{k: v for k, v in j.items() if k != "conectados"}, "rcon_error": "El servidor esta apagado."}
+        return {**j, "en_linea": len(j["conectados"]), "maximo": 10, "rendimiento": {"tps": 19.8, "mspt": 21.4}, "hora_juego": "14:20", "dia_juego": 212,
+                "dificultad": "normal", "semilla": "-4172144997902289642", "borde_mundo": 59999968.0}
+
+    def roles(self, d):
+        j = self.jugadores
+        return {"ok": True, "admins": [{"nombre": n, "nivel": 4} for n in j["operadores"]], "lista_blanca": sorted(j["lista_blanca"]),
+                "baneados": [{"nombre": b["nombre"], "motivo": b["razon"], "desde": "2026-01-03 20:11"} for b in j["baneados"]], "conocidos": []}
+
+    def ver_mundos(self, d):
+        return {"ok": True, "mundo_activo": next((m["nombre"] for m in self.mundos if m["activo"]), "world"), "mundos": self.mundos, "ajustes": self.ajustes,
+                "semilla": "", "tipo": "minecraft:normal", "mods": self.mods, "desactivados": self.apagados,
+                "respaldos_mods": [] if self.vacio else ["mods-respaldo-20260110-2115", "mods-respaldo-20251228-1030"], "loader": "0.16.9",
+                "disco_libre_mb": 191795, "disco_total_mb": 523264, "version": MC}
+
+    def ver_respaldos(self, d):
+        return {"respaldos": self.respaldos, "ledger": False, **({"diario": self.opciones} if self.en_windows else {})}
+
+    def diagnostico(self, d):
+        registro = "" if self.vacio else {"prendido": REGISTRO_BIEN, "apagado": REGISTRO_MAL}.get(self.servidor, "")
+        on = self.servidor == "prendido"
+        return {"servicio": {"activo": "active" if on else "inactive", "sub": "running" if on else "dead", "resultado": "success", "reinicios": 0},
+                "problemas": S.explicar_errores(registro), "crash": "", "registro": registro}      # los textos son los de verdad
+
+    def despertador(self, d):
+        if self.en_windows:
+            return {**S.DESPERTADOR_NO, "ok": True, "no_disponible": True}
+        estado = {"prendido": "despierto", "durmiendo": "durmiendo"}.get(self.servidor, "apagado")
+        return {**self.dormir, "ok": True, "estado": estado, "jugadores": len(self.jugadores["conectados"]) if estado == "despierto" else 0, "desde": AHORA - 95 * MIN}
+
+    def ver_windows(self, d):
+        if not self.en_windows:
+            return 400, {"error": "Solo en modo Windows"}
+        return {"opciones": self.opciones, "firewall": {"abierto": not self.vacio, "puertos": [25565], "faltan": []}, "vigilante": True}
+
+    def instalado(self, d):
+        hay = self.servidor not in ("sin crear", "creando")
+        creando = {"paso": 3, "total": 8, "pasos": PASOS_INSTALAR, "texto": "Descargando Paper 1.21.4 (48 MB)...", "tipo": "paper", "version": MC}
+        return {"instalado": hay, "carpeta": hay, "servicio": hay, "instalando": self.servidor == "creando", "apt": True, "windows": self.en_windows,
+                "progreso": creando if self.servidor == "creando" else None, "servidor": {"tipo": "fabric", "version": MC} if hay else None}
+
+    def versiones(self, d):
+        ids = ["1.21.4", "1.21.3", "1.21.1", "1.20.6", "1.20.4", "1.20.1", "1.19.4", "1.18.2", "1.16.5", "1.12.2", "1.8.9"]
+        lista = [{"id": v, "snapshot": False, "recomendada": v == MC} for v in ids]
+        if d.get("snapshots"):
+            lista.insert(0, {"id": "25w02a", "snapshot": True, "recomendada": False})
+        return {"tipo": d.get("tipo"), "versiones": lista, "recomendada": MC, "snapshots": bool(d.get("snapshots"))}
+
+    def detalle_version(self, d):
+        t = d.get("tipo")
+        con_loader = t in ("fabric", "quilt", "forge", "neoforge")
+        return {"tipo": t, "version": d.get("version"), "java": 21, "java_de_mojang": True, "aviso": "", "loader": "0.16.9" if con_loader else None,
+                "loaders": [{"version": "0.17.0-beta.1", "estable": False}, {"version": "0.16.9", "estable": True}] if con_loader else [],
+                "build": {"id": "232", "estable": True} if t in ("paper", "purpur") else None}
+
+    def detalle_mundo(self, d):
+        m = next(m for m in self.mundos if m["nombre"] == d.get("nombre"))
+        return {"ok": True, "nombre": m["nombre"], "mb": m["mb"], "jugadores_guardados": 5, "dimensiones": {"nether": True, "end": False}, "version": MC,
+                "version_datos": 4189, "version_snapshot": False, "nombre_interno": m["nombre"], "semilla": "-4172144997902289642", "tipo": m["tipo"],
+                "modo": m["modo"], "dificultad": m["dificultad"], "dificultad_bloqueada": False, "hardcore": False, "trucos": False, "estructuras": True,
+                "spawn": "16 71 -48", "dia": 212, "lluvia": True, "tormenta": False, "ultima_vez": m["jugado"], "borde_mundo": 59999968.0,
+                "mods_detectados": ["fabric"], "reglas": {v[0]: v[1] for v in REGLAS.values()}}
+
+    def lista_mundo(self, d):
+        nombres = sorted(self.jugadores["lista_blanca"])
+        return {"ok": True, "activo": d.get("nombre") == "world", "propia": d.get("nombre") == "world", "jugadores": nombres[:3], "conocidos": nombres}
+
+    def buscar_mods(self, d):
+        """Con la palabra "nada" no encuentra nada."""
+        return {"ok": True, "resultados": [] if d.get("q") == "nada" else [
+            _de_tienda("lithium", "Lithium", "jellysquid3", 31_400_000, "No-compromises game logic optimization mod.", instalado=True),
+            _de_tienda("ferrite-core", "FerriteCore", "malte0811", 64_200_000, "Memory usage optimizations."),
+            _de_tienda("sophisticated-backpacks", "Sophisticated Backpacks", "P3pp3rF1y", 890_000, "Fancy and functional backpacks.", cliente="required")]}
+
+    def buscar_texturas(self, d):
+        return {"ok": True, "version_exacta": True, "resultados": [
+            _de_tienda("abc123", "Faithful 32x", "FaithfulTeam", 9_100_000, "The must-have resource pack for vanilla lovers.", versiones=["1.21.3", MC]),
+            _de_tienda("fresh-animations", "Fresh Animations", "FreshLX", 41_000_000, "Dynamic animated entity models.", versiones=["1.21.3", MC])]}
+
+    def ver_actualizacion(self, d):
+        """actualizacion: None (al dia), "descargando", "lista", "manual" o "error"."""
+        a = self.actualizacion
+        return {"actual": "1.3.0", "nueva": "1.4.0" if a else "1.3.0", "hay": bool(a), "notas": "- Textos mas claros\n- Arreglos" if a else "", "url": "",
+                "puede_instalar": bool(a) and a != "manual", "descargando": a == "descargando", "lista": a == "lista",
+                "error": "No se pudo descargar la actualización." if a == "error" else None}
+
+    def ver_proyecto(self, d):
+        return {**self.proyecto, "sugeridas": [{"para": "Java (en casa)", "direccion": "192.168.1.50", "puerto": "25565", "nota": "Solo conectado a la misma red"}]}
+
+    def guardar_proyecto(self, d):
+        self.proyecto = {"nombre": d["nombre"], "direcciones": d["direcciones"]}
+        return {"ok": True}
+
+    # ---- cambios
+    def accion(self, d):
+        tipo = d.get("tipo")
+        if tipo not in ACCIONES:
+            return 400, {"error": f"Accion no valida: {tipo}"}
+        if tipo in S.CON_REINICIO and d.get("cuando") in ("vacio", "manual"):
+            datos = {k: v for k, v in d.items() if k not in ("tipo", "cuando", "titulo")}
+            self.pendientes.append({"id": f"p{len(self.pendientes) + 1}", "tipo": tipo, "datos": datos, "desc": f"Cambio de prueba ({tipo})",
+                                    "cuando": d["cuando"], "creado": AHORA})
+            return {"ok": True, "mensaje": "Guardado como pendiente."}
+        cambio = getattr(self, "_a_" + tipo, None)
+        return {"ok": True, "mensaje": (cambio(d) if cambio else None) or "Hecho."}
+
+    def _a_servicio(self, d):
+        if d["nombre"] == "minecraft":
+            self.servidor = "apagado" if d["accion"] == "stop" else "prendido"
+
+    def _a_whitelist(self, d):
+        lista = self.jugadores["lista_blanca"]
+        if d["op"] in ("on", "off"):
+            self.lista_activa = d["op"] == "on"
+        elif d["op"] == "add":
+            lista.append(d["nombre"])
+        else:
+            lista.remove(d["nombre"])
+
+    def _a_rcon(self, d):
+        return "There are 3 of a max of 10 players online: Alex_MX, SofiaCraft, .Mateo2011" if d["comando"] == "list" else f"[{d['comando']}]"
+
+    def _a_respaldo_ahora(self, d):
+        self.respaldos.insert(0, {"archivo": "novamc-2026-01-15_1830.tar.gz", "mb": 913.0, "fecha": AHORA})
+
+    def _a_borrar_respaldo(self, d):
+        self.respaldos = [r for r in self.respaldos if r["archivo"] != d["archivo"]]
+
+    def _a_opciones_windows(self, d):
+        self.opciones.update(d["cambios"])
+
+    def _a_despertador(self, d):
+        self.dormir.update(instalado=True, activo=d["activo"], minutos=d["minutos"])
+
+    def _a_pendientes_aplicar(self, d):
+        self.pendientes = []
+
+    def _a_pendientes_quitar(self, d):
+        self.pendientes = [p for p in self.pendientes if d["id"] not in ("todos", p["id"])]
+
+    def _a_instalar_servidor(self, d):
+        self.servidor = "creando"
+
+
+def _fijo(datos):
+    return lambda p, d: datos
+
+
+OK = _fijo({"ok": True})
+RUTAS = {
+    ("GET", "/api/ping"): OK,
+    ("GET", "/api/sesion"): Panel.sesion,
+    ("GET", "/api/actualizacion"): Panel.ver_actualizacion,
+    ("GET", "/api/proyecto"): Panel.ver_proyecto,
+    ("GET", "/api/registro"): _fijo({"lineas": ["2026-01-15 18:02:11  whitelist add Diego_Builds", "2026-01-15 17:58:40  sesion iniciada en walter@192.168.1.60"]}),
+    ("GET", "/api/estado"): Panel.estado,
+    ("GET", "/api/procesos"): Panel.ver_procesos,
+    ("GET", "/api/jugadores"): Panel.ver_jugadores,
+    ("GET", "/api/respaldos"): Panel.ver_respaldos,
+    ("GET", "/api/mundos"): Panel.ver_mundos,
+    ("GET", "/api/seguridad"): _fijo({"revisiones": SEGURIDAD}),
+    ("GET", "/api/diagnostico"): Panel.diagnostico,
+    ("GET", "/api/despertador"): Panel.despertador,
+    ("GET", "/api/windows"): Panel.ver_windows,
+    ("GET", "/api/agente/pcs"): lambda p, d: {"pcs": p.pcs, "yo": "local"},
+    ("GET", "/api/agente/codigo_estado"): lambda p, d: {"codigo": p.codigo, "expira_s": 300 if p.codigo else 0, "conectada": None},
+    ("POST", "/api/login"): Panel.login,
+    ("POST", "/api/logout"): Panel.logout,
+    ("POST", "/api/prender"): _fijo({"ok": True, "mensaje": "Se mando la señal para prender la PC."}),
+    ("POST", "/api/buscar"): _fijo({"encontrados": [{"ip": "192.168.1.60", "nombre": "mini-pc", "propia": False}, {"ip": "192.168.1.50", "nombre": "PC-SALA", "propia": True}]}),
+    ("POST", "/api/abrir_descargas"): OK,
+    ("POST", "/api/agente/buscar"): Panel.buscar_agentes,
+    ("POST", "/api/agente/emparejar"): Panel.emparejar,
+    ("POST", "/api/agente/prender"): OK,
+    ("POST", "/api/agente/olvidar"): Panel.olvidar,
+    ("POST", "/api/agente/activar"): Panel.dar_codigo,
+    ("POST", "/api/agente/activar_remoto"): Panel.dar_codigo,
+    ("POST", "/api/agente/codigo"): Panel.dar_codigo,
+    ("POST", "/api/agente/quitar"): Panel.quitar_pc,
+    ("POST", "/api/proyecto/guardar"): Panel.guardar_proyecto,
+    ("POST", "/api/pendientes"): lambda p, d: {"lista": p.pendientes, "aplicando": None, "ultimo": None},
+    ("POST", "/api/instalado"): Panel.instalado,
+    ("POST", "/api/instalar/versiones"): Panel.versiones,
+    ("POST", "/api/instalar/detalle"): Panel.detalle_version,
+    ("POST", "/api/instalar/eula"): OK,
+    ("POST", "/api/memoria"): _fijo(MEMORIA),
+    ("POST", "/api/loader"): _fijo({"ok": True, "actual": "0.16.9", "ultima": "0.16.14", "hay_copia": False, "desactualizado": True}),
+    ("POST", "/api/icono"): lambda p, d: {"png": "" if p.vacio else ICONO_SERVIDOR},
+    ("POST", "/api/cabeza"): lambda p, d: {"img": "" if d["nombre"].startswith(".") else CARA},
+    ("POST", "/api/imagen"): _fijo({"img": ICONO_MOD}),
+    ("POST", "/api/iconos_mods"): lambda p, d: {"iconos": {m["archivo"]: ICONO_MOD for m in p.mods[:3]}},
+    ("POST", "/api/roles"): Panel.roles,
+    ("POST", "/api/reglas"): _fijo({"ok": True, "reglas": {k: {"nombre": n, "valor": v, "tipo": t} for k, (n, v, t) in REGLAS.items()}}),
+    ("POST", "/api/mundos/detalle"): Panel.detalle_mundo,
+    ("POST", "/api/mundos/lista"): Panel.lista_mundo,
+    ("POST", "/api/mods/buscar"): Panel.buscar_mods,
+    ("POST", "/api/texturas/buscar"): Panel.buscar_texturas,
+    ("POST", "/api/texturas/elegir"): _fijo({"ok": True, "titulo": "Fresh Animations", "url": "https://cdn.modrinth.com/data/fresh/a.zip", "sha1": "a" * 40,
+                                             "mb": 3.1, "version": "1.9.2", "para": [MC], "exacta": True}),
+    ("POST", "/api/accion"): Panel.accion,
+}
+
+
+class _Manejador(S.Manejador):
+    """Los archivos, la CSP y el token son los de verdad; solo cambian las respuestas de /api/*."""
+
+    def _permitido(self):
+        return self.headers.get("Host") == f"127.0.0.1:{self.server.panel.puerto}"
+
+    def _responder(self, cuerpo):
+        if not self._api_ok():
+            return self._json({"error": "prohibido"}, 403)
+        codigo, datos = self.server.panel.responder(self.command, self.path.split("?")[0], cuerpo)
+        self._json(datos, codigo)
+
+    def do_GET(self):
+        if self.path.startswith("/api/"):
+            return self._responder(None)
+        super().do_GET()
+
+    def do_POST(self):
+        self._responder(json.loads(self.rfile.read(int(self.headers.get("Content-Length") or 0)) or b"{}"))
+
+
+if __name__ == "__main__":
+    a = argparse.ArgumentParser(description="Deja un BlockHost de mentira corriendo para mirarlo en el navegador.")
+    a.add_argument("puerto", nargs="?", type=int, default=8765)
+    a.add_argument("--modo", choices=MODOS, default="windows")
+    a.add_argument("--servidor", choices=SERVIDOR, default="prendido")
+    a.add_argument("--vacio", action="store_true", help="sin jugadores, mods, mundos ni respaldos")
+    op = a.parse_args()
+    with Panel(op.modo, op.servidor, op.vacio, puerto=op.puerto) as panel:
+        print(f"Abre {panel.url}\n(Ctrl+C para salir)", flush=True)
+        try:
+            threading.Event().wait()
+        except KeyboardInterrupt:
+            pass

@@ -18,14 +18,15 @@ import unittest
 from concurrent.futures import ThreadPoolExecutor
 
 RAIZ = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
-POR_PARTE = 6            # pruebas que corre cada proceso
+POR_PARTE = 6            # pruebas que corre cada proceso; un archivo pide otra cosa con "# revisar: 1 por proceso" al principio
 LIMITE_S = 300           # un proceso de pruebas colgado cuenta como fallo
-JUNTOS = max(2, min(12, (os.cpu_count() or 4) // 2))
+JUNTOS = max(2, min(16, (os.cpu_count() or 4) * 2 // 3))
 
 
 class Resultado:
-    def __init__(self, nombre, bien, detalle="", pruebas=0):
+    def __init__(self, nombre, bien, detalle="", pruebas=0, saltadas=()):
         self.nombre, self.bien, self.detalle, self.pruebas = nombre, bien, detalle, pruebas
+        self.saltadas = sorted(set(saltadas))      # los motivos, sin repetir
 
 
 def _correr(orden, cwd=RAIZ, limite=LIMITE_S):
@@ -62,8 +63,10 @@ def archivos_de_pruebas(raiz=RAIZ, filtros=()):
 
 def partes_de(ruta):
     with open(ruta, encoding="utf-8") as f:
-        n = len(re.findall(r"^\s+(?:async )?def test_", f.read(), re.M))
-    return max(1, -(-n // POR_PARTE))
+        texto = f.read()
+    pide = re.search(r"^# revisar: ([1-9]\d*) por proceso$", "\n".join(texto.splitlines()[:5]), re.M)
+    por_parte = int(pide.group(1)) if pide else POR_PARTE
+    return max(1, -(-len(re.findall(r"^\s+(?:async )?def test_", texto, re.M)) // por_parte))
 
 
 def _sueltas(suite):
@@ -83,7 +86,7 @@ def correr_parte(ruta, i, n, destino):
     todas = list(_sueltas(unittest.TestLoader().discover(carpeta, pattern=archivo, top_level_dir=arriba)))
     r = unittest.TextTestRunner(verbosity=0).run(unittest.TestSuite(todas[i::n]))
     with open(destino, "w", encoding="utf-8") as f:
-        json.dump({"corridas": r.testsRun, "hay": len(todas), "saltadas": len(r.skipped)}, f)
+        json.dump({"corridas": r.testsRun, "hay": len(todas), "saltadas": [motivo for _, motivo in r.skipped]}, f)
     return 0 if r.wasSuccessful() else 1
 
 
@@ -98,7 +101,7 @@ def correr_pruebas(rutas, juntos=JUNTOS):
                 with open(destino, encoding="utf-8") as f:
                     cuenta = json.load(f)
             except (OSError, ValueError):
-                cuenta = {"corridas": 0, "hay": -1, "saltadas": 0}
+                cuenta = {"corridas": 0, "hay": -1, "saltadas": []}
             return ruta, codigo, salida, cuenta
 
         tareas = [(ruta, i, n) for ruta in rutas for n in [partes_de(ruta)] for i in range(n)]
@@ -111,7 +114,8 @@ def correr_pruebas(rutas, juntos=JUNTOS):
         fallos = [p[2] for p in mias if p[1]]
         if not fallos and (corridas != hay or not hay):
             fallos = [f"corrieron {corridas} pruebas de {hay}"]
-        resultados.append(Resultado(os.path.relpath(ruta, RAIZ) if ruta.startswith(RAIZ) else ruta, not fallos, "\n".join(fallos), corridas))
+        resultados.append(Resultado(os.path.relpath(ruta, RAIZ) if ruta.startswith(RAIZ) else ruta, not fallos, "\n".join(fallos), corridas,
+                                    [m for p in mias for m in p[3]["saltadas"]]))
     return resultados
 
 
@@ -127,6 +131,8 @@ def main(filtros):
     malos = [r for r in resultados if not r.bien]
     for r in resultados:
         print(f"{'bien ' if r.bien else 'FALLA'}  {r.nombre}" + (f"  ({r.pruebas})" if r.pruebas else ""))
+        for motivo in r.saltadas:
+            print(f"       saltada: {motivo}")
     for r in malos:
         print(f"\n===== {r.nombre}\n{r.detalle}")
     total = sum(r.pruebas for r in resultados)

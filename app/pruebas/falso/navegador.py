@@ -1,0 +1,231 @@
+"""Ayudas para abrir la interfaz en un navegador automatico (Playwright), revisarla y sacarle capturas.
+
+    python app/pruebas/falso/navegador.py --comparar carpetaA carpetaB     capturas que cambiaron (sale con 1 si hay alguna)
+"""
+import argparse, glob, os, re, sys
+
+RAIZ = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", ".."))
+CAPTURAS = os.path.join(RAIZ, "capturas")
+TAMANO = (1280, 800)
+CANALES = ("msedge", "chrome", None)       # None = el Chromium de "playwright install" (Linux ARM no tiene los otros)
+# sin tarjeta de video tarda la mitad con muchos a la vez; las demas hacen que la misma pantalla salga igual pixel por pixel
+OPCIONES = ("--disable-gpu", "--disable-partial-raster", "--disable-lcd-text", "--disable-checker-imaging",
+            "--run-all-compositor-stages-before-draw", "--force-color-profile=srgb")
+LOCAL = {"es": "es-MX", "en": "en-US"}
+ESPERA_MS = 20000          # las maquinas de GitHub son lentas; aqui sobra
+
+# cuenta las llamadas a la API en curso (hasta tener la respuesta entera), para saber cuando la pantalla ya termino de cargar
+CONTAR_LLAMADAS = """(() => {
+  const real = window.fetch.bind(window);
+  window.__enCurso = 0;
+  window.fetch = async (...a) => { window.__enCurso++; try { const r = await real(...a); await r.clone().arrayBuffer(); return r; } finally { window.__enCurso--; } };
+})()"""
+
+# quieta = sin llamadas y con las imagenes a la vista ya puestas, y sigue asi tres cuadros despues
+ESPERAR_QUIETA = """async limite => {
+  const fin = performance.now() + limite, cuadro = () => new Promise(r => requestAnimationFrame(r));
+  const aLaVista = i => { const c = i.getBoundingClientRect(); return c.width && c.bottom > 0 && c.top < innerHeight; };
+  const falta = () => window.__enCurso ? "llamadas a la API" : document.fonts.status !== "loaded" ? "fuentes"
+    : [...document.images].some(i => i.hasAttribute("src") && aLaVista(i) && !i.complete) ? "imagenes"
+    : document.querySelector(".avatar.con-cabeza:not(.lista)") ? "caras" : "";
+  for (let seguidos = 0; seguidos < 3;) {
+    const f = falta();
+    if (f && performance.now() > fin) return f;
+    seguidos = f ? 0 : seguidos + 1;
+    if (f) await new Promise(r => setTimeout(r, 30));      // pintar todos los cuadros mientras carga gasta de mas
+    await cuadro();
+  }
+  return falta();
+}"""
+
+# lo que se sale a lo ancho: la pagina, el contenido con scroll, o una cosa suelta que nadie recorta
+DESBORDES = """() => {
+  const malos = [], ancho = document.documentElement.clientWidth;
+  const nombre = e => e.tagName.toLowerCase() + (e.id ? "#" + e.id : "") + (typeof e.className === "string" && e.className ? "." + e.className.trim().replace(/\\s+/g, ".") : "");
+  const cajas = [document.documentElement, ...document.querySelectorAll(".contenido, .pantalla-login, .login, .modal")];
+  for (const e of cajas) if (e.clientWidth && e.scrollWidth > e.clientWidth) malos.push(`${nombre(e)} mide ${e.scrollWidth} y caben ${e.clientWidth}`);
+  const recortado = e => { for (let p = e.parentElement; p && p !== document.body; p = p.parentElement)
+    if (getComputedStyle(p).overflowX !== "visible" && p.getBoundingClientRect().right <= ancho + 1) return true; return false; };
+  for (const e of document.body.querySelectorAll("*")) {
+    const c = e.getBoundingClientRect();
+    if (c.width && c.height && (c.right > ancho + 1 || c.left < -1) && e.checkVisibility({ visibilityProperty: true }) && !recortado(e))
+      malos.push(`${nombre(e)} va de ${Math.round(c.left)} a ${Math.round(c.right)} (la ventana mide ${ancho})`);
+  }
+  return malos.slice(0, 6);
+}"""
+
+# cuantas capturas hacen falta para ver la pantalla entera (con una ventana encima, una)
+# el boton que abrio la ventana pasa a "ocupado" a los 120 ms: se espera para que salga siempre igual
+TRAMOS = """async () => {
+  // se repinta todo de una vez: una imagen que llego despues del primer cuadro deja un borde un poco distinto
+  const cuadro = () => new Promise(r => requestAnimationFrame(r));
+  document.body.style.opacity = ".99"; await cuadro(); await cuadro(); document.body.style.opacity = "";
+  if (document.querySelector("#cubiertaModal").checkVisibility()) return new Promise(r => setTimeout(() => r(1), 200));
+  const c = [...document.querySelectorAll(".contenido, .pantalla-login")].find(x => x.clientHeight);
+  return c ? Math.ceil((c.scrollHeight - 1) / c.clientHeight) : 1;
+}"""
+
+# todo lo que la persona puede leer: texto a la vista, valores de los campos y etiquetas
+TEXTOS = """() => {
+  const t = [document.body.innerText];
+  for (const e of document.body.querySelectorAll("*")) {
+    if (!e.checkVisibility()) continue;
+    for (const a of ["title", "placeholder", "aria-label", "alt"]) if (e.hasAttribute(a)) t.push(e.getAttribute(a));
+    if (e.matches("input, textarea") && e.value) t.push(e.value);
+  }
+  return t.join("\\n");
+}"""
+BASURA = re.compile(r"\b(?:undefined|null|NaN)\b|\[object \w+\]")
+
+
+class SinNavegador(Exception):
+    pass
+
+
+class Navegador:
+    """Un Edge o Chrome sin ventana, que se reutiliza para todas las pantallas del proceso."""
+
+    def __init__(self):
+        try:
+            from playwright.sync_api import Error, sync_playwright
+        except ImportError:
+            raise SinNavegador("Falta Playwright: python -m pip install playwright")
+        self._pw, self.pestanas = sync_playwright().start(), {}
+        for canal in CANALES:
+            try:
+                self.navegador = self._pw.chromium.launch(channel=canal, headless=True, args=OPCIONES)
+                return
+            except Error:
+                continue
+        self._pw.stop()
+        raise SinNavegador("No encontre Edge ni Chrome en esta PC: las pantallas quedan sin revisar.")
+
+    def cerrar(self):
+        self.navegador.close()
+        self._pw.stop()
+
+    def abrir(self, panel, tema="oscuro", idioma="es", tamano=TAMANO):
+        """La misma pestana sirve para todas las pantallas de un tema e idioma: abrir otra cada vez tarda mucho mas."""
+        clave = (tema, idioma, tamano)
+        if clave not in self.pestanas:
+            self.pestanas[clave] = self._pestana(*clave)
+        return Pagina(self.pestanas[clave], panel)
+
+    def _pestana(self, tema, idioma, tamano):
+        contexto = self.navegador.new_context(viewport={"width": tamano[0], "height": tamano[1]}, locale=LOCAL[idioma], timezone_id="America/Mexico_City",
+                                              color_scheme="dark" if tema == "oscuro" else "light", reduced_motion="reduce", device_scale_factor=1)
+        contexto.set_default_timeout(ESPERA_MS)
+        contexto.add_init_script(CONTAR_LLAMADAS)
+        contexto.add_init_script(f"if (location.protocol === 'http:') {{ localStorage.setItem('tema', '{tema}'); localStorage.setItem('idioma', '{idioma}'); }}")
+        return contexto.new_page()
+
+
+class Pagina:
+    """La interfaz abierta contra un Panel. Anota todo lo que sale mal; `problemas()` lo devuelve."""
+
+    def __init__(self, pestana, panel):
+        self.p, self.panel, self.errores, self.esperados = pestana, panel, [], set()
+        self.oidos = {"pageerror": lambda e: self.errores.append(f"error de JavaScript: {e}"), "console": self._consola, "response": self._respuesta}
+        for evento, oido in self.oidos.items():
+            self.p.on(evento, oido)
+        self.p.clock.set_fixed_time(panel.ahora)      # la hora no avanza; los temporizadores si
+        self.p.goto(panel.url)
+        self.quieta()
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *_):
+        for evento, oido in self.oidos.items():
+            self.p.remove_listener(evento, oido)
+        self.p.evaluate("localStorage.clear()")       # el puerto se puede repetir: que la siguiente empiece limpia
+        self.p.goto("about:blank")
+
+    def _ruta(self, url):
+        return "/" + url.split("/", 3)[-1].split("?")[0].split("#")[0]
+
+    def _consola(self, m):
+        # el navegador repite en la consola cada respuesta 4xx/5xx: las esperadas no cuentan
+        if m.type == "error" and self._ruta((m.location or {}).get("url", "")) not in self.esperados:
+            self.errores.append(f"consola: {m.text}")
+
+    def _respuesta(self, r):
+        if r.status >= 400 and self._ruta(r.url) not in self.esperados:
+            self.errores.append(f"respuesta {r.status} en {self._ruta(r.url)}")
+
+    def quieta(self):
+        falta = self.p.evaluate(ESPERAR_QUIETA, ESPERA_MS)
+        if falta:
+            self.errores.append(f"la pantalla no termino de cargar: esperando {falta}")
+
+    def tocar(self, selector):
+        self.p.locator(selector).first.click()
+        self.quieta()
+
+    def escribir(self, selector, texto):
+        self.p.locator(selector).first.fill(texto)
+        self.quieta()
+
+    def problemas(self):
+        """Lo que esta mal en la pantalla de ahora (y lo que fallo para llegar a ella)."""
+        malos = self.errores + [f"se sale a lo ancho: {x}" for x in self.p.evaluate(DESBORDES)]
+        for linea in self.p.evaluate(TEXTOS).splitlines():
+            if BASURA.search(linea):
+                malos.append(f"texto roto: {linea.strip()[:120]}")
+        return malos
+
+    def capturar(self, ruta):
+        """`ruta`.png y, si la pantalla tiene mas para abajo, `ruta`-2.png, `ruta`-3.png..."""
+        self.p.mouse.move(0, 0)            # que ningun boton salga resaltado
+        tramos = self.p.evaluate(TRAMOS)
+        fotos = []
+        for i in range(min(9, max(1, tramos))):
+            self.p.evaluate("""i => { const c = [...document.querySelectorAll('.contenido, .pantalla-login')].find(x => x.clientHeight);
+              if (c) c.scrollTop = i * c.clientHeight; }""", i)
+            self.quieta()
+            fotos.append(self.p.screenshot(animations="disabled"))
+        os.makedirs(os.path.dirname(ruta), exist_ok=True)
+        nombres = [ruta + (f"-{i + 1}" if i else "") + ".png" for i in range(len(fotos))]
+        for nombre, foto in zip(nombres, fotos):
+            with open(nombre, "wb") as f:
+                f.write(foto)
+        for vieja in set(glob.glob(glob.escape(ruta) + "-[0-9].png")) - {os.path.normpath(n) for n in nombres} - set(nombres):
+            os.remove(vieja)               # de cuando la pantalla era mas larga
+
+
+# ---------------------------------------------------------------- comparar dos carpetas de capturas
+def _iguales(a, b):
+    with open(a, "rb") as x, open(b, "rb") as y:
+        if x.read() == y.read():
+            return True
+    try:
+        from PIL import Image, ImageChops
+    except ImportError:
+        return False              # sin Pillow solo se puede comparar el archivo
+    with Image.open(a) as x, Image.open(b) as y:
+        return x.size == y.size and ImageChops.difference(x.convert("RGB"), y.convert("RGB")).getbbox() is None
+
+
+def comparar(a, b):
+    """[(captura, "cambio" | "falta en A" | "falta en B")] de dos carpetas de capturas."""
+    def lista(carpeta):
+        return {os.path.relpath(r, carpeta).replace(os.sep, "/") for r in glob.glob(os.path.join(glob.escape(carpeta), "**", "*.png"), recursive=True)}
+    en_a, en_b = lista(a), lista(b)
+    if not en_a or not en_b:
+        raise ValueError(f"No hay capturas en {b if en_a else a}")
+    cambios = [(n, "falta en B") for n in en_a - en_b] + [(n, "falta en A") for n in en_b - en_a]
+    cambios += [(n, "cambio") for n in en_a & en_b if not _iguales(os.path.join(a, n), os.path.join(b, n))]
+    return sorted(cambios)
+
+
+if __name__ == "__main__":
+    ap = argparse.ArgumentParser(description="Lista las capturas que cambiaron entre dos carpetas.")
+    ap.add_argument("--comparar", nargs=2, metavar=("carpetaA", "carpetaB"), required=True)
+    try:
+        dif = comparar(*ap.parse_args().comparar)
+    except ValueError as e:
+        sys.exit(str(e))
+    for captura, que in dif:
+        print(f"{que:10}  {captura}")
+    print(f"{len(dif)} capturas distintas" if dif else "Todas las capturas son iguales.")
+    sys.exit(1 if dif else 0)

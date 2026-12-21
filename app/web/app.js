@@ -2107,10 +2107,11 @@ definir("instalar", {
           CON_LOADER.has(s.tipo) ? fila(`Version de ${NOMBRE_TIPO[s.tipo]}`, s.loader) : s.loader ? fila("Build", s.loader) : null,
           fila("Java", `Java ${d.java || "?"}`), fila("Memoria RAM", gbTxt(s.ram))),
         el("section", { class: "tarjeta" },
-          fila("Nombre", s.motd.trim()), fila("Modo de juego", MODOS_TXT[s.modo]), fila("Dificultad", DIFICULTAD_TXT[s.dificultad]),
+          fila("Nombre", crudo(s.motd.trim())), fila("Modo de juego", MODOS_TXT[s.modo]), fila("Dificultad", DIFICULTAD_TXT[s.dificultad]),
           fila("Jugadores", String(s.max)), fila("Administrador", s.jugador || "Nadie por ahora"))),
       s.reemplazar ? alerta("AVISO", "El servidor actual se guarda aparte", "Se apaga y su carpeta pasa a llamarse minecraft-server-anterior con la fecha, con su mundo adentro. El nuevo empieza con un mundo nuevo. No se borra nada.") : null,
-      el("p", { class: "muted peq" }, "Tarda de 5 a 15 minutos. Se pedira permiso de administrador (sudo) con tu contrasena de inicio de sesion."));
+      el("p", { class: "muted peq" }, document.body.classList.contains("modo-windows") ? "Tarda de 5 a 15 minutos."
+        : "Tarda de 5 a 15 minutos. Se pedira permiso de administrador (sudo) con tu contrasena de inicio de sesion."));
     this.revisar();
   },
   async crearServidor() {

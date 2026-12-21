@@ -21,7 +21,10 @@ jobs:
         if: startsWith(github.ref, 'refs/tags/v')
         run: python build/empaquetar.py --revisar-etiqueta "${{ github.ref_name }}"
       - name: Dependencias
-        run: pip install ruff==0.17.8 pyinstaller paramiko psutil pywebview spake2 cryptography
+        run: pip install ruff==0.17.8 pyinstaller paramiko psutil pywebview spake2 cryptography playwright
+      - name: Navegador para las pruebas de pantallas (en ARM no viene Edge ni Chrome)
+        if: matrix.os == 'ubuntu-22.04-arm'
+        run: python -m playwright install --with-deps chromium
       - name: Linter y todas las pruebas
         run: python build/revisar.py
       - name: Armar paquete

@@ -1,0 +1,262 @@
+# revisar: 1 por proceso
+"""Abre TODAS las pantallas en un navegador de verdad contra un backend de mentira (falso/panel.py), en los dos temas
+y los dos idiomas: sin errores, sin textos rotos y sin nada que se salga a lo ancho. Deja una captura de cada una en
+capturas/<tema>-<idioma>/<pantalla>.png (y -2, -3... si hay que bajar para verla entera).
+
+Para agregar una pantalla: una linea mas en PANTALLAS.
+"""
+import os, sys, tempfile, unittest
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from falso.navegador import CAPTURAS, Navegador, SinNavegador, comparar  # noqa: E402
+from falso.panel import Panel  # noqa: E402
+
+ANGOSTA = (700, 800)
+
+
+# ---------------------------------------------------------------- las pantallas
+class Pantalla:
+    """`panel`: con que se arma el backend falso. `pasos`: selector que se toca, (selector, texto) que se escribe, o funcion(pagina).
+    `ver`: algo que tiene que estar a la vista al final (si no, la prueba no llego a donde creia)."""
+
+    def __init__(self, zona, nombre, ver, *pasos, angosta=False, esperados=(), **panel):
+        self.zona, self.nombre, self.ver, self.pasos = zona, nombre, ver, pasos
+        self.angosta, self.esperados, self.panel = angosta, esperados, panel
+
+    def llegar(self, g):
+        g.esperados.update(self.esperados)
+        for paso in self.pasos:
+            if callable(paso):
+                paso(g)
+            elif isinstance(paso, tuple):
+                g.escribir(*paso)
+            else:
+                g.tocar(paso)
+        g.p.locator(self.ver).first.wait_for(state="visible")
+
+
+def menu(pagina):
+    return f"#menu button[data-pag={pagina}]"
+
+
+def ajuste(categoria):
+    return (menu("ajustes"), f".categoria[data-cat={categoria}]")
+
+
+def codigo(numeros):
+    def escribir(g):
+        g.p.locator("#cajaConectar .casilla").first.focus()
+        g.p.keyboard.type(numeros)
+        g.quieta()
+    return escribir
+
+
+def pasar(veces):
+    """Toca "Siguiente" en el asistente Crear servidor."""
+    return (".inst-pie .btn:last-child",) * veces
+
+
+OTRA_PC = ("#bvOtraPC",)
+CON_CODIGO = (*OTRA_PC, "#bvSi")
+TIPO_PAPER = (".inst-tipo:nth-child(2)",)
+OPCIONES = (*TIPO_PAPER, *pasar(1), "#instEula")
+VENTANA = "#cubiertaModal .modal"
+PENDIENTES = ({"id": "p1", "tipo": "mod_instalar", "datos": {"slug": "ferrite-core"}, "desc": "Instalar el mod FerriteCore", "cuando": "vacio"},
+              {"id": "p2", "tipo": "mod_estado", "datos": {"archivo": "lithium-0.14.3.jar", "accion": "desactivar"}, "desc": "Desactivar el mod lithium-0.14.3.jar", "cuando": "manual"})
+
+PANTALLAS = (
+    # ---- la entrada
+    Pantalla("entrada", "entrada-pregunta", "#bvPregunta", modo="entrada", angosta=True),
+    Pantalla("entrada", "entrada-otra-pc", "#bvOtra", *OTRA_PC, modo="entrada"),
+    Pantalla("entrada", "entrada-instalar", "#bvInstalar", *OTRA_PC, "#bvNo", modo="entrada", angosta=True),
+    Pantalla("entrada", "entrada-codigo", "#cajaConectar .casilla", *CON_CODIGO, modo="entrada", angosta=True),
+    Pantalla("entrada", "entrada-codigo-malo", "#cajaConectar .enlace-btn", *CON_CODIGO, codigo("000000"), "#cajaConectar .btn.grande", modo="entrada"),
+    Pantalla("entrada", "entrada-codigo-elegir", "#cajaConectar .bv-entrar", *CON_CODIGO, codigo("111111"), "#cajaConectar .btn.grande", modo="entrada"),
+    Pantalla("entrada", "entrada-ip", "#lHost", *OTRA_PC, "#bvIP", modo="entrada", angosta=True),
+    Pantalla("entrada", "entrada-ip-buscar", ".chip-pc", *OTRA_PC, "#bvIP", "#btnBuscar", modo="entrada"),
+    Pantalla("entrada", "entrada-ip-mala", "#lError:not(:empty)", *OTRA_PC, "#bvIP", ("#lHost", "192.168.1.60"), ("#lUser", "walter"), ("#lPw", "mala"), "#lBtn",
+             modo="entrada", esperados=("/api/login",)),
+    Pantalla("entrada", "entrada-linux", "#notaLocal", "#bvEstaPC", modo="entrada", linux=True),
+    Pantalla("entrada", "entrada-guardados", "#bvLista .bv-entrar", modo="entrada", guardados=("a1b2", "dormida", "huella", "ip"), angosta=True),
+    Pantalla("entrada", "entrada-olvidar", VENTANA, ".bv-olvidar", modo="entrada", guardados=("a1b2",)),
+    Pantalla("entrada", "entrada-pc-dormida", "#cajaConectar .orbe.morado", ".bv-entrar", modo="entrada", guardados=("dormida",)),
+    Pantalla("entrada", "entrada-peligro", "#cajaConectar .alerta.CRITICO", ".bv-entrar", modo="entrada", guardados=("huella",)),
+    # ---- Inicio y lo que se abre desde cualquier parte
+    Pantalla("inicio", "inicio", ".lista-dirs", angosta=True),
+    Pantalla("inicio", "inicio-apagado", ".diag.grave", servidor="apagado"),
+    Pantalla("inicio", "inicio-vacio", ".pasos", vacio=True),
+    Pantalla("inicio", "inicio-linux", ".lista-dirs", modo="remoto"),
+    Pantalla("inicio", "inicio-dormido", ".nota-dormido", modo="local", servidor="durmiendo"),
+    Pantalla("inicio", "inicio-con-codigo", ".lista-dirs", modo="agente"),
+    Pantalla("inicio", "inicio-pendientes", ".pend-caja", pendientes=PENDIENTES, actualizacion="lista", angosta=True),
+    Pantalla("inicio", "inicio-version-nueva", "#bannerActualizacion", actualizacion="manual"),
+    Pantalla("inicio", "inicio-direcciones", ".editor-dirs", "#pag-inicio .tarjeta-cab .btn:has-text('Edit')"),
+    Pantalla("inicio", "inicio-registro", ".registro-diag", "#pag-inicio .diag .acciones .btn:last-child"),
+    Pantalla("inicio", "confirmar", VENTANA, "#accionSrv .btn", angosta=True),
+    Pantalla("inicio", "servidores", VENTANA, "#infoConexion", modo="agente", guardados=("a1b2", "dormida")),
+    Pantalla("inicio", "consola", ".consola", menu("consola"), angosta=True),
+    Pantalla("inicio", "ayuda", ".ayuda-rejilla", menu("ayuda"), angosta=True),
+    # ---- Jugadores, Contenido y Respaldos
+    Pantalla("contenido", "jugadores-conectados", ".c-jug", menu("jugadores"), angosta=True),
+    Pantalla("contenido", "jugadores-lista", "#jp-lista .chip-jug", menu("jugadores"), "#tab-lista"),
+    Pantalla("contenido", "jugadores-roles", ".c-rol", menu("jugadores"), "#tab-roles", angosta=True),
+    Pantalla("contenido", "jugadores-estadisticas", "#jp-estadisticas td", menu("jugadores"), "#tab-estadisticas", angosta=True),
+    Pantalla("contenido", "jugadores-vacio", "#jp-conectados .vacio", menu("jugadores"), vacio=True),
+    Pantalla("contenido", "contenido-mods", ".c-mod", menu("contenido"), "#pag-mods summary", angosta=True),
+    Pantalla("contenido", "contenido-mods-buscar", ".c-tienda", menu("contenido"), "#pag-mods .buscador .btn"),
+    Pantalla("contenido", "contenido-mods-pendientes", ".carta-mod.pendiente", menu("contenido"), pendientes=PENDIENTES),
+    Pantalla("contenido", "contenido-mods-vacio", "#pag-mods .vacio", menu("contenido"), vacio=True),
+    Pantalla("contenido", "contenido-instalar-mod", VENTANA, menu("contenido"), "#pag-mods .buscador .btn", ".c-tienda .btn.verde"),
+    Pantalla("contenido", "contenido-texturas", "#pag-texturas .carta", menu("contenido"), "#tab-texturas", "#pag-texturas summary"),
+    Pantalla("contenido", "contenido-texturas-buscar", "#pag-texturas .c-tienda", menu("contenido"), "#tab-texturas", "#pag-texturas .buscador .btn"),
+    Pantalla("contenido", "contenido-mundos", ".c-mundo", menu("contenido"), "#tab-mundos", angosta=True),
+    Pantalla("contenido", "contenido-mundo-datos", ".detalle-mundo", menu("contenido"), "#tab-mundos", ".c-mundo .carta-acciones .btn-solo"),
+    Pantalla("contenido", "contenido-mundo-nuevo", VENTANA, menu("contenido"), "#tab-mundos", "#pag-mundos .barra-pag .btn:last-child"),
+    Pantalla("contenido", "respaldos", ".fila-item", menu("deshacer"), angosta=True),
+    Pantalla("contenido", "respaldos-vacio", "#pag-deshacer .vacio", menu("deshacer"), vacio=True),
+    Pantalla("contenido", "respaldos-restaurar", VENTANA, menu("deshacer"), "#pag-deshacer .fila-item .btn"),
+    # ---- Ajustes (Windows y Linux no muestran las mismas categorias)
+    Pantalla("ajustes", "ajustes", ".categorias", menu("ajustes"), angosta=True),
+    Pantalla("ajustes", "ajustes-linux", ".categorias", menu("ajustes"), modo="remoto"),
+    Pantalla("ajustes", "ajustes-apariencia", "[data-cat=apariencia] .segmentos", *ajuste("apariencia")),
+    Pantalla("ajustes", "ajustes-chat", "[data-cat=chat] input", *ajuste("chat")),
+    Pantalla("ajustes", "ajustes-sesion", "[data-cat=sesion] .pie-cat", *ajuste("sesion")),
+    Pantalla("ajustes", "ajustes-sesion-linux", "[data-cat=sesion] .pie-cat", *ajuste("sesion"), modo="remoto"),
+    Pantalla("ajustes", "ajustes-energia", "[data-cat=energia] .ctl-boton", *ajuste("energia"), modo="remoto"),
+    Pantalla("ajustes", "ajustes-dormido", ".fila-dormido", *ajuste("dormido"), modo="remoto"),
+    Pantalla("ajustes", "ajustes-ram", ".ram-consejo", *ajuste("ram"), angosta=True),
+    Pantalla("ajustes", "ajustes-mundo", "[data-cat=mundo] .ajustes-rejilla select", *ajuste("mundo"), angosta=True),
+    Pantalla("ajustes", "ajustes-loader", "[data-cat=loader] .ajustes-rejilla", *ajuste("loader"), modo="remoto"),
+    Pantalla("ajustes", "ajustes-rendimiento", "#pag-rendimiento .detalle .cmdbox", *ajuste("rendimiento"), "#pag-rendimiento tbody tr", modo="remoto", angosta=True),
+    Pantalla("ajustes", "ajustes-seguridad", "#pag-seguridad .alerta", *ajuste("seguridad"), "#pag-seguridad summary", modo="remoto"),
+    Pantalla("ajustes", "ajustes-pc", ".opcion-pc", *ajuste("pc")),
+    Pantalla("ajustes", "ajustes-otras", "[data-cat=otras] .fila-item", *ajuste("otras"), modo="agente"),
+    Pantalla("ajustes", "ajustes-otras-codigo", VENTANA + " .codigo", *ajuste("otras"), "[data-cat=otras] .pie-cat .btn:last-child", modo="agente"),
+    # ---- el asistente Crear servidor
+    Pantalla("crear", "crear-tipo", ".inst-tipos", servidor="sin crear", vacio=True, angosta=True),
+    Pantalla("crear", "crear-version", ".inst-ver.elegido", *TIPO_PAPER, servidor="sin crear", vacio=True, angosta=True),
+    Pantalla("crear", "crear-version-fabric", ".inst-dos select", ".inst-tipo:nth-child(4)", servidor="sin crear", vacio=True),
+    Pantalla("crear", "crear-opciones", ".inst-eula", *OPCIONES, servidor="sin crear", vacio=True, angosta=True),
+    Pantalla("crear", "crear-revisa", ".inst-pie .btn.grande", *OPCIONES, *pasar(1), servidor="sin crear", vacio=True, angosta=True),
+    Pantalla("crear", "crear-otro", ".inst-eula", menu("ajustes"), ".categoria[data-cat=crear]", *TIPO_PAPER, *pasar(1)),
+    Pantalla("crear", "crear-progreso", ".barra-instalar", servidor="creando", vacio=True),
+)
+
+
+# ---------------------------------------------------------------- las pruebas
+class ConNavegador(unittest.TestCase):
+    navegador = None
+
+    def setUp(self):
+        if ConNavegador.navegador is None:
+            try:
+                ConNavegador.navegador = Navegador()
+                unittest.addModuleCleanup(ConNavegador.navegador.cerrar)
+            except SinNavegador as e:
+                if os.environ.get("CI"):
+                    self.fail(str(e))
+                self.skipTest(str(e))
+
+    def revisar(self, pantallas, carpeta, tema, idioma, **abrir):
+        """Una prueba por pantalla: si una falla, las demas se revisan igual."""
+        self.assertTrue(pantallas)
+        for x in pantallas:
+            with self.subTest(pantalla=x.nombre, tema=tema, idioma=idioma), Panel(**x.panel) as panel, \
+                    self.navegador.abrir(panel, tema, idioma, **abrir) as g:
+                try:
+                    x.llegar(g)
+                finally:
+                    g.capturar(os.path.join(CAPTURAS, carpeta, x.nombre))      # tambien si fallo: ayuda a ver por que
+                self.assertEqual(g.problemas(), [])
+
+
+class PruebaPantallas(ConNavegador):
+    """Una prueba por tema, idioma y zona: `revisar.py` corre cada una en su proceso."""
+
+    def zona(self, tema, idioma, zona):
+        self.revisar([x for x in PANTALLAS if x.zona == zona], f"{tema}-{idioma}", tema, idioma)
+
+    def test_oscuro_es_entrada(self): self.zona("oscuro", "es", "entrada")
+    def test_oscuro_es_inicio(self): self.zona("oscuro", "es", "inicio")
+    def test_oscuro_es_contenido(self): self.zona("oscuro", "es", "contenido")
+    def test_oscuro_es_ajustes(self): self.zona("oscuro", "es", "ajustes")
+    def test_oscuro_es_crear(self): self.zona("oscuro", "es", "crear")
+    def test_claro_es_entrada(self): self.zona("claro", "es", "entrada")
+    def test_claro_es_inicio(self): self.zona("claro", "es", "inicio")
+    def test_claro_es_contenido(self): self.zona("claro", "es", "contenido")
+    def test_claro_es_ajustes(self): self.zona("claro", "es", "ajustes")
+    def test_claro_es_crear(self): self.zona("claro", "es", "crear")
+    def test_oscuro_en_entrada(self): self.zona("oscuro", "en", "entrada")
+    def test_oscuro_en_inicio(self): self.zona("oscuro", "en", "inicio")
+    def test_oscuro_en_contenido(self): self.zona("oscuro", "en", "contenido")
+    def test_oscuro_en_ajustes(self): self.zona("oscuro", "en", "ajustes")
+    def test_oscuro_en_crear(self): self.zona("oscuro", "en", "crear")
+    def test_claro_en_entrada(self): self.zona("claro", "en", "entrada")
+    def test_claro_en_inicio(self): self.zona("claro", "en", "inicio")
+    def test_claro_en_contenido(self): self.zona("claro", "en", "contenido")
+    def test_claro_en_ajustes(self): self.zona("claro", "en", "ajustes")
+    def test_claro_en_crear(self): self.zona("claro", "en", "crear")
+
+    def test_ventana_angosta_es(self): self.angosta("es")
+    def test_ventana_angosta_en(self): self.angosta("en")
+
+    def angosta(self, idioma):
+        self.revisar([x for x in PANTALLAS if x.angosta], f"angosta-{idioma}", "oscuro", idioma, tamano=ANGOSTA)
+
+
+class PruebaTabla(unittest.TestCase):
+    def test_ninguna_pantalla_se_queda_sin_abrir(self):
+        for zona in {x.zona for x in PANTALLAS}:
+            for tema in ("oscuro", "claro"):
+                for idioma in ("es", "en"):
+                    self.assertTrue(hasattr(PruebaPantallas, f"test_{tema}_{idioma}_{zona}"), f"falta test_{tema}_{idioma}_{zona}")
+        nombres = [x.nombre for x in PANTALLAS]
+        self.assertEqual(len(nombres), len(set(nombres)), "dos pantallas con el mismo nombre se pisan la captura")
+
+
+class PruebaDetector(ConNavegador):
+    """Las revisiones notan los fallos de verdad, y el backend falso anota lo que manda la interfaz."""
+
+    def test_nota_lo_que_esta_mal(self):
+        with Panel() as panel, self.navegador.abrir(panel) as g:
+            self.assertEqual(g.problemas(), [])
+            g.p.evaluate("""() => {
+              setTimeout(() => { throw new Error("roto a proposito"); });
+              console.error("aviso a proposito");
+              fetch("/no-existe");
+              const d = document.createElement("div"); d.textContent = "Vida: undefined"; d.style.width = "3000px";
+              document.querySelector("#pag-inicio").append(d); }""")
+            g.quieta()
+            malos = "\n".join(g.problemas())
+        for parte in ("roto a proposito", "aviso a proposito", "respuesta 403 en /no-existe", "Vida: undefined", "se sale a lo ancho"):
+            self.assertIn(parte, malos)
+
+    def test_lo_que_manda_la_interfaz_llega_al_backend(self):
+        with Panel() as panel, self.navegador.abrir(panel) as g:
+            g.tocar("#accionSrv .btn")
+            self.assertEqual(panel.enviadas("/api/accion"), [])           # todavia pregunta
+            g.tocar("#modal .botones .btn:last-child")
+            self.assertEqual(panel.enviadas("/api/accion"), [{"tipo": "servicio", "nombre": "minecraft", "accion": "stop"}])
+            self.assertEqual(panel.servidor, "apagado")
+
+    def test_un_error_del_servidor_se_le_dice_a_la_persona(self):
+        with Panel() as panel, self.navegador.abrir(panel) as g:
+            panel.fallar("/api/respaldos", 500, "No se pudo leer el disco")
+            g.esperados.add("/api/respaldos")
+            g.tocar(menu("deshacer"))
+            g.p.locator(".aviso.mal", has_text="No se pudo leer el disco").wait_for()
+            self.assertEqual(g.problemas(), [])
+
+    def test_dos_capturas_de_lo_mismo_son_iguales(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            for vez in ("a", "b"):
+                with Panel() as panel, self.navegador.abrir(panel) as g:
+                    g.capturar(os.path.join(tmp, vez, "inicio"))
+            self.assertEqual(comparar(os.path.join(tmp, "a"), os.path.join(tmp, "b")), [])
+            with Panel(servidor="apagado") as panel, self.navegador.abrir(panel) as g:
+                g.capturar(os.path.join(tmp, "b", "inicio"))
+            self.assertIn(("inicio.png", "cambio"), comparar(os.path.join(tmp, "a"), os.path.join(tmp, "b")))
+
+
+if __name__ == "__main__":
+    unittest.main()

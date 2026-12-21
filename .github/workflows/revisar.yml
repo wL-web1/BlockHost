@@ -24,6 +24,6 @@ jobs:
         with:
           node-version: '22'
       - name: Dependencias
-        run: pip install ruff==0.17.8 paramiko psutil pywebview spake2 cryptography
+        run: pip install ruff==0.17.8 paramiko psutil pywebview spake2 cryptography playwright
       - name: Linter y todas las pruebas
         run: python build/revisar.py
