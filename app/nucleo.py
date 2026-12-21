@@ -62,8 +62,8 @@ KNOWN_HOSTS = os.path.join(os.path.expanduser("~"), ".ssh", "known_hosts")
 TOKEN = secrets.token_urlsafe(32)
 SERVICIOS = ("minecraft", "playit", "viaproxy")
 NOMBRE_OK = re.compile(r"^\.?[A-Za-z0-9_]{1,16}\Z")
-HOST_OK = re.compile(r"^[A-Za-z0-9.\-:]{1,100}$")
-USER_OK = re.compile(r"^[a-z_][a-z0-9_-]{0,31}$")
+HOST_OK = re.compile(r"^[A-Za-z0-9.\-:]{1,100}\Z")
+USER_OK = re.compile(r"^[a-z_][a-z0-9_-]{0,31}\Z")
 REMOTO = "python3 ~/BlockHost/novamc.py"
 ARCHIVOS_REMOTOS = ("perfil.py", "servidores.py", "avance.py", "novamc.py", "respaldo.py", "lugares.py", "nube.py", "sin_secretos.py", "seguridad.sh", "instalar-respaldos.sh", "instalar_mod.py", "restaurar.sh", "mundos_mods.py", "memoria.py", "respaldo_diario.py", "horarios.py", "horarios_systemd.py", "instalar_servidor.py", "reemplazo.py", "despertador.py", "alerta_discord.py", "rcon_local.py", "fluidez.py", "tunel.py", "internet.py", "extras.py", "modpack.py", "router.py", "traer.py", "cambio_version.py", "bedrock.py", "bedrock_puertos.py", "datapack.py", "archivos.py", "preparar.py")
 PUEDE_LOCAL = SISTEMA == "linux" and os.path.isdir("/run/systemd/system")     # la app corre en la PC del servidor
@@ -77,11 +77,11 @@ except Exception:
     USUARIO_LOCAL = ""
 DIMENSIONES = {"overworld": "minecraft:overworld", "nether": "minecraft:the_nether", "end": "minecraft:the_end"}
 RESPALDO_OK = re.compile(r"^novamc-\d{4}-\d{2}-\d{2}_\d{4}\.tar\.gz\Z")
-MAC_OK = re.compile(r"^([0-9a-f]{2}:){5}[0-9a-f]{2}$")
-MUNDO_OK = re.compile(r"^[A-Za-z0-9_\-]{1,40}$")
-JAR_OK = re.compile(r"^[\w.+\-]{1,120}\.jar$")
-SLUG_OK = re.compile(r"^[A-Za-z0-9][A-Za-z0-9\-_]{1,63}$")
-SEMILLA_OK = re.compile(r"^-?[A-Za-z0-9_ ]{0,40}$")
+MAC_OK = re.compile(r"^([0-9a-f]{2}:){5}[0-9a-f]{2}\Z")
+MUNDO_OK = re.compile(r"^[A-Za-z0-9_\-]{1,40}\Z")
+JAR_OK = re.compile(r"^[\w.+\-]{1,120}\.jar\Z")
+SLUG_OK = re.compile(r"^[A-Za-z0-9][A-Za-z0-9\-_]{1,63}\Z")
+SEMILLA_OK = re.compile(r"^-?[A-Za-z0-9_ ]{0,40}\Z")
 TIPOS_MUNDO = ("normal", "plano", "grandes", "amplificado")
 CATEGORIAS_MODS = ("optimization", "utility", "management", "game-mechanics", "adventure", "worldgen",
                    "storage", "technology", "magic", "social", "decoration", "equipment", "food", "mobs", "economy", "minigame", "transportation")
