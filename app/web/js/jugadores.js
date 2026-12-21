@@ -75,7 +75,7 @@ definir("jugadores", {
     if (!this.rolesCargados) { this.rolesCargados = true; this.cargarRoles(); }
     const rd = j.rendimiento || {}, tps = rd.tps;
     vaciar(this.res,
-      dato("jugadores", "Jugando ahora", `${j.en_linea ?? "?"} / ${j.maximo ?? "?"}`, j.rcon_error ? "Consola: " + j.rcon_error : "jugadores"),
+      dato("jugadores", "Conectados", `${j.en_linea ?? "?"} / ${j.maximo ?? "?"}`, j.rcon_error ? "Consola: " + j.rcon_error : "jugadores"),
       dato("grafica", "Fluidez", tps !== undefined ? `${tps} / 20` : "?", "20 es lo ideal"),
       dato("sol", "Día del juego", j.dia_juego ?? "?", j.hora_juego || ""),
       dato("seguridad", "Dificultad", delJuego(j.dificultad), `Semilla: ${j.semilla || "?"}`));

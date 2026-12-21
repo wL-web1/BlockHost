@@ -195,7 +195,7 @@ img { display: block; }
 /* rejillas */
 .rejilla { display: grid; gap: var(--e-4); }
 .rejilla.dos { grid-template-columns: repeat(auto-fill, minmax(420px, 1fr)); }
-.rejilla.cuatro { grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); }
+.rejilla.cuatro { grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
 .cartas { display: grid; gap: var(--e-3); grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); }
 .cartas.c-rol, .cartas.c-jug { grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); }
 
@@ -433,7 +433,7 @@ body.oscuro .pestana.activo { background: var(--sup3); box-shadow: var(--sombra-
 .medidor .num { color: var(--suave); }
 
 /* datos pequenos */
-.stats { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: var(--e-4); }
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: var(--e-4); }
 .stat { background: var(--sup); border: 1px solid var(--borde); border-radius: var(--r-tarjeta); padding: var(--e-4) 18px; display: flex; flex-direction: column; gap: var(--e-2); min-width: 0; box-shadow: var(--sombra-1); }
 .stat-cab { display: flex; align-items: center; gap: var(--e-2); color: var(--suave); font-size: var(--t-13); font-weight: var(--p-medio); }
 .stat-cab .icono { width: 16px; height: 16px; }
@@ -990,6 +990,7 @@ body:not(.con-otras-pcs) .categoria[data-cat="otras"] { display: none; }
 .peq { line-height: 1.45; }
 /* controles de Ajustes: etiqueta y valor en una linea si caben; si no, el valor baja entero */
 .ajustes-rejilla { grid-template-columns: repeat(auto-fit, minmax(min(100%, 400px), 1fr)); }
+.ajustes-rejilla > :last-child:nth-child(odd) { grid-column: 1 / -1; }      /* el que queda solo llena la fila */
 .ctl { flex-wrap: wrap; row-gap: var(--e-2); padding-top: 10px; padding-bottom: 10px; }
 .ctl-etq { flex: 1 1 200px; }
 .ctl-etq > span { gap: 2px; }
@@ -1003,11 +1004,14 @@ body:not(.con-otras-pcs) .categoria[data-cat="otras"] { display: none; }
 .ctl-valor input[type=time] { width: 130px; font-variant-numeric: tabular-nums; }
 .ctl-unidad { min-width: 0; white-space: nowrap; }
 .ctl-dato { text-align: right; overflow-wrap: anywhere; }
+.ctl-dato:has(> .btn) { display: inline-flex; align-items: center; gap: var(--e-2); }
 .ctl .segmentos { width: auto; min-width: 240px; max-width: 100%; }
 .segmento { padding: 0 var(--e-3); white-space: nowrap; }
 .ctl-boton .ctl-etq .muted { white-space: normal; }
 /* categorias de Ajustes: crecen con el texto en vez de cortarlo */
 .categorias { grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)); }
+#pag-ajustes .categorias { display: flex; flex-wrap: wrap; }
+#pag-ajustes .categoria { flex: 1 1 min(100%, 380px); }
 .categoria { height: auto; min-height: 76px; padding-top: var(--e-3); padding-bottom: var(--e-3); }
 /* "Como entrar": nombre y nota arriba de la direccion cuando la tarjeta es angosta */
 .fila-dir { flex-wrap: wrap; row-gap: var(--e-2); }
@@ -1030,7 +1034,7 @@ body:not(.con-otras-pcs) .categoria[data-cat="otras"] { display: none; }
 /* tarjetas en rejilla: un poco mas anchas para que titulos y descripciones respiren */
 .cartas { grid-template-columns: repeat(auto-fill, minmax(min(100%, 290px), 1fr)); }
 .cartas.c-rol, .cartas.c-jug { grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); }
-.stats { grid-template-columns: repeat(auto-fill, minmax(min(100%, 200px), 1fr)); }
+.stats { grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); }
 .inst-tipo-txt span { line-height: 1.4; }
 .inst-pie { flex-wrap: wrap; }
 /* cabeceras de tarjeta y de pagina: el titulo no se parte palabra por palabra */

@@ -3,6 +3,7 @@
 "use strict";
 // selector de idioma (Ajustes > Apariencia y pantallas de entrada)
 IDIOMAS.agregar("pt", {
+  "Conectados": "Conectados",
   "Hay un Fabric más nuevo": "Há um Fabric mais novo",
   "Algunos mods nuevos lo piden. Tus mods y tus mundos se quedan igual.": "Alguns mods novos pedem isso. Seus mods e mundos ficam iguais.",
   "Actualizar Fabric": "Atualizar Fabric",

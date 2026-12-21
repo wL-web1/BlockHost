@@ -4,6 +4,7 @@
 "use strict";
 // selector de idioma (Ajustes > Apariencia y pantallas de entrada)
 IDIOMAS.agregar("en", {
+  "Conectados": "Online",
   "Hay un Fabric más nuevo": "There's a newer Fabric",
   "Algunos mods nuevos lo piden. Tus mods y tus mundos se quedan igual.": "Some new mods need it. Your mods and worlds stay the same.",
   "Actualizar Fabric": "Update Fabric",
