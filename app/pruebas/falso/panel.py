@@ -55,7 +55,7 @@ ACCIONES = {*S.ACCIONES_VARIOS, "servicio", "whitelist", "rol", "modo_jugador", 
             "copiar_respaldo", "restaurar", "opciones_respaldos", "lugares_respaldos", "opciones_windows", "firewall_windows", "despertador", "seguir_despierto", "horarios", "puerto_bedrock", "abrir_guia_consolas", "aceptar_eula", "energia", "matar", "prioridad",
             "regla", "arreglar", "password", "nombre_mensajes", "ajustes_vivo", "lista_mundo", "mundo_renombrar", "mundo_borrar", "mundo_duplicar", "mundo_traer",
             "mod_borrar", "mods_actualizar", "pendientes_aplicar", "pendientes_quitar", "instalar_servidor", "cambiar_version", "abrir_pagina_blockhost", "reiniciar_actualizacion", "actualizar_solo", "descargar_actualizacion", "paso", "abrir_tunel",
-            "boton", "botones_guardar", "avisos_guardar", "avisos_probar",
+            "afuera_permiso", "boton", "botones_guardar", "avisos_guardar", "avisos_probar",
             *S.CON_REINICIO}
 
 
@@ -201,7 +201,7 @@ class Panel:
     """Un BlockHost de mentira con su estado en memoria. Se usa con `with` o con cerrar()."""
     ahora = AHORA
 
-    def __init__(self, modo="windows", servidor="prendido", vacio=False, guardados=(), linux=None, actualizacion=None, pendientes=(), puerto=0, otra_red=False, permiso="dueno", fluidez="bien", sin_internet=False, paso="cerrado", pin=None, quieren=(), tipo="fabric", novedades=(), con_modpack=False, varios=False, trabajo=None, bedrock=None, botones=(), discord=False, guia=False, fabric_viejo=False, dormir_en=None):
+    def __init__(self, modo="windows", servidor="prendido", vacio=False, guardados=(), linux=None, actualizacion=None, pendientes=(), puerto=0, otra_red=False, permiso="dueno", fluidez="bien", sin_internet=False, paso="cerrado", pin=None, quieren=(), afuera="si", tipo="fabric", novedades=(), con_modpack=False, varios=False, trabajo=None, bedrock=None, botones=(), discord=False, guia=False, fabric_viejo=False, dormir_en=None):
         self.fabric_viejo = fabric_viejo
         if modo not in MODOS or servidor not in SERVIDOR:
             raise ValueError(f"modo {MODOS} y servidor {SERVIDOR}")
@@ -231,6 +231,7 @@ class Panel:
         self.errores, self.llamadas, self._cerrojo = {}, [], threading.Lock()
         self.jugadores = {k: [] for k in _jugadores()} if vacio else _jugadores()
         self.lista_activa = not vacio
+        self.afuera_si, self.afuera = False, afuera          # el permiso, y lo que diria el servicio: "si", "no" o "duda"
         self.quieren = list(quieren)            # nombres que quisieron entrar sin estar en la lista blanca
         self.mods, self.apagados = ([], []) if vacio or tipo == "vanilla" else _plugins() if tipo == "paper" else _mods()
         self.mundos = [] if vacio else _mundos()
@@ -610,6 +611,14 @@ class Panel:
         return {"contesta": self.tunel_contesta, "dudoso": bool(d["bedrock"]) and not self.tunel_contesta,
                 "texto": S.PROBADO["" if self.tunel_contesta else "callada"]}
 
+    def comprobar_afuera(self, d):
+        if not self.afuera_si:
+            return 500, {"error": "Primero di que sí a comprobarlo desde internet."}
+        return S._contestar("apagado") if self.servidor != "prendido" else S._contestar(self.afuera, "servicio" if self.afuera == "duda" else "")
+
+    def _a_afuera_permiso(self, d):
+        self.afuera_si = d["si"]
+
     def _a_paso(self, d):
         self.paso = "abierto" if d["abrir"] else "cerrado"
 
@@ -737,6 +746,8 @@ RUTAS = {
     ("GET", "/api/fluidez"): Panel.ver_fluidez,
     ("GET", "/api/paso"): Panel.ver_paso,
     ("GET", "/api/tunel"): Panel.ver_tunel,
+    ("GET", "/api/afuera"): lambda p, d: {"permiso": p.afuera_si},
+    ("POST", "/api/afuera"): Panel.comprobar_afuera,
     ("POST", "/api/tunel/probar"): Panel.probar_tunel,
     ("GET", "/api/estado"): Panel.estado,
     ("GET", "/api/servidores"): Panel.ver_servidores,

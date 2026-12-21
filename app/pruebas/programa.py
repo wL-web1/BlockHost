@@ -13,7 +13,7 @@ if APP not in sys.path:
     sys.path.insert(0, APP)
 
 PARTES = ("servidor", "nucleo", "ventanas", "lugar", "sesiones", "ordenes", "red", "conexion", "diagnostico", "progreso", "diario", "pasos", "cambios", "imagenes",
-          "versiones", "modpacks", "traidos", "crear", "cambiar", "para_jugar", "paquete", "actualizar", "autoapagado", "seguridad", "proyecto", "respaldos", "agenda", "consolas", "acciones", "reporte", "paso", "amigo", "pin", "varios", "desinstalar", "instalado", "botones", "burbuja", "avisos")
+          "versiones", "modpacks", "traidos", "crear", "cambiar", "para_jugar", "paquete", "actualizar", "autoapagado", "seguridad", "proyecto", "respaldos", "agenda", "consolas", "acciones", "reporte", "paso", "amigo", "pin", "varios", "desinstalar", "instalado", "botones", "burbuja", "avisos", "afuera")
 
 
 class Programa:

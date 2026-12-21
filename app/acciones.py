@@ -6,6 +6,7 @@ import shlex
 import threading
 import time
 
+from afuera import poner_permiso
 from agenda import cambio_el_nombre, poner_horarios
 from actualizar import buscar_actualizacion, descargar_actualizacion, instalar_actualizacion, poner_actualiza_sola, reiniciar_actualizacion
 from autoapagado import despertador_poner, seguir_despierto
@@ -47,7 +48,7 @@ def _restaurar(archivo):
         return SESION.root(f"bash /home/{SESION.usuario}/BlockHost/restaurar.sh {shlex.quote(ruta)}", timeout=1800)
 
 
-PROPIAS = {"boton": tocar_boton, "botones_guardar": guardar_botones, "avisos_guardar": guardar_avisos, "avisos_probar": probar_discord}
+PROPIAS = {"boton": tocar_boton, "botones_guardar": guardar_botones, "avisos_guardar": guardar_avisos, "avisos_probar": probar_discord, "afuera_permiso": poner_permiso}
 
 
 def accion(d):

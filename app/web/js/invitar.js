@@ -40,6 +40,7 @@ definir("invitar", {
       this.cajaBedrock = tarjeta(0, 0, "Consola y celular", Bedrock.panel()),
       this.necesitan,
       this.otraCasa,
+      Afuera.crear(),
       this.noEntra = tarjeta(0, 0, "¿Tu amigo no puede entrar?", el("p", { class: "muted" }, "Escribe su nombre y BlockHost busca la causa."), el("div", { class: "fila-tunel", id: "porQue" }, this.amigo, btnAmigo), this.causas));
     this.cajaBedrock.classList.add("cat-panel"); this.cajaBedrock.dataset.cat = "bedrock";
     vaciar(r, this.estado, this.tabs, this.panel, resultado(this.salida));
@@ -67,11 +68,13 @@ definir("invitar", {
       if (!d.puesto) return this.cuales("activar");
       this.cuales("celular"); this.pintarDirs();
     }
+    Afuera.mostrar(this.direcciones()[0], this.enCelular());
     await this.revisar(sigue);
   },
   // que tarjetas van: sin consola y celular activado, en esa pestana solo esta el interruptor
   cuales(vista) {
     for (const c of [this.entrar, this.otraCasa, this.noEntra]) c.classList.toggle("oculto", vista === "activar");
+    if (vista === "activar") Afuera.mostrar(null);
     this.cajaBedrock.classList.toggle("oculto", vista === "pc");
   },
   // las de esta pestana: primero la que sirve desde cualquier lado
@@ -144,7 +147,7 @@ definir("invitar", {
     catch (e) { return sigue() && vaciar(this.fuera, noCargo("No se pudo revisar el router", e.message, () => this.revisar())); }
     this.p = await api("/api/proyecto");
     if (!sigue()) return;
-    this.pintarDirs();
+    this.pintarDirs(); Afuera.mostrar(this.direcciones()[0], this.enCelular());
     const cel = this.enCelular();
     if (r.estado === "abierto") return vaciar(this.fuera,
       alerta("OK", "La entrada está abierta", "Tus amigos entran con la dirección de arriba. Si tu compañía de internet la cambia, aquí sale la nueva."),

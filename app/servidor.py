@@ -48,6 +48,7 @@ import progreso
 from avisos import avisar_aqui, usar_avisos_pc, ver_avisos, ver_avisos_pc, ver_eventos, vigilar
 from botones import ver_botones
 from imagenes import cabeza_jugador, iconos_mods, imagen_modrinth
+import afuera
 import paquete
 from para_jugar import para_jugar
 from lugar import EN_USO
@@ -295,6 +296,8 @@ class Manejador(BaseHTTPRequestHandler):
                 return self._json(ver_avisos_pc())
             if ruta == "/api/avisos/eventos":
                 return self._json(ver_eventos())
+            if ruta == "/api/afuera":
+                return self._json(afuera.ver_afuera())
             if ruta == "/api/paquete":
                 return self._json(paquete.armar()) if SESION._pw is not None else self._json({"error": "sin_sesion"}, 401)
             if ruta == "/api/avisos":
@@ -596,6 +599,8 @@ class Manejador(BaseHTTPRequestHandler):
                         return self._json({"png": ""})
                 _, out, _ = SESION.ejecutar(f"base64 -w0 {SESION.sh(SESION.en_servidor('server-icon.png'))} 2>/dev/null | head -c 140000")
                 return self._json({"png": out.strip() if re.fullmatch(r"[A-Za-z0-9+/=]*", out.strip()) else ""})
+            if ruta == "/api/afuera":
+                return self._json(afuera.comprobar(d)) if SESION._pw is not None else self._json({"error": "sin_sesion"}, 401)
             if ruta == "/api/tunel/probar":
                 if SESION._pw is None:
                     return self._json({"error": "sin_sesion"}, 401)

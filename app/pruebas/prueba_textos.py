@@ -83,7 +83,7 @@ SIN_TILDE_BIEN = set("""
     cara para rara clara primera era fuera cualquiera quiera espera mira tira gira manera madera cartera carrera barrera compara prepara separa
     entera dispara repara declara tijera retira prefiera requiera adquiera pantera esfera pera cera frontera escalera bandera nevera caldera verdadera
     caras raras claras primeras eran fueran cualquieras esperas miras maneras enteras paras preparas comparas esperan miran preparan comparan separan quieran quieras quieres
-    minera cámara cámaras
+    minera cámara cámaras afuera
     diaria diarias varia varias necesaria necesarias memoria historia seria serias materia materias feria bacteria obligatoria victoria secundaria primaria
     """.split())
 FRASES_SIN_TILDE = tuple((re.compile(p), bien) for p, bien in (
