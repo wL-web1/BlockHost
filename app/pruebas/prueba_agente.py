@@ -46,6 +46,8 @@ class _FalsoManejador(BaseHTTPRequestHandler):
             return self._json({"error": "prohibido"}, 403)
         if self.path == "/api/ping":
             return self._json({"ok": True})
+        if self.path == "/api/paso":
+            return self._json({"estado": "cerrado", "casa": "93.184.216.34"})
         return self._json({"error": "no encontrado"}, 404)
 
     def do_POST(self):
@@ -293,6 +295,11 @@ class PruebaAgente(unittest.TestCase):
                 self.assertEqual(self._llamar("POST", ruta, {"id": "pc1", "permiso": "dueno"}, cred=cred)[0], 403)
         self.assertEqual(self._llamar("GET", "/api/agente/bajar?archivo=novamc-2026-01-01_0000.tar.gz", cred=cred)[0], 403)
 
+    def test_la_direccion_de_la_casa_no_es_para_quien_solo_mira(self):
+        for permiso, sale in (("mirar", ""), ("ayudante", "93.184.216.34")):
+            with self.subTest(permiso):
+                self.assertEqual(self._llamar("GET", "/api/paso", cred=self._con_permiso(permiso, "pc-" + permiso))[1]["casa"], sale)
+
     def test_ayudante_no_da_acceso_ni_restaura_ni_borra(self):
         cred = self._con_permiso("ayudante")
         self.assertEqual(self._accion(cred, "servicio", accion="start")[0], 200)
@@ -359,7 +366,7 @@ class PruebaAgente(unittest.TestCase):
         con_reinicio = re.findall(r'"([a-z_]+)"', re.search(r"^CON_REINICIO = \((.*?)\)", texto, re.S | re.M).group(1))
         tipos = {t for m in re.findall(r"\btipo (?:== (\"[a-z_]+\")|in \(([^)]*)\))", texto) for t in re.findall(r'"([a-z_]+)"', "".join(m))} | set(con_reinicio)
         tipos |= set(re.findall(r'"([a-z_]+)":', re.search(r"^PROPIAS = \{(.*?)\}", texto, re.S | re.M).group(1)))
-        solo_locales = {"abrir_guia_consolas", "abrir_pagina_blockhost", "abrir_tunel", "actualizar_solo", "copiar_respaldo", "descargar_actualizacion", "reiniciar_actualizacion"}
+        solo_locales = {"abrir_guia_consolas", "abrir_nombre_fijo", "abrir_pagina_blockhost", "abrir_tunel", "actualizar_solo", "copiar_respaldo", "descargar_actualizacion", "reiniciar_actualizacion"}
         self.assertEqual(tipos - solo_locales - set(permisos.FRASES), set())
 
     # ---------- a medida ----------

@@ -33,11 +33,12 @@ RUTAS = {
     REVISAR: {"/api/registro", "/api/seguridad", "/api/tunel/probar"},
     DUENO: {"/api/ajustes_todos", "/api/avisos", "/api/instalar/detalle", "/api/instalar/eula", "/api/instalar/versiones", "/api/modpack/archivo", "/api/modpack/buscar",
             "/api/modpack/versiones", "/api/traer/archivo", "/api/traer/carpeta", "/api/version/revisar",
+            "/api/afuera", "/api/datapacks/archivo", "/api/archivos", "/api/archivos/leer",
             "/api/agente/aceptar", "/api/agente/bitacora", "/api/agente/codigo", "/api/agente/codigo_estado", "/api/agente/invitacion", "/api/agente/invitar", "/api/agente/pausar", "/api/agente/pcs", "/api/agente/permiso", "/api/agente/quitar", "/api/agente/red",
             # cada PC las contesta ella misma, sin pasar por el agente: desde otra no hacen falta
             "/api/abrir_descargas", "/api/abrir_guia", "/api/actualizacion", "/api/agente/activar", "/api/agente/activar_remoto", "/api/agente/buscar", "/api/agente/emparejar",
             "/api/agente/estado_local", "/api/agente/olvidar", "/api/agente/prender", "/api/avisos/pc", "/api/buscar", "/api/login", "/api/logout", "/api/pin", "/api/prender",
-            "/api/proyecto", "/api/proyecto/guardar", "/api/proyecto/tarea", "/api/reporte"},
+            "/api/paquete/guardar", "/api/proyecto", "/api/proyecto/guardar", "/api/proyecto/tarea", "/api/reporte"},
 }
 ACCIONES = {
     "prender": {"servicio", "seguir_despierto", "servidor_abrir", "pendientes_aplicar", "pendientes_quitar"},
@@ -52,9 +53,10 @@ ACCIONES = {
     DUENO: {"servidor_crear", "servidor_nombrar", "servidor_borrar", "instalar_servidor", "cambiar_version", "aceptar_eula", "loader_actualizar", "memoria_servidor", "ajustes_todos",
             "mod_borrar", "mods_restaurar", "mundo_borrar", "restaurar", "borrar_respaldo", "opciones_respaldos", "botones_guardar", "nombre_mensajes",
             "paso", "bedrock", "puerto_bedrock", "firewall_windows", "opciones_windows", "energia", "password", "arreglar", "matar", "prioridad",
-            "avisos_guardar", "avisos_probar", "actualizar_blockhost",
+            "avisos_guardar", "avisos_probar", "actualizar_blockhost", "lugares_respaldos", "nombre_fijo", "afuera_permiso",
+            "archivo_guardar", "archivo_deshacer", "datapack_agregar", "datapack_estado", "datapack_quitar", "preparar_mundo",
             # de cada PC, sin pasar por el agente
-            "copiar_respaldo", "reiniciar_actualizacion", "descargar_actualizacion", "actualizar_solo", "abrir_pagina_blockhost", "abrir_tunel", "abrir_guia_consolas"},
+            "copiar_respaldo", "reiniciar_actualizacion", "descargar_actualizacion", "actualizar_solo", "abrir_pagina_blockhost", "abrir_tunel", "abrir_guia_consolas", "abrir_nombre_fijo"},
 }
 _GRUPO_RUTA = {r: g for g, rutas in RUTAS.items() for r in rutas}
 _GRUPO_ACCION = {a: g for g, acciones in ACCIONES.items() for a in acciones}

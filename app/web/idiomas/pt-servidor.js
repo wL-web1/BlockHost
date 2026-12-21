@@ -101,7 +101,7 @@ IDIOMAS.agregar("pt", {
   "Las reglas de uso de Minecraft no se aceptan aquí. BlockHost te las muestra al prender el servidor.": "As regras de uso do Minecraft não são aceitas aqui. O BlockHost mostra elas quando você liga o servidor.",
   "Ese archivo ya no está. Actualiza la lista.": "Esse arquivo não está mais aí. Atualize a lista.",
   "Ese archivo pasa de 1 MB: es demasiado grande para abrirlo aquí.": "Esse arquivo passa de 1 MB: é grande demais para abrir aqui.",
-  "Hay una contraseña tapada que no era de este archivo. Vuelve a abrirlo y cámbialo otra vez.": "Há uma senha coberta que não era deste arquivo. Abra de novo e faça a mudança outra vez.",
+  "Una contraseña tapada quedó fuera de su lugar. Vuelve a abrir el archivo y cámbialo otra vez.": "Uma senha coberta ficou fora do lugar. Abra o arquivo de novo e faça a mudança outra vez.",
   "Ese archivo no es de texto y no se puede cambiar aquí.": "Esse arquivo não é de texto e não pode ser mudado aqui.",
   "Ese archivo no acepta alguna de las letras o dibujos que escribiste. Quítalos y prueba otra vez.": "Esse arquivo não aceita alguma das letras ou desenhos que você escreveu. Remova e tente de novo.",
   "No había nada que guardar.": "Não havia nada para salvar.",

@@ -17,6 +17,7 @@ import re
 import stat
 import sys
 import time
+from collections import Counter
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import perfil  # noqa: E402
@@ -100,11 +101,12 @@ def _es_enlace(ruta):
 
 
 # ---------------------------------------------------------------- las contrasenas
-SECRETO = re.compile(r"passw|passphrase|secret|token|webhook|credential|contrase|(^|[\W_])(pass|pwd|clave)($|[\W_])|(api|access|private|license|auth|encryption)[-_. ]?key", re.I)
+# Se reconocen por su nombre: una con un nombre raro si se ve. Solo el dueno abre estos archivos.
+SECRETO = re.compile(r"passw|passphrase|secret|token|webhook|credential|contrase|(^|[\W_])(pass|pwd|clave)($|[\W_])|(api|access|private|license|auth|encryption|signing)[-_. ]?key|jwt|(^|[\W_])(salt|dsn)($|[\W_])|^key$", re.I)
 MARCA = "•••{}•••"
 MARCA_RE = re.compile(r"•••(\d{1,6})•••")
 CON_COMILLAS = re.compile(r"""(["'])((?:(?!\1)[^\n\\]|\\.)*)\1[ \t]*[:=][ \t]*""")
-DE_LINEA = re.compile(r"(?m)(?:^[ \t]*(?:(?:[#;]+|//)[ \t]*)?(?:-[ \t]+)?|[{,][ \t]*)(?:[A-Z]:)?([\w.\-][\w.\- ]{0,119}?)[ \t]*[:=][ \t]*")
+DE_LINEA = re.compile(r"(?m)(?:^[ \t]*(?:(?:[#;]+|//)[ \t]*)?(?:-[ \t]+)?|[{,][ \t]*)(?:[A-Z]:)?([\w.\-][\w.\-\\ ]{0,119}?)[ \t]*[:=][ \t]*")
 SUELTOS = (re.compile(r"://[^\s/:@]*:([^\s@/]+)@"), re.compile(r"/api/webhooks/\d+/([\w-]+)"), re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----(.+?)-----END", re.S))
 SIN_SECRETO = {"", "true", "false", "null", "none", "~", "[]", "{}"}
 
@@ -176,13 +178,14 @@ def tapar(t, clase):
     return "".join([*partes, t[donde:]]), secretos
 
 
-def destapar(t, secretos):
-    def poner(m):
-        n = int(m.group(1))
-        if not 0 < n <= len(secretos):
-            raise ValueError("Hay una contraseña tapada que no era de este archivo. Vuelve a abrirlo y cámbialo otra vez.")
-        return secretos[n - 1]
-    return MARCA_RE.sub(poner, t)
+def destapar(t, secretos, clase):
+    """Pone las de verdad. Cada una tiene que quedar donde se vuelva a tapar: movida al mensaje del servidor, la veria cualquiera."""
+    marcas = [int(n) for n in MARCA_RE.findall(t)]
+    if all(0 < n <= len(secretos) for n in marcas):
+        nuevo = MARCA_RE.sub(lambda m: secretos[int(m.group(1)) - 1], t)
+        if not Counter(secretos[n - 1] for n in marcas) - Counter(tapar(nuevo, clase)[1]):
+            return nuevo
+    raise ValueError("Una contraseña tapada quedó fuera de su lugar. Vuelve a abrir el archivo y cámbialo otra vez.")
 
 
 # ---------------------------------------------------------------- leer y escribir sin perder acentos ni saltos de linea
@@ -214,14 +217,17 @@ def _leer(ruta):
         return f.read(MAX_BYTES + 1)
 
 
-def _escribir(ruta, crudo, modo=None):
-    tmp = ruta + ".nuevo"
+def _escribir(ruta, crudo, visto):
+    """Entero o nada, y solo si nadie lo cambio mientras tanto."""
+    tmp = f"{ruta}.{os.urandom(4).hex()}.nuevo"
     try:
-        with open(tmp, "wb") as f:
+        with open(tmp, "xb") as f:
             f.write(crudo)
             f.flush()
             os.fsync(f.fileno())
-        os.chmod(tmp, os.stat(ruta).st_mode & 0o777 if modo is None else modo)
+        os.chmod(tmp, os.stat(ruta).st_mode & 0o777)
+        if huella(_leer(ruta)) != visto:
+            raise ValueError(CAMBIO)
         os.replace(tmp, ruta)
     finally:
         if os.path.exists(tmp):
@@ -250,6 +256,8 @@ def _revisar_toml(t):
     except tomllib.TOMLDecodeError as e:
         m = re.search(r"line (\d+)", str(e))
         _linea_mala(m.group(1) if m else t.count("\n") + 1)
+    except RecursionError:
+        _linea_mala(1)
 
 
 def _revisar_props(t):
@@ -286,9 +294,24 @@ def _revisar(clase, antes, ahora):
         revisar(ahora)
 
 
+def _sin_escapes(t):
+    return re.sub(r"\\u([0-9a-fA-F]{4})|\\(.)", lambda m: chr(int(m.group(1), 16)) if m.group(1) else {"t": "\t", "n": "\n", "r": "\r", "f": "\f"}.get(m.group(2), m.group(2)), t, flags=re.S)
+
+
 def _props(t):
-    pares = (re.match(r"\s*([^=:\s]+)\s*[=:]?\s*(.*)", l) for l in t.split("\n") if l.strip() and l.lstrip()[0] not in "#!")
-    return {m.group(1).replace("\\", ""): m.group(2).strip() for m in pares if m}
+    """Como los lee Java: una linea que termina en \\ sigue abajo, \\u0072 es una r, y si algo se repite vale lo ultimo."""
+    res, junta = {}, None
+    for l in [*t.split("\n"), ""]:
+        l = l.lstrip(" \t\f")
+        if junta is None and (not l or l[0] in "#!"):
+            continue
+        l, junta = (junta or "") + l, None
+        if (len(l) - len(l.rstrip("\\"))) % 2:
+            junta = l[:-1]
+            continue
+        m = re.match(r"((?:\\.|[^=: \t\f\\])*)[ \t\f]*[=:]?[ \t\f]*(.*)", l, re.S)
+        res[_sin_escapes(m.group(1))] = _sin_escapes(m.group(2)).strip()
+    return res
 
 
 def _sin_tocar_lo_de_blockhost(antes, ahora):
@@ -316,8 +339,7 @@ def _apartar(datos, ruta, crudo):
     fd = os.open(nueva, os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_BINARY", 0), 0o600)          # lleva las contrasenas de verdad
     with os.fdopen(fd, "wb") as f:
         f.write(crudo)
-    for vieja in _copias(datos, ruta)[:-MAX_COPIAS]:
-        os.remove(vieja)
+    return nueva
 
 
 # ---------------------------------------------------------------- lo que pide la pantalla
@@ -350,7 +372,7 @@ def guardar(p, d):
         raise ValueError("Faltan datos o están mal escritos. Revísalos y prueba otra vez.")
     completa, crudo, antes = _abrir(p, ruta, visto)
     clase = _clase(ruta)
-    nuevo = destapar(texto.replace("\r\n", "\n"), tapar(antes.texto, clase)[1])
+    nuevo = destapar(texto.replace("\r\n", "\n").replace("\r", "\n"), tapar(antes.texto, clase)[1], clase)
     if nuevo == antes.texto:
         return {"mensaje": "No había nada que guardar."}
     escrito = antes.bytes_de(nuevo)
@@ -359,8 +381,14 @@ def guardar(p, d):
     _revisar(clase, antes.texto, nuevo)
     if ruta.lower() == "server.properties":
         _sin_tocar_lo_de_blockhost(antes.texto, nuevo)
-    _apartar(p.datos, ruta, crudo)
-    _escribir(completa, escrito)
+    copia = _apartar(p.datos, ruta, crudo)
+    try:
+        _escribir(completa, escrito, visto)
+    except (OSError, ValueError):          # no se cambio nada: tampoco hay nada que deshacer
+        os.remove(copia)
+        raise
+    for vieja in _copias(p.datos, ruta)[:-MAX_COPIAS]:
+        os.remove(vieja)
     return {"mensaje": "Guardado."}
 
 
@@ -372,7 +400,7 @@ def deshacer(p, ruta, visto):
     crudo = _leer(copias[-1])
     if ruta.lower() == "server.properties":          # si el puerto o el mundo cambiaron desde entonces, esa copia ya no sirve
         _sin_tocar_lo_de_blockhost(antes.texto, Texto(crudo).texto)
-    _escribir(completa, crudo)
+    _escribir(completa, crudo, visto)
     os.remove(copias[-1])
     return {"mensaje": "Listo, volvió a como estaba antes."}
 
@@ -392,6 +420,9 @@ def main(a):
 
 
 if __name__ == "__main__":
+    for _s in (sys.stdout, sys.stderr):        # con LANG=C los acentos romperian la salida
+        if hasattr(_s, "reconfigure"):
+            _s.reconfigure(encoding="utf-8", errors="replace")
     try:
         print(json.dumps({"ok": True, **main(sys.argv[1:])}))          # en ASCII: asi ninguna letra rara parte la linea
     except (ValueError, OSError) as e:

@@ -151,28 +151,35 @@ def hay_datapacks(version):
 # ---------------------------------------------------------------- level.dat: solo se cambia la lista, lo demas queda byte por byte
 FIJOS = {1: 1, 2: 2, 3: 4, 4: 8, 5: 4, 6: 8}
 ANCHOS = {7: 1, 11: 4, 12: 8}
+MAX_NIVEL, MAX_HONDO = 64 << 20, 200          # un mundo ajeno puede traer uno hecho para colgar esto
 
 
-def _saltar(d, pos, tipo):
-    """Donde termina un valor NBT que empieza en `pos`."""
+def _saltar(d, pos, tipo, hondo=0):
+    """Donde termina un valor NBT que empieza en `pos`. Siempre avanza y nunca pasa del final."""
     if tipo in FIJOS:
-        return pos + FIJOS[tipo]
-    if tipo in ANCHOS:
-        return pos + 4 + struct.unpack_from(">i", d, pos)[0] * ANCHOS[tipo]
-    if tipo == 8:
-        return pos + 2 + struct.unpack_from(">H", d, pos)[0]
-    if tipo == 9:
+        fin = pos + FIJOS[tipo]
+    elif tipo in ANCHOS:
+        fin = pos + 4 + max(0, struct.unpack_from(">i", d, pos)[0]) * ANCHOS[tipo]
+    elif tipo == 8:
+        fin = pos + 2 + struct.unpack_from(">H", d, pos)[0]
+    elif tipo == 9 and hondo < MAX_HONDO:
         t, n = struct.unpack_from(">bi", d, pos)
-        pos += 5
-        for _ in range(max(0, n)):
-            pos = _saltar(d, pos, t)
-        return pos
-    if tipo != 10:
+        fin = pos + 5
+        if t in FIJOS:
+            fin += max(0, n) * FIJOS[t]
+        else:
+            for _ in range(n):
+                fin = _saltar(d, fin, t, hondo + 1)
+    elif tipo == 10 and hondo < MAX_HONDO:
+        fin = _campos(d, pos, hondo + 1)[1]
+    else:
         raise ValueError(tipo)
-    return _campos(d, pos)[1]
+    if fin > len(d):
+        raise ValueError(fin)
+    return fin
 
 
-def _campos(d, pos):
+def _campos(d, pos, hondo=0):
     """({nombre: (tipo, donde empieza el campo, donde empieza su valor, donde termina)}, donde termina el grupo)"""
     res = {}
     while d[pos]:
@@ -180,7 +187,7 @@ def _campos(d, pos):
         largo = struct.unpack_from(">H", d, pos + 1)[0]
         valor = pos + 3 + largo
         nombre = d[pos + 3:valor].decode("utf-8", "surrogateescape")
-        pos = _saltar(d, valor, tipo)
+        pos = _saltar(d, valor, tipo, hondo)
         res[nombre] = (tipo, ini, valor, pos)
     return res, pos + 1
 
@@ -210,7 +217,9 @@ def _abrir_nivel(mundo):
     """(bytes, campo Data, campo DataPacks o None, activos, apagados)"""
     try:
         with gzip.open(os.path.join(mundo, "level.dat")) as f:
-            d = f.read()
+            d = f.read(MAX_NIVEL + 1)
+        if len(d) > MAX_NIVEL:
+            raise ValueError(len(d))
         datos = _campos(d, 3 + struct.unpack_from(">H", d, 1)[0])[0]["Data"]
         dentro = _campos(d, datos[2])[0]
         packs = dentro.get("DataPacks")

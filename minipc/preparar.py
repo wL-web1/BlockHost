@@ -346,6 +346,9 @@ def main(a):
 
 
 if __name__ == "__main__":
+    for _s in (sys.stdout, sys.stderr):        # con LANG=C los acentos romperian la salida
+        if hasattr(_s, "reconfigure"):
+            _s.reconfigure(encoding="utf-8", errors="replace")
     try:
         print(json.dumps({"ok": True, **main(sys.argv[1:])}))
     except (ValueError, OSError, struct.error) as e:

@@ -102,7 +102,7 @@ IDIOMAS.agregar("en", {
   "Las reglas de uso de Minecraft no se aceptan aquí. BlockHost te las muestra al prender el servidor.": "Minecraft's terms of use can't be accepted here. BlockHost shows them to you when you start the server.",
   "Ese archivo ya no está. Actualiza la lista.": "That file is no longer there. Refresh the list.",
   "Ese archivo pasa de 1 MB: es demasiado grande para abrirlo aquí.": "That file is over 1 MB: it's too big to open here.",
-  "Hay una contraseña tapada que no era de este archivo. Vuelve a abrirlo y cámbialo otra vez.": "There's a covered password that wasn't from this file. Open it again and make the change once more.",
+  "Una contraseña tapada quedó fuera de su lugar. Vuelve a abrir el archivo y cámbialo otra vez.": "A covered password ended up out of place. Open the file again and make the change once more.",
   "Ese archivo no es de texto y no se puede cambiar aquí.": "That isn't a text file and can't be changed here.",
   "Ese archivo no acepta alguna de las letras o dibujos que escribiste. Quítalos y prueba otra vez.": "That file doesn't accept some of the letters or emojis you wrote. Remove them and try again.",
   "No había nada que guardar.": "There was nothing to save.",

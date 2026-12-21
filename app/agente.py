@@ -281,6 +281,8 @@ def _clase_manejador(app, estado):
                 self._bien = codigo == 200 and datos.get("ok") is not False
                 if self.path.split("?")[0] == "/api/sesion":
                     datos = {**datos, **self._mi_permiso()}
+                elif self.path.split("?")[0] == "/api/paso" and self._permiso in (permisos.MIRAR, permisos.MEDIDA):
+                    datos = {**datos, "casa": ""}          # con la entrada cerrada, la direccion de la casa no es para todos
             if caja and caja["pide"] and isinstance(datos, dict):
                 datos = {k: v for k, v in datos.items() if k != "error"}
                 datos.update({"ok": False, "pide_pw_root": True})

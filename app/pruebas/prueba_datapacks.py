@@ -1,10 +1,12 @@
 # revisar: 1 por proceso
 """Datapacks por mundo: uno bueno queda en su mundo, uno malo se rechaza diciendo por que, y con el servidor prendido lo hace Minecraft."""
+import gzip
 import hashlib
 import io
 import json
 import os
 import shutil
+import struct
 import sys
 import tempfile
 import unittest
@@ -194,6 +196,14 @@ class Apagado(motor.ConPcLinux):
             f.write(b"roto")
         with self.assertRaisesRegex(RuntimeError, "No se pudo leer ese mundo"):
             self.ver()
+
+    def test_un_mundo_hecho_para_colgarlo(self):
+        mucho = struct.pack(">i", 2**31 - 1)
+        for valor in (b"\x09\0\1a\1" + mucho, b"\x09\0\1a\x09" + mucho, b"\x07\0\1a" + struct.pack(">i", -9), b"\x09\0\1a\x09\0\0\0\1" * 3000, b"\x0a\0\1a" * 3000, b"\x08\0\1a\xff\xff"):
+            with self.subTest(valor[:9]), self.assertRaisesRegex(ValueError, "No se pudo leer ese mundo"):
+                with open(motor.casa.ruta("world", "level.dat"), "wb") as f:
+                    f.write(gzip.compress(b"\x0a\0\0\x0a\0\4Data" + valor))
+                datapack._abrir_nivel(motor.casa.ruta("world"))
 
 
 @unittest.skipUnless(motor.WINDOWS, "BlockHost maneja el proceso de Java directamente solo en Windows")

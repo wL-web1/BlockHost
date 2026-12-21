@@ -8,6 +8,7 @@ import tempfile
 import time
 import unittest
 from functools import partial
+from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from pruebas import prueba_motor as motor  # noqa: E402
@@ -158,11 +159,26 @@ class Guardar(ConCarpeta):
         self.guardar("conComentarios.json", '{ // nota\n "a": 2}')
 
     def test_lo_que_usa_blockhost_no_se_toca(self):
-        for antes, despues in (("server-port=25565", "server-port=1"), ("server-port=25565", "enable-rcon=false"), ("motd=Hola", "level-name=../otro"), ("motd=Hola", "rcon.port: 5"), ("motd=Hola", "rcon\\.port=5")):
+        for antes, despues in (("server-port=25565", "server-port=1"), ("server-port=25565", "enable-rcon=false"), ("motd=Hola", "level-name=../otro"), ("motd=Hola", "rcon.port: 5"), ("motd=Hola", "rcon\\.port=5"),
+                               ("server-port=25565", "server-port=25565\n\\u0072con.password=x"), ("motd=Hola", "motd=a\rrcon.port=5"), ("motd=Hola", "motd=a\n\flevel-name=x")):
             with self.subTest(despues):
                 self.no(partial(self.cambiar, "server.properties", antes, despues), "BlockHost usa")
         d = A.leer(self.p, "server.properties")
         self.no(lambda: self.guardar("server.properties", d["texto"].replace("•••1•••", "nueva")), "rcon.password")
+        self.assertEqual(A._props("a = 1\\\n   2\n#x=1\\\nb:c=d\n\\u0063\\ d  e\na=3"), {"a": "3", "b": "c=d", "c d": "e"})
+        self.assertEqual(A._props("rcon.\\\n  password=x"), {"rcon.password": "x"})
+
+    def test_si_no_se_pudo_escribir_no_queda_nada_que_deshacer(self):
+        d = A.leer(self.p, "server.properties")
+        with mock.patch.object(A.os, "replace", side_effect=PermissionError), self.assertRaises(PermissionError):
+            self.guardar("server.properties", d["texto"].replace("Hola", "Adiós"))
+        self.assertEqual((A.leer(self.p, "server.properties"), [n for n in os.listdir(self.p.carpeta) if n.endswith(".nuevo")]), (d, []))
+
+    def test_si_minecraft_lo_cambia_al_ultimo_momento_no_se_pisa(self):
+        d = A.leer(self.p, "server.properties")
+        with mock.patch.object(A.os, "chmod", lambda *a: self.poner("server.properties", "motd=De Minecraft\n")):
+            self.no(lambda: self.guardar("server.properties", d["texto"].replace("Hola", "Adiós")), "cambió mientras")
+        self.assertEqual((self.tiene("server.properties"), A.leer(self.p, "server.properties")["copias"]), (b"motd=De Minecraft\n", 0))
 
     def test_las_listas_lo_avisan(self):
         self.poner("whitelist.json", "[]")
@@ -186,7 +202,7 @@ class Contrasenas(ConCarpeta):
                 d = A.leer(self.p, ruta)
                 self.assertNotRegex(d["texto"], r"S\d|12345")
                 self.assertEqual(d["tapados"], cuantas, d["texto"])
-                self.assertEqual(A.destapar(d["texto"], A.tapar(texto, os.path.splitext(ruta)[1])[1]), texto)
+                self.assertEqual(A.destapar(d["texto"], A.tapar(texto, os.path.splitext(ruta)[1])[1], os.path.splitext(ruta)[1]), texto)
                 self.guardar(ruta, d["texto"] + "\n")
                 self.assertEqual(self.tiene(ruta).decode(), texto + "\n")
         self.assertIn("motd=hola\nwhite-list=true", A.leer(self.p, "a.properties")["texto"])
@@ -200,7 +216,15 @@ class Contrasenas(ConCarpeta):
         self.assertEqual(self.tiene("b.yml"), b"token: nueva\npass: otra\n")
 
     def test_una_marca_de_mas_se_rechaza(self):
-        self.no(lambda: self.cambiar("server.properties", "Hola", "•••9•••"), "contraseña tapada")
+        for puesta in ("•••9•••", "•••1•••"):          # la segunda si es suya, pero ahi la veria cualquiera
+            with self.subTest(puesta):
+                self.no(partial(self.cambiar, "server.properties", "Hola", puesta), "contraseña tapada")
+        d = A.leer(self.p, "server.properties")
+        self.no(lambda: self.guardar("server.properties", d["texto"].replace("rcon.password=•••1•••", "motd=•••1•••")), "contraseña tapada")
+
+    def test_otros_nombres_de_contrasena(self):
+        self.poner("x.yml", "key: S1\njwt: S2\nsalt: S3\nsigningKey: S4\nkeyboard: es\nbasalto: si\n")
+        self.assertEqual(A.leer(self.p, "x.yml")["texto"], "key: •••1•••\njwt: •••2•••\nsalt: •••3•••\nsigningKey: •••4•••\nkeyboard: es\nbasalto: si\n")
 
     def test_uno_grande_no_tarda(self):
         grande = json.dumps({f"clave{i}": {"token": "x" * 9, "texto": "a: b, {c} 'd"} for i in range(16000)})
