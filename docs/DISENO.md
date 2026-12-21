@@ -12,7 +12,9 @@ en `app/web/app.css` (`:root` = tema claro, `body.oscuro` = tema oscuro). Regla 
   Marca lo activo, lo principal y el foco del teclado.
 - **Minerales**: los colores de estado salen de materiales del juego, apagados para que no griten:
   esmeralda (bien), oro (aviso), redstone (peligro) y amatista (servidor dormido).
-- Plano, sin vidrio ni burbujas. Las superficies se separan por un paso de color y una sombra suave.
+- Un toque Aero, bajito: cielo en el fondo, vidrio en la barra izquierda, un anillo de luz en el logo y un brillo
+  en los botones principales que acaba antes de la letra. Lo demas es plano: las superficies se separan por un paso
+  de color y una sombra suave.
 - Un detalle propio: la marca de la seccion activa en la barra izquierda es un bloque solido de 4px,
   y el separador de datos del servidor es un cuadradito (un "pixel"), no un punto.
 
@@ -39,14 +41,16 @@ en `app/web/app.css` (`:root` = tema claro, `body.oscuro` = tema oscuro). Regla 
 
 | Token | Oscuro | Claro | Uso |
 |---|---|---|---|
-| `--acento` | `#4cb4f5` | `#0770b3` | boton principal, activo, enlaces, foco |
-| `--acento-hover` | `#72c5f8` | `#06629c` | boton principal con el raton encima |
-| `--acento-presionado` | `#2f9fe4` | `#055486` | boton principal presionado |
-| `--acento-tenue` | `rgba(76,180,245,.14)` | `#e2effa` | fondo de lo seleccionado, pills, icono de categoria |
-| `--acento-linea` | `rgba(76,180,245,.40)` | `rgba(7,112,179,.32)` | anillo de foco de campos, seleccion de texto |
+| `--acento` | `#4cb4f5` | `#076bab` | boton principal, activo, enlaces, foco |
+| `--acento-hover` | `#72c5f8` | `#065d95` | boton principal con el raton encima |
+| `--acento-presionado` | `#2f9fe4` | `#054f80` | boton principal presionado |
+| `--acento-tenue` | `rgba(76,180,245,.14)` | `#e0f0fb` | fondo de lo seleccionado, pills, icono de categoria |
+| `--acento-linea` | `rgba(76,180,245,.40)` | `rgba(7,107,171,.34)` | anillo de foco de campos, seleccion de texto |
 | `--sobre-acento` | `#05192a` | `#ffffff` | texto encima del acento |
+| `--pasto` | `#6cc04a` | `#3b7a14` | solo el boton Prender (`--pasto-hover` al pasar el raton) |
+| `--sobre-pasto` | `#0b1a06` | `#ffffff` | texto encima del pasto |
 
-En claro el celeste se oscurece (`#0770b3`) porque un celeste brillante sobre blanco no se lee
+En claro el celeste se oscurece (`#076bab`) porque un celeste brillante sobre blanco no se lee
 (no pasa 4.5:1). En oscuro es brillante y el texto encima es casi negro azulado.
 
 ### Estados (minerales)
@@ -55,7 +59,7 @@ En claro el celeste se oscurece (`#0770b3`) porque un celeste brillante sobre bl
 |---|---|---|---|---|
 | `--ok` (esmeralda) | `#4cc98f` | `#12774a` | `rgba(76,201,143,.14)` | `#e1f3e9` |
 | `--aviso` (oro) | `#f0b44c` | `#8d5400` | `rgba(240,180,76,.14)` | `#fcf0d9` |
-| `--peligro` (redstone) | `#f36d6d` | `#c62f35` | `rgba(243,109,109,.14)` | `#fce8e8` |
+| `--peligro` (redstone) | `#f57f7f` | `#c62f35` | `rgba(245,127,127,.14)` | `#fce8e8` |
 | `--info` | = acento | = acento | = acento tenue | = acento tenue |
 | `--dormido` (amatista) | `#b39cf7` | `#6c4bd0` | `rgba(179,156,247,.14)` | `#eeeafd` |
 | `--gris-tenue` | | | `rgba(155,168,183,.12)` | `#e9edf2` |
@@ -89,12 +93,13 @@ Texto normal necesita 4.5:1; iconos y texto grande, 3:1. Todo pasa.
 | ok sobre su fondo tenue (pill) | 6.06 | 4.5 |
 | aviso #f0b44c sobre sup | 8.95 | 4.5 |
 | aviso sobre su fondo tenue (pill) | 6.71 | 4.5 |
-| peligro #f36d6d sobre sup | 5.70 | 4.5 |
-| peligro sobre su fondo tenue (pill) | 4.68 | 4.5 |
+| peligro #f57f7f sobre sup | 6.49 | 4.5 |
+| peligro sobre su fondo tenue (pill) | 5.22 | 4.5 |
 | dormido #b39cf7 sobre sup | 7.12 | 4.5 |
 | dormido sobre su fondo tenue (pill) | 5.54 | 4.5 |
 | sobre-acento #05192a sobre acento | 7.76 | 4.5 |
-| sobre-peligro #1c0a0b sobre peligro | 6.58 | 4.5 |
+| sobre-pasto #0b1a06 sobre pasto #6cc04a | 7.97 | 4.5 |
+| sobre-peligro #1c0a0b sobre peligro | 7.49 | 4.5 |
 | acento (icono, foco) sobre fondo | 7.98 | 3 |
 
 #### Tema claro
@@ -110,8 +115,8 @@ Texto normal necesita 4.5:1; iconos y texto grande, 3:1. Todo pasa.
 | tenue #636f7e sobre fondo #f2f5f8 | 4.67 | 4.5 |
 | tenue #636f7e sobre sup #ffffff | 5.11 | 4.5 |
 | tenue #636f7e sobre sup2 #edf1f5 | 4.51 | 4.5 |
-| acento #0770b3 sobre sup #ffffff | 5.28 | 4.5 |
-| acento sobre su fondo tenue #e2effa | 4.52 | 4.5 |
+| acento #076bab sobre sup #ffffff | 5.68 | 4.5 |
+| acento sobre su fondo tenue #e0f0fb | 4.87 | 4.5 |
 | ok #12774a sobre sup | 5.58 | 4.5 |
 | ok sobre su fondo tenue #e1f3e9 | 4.84 | 4.5 |
 | aviso #8d5400 sobre sup | 6.18 | 4.5 |
@@ -120,9 +125,10 @@ Texto normal necesita 4.5:1; iconos y texto grande, 3:1. Todo pasa.
 | peligro sobre su fondo tenue #fce8e8 | 4.62 | 4.5 |
 | dormido #6c4bd0 sobre sup | 5.91 | 4.5 |
 | dormido sobre su fondo tenue #eeeafd | 5.01 | 4.5 |
-| sobre-acento #ffffff sobre acento | 5.28 | 4.5 |
+| sobre-acento #ffffff sobre acento | 5.68 | 4.5 |
+| sobre-pasto #ffffff sobre pasto #3b7a14 | 5.28 | 4.5 |
 | sobre-peligro #ffffff sobre peligro | 5.44 | 4.5 |
-| acento (icono, foco) sobre fondo | 4.82 | 3 |
+| acento (icono, foco) sobre fondo | 5.19 | 3 |
 
 `--deshabilitado` (2.9:1 oscuro, 2.5:1 claro) solo se usa para adornos, nunca para texto.
 Los botones deshabilitados bajan su opacidad a 45%, como pide la norma para controles inactivos.
@@ -172,6 +178,7 @@ Base de 4px: `--e-1` 4, `--e-2` 8, `--e-3` 12, `--e-4` 16, `--e-5` 20, `--e-6` 2
 
 | Token | Valor | Uso |
 |---|---|---|
+| `--r-pixel` | 2px | la marca de la seccion activa y el cuadradito separador |
 | `--r-chico` | 6px | avatares, etiquetas de direccion, tooltips |
 | `--r-ctl` | 10px | botones, campos, segmentados, orbes |
 | `--r-item` | 12px | cosas dentro de tarjetas: cartas, filas, controles de Ajustes, alertas, toasts |
@@ -201,6 +208,8 @@ Dentro de una tarjeta las cosas no llevan sombra (solo cambian de color).
 | `--rapido` | 120ms | colores de hover, aparicion de modal |
 | `--medio` | 180ms | entrada de pagina, sub-pantallas, interruptor, levantar tarjetas, toasts |
 | `--lento` | 480ms | relleno de barras de progreso |
+| `--giro` / `--giro-lento` | 700ms / 2s | circulo de carga |
+| `--senal` | 1400ms | resaltar a donde te llevo un enlace |
 | `--ease` | `cubic-bezier(.2,.8,.2,1)` | entrar / responder |
 | `--ease-sale` | `cubic-bezier(.4,0,1,1)` | cerrar / salir |
 
@@ -230,7 +239,7 @@ Asi no hacen falta reglas especiales por tema para cada caso.
 
 - **Boton principal** (`.btn`): relleno celeste, texto `--sobre-acento`, alto 36 (mini 32, grande 44),
   radio 10, peso 600. Hover mas claro (oscuro) o mas oscuro (claro); al presionar se encoge a 97%.
-  `.verde`, `.aqua` y `.morado` son nombres viejos del mismo boton principal.
+  `.verde` (pasto) es solo para Prender. Al final de una tarjeta o ventana va el ultimo, a la derecha: `pie(...)`.
 - **Boton secundario** (`.btn.gris`): color de la capa, texto normal.
 - **Boton de aviso / peligro** (`.btn.naranja`, `.btn.rojo`): igual que el secundario pero el texto en oro
   o redstone. Dentro de un modal, el boton rojo de confirmar va relleno de redstone.
@@ -245,17 +254,22 @@ Asi no hacen falta reglas especiales por tema para cada caso.
 - **Chips**: 24px, fondo de la capa; los de filtro llevan borde y el activo se pinta de celeste tenue.
 - **Tarjetas** (`.tarjeta`): superficie 1, borde, radio 16, relleno 20, sombra 1. Titulo 16 semi.
 - **Cartas** (`.carta`): radio 12; sueltas sobre la pagina llevan borde y sombra; dentro de una tarjeta
-  son superficie 2 sin borde. Las que se pueden tocar se levantan 2px al pasar el raton.
+  son superficie 2 sin borde. Solo se levanta 2px al pasar el raton lo que se puede tocar entero.
   Pendiente de reinicio = borde punteado oro.
 - **Filas** (`.fila`): clave en `--suave` a la izquierda, valor a la derecha con numeros tabulares,
-  separadas por una linea `--borde`. Las filas sueltas en una columna se vuelven cajitas.
+  separadas por una linea `--borde`.
+- **Listas** (`.lista`, `.lista-filas`, `.lista-dirs`, `.pasos`): un solo tipo, renglones separados por una linea.
+  Nada de cajitas dentro de una tarjeta; suelta en la pagina, `.lista-filas` lleva su propia superficie.
 - **Controles de Ajustes** (`.ctl`): alto minimo 56, etiqueta a la izquierda, valor a la derecha,
   en una rejilla de 2 columnas (1 en ventanas angostas).
 - **Categorias de Ajustes**: 76px de alto, icono de 44 en celeste tenue, titulo 16 y descripcion 13, flecha a la derecha.
 - **Alertas**: fondo tenue del estado, icono del color del estado, titulo semi y detalle 12px.
 - **Modales**: velo oscuro, caja de 480px (820 la ancha), radio 20, relleno 24, sombra 3,
-  titulo 20 negrita con un orbe a la izquierda, botones abajo a la derecha (cancelar primero).
-- **Toasts**: abajo a la derecha, superficie 1, sombra 3, franja izquierda de 4px verde (bien) o roja (mal).
+  titulo 20 negrita con un orbe a la izquierda, botones abajo a la derecha (cancelar primero, el principal al final).
+  Lo de atras no se alcanza con el teclado; Escape cierra y el foco vuelve al boton que la abrio. Si la accion es
+  de peligro, el foco empieza en Cancelar.
+- **Avisos**: abajo a la derecha, superficie 1, sombra 3, icono verde (bien) o rojo (mal), sin franja. Los de error
+  se quedan hasta cerrarlos y dicen que hacer.
 - **Barra "Aplicando cambios..."**: pildora flotante arriba al centro, superficie 3, giro celeste.
 - **Consola**: fondo mas hundido que la tarjeta (`--consola-fondo`), JetBrains Mono 13px, prompt `/` celeste.
 - **Entrada ("¿Dónde está tu servidor de Minecraft?")**: todas las cajas de la entrada miden 480px (bajan con la
@@ -280,7 +294,9 @@ Asi no hacen falta reglas especiales por tema para cada caso.
 1. Si necesitas un color o tamano nuevo, primero mira si ya hay un token. Si no, agregalo en los dos temas.
 2. Comprueba el contraste con el script y anota el ratio aqui.
 3. Nada de `<style>`, `style=""` ni `onclick=""` en el HTML (la politica de seguridad lo bloquea).
-4. Nada de vidrio, desenfoques, degradados de adorno ni burbujas.
+4. El toque Aero no crece: nada de burbujas, desenfoques ni degradados de adorno nuevos.
+5. `prueba_css.py` falla con un tamano, radio, duracion o color suelto, y con un par de colores sin contraste.
+   `prueba_accesible.py` pasa axe-core por todas las pantallas en los dos temas y las recorre con el teclado.
 
 ## Anexo: script para medir contraste
 
@@ -299,5 +315,5 @@ def contraste(a, b):
     return (la + 0.05) / (lb + 0.05)
 
 print(round(contraste("#e5ebf2", "#11151b"), 2))                        # texto oscuro: 15.26
-print(round(contraste("#f36d6d", mezcla("#f36d6d", "#191f27", .14)), 2))  # pill peligro oscuro: 4.68
+print(round(contraste("#f57f7f", mezcla("#f57f7f", "#191f27", .14)), 2))  # pill peligro oscuro: 5.22
 ```

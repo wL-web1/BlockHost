@@ -27,7 +27,26 @@ function el(tag, attrs, ...hijos) {
 }
 // texto escrito por la persona o que viene del servidor tal cual (no se traduce)
 const crudo = (texto, clase) => el("span", { class: clase || null, "data-no-tr": "" }, texto);
-const vaciar = (e, ...hijos) => { e.replaceChildren(...hijos.flat(Infinity).filter(h => h !== null && h !== undefined && h !== false)); return e; };
+// Las pantallas se vuelven a pintar cada pocos segundos: si el foco del teclado estaba en un boton, sigue en ese mismo boton.
+const CON_FOCO = "button, select, a[href], summary";
+const claveFoco = e => e.dataset.foco || e.getAttribute("aria-label") || e.textContent;
+const iguales = (raiz, clave) => [...raiz.querySelectorAll(CON_FOCO)].filter(e => claveFoco(e) === clave);
+function recordarFoco(raiz, e = document.activeElement) {
+  if (!e || !raiz.contains(e) || !e.matches(CON_FOCO)) return null;
+  const clave = claveFoco(e);
+  return { clave, n: iguales(raiz, clave).indexOf(e) };
+}
+function devolverFoco(raiz, foco) {
+  const e = foco && iguales(raiz, foco.clave)[foco.n];
+  if (e) e.focus({ preventScroll: true });
+  return !!e;
+}
+function vaciar(e, ...hijos) {
+  const foco = recordarFoco(e);
+  e.replaceChildren(...hijos.flat(Infinity).filter(h => h !== null && h !== undefined && h !== false));
+  if (foco && !e.contains(document.activeElement)) devolverFoco(e, foco);
+  return e;
+}
 
 // ------------------------------------------------------------ iconos (SVG propios, sin emojis)
 const ICONOS = {
@@ -105,7 +124,7 @@ function ico(nombre, clase) {
 // insignia de icono (cuadrado redondeado con fondo tenue)
 const orbe = (nombre, color, grande) => el("span", { class: `orbe ${color || ""} ${grande ? "grande" : ""}` }, ico(nombre));
 // cabecera de tarjeta: titulo a la izquierda, acciones a la derecha (icono y color se ignoran: diseno plano)
-const h3 = (icono, color, titulo, ...extra) => el("div", { class: "tarjeta-cab" }, el("h3", {}, titulo), ...extra);
+const h3 = (icono, color, titulo, ...extra) => el("div", { class: "tarjeta-cab" }, el("h2", {}, titulo), ...extra);
 const tarjeta = (icono, color, titulo, ...hijos) => el("section", { class: "tarjeta" }, titulo ? h3(icono, color, titulo) : null, ...hijos);
 // Si la accion de un boton tarda (devuelve una promesa), el boton muestra que esta trabajando y no se puede volver a pulsar
 // hasta que termine. Detras de una ventana abierta no gira: ahi quien tiene que hacer algo es la persona.
@@ -141,7 +160,16 @@ const control = (etiqueta, ctl, tag, clase) => el(tag || "label", { class: "ctl 
 // tarjeta "Resultado": solo se ve cuando la salida tiene texto
 const resultado = salida => el("section", { class: "tarjeta resultado" }, h3(null, null, "Resultado", el("span", { class: "acciones" },
   botonIco("x", "mini gris", "Ocultar resultado", () => { salida.textContent = ""; }))), salida);
-const nuevaSalida = () => el("div", { class: "salida" });
+const nuevaSalida = () => el("div", { class: "salida", tabindex: "0", role: "group", "aria-label": "Resultado" });
+// botones al final de una tarjeta o pantalla: a la derecha y el principal de ultimo, igual que en las ventanas
+const pie = (...botones) => el("div", { class: "pie-cat" }, el("span", { class: "espacio" }), ...botones);
+// de un grupo de botones, el elegido: se ve (clase) y lo dice el lector de pantalla (aria-pressed)
+function marcarUno(caja, elegido) {
+  for (const b of caja.querySelectorAll("button")) { b.classList.toggle("activo", b === elegido); b.setAttribute("aria-pressed", String(b === elegido)); }
+}
+// titulo de columna que ordena la tabla; `orden`: "ascending", "descending" o null
+const columna = (texto, numero, orden, alTocar) => el("th", { class: numero ? "num" : null, "aria-sort": orden },
+  el("button", { type: "button", class: "th-btn", "data-foco": "columna " + texto, onclick: alTocar }, texto, orden ? ico("abajo", orden === "ascending" ? "arriba" : "") : null));
 // dato pequeno (titulo, valor grande, detalle)
 const dato = (icono, titulo, valor, sub, ...extra) => el("div", { class: "stat" },
   el("div", { class: "stat-cab" }, ico(icono), el("span", {}, titulo)), el("div", { class: "stat-valor" }, valor), ...extra, sub ? el("div", { class: "stat-det" }, sub) : null);
@@ -424,13 +452,37 @@ function refrescarPronto() {
 }
 
 // ------------------------------------------------------------ ventanas propias
+// Mientras hay una ventana, lo de atras no se toca ni con el teclado (los avisos si). Al cerrarla el foco vuelve a donde estaba.
+const detras = quieto => { for (const e of document.querySelectorAll("#app, .pantalla-login, #entradaMarco")) e.inert = quieto; };
+function volverDeVentana({ antes, foco }) {
+  detras(false);
+  if (antes && antes.isConnected && antes !== document.body) antes.focus({ preventScroll: true });
+  else if (!devolverFoco(document, foco)) { const m = $("#menu .activo"); if (m) m.focus({ preventScroll: true }); }
+}
+// une cada etiqueta con su campo, o con su grupo de botones
+let nCampo = 0;
+function etiquetar(raiz) {
+  for (const l of raiz.querySelectorAll(".campo > label:not([for])")) {
+    const de = l.nextElementSibling, id = `campo${++nCampo}`;
+    if (!de) continue;
+    if (de.matches("input, select, textarea")) { de.id = de.id || id; l.htmlFor = de.id; }
+    else { l.id = id; de.setAttribute("role", "group"); de.setAttribute("aria-labelledby", id); }
+  }
+}
+function enfocarVentana(caja) {
+  const campo = caja.querySelector("input, select"), bs = [...caja.querySelectorAll(".botones .btn")], ultimo = bs[bs.length - 1];
+  const destino = campo || (ultimo && ultimo.classList.contains("rojo") ? bs[0] : ultimo);      // un Enter de mas no borra ni apaga nada
+  if (destino) destino.focus({ preventScroll: true });
+  caja.scrollTop = 0;
+}
 function modal(titulo, cuerpo, botones) {
   return new Promise(res => {
     const cub = $("#cubiertaModal"), caja = $("#modal");
+    if (!ventanaAbierta()) caja.vuelve = { antes: document.activeElement, foco: recordarFoco(document) };
     const turno = caja.turno = (caja.turno || 0) + 1;
     const ocultar = () => { if (caja.turno === turno) { cub.classList.add("oculto"); cub.classList.remove("cerrando"); seguirGiros(); } };
     const cerrar = v => {
-      document.removeEventListener("keydown", tecla); res(v);
+      document.removeEventListener("keydown", tecla); volverDeVentana(caja.vuelve); res(v);
       if (matchMedia("(prefers-reduced-motion: reduce)").matches) return ocultar();
       cub.classList.add("cerrando");
       setTimeout(ocultar, 130);
@@ -438,12 +490,13 @@ function modal(titulo, cuerpo, botones) {
     const tecla = e => { if (e.key === "Escape") cerrar(null); };
     document.addEventListener("keydown", tecla);
     caja.cerrar = cerrar;
-    vaciar(caja, el("h3", {}, titulo), cuerpo,
+    vaciar(caja, el("h2", { id: "modalTitulo" }, titulo), cuerpo,
       el("div", { class: "botones" }, botones.map(b => el("button", { class: "btn " + (b.clase || ""), type: "button",
         onclick: () => cerrar(b.valor === undefined ? true : (typeof b.valor === "function" ? b.valor() : b.valor)) }, b.icono ? ico(b.icono) : null, b.texto))));
-    cub.classList.remove("oculto", "cerrando"); pausarGiros();
+    etiquetar(caja);
+    cub.classList.remove("oculto", "cerrando"); pausarGiros(); detras(true);
     animarEntrada(caja, "entra-modal");
-    const primero = caja.querySelector("input,select"); if (primero) primero.focus();
+    enfocarVentana(caja);
   });
 }
 // el boton dice lo que hace: lo mismo que el titulo, o `accion` si el titulo no es una accion

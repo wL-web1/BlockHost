@@ -11,7 +11,7 @@ definir("ayuda", {
     if (!r.ok) return aviso(r.error || "No se pudo armar el reporte.", "mal");
     const que = await modal([orbe("registro"), "Reportar un problema"], el("div", { class: "columna" },
       el("p", { class: "muted peq" }, "Esto es todo lo que lleva el archivo. No se manda a nadie: tú lo compartes."),
-      el("pre", { class: "registro-diag", "data-no-tr": "", tabindex: "0", "aria-label": "Reporte" }, r.texto)),
+      el("pre", { class: "registro-diag", "data-no-tr": "", tabindex: "0", role: "group", "aria-label": "Reporte" }, r.texto)),
       [{ texto: "Cerrar", clase: "gris", valor: null }, { texto: "Copiar", clase: "gris", icono: "copiar", valor: "copiar" },
         { texto: "Guardar archivo", icono: "descarga", valor: "guardar" }]);
     if (que === "copiar") return navigator.clipboard.writeText(r.texto).then(() => aviso("Copiado. Pégalo donde pidas ayuda."));
@@ -29,7 +29,7 @@ definir("ayuda", {
       const ay = extra ? ayuda(extra) : null;
       return el("section", { class: "tarjeta ayuda-caso", id },
         h3(0, 0, [orbe(icono, color), titulo], ay ? el("span", { class: "acciones" }, ay.boton) : null),
-        ay ? ay.texto : null, cuerpo, botones.length ? el("div", { class: "grupo-btn" }, botones) : null);
+        ay ? ay.texto : null, cuerpo, botones.length ? pie(...botones.reverse()) : null);
     };
     const opcionEmpezar = (icono, titulo, texto, fn) => el("button", { type: "button", class: "opcion", onclick: fn },
       orbe(icono, "", true), el("div", {}, el("b", {}, titulo), el("span", {}, texto)), ico("flecha", "opcion-flecha"));

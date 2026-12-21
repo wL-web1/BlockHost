@@ -8,6 +8,7 @@ const Pin = {
   // la pagina quedo tapada: se quita todo de la vista hasta que el programa acepte el PIN
   pedir() {
     if (!$("#pantallaPin").classList.contains("oculto")) return;
+    if (ventanaAbierta()) $("#modal").cerrar(null);
     this.hay = true; sesionActiva = false; clearTimeout(reloj);
     for (const id of ["#app", "#pantallaBienvenida", "#pantallaLogin", "#cubiertaModal"]) $(id).classList.add("oculto");
     $("#pantallaPin").classList.remove("oculto"); $("#pinCampo").value = ""; $("#pinCampo").focus();

@@ -30,6 +30,7 @@ IGNORAR = {
     "whitelist remove", "worldborder set", "locate structure", "NetworkManager", "ViaProxy", "Playit",
 }
 IGNORAR_RE = [
+    re.compile(r"^(button|input|select|textarea|summary|a\[href\])(, (button|input|select|textarea|summary|a\[href\]))+$"),      # selectores de CSS
     re.compile(r"^[/#.]"),                       # rutas, selectores
     re.compile(r"^https?:"),
     re.compile(r"^[\W\d_]*$"),                   # sin letras
@@ -182,7 +183,7 @@ def es_visible(t, clases):
     return bool(re.search(r"[A-Za-zÁÉÍÓÚáéíóúñÑ]{2}", t))
 
 
-_NOMBRES_INTERNOS = {"btn", "mini", "gris", "rojo", "verde", "naranja", "solo", "grande", "activo", "oculto", "muted", "peq"}
+_NOMBRES_INTERNOS = {"btn", "carta-mod", "carta-tienda", "mini", "gris", "rojo", "verde", "naranja", "solo", "grande", "activo", "oculto", "muted", "peq"}
 
 
 def textos_por_archivo():

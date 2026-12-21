@@ -78,7 +78,7 @@ definir("mundos", {
         ["Jugadores que han entrado", d.jugadores_guardados], ["Tamaño", mbTxt(d.mb)], ["Última vez jugado", fechaCorta(d.ultima_vez)],
         ["Cargado con", (d.mods_detectados || []).join(", ")], ["Nombre interno", d.nombre_interno]])),
       reglas.length ? [el("h3", {}, orbe("cubo", "aqua"), `Reglas guardadas (${reglas.length})`),
-        el("div", { class: "lista reglas-lista" }, reglas.map(([k, v]) => fila(k, sino(v))))] : null),
+        el("div", { class: "lista reglas-lista", tabindex: "0", role: "group", "aria-label": "Reglas guardadas" }, reglas.map(([k, v]) => fila(k, sino(v))))] : null),
       [{ texto: "Cerrar", valor: true }]);
   },
   async listaBlanca(m) {
@@ -88,7 +88,7 @@ definir("mundos", {
     const caja = el("div", { class: "casillas-lista" });
     const fila = n => { const c = el("input", { type: "checkbox", checked: elegidos.has(n.toLowerCase()), value: n }); return el("label", { class: "item" }, c, n); };
     vaciar(caja, todos.map(fila));
-    const nuevo = el("input", { type: "text", placeholder: "Nombre del jugador, escrito igual", maxlength: 17 });
+    const nuevo = el("input", { type: "text", placeholder: "Nombre del jugador, escrito igual", "aria-label": "Nombre del jugador", maxlength: 17 });
     const agregar = () => { const n = nuevo.value.trim(); if (!/^\.?[A-Za-z0-9_]{1,16}$/.test(n)) return aviso("Ese nombre no es válido. Usa letras, números o _.", "mal");
       if (![...caja.querySelectorAll("input")].some(i => i.value.toLowerCase() === n.toLowerCase())) caja.append(fila(n));
       caja.querySelectorAll("input").forEach(i => { if (i.value.toLowerCase() === n.toLowerCase()) i.checked = true; }); nuevo.value = ""; };
@@ -99,7 +99,7 @@ definir("mundos", {
       el("p", { class: "muted peq" }, "Los operadores pueden entrar aunque no estén en la lista."),
       caja, el("div", { class: "grupo-btn" }, nuevo, boton("Agregar", "mas", "mini", agregar)),
       m.activo ? null : el("p", { class: "muted peq" }, "Solo puedes agregar jugadores que ya entraron alguna vez. A los nuevos, agrégalos cuando se esté jugando este mundo.")),
-      [{ texto: "Cancelar", clase: "gris", valor: false }, { texto: "Guardar lista", clase: "verde", icono: "guardar", valor: true }]);
+      [{ texto: "Cancelar", clase: "gris", valor: false }, { texto: "Guardar lista", icono: "guardar", valor: true }]);
     if (!ok) return;
     const jugadores = [...caja.querySelectorAll("input:checked")].map(i => i.value);
     const r = await hacer({ tipo: "lista_mundo", nombre: m.nombre, jugadores });
@@ -144,8 +144,8 @@ definir("mundos", {
     const semilla = el("input", { type: "text", placeholder: "vacío = al azar", maxlength: 40 });
     let tipo = "normal";
     const lista = el("select", {}, el("option", { value: "copiar" }, "Copiar la lista blanca actual"), el("option", { value: "vacia" }, "Empezar vacía (solo entran los operadores)"));
-    const ops = el("div", { class: "opciones" }, TIPOS_MUNDO.map(([v, t, desc]) => el("button", { class: "opcion" + (v === "normal" ? " activo" : ""), type: "button",
-      onclick: ev => { tipo = v; ops.querySelectorAll(".opcion").forEach(o => o.classList.toggle("activo", o === ev.currentTarget)); } },
+    const ops = el("div", { class: "opciones" }, TIPOS_MUNDO.map(([v, t, desc]) => el("button", { class: "opcion" + (v === "normal" ? " activo" : ""), type: "button", "aria-pressed": String(v === "normal"),
+      onclick: ev => { tipo = v; marcarUno(ops, ev.currentTarget); } },
       orbe(v === "amplificado" ? "alerta" : "red", v === "amplificado" ? "naranja" : "verde"), el("div", {}, el("b", {}, t), el("span", {}, desc)))));
     const ok = await modal([orbe("red", "verde"), "Crear mundo nuevo"], el("div", { class: "columna" },
       el("div", { class: "campo" }, el("label", {}, "Nombre del mundo (letras, números, - o _ ; sin espacios)"), nombre),
@@ -153,7 +153,7 @@ definir("mundos", {
       el("div", { class: "campo" }, el("label", {}, "Semilla (opcional)"), semilla),
       el("div", { class: "campo" }, el("label", {}, "Lista blanca del mundo nuevo"), lista),
       el("p", { class: "muted peq" }, "El servidor pasa al mundo nuevo. El de ahora no se borra: queda guardado con su propia lista blanca.")),
-      [{ texto: "Cancelar", clase: "gris", valor: false }, { texto: "Crear mundo", clase: "verde", icono: "mas", valor: true }]);
+      [{ texto: "Cancelar", clase: "gris", valor: false }, { texto: "Crear mundo", icono: "mas", valor: true }]);
     if (!ok) return;
     const n = nombre.value.trim(), s = semilla.value.trim();
     if (!NOMBRE_MUNDO_RE.test(n)) return aviso("Nombre no válido: usa letras, números, - o _ (sin espacios ni acentos).", "mal");

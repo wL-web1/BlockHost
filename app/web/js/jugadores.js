@@ -1,6 +1,8 @@
 /* Jugadores */
 "use strict";
 
+const COLS_RANKING = [["nombre", "Jugador"], ["horas_jugadas", "Horas", 1], ["muertes", "Muertes", 1], ["mobs_matados", "Mobs", 1],
+  ["jugadores_matados", "PvP", 1], ["bloques_minados", "Bloques", 1], ["km_caminados", "Km", 1], ["ultima_vez", "Última vez"]];
 definir("jugadores", {
   cada: () => 6000,
   crear(r) {
@@ -9,25 +11,24 @@ definir("jugadores", {
     this.wl = el("div"); this.wlEstado = el("div", { class: "wl-estado" }); this.act = el("div", { class: "lista" });
     this.rk = el("tbody"); this.orden = "horas_jugadas";
     this.roles = el("div", {}, el("p", { class: "muted" }, "Cargando..."));
-    const cab = (...c) => el("thead", {}, el("tr", {}, c.map(([k, t, n]) => el("th", { class: n ? "num" : "", onclick: k ? () => { this.orden = k; this.pintarRanking(); } : null }, t))));
+    this.rkCab = el("tr");
     const ay = ayuda("Operador: puede usar todos los comandos. Jugador: juega normal. Bloqueado: no puede entrar. El modo de juego solo se cambia a quien está jugando.");
     const ayWl = ayuda("Con la lista activada solo entran los que estén en ella. Cada mundo tiene la suya. Bedrock: pon un punto antes del nombre (ej. .Steve123).");
     this.wlBoton = boton("…", "candado", "mini gris", () => this.wlCambiar());
     this.paneles = {
-      conectados: el("div", { class: "panel", id: "jp-conectados", role: "tabpanel" }, this.res,
+      conectados: el("div", { class: "panel", id: "jp-conectados", role: "tabpanel", "aria-labelledby": "tab-conectados" }, this.res,
         el("section", { class: "tarjeta" }, h3(0, 0, "Jugando ahora", el("span", { class: "acciones" },
           boton("Mensaje a todos", "mensaje", "mini gris", () => this.mensaje(true)), boton("Comandos", "consola", "mini gris", () => irA("consola")))), this.conect),
         el("section", { class: "tarjeta" }, h3(0, 0, "Entradas y salidas de hoy"), this.act)),
-      lista: el("div", { class: "panel", id: "jp-lista", role: "tabpanel" },
+      lista: el("div", { class: "panel", id: "jp-lista", role: "tabpanel", "aria-labelledby": "tab-lista" },
         el("section", { class: "tarjeta" }, h3(0, 0, "Lista blanca", el("span", { class: "acciones" }, ayWl.boton, this.wlBoton, boton("Agregar", "mas", "mini", () => this.wlAgregar()))),
           ayWl.texto, this.wlEstado, this.wl)),
-      roles: el("div", { class: "panel", id: "jp-roles", role: "tabpanel" },
+      roles: el("div", { class: "panel", id: "jp-roles", role: "tabpanel", "aria-labelledby": "tab-roles" },
         el("section", { class: "tarjeta" }, h3(0, 0, "Roles y permisos", el("span", { class: "acciones" }, ay.boton, boton("Actualizar", "reiniciar", "mini gris", () => this.cargarRoles()))),
           ay.texto, this.roles)),
-      estadisticas: el("div", { class: "panel", id: "jp-estadisticas", role: "tabpanel" },
-        el("section", { class: "tarjeta" }, h3(0, 0, "Ranking", el("span", { class: "muted peq" }, "Toca una columna para ordenar")),
-          el("div", { class: "tabla-caja" }, el("table", {}, cab(["nombre", "Jugador"], ["horas_jugadas", "Horas", 1], ["muertes", "Muertes", 1], ["mobs_matados", "Mobs", 1],
-            ["jugadores_matados", "PvP", 1], ["bloques_minados", "Bloques", 1], ["km_caminados", "Km", 1], ["ultima_vez", "Última vez"]), this.rk))))
+      estadisticas: el("div", { class: "panel", id: "jp-estadisticas", role: "tabpanel", "aria-labelledby": "tab-estadisticas" },
+        el("section", { class: "tarjeta" }, h3(0, 0, "Ranking", el("span", { class: "muted peq" }, "Toca el título de una columna para ordenar")),
+          el("div", { class: "tabla-caja" }, el("table", {}, el("thead", {}, this.rkCab), this.rk))))
     };
     this.tabs = pestanas([["conectados", "Jugando"], ["lista", "Lista blanca"], ["roles", "Roles"], ["estadisticas", "Estadísticas"]],
       v => this.abrir(v), "Secciones de jugadores", v => "jp-" + v);
@@ -103,6 +104,7 @@ definir("jugadores", {
       (j.actividad_hoy || []).length ? null : el("p", { class: "muted" }, "Nadie ha entrado hoy."));
   },
   pintarRanking() {
+    vaciar(this.rkCab, COLS_RANKING.map(([k, t, n]) => columna(t, n, this.orden === k ? (k === "nombre" ? "ascending" : "descending") : null, () => { this.orden = k; this.pintarRanking(); })));
     const k = this.orden, lista = ((this.datos || {}).estadisticas || []).slice();
     lista.sort((a, b) => k === "nombre" ? a.nombre.localeCompare(b.nombre) : (b[k] ?? -1) > (a[k] ?? -1) ? 1 : -1);
     vaciar(this.rk, lista.map(s => el("tr", { class: (this.online || []).includes(s.nombre) ? "online" : "" },
@@ -138,7 +140,7 @@ definir("jugadores", {
     modo.addEventListener("change", cambiar); cambiar();
     const ok = await modal([orbe("tp", "verde"), `Teletransportar a ${j}`], el("div", {}, el("div", { class: "campo" }, el("label", {}, "Destino"), modo), bloqueJ, bloqueC,
       el("p", { class: "muted peq" }, `Posición actual: ${(yo.pos || []).join(" ")} (${yo.dimension || "?"})`)),
-      [{ texto: "Cancelar", clase: "gris", valor: false }, { texto: "Teletransportar", icono: "tp", clase: "verde", valor: true }]);
+      [{ texto: "Cancelar", clase: "gris", valor: false }, { texto: "Teletransportar", icono: "tp", valor: true }]);
     if (!ok) return;
     const destino = modo.value === "jugador" ? { tipo: "jugador", jugador: destJ.value }
       : { tipo: "coords", x: Number(x.value), y: Number(y.value), z: Number(z.value), dim: dim.value };

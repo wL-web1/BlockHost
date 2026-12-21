@@ -15,7 +15,7 @@ definir("rendimiento", {
     this.buscar.addEventListener("input", () => this.pintar());
     this.kernel = el("input", { type: "checkbox" }); this.kernel.addEventListener("change", () => this.pintar());
     const chips = el("div", { class: "chips" }, [["todos", "Todos"], ["servidor", "Servidor"], ["mios", "Míos"], ["sistema", "Sistema (root)"]]
-      .map(([v, t]) => el("button", { type: "button", class: "chip filtro" + (v === "todos" ? " activo" : ""), onclick: ev => { this.filtro = v; chips.querySelectorAll(".chip").forEach(c => c.classList.toggle("activo", c === ev.currentTarget)); this.pintar(); } }, t)));
+      .map(([v, t]) => el("button", { type: "button", class: "chip filtro" + (v === "todos" ? " activo" : ""), "aria-pressed": String(v === "todos"), onclick: ev => { this.filtro = v; marcarUno(chips, ev.currentTarget); this.pintar(); } }, t)));
     const vel = el("select", { "aria-label": "Cada cuánto se actualiza" }, [[2000, "Cada 2 s"], [3000, "Cada 3 s"], [5000, "Cada 5 s"], [10000, "Cada 10 s"]].map(([v, t]) => el("option", { value: v, selected: v === 3000 }, t)));
     vel.addEventListener("change", () => { this.intervalo = Number(vel.value); });
     this.btnPausa = boton("Pausar", "pausa", "gris mini", () => { this.pausado = !this.pausado; vaciar(this.btnPausa, ico(this.pausado ? "play" : "pausa"), this.pausado ? "Reanudar" : "Pausar"); });
@@ -108,8 +108,8 @@ definir("rendimiento", {
     return true;
   },
   pintar() {
-    vaciar(this.thead, COLS.map(([k, t, n]) => el("th", { class: n ? "num" : "", onclick: () => { this.desc = this.orden === k ? !this.desc : !!n; this.orden = k; this.pintar(); } },
-      t + (this.orden === k ? (this.desc ? " ▼" : " ▲") : ""))));
+    vaciar(this.thead, COLS.map(([k, t, n]) => columna(t, n, this.orden === k ? (this.desc ? "descending" : "ascending") : null,
+      () => { this.desc = this.orden === k ? !this.desc : !!n; this.orden = k; this.pintar(); })));
     const k = this.orden, s = this.desc ? -1 : 1;
     const lista = this.datos.procesos.filter(p => this.coincide(p)).sort((a, b) => {
       const x = a[k] ?? -1, y = b[k] ?? -1; return (typeof x === "string" ? x.localeCompare(y) : x - y) * s;
@@ -118,7 +118,7 @@ definir("rendimiento", {
     const f = v => v === null || v === undefined ? "—" : v;
     vaciar(this.tbody, lista.map(p => el("tr", { class: (this.sel.has(p.pid) ? "sel " : "") + (p.cpu_pct >= 50 || p.ram_pct >= 25 ? "alto" : p.cpu_pct >= 10 || p.ram_pct >= 10 ? "medio" : ""),
         onclick: ev => { if (!ev.ctrlKey) this.sel.clear(); this.sel.has(p.pid) && ev.ctrlKey ? this.sel.delete(p.pid) : this.sel.add(p.pid); this.foco = p.pid; this.pintar(); this.pintarDetalle(); } },
-      el("td", {}, p.nombre), el("td", { class: "num" }, p.pid), el("td", {}, p.usuario), el("td", { class: "num calor" }, num(p.cpu_pct, 1)),
+      el("td", {}, el("button", { type: "button", class: "fila-btn", "data-foco": "proceso " + p.pid, "aria-pressed": String(this.sel.has(p.pid)) }, p.nombre)), el("td", { class: "num" }, p.pid), el("td", {}, p.usuario), el("td", { class: "num calor" }, num(p.cpu_pct, 1)),
       el("td", { class: "num calor" }, mbTxt(p.ram_mb)), el("td", { class: "num" }, p.pss_mb === null ? "—" : mbTxt(p.pss_mb)),
       el("td", { class: "num" }, p.lectura_kbs === null ? "—" : num(p.lectura_kbs) + " KB/s"), el("td", { class: "num" }, p.escritura_kbs === null ? "—" : num(p.escritura_kbs) + " KB/s"),
       el("td", { class: "num" }, f(p.hilos)), el("td", {}, p.estado_txt), el("td", { class: "num" }, p.nice), el("td", { class: "num" }, dur(p.activo_s)),

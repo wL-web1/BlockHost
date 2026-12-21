@@ -76,6 +76,8 @@ TEXTOS = """() => {
 }"""
 BASURA = re.compile(r"\b(?:undefined|null|NaN)\b|\[object \w+\]")
 
+PIDE_PIN = 423                 # la app contesta esto mientras falta el PIN: es lo esperado
+
 
 class SinNavegador(Exception):
     pass
@@ -145,11 +147,11 @@ class Pagina:
 
     def _consola(self, m):
         # el navegador repite en la consola cada respuesta 4xx/5xx: las esperadas no cuentan
-        if m.type == "error" and self._ruta((m.location or {}).get("url", "")) not in self.esperados:
+        if m.type == "error" and "status of 423" not in m.text and self._ruta((m.location or {}).get("url", "")) not in self.esperados:
             self.errores.append(f"consola: {m.text}")
 
     def _respuesta(self, r):
-        if r.status >= 400 and self._ruta(r.url) not in self.esperados:
+        if r.status >= 400 and r.status != PIDE_PIN and self._ruta(r.url) not in self.esperados:
             self.errores.append(f"respuesta {r.status} en {self._ruta(r.url)}")
 
     def quieta(self):

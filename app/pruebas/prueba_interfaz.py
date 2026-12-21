@@ -112,7 +112,7 @@ PANTALLAS = (
     Pantalla("contenido", "contenido-mods-buscar", ".c-tienda", menu("contenido"), "#pag-mods .buscador .btn"),
     Pantalla("contenido", "contenido-mods-pendientes", ".carta-mod.pendiente", menu("contenido"), pendientes=PENDIENTES),
     Pantalla("contenido", "contenido-mods-vacio", "#pag-mods .vacio", menu("contenido"), vacio=True),
-    Pantalla("contenido", "contenido-instalar-mod", VENTANA, menu("contenido"), "#pag-mods .buscador .btn", ".c-tienda .btn.verde"),
+    Pantalla("contenido", "contenido-instalar-mod", VENTANA, menu("contenido"), "#pag-mods .buscador .btn", ".c-tienda .carta-acciones .btn"),
     Pantalla("contenido", "contenido-texturas", "#pag-texturas .carta", menu("contenido"), "#tab-texturas", "#pag-texturas summary"),
     Pantalla("contenido", "contenido-texturas-buscar", "#pag-texturas .c-tienda", menu("contenido"), "#tab-texturas", "#pag-texturas .buscador .btn"),
     Pantalla("contenido", "contenido-mundos", ".c-mundo", menu("contenido"), "#tab-mundos", angosta=True),

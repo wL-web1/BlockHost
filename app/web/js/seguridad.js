@@ -13,7 +13,7 @@ definir("seguridad", {
       el("label", { class: "campo" }, el("span", {}, "Contraseña nueva (mínimo 10 caracteres)"), this.pw1),
       el("label", { class: "campo" }, el("span", {}, "Repítela"), this.pw2),
       el("p", { class: "muted peq" }, "Una frase de 4 palabras es fácil de recordar y difícil de adivinar."),
-      el("div", { class: "grupo-btn" }, boton("Cambiar contraseña", "candado", "", () => this.cambiarPw())));
+      pie(boton("Cambiar contraseña", "candado", "", () => this.cambiarPw())));
     this.cajaPw.classList.add("solo-linux");
     vaciar(r, this.estado,
       el("section", { class: "tarjeta" }, h3(0, 0, "Tu servidor", this.puntaje, el("span", { class: "acciones" }, boton("Revisar de nuevo", "reiniciar", "mini gris", () => this.cargar()))), this.lista),
@@ -51,10 +51,9 @@ definir("seguridad", {
     catch (e) { return vaciar(this.pin, noCargo("No se pudo revisar el PIN", e.message, () => this.cargarPin())); }
     vaciar(this.pin,
       el("p", { class: "muted" }, p.hay ? "Se pide al abrir BlockHost y tras 10 minutos sin uso." : "Para que nadie más maneje tu servidor desde esta PC."),
-      el("div", { class: "grupo-btn" }, p.hay
-        ? [boton("Bloquear ahora", "candado", "", () => Pin.bloquear()), boton("Cambiar PIN", "lapiz", "gris", () => Pin.poner(true).then(() => this.cargarPin())),
-          boton("Quitar PIN", "x", "gris", () => Pin.quitar().then(() => this.cargarPin()))]
-        : boton("Poner PIN", "candado", "", () => Pin.poner(false).then(() => this.cargarPin()))));
+      p.hay ? pie(boton("Quitar PIN", "x", "gris", () => Pin.quitar().then(() => this.cargarPin())), boton("Cambiar PIN", "lapiz", "gris", () => Pin.poner(true).then(() => this.cargarPin())),
+        boton("Bloquear ahora", "candado", "", () => Pin.bloquear()))
+        : pie(boton("Poner PIN", "candado", "", () => Pin.poner(false).then(() => this.cargarPin()))));
   },
   async cambiarPw() {
     if (this.pw1.value.length < 10) return aviso("Escribe una contraseña de 10 caracteres o más.", "mal");

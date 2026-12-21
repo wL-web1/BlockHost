@@ -9,7 +9,7 @@
 <body class="oscuro">
 
 <!-- inicio: una pregunta ("¿Donde esta tu servidor?") y sus pasos; con servidores guardados, la lista -->
-<div class="pantalla-login oculto" id="pantallaBienvenida">
+<main class="pantalla-login oculto" id="pantallaBienvenida">
   <div class="login bienvenida inicio">
     <!-- tus servidores (si ya hay): cada fila es un boton Entrar; Olvidar va despues -->
     <section class="bv-paso oculto" id="bvLista" data-paso="lista" aria-labelledby="bvListaTit">
@@ -73,15 +73,15 @@
       <div class="pie-login"><button type="button" class="btn gris mini volver" data-volver="otra">Volver</button></div>
     </section>
   </div>
-</div>
+</main>
 
 <!-- conectar con codigo: el codigo de esta PC, escribir el de otra, o la otra PC no responde -->
-<div class="pantalla-login oculto" id="pantallaConectar">
+<main class="pantalla-login oculto" id="pantallaConectar">
   <div class="login bienvenida conectar" id="cajaConectar"></div>
-</div>
+</main>
 
 <!-- bloqueo con PIN (opcional): tapa todo hasta escribirlo -->
-<div class="pantalla-login oculto" id="pantallaPin">
+<main class="pantalla-login oculto" id="pantallaPin">
   <form class="login" id="formPin" autocomplete="off">
     <div class="login-cab">
       <img src="/icono.png" alt="" width="40" height="40">
@@ -93,10 +93,10 @@
     <p class="centro"><button type="button" class="enlace-btn" id="pinOlvido">Olvidé mi PIN</button></p>
     <p class="muted peq oculto" id="pinAyuda">Cierra BlockHost, borra el archivo pin.json de su carpeta de datos y ábrelo otra vez. Tu servidor sigue igual.</p>
   </form>
-</div>
+</main>
 
 <!-- entrar: contrasena de Linux de esta PC, o IP + usuario + contrasena de otra -->
-<div class="pantalla-login oculto" id="pantallaLogin">
+<main class="pantalla-login oculto" id="pantallaLogin">
   <form class="login" id="formLogin" autocomplete="off">
     <div class="login-cab">
       <img src="/icono.png" alt="" width="40" height="40">
@@ -104,9 +104,9 @@
       <h1 id="loginTitulo" tabindex="-1">Entrar con IP y contraseña</h1>
       <p class="muted" id="loginMsg">Escribe los datos de la PC del servidor.</p>
     </div>
-    <div class="segmentos oculto" id="modoLogin" role="tablist" aria-label="Dónde está el servidor">
-      <button type="button" class="segmento" role="tab" data-modo="local" id="modoLocal" aria-selected="false">Esta PC</button>
-      <button type="button" class="segmento" role="tab" data-modo="remoto" id="modoRemoto" aria-selected="true">Otra PC</button>
+    <div class="segmentos oculto" id="modoLogin" role="group" aria-label="Dónde está el servidor">
+      <button type="button" class="segmento" data-modo="local" id="modoLocal" aria-pressed="false">Esta PC</button>
+      <button type="button" class="segmento" data-modo="remoto" id="modoRemoto" aria-pressed="true">Otra PC</button>
     </div>
     <div id="bloqueLocal" class="oculto">
       <p class="nota-local" id="notaLocal"></p>
@@ -139,7 +139,7 @@
       <button class="btn gris mini" type="button" id="btnPrender">Prender PC</button>
     </div>
   </form>
-</div>
+</main>
 
 <div class="app oculto" id="app">
   <nav class="riel" id="menu" aria-label="Secciones">
@@ -186,15 +186,15 @@
   </div>
 </div>
 
-<div class="entrada-marco" id="entradaMarco">
+<footer class="entrada-marco" id="entradaMarco">
   <div class="entrada-botones">
-  <button class="btn gris mini entrada-idioma" type="button" id="btnIdiomaBv" lang="en" title="Idioma / Language" aria-label="Idioma / Language"></button>
+  <button class="btn gris mini entrada-idioma" type="button" id="btnIdiomaBv" lang="en" title="Idioma / Language"></button>
   <button class="btn gris mini btn-solo entrada-tema" type="button" id="btnTemaBv" title="Cambiar tema" aria-label="Cambiar tema claro / oscuro"></button>
   </div>
   <p class="aviso-mojang">No oficial. No asociado con Mojang ni Microsoft.</p>
-</div>
+</footer>
 
-<div class="cubierta oculto" id="cubiertaModal"><div class="modal" id="modal" role="dialog" aria-modal="true"></div></div>
+<div class="cubierta oculto" id="cubiertaModal"><div class="modal" id="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitulo"></div></div>
 <!-- abajo a la derecha, uno encima de otro: avisos y, junto a la esquina, los que esperan una decision (.banner-act) -->
 <div class="esquina" id="esquina"><div class="avisos" id="avisos"></div></div>
 <script src="/idiomas.js"></script>

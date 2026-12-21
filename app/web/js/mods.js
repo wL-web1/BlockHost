@@ -15,8 +15,8 @@ definir("mods", {
     this.categoria = "";
     this.q = el("input", { type: "search", placeholder: "Buscar mods en Modrinth: chunky, spark, backpacks...", "aria-label": "Buscar mods en Modrinth" });
     this.q.addEventListener("keydown", e => { if (e.key === "Enter") this.verResultados(); });
-    const chips = el("div", { class: "chips" }, CATEGORIAS_MODS.map(([v, t]) => el("button", { type: "button", class: "chip filtro" + (v === "" ? " activo" : ""),
-      onclick: ev => { this.categoria = v; chips.querySelectorAll(".chip").forEach(c => c.classList.toggle("activo", c === ev.currentTarget)); this.verResultados(); } }, t)));
+    const chips = el("div", { class: "chips" }, CATEGORIAS_MODS.map(([v, t]) => el("button", { type: "button", class: "chip filtro" + (v === "" ? " activo" : ""), "aria-pressed": String(v === ""),
+      onclick: ev => { this.categoria = v; marcarUno(chips, ev.currentTarget); this.verResultados(); } }, t)));
     const ayAgregar = ayuda("Solo salen mods para Fabric y la versión de tu servidor. Vienen de Modrinth y se revisan antes de instalarlos. Instalar, activar o desactivar un mod reinicia el servidor: tú eliges cuándo. Si no prende, se deshace solo.");
     const ayCopias = ayuda("Antes de instalar un mod se guarda una copia de todos. Si algo quedó raro, vuelve a una de ellas.", true);
     this.cajaRes = el("section", { class: "tarjeta oculto" }, h3(0, 0, "Resultados", el("span", { class: "acciones" },
@@ -127,7 +127,7 @@ definir("mods", {
       el("div", { class: "grupo-chips" }, chip(miles(m.descargas), "descarga")),
       m.cliente === "required" ? el("div", { class: "etiqueta-peligro peq" }, ico("alerta"), "Los jugadores también lo tienen que instalar. Los de Bedrock no podrán entrar.") : null,
       el("div", { class: "carta-acciones" }, m.instalado ? el("span", { class: "pill ok" }, ico("check"), "Instalado")
-        : pend.has(m.slug) ? el("span", { class: "pill aviso" }, ico("reloj"), "Pendiente") : boton("Instalar", "descarga", "mini verde", () => this.instalar(m))))),
+        : pend.has(m.slug) ? el("span", { class: "pill aviso" }, ico("reloj"), "Pendiente") : boton("Instalar", "descarga", "mini", () => this.instalar(m))))),
       ["buscar", "No se encontraron mods", "Prueba con otra palabra (en inglés funciona mejor)."], "c-tienda"));
   },
   async instalar(m) {

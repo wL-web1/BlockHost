@@ -25,7 +25,7 @@ async function preguntarCuando(titulo, texto, peligro) {
     ["vacio", "jugadores", "aqua", "Cuando no haya nadie jugando", "Se aplica solo cuando salga el último jugador. Deja el programa abierto."],
     ["manual", "reloj", "naranja", "Más tarde", "Queda en la lista de cambios pendientes hasta que toques \"Aplicar ahora\"."]];
   const ops = el("div", { class: "opciones" }, OPS.map(([v, i, c, t, d]) => el("button", { class: "opcion" + (v === "ahora" ? " activo" : ""), type: "button",
-    onclick: ev => { elegido = v; btnAplicar.textContent = tr(QUE_HACE[v]); ops.querySelectorAll(".opcion").forEach(o => o.classList.toggle("activo", o === ev.currentTarget)); } },
+    "aria-pressed": String(v === "ahora"), onclick: ev => { elegido = v; btnAplicar.textContent = tr(QUE_HACE[v]); marcarUno(ops, ev.currentTarget); } },
     orbe(i, c), el("div", {}, el("b", {}, t), el("span", {}, d)))));
   const respuesta = modal([orbe(peligro ? "alerta" : "reiniciar", peligro ? "rojo" : ""), titulo], el("div", { class: "columna" },
     el("p", {}, texto), el("div", { class: "campo" }, el("label", {}, "Este cambio reinicia el servidor. ¿Cuándo lo aplico?"), ops)),
@@ -67,7 +67,7 @@ const Pendientes = {
         d.ultimo.mensaje, boton("Entendido", "check", "mini gris", () => { localStorage.setItem("pendVisto", String(Date.now())); this.pintar(); })));
     if (lista.length && !d.aplicando) partes.push(el("div", { class: "tarjeta pend-caja" },
       h3("reloj", "naranja", `Cambios pendientes (${lista.length})`, el("span", { class: "acciones" },
-        boton("Aplicar ahora", "play", "mini verde", () => this.aplicar()),
+        boton("Aplicar ahora", "play", "mini", () => this.aplicar()),
         boton("Descartar todos", "basura", "mini gris", () => this.quitar("todos")))),
       el("div", { class: "lista" }, lista.map(p => el("div", { class: "item" },
         ico(p.cuando === "vacio" ? "jugadores" : "reloj"), el("span", {}, p.desc),

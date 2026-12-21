@@ -28,7 +28,6 @@ const AJUSTES_MOVIDOS = {
     for (const [k, t, tipo] of AJUSTES_INFO) if (k in c && Array.isArray(tipo) && typeof tipo[0] === "number") {
       const v = Number(c[k]); if (!Number.isInteger(v) || v < tipo[0] || v > tipo[1]) return aviso(`"${t}" debe estar entre ${tipo[0]} y ${tipo[1]}.`, "mal");
     }
-    const lista = AJUSTES_INFO.filter(([k]) => k in c).map(([k, t, tipo]) => `${t}: ${Array.isArray(tipo) && typeof tipo[0] !== "number" ? (tipo.find(o => o[0] === c[k]) || [0, c[k]])[1] : c[k]}`);
     // dificultad, modo de juego y tiempo de inactividad se cambian con un comando: sin reiniciar
     const VIVO = ["difficulty", "gamemode", "player-idle-timeout"];
     const vivo = Object.fromEntries(Object.entries(c).filter(([k]) => VIVO.includes(k))), resto = Object.fromEntries(Object.entries(c).filter(([k]) => !VIVO.includes(k)));
@@ -38,9 +37,8 @@ const AJUSTES_MOVIDOS = {
       for (const k of Object.keys(vivo)) delete c[k];
     }
     if (!Object.keys(resto).length) { this.cambios = {}; return; }
-    const lista2 = AJUSTES_INFO.filter(([k]) => k in resto).map(([k, t, tipo]) => `${t}: ${Array.isArray(tipo) && typeof tipo[0] !== "number" ? (tipo.find(o => o[0] === resto[k]) || [0, resto[k]])[1] : resto[k]}`);
-    void lista;
-    if (await cambioConReinicio(this, "Guardar ajustes", `Se cambiará: ${lista2.join(" · ")}.`, "Guardando ajustes y reiniciando...", { tipo: "ajustes_servidor", cambios: resto })) this.cambios = {};
+    const lista = AJUSTES_INFO.filter(([k]) => k in resto).map(([k, t, tipo]) => `${t}: ${Array.isArray(tipo) && typeof tipo[0] !== "number" ? (tipo.find(o => o[0] === resto[k]) || [0, resto[k]])[1] : resto[k]}`);
+    if (await cambioConReinicio(this, "Guardar ajustes", `Se cambiará: ${lista.join(" · ")}.`, "Guardando ajustes y reiniciando...", { tipo: "ajustes_servidor", cambios: resto })) this.cambios = {};
   },
   async cargarRam() {
     let m; try { m = await api("/api/memoria", {}); } catch (e) { m = { error: e.message }; }
@@ -93,8 +91,7 @@ const AJUSTES_MOVIDOS = {
         control("Máximo para esta PC", dato2(ambos(m.maximo_mb)), "div")),
       consejo,
       el("p", { class: "muted peq" }, "Para 2 a 10 amigos con pocos mods, bastan 2 a 4 GB."),
-      el("div", { class: "pie-cat" }, el("span", { class: "espacio" }),
-        boton("Usar lo recomendado", null, "gris", () => { this.ultimoMb = m.recomendado_mb; poner(m.recomendado_mb); }), this.btnRam));
+      pie(boton("Usar lo recomendado", null, "gris", () => { this.ultimoMb = m.recomendado_mb; poner(m.recomendado_mb); }), this.btnRam));
     this.ultimoMb = actual; poner(Math.min(actual, m.maximo_mb));
   },
   async cambiarIcono() {
@@ -125,7 +122,7 @@ const AJUSTES_MOVIDOS = {
         control("Última versión", el("span", { class: "ctl-dato" }, l.ultima || "no se pudo revisar"), "div")),
       l.desactualizado ? el("div", { class: "columna" },
         alerta("AVISO", "Hay una versión más nueva", "Algunos mods nuevos (por ejemplo VeinMiner) no funcionan con la vieja. Si el servidor no prende con la nueva, vuelve solo a la anterior."),
-        el("div", { class: "pie-cat" }, el("span", { class: "espacio" }), boton(`Actualizar a ${l.ultima}`, "descarga", "", () =>
+        pie(boton(`Actualizar a ${l.ultima}`, "descarga", "", () =>
           cambioConReinicio(this, "Actualizar Fabric Loader", `Fabric Loader pasará de ${l.actual} a ${l.ultima}. Tus mods y mundos no se tocan.`,
             "Actualizando Fabric Loader...", { tipo: "loader_actualizar", version: l.ultima }))))
       : el("p", { class: "muted peq" }, l.actual && l.ultima ? "Está al día." : ""));
@@ -173,10 +170,7 @@ definir("ajustes", {
     this.ajustes = el("div", { class: "ajustes-rejilla" }, el("p", { class: "muted" }, "Cargando..."));
     this.btnGuardar = boton("Guardar cambios", "guardar", "gris", () => this.guardarAjustes());
     this.iconoImg = el("img", { alt: "", width: 48, height: 48 });
-    this.nombreSrv = el("input", { type: "text", maxlength: "40", "aria-label": "Nombre del servidor en BlockHost", spellcheck: "false" });
-    this.nombreSrv.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); this.guardarNombreSrv(); } });
     const ayProps = ayuda("Dificultad, modo de juego y expulsar inactivos cambian al instante. Lo demás reinicia el servidor (1 a 3 minutos): tú eliges cuándo.");
-    const pie = (...b) => el("div", { class: "pie-cat" }, el("span", { class: "espacio" }), ...b);
     const nota = t => el("p", { class: "muted peq" }, t);
     const reinicia = () => alerta("INFO", "Este cambio reinicia el servidor", "Tú eliges: ahora, cuando no haya nadie o más tarde.");
     const grande = (icono, t, d, clase, fn) => el("button", { type: "button", class: "ctl ctl-boton " + (clase || ""), onclick: fn },
@@ -193,12 +187,7 @@ definir("ajustes", {
         nota("Antes se avisa en el chat y el mundo se guarda solo.")],
       dormido: [this.cajaDormido],
       ram: [reinicia(), this.ram],
-      mundo: [el("div", { class: "columna apretada" }, el("h3", { class: "sub-seccion" }, "Nombre del servidor"),
-          el("p", { class: "muted peq" }, "El nombre en BlockHost solo lo ves tú. El mensaje en la lista es lo que ven tus amigos en Minecraft.")),
-        el("div", { class: "ajustes-rejilla" },
-          control("Nombre del servidor (en BlockHost)", [this.nombreSrv, botonIco("check", "mini", "Guardar nombre", () => this.guardarNombreSrv())], "label", "ancho")),
-        el("h3", { class: "sub-seccion" }, "Lo que ven los jugadores"),
-        el("div", { class: "fila-icono" }, el("span", { class: "icono-servidor" }, this.iconoImg),
+      mundo: [el("div", { class: "fila-icono" }, el("span", { class: "icono-servidor" }, this.iconoImg),
           el("div", { class: "fila-item-txt" }, el("b", {}, "Imagen del servidor"), el("span", { class: "muted peq" }, "Sale junto al nombre en la lista de servidores.")),
           el("span", { class: "espacio" }), boton("Cambiar imagen", "pincel", "mini gris", () => this.cambiarIcono()), ayProps.boton),
         ayProps.texto, this.ajustes, pie(boton("Reglas de juego", "cubo", "gris", () => irA("mundos")), this.btnGuardar)],
@@ -237,11 +226,6 @@ definir("ajustes", {
       if (v) this.vistaCat.querySelector(".sub-cab .btn").focus();
       else if (antes) { const b = [...this.rejilla.children][CATEGORIAS.findIndex(x => x[0] === antes)]; if (b) b.focus(); }
     }
-  },
-  async guardarNombreSrv() {
-    const v = this.nombreSrv.value.trim();
-    if (!v) return aviso("Escribe un nombre.", "mal");
-    await guardarNombreServidor(v);
   },
   async guardarNombre() {
     const v = this.nombreMsg.value.trim();
@@ -307,10 +291,10 @@ definir("ajustes", {
     try { d = await api("/api/agente/pcs"); casa = (await api("/api/agente/red").catch(() => ({ casa: true }))).casa; }
     catch (e) { if (e.message !== "Sin sesion") vaciar(this.cajaOtras, noCargo("No se pudo ver la lista de PCs", e.message, () => this.cargarOtras())); return; }
     const pcs = d.pcs || [];
-    const otraRed = casa ? null : el("div", { class: "columna" }, alerta("AVISO", TITULO_OTRA_RED, TEXTO_OTRA_RED),
-      el("div", { class: "grupo-btn" }, boton("Esta también es mi red", "red", "mini", async () => { if (await confiarEnRed()) this.cargarOtras(); })));
+    const otraRed = casa ? null : alerta("AVISO", TITULO_OTRA_RED, TEXTO_OTRA_RED,
+      boton("Esta también es mi red", "red", "mini gris", async () => { if (await confiarEnRed()) this.cargarOtras(); }));
     vaciar(this.cajaOtras, otraRed, el("p", { class: "muted peq" }, "Estas PCs pueden manejar el servidor desde la red de tu casa."),
-      pcs.length ? el("div", { class: "cartas lista-filas" }, pcs.map(p => {
+      pcs.length ? el("div", { class: "lista-filas" }, pcs.map(p => {
         const yo = p.id === d.yo;
         return el("div", { class: "fila-item" }, orbe("monitor", yo ? "" : "gris"),
           el("div", { class: "fila-item-txt" }, el("span", { class: "pc-nombre" }, p.nombre ? el("b", { "data-no-tr": "" }, p.nombre) : el("b", {}, "PC sin nombre"), yo ? el("span", { class: "pill ok" }, "Esta PC") : null),
@@ -382,7 +366,6 @@ definir("ajustes", {
     if (c === "pc") this.cargarPc();
     if (c === "otras") this.cargarOtras();
     if (c === "mundo") {
-      api("/api/proyecto").then(p => { if (document.activeElement !== this.nombreSrv) this.nombreSrv.value = p.nombre || ""; }).catch(() => {});
       api("/api/icono", {}).then(r => { if (r.png) this.iconoImg.src = "data:image/png;base64," + r.png; else this.iconoImg.removeAttribute("src"); }).catch(() => {});
       let d; try { d = await api("/api/mundos"); } catch (e) { return vaciar(this.ajustes, noCargo("No se pudieron leer los ajustes", e.message, () => this.cargar())); }
       this.pintarAjustes(d.ajustes || {});
@@ -392,16 +375,6 @@ definir("ajustes", {
 
 // ------------------------------------------------------------ energia de la PC del servidor
 const NOTA_PRENDER = "A distancia solo prende si está conectada por cable y tiene \"Wake on LAN\" activado en la BIOS. Por WiFi casi nunca funciona.";
-async function menuEnergia() {
-  const r = await modal([orbe("energia", "rojo"), "Energía de la PC del servidor"], el("div", { class: "opciones" },
-    el("button", { class: "opcion", type: "button", onclick: () => $("#modal").cerrar("reboot") }, orbe("reiniciar", "", true),
-      el("div", {}, el("b", {}, "Reiniciar"), el("span", {}, "Se apaga y se vuelve a prender sola. Unos 2 minutos sin servidor."))),
-    el("button", { class: "opcion", type: "button", onclick: () => $("#modal").cerrar("poweroff") }, orbe("energia", "rojo", true),
-      el("div", {}, el("b", {}, "Apagar"), el("span", {}, "Se apaga por completo. El servidor deja de funcionar."))),
-    el("p", { class: "muted peq" }, "Antes de apagar se avisa en el chat y el mundo se guarda solo.")),
-    [{ texto: "Cancelar", clase: "gris", valor: null }]);
-  if (r) await energiaPC(r);
-}
 async function energiaPC(r) {
   if (r === "poweroff" && !await confirmar("Apagar la PC del servidor", "Para prenderla otra vez, casi siempre hay que presionar su botón. " + NOTA_PRENDER, true, "Apagar la PC")) return;
   if (r === "reboot" && !await confirmar("Reiniciar la PC del servidor", "Los que estén jugando saldrán. La PC vuelve a prender sola en unos 2 minutos.", true, "Reiniciar la PC")) return;

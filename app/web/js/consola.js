@@ -71,7 +71,7 @@ definir("consola", {
     this.buscar.addEventListener("input", () => this.pintarLista());
     this.lista = el("div", { class: "cmds" });
     this.form = el("div", { class: "columna" });
-    this.salida = el("div", { class: "salida consola-salida", "aria-live": "polite" }, "Aquí sale la respuesta del servidor.\n\n");
+    this.salida = el("div", { class: "salida consola-salida", tabindex: "0", role: "log", "aria-label": "Respuestas de la consola" }, "Aquí sale la respuesta del servidor.\n\n");
     this.libre = el("input", { type: "text", placeholder: "Escribe un comando sin la /", list: "sugerencias", spellcheck: "false", "aria-label": "Comando" });
     this.historial = []; this.pos = 0;
     this.libre.addEventListener("keydown", ev => {
@@ -99,14 +99,14 @@ definir("consola", {
       const items = g.lista.filter(c => !q || (c.n + " " + c.d + " " + c.c).toLowerCase().includes(q));
       if (!items.length) return null;
       return [el("div", { class: "grupo" }, ico(g.icono), g.grupo), items.map(c => {
-        const it = el("div", { class: "item" + (c === this.actual ? " sel" : ""), onclick: () => this.elegir(c) }, el("b", {}, c.n), el("span", {}, c.d));
+        const it = el("button", { type: "button", class: "item" + (c === this.actual ? " activo" : ""), "aria-pressed": String(c === this.actual), onclick: () => this.elegir(c) }, el("b", {}, c.n), el("span", {}, c.d));
         c._el = it; return it;
       })];
     }));
   },
   elegir(c) {
     this.actual = c;
-    this.lista.querySelectorAll(".item").forEach(i => i.classList.toggle("sel", i === c._el));
+    marcarUno(this.lista, c._el);
     const nombres = this.nombres || { online: [], todos: [] };
     const campos = {};
     const cuerpo = Object.entries(c.campos || {}).map(([k, f]) => {
@@ -129,8 +129,9 @@ definir("consola", {
     vaciar(this.form, el("div", {}, el("div", { class: "cifra" }, c.n), el("p", { class: "muted" }, c.d)),
       c.peligro ? el("div", { class: "etiqueta-peligro separado" }, ico("alerta"), "Comando delicado: te pedirá confirmación") : null,
       cuerpo.length ? el("div", { class: "fila-campos separado" }, cuerpo) : el("p", { class: "muted separado" }, "Este comando no necesita datos."),
-      el("div", { class: "campo" }, el("label", {}, "Se enviará:"), vista),
-      el("div", { class: "grupo-btn" }, boton("Ejecutar", "enviar", c.peligro ? "naranja" : "verde", () => this.ejecutarAsistente(c, campos))));
+      el("div", { class: "campo" }, el("span", {}, "Se enviará:"), vista),
+      pie(boton("Ejecutar", "enviar", c.peligro ? "naranja" : "", () => this.ejecutarAsistente(c, campos))));
+    etiquetar(this.form);
     actualizar();
   },
   armar(c, campos) {

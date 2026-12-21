@@ -147,7 +147,7 @@ definir("inicio", {
     const d = this.d || {};
     modal([orbe("registro"), "Registro del servidor"], el("div", { class: "columna" },
       el("p", { class: "muted peq" }, (d.crash ? `Incluye el informe del cierre ${d.crash}. ` : "") + "Ya no tiene IPs, contraseñas ni nombres de tus carpetas."),
-      el("pre", { class: "registro-diag" }, d.registro || "(vacío)")),
+      el("pre", { class: "registro-diag", tabindex: "0", role: "group", "aria-label": "Registro" }, d.registro || "(vacío)")),
       [{ texto: "Copiar para pedir ayuda", clase: "gris", icono: "copiar", valor: () => this.copiarAyuda() }, { texto: "Cerrar" }]);
   },
   dormido() { const d = this.desp || {}; return d.estado === "durmiendo" || d.estado === "despertando"; },
@@ -237,7 +237,6 @@ definir("inicio", {
     if (!p) { try { p = this.p = await api("/api/proyecto"); } catch (e) { return aviso(e.message, "mal"); } }
     let filas = (p.direcciones.length ? p.direcciones : (conSugeridas ? p.sugeridas : [])).map(d => ({ ...d }));
     if (!filas.length) filas = [{ para: "", direccion: "", puerto: "", nota: "" }];
-    const nombre = el("input", { type: "text", value: p.nombre, maxlength: "40" });
     const caja = el("div", { class: "editor-dirs" });
     const botonesExtra = el("div", { class: "grupo-btn" });
     const pintar = () => {
@@ -257,15 +256,14 @@ definir("inicio", {
     };
     pintar();
     const prom = modal("Cómo entrar", el("div", { class: "columna" },
-      el("label", { class: "campo" }, el("span", {}, "Nombre del servidor"), nombre),
-      el("div", { class: "campo" }, el("span", {}, "Direcciones"), caja), botonesExtra),
+      caja, botonesExtra),
       [{ texto: "Cancelar", clase: "gris", valor: false }, { texto: "Guardar", icono: "check", valor: true }]);
     $("#modal").classList.add("ancho");
     const ok = await prom;
     $("#modal").classList.remove("ancho");
     if (!ok) return;
     try {
-      const r = await api("/api/proyecto/guardar", { nombre: nombre.value, direcciones: filas });
+      const r = await api("/api/proyecto/guardar", { nombre: p.nombre, direcciones: filas });
       if (r.error) return aviso(r.error, "mal");
       aviso("Direcciones guardadas", "bien");
       this.p = await api("/api/proyecto"); this.pintarDirs();
@@ -410,7 +408,6 @@ async function guardarNombreServidor(nombre) {
     const p = ini.p || (ini.p = await api("/api/proyecto"));
     await api("/api/proyecto/guardar", { nombre, direcciones: p.direcciones || [] });
     ini.p = await api("/api/proyecto"); ini.pintarDirs();
-    if (PAGINAS.ajustes && PAGINAS.ajustes.nombreSrv && document.activeElement !== PAGINAS.ajustes.nombreSrv) PAGINAS.ajustes.nombreSrv.value = ini.p.nombre;
     aviso("Nombre guardado.");
     return true;
   } catch (e) { aviso(e.message, "mal"); return false; }

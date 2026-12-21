@@ -247,7 +247,6 @@ IDIOMAS.agregar("en", {
   "Roles y permisos": "Roles and permissions",
   "Actualizar": "Refresh",
   "Ranking": "Leaderboard",
-  "Toca una columna para ordenar": "Tap a column to sort",
   "Jugador": "Player",
   "jugadores": "players",
   "bloques": "blocks",
@@ -1134,7 +1133,6 @@ IDIOMAS.agregar("en", {
   "Claro": "Light",
   "Nombre en los mensajes del chat": "Name in chat messages",
   "Guardar cambios": "Save changes",
-  "Nombre del servidor en BlockHost": "Server name in BlockHost",
   "Dificultad, modo de juego y expulsar inactivos cambian al instante. Lo demás reinicia el servidor (1 a 3 minutos): tú eliges cuándo.": "Difficulty, game mode and kicking idle players change instantly. The rest restarts the server (1 to 3 minutes): you choose when.",
   "Este cambio reinicia el servidor": "This change restarts the server",
   "Tú eliges: ahora, cuando no haya nadie o más tarde.": "You choose: now, when nobody's on, or later.",
@@ -1146,9 +1144,6 @@ IDIOMAS.agregar("en", {
   "Apagar la PC": "Turn off the PC",
   "El servidor deja de funcionar": "The server stops working",
   "Antes se avisa en el chat y el mundo se guarda solo.": "Players are warned in chat first and the world saves by itself.",
-  "El nombre en BlockHost solo lo ves tú. El mensaje en la lista es lo que ven tus amigos en Minecraft.": "Only you see the BlockHost name. The server list message is what your friends see in Minecraft.",
-  "Nombre del servidor (en BlockHost)": "Server name (in BlockHost)",
-  "Lo que ven los jugadores": "What players see",
   "Imagen del servidor": "Server image",
   "Sale junto al nombre en la lista de servidores.": "Shows next to the name in the server list.",
   "Cambiar imagen": "Change image",
@@ -1535,3 +1530,12 @@ IDIOMAS.agregar("en", {
 }, [
   [/^Ya existe un mundo llamado "(.+)"\. Elige otro nombre\.$/, "There's already a world called \"$1\". Pick another name."],
 ]);
+
+// mismos tamanos y listas
+IDIOMAS.agregar("en", {
+  "Respuestas de la consola": "Console replies",
+  "Registro": "Log",
+  "Toca el título de una columna para ordenar": "Tap a column title to sort",
+  "Reglas guardadas": "Saved rules",
+  "Nombre del jugador": "Player name",
+});

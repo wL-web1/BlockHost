@@ -119,7 +119,7 @@ function elegirModoLogin(m) {
   const local = m === "local", win = local && infoLogin.puede_windows;
   $("#lPw").closest(".campo").classList.toggle("oculto", win); $("#lPw").disabled = win;
   document.querySelectorAll("#modoLogin .segmento").forEach(b => {
-    const si = b.dataset.modo === m; b.classList.toggle("activo", si); b.setAttribute("aria-selected", String(si)); b.tabIndex = si ? 0 : -1;
+    const si = b.dataset.modo === m; b.classList.toggle("activo", si); b.setAttribute("aria-pressed", String(si));
   });
   $("#bloqueLocal").classList.toggle("oculto", !local); $("#bloqueRemoto").classList.toggle("oculto", local);
   $("#lHost").disabled = $("#lUser").disabled = local;     // deshabilitados = no se validan
@@ -150,11 +150,11 @@ async function buscarEnRed() {
   const lista = r.encontrados || [];
   if (!lista.length) return vaciar(caja, el("span", { class: "muted peq" }, "No se encontró nada. Escribe la IP."));
   const chips = el("div", { class: "chips" }, lista.map(x => el("button", {
-    type: "button", class: "chip chip-pc" + (x.propia ? " propia" : "") + (x.ip === $("#lHost").value.trim() ? " activo" : ""),
+    type: "button", class: "chip chip-pc" + (x.propia ? " propia" : "") + (x.ip === $("#lHost").value.trim() ? " activo" : ""), "aria-pressed": String(x.ip === $("#lHost").value.trim()),
     title: x.propia ? "Es esta misma PC" : "Usar esta IP",
     onclick: ev => {
       $("#lHost").value = x.ip;
-      chips.querySelectorAll(".chip").forEach(c => c.classList.toggle("activo", c === ev.currentTarget));
+      marcarUno(chips, ev.currentTarget);
       ($("#lUser").value ? $("#lPw") : $("#lUser")).focus();
     } }, ico(x.propia ? "monitor" : "servidor"), `${x.nombre || "Sin nombre"} · ${x.ip}`, x.propia ? el("span", { class: "etq-propia" }, "esta PC") : null)));
   vaciar(caja, el("span", { class: "muted peq" }, lista.length === 1 ? "Encontré 1 PC, tócala para usarla:" : `Encontré ${lista.length} PCs, toca una para usarla:`), chips);

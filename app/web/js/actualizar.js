@@ -60,7 +60,7 @@ var Actualizacion = {     // var: pintarSesion la puede leer aunque se llame ant
         el("span", { class: "muted peq" }, `Tienes la ${i.actual}. Tus servidores y mundos no se tocan.`)),
       el("div", { class: "grupo-btn" },
         i.notas ? boton("Novedades", "lista", "mini gris", () => modal([orbe("info", ""), "Novedades de la " + i.nueva],
-          el("pre", { class: "notas-version" }, i.notas), [{ texto: "Cerrar", valor: null }])) : null,
+          el("pre", { class: "notas-version", tabindex: "0", role: "group", "aria-label": "Novedades" }, i.notas), [{ texto: "Cerrar", valor: null }])) : null,
         boton("Descargar", "descarga", "mini", async () => {
           if (!i.puede_instalar) return hacer({ tipo: "abrir_pagina_blockhost" }, "Abriendo la página de descarga...");
           const r = await hacer({ tipo: "descargar_actualizacion" });

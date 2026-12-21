@@ -136,12 +136,14 @@ class PruebaFlujos(pi.ConNavegador):
             g.tocar(CONFIRMAR)
             g.tocar("#cajaPin .btn:has-text('Bloquear ahora')")
             g.p.locator("#formPin").wait_for()
+            g.esperados.add("/api/pin")            # el PIN equivocado contesta con error
             self.assertFalse(g.p.locator("#app").is_visible())
             g.p.locator("#pinCampo").fill("0000")
             g.tocar("#pinBtn")
             g.p.locator("#pinError", has_text="no es").wait_for()
             g.p.locator("#pinCampo").fill("4821")
-            g.tocar("#pinBtn")
+            with g.p.expect_navigation():          # la pagina empieza de nuevo, ya sin tapar
+                g.p.locator("#pinBtn").click()
             g.p.locator("#app").wait_for()
             self.assertEqual(panel.el_pin, "4821")
             self.assertEqual(g.problemas(), [])

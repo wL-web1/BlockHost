@@ -83,8 +83,8 @@ definir("instalar", {
   pasoTipo() {
     const s = this.sel;
     vaciar(this.contenido, el("h3", { class: "inst-titulo" }, "¿Qué tipo de servidor quieres?"),
-      el("div", { class: "inst-tipos", role: "radiogroup", "aria-label": "Tipo de servidor" }, TIPOS_SRV.map(([v, i, t, d]) =>
-        el("button", { type: "button", role: "radio", "aria-checked": String(s.tipo === v), class: "inst-tipo" + (s.tipo === v ? " elegido" : ""),
+      el("div", { class: "inst-tipos", role: "group", "aria-label": "Tipo de servidor" }, TIPOS_SRV.map(([v, i, t, d]) =>
+        el("button", { type: "button", "aria-pressed": String(s.tipo === v), class: "inst-tipo" + (s.tipo === v ? " elegido" : ""),
           onclick: () => { if (s.tipo !== v) { s.tipo = v; s.version = s.loader = null; } this.ir(2); } },
           el("span", { class: "inst-tipo-ico" }, ico(i)), el("span", { class: "inst-tipo-txt" }, el("b", {}, t), el("span", {}, d)),
           s.tipo === v ? el("span", { class: "inst-tipo-check" }, ico("check")) : null))),
@@ -98,7 +98,7 @@ definir("instalar", {
     this.buscar.addEventListener("input", () => this.pintarLista());
     const sw = interruptor(s.snapshots, { "aria-label": "Mostrar versiones de prueba" });
     sw.addEventListener("change", () => { s.snapshots = sw.checked; this.cargarVersiones(); });
-    this.lista = el("div", { class: "inst-lista", role: "listbox", "aria-label": "Versiones de Minecraft" }, el("p", { class: "muted inst-cargando" }, el("span", { class: "girando" }), "Buscando versiones..."));
+    this.lista = el("div", { class: "inst-lista", role: "group", "aria-label": "Versiones de Minecraft" }, el("p", { class: "muted inst-cargando" }, el("span", { class: "girando" }), "Buscando versiones..."));
     this.detalle = el("div", { class: "columna" }, el("p", { class: "muted" }, "Elige una versión de la lista."));
     this.sinRed = el("div");
     vaciar(this.contenido, el("h3", { class: "inst-titulo" }, `¿Qué versión de ${NOMBRE_TIPO[s.tipo]}?`),
@@ -130,7 +130,7 @@ definir("instalar", {
     const q = this.buscar.value.trim().toLowerCase();
     const vs = r.versiones.filter(v => !q || v.id.toLowerCase().includes(q));
     if (!vs.length) return vaciar(this.lista, el("p", { class: "muted inst-cargando" }, q ? `Ninguna versión tiene "${q}".` : "No hay versiones."));
-    vaciar(this.lista, vs.map(v => el("button", { type: "button", role: "option", "aria-selected": String(v.id === s.version),
+    vaciar(this.lista, vs.map(v => el("button", { type: "button", "aria-pressed": String(v.id === s.version),
       class: "inst-ver" + (v.id === s.version ? " elegido" : ""), "data-v": v.id, onclick: () => this.elegirVersion(v.id) },
       el("span", { class: "inst-ver-id" }, v.id), el("span", { class: "espacio" }),
       v.recomendada ? el("span", { class: "pill ok" }, "Recomendada") : v.snapshot ? el("span", { class: "pill aviso" }, "De prueba") : null)));
@@ -140,7 +140,7 @@ definir("instalar", {
     const s = this.sel;
     if (s.version !== v) s.loader = null;
     s.version = v;
-    this.lista.querySelectorAll(".inst-ver").forEach(b => { const si = b.dataset.v === v; b.classList.toggle("elegido", si); b.setAttribute("aria-selected", String(si)); });
+    this.lista.querySelectorAll(".inst-ver").forEach(b => { const si = b.dataset.v === v; b.classList.toggle("elegido", si); b.setAttribute("aria-pressed", String(si)); });
     this.revisar();
     const clave = `${s.tipo}|${v}`;
     if (!this.detalles[clave]) {
@@ -158,7 +158,7 @@ definir("instalar", {
       const sel = el("select", { "aria-label": `Versión de ${NOMBRE_TIPO[s.tipo]}` }, d.loaders.map(x => el("option", { value: x.version, selected: x.version === s.loader },
         x.version + (x.version === d.loader ? " (recomendada)" : x.estable ? "" : " (beta)"))));
       sel.addEventListener("change", () => { s.loader = sel.value; });
-      filas.unshift(el("div", { class: "campo" }, el("label", {}, `Versión de ${NOMBRE_TIPO[s.tipo]}`), sel));
+      filas.unshift(el("label", { class: "campo" }, el("span", {}, `Versión de ${NOMBRE_TIPO[s.tipo]}`), sel));
     }
     if (d.build) filas.unshift(fila("Build", `${d.build.id}${d.build.estable ? "" : " (experimental)"}`));
     vaciar(this.detalle, el("h3", { class: "inst-sub" }, `Minecraft ${v}`), filas,
@@ -272,10 +272,10 @@ definir("instalar", {
         document.body.classList.contains("modo-windows") ? el("p", { class: "muted peq" }, "Si Windows pregunta, toca \"Permitir acceso\" para que tus amigos puedan entrar.") : null,
         p.mods_fallidos && p.mods_fallidos.length ? fila("Mods que no se instalaron", p.mods_fallidos.join(", ")) : null,
         el("p", { class: "muted peq" }, "Para que tus amigos entren por internet, instala Playit (playit.gg) en esta PC. Luego crea ahí un túnel Minecraft Java al puerto 25565."),
-        el("div", { class: "grupo-btn" }, boton("Ir a Inicio", "inicio", "", () => this.terminar(true)))));
+        pie(boton("Ir a Inicio", "inicio", "", () => this.terminar(true)))));
     else if (p.fin) final = el("div", { class: "columna" }, alerta("CRITICO", "No se pudo terminar la instalación", sinTecnico(tr(p.error || p.texto))),
       el("p", { class: "muted peq" }, "Lo que ya se descargó se queda guardado. Corrige el problema y prueba otra vez."),
-      el("div", { class: "grupo-btn" }, boton("Volver a los pasos", "volver", "gris", () => this.terminar(false))));
+      pie(boton("Volver a los pasos", "volver", "gris", () => this.terminar(false))));
     vaciar(this.cuerpo, el("div", { class: "inst-cab" }, el("h2", {}, p.fin ? (p.ok ? "Servidor creado" : "No se pudo crear el servidor") : "Creando tu servidor..."),
         nombre ? el("p", { class: "muted" }, nombre) : null),
       el("section", { class: "tarjeta" },

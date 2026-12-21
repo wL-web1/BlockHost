@@ -48,7 +48,7 @@ ACCIONES_ROTAS = (
     ("apagar", "/api/accion", ("#accionSrv .btn", "#modal .botones .btn:last-child"), {}),
     ("reporte", "/api/reporte", (menu("ayuda"), "#ayuda-reporte .btn"), {}),
     ("datos de un mundo", "/api/mundos/detalle", (menu("contenido"), "#tab-mundos", ".c-mundo .carta-acciones .btn-solo"), {}),
-    ("elegir texturas", "/api/texturas/elegir", (menu("contenido"), "#tab-texturas", TIENDA.format("texturas"), "#pag-texturas .c-tienda .btn.verde"), {}),
+    ("elegir texturas", "/api/texturas/elegir", (menu("contenido"), "#tab-texturas", TIENDA.format("texturas"), "#pag-texturas .c-tienda .carta-acciones .btn"), {}),
     ("dar un codigo", "/api/agente/codigo", (*ajuste("otras"), "[data-cat=otras] .pie-cat .btn:last-child"), {"modo": "agente"}),
     ("crear el servidor", "/api/accion", (*pi.OPCIONES, *pi.pasar(1), ".inst-pie .btn.grande"), {"servidor": "sin crear", "vacio": True}),
     ("entrar con codigo", "/api/agente/emparejar", (*pi.CON_CODIGO, pi.codigo("111111"), "#cajaConectar .btn.grande"), {"modo": "entrada"}),

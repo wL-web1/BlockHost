@@ -36,7 +36,7 @@ definir("texturas", {
         el("p", { class: "muted peq" }, "El enlace tiene que descargar el .zip directamente. Dropbox funciona cambiando el final a ?dl=1. Google Drive y MediaFire no funcionan."),
         el("label", { class: "campo" }, el("span", {}, "Enlace de descarga directa"), this.url),
         el("label", { class: "campo" }, el("span", {}, "Firma SHA-1 (opcional)"), this.sha),
-        el("div", { class: "grupo-btn" }, boton("Usar este enlace", "check", "", () => this.usarEnlace()))),
+        pie(boton("Usar este enlace", "check", "", () => this.usarEnlace()))),
       resultado(this.salida));
   },
   verResultados() { this.cajaRes.classList.remove("oculto"); return this.buscar(); },
@@ -88,7 +88,7 @@ definir("texturas", {
           el("span", { class: "peq recorte" }, m.descripcion),
           el("div", { class: "grupo-chips" }, chip(miles(m.descargas), "descarga"), (m.versiones || []).length ? chip((m.versiones || []).slice(-1)[0], "cubo") : null),
           el("div", { class: "carta-acciones" }, enUso ? el("span", { class: "pill ok" }, ico("check"), "Instalado")
-            : pend ? el("span", { class: "pill aviso" }, ico("reloj"), "Pendiente") : boton("Usar", "check", "mini verde", () => this.usarModrinth(m)))); }),
+            : pend ? el("span", { class: "pill aviso" }, ico("reloj"), "Pendiente") : boton("Usar", "check", "mini", () => this.usarModrinth(m)))); }),
         ["buscar", "No se encontraron paquetes", "Prueba con otra palabra."], "c-tienda"));
   },
   async preguntarObligatorio(titulo, extra) {

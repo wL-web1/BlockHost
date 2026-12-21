@@ -56,9 +56,9 @@ function serversGuardados(s) {
 // cada fila: un boton grande (toda la fila entra) y, despues, la papelera
 function pintarGuardados() {
   vaciar($("#bvFilas"), serversGuardados(infoLogin).map(x => el("div", { class: "bv-fila" },
-    el("button", { type: "button", class: "bv-entrar", "aria-label": "Entrar a " + x.t, onclick: x.entrar },
+    el("button", { type: "button", class: "bv-entrar", onclick: x.entrar },
       el("span", { class: "bv-ico" }, ico(x.ico)), el("span", { class: "bv-txt" }, el("b", {}, x.t), el("span", {}, x.d)),
-      el("span", { class: "bv-entrar-etq", "aria-hidden": "true" }, "Entrar", ico("flecha"))),
+      el("span", { class: "bv-entrar-etq" }, "Entrar", ico("flecha"))),
     x.olvidar ? botonIco("basura", "gris bv-olvidar", "Olvidar " + x.t, x.olvidar) : null)));
 }
 function bvPaso(n) {
