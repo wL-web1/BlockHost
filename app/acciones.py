@@ -12,7 +12,7 @@ from cambiar import cambiar_version
 from cambios import accion_mundos_mods, turno
 from crear import instalar_servidor
 from nucleo import (
-    CONFIG, CONFIG_F, COPIAS_PC, DIMENSIONES, MODOS_JUEGO, NO_WIN, NOMBRE_OK, OPCION_RARA, OPERACION, REGLAS_OK, RESPALDO_OK, SERVICIOS,
+    CONFIG, CONFIG_F, COPIAS_PC, DIMENSIONES, MODOS_JUEGO, NOMBRE_OK, OPCION_RARA, OPERACION, REGLAS_OK, RESPALDO_OK, SERVICIOS,
     anotar, guardar,
 )
 from ordenes import _gm, _ints, _jugador, _lista_agregar, _lista_blanca_activa, _lista_quitar, _mc, _mc_windows, _num, _rcon, _texto
@@ -82,9 +82,7 @@ def accion(d):
     if tipo == "aceptar_eula":
         if d.get("acepto") is not True:
             raise ValueError("Acepta la licencia de Minecraft (EULA) para seguir.")
-        codigo, out, err = SESION.ejecutar(f"cd {SESION.sh(SESION.en_servidor())} && printf '%s\\n' '# Aceptada en BlockHost (https://aka.ms/MinecraftEULA)' 'eula=true' > eula.txt")
-        if codigo:
-            raise RuntimeError((err or out).strip()[-200:] or "No se pudo guardar. Prueba otra vez.")
+        SESION.escribir_bytes(SESION.en_servidor("eula.txt"), b"# Aceptada en BlockHost (https://aka.ms/MinecraftEULA)\neula=true\n")
         anotar("EULA aceptada por el usuario")
         _mc("restart")
         return 0, "Licencia aceptada. Prendiendo el servidor..."
@@ -167,6 +165,12 @@ def accion(d):
         senal = d.get("senal")
         if senal not in (15, 9, 19, 18):
             raise ValueError(OPCION_RARA)
+        if SESION.modo == "windows":
+            w = _winsrv()
+            import pc_windows
+            pc_windows.terminar(pids, senal, w)
+            anotar(f"procesos {pids} senal {senal}")
+            return 0, ""
         cmd = f"kill -{senal} " + " ".join(map(str, pids))
         codigo, out, err = SESION.ejecutar(cmd)
         if codigo:
@@ -178,6 +182,12 @@ def accion(d):
         valor = d.get("valor")
         if not isinstance(valor, int) or not -10 <= valor <= 19:
             raise ValueError(OPCION_RARA)
+        if SESION.modo == "windows":
+            _winsrv()
+            import pc_windows
+            pc_windows.prioridad(pids, valor)
+            anotar(f"prioridad {valor} a {pids}")
+            return 0, ""
         cmd = f"renice -n {valor} -p " + " ".join(map(str, pids))
         codigo, out, err = SESION.ejecutar(cmd)
         if codigo:
@@ -186,7 +196,7 @@ def accion(d):
         return codigo, (out + err).strip()
     if tipo == "servicio" and SESION.modo == "windows":
         if d.get("nombre") != "minecraft" or d.get("accion") not in ("start", "stop", "restart"):
-            raise ValueError(NO_WIN)
+            raise ValueError(OPCION_RARA)
         _mc_windows(d["accion"])
         anotar(f"servidor {d['accion']} (Windows)")
         return 0, {"start": "Prendiendo el servidor...", "stop": "Servidor apagado.", "restart": "Reiniciando el servidor..."}[d["accion"]]

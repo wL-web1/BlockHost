@@ -807,10 +807,8 @@ body { background: var(--cielo-fondo); background-attachment: fixed; }
 .riel button.activo { background: var(--riel-activo); box-shadow: var(--filo); }
 @media (prefers-reduced-transparency: reduce) { .riel { background: var(--riel); backdrop-filter: none; -webkit-backdrop-filter: none; } }
 
-/* ================================================================ servidor en Windows: se esconde lo que todavia no funciona ahi */
-body.modo-windows .categoria[data-cat="energia"], body.modo-windows .categoria[data-cat="dormido"],
-body.modo-windows .categoria[data-cat="loader"], body.modo-windows .categoria[data-cat="rendimiento"],
-body.modo-windows .solo-linux { display: none; }
+/* ================================================================ servidor en Windows: se esconde lo que es solo de Linux */
+body.modo-windows .categoria[data-cat="energia"], body.modo-windows .solo-linux { display: none; }
 .campo-pin { max-width: 200px; text-align: center; letter-spacing: .3em; }
 #formPin .campo-pin { align-self: center; }
 

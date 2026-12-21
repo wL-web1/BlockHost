@@ -710,6 +710,9 @@ IDIOMAS.agregar("en", {
   "Revisando tus mods y plugins...": "Checking your mods and plugins...",
   "Poniendo tus mods y plugins para esa versión...": "Setting up your mods and plugins for that version...",
   "No se pudieron cambiar tus mods. Prueba otra vez.": "Couldn't change your mods. Try again.",
+  "Ese programa es BlockHost. Ciérralo desde su ventana.": "That program is BlockHost. Close it from its window.",
+  "Windows no lo guardó. Toca \"Sí\" cuando Windows pida permiso.": "Windows didn't save it. Tap \"Yes\" when Windows asks for permission.",
+  "En espera": "Waiting",
 }, [
   // ---------------------------------------------------------------- cambios con reinicio (mensajes armados por partes)
   [/^(.+) Siguen pendientes\.$/, "$t1 They're still pending."],
@@ -965,5 +968,7 @@ IDIOMAS.agregar("en", {
   [/^Mundo '(.+)' listo\. Toca Jugar para abrirlo\.$/, "World '$1' is ready. Tap Play to open it."],
   [/^No se pudo copiar: (.+)$/, "Couldn't copy: $1"],
   [/^Tu servidor ya usa Minecraft (\S+) y un mundo no se puede bajar a (\S+)\. Para volver atrás, restaura un respaldo de antes\.$/, "Your server already uses Minecraft $1 and a world can't go back to $2. To go back, restore an earlier backup."],
-  [/^Copiando tu mundo: (\d+)%\.\.\.$/, "Copying your world: $1%..."]
+  [/^Copiando tu mundo: (\d+)%\.\.\.$/, "Copying your world: $1%..."],
+  [/^(.+) es parte de Windows y no se puede tocar\.$/, "$1 is part of Windows and can't be touched."],
+  [/^Windows no dejó tocar (.+)\. Es de otro usuario o de Windows\.$/, "Windows didn't allow touching $1. It belongs to another user or to Windows."]
 ]);

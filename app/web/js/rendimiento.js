@@ -14,7 +14,7 @@ definir("rendimiento", {
     this.buscar = el("input", { type: "search", placeholder: "Buscar: nombre, PID...  Filtros: cpu>5  ram>100  usuario:root", "aria-label": "Buscar procesos" });
     this.buscar.addEventListener("input", () => this.pintar());
     this.kernel = el("input", { type: "checkbox" }); this.kernel.addEventListener("change", () => this.pintar());
-    const chips = el("div", { class: "chips" }, [["todos", "Todos"], ["servidor", "Servidor"], ["mios", "Míos"], ["sistema", "Sistema (root)"]]
+    const chips = el("div", { class: "chips" }, [["todos", "Todos"], ["servidor", "Servidor"], ["mios", "Míos"], ["sistema", "Sistema"]]
       .map(([v, t]) => el("button", { type: "button", class: "chip filtro" + (v === "todos" ? " activo" : ""), "aria-pressed": String(v === "todos"), onclick: ev => { this.filtro = v; marcarUno(chips, ev.currentTarget); this.pintar(); } }, t)));
     const vel = el("select", { "aria-label": "Cada cuánto se actualiza" }, [[2000, "Cada 2 s"], [3000, "Cada 3 s"], [5000, "Cada 5 s"], [10000, "Cada 10 s"]].map(([v, t]) => el("option", { value: v, selected: v === 3000 }, t)));
     vel.addEventListener("change", () => { this.intervalo = Number(vel.value); });
@@ -29,7 +29,7 @@ definir("rendimiento", {
       el("div", { class: "seccion-cab" }, el("h2", {}, "Administrador de tareas"), el("span", { class: "muted peq" }, "En tiempo real")),
       this.resumen,
       el("div", { class: "herramientas" }, el("label", { class: "buscador-caja chica" }, ico("buscar"), this.buscar), chips,
-        el("label", { class: "peq chk" }, this.kernel, " Kernel"), vel, this.btnPausa, this.cuenta),
+        el("label", { class: "peq chk solo-linux" }, this.kernel, " Kernel"), vel, this.btnPausa, this.cuenta),
       el("div", { class: "tareas" },
         el("div", { class: "tabla-caja tarjeta sin-relleno" }, el("table", {}, el("thead", {}, this.thead), this.tbody)),
         this.det));
@@ -56,8 +56,8 @@ definir("rendimiento", {
       fila("Latencia local", est.latencia_ms ? est.latencia_ms + " ms" : "—"));
     const tot = mem.total_mb || 1, vp = (p.java || []).find(j => j.es === "viaproxy"), mcj = (p.java || []).find(j => j.es === "minecraft");
     const linea = (nom, val, clase) => el("div", { class: "linea-mem" }, fila(nom, mbTxt(val)), barra(100 * val / tot, clase));
-    vaciar(this.mem, linea("Minecraft", mcj ? mcj.rss_mb : 0, "verde"), linea("Bedrock (ViaProxy)", vp ? vp.rss_mb : 0, ""),
-      linea("Linux y otros", p.sistema_rss_mb || 0, "naranja"),
+    vaciar(this.mem, linea("Minecraft", mcj ? mcj.rss_mb : 0, "verde"), vp ? linea("Bedrock (ViaProxy)", vp.rss_mb, "") : null,
+      linea(sesionInfo.windows ? "Windows y otros" : "Linux y otros", p.sistema_rss_mb || 0, "naranja"),
       fila("Disponible", mbTxt(mem.disponible_mb)), fila("Swap usada", mbTxt(mem.swap_usada_mb)),
       mcj ? el("p", { class: "muted peq" }, `Java de Minecraft: Xms ${mcj.xms} · Xmx ${mcj.xmx} · ${mcj.hilos} hilos`) : null);
     const mc = e.minecraft || {};
@@ -66,7 +66,7 @@ definir("rendimiento", {
       fila("Procesador", s.cpu_modelo ? `${s.cpu_modelo} (${s.nucleos} núcleos)` : null),
       fila("Memoria RAM", mem.total_mb ? mbTxt(mem.total_mb) : null),
       fila("Disco libre", e.disco && e.disco.libre_gb != null ? `${e.disco.libre_gb} GB de ${e.disco.total_gb} GB` : null),
-      fila("Prendida hace", s.uptime ? `${s.uptime} · ${s.modo_arranque === "multi-user.target" ? "sin escritorio" : "con escritorio"}` : null),
+      fila("Prendida hace", s.uptime ? sesionInfo.windows ? s.uptime : `${s.uptime} · ${s.modo_arranque === "multi-user.target" ? "sin escritorio" : "con escritorio"}` : null),
       mc.carpeta ? fila("Carpeta del servidor", mc.carpeta) : null);
   },
   async cargar() {
@@ -83,9 +83,9 @@ definir("rendimiento", {
     const vivos = new Set(d.procesos.map(p => p.pid)); for (const k of Object.keys(this.hist)) if (!vivos.has(Number(k))) delete this.hist[k];
     for (const pid of [...this.sel]) if (!vivos.has(pid)) this.sel.delete(pid);
     vaciar(this.resumen,
-      dato("cpu", "Procesador", num(d.cpu_total_pct, 0) + "%", `Carga: ${(d.carga || []).join(" / ")}`,
+      dato("cpu", "Procesador", num(d.cpu_total_pct, 0) + "%", (d.carga || []).length ? `Carga: ${d.carga.join(" / ")}` : "",
         el("div", { class: "nucleos" }, (d.nucleos || []).map((v, i) => el("div", { class: "n", title: `Núcleo ${i + 1}: ${num(v, 0)}%` }, el("i", { p: v }))))),
-      dato("ram", "Memoria", num(mem.usada_pct, 0) + "%", `${mbTxt(mem.usada_mb)} usada · cache ${mbTxt(mem.cache_mb)}`, barra(mem.usada_pct, undefined, "rend-ram")),
+      dato("ram", "Memoria", num(mem.usada_pct, 0) + "%", mem.cache_mb ? `${mbTxt(mem.usada_mb)} usada · cache ${mbTxt(mem.cache_mb)}` : `${mbTxt(mem.usada_mb)} usada`, barra(mem.usada_pct, undefined, "rend-ram")),
       dato("reiniciar", "Swap", num(mem.swap_pct, 0) + "%", `${mbTxt(mem.swap_usada_mb)} de ${mbTxt(mem.swap_total_mb)}`, barra(mem.swap_pct, undefined, "rend-swap")),
       dato("cubo", "Procesos", String(d.procesos.length), `${d.total_hilos} hilos`));
     this.pintar(); this.pintarDetalle();
@@ -94,7 +94,7 @@ definir("rendimiento", {
     if (!this.kernel.checked && p.kernel) return false;
     if (this.filtro === "servidor" && !SERVIDOR_RE.test(p.nombre + " " + p.cmd)) return false;
     if (this.filtro === "mios" && p.usuario !== usuarioActual) return false;
-    if (this.filtro === "sistema" && p.usuario !== "root") return false;
+    if (this.filtro === "sistema" && p.usuario !== "root" && p.usuario !== "Windows") return false;
     for (const t of this.buscar.value.toLowerCase().split(/\s+/).filter(Boolean)) {
       let mm;
       if ((mm = t.match(/^(cpu|ram|hilos|pid)([<>=])(\d+(\.\d+)?)$/))) {

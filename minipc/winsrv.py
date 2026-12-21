@@ -9,11 +9,12 @@ Cada servidor tiene sus carpetas (ver perfil.py) y su vigilante. En la de datos 
   ~/BlockHost/parado            existe si el usuario lo apago a proposito (no es una caida)
   ~/BlockHost/cambiando.json    {"pid", "inicio"} de quien esta cambiando el servidor: el vigilante no lo prende mientras
   ~/BlockHost/caidas.json       horas de las ultimas caidas (freno: 4 en 5 minutos)
-  ~/BlockHost/opciones-windows.json  {"inicio", "no_dormir", "respaldo_diario", "hora_respaldo"}
+  ~/BlockHost/opciones-windows.json  {"inicio", "sin_sesion", "no_dormir", "respaldo_diario", "hora_respaldo"}
   ~/BlockHost/guardian.pid      el vigilante en segundo plano (winsrv.py guardian)
 
 El vigilante (guardian) corre aparte de la ventana de BlockHost: vuelve a prender el servidor si se cae
-(con freno), evita que la PC se duerma mientras hay jugadores y hace el respaldo diario.
+(con freno), evita que la PC se duerma mientras hay jugadores, hace el respaldo diario y apaga el servidor si nadie juega
+(dormir_windows.py). Con "sin_sesion" lo lanza una tarea de Windows al prender la PC, antes de entrar al usuario.
 """
 import json
 import os
@@ -42,7 +43,7 @@ def usar(p):
 
 usar(perfil.actual())
 OTRO_RESPALDO_S = 3600            # si el diario falla (disco lleno, servidor apagandose), se prueba cada hora
-OPCIONES_DEF = {"inicio": False, "no_dormir": True, "respaldo_diario": True, "hora_respaldo": "04:00", "nunca_dormir": False}
+OPCIONES_DEF = {"inicio": False, "no_dormir": True, "respaldo_diario": True, "hora_respaldo": "04:00", "nunca_dormir": False, "sin_sesion": False}
 REGLA_FW_AGENTE = "BlockHost Agente"
 AGENTE_TCP = "25590-25599"          # el agente usa 25590 (o el primero libre hasta 25599)
 AGENTE_UDP = 25591                  # descubrimiento en la red local
@@ -52,6 +53,7 @@ RUN_KEY = r"Software\Microsoft\Windows\CurrentVersion\Run"
 FLAGS = (0x00000008 | 0x00000200 | 0x08000000) if os.name == "nt" else 0     # DETACHED | NEW_PROCESS_GROUP | NO_WINDOW
 FRENO_CAIDAS, FRENO_SEGUNDOS = 4, 300
 MARCA_PRENDER = b"===== BlockHost: prendiendo"
+VUELTA_S = 15                       # cada cuanto da una vuelta el vigilante
 PASO_APAGADO_S = 1                  # cada cuanto se mira si ya se apago (las pruebas lo bajan)
 
 try:
@@ -180,6 +182,17 @@ def _ya_no_parado():
         os.remove(PARADO_F)
 
 
+DORMILON = None          # en el vigilante: quien contesta mientras el servidor duerme
+
+
+def _soltar_puerto():
+    """El servidor dormido tiene ocupado el puerto del juego: que lo suelte antes de prender."""
+    if DORMILON is not None:
+        DORMILON.cerrar_escucha()
+    import dormir_windows
+    dormir_windows.soltar_puerto(sys.modules[__name__])
+
+
 def prender():
     """Prende el servidor (si no esta prendido). Devuelve el PID."""
     p = proceso()
@@ -202,6 +215,7 @@ def prender():
             os.replace(CONSOLA, CONSOLA + ".anterior")
     except OSError:
         pass
+    _soltar_puerto()
     salida = open(CONSOLA, "ab")
     salida.write(b"\n" + MARCA_PRENDER + f" {time.strftime('%Y-%m-%d %H:%M:%S')} =====\n".encode())
     salida.flush()
@@ -326,6 +340,8 @@ def guardar_opciones(cambios):
         o[k] = v
     if "inicio" in cambios:
         poner_inicio(o["inicio"])
+    if "sin_sesion" in cambios:
+        poner_tarea(o["sin_sesion"])
     _guardar_json(OPCIONES_F, {k: o[k] for k in OPCIONES_DEF})
     return opciones()
 
@@ -378,6 +394,31 @@ def poner_inicio(activo):
                 winreg.DeleteValue(k, RUN_SERVIDOR)
             except OSError:
                 pass
+
+
+def tarea_activada():
+    return subprocess.run(["schtasks", "/query", "/tn", RUN_SERVIDOR], capture_output=True, creationflags=0x08000000).returncode == 0
+
+
+def _ps_tarea(activo):
+    """La tarea que lanza el vigilante al prender la PC, con el usuario de siempre y sin guardar su contrasena (S4U)."""
+    if not activo:
+        return f"Unregister-ScheduledTask -TaskName {_ps_texto(RUN_SERVIDOR)} -Confirm:$false"
+    programa, *resto = comando_guardian() + ["--prender"]
+    usuario = "\\".join(x for x in (os.environ.get("USERDOMAIN"), os.environ.get("USERNAME")) if x)
+    return (f"$a = New-ScheduledTaskAction -Execute {_ps_texto(programa)} -Argument {_ps_texto(_linea_comando(resto))} -WorkingDirectory {_ps_texto(NOVA)}; "
+            f"$p = New-ScheduledTaskPrincipal -UserId {_ps_texto(usuario)} -LogonType S4U -RunLevel Limited; "
+            "$s = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit ([TimeSpan]::Zero); "
+            f"Register-ScheduledTask -TaskName {_ps_texto(RUN_SERVIDOR)} -Action $a -Principal $p -Settings $s -Trigger (New-ScheduledTaskTrigger -AtStartup) -Force")
+
+
+def poner_tarea(activo):
+    """El servidor y su vigilante funcionan desde que se prende la PC, aunque nadie entre a su usuario. Windows pide permiso."""
+    if tarea_activada() == activo:
+        return
+    _como_administrador(_ps_tarea(activo))
+    if tarea_activada() != activo:
+        raise RuntimeError("Windows no lo guardó. Toca \"Sí\" cuando Windows pida permiso.")
 
 
 def _run_leer(nombre):
@@ -697,6 +738,9 @@ def guardian(prender_al_inicio=False):
             prender()
         except Exception as ex:
             _anotar(f"no se pudo prender al iniciar: {ex}")
+    global DORMILON
+    import dormir_windows
+    DORMILON = dormir_windows.Dormilon(sys.modules[__name__])
     previo = {}
     while True:
         if not leer_arranque():          # se borro el servidor: ya no hay nada que vigilar
@@ -706,7 +750,12 @@ def guardian(prender_al_inicio=False):
             previo = vigilar_paso(previo)
         except Exception as ex:
             _anotar(f"error: {ex}")
-        time.sleep(15)
+        try:
+            DORMILON.turno(VUELTA_S)
+        except Exception as ex:
+            _anotar(f"dormir solo: {type(ex).__name__}: {ex}")
+            time.sleep(VUELTA_S)
+    DORMILON.cerrar_escucha()
     _mantener_despierta(False)
     try:
         os.remove(GUARDIAN_F)

@@ -19,7 +19,7 @@ const Fluidez = {
   causa(pagina, otraVez) {
     const d = this.datos;
     if (!this.hay() || d.estado === "bien") return null;
-    const puede = d.arreglo && !(sesionInfo.windows && /rendimiento$/.test(d.arreglo.ir));      // esa pagina todavia no existe en Windows
+    const puede = d.arreglo;
     return alerta("AVISO", d.titulo, d.texto,
       puede ? boton(d.arreglo.texto, d.arreglo.ir ? "flecha" : "varita", "mini no-mirar", () => this.arreglar(pagina, d, otraVez)) : null);
   },

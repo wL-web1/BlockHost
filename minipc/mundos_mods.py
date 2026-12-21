@@ -845,6 +845,17 @@ def loader():
            "desactualizado": bool(actual and ultima and _tupla(ultima) > _tupla(actual))})
 
 
+def _java():
+    """El Java con el que se prende el servidor; puede no haber otro en la PC."""
+    if os.name == "nt":
+        import winsrv
+        return (winsrv.leer_arranque() or {}).get("java") or "java"
+    import memoria
+    memoria.SERVICIO = perfil.actual().servicio
+    m = re.match(r"ExecStart=(/\S*java)\s", memoria.linea_java()[1] or "")
+    return m.group(1) if m and os.path.isfile(m.group(1)) else "java"
+
+
 def loader_actualizar(version):
     if not re.fullmatch(r"\d+\.\d+\.\d+", version or ""):
         error("Esa versión no es válida. Elige otra de la lista.")
@@ -873,8 +884,8 @@ def loader_actualizar(version):
             os.replace(r + ".copiando", r + ".anterior")
     import subprocess
     try:
-        p = subprocess.run(["java", "-jar", tmp, "server", "-mcversion", VERSION_MC, "-loader", version, "-dir", SRV],
-                           capture_output=True, text=True, timeout=600, cwd=SRV)
+        p = subprocess.run([_java(), "-jar", tmp, "server", "-mcversion", VERSION_MC, "-loader", version, "-dir", SRV],
+                           capture_output=True, text=True, timeout=600, cwd=SRV, creationflags=0x08000000 if os.name == "nt" else 0)
     finally:
         os.remove(tmp)
     if p.returncode != 0 or version_loader() != version:

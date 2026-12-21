@@ -15,7 +15,8 @@ IDIOMAS.agregar("en", {
   [/^(\d+) mundos$/, "$1 worlds"],
   [/^(\d+) plugins$/, "$1 plugins"],
   [/^(.+) ya no se puede descargar para Minecraft (.+)\.$/, "$1 can no longer be downloaded for Minecraft $2."],
-  [/^Se agregan los que hacen falta para los demás: (\d+)\.$/, "The ones the others need are added: $1."]
+  [/^Se agregan los que hacen falta para los demás: (\d+)\.$/, "The ones the others need are added: $1."],
+  [/^([\d.,]+(?: [MG]B)?) usada$/, "$1 used"]
 ]);
 
 // app.js / index.html -> English (part 1)
@@ -1743,4 +1744,7 @@ IDIOMAS.agregar("en", {
   "Versión cambiada": "Version changed",
   "No se pudo cambiar la versión": "Couldn't change the version",
   "Cambiando la versión...": "Changing the version...",
+  "Windows y otros": "Windows and others",
+  "Prender sin entrar a tu usuario": "Turn on without signing in",
+  "El servidor se prende al prender la PC, antes de poner tu contraseña. Sirve si se va la luz y no estás. Windows pide permiso una vez.": "The server turns on when the PC turns on, before you type your password. Useful if the power goes out while you're away. Windows asks for permission once.",
 });

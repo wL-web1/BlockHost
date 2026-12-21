@@ -361,15 +361,17 @@ class Panel:
              "temperatura": {"sensores": {}, "max_c": None}, "disco": {"total_gb": 511.0, "libre_gb": 187.3, "usado_pct": 63.3},
              "servicios": {"minecraft": servicio(on)}, "minecraft": {"carpeta": "C:/Users/walter/minecraft-server", "existe": True, "estado": mc},
              "respaldos": {"cantidad": len(self.respaldos), "ultimo": None, "dias_desde_ultimo": .6}}
+        java = [{"pid": 1201, "es": "minecraft", "rss_mb": 2610.0, "xmx": "3072M", "xms": "1024M", "hilos": 61}] if on else []
+        r["procesos"] = {"java": java, "sistema_rss_mb": 1420.0, "java_rss_mb": 2610.0, "top": [], "cantidad": 212}
+        r["red"] = {"ips": ["192.168.1.70"], "puertos": {"Minecraft (25565)": on}}
         if self.en_windows:
+            r["sistema"].update(cpu_modelo="Intel(R) Core(TM) i5-9400F", uptime_s=2 * DIA, uptime="2d 0h")
             return r
         r["sistema"] = {"hostname": "mini-pc", "os": "Linux Mint 22", "kernel": "6.8.0", "cpu_modelo": "Intel(R) N100", "nucleos": 4, "uptime_s": 9 * DIA,
                         "uptime": "9d 0h", "carga": [0.62, 0.48, 0.41], "modo_arranque": "multi-user.target"}
         r["temperatura"] = {"sensores": {"zona:0": 71.0}, "max_c": 71.0}
         r["servicios"].update(playit=servicio(True), viaproxy=servicio(False, arranque_auto=False))
         r["red"] = {"ips": ["192.168.1.60", "fe80::1"], "interfaces": {}, "puertos": {"25565/tcp (Java)": on, "19132/udp (Bedrock)": False, "22/tcp (SSH)": True}}
-        java = [{"pid": 1201, "es": "minecraft", "rss_mb": 2610.0, "xmx": "3072M", "xms": "1024M", "hilos": 61}] if on else []
-        r["procesos"] = {"java": java, "sistema_rss_mb": 1420.0, "java_rss_mb": 2610.0, "top": [], "cantidad": 212}
         r["minecraft"]["carpeta"] = "/home/walter/minecraft-server"
         return r
 
@@ -406,8 +408,6 @@ class Panel:
                 "problemas": S.explicar_errores(registro), "crash": "", "registro": registro}      # los textos son los de verdad
 
     def despertador(self, d):
-        if self.en_windows:
-            return {**S.DESPERTADOR_NO, "ok": True, "no_disponible": True}
         estado = {"prendido": "despierto", "durmiendo": "durmiendo"}.get(self.servidor, "apagado")
         return {**self.dormir, "ok": True, "estado": estado, "jugadores": len(self.jugadores["conectados"]) if estado == "despierto" else 0, "desde": AHORA - 95 * MIN}
 

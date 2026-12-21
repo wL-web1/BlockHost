@@ -332,7 +332,7 @@ def _tls_agente(ip, puerto, timeout=10):
 
 class SesionWindows(_Comun):
     """Modo Windows: el servidor corre en esta PC como un proceso de Java. No hay bash ni sudo:
-    los scripts de BlockHost se corren directo y lo demas responde 'todavia no disponible'."""
+    los scripts de BlockHost se corren directo; lo demas se hace con winsrv.py y pc_windows.py (ver prueba_paridad.py)."""
     modo = "windows"
     casa_servidor = property(Lugar._casa_en_esta_pc)
 
@@ -378,6 +378,10 @@ class SesionWindows(_Comun):
     def json_remoto(self, args):
         if args == "--json":
             return estado_windows()
+        if args == "--procesos":
+            _winsrv()
+            import pc_windows
+            return pc_windows.lista_procesos(_memoria_pc())
         if args == "--jugadores --json":
             _winsrv()
             import novamc
@@ -564,13 +568,22 @@ def sesion_agente_local():
                          "huella": d["huella"], "credencial": d["credencial"]})
 
 
+def _memoria_pc():
+    import psutil
+    vm, sw = psutil.virtual_memory(), psutil.swap_memory()
+    mb = lambda b: round(b / 1048576, 1)
+    return {"total_mb": mb(vm.total), "disponible_mb": mb(vm.available), "usada_mb": mb(vm.total - vm.available), "usada_pct": vm.percent, "cache_mb": 0,
+            "swap_total_mb": mb(sw.total), "swap_usada_mb": mb(sw.used), "swap_pct": sw.percent}
+
+
 def estado_windows():
     """El mismo informe que novamc.py --json, hecho con psutil (lo que usa la pagina Inicio)."""
     import psutil
     w = _winsrv()
     import novamc
-    e = w.estado()
-    vm, sw = psutil.virtual_memory(), psutil.swap_memory()
+    import pc_windows
+    e, memoria = w.estado(), _memoria_pc()
+    pc = pc_windows.resumen(w, memoria["usada_mb"])
     casa = os.path.expanduser("~")
     d = psutil.disk_usage(casa)
     mc = novamc.info_minecraft()
@@ -579,11 +592,10 @@ def estado_windows():
            "memoria_mb": e["memoria_mb"], "activo_s": e["activo_s"], "pid": e["pid"]}
     r = {"fecha": datetime.now().isoformat(timespec="seconds"),
          "sistema": {"hostname": socket.gethostname(), "os": "Windows", "nucleos": psutil.cpu_count(), "carga": [0, 0, 0],
-                     "modo_arranque": ""},
+                     "modo_arranque": "", **pc["sistema"]},
+         "red": pc["red"], "procesos": pc["procesos"],
          "cpu": {"uso_pct": psutil.cpu_percent(interval=0.4)},
-         "memoria": {"total_mb": round(vm.total / 1048576, 1), "disponible_mb": round(vm.available / 1048576, 1),
-                     "usada_mb": round((vm.total - vm.available) / 1048576, 1), "usada_pct": vm.percent,
-                     "swap_total_mb": round(sw.total / 1048576, 1), "swap_usada_mb": round(sw.used / 1048576, 1), "swap_pct": sw.percent},
+         "memoria": memoria,
          "temperatura": {"sensores": {}, "max_c": None},
          "disco": {"total_gb": round(d.total / 1e9, 1), "libre_gb": round(d.free / 1e9, 1), "usado_pct": d.percent},
          "servicios": {"minecraft": srv}, "minecraft": mc, "respaldos": novamc.respaldos()}

@@ -55,6 +55,8 @@ MAX_PAQUETE_STATUS = 256
 TIMEOUT_CONEXION = 3.0
 ESPERA_ENTRE_DESPERTARES = 60  # rate limit: un despertar por minuto
 MAX_DESPERTANDO = 300          # 5 min esperando que el ping responda
+# en Windows SO_REUSEADDR deja que dos programas usen el mismo puerto
+OPCION_PUERTO = getattr(socket, "SO_EXCLUSIVEADDRUSE", socket.SO_REUSEADDR)
 INTERVALOS = {"despierto": 30, "durmiendo": 5, "despertando": 5, "apagado": 10}
 
 MENSAJE_PRENDIENDO = "El servidor se está prendiendo. Vuelve a entrar en 1 minuto."
@@ -324,7 +326,7 @@ class Escucha:
     def __init__(self, puerto, host="0.0.0.0"):
         self.sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
         try:
-            self.sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+            self.sock.setsockopt(socket.SOL_SOCKET, OPCION_PUERTO, 1)
             self.sock.bind((host, puerto))
             self.sock.listen(16)
             self.sock.setblocking(False)
@@ -354,7 +356,7 @@ class Escucha:
 def puerto_libre(puerto, host="0.0.0.0"):
     s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
     try:
-        s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        s.setsockopt(socket.SOL_SOCKET, OPCION_PUERTO, 1)
         s.bind((host, puerto))
         return True
     except OSError:

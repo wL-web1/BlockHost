@@ -4,10 +4,16 @@ import shlex
 
 import perfil
 from nucleo import OPCION_RARA, USER_OK, anotar
-from sesiones import SESION
+from sesiones import SESION, _winsrv
 
 
 DESPERTADOR_NO = {"instalado": False, "activo": False, "minutos": 10, "estado": "apagado"}
+
+
+def _en_windows():
+    w = _winsrv()
+    import dormir_windows
+    return dormir_windows, w
 
 
 def _json_final(texto):
@@ -26,7 +32,8 @@ def _cual():
 
 def despertador_estado():
     if SESION.modo == "windows":
-        return {**DESPERTADOR_NO, "ok": True, "no_disponible": True}
+        d, w = _en_windows()
+        return {**d.estado(w), "ok": True}
     codigo, out, _ = SESION.ejecutar("test -f ~/BlockHost/despertador.py && python3 ~/BlockHost/despertador.py --estado" + _cual(), timeout=30)
     try:
         r = _json_final(out) if codigo == 0 else None
@@ -35,12 +42,23 @@ def despertador_estado():
     return {**(r if isinstance(r, dict) else DESPERTADOR_NO), "ok": True}
 
 
+def _listo(activo, minutos):
+    return (f"Listo: el servidor se apaga tras {minutos} minutos sin nadie y se prende solo cuando alguien quiere entrar." if activo
+            else "Listo: el servidor ya no se apaga solo.")
+
+
 def despertador_poner(d):
     activo, minutos = d.get("activo"), d.get("minutos")
     if not isinstance(activo, bool):
         raise ValueError(OPCION_RARA)
     if (activo or minutos is not None) and not (isinstance(minutos, int) and not isinstance(minutos, bool) and 5 <= minutos <= 240):
         raise ValueError("Escribe un número de minutos entre 5 y 240.")
+    if SESION.modo == "windows":
+        d, w = _en_windows()
+        d.poner(w, activo, minutos)
+        w.lanzar_guardian()
+        anotar(f"auto-apagado {'activado (' + str(minutos) + ' min)' if activo else 'desactivado'}")
+        return 0, _listo(activo, minutos)
     u = SESION.usuario
     if not (isinstance(u, str) and USER_OK.match(u)):
         raise ValueError("BlockHost no puede usar ese nombre de usuario de Linux. Usa uno con minúsculas y números.")
@@ -57,5 +75,4 @@ def despertador_poner(d):
     anotar(f"auto-apagado {'activado (' + str(minutos) + ' min)' if activo else 'desactivado'} -> {'ok' if r.get('ok') else 'error'}")
     if not r.get("ok"):
         raise ValueError(str(r.get("error") or "No se pudo guardar. Prueba otra vez.")[:300])
-    return 0, (f"Listo: el servidor se apaga tras {minutos} minutos sin nadie y se prende solo "
-               "cuando alguien quiere entrar." if activo else "Listo: el servidor ya no se apaga solo.")
+    return 0, _listo(activo, minutos)

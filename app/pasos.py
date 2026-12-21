@@ -3,6 +3,7 @@
 aplicar_paso(tipo, datos, apuntar) llama a apuntar([orden, dato...]) ANTES de tocar nada: eso queda en el disco (diario.py).
 deshacer_paso([orden, dato...]) se puede repetir y no falla si ese cambio no se llego a hacer.
 """
+import base64
 import json
 import os
 import shlex
@@ -124,7 +125,20 @@ def _memoria_servidor(d, apuntar):
         raise RuntimeError(r.get("error", "No se pudo cambiar la RAM. Prueba otra vez."))
 
 
+def _icono_windows():
+    ruta = os.path.join(_winsrv().DIR, "server-icon.png")
+    return ruta, ruta + ".anterior"
+
+
 def _icono_servidor(d, apuntar):
+    if SESION.modo == "windows":
+        ruta, anterior = _icono_windows()
+        habia = os.path.isfile(ruta)
+        if habia:
+            shutil.copyfile(ruta, anterior)
+        apuntar(["icono", habia])
+        SESION.escribir_bytes(ruta, base64.b64decode(d["png"]))
+        return
     _, out, _ = SESION.ejecutar(f"cd {SESION.sh(SESION.en_servidor())} && rm -f server-icon.png.anterior && if [ -f server-icon.png ]; "
                                 "then cp -p server-icon.png server-icon.png.anterior && echo HABIA; else echo NADA; fi")
     if "HABIA" not in out and "NADA" not in out:
@@ -178,7 +192,13 @@ def _volver_ram(xms, xmx):
 
 
 def _volver_icono(habia):
-    if habia:
+    if SESION.modo == "windows":
+        ruta, anterior = _icono_windows()
+        if habia and os.path.isfile(anterior):
+            os.replace(anterior, ruta)
+        elif not habia and os.path.isfile(ruta):
+            os.remove(ruta)
+    elif habia:
         SESION.ejecutar(f"cd {SESION.sh(SESION.en_servidor())} && if [ -f server-icon.png.anterior ]; then mv server-icon.png.anterior server-icon.png; fi")
     else:
         SESION.ejecutar("rm -f " + SESION.sh(SESION.en_servidor("server-icon.png")))

@@ -268,10 +268,12 @@ definir("ajustes", {
     catch (e) { return vaciar(this.cajaPc, noCargo("No se pudo revisar esta PC", e.message, () => this.cargarPc())); }
     if (this.cajaPc.contains(document.activeElement) && document.activeElement.tagName === "INPUT") return;
     const o = d.opciones || {}, fw = d.firewall || {};
-    const opcion = (clave, titulo, texto) => {
+    const opcion = (clave, titulo, texto, soloAlla) => {
+      if (soloAlla) return el("div", { class: "opcion-pc" }, control(titulo, el("span", { class: "ctl-dato" }, "Hazlo en la PC del servidor"), "div"), el("p", { class: "muted peq" }, texto));
       const sw = interruptor(o[clave], { "aria-label": titulo });
       sw.addEventListener("change", async () => {
         sw.disabled = true;
+        if (clave === "sin_sesion") aviso("Windows te va a pedir permiso: toca \"Sí\".");
         const r = await hacer({ tipo: "opciones_windows", cambios: { [clave]: sw.checked } }, "Guardado.");
         if (!r.ok) sw.checked = !!o[clave];
         sw.disabled = false;
@@ -280,6 +282,8 @@ definir("ajustes", {
     };
     vaciar(this.cajaPc,
       opcion("inicio", "Prender junto con Windows", "Cuando prendes la PC y entras a tu usuario, el servidor se prende solo, sin abrir BlockHost."),
+      opcion("sin_sesion", "Prender sin entrar a tu usuario", "El servidor se prende al prender la PC, antes de poner tu contraseña. Sirve si se va la luz y no estás. Windows pide permiso una vez.",
+        !!sesionInfo.agente && sesionInfo.agente.id !== "local"),
       opcion("no_dormir", "No dormir con jugadores", "Mientras alguien juega, Windows no duerme la PC. Cuando no hay nadie, vuelve a lo normal."),
       opcion("nunca_dormir", "No dormir nunca", "La PC nunca se duerme sola. Sirve si la manejas desde otra."),
       el("div", { class: "opcion-pc" },
