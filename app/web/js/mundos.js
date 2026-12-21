@@ -108,7 +108,7 @@ definir("mundos", {
   },
   async renombrar(m) {
     const nuevo = await pedir("Cambiar nombre del mundo", "Nombre nuevo", m.nombre,
-      m.activo ? "Es el mundo que se está jugando: hay que reiniciar el servidor. Tú eliges cuándo." : "El servidor sigue prendido.");
+      m.activo ? "Es el mundo que se está jugando: hay que reiniciar el servidor. Si hay gente jugando, te pregunta cuándo." : "El servidor sigue prendido.");
     if (nuevo === null || nuevo === m.nombre) return;
     if (!NOMBRE_MUNDO_RE.test(nuevo)) return aviso("Nombre no válido: usa letras, números, - o _ (sin espacios ni acentos).", "mal");
     const datos = { tipo: "mundo_renombrar", nombre: m.nombre, nuevo };

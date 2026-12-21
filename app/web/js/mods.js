@@ -9,14 +9,14 @@ const CATEGORIAS_PLUGINS = [["", "Populares"], ["management", "Administración"]
 // lo mismo dicho para cada tipo de servidor: Paper y Purpur usan plugins; Fabric, Quilt, Forge y NeoForge usan mods
 const DICE = {
   mods: { clase: "mod", pestana: "Mods", categorias: CATEGORIAS_MODS, buscar: "Buscar mods en Modrinth: chunky, spark, backpacks...",
-    ayuda: "Solo salen mods que sirven en tu servidor. Vienen de Modrinth y se revisan antes de instalarlos. Instalar, activar o desactivar un mod reinicia el servidor: tú eliges cuándo. Si no prende, se deshace solo.",
+    ayuda: "Solo salen mods que sirven en tu servidor. Vienen de Modrinth y se revisan antes de instalarlos. Instalar, activar o desactivar un mod reinicia el servidor. Si hay gente jugando, te pregunta cuándo. Si no prende, se deshace solo.",
     ayudaCopias: "Antes de instalar un mod se guarda una copia de todos. Si algo quedó raro, vuelve a una de ellas.", copias: "Copias de la carpeta de mods",
     falta: "Hay mods a los que les falta otro mod", vacio: ["No hay mods", "Busca mods arriba para agregar."], sinCopias: "Antes de instalar un mod se guarda una copia.",
     nada: "No se encontraron mods", instalar: "Instalar mod", activar: "Activar mod", desactivar: "Desactivar mod", borrar: "Borrar mod", volver: "Volver a una copia de mods",
     volverTexto: "Los mods volverán a como estaban en esa copia. Los de ahora se guardan aparte, por si acaso.", volviendo: "Devolviendo los mods a la copia...", actualizar: "Actualizar mods",
     instalara: t => `Se instalará "${t}" y los mods que necesite. Si el servidor no prende, se quita solo.` },
   plugins: { clase: "plugin", pestana: "Plugins", categorias: CATEGORIAS_PLUGINS, buscar: "Buscar plugins en Modrinth: LuckPerms, EssentialsX...",
-    ayuda: "Solo salen plugins que sirven en tu servidor. Vienen de Modrinth y se revisan antes de instalarlos. Los jugadores no instalan nada. Instalar, activar o desactivar un plugin reinicia el servidor: tú eliges cuándo. Si no prende, se deshace solo.",
+    ayuda: "Solo salen plugins que sirven en tu servidor. Vienen de Modrinth y se revisan antes de instalarlos. Los jugadores no instalan nada. Instalar, activar o desactivar un plugin reinicia el servidor. Si hay gente jugando, te pregunta cuándo. Si no prende, se deshace solo.",
     ayudaCopias: "Antes de instalar un plugin se guarda una copia de todos. Volver a una de ellas no toca los datos de los plugins.", copias: "Copias de los plugins",
     falta: "Hay plugins a los que les falta otro plugin", vacio: ["No hay plugins", "Busca plugins arriba para agregar."], sinCopias: "Antes de instalar un plugin se guarda una copia.",
     nada: "No se encontraron plugins", instalar: "Instalar plugin", activar: "Activar plugin", desactivar: "Desactivar plugin", borrar: "Borrar plugin", volver: "Volver a una copia de los plugins",
@@ -190,16 +190,17 @@ definir("mods", {
   async instalar(m) {
     const extra = this.pideJuego(m) ? " Ojo: los jugadores también lo tienen que instalar, y los de Bedrock no podrán entrar." : "";
     if (await cambioConReinicio(this, this.t.instalar, this.t.instalara(m.titulo) + extra,
-      `Instalando "${m.titulo}"...`, { tipo: "mod_instalar", slug: m.slug, titulo: m.titulo, clase: this.t.clase }, !!extra)) {
+      `Instalando "${m.titulo}"...`, { tipo: "mod_instalar", slug: m.slug, titulo: m.titulo, clase: this.t.clase })) {
       await this.cargar().catch(() => {});
       if (!this.cajaRes.classList.contains("oculto")) this.buscar();
     }
   },
   async estadoMod(m, acc) {
     let texto = acc === "activar" ? `Se activará "${m.nombre}".` : `Se desactivará "${m.nombre}" (queda guardado).`;
+    if (acc === "desactivar" && this.usa === "mods") texto += " Si agrega bloques u objetos, desaparecen del mundo.";
     if (acc === "desactivar" && m.lo_usan.length) texto += ` Ojo: lo necesitan ${m.lo_usan.join(", ")}. Si el servidor no prende sin él, se vuelve a activar solo.`;
     await cambioConReinicio(this, acc === "activar" ? this.t.activar : this.t.desactivar, texto,
-      `${acc === "activar" ? "Activando" : "Desactivando"} "${m.nombre}"...`, { tipo: "mod_estado", archivo: m.archivo, accion: acc, clase: this.t.clase }, acc === "desactivar" && m.lo_usan.length > 0)
+      `${acc === "activar" ? "Activando" : "Desactivando"} "${m.nombre}"...`, { tipo: "mod_estado", archivo: m.archivo, accion: acc, clase: this.t.clase }, acc === "desactivar" && this.usa === "mods")
       && this.cargar().catch(() => {});
   },
   async borrar(m) {

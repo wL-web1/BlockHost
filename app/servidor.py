@@ -42,6 +42,7 @@ from diagnostico import diagnostico
 import internet
 import modpacks
 import traidos
+import progreso
 from imagenes import cabeza_jugador, iconos_mods, imagen_modrinth
 from para_jugar import para_jugar
 from lugar import EN_USO
@@ -158,7 +159,8 @@ class Manejador(BaseHTTPRequestHandler):
 
     @staticmethod
     def _reenviable(ruta):
-        return SESION.modo == "agente" and SESION._pw is not None and ruta not in RUTAS_LOCALES
+        aqui = ruta in RUTAS_LOCALES or (ruta == "/api/avance" and progreso.ver()["trabajo"])          # copiar un respaldo lo hace esta PC
+        return SESION.modo == "agente" and SESION._pw is not None and not aqui
 
     def _reenviar(self, cuerpo=None):
         """Pasa la llamada tal cual a la PC del servidor y devuelve su respuesta tal cual."""
@@ -273,6 +275,8 @@ class Manejador(BaseHTTPRequestHandler):
         try:
             if ruta == "/api/ping":
                 return self._json({"ok": True})
+            if ruta == "/api/avance":             # por donde va el trabajo largo de ahora
+                return self._json(progreso.ver())
             if ruta == "/api/actualizacion":
                 return self._json(info_actualizacion("forzar=1" in self.path))
             if ruta == "/api/sesion":

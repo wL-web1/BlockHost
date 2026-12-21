@@ -407,7 +407,7 @@ async function servicio(nombre, acc) {
   const quien = { minecraft: "servidor", playit: "Playit", viaproxy: "ViaProxy" }[nombre] || nombre;
   const saldran = { minecraft: "Los que estén jugando saldrán del servidor.", playit: "Los que entraron por internet saldrán del servidor.",
     viaproxy: "Los que juegan en Bedrock saldrán del servidor." }[nombre] || "Puede dejar de funcionar algo del servidor.";
-  if (acc !== "start" && !await confirmar(`${verbo} ${quien}`, saldran, acc === "stop")) return;
+  if (acc !== "start" && (nombre !== "minecraft" || await hayGente()) && !await confirmar(`${verbo} ${quien}`, saldran, acc === "stop")) return;
   const listo = { start: "Listo, se está prendiendo.", stop: "Listo, quedó apagado.", restart: "Listo, se está reiniciando." }[acc];
   await hacer({ tipo: "servicio", nombre, accion: acc }, listo);
   setTimeout(() => { programar(); if (actual !== "inicio") PAGINAS.inicio.cargar().catch(() => {}); }, 1500);

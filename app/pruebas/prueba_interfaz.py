@@ -55,6 +55,11 @@ def codigo(numeros):
     return escribir
 
 
+def RESPALDANDO(g):
+    g.p.evaluate("() => { Avances.empezar(PAGINAS.deshacer.estado, 'Creando el respaldo...', 'El servidor sigue prendido.'); }")
+    g.p.locator(".avance-pasos").wait_for()
+
+
 OTRA_PC = ("#bvOtraPC",)
 CON_CODIGO = (*OTRA_PC, "#bvSi")
 CON_PLUGINS = (".inst-tarjeta:nth-child(2)",)
@@ -123,6 +128,8 @@ PANTALLAS = (
     Pantalla("contenido", "contenido-mundo-datos", ".detalle-mundo", menu("contenido"), "#tab-mundos", ".c-mundo .carta-acciones .btn-solo"),
     Pantalla("contenido", "contenido-mundo-nuevo", VENTANA, menu("contenido"), "#tab-mundos", "#pag-mundos .barra-pag .btn:last-child"),
     Pantalla("contenido", "respaldos", ".fila-item", menu("deshacer"), angosta=True),
+    Pantalla("contenido", "respaldos-avance", ".avance [role=progressbar]", menu("deshacer"), RESPALDANDO, angosta=True,
+             trabajo={"pasos": ["Guardar el mundo", "Copiar el servidor", "Comprobar el respaldo", "Hacer la segunda copia"], "paso": 2, "pct": 43}),
     Pantalla("contenido", "respaldos-vacio", "#pag-deshacer .vacio", menu("deshacer"), vacio=True),
     Pantalla("contenido", "respaldos-restaurar", VENTANA, menu("deshacer"), "#pag-deshacer .fila-item .btn"),
     # ---- Ajustes (Windows y Linux no muestran las mismas categorias)

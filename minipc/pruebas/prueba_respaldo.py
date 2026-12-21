@@ -24,6 +24,7 @@ import raiz_agente  # noqa: E402
 import respaldo_diario  # noqa: E402
 import winsrv  # noqa: E402
 
+TAR = next((t for t in (r"C:\Program Files\Git\usr\bin\tar.exe", "/usr/bin/tar", "/bin/tar") if os.path.exists(t)), None)
 VIEJOS = [f"novamc-2026-01-{d:02d}_0400.tar.gz" for d in range(1, 6)]
 
 
@@ -209,6 +210,56 @@ class PruebaRespaldo(ConCasa):
                 self.assertEqual(foto(os.path.join(self.srv, "Mi mundo")), antes)
         apartado = next(n for n in os.listdir(self.srv) if "-antes-de-restaurar-" in n)
         self.assertIn(os.path.join("region", "nuevo.mca"), foto(os.path.join(self.srv, apartado)))
+
+    def cuenta(self, salida):
+        """[(paso, pct)] de las lineas de avance, en orden."""
+        return [(d["paso"], d.get("pct")) for d in (json.loads(x.split(" ", 1)[1]) for x in salida.splitlines() if x.startswith("@@AVANCE "))]
+
+    def test_respaldar_y_restaurar_cuentan_lo_que_llevan_de_verdad(self):
+        for i in range(20):
+            self.escribir(f"Mi mundo/region/r.{i}.1.mca", random.Random(i).randbytes(400_000))
+        otra = os.path.join(self.casa, "usb")
+        os.makedirs(otra)
+        self.R.guardar_opciones(json.dumps({"carpeta": otra}))
+        self.assertEqual(self.cuenta(self.respaldar()), [])          # el diario no llena el registro
+        os.remove(os.path.join(self.respaldos, self.nombres()[0]))
+        self.R.avance.ACTIVO[0] = True
+        self.addCleanup(self.R.avance.ACTIVO.__setitem__, 0, False)
+        salida = self.respaldar(Consola())
+        self.assertIn('"pasos": ["guardar", "copiar", "comprobar", "segunda"]', salida)
+        cuenta = self.cuenta(salida)
+        self.assertEqual(list(dict.fromkeys(p for p, _ in cuenta)), ["guardar", "copiar", "comprobar", "segunda"])
+        for paso in ("copiar", "comprobar", "segunda"):
+            pct = [n for p, n in cuenta if p == paso]
+            self.assertEqual((pct[0], pct[-1], pct), (0, 100, sorted(set(pct))), paso)
+            self.assertGreater(len(pct), 6, paso)
+        falso = types.SimpleNamespace(_props=lambda: {"level-name": "Mi mundo"}, proceso=lambda: 1, detener=lambda: True, prender=lambda: None)
+        with mock.patch.dict(sys.modules, winsrv=falso):
+            cuenta = self.cuenta(self.correr(self.R.restaurar_windows, self.nombres()[0])[1])
+        self.assertEqual(list(dict.fromkeys(p for p, _ in cuenta)), ["sacar", "apagar", "cambiar", "prender"])
+        pct = [n for p, n in cuenta if p == "sacar"]
+        self.assertEqual((pct[0], pct[-1] >= 99, pct), (0, True, sorted(set(pct))))
+        self.assertGreater(len(pct), 6)
+
+    @unittest.skipUnless(TAR, "sin tar de GNU")
+    def test_en_linux_tar_dice_por_donde_va(self):
+        for i in range(12):
+            self.escribir(f"Mi mundo/region/r.{i}.1.mca", random.Random(i).randbytes(1_000_000))
+        self.escribir("logs/viejo.log", bytes(3_000_000))          # no se copia: tampoco cuenta en el total
+        self.R.avance.ACTIVO[0] = True
+        self.addCleanup(self.R.avance.ACTIVO.__setitem__, 0, False)
+        orden, archivo = self.R._orden_tar, os.path.join(self.casa, "r.tar.gz")
+
+        def con_git(a):          # el mismo tar, sin nice ni ionice; en Windows el que trae Git
+            partes = [x.replace("\\", "/") for x in orden(a)[5:]]
+            return [TAR, *(["--force-local"] if os.name == "nt" else []), *partes[1:]]
+        with mock.patch.object(self.R, "_orden_tar", con_git), mock.patch.dict(os.environ, PATH=os.path.dirname(TAR) + os.pathsep + os.environ["PATH"]):
+            codigo, salida = self.correr(self.R._comprimir_linux, archivo)
+        self.R.avance.ACTIVO[0] = False
+        self.assertEqual((codigo, self.R.revisar(archivo, "Mi mundo")), (0, ""), salida)
+        pct = [n for p, n in self.cuenta(salida) if p == "copiar"]
+        self.assertEqual((pct[0], pct), (0, sorted(set(pct))))
+        self.assertTrue(len(pct) > 6 and 85 <= pct[-1] <= 100, pct)
 
     def test_nunca_se_borra_el_ultimo_bueno(self):
         self.poner_viejos()

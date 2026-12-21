@@ -5,10 +5,9 @@
 async function operacionLarga(pag, texto, datos, exito) {
   if (pag.ocupado) return aviso("Ya hay un cambio en marcha. Espera a que termine.", "mal");
   pag.ocupado = true; pag.raiz.classList.add("ocupado");
-  vaciar(pag.estado, alerta("INFO", texto, "No cierres el programa. Si el servidor se reinicia, tarda de 1 a 3 minutos."));
-  pag.salida.textContent = "Aquí saldrá el resultado.";
+  pag.salida.textContent = "";
   try {
-    const r = await hacer(datos, exito);
+    const r = await conAvance(pag.estado, texto, "No cierres el programa. Si el servidor se reinicia, tarda de 1 a 3 minutos.", hacer(datos, exito));
     pag.salida.textContent = r.mensaje || (r.ok ? "Listo." : "No se pudo. Prueba otra vez.");
     vaciar(pag.estado, r.ok ? null : alerta("CRITICO", "Algo no se aplicó", "Abajo dice qué se aplicó, qué no y por qué."));
   } finally {
@@ -34,8 +33,12 @@ async function preguntarCuando(titulo, texto, peligro) {
   const ok = await respuesta;
   return ok ? elegido : null;
 }
+// Si nadie juega se aplica ya, sin preguntar. Con gente (o si no se sabe), una sola pregunta: cuando.
+// `peligro`: se puede perder algo, asi que se pregunta siempre.
 async function cambioConReinicio(pag, titulo, texto, trabajando, datos, peligro) {
-  const cuando = await preguntarCuando(titulo, texto, peligro);
+  if (pag.ocupado) return aviso("Ya hay un cambio en marcha. Espera a que termine.", "mal"), false;
+  const cuando = await hayGente() ? await preguntarCuando(titulo, texto, peligro)
+    : !peligro || await confirmar(titulo, texto, true) ? "ahora" : null;
   if (!cuando) return false;
   if (cuando === "ahora") await operacionLarga(pag, trabajando, { ...datos, cuando });
   else { const r = await hacer({ ...datos, cuando }); if (r.mensaje) pag.salida.textContent = r.mensaje; }
@@ -61,7 +64,8 @@ const Pendientes = {
     if (!this.caja) { this.caja = el("div", { class: "pendientes" }); $(".contenido").prepend(this.caja); }
     const d = this.datos, lista = d.lista || [];
     const partes = [];
-    if (d.aplicando) partes.push(alerta("INFO", "Aplicando cambios al servidor...", d.aplicando.join(" · ") + " — tarda de 1 a 3 minutos, no cierres el programa."));
+    if (d.aplicando && !Avances.n) partes.push(this.verAvance(d.aplicando.join(" · ")));      // la pagina que lo pidio ya lo muestra
+    else if (this.parar) { this.parar(); this.parar = null; }
     if (d.ultimo && d.ultimo.hora * 1000 > (Number(localStorage.getItem("pendVisto")) || 0))
       partes.push(alerta(d.ultimo.ok ? "OK" : "CRITICO", d.ultimo.ok ? "Se aplicaron los cambios pendientes" : "Los cambios pendientes no funcionaron y se deshicieron",
         d.ultimo.mensaje, boton("Entendido", "check", "mini gris", () => { localStorage.setItem("pendVisto", String(Date.now())); this.pintar(); })));
@@ -76,10 +80,13 @@ const Pendientes = {
       this.hayEsperaVacio() ? el("p", { class: "muted peq" }, "Deja el programa abierto. Mientras espera a que no haya nadie, la sesión no se cierra.") : null));
     vaciar(this.caja, partes);
   },
+  verAvance(que) {
+    if (!this.parar) { this.avance = el("div"); this.parar = Avances.empezar(this.avance, "Aplicando cambios al servidor...", que); }
+    return this.avance;
+  },
   async aplicar() {
     const n = (this.datos.lista || []).length;
-    if (!await confirmar("Aplicar cambios pendientes", `Cambios por aplicar: ${n}. El servidor se reinicia una sola vez (1 a 3 minutos) y los que estén jugando saldrán.`, false, "Aplicar ahora")) return;
-    aviso("Aplicando cambios... no cierres el programa.");
+    if (await hayGente() && !await confirmar("Aplicar cambios pendientes", `Cambios por aplicar: ${n}. El servidor se reinicia una sola vez (1 a 3 minutos) y los que estén jugando saldrán.`, false, "Aplicar ahora")) return;
     this.datos.aplicando = (this.datos.lista || []).map(p => p.desc); this.pintar();
     await hacer({ tipo: "pendientes_aplicar" });
     await this.cargar();

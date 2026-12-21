@@ -18,6 +18,7 @@ El vigilante (guardian) corre aparte de la ventana de BlockHost: vuelve a prende
 """
 import json
 import os
+import re
 import socket
 import subprocess
 import sys
@@ -234,14 +235,25 @@ def prender():
     return hijo.pid
 
 
-def termino_de_prender():
-    """True si Minecraft ya escribio "Done (" desde la ultima vez que se prendio (antes de eso todavia puede caerse)."""
+def _dicho_al_prender():
+    """Lo que Minecraft escribio desde la ultima vez que se prendio."""
     try:
         with open(CONSOLA, "rb") as f:
             f.seek(max(0, os.path.getsize(CONSOLA) - 1_000_000))
-            return b"Done (" in f.read().rpartition(MARCA_PRENDER)[2]
+            return f.read().rpartition(MARCA_PRENDER)[2]
     except OSError:
-        return False
+        return b""
+
+
+def termino_de_prender():
+    """True si Minecraft ya escribio "Done (" (antes de eso todavia puede caerse)."""
+    return b"Done (" in _dicho_al_prender()
+
+
+def cuanto_carga():
+    """El porcentaje que dice Minecraft al preparar el mundo, o None si todavia no lo dice."""
+    dichos = re.findall(rb"Preparing spawn area: (\d+)%", _dicho_al_prender())
+    return int(dichos[-1]) if dichos else None
 
 
 def _rcon(cmd):

@@ -10,7 +10,6 @@ import json
 import os
 import re
 import shlex
-import shutil
 import socket
 import ssl
 import subprocess
@@ -24,6 +23,7 @@ import paramiko
 
 import pareo
 import perfil          # de minipc/: nucleo pone esa carpeta en la ruta
+import progreso
 from hijos import entorno_hijo
 from lugar import EN_USO, Lugar
 from nucleo import (
@@ -145,7 +145,7 @@ class Sesion(_Comun):
                     i.write(entrada)
                     i.flush()
                 i.channel.shutdown_write()
-                salida = o.read().decode("utf-8", "replace")
+                salida = (progreso.separar(iter(lambda: o.channel.recv(1 << 16), b"")) if progreso.en_trabajo() else o.read()).decode("utf-8", "replace")
                 error = e.read().decode("utf-8", "replace")
                 return o.channel.recv_exit_status(), salida, error
             except socket.timeout:
@@ -182,7 +182,8 @@ class Sesion(_Comun):
         return ruta if ruta.startswith("/") else f"{casa}/{ruta}"
 
     def bajar(self, ruta, destino_local):
-        self._con_sftp(lambda s, casa: s.get(self._ruta(casa, ruta), destino_local))
+        self._con_sftp(lambda s, casa: s.get(self._ruta(casa, ruta), destino_local,
+                                             callback=lambda van, total: progreso.paso("bajar", van * 100 // total if total else None)))
 
     def subir(self, origen_local, ruta):
         """Como escribir_bytes, sin tener el archivo entero en la memoria."""
@@ -239,17 +240,17 @@ class SesionLocal(_Comun):
         if not self._pw:
             raise PermissionError("La sesión se cerró. Vuelve a entrar.")
         try:
-            r = subprocess.run(["bash", "-c", self._con_servidor(comando)], input=(entrada or "").encode("utf-8"),
-                               capture_output=True, timeout=timeout, cwd=self.casa, env=entorno_hijo())
+            codigo, salida, errores = progreso.correr(["bash", "-c", self._con_servidor(comando)], (entrada or "").encode("utf-8"), timeout,
+                                                      cwd=self.casa, env=entorno_hijo())
         except subprocess.TimeoutExpired:
             raise TimeoutError(f"Tardó más de {timeout} segundos y se canceló. Prueba otra vez.")
-        return r.returncode, r.stdout.decode("utf-8", "replace"), r.stderr.decode("utf-8", "replace")
+        return codigo, salida.decode("utf-8", "replace"), errores.decode("utf-8", "replace")
 
     def _ruta(self, ruta):
         return ruta if os.path.isabs(ruta) else os.path.join(self.casa, ruta)
 
     def bajar(self, ruta, destino_local):
-        shutil.copyfile(self._ruta(ruta), destino_local)
+        progreso.copiar_ruta(self._ruta(ruta), destino_local)
 
     def leer_bytes(self, ruta):
         with open(self._ruta(ruta), "rb") as f:
@@ -365,12 +366,12 @@ class SesionWindows(_Comun):
         if not m or not os.path.isfile(os.path.join(MINIPC, m.group(1))):
             return 1, "", NO_WIN
         try:
-            r = subprocess.run(script_cmd(m.group(1), *shlex.split(m.group(2) or "")), input=(entrada or "").encode("utf-8"),
-                               capture_output=True, timeout=timeout, cwd=self.casa, creationflags=0x08000000,
-                               env={**os.environ, "PYTHONIOENCODING": "utf-8", perfil.VARIABLE: self.id_servidor})      # sin esto los acentos llegan rotos
+            codigo, salida, errores = progreso.correr(script_cmd(m.group(1), *shlex.split(m.group(2) or "")), (entrada or "").encode("utf-8"), timeout,
+                                                      cwd=self.casa, creationflags=0x08000000,
+                                                      env={**os.environ, "PYTHONIOENCODING": "utf-8", perfil.VARIABLE: self.id_servidor})      # sin esto los acentos llegan rotos
         except subprocess.TimeoutExpired:
             raise TimeoutError(f"Tardó más de {timeout} segundos y se canceló. Prueba otra vez.")
-        return r.returncode, r.stdout.decode("utf-8", "replace"), r.stderr.decode("utf-8", "replace")
+        return codigo, salida.decode("utf-8", "replace"), errores.decode("utf-8", "replace")
 
     def root(self, comando, extra="", timeout=60):
         return 1, "", NO_WIN
@@ -397,7 +398,7 @@ class SesionWindows(_Comun):
         return ruta if os.path.isabs(ruta) else os.path.join(self.casa, ruta)
 
     def bajar(self, ruta, destino_local):
-        shutil.copyfile(self._ruta(ruta), destino_local)
+        progreso.copiar_ruta(self._ruta(ruta), destino_local)
 
     def leer_bytes(self, ruta):
         with open(self._ruta(ruta), "rb") as f:
@@ -533,7 +534,7 @@ class SesionAgente(_Comun):
                     error = None
                 raise RuntimeError(error or f"No se pudo copiar el respaldo (código {r.status}). Prueba otra vez.")
             with open(destino_local, "wb") as f:
-                shutil.copyfileobj(r, f, 1 << 20)
+                progreso.copiar(r, f, int(r.getheader("Content-Length") or 0))
         finally:
             con.close()
 

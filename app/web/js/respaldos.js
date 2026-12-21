@@ -9,11 +9,12 @@ definir("deshacer", {
     this.salida = nuevaSalida();
     this.resp = el("div");
     this.avisos = el("div", { class: "columna" });
+    this.estado = el("div");
     this.opciones = el("div", { class: "solo-dueno" });
     const ay = ayuda("BlockHost comprueba cada respaldo al hacerlo y nunca borra el último bueno. También hace uno antes de crear otro servidor. Restaurar devuelve el mundo a ese día; el de ahora se guarda aparte.");
     vaciar(r, barraPag(el("p", { class: "muted" }, "Para volver atrás si algo sale mal."), el("span", { class: "espacio" }),
         ay.boton, boton("Crear respaldo ahora", "mas", "no-mirar", () => this.respaldoAhora())),
-      ay.texto, this.avisos, this.opciones, this.resp, resultado(this.salida));
+      ay.texto, this.estado, this.avisos, this.opciones, this.resp, resultado(this.salida));
   },
   pintarAvisos(rs) {
     const { ultimo, copia } = rs;
@@ -86,10 +87,15 @@ definir("deshacer", {
       : el("section", { class: "tarjeta" }, vacioBonito("cofre", "No hay respaldos todavía", "Cada día se hace uno automático. También puedes crear uno ahora.",
         boton("Crear respaldo ahora", "mas", "mini no-mirar", () => this.respaldoAhora()))));
   },
+  // uno a la vez: con otro en marcha el programa diria que no
+  async trabajar(titulo, nota, datos, exito) {
+    if (this.ocupado) { aviso("Ya hay un trabajo en marcha. Espera a que termine.", "mal"); return null; }
+    this.ocupado = true;
+    try { return await conAvance(this.estado, titulo, nota, hacer(datos, exito)); } finally { this.ocupado = false; }
+  },
   async respaldoAhora() {
-    if (!await confirmar("Crear respaldo", `Tarda 1 o 2 minutos y el servidor sigue prendido. Si ya hay ${this.conservar || 7}, se borra el más viejo.`)) return;
-    aviso("Creando el respaldo. Tarda 1 o 2 minutos.");
-    const r = await hacer({ tipo: "respaldo_ahora" }, "Respaldo creado.");
+    const r = await this.trabajar("Creando el respaldo...", "El servidor sigue prendido.", { tipo: "respaldo_ahora" }, "Respaldo creado.");
+    if (!r) return;
     this.salida.textContent = r.mensaje || ""; this.cargar();
   },
   async borrar(b) {
@@ -99,9 +105,8 @@ definir("deshacer", {
     await hacer({ tipo: "borrar_respaldo", archivo: b.archivo }, "Respaldo borrado."); this.cargar();
   },
   async copiar(b) {
-    aviso(`Copiando ${b.mb} MB a esta PC. Puede tardar unos minutos.`);
-    const r = await hacer({ tipo: "copiar_respaldo", archivo: b.archivo });
-    if (r.ok) this.salida.textContent = r.mensaje;
+    const r = await this.trabajar(`Copiando ${b.mb} MB a esta PC...`, null, { tipo: "copiar_respaldo", archivo: b.archivo });
+    if (r && r.ok) this.salida.textContent = r.mensaje;
   },
   async restaurar(b) {
     const inp = el("input", { type: "text", placeholder: "RESTAURAR" });
@@ -112,8 +117,7 @@ definir("deshacer", {
       el("div", { class: "campo separado" }, el("label", {}, "Escribe RESTAURAR para confirmar"), inp)),
       [{ texto: "Cancelar", clase: "gris", valor: false }, { texto: "Restaurar", clase: "rojo", valor: () => inp.value === "RESTAURAR" }]);
     if (!ok) return;
-    aviso("Restaurando el mundo... no cierres el programa.");
-    const r = await hacer({ tipo: "restaurar", archivo: b.archivo }, "Mundo restaurado.");
-    this.salida.textContent = r.mensaje || "";
+    const r = await this.trabajar("Restaurando el mundo...", "No cierres el programa.", { tipo: "restaurar", archivo: b.archivo }, "Mundo restaurado.");
+    if (r) this.salida.textContent = r.mensaje || "";
   }
 });

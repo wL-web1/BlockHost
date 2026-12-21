@@ -1,18 +1,23 @@
 """restaurar.sh con systemctl de mentira: si falla a mitad, el mundo de antes vuelve y el servidor se prende."""
+import json
 import os
+import random
 import shutil
 import subprocess
+import sys
 import tarfile
 import tempfile
 import unittest
 
-SCRIPT = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "restaurar.sh")
+MINIPC = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+SCRIPT = os.path.join(MINIPC, "restaurar.sh")
 BASH = next((b for b in (r"C:\Program Files\Git\bin\bash.exe", "/bin/bash", "/usr/bin/bash") if os.path.exists(b)), None)
 NOMBRE = "novamc-2026-01-02_0304.tar.gz"
 MENTIRA = {
     "systemctl": 'echo "$1" >>"$CASA/ordenes"\ncase "$1" in is-active) [ "$(cat "$CASA/estado")" = on ];;\n'
                  'stop) echo off >"$CASA/estado"; [ -z "$FALLA_STOP" ];; start) echo on >"$CASA/estado";; esac\n',
-    "sudo": 'shift 2\nexec "$@"\n', "chown": "exit 0\n", "id": "exit 0\n", "sync": "exit 0\n", "python3": "exit 1\n",
+    "sudo": 'shift 2\nexec "$@"\n', "chown": "exit 0\n", "id": "exit 0\n", "sync": "exit 0\n",
+    "python3": 'case "$1" in */avance.py) exec "$PYTHON" "$RAIZ/avance.py" "$2" "$(cygpath -w "$3" 2>/dev/null || echo "$3")";; esac\nexit 1\n',
     "mv": 'case "$1" in *.restaurar-*) if [ -n "$FALLA_MV" ]; then mkdir -p "$2"; exit 1; fi;; esac\nexec /usr/bin/mv "$@"\n',
 }
 
@@ -32,6 +37,8 @@ class PruebaRestaurarSh(unittest.TestCase):
             os.chmod(os.path.join(self.bin, n), 0o755)
         self.escribir(os.path.join(self.srv, "server.properties"), "level-name=Mi mundo\n")
         self.escribir(os.path.join(self.srv, "Mi mundo", "level.dat"), "del respaldo")
+        with open(os.path.join(self.srv, "Mi mundo", "region.mca"), "wb") as f:
+            f.write(random.Random(1).randbytes(5 << 20))
         with tarfile.open(os.path.join(self.casa, "respaldos", NOMBRE), "w:gz") as t:
             t.add(self.srv, "minecraft-server")
         self.escribir(os.path.join(self.srv, "Mi mundo", "level.dat"), "de ahora")
@@ -57,7 +64,7 @@ class PruebaRestaurarSh(unittest.TestCase):
             texto = f.read().replace("/home/", raiz + "/")          # el usuario "ana" vive en la carpeta temporal
         self.escribir(os.path.join(self.raiz, "restaurar.sh"), f'export PATH="{raiz}/bin:$PATH"\n' + texto)
         r = subprocess.run([BASH, f"{raiz}/restaurar.sh", f"{raiz}/ana/respaldos/{NOMBRE}"], capture_output=True, encoding="utf-8", timeout=60,
-                           env={**os.environ, "CASA": raiz + "/ana", **entorno})
+                           env={**os.environ, "CASA": raiz + "/ana", "RAIZ": MINIPC, "PYTHON": self.en_bash(sys.executable), **entorno})
         self.assertEqual([n for n in os.listdir(self.casa) if n.startswith(".restaurar")], [], r.stdout + r.stderr)
         return r.returncode, r.stdout + r.stderr
 
@@ -69,6 +76,11 @@ class PruebaRestaurarSh(unittest.TestCase):
         self.assertEqual(codigo, 0, salida)
         self.assertEqual((self.leer("minecraft-server", "Mi mundo", "level.dat"), self.leer("estado")), ("del respaldo", "on"))
         self.assertEqual(self.leer("minecraft-server", self.apartados()[0], "level.dat"), "de ahora")
+        cuenta = [json.loads(x.split(" ", 1)[1]) for x in salida.splitlines() if x.startswith("@@AVANCE ")]
+        self.assertEqual(list(dict.fromkeys(c["paso"] for c in cuenta)), ["sacar", "apagar", "cambiar", "prender"], salida)
+        pct = [c["pct"] for c in cuenta if c["paso"] == "sacar"]
+        self.assertEqual((pct[0], pct[-1], pct), (0, 100, sorted(set(pct))))
+        self.assertGreater(len(pct), 4)          # conforme se lee, no solo al final
 
     def test_si_falla_a_mitad_vuelve_el_mundo_y_se_prende(self):
         for estado in ("on", "off"):
@@ -79,7 +91,7 @@ class PruebaRestaurarSh(unittest.TestCase):
                     self.assertNotEqual(codigo, 0)
                     self.assertIn("Quedó el de antes.", salida)
                     self.assertEqual((self.leer("minecraft-server", "Mi mundo", "level.dat"), self.leer("estado")), ("de ahora", estado))
-                    self.assertEqual((os.listdir(os.path.join(self.srv, "Mi mundo")), self.apartados()), (["level.dat"], []))
+                    self.assertEqual((sorted(os.listdir(os.path.join(self.srv, "Mi mundo"))), self.apartados()), (["level.dat", "region.mca"], []))
 
     def test_un_respaldo_danado_ni_apaga(self):
         ruta = os.path.join(self.casa, "respaldos", NOMBRE)

@@ -972,3 +972,19 @@ IDIOMAS.agregar("en", {
   [/^(.+) es parte de Windows y no se puede tocar\.$/, "$1 is part of Windows and can't be touched."],
   [/^Windows no dejó tocar (.+)\. Es de otro usuario o de Windows\.$/, "Windows didn't allow touching $1. It belongs to another user or to Windows."]
 ]);
+
+// fase 11: los pasos de los trabajos largos (app/progreso.py)
+IDIOMAS.agregar("en", {
+  "Guardar el mundo": "Save the world",
+  "Copiar el servidor": "Copy the server",
+  "Comprobar el respaldo": "Check the backup",
+  "Hacer la segunda copia": "Make the second copy",
+  "Revisar el respaldo": "Check the backup",
+  "Sacar el mundo del respaldo": "Take the world out of the backup",
+  "Apagar el servidor": "Turn off the server",
+  "Cambiar el mundo": "Swap the world",
+  "Hacer los cambios": "Make the changes",
+  "Prender el servidor": "Turn on the server",
+  "Copiar el mundo": "Copy the world",
+  "Copiar a esta PC": "Copy to this PC",
+});

@@ -47,21 +47,29 @@ al_salir() {
 trap al_salir EXIT
 trap 'exit 1' HUP INT TERM
 
+# por donde va, para la barra de la app (ver avance.py)
+avance() { printf '@@AVANCE {"paso": "%s"}\n' "$1"; }
+
 echo "1/4 Revisando el respaldo..."
-sudo -u $USUARIO tar xzf "$ARCHIVO" -C "$TMP" "$CARPETA/$MUNDO"
+# avance.py pasa el archivo tal cual y cuenta lo que lleva por stderr, que aqui sale junto con lo demas
+{ sudo -u $USUARIO python3 "/home/$USUARIO/BlockHost/avance.py" sacar "$ARCHIVO" 2>&3 |
+  sudo -u $USUARIO tar xzf - -C "$TMP" "$CARPETA/$MUNDO"; } 3>&1
 [ -f "$TMP/$CARPETA/$MUNDO/level.dat" ] || { echo "El respaldo no tiene un mundo. No se cambió nada."; exit 1; }
 sync -f "$TMP" 2>/dev/null || sync      # si se va la luz despues del cambio, el mundo restaurado ya esta en el disco
 
+avance apagar
 echo "2/4 Apagando el servidor..."
 if systemctl is-active --quiet "$SERVICIO"; then ESTABA=1; fi
 CAMBIANDO=1
 systemctl stop "$SERVICIO"
 
+avance cambiar
 echo "3/4 Cambiando el mundo (el actual se guarda como $MUNDO-antes-de-restaurar-$FECHA)..."
 if [ -e "$SRV/$MUNDO" ]; then mv "$SRV/$MUNDO" "$ANTES"; fi
 mv "$TMP/$CARPETA/$MUNDO" "$SRV/$MUNDO"
 CAMBIANDO=""
 
+avance prender
 echo "4/4 Prendiendo el servidor..."
 systemctl start "$SERVICIO"
 echo "Mundo restaurado desde $(basename "$ARCHIVO")."

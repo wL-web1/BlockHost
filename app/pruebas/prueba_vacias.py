@@ -23,7 +23,7 @@ VACIAS = (
     ("texturas que no hay", (menu("contenido"), "#tab-texturas", ("#pag-texturas input[type=search]", BUSCAR_NADA), "#pag-texturas .buscador .btn"),
      "#pag-texturas .tarjeta", "mapa", "#pag-texturas .c-tienda", {}),
     ("mundos", (menu("contenido"), "#tab-mundos"), "#pag-mundos", "terreno", VENTANA, {}),
-    ("respaldos", (menu("deshacer"),), "#pag-deshacer", "cofre", VENTANA, {}),
+    ("respaldos", (menu("deshacer"),), "#pag-deshacer", "cofre", "#avisos .aviso.bien", {}),
     ("otras PCs", ajuste("otras"), ".cat-panel[data-cat=otras]", "casas", VENTANA, {}),
     ("otras PCs, con codigos", ajuste("otras"), ".cat-panel[data-cat=otras]", "casas", VENTANA, {"modo": "agente"}),
 )

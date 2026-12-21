@@ -13,6 +13,7 @@ import time
 
 import diario
 import perfil
+import progreso
 from crear import recuperar_reemplazo
 from lugar import EN_USO
 from nucleo import (
@@ -157,7 +158,8 @@ def _aplicar_lista(items, diario_):
     """Aplica uno por uno; el que no se pueda se deshace solo y se salta. -> (hechos, fallidos)"""
     hechos, fallidos = [], []
     diario_.fase("aplicando")
-    for it in items:
+    for i, it in enumerate(items):
+        progreso.paso("aplicar", i * 100 // len(items) if len(items) > 1 else None)
         antes = len(diario_.pasos)
         try:
             aplicar_paso(it["tipo"], it["datos"], diario_.apuntar)
@@ -186,6 +188,7 @@ def _deshacer(diario_, desde=0):
 def _prende(diario_):
     """Prende con lo que haya puesto y espera a que Minecraft conteste."""
     diario_.fase("prendiendo")
+    progreso.paso("prender")
     _mc("start")
     return servidor_arranca(600)
 
@@ -238,6 +241,11 @@ def _probar_sin_algunos(hechos, errores, diario_):
 
 
 def ejecutar_cambios(items, pendientes=()):
+    with progreso.trabajo("apagar", "aplicar", "prender"):
+        return _ejecutar_cambios(items, pendientes)
+
+
+def _ejecutar_cambios(items, pendientes):
     """Apaga el servidor, aplica los cambios, prende y comprueba. Se llama con el turno tomado (operacion()).
     - Si un cambio no se puede aplicar, se salta y se aplican los demas.
     - Si el servidor no prende, se deshace todo y se prueba otra vez sin el que parece culpable.
@@ -549,7 +557,8 @@ def accion_mundos_mods_simple(tipo, d):
             except Exception:
                 activo = False
         try:
-            r = _gm("duplicar", origen, destino, timeout=1200)
+            with progreso.trabajo("mundo"):
+                r = _gm("duplicar", origen, destino, "--avance", timeout=1200)
         finally:
             if activo:
                 try:

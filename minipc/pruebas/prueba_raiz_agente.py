@@ -158,13 +158,10 @@ class PruebaAyudante(unittest.TestCase):
 
         def falso(args, **kw):
             llamadas.append(kw)
-
-            class Res:
-                returncode, stdout, stderr = 0, "", ""
-            return Res()
-        orig = R.subprocess.run
-        R.subprocess.run = falso
-        self.addCleanup(setattr, R.subprocess, "run", orig)
+            return "", 0
+        orig = R._correr
+        R._correr = falso
+        self.addCleanup(setattr, R, "_correr", orig)
         R.ejecutar([("run", ["/usr/bin/true"], False)])
         self.assertEqual(llamadas[0]["cwd"], "/")
         self.assertEqual(llamadas[0]["env"], {"PATH": "/usr/sbin:/usr/bin:/sbin:/bin", "LANG": "C.UTF-8"})
@@ -174,14 +171,10 @@ class PruebaAyudante(unittest.TestCase):
 
         def falso(args, **kw):
             llamadas.append((args, kw))
-
-            class Res:
-                returncode = 1 if args[0].endswith("python3") else 0
-                stdout, stderr = "", "fallo"
-            return Res()
-        orig = R.subprocess.run
-        R.subprocess.run = falso
-        self.addCleanup(setattr, R.subprocess, "run", orig)
+            return "fallo", 1 if args[0].endswith("python3") else 0
+        orig = R._correr
+        R._correr = falso
+        self.addCleanup(setattr, R, "_correr", orig)
         codigo, _ = R.ejecutar(construir("restaurar", RESPALDO), SistemaFalso())
         self.assertEqual(codigo, 1)
         usuario = [kw for a, kw in llamadas if a[0].endswith("python3")][0]

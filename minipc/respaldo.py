@@ -12,6 +12,7 @@ Uso: python3 respaldo.py                 crear un respaldo
      python3 respaldo.py --revisar ARCH  dice si un respaldo sirve
      python3 respaldo.py --borrar ARCH   borrar un respaldo
      python3 respaldo.py --restaurar ARCH  (Windows) devolver el mundo a ese respaldo
+Con --avance, crear, --revisar y --restaurar cuentan por donde van (ver avance.py).
 ~/BlockHost/config.json -> "respaldos": {"conservar", "carpeta"};  ~/BlockHost/respaldos.json: cuales se revisaron y como salio el ultimo.
 """
 import contextlib
@@ -19,6 +20,7 @@ import errno, glob, gzip, hashlib, io, json, os, re, shutil, socket, struct, sub
 from datetime import datetime
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import avance  # noqa: E402
 import perfil  # noqa: E402
 
 HOME = os.path.expanduser("~")
@@ -229,12 +231,20 @@ def _mundo_activo():
     return mundo if os.path.isfile(os.path.join(SERVER, mundo, "level.dat")) else ""
 
 
-def revisar(ruta, mundo=""):
+@contextlib.contextmanager
+def _abrir_respaldo(ruta, paso):
+    """El respaldo ya sin comprimir. El avance es lo que se lleva leido del archivo."""
+    with open(ruta, "rb") as f:
+        with gzip.GzipFile(fileobj=avance.Leido(f, avance.Medidor(paso, os.fstat(f.fileno()).st_size)), mode="rb") as g:
+            yield g
+
+
+def revisar(ruta, mundo="", paso="revisar"):
     """Lee el respaldo entero (el .gz trae su propia huella). -> "" si sirve, o que tiene mal."""
     level = f"{os.path.basename(SERVER)}/{mundo}/level.dat" if mundo else None
     esta = False
     try:
-        with gzip.open(ruta) as g:
+        with _abrir_respaldo(ruta, paso) as g:
             with tarfile.open(fileobj=g, mode="r|") as t:
                 for m in t:
                     if m.name == level:
@@ -314,6 +324,7 @@ def _guardado_en_pausa(quieto):
     rcon = conectar_rcon()
     try:
         if rcon:
+            avance.decir("guardar")
             rcon.cmd("say Respaldo del mundo en curso, puede ir un poco lento...")
             rcon.cmd("save-off")
             log("Minecraft guardó el mundo: " + rcon.cmd("save-all flush", 120).strip())
@@ -343,19 +354,47 @@ def _reanudar_guardado(rcon):
     return False
 
 
-def _comprimir_linux(archivo):
+BLOQUE_TAR, REGISTRO_TAR, AVISA_CADA = 512, 10240, 100          # tar escribe registros de 10 KB y avisa cada 100: 1 MB
+
+
+def _pesa(en_tar=False):
+    """Bytes de lo que se va a copiar. `en_tar`: como los cuenta tar, con la cabecera de cada archivo y en bloques."""
+    total = 0
+    for nombre in os.listdir(SERVER):
+        if nombre in EXCLUIR:
+            continue
+        ruta = os.path.join(SERVER, nombre)
+        for r in [ruta, *(os.path.join(c, n) for c, subcarpetas, archivos in os.walk(ruta) for n in subcarpetas + archivos)]:
+            with contextlib.suppress(OSError):          # se borro mientras se contaba
+                n = 0 if os.path.isdir(r) else os.lstat(r).st_size
+                total += (1 + -(-n // BLOQUE_TAR)) * BLOQUE_TAR if en_tar else n
+    return total
+
+
+def _orden_tar(archivo):
     excl = [f"--exclude={os.path.basename(SERVER)}/{e}" for e in EXCLUIR]
     # nice/ionice: baja prioridad para no causar lag
-    r = subprocess.run(["nice", "-n", "19", "ionice", "-c3", "tar", "czf", archivo, *excl,
-                        "-C", os.path.dirname(SERVER), os.path.basename(SERVER)], capture_output=True, text=True)
+    return ["nice", "-n", "19", "ionice", "-c3", "tar", "-czf", archivo, f"--checkpoint={AVISA_CADA}", "--checkpoint-action=echo=%u", *excl,
+            "-C", os.path.dirname(SERVER), os.path.basename(SERVER)]
+
+
+def _comprimir_linux(archivo):
+    medidor, errores = avance.Medidor("copiar", _pesa(en_tar=True)), []
+    with subprocess.Popen(_orden_tar(archivo), stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, encoding="utf-8", errors="replace") as p:
+        for linea in p.stderr:
+            m = re.fullmatch(r"\S*tar: (\d+)", linea.strip())
+            if m:
+                medidor.hasta(int(m.group(1)) * REGISTRO_TAR)
+            else:
+                errores.append(linea)
     # tar devuelve 1 si un archivo cambio mientras copiaba: el respaldo sigue siendo util
-    if r.returncode > 1:
-        raise RuntimeError(r.stderr.strip()[:500])
+    if p.returncode > 1:
+        raise RuntimeError("".join(errores).strip()[:500])
 
 
 def _comprimir_windows(archivo):
     """Como tar czf, pero con Python (Windows no siempre trae tar con gzip)."""
-    raiz = os.path.basename(SERVER)
+    raiz, medidor = os.path.basename(SERVER), avance.Medidor("copiar", _pesa())
     with tarfile.open(archivo, "w:gz", compresslevel=6) as t:
         t.add(SERVER, arcname=raiz, recursive=False)
         for nombre in sorted(os.listdir(SERVER)):
@@ -365,7 +404,7 @@ def _comprimir_windows(archivo):
             es_mundo = os.path.isfile(os.path.join(ruta, "level.dat"))
             for r in _todo(ruta):
                 try:
-                    _meter(t, r, raiz + "/" + os.path.relpath(r, SERVER).replace(os.sep, "/"))
+                    _meter(t, r, raiz + "/" + os.path.relpath(r, SERVER).replace(os.sep, "/"), medidor)
                 except FileNotFoundError:          # se borro mientras se copiaba: ya no es parte del mundo
                     continue
                 except OSError as e:
@@ -387,17 +426,18 @@ def _todo(ruta):
                 yield os.path.join(carpeta, n)
 
 
-def _meter(t, ruta, nombre):
+def _meter(t, ruta, nombre, medidor):
     """Se lee antes de escribir en el tar: si el archivo no se puede leer, el tar no queda a medias."""
     if os.path.isdir(ruta):
         return t.add(ruta, arcname=nombre, recursive=False)
     with _abrir(ruta) as f:
         info = t.gettarinfo(arcname=nombre, fileobj=f)
         if info.size > EN_MEMORIA:
-            return t.addfile(info, f)
+            return t.addfile(info, avance.Leido(f, medidor, sumando=True))
         datos = f.read()
     info.size = len(datos)
     t.addfile(info, io.BytesIO(datos))
+    medidor.suma(len(datos))
 
 
 def _abrir(ruta):
@@ -467,6 +507,7 @@ def main():
         problema = _falta_espacio()
         if problema:
             _fallo(problema)
+        avance.decir("guardar", pasos=["guardar", "copiar", "comprobar", *(["segunda"] if opciones()["carpeta"] or _usbs() else [])])
         nombre = _crear()
         _anotar(ultimo={"hora": int(time.time()), "bien": True, "error": ""})
         _rotar(DESTINO, nombre, _estado()["revisados"])
@@ -486,7 +527,7 @@ def _crear():
                 break
         else:
             _fallo("El servidor se prendió o se apagó mientras se copiaba el mundo. Prueba otra vez.")
-        problema = revisar(parcial, mundo)
+        problema = revisar(parcial, mundo, "comprobar")
         if problema:
             _fallo(f"El respaldo no salió bien y no se guardó: {problema}")
         with open(parcial, "r+b") as f:
@@ -524,17 +565,22 @@ def _copiar_a_otras(nombre):
     if elegida:
         error = _copiar_a(_segunda(elegida), nombre)
         _anotar(copia={"hora": int(time.time()), "bien": not error, "error": error, "carpeta": elegida})
-    usbs = [] if WINDOWS else glob.glob(f"/media/{os.environ.get('USER', '')}/*/{SEGUNDA}") + glob.glob(f"/mnt/*/{SEGUNDA}")
-    for usb in usbs:
+    for usb in _usbs():
         if not elegida or os.path.realpath(usb) != os.path.realpath(_segunda(elegida)):
             _copiar_a(usb, nombre)
 
 
-def _huella(ruta, copia=None):
+def _usbs():
+    return [] if WINDOWS else glob.glob(f"/media/{os.environ.get('USER', '')}/*/{SEGUNDA}") + glob.glob(f"/mnt/*/{SEGUNDA}")
+
+
+def _huella(ruta, copia=None, medidor=None):
     h = hashlib.sha256()
     with open(ruta, "rb") as f:
         for trozo in iter(lambda: f.read(BLOQUE), b""):
             h.update(trozo)
+            if medidor:
+                medidor.suma(len(trozo))
             if copia:
                 copia.write(trozo)
     return h.hexdigest()
@@ -550,10 +596,11 @@ def _copiar_a(carpeta, nombre):
     try:
         for viejo in glob.glob(os.path.join(glob.escape(carpeta), "novamc-*.parcial")):
             os.remove(viejo)
+        medidor = avance.Medidor("segunda", 2 * os.path.getsize(os.path.join(DESTINO, nombre)))          # se copia y luego se vuelve a leer
         with open(parcial, "wb") as f:
-            huella = _huella(os.path.join(DESTINO, nombre), f)
+            huella = _huella(os.path.join(DESTINO, nombre), f, medidor)
             _asegurar(f)
-        if _huella(parcial) != huella:
+        if _huella(parcial, medidor=medidor) != huella:
             raise _Distinta()
         os.replace(parcial, os.path.join(carpeta, nombre))
     except OSError as e:
@@ -667,9 +714,8 @@ def _restaurar_desde(ruta, mundo, tmp, winsrv):
     print("1/4 Revisando el respaldo...", flush=True)
     prefijo = f"{raiz}/{mundo}/"
     try:
-        with tarfile.open(ruta, "r:gz") as t:
-            miembros = [m for m in t.getmembers() if m.name == prefijo[:-1] or m.name.startswith(prefijo)]
-            t.extractall(tmp, members=miembros, filter="data")
+        with _abrir_respaldo(ruta, "sacar") as g, tarfile.open(fileobj=g, mode="r:") as t:
+            t.extractall(tmp, members=(m for m in t if m.name == prefijo[:-1] or m.name.startswith(prefijo)), filter="data")
     except DANADO as e:
         _motivo(e)
         _no("No se pudo sacar el mundo del respaldo. No se cambió nada.")
@@ -677,11 +723,13 @@ def _restaurar_desde(ruta, mundo, tmp, winsrv):
     if not os.path.isfile(os.path.join(nuevo, "level.dat")):
         print("El respaldo no tiene un mundo. No se cambió nada."); sys.exit(1)
     estaba = bool(winsrv.proceso())
+    avance.decir("apagar")
     print("2/4 Apagando el servidor...", flush=True)
     if not winsrv.detener():
         print("No se pudo apagar el servidor. No se cambió nada."); sys.exit(1)
     fecha = datetime.now().strftime("%Y%m%d-%H%M%S")
     actual = os.path.join(SERVER, mundo)
+    avance.decir("cambiar")
     print(f"3/4 Cambiando el mundo (el actual se guarda como {mundo}-antes-de-restaurar-{fecha})...", flush=True)
     try:
         _cambiar_mundo(nuevo, actual, f"{actual}-antes-de-restaurar-{fecha}")
@@ -690,6 +738,7 @@ def _restaurar_desde(ruta, mundo, tmp, winsrv):
         _no("No se pudo cambiar el mundo. Quedó el de antes.")
     finally:
         if estaba:
+            avance.decir("prender")
             print("4/4 Prendiendo el servidor...", flush=True)
             winsrv.prender()
 
@@ -699,7 +748,7 @@ if __name__ == "__main__":
         if hasattr(_s, "reconfigure"):
             _s.reconfigure(encoding="utf-8", errors="replace")
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-    args = sys.argv[1:]
+    args = avance.tomar_opcion(sys.argv[1:])
     if args == ["--lista"]:
         lista()
     elif args == ["--opciones"]:

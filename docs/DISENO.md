@@ -299,6 +299,11 @@ Asi no hacen falta reglas especiales por tema para cada caso.
 - **Paso**: `.num-paso`, pildora celeste tenue de 12px encima del titulo ("Paso 1 de 2").
 - **Ayuda "?"**: `details.bv-necesito` con `.ayuda-q` (circulo de 20px con "?") y un texto corto; cerrado por defecto.
 
+- **Preguntas y avance** (`js/cambios.js`, `js/avance.js`): si nadie juega, lo que reinicia se hace sin
+  preguntar; con gente, una sola pregunta. Lo que borra o pierde datos pregunta siempre. Un trabajo largo
+  sale en `conAvance()`: titulo, pasos y barra. La barra solo sale con un porcentaje medido de verdad
+  (`/api/avance`); si no se puede medir, van solo los pasos.
+
 ## Apariencia (Ajustes > Apariencia)
 
 Color, tamano de letra, espacio y brillo se guardan en esta PC (`localStorage`, como el tema) y son un `data-...` en

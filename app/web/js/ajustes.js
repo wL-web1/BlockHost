@@ -184,7 +184,7 @@ definir("ajustes", {
     this.ajustes = el("div", { class: "ajustes-rejilla" }, el("p", { class: "muted" }, "Cargando..."));
     this.btnGuardar = boton("Guardar cambios", "guardar", "gris", () => this.guardarAjustes());
     this.iconoImg = el("img", { alt: "", width: 48, height: 48 }); this.imagenMensaje = el("img", { alt: "", width: 64, height: 64 });
-    const ayProps = ayuda("Dificultad, modo de juego y expulsar inactivos cambian al instante. Lo demás reinicia el servidor (1 a 3 minutos): tú eliges cuándo.");
+    const ayProps = ayuda("Dificultad, modo de juego y expulsar inactivos cambian al instante. Lo demás reinicia el servidor (1 a 3 minutos). Si hay gente jugando, te pregunta cuándo.");
     const nota = t => el("p", { class: "muted peq" }, t);
     const reinicia = () => alerta("INFO", "Este cambio reinicia el servidor", "Tú eliges: ahora, cuando no haya nadie o más tarde.");
     const grande = (icono, t, d, clase, fn) => el("button", { type: "button", class: "ctl ctl-boton " + (clase || ""), onclick: fn },

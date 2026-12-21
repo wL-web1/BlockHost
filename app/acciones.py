@@ -16,6 +16,7 @@ from nucleo import (
     anotar, guardar,
 )
 from ordenes import _gm, _ints, _jugador, _lista_agregar, _lista_blanca_activa, _lista_quitar, _mc, _mc_windows, _num, _rcon, _texto
+import progreso
 from paso import TUNEL_URL, cambiar_paso
 from red import _wol, red_casa
 from respaldos import poner_opciones
@@ -29,6 +30,17 @@ from versiones import EULA_URL
 def abrir_eula():
     abrir_url(EULA_URL)
     return {"ok": True}
+
+
+def _restaurar(archivo):
+    codigo, out, err = SESION.ejecutar(f"python3 ~/BlockHost/respaldo.py --revisar {archivo} --avance", timeout=1800)
+    if codigo:          # antes de apagar nada
+        return codigo, out, err
+    with turno():
+        if SESION.modo == "windows":
+            return SESION.ejecutar(f"python3 ~/BlockHost/respaldo.py --restaurar {archivo} --avance", timeout=1800)
+        ruta = f"/home/{SESION.usuario}/" + SESION.en_casa("respaldos", archivo)
+        return SESION.root(f"bash /home/{SESION.usuario}/BlockHost/restaurar.sh {shlex.quote(ruta)}", timeout=1800)
 
 
 def accion(d):
@@ -105,23 +117,16 @@ def accion(d):
         anotar(f"teletransporte: {cmd}")
         return 0, _rcon(cmd)
     if tipo == "respaldo_ahora":
-        with turno():
-            codigo, out, err = SESION.ejecutar("python3 ~/BlockHost/respaldo.py", timeout=1800)
+        with turno(), progreso.trabajo("guardar", "copiar", "comprobar"):
+            codigo, out, err = SESION.ejecutar("python3 ~/BlockHost/respaldo.py --avance", timeout=1800)
         anotar(f"respaldo manual -> {'ok' if codigo == 0 else 'error'}")
         return codigo, (out + err).strip()[-500:]
     if tipo == "restaurar":
         archivo = d.get("archivo")
         if not (isinstance(archivo, str) and RESPALDO_OK.match(archivo)):
             raise ValueError("Ese respaldo no es válido. Elige otro de la lista.")
-        codigo, out, err = SESION.ejecutar(f"python3 ~/BlockHost/respaldo.py --revisar {archivo}", timeout=1800)
-        if codigo:          # antes de apagar nada
-            return codigo, (out + err).strip()[-600:]
-        with turno():
-            if SESION.modo == "windows":
-                codigo, out, err = SESION.ejecutar(f"python3 ~/BlockHost/respaldo.py --restaurar {archivo}", timeout=1800)
-            else:
-                ruta = f"/home/{SESION.usuario}/" + SESION.en_casa("respaldos", archivo)
-                codigo, out, err = SESION.root(f"bash /home/{SESION.usuario}/BlockHost/restaurar.sh {shlex.quote(ruta)}", timeout=1800)
+        with progreso.trabajo("revisar", "sacar", "apagar", "cambiar", "prender"):
+            codigo, out, err = _restaurar(archivo)
         anotar(f"MUNDO RESTAURADO desde {archivo} -> {'ok' if codigo == 0 else 'error'}")
         return codigo, (out + err).strip()[-600:]
     if tipo == "borrar_respaldo":
@@ -139,7 +144,8 @@ def accion(d):
             raise ValueError("Ese respaldo no es válido. Elige otro de la lista.")
         os.makedirs(COPIAS_PC, exist_ok=True)
         destino = os.path.join(COPIAS_PC, archivo)
-        SESION.bajar(f"respaldos/{archivo}", destino + ".parcial")
+        with progreso.trabajo("bajar"):
+            SESION.bajar(f"respaldos/{archivo}", destino + ".parcial")
         os.replace(destino + ".parcial", destino)
         anotar(f"respaldo copiado a esta PC: {archivo}")
         return 0, f"Copiado a {destino}"

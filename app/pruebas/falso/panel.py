@@ -190,7 +190,7 @@ class Panel:
     """Un BlockHost de mentira con su estado en memoria. Se usa con `with` o con cerrar()."""
     ahora = AHORA
 
-    def __init__(self, modo="windows", servidor="prendido", vacio=False, guardados=(), linux=None, actualizacion=None, pendientes=(), puerto=0, otra_red=False, permiso="dueno", fluidez="bien", sin_internet=False, paso="cerrado", pin=None, tipo="fabric", novedades=(), con_modpack=False, varios=False):
+    def __init__(self, modo="windows", servidor="prendido", vacio=False, guardados=(), linux=None, actualizacion=None, pendientes=(), puerto=0, otra_red=False, permiso="dueno", fluidez="bien", sin_internet=False, paso="cerrado", pin=None, tipo="fabric", novedades=(), con_modpack=False, varios=False, trabajo=None):
         if modo not in MODOS or servidor not in SERVIDOR:
             raise ValueError(f"modo {MODOS} y servidor {SERVIDOR}")
         self.modo = None if modo == "entrada" else modo
@@ -203,6 +203,8 @@ class Panel:
         if varios:
             self.servidores.append({"id": "creativo", "nombre": "Creativo", "instalado": True, "prendido": True, "puerto": 25566, "pendientes": 1})
         self.abierto = "principal"
+        self.trabajo = trabajo                 # lo que contesta /api/avance: {"pasos": [...], "paso": 2, "pct": 43}
+        self.pausa = None                      # un threading.Event: las acciones no contestan hasta que se suelte
         self.tipo, self.novedades = tipo, [dict(n) for n in novedades]
         self.bitacora = [] if vacio else [
             {"hora": AHORA - 300, "id": "b2", "pc": "PC-DE-JUAN", "tipo": "whitelist", "bien": True, "dato": "Beto_99", "frase": "Cambió la lista blanca"},
@@ -637,6 +639,7 @@ RUTAS = {
     ("GET", "/api/paso"): Panel.ver_paso,
     ("GET", "/api/estado"): Panel.estado,
     ("GET", "/api/servidores"): Panel.ver_servidores,
+    ("GET", "/api/avance"): lambda p, d: {"trabajo": p.trabajo},
     ("GET", "/api/procesos"): Panel.ver_procesos,
     ("GET", "/api/jugadores"): Panel.ver_jugadores,
     ("GET", "/api/respaldos"): Panel.ver_respaldos,
@@ -717,7 +720,10 @@ class _Manejador(S.Manejador):
         visto = self.headers.get(S.CABECERA_SERVIDOR)
         if visto and visto != self.server.panel.abierto and self.path not in ("/api/servidores", "/api/proyecto", "/api/sesion", "/api/ping", "/api/actualizacion"):
             return self._json({"error": "otro_servidor"}, 409)
-        codigo, datos = self.server.panel.responder(self.command, self.path.split("?")[0], cuerpo)
+        panel = self.server.panel
+        if self.path == "/api/accion" and panel.pausa:
+            panel.pausa.wait(20)
+        codigo, datos = panel.responder(self.command, self.path.split("?")[0], cuerpo)
         self._json(datos, codigo)
 
     def do_GET(self):

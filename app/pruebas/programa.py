@@ -12,7 +12,7 @@ APP = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 if APP not in sys.path:
     sys.path.insert(0, APP)
 
-PARTES = ("servidor", "nucleo", "ventanas", "lugar", "sesiones", "ordenes", "red", "conexion", "diagnostico", "diario", "pasos", "cambios", "imagenes",
+PARTES = ("servidor", "nucleo", "ventanas", "lugar", "sesiones", "ordenes", "red", "conexion", "diagnostico", "progreso", "diario", "pasos", "cambios", "imagenes",
           "versiones", "modpacks", "traidos", "crear", "cambiar", "para_jugar", "actualizar", "autoapagado", "seguridad", "proyecto", "respaldos", "acciones", "reporte", "paso", "amigo", "pin", "varios")
 
 

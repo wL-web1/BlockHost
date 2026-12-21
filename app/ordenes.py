@@ -6,6 +6,7 @@ import shlex
 import time
 
 import perfil
+import progreso
 from nucleo import CONFIG, NOMBRE_OK, REMOTO, anotar
 from sesiones import SESION, _winsrv
 
@@ -139,6 +140,7 @@ def _mirar_arranque_windows():
     w = _winsrv()
     if not w.proceso():
         return True, False, False
+    progreso.paso("prender", w.cuanto_carga())
     return False, w.puerto_abierto(), w.termino_de_prender()
 
 
@@ -147,7 +149,10 @@ def _mirar_arranque_linux():
     _, out, _ = SESION.ejecutar(f"systemctl show {SESION.servicio} -p ActiveState -p SubState --value; "
                                 f"p=$(sed -n 's/^server-port=//p' {srv}/server.properties 2>/dev/null | tr -dc 0-9); "
                                 f"ss -ltn \"sport = :${{p:-{perfil.PUERTO}}}\" | grep -c LISTEN; "
-                                f"grep -c 'Done (' {srv}/logs/latest.log 2>/dev/null || echo 0")
+                                f"grep -c 'Done (' {srv}/logs/latest.log 2>/dev/null || echo 0; "
+                                f"grep -o 'Preparing spawn area: [0-9]*%' {srv}/logs/latest.log 2>/dev/null | tail -n 1")
+    carga = re.search(r"spawn area: (\d+)%", out)          # lo dice Minecraft al preparar el mundo
+    progreso.paso("prender", carga and int(carga.group(1)))
     r = [*out.split(), "", "", "", ""]
     return r[0] in ("failed", "inactive") or r[1] == "auto-restart", r[2] not in ("", "0"), r[3] not in ("", "0")
 

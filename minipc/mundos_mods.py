@@ -8,7 +8,7 @@ BlockHost - mundos y mods del servidor (lo usa el panel; responde en JSON).
   props-volver JSON             pone los valores de antes tal como estaban (null = esa linea no existia)
   borrar-mundo NOMBRE           borra un mundo que NO es el activo
   quitar-mundo-nuevo NOMBRE     deshace la creacion de un mundo: lo borra solo si nadie ha jugado en el
-  duplicar ORIGEN DESTINO       copia un mundo
+  duplicar ORIGEN DESTINO       copia un mundo (con --avance cuenta por donde va, ver avance.py)
   renombrar ANTES DESPUES       cambia el nombre de la carpeta de un mundo (el panel apaga el servidor si es el activo)
   detalle NOMBRE                todos los datos de un mundo (version, semilla, reglas...) leidos de level.dat
   lista-guardar MUNDO           guarda la lista blanca actual dentro del mundo
@@ -39,6 +39,7 @@ import gzip, json, os, re, secrets, shutil, socket, struct, sys, urllib.parse, z
 from datetime import datetime, timedelta
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import avance  # noqa: E402
 import extras  # noqa: E402
 import internet  # noqa: E402
 import perfil  # noqa: E402
@@ -606,7 +607,12 @@ def duplicar(origen, destino):
         error(f"Ya existe algo llamado '{destino}'.")
     if shutil.disk_usage(SRV).free < tamano_mb(o) * 1048576 * 1.2:
         error("No hay espacio para la copia. Borra respaldos o mundos viejos.")
-    shutil.copytree(o, d + ".copiando", ignore=shutil.ignore_patterns("session.lock"))
+    medidor = avance.Medidor("mundo", int(tamano_mb(o) * 1048576))
+
+    def copiar(de, a):
+        shutil.copy2(de, a)
+        medidor.suma(os.path.getsize(a))
+    shutil.copytree(o, d + ".copiando", ignore=shutil.ignore_patterns("session.lock"), copy_function=copiar)
     os.rename(d + ".copiando", d)
     salir({"ok": True, "mensaje": f"Copia creada: '{destino}'."})
 
@@ -929,7 +935,7 @@ def errores():
 
 
 def main():
-    a = sys.argv[1:]
+    a = avance.tomar_opcion(sys.argv[1:])
     if not a:
         error("BlockHost no conoce esa opción. Actualízalo en todas tus PCs.")
     orden = a[0]

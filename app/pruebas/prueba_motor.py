@@ -304,6 +304,39 @@ class Motor(Base):
         self.assertTrue(self.S.servidor_arranca(20))
         self.assertTrue(self.en_linea())
 
+    def test_respaldar_y_restaurar_cuentan_por_donde_van(self):
+        """Los programas de verdad corriendo aparte: cada paso y cada porcentaje llegan a la app mientras trabajan."""
+        self.prender()
+        for i in range(12):
+            with open(casa.ruta("world", "region", f"r.{i}.7.mca"), "wb") as f:
+                f.write(os.urandom(700_000))
+        progreso, vistos = self.S.modulos["progreso"], []
+        paso = progreso.paso
+
+        def ver(*a):
+            paso(*a)
+            vistos.append((progreso.ver()["trabajo"] or {}).get("paso"))
+            pcts.setdefault(vistos[-1], []).append((progreso.ver()["trabajo"] or {}).get("pct"))
+        for datos, pasos, medidos in (({"tipo": "respaldo_ahora"}, [1, 2, 3], (2, 3)), (None, [1, 2, 3, 4, 5], (1, 2))):
+            pcts, vistos[:] = {}, []
+            datos = datos or {"tipo": "restaurar", "archivo": self.S.ver_respaldos()["respaldos"][0]["archivo"]}
+            with mock.patch.object(progreso, "paso", ver):
+                codigo, msg = self.S.accion(datos)
+            self.assertEqual((codigo, "@@AVANCE" in msg), (0, False), msg)
+            self.assertEqual(list(dict.fromkeys(vistos)), pasos)
+            for n in medidos:
+                self.assertGreater(len(set(pcts[n])), 5, (datos["tipo"], n))
+                self.assertEqual(pcts[n], sorted(pcts[n]))
+        self.assertEqual(progreso.ver(), {"trabajo": None})
+
+    def test_un_cambio_dice_sus_tres_pasos(self):
+        progreso, vistos = self.S.modulos["progreso"], []
+        paso = progreso.paso
+        with mock.patch.object(progreso, "paso", lambda *a: (paso(*a), vistos.append(progreso.ver()["trabajo"]))):
+            self.assertEqual(self.cambiar("ajustes_servidor", cambios={"pvp": "false"})[0], 0)
+        self.assertEqual({tuple(v["pasos"]) for v in vistos}, {("Apagar el servidor", "Hacer los cambios", "Prender el servidor")})
+        self.assertEqual(list(dict.fromkeys(v["paso"] for v in vistos)), [2, 3])
+
     def cortar(self, codigo):
         """Otro BlockHost empieza un cambio y su proceso muere de golpe a mitad (os._exit, como un corte de luz)."""
         programa = f"import sys, os; sys.path[:0] = [{APP!r}]\n" + textwrap.dedent("""

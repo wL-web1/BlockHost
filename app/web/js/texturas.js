@@ -69,7 +69,7 @@ definir("texturas", {
         el("label", { class: "fila-interruptor peq" }, el("span", {}, "Obligatorio para entrar"), el("span", { class: "espacio" }), sw),
         el("span", { class: "muted peq" }, aj["resource-pack-sha1"] ? "Con firma: el juego lo descarga una sola vez." : "Sin firma: el juego lo puede descargar cada vez."),
         el("div", { class: "carta-acciones" }, el("span", { class: "espacio" }),
-          boton("Quitar", "basura", "mini rojo", () => this.cambiar({ "resource-pack": "", "resource-pack-sha1": "", "require-resource-pack": "false" }, "El servidor dejará de mandar el paquete de texturas.", true)))] }));
+          boton("Quitar", "basura", "mini rojo", () => this.cambiar({ "resource-pack": "", "resource-pack-sha1": "", "require-resource-pack": "false" }, "El servidor dejará de mandar el paquete de texturas.")))] }));
     }
     vaciar(this.actual, cartas(lista, ["cuadro", "Sin paquete de texturas", "Elige uno y tus amigos lo ven al entrar.", verPopulares()], "c-mod"));
   },
@@ -106,7 +106,7 @@ definir("texturas", {
       t.exacta ? null : el("p", { class: "etiqueta-peligro peq" }, ico("alerta"), "No está hecho para la versión del servidor. Puede verse raro.")));
     if (obl === null) return;
     metaTexturas.poner(t.url, { titulo: m.titulo, icono: m.icono, autor: m.autor });
-    await this.cambiar({ "resource-pack": t.url, "resource-pack-sha1": t.sha1, "require-resource-pack": obl }, `Se pondrá "${t.titulo}" como paquete de texturas del servidor.`, false, t.titulo);
+    await this.cambiar({ "resource-pack": t.url, "resource-pack-sha1": t.sha1, "require-resource-pack": obl }, `Se pondrá "${t.titulo}" como paquete de texturas del servidor.`, t.titulo);
   },
   async usarEnlace() {
     const url = this.url.value.trim(), sha = this.sha.value.trim().toLowerCase();
@@ -115,11 +115,11 @@ definir("texturas", {
     if (sha && !/^[0-9a-f]{40}$/.test(sha)) return aviso("La firma SHA-1 debe tener 40 letras (a-f) y números.", "mal");
     const obl = await this.preguntarObligatorio("Usar un enlace propio", el("p", {}, nombreDeEnlace(url)));
     if (obl === null) return;
-    await this.cambiar({ "resource-pack": url, "resource-pack-sha1": sha, "require-resource-pack": obl }, `Se pondrá el paquete ${nombreDeEnlace(url)}.`, false, nombreDeEnlace(url).slice(0, 80));
+    await this.cambiar({ "resource-pack": url, "resource-pack-sha1": sha, "require-resource-pack": obl }, `Se pondrá el paquete ${nombreDeEnlace(url)}.`, nombreDeEnlace(url).slice(0, 80));
   },
-  async cambiar(cambios, texto, peligro, titulo) {
+  async cambiar(cambios, texto, titulo) {
     const datos = { tipo: "ajustes_servidor", cambios }; if (titulo) datos.titulo = titulo;
-    if (await cambioConReinicio(this, "Paquete de texturas", texto, "Cambiando el paquete de texturas...", datos, peligro)) {
+    if (await cambioConReinicio(this, "Paquete de texturas", texto, "Cambiando el paquete de texturas...", datos)) {
       await this.cargar().catch(() => {});
       if (!this.cajaRes.classList.contains("oculto")) this.buscar();
     }

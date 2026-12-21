@@ -1188,3 +1188,17 @@ body:not(.con-otras-pcs) .categoria[data-cat="otras"] { display: none; }
 .juego-m { text-decoration: line-through; }
 .juego-m.juego-n { text-decoration: underline line-through; }
 @media (max-width: 900px) { .plantillas { grid-template-columns: 1fr; } }
+
+/* ================================================================ avance de un trabajo largo */
+.avance { display: flex; flex-direction: column; gap: var(--e-4); }
+.avance-cab { display: flex; align-items: flex-start; gap: var(--e-3); }
+.avance-cab .girando { margin-top: 5px; color: var(--acento); }
+.avance-cab p { margin: 2px 0 0; }
+.avance-cuerpo { display: flex; flex-direction: column; gap: var(--e-4); }
+.avance-cuerpo:empty { display: none; }
+.avance-cuerpo .num { min-width: 4ch; text-align: right; }
+.avance-pasos { display: flex; flex-wrap: wrap; gap: var(--e-2) var(--e-5); margin: 0; padding: 0; list-style: none; }
+.avance-pasos li { display: flex; align-items: center; gap: var(--e-2); color: var(--suave); }
+.avance-pasos .ahora { color: var(--texto); font-weight: var(--p-semi); }
+.avance-pasos .hecho .paso-num { background: var(--ok-tenue); color: var(--ok); }
+.avance-pasos .ahora .paso-num { background: var(--acento); color: var(--sobre-acento); }

@@ -22,10 +22,12 @@ SERVICIO y ID son de un servidor de Minecraft (ver perfil.py). Root solo hace `s
 
 Solo libreria estandar.
 """
+import json
 import os
 import re
 import subprocess
 import sys
+import threading
 
 DIR_LIB = "/usr/local/lib/blockhost"
 PYTHON = "/usr/bin/python3"
@@ -44,6 +46,7 @@ RE_MUNDO = re.compile(r"^[A-Za-z0-9_ -]{1,64}$")
 RE_HORA = re.compile(r"^([01][0-9]|2[0-3]):[0-5][0-9]\Z")
 RE_NUM = re.compile(r"^[0-9]{1,9}$")
 RE_NICE = re.compile(r"^-?[0-9]{1,2}$")
+LIMITE_S = 3600
 CARPETAS_BIN = ("/usr/bin", "/bin", "/usr/sbin", "/sbin")
 ENTORNO = {"PATH": "/usr/sbin:/usr/bin:/sbin:/bin", "LANG": "C.UTF-8"}
 MENSAJE_NO = "Orden no permitida."
@@ -214,7 +217,36 @@ def construir(argv, env=None, sis=None):
 
 
 # ------------------------------------------------------------------ restaurar (corre COMO EL USUARIO)
-def restaurar_como_usuario(archivo, casa, uid, fecha=None, salida=print):
+MARCA = "@@AVANCE "              # la misma de avance.py, que aqui no se puede importar: este archivo va solo y es de root
+
+
+def _decir(texto):
+    print(texto, flush=True)          # sin flush, por un tubo llegaria todo al final
+
+
+def _avance(paso, pct=None, salida=_decir):
+    salida(MARCA + json.dumps({"paso": paso, "pct": pct, "pasos": ["revisar", "apagar", "sacar", "cambiar", "prender"]}))
+
+
+class _Leido:
+    """El respaldo abierto, que dice cada vez que se lee otro 1 %."""
+
+    def __init__(self, f, salida):
+        self.f, self.salida, self.total, self.dicho = f, salida, os.fstat(f.fileno()).st_size, None
+
+    def read(self, n=-1):
+        datos = self.f.read(n)
+        pct = min(100, self.f.tell() * 100 // self.total) if self.total else None
+        if pct != self.dicho:
+            self.dicho = pct
+            _avance("sacar", pct, self.salida)
+        return datos
+
+    def __getattr__(self, nombre):
+        return getattr(self.f, nombre)
+
+
+def restaurar_como_usuario(archivo, casa, uid, fecha=None, salida=_decir):
     """Cambia el mundo por el del respaldo. Se llama con los permisos del usuario, nunca como root."""
     import shutil
     import tarfile
@@ -247,16 +279,13 @@ def restaurar_como_usuario(archivo, casa, uid, fecha=None, salida=print):
     tmp = tempfile.mkdtemp(prefix=".restaurar-", dir=casa)
     try:
         salida("1/3 Revisando el respaldo...")
-        with tarfile.open(archivo, "r:gz") as tf:
-            miembros = []
-            for m in tf.getmembers():
+        with open(archivo, "rb") as f, tarfile.open(fileobj=_Leido(f, salida), mode="r:gz") as tf:
+            for m in tf:                # de una pasada: todo va a la carpeta temporal, que se borra si algo no cuadra
                 n = m.name.rstrip("/")
                 if n != prefijo and not n.startswith(prefijo + "/"):
                     continue
                 if os.path.isabs(n) or ".." in n.split("/") or not (m.isreg() or m.isdir()):
                     raise Rechazo("El respaldo tiene archivos raros. No se cambió nada.")
-                miembros.append(m)
-            for m in miembros:
                 m.mode &= 0o777
                 try:
                     tf.extract(m, tmp, filter="data")
@@ -267,6 +296,7 @@ def restaurar_como_usuario(archivo, casa, uid, fecha=None, salida=print):
             raise Rechazo("El respaldo no tiene un mundo. No se cambió nada.")
         fecha = fecha or time.strftime("%Y%m%d-%H%M%S")
         antes = destino_mundo + "-antes-de-restaurar-" + fecha
+        _avance("cambiar", salida=salida)
         salida("2/3 Cambiando el mundo (el actual se guarda como %s-antes-de-restaurar-%s)..." % (mundo, fecha))
         hubo = os.path.lexists(destino_mundo)
         if hubo:
@@ -279,6 +309,7 @@ def restaurar_como_usuario(archivo, casa, uid, fecha=None, salida=print):
             raise
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
+    _avance("prender", salida=salida)          # eso lo hace root en cuanto esto termine
     salida("Mundo restaurado desde %s." % os.path.basename(archivo))
 
 
@@ -290,6 +321,20 @@ def _preparar_usuario(sis, nombre):
     except (AttributeError, OSError):
         grupos = [gid]
     return uid, gid, casa, grupos
+
+
+def _correr(args, **kw):
+    """-> (lo que dijo, codigo). Las lineas de avance salen en cuanto llegan."""
+    with subprocess.Popen(args, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, encoding="utf-8", errors="replace", **kw) as p:
+        reloj = threading.Timer(LIMITE_S, p.kill)
+        reloj.start()
+        dicho = []
+        try:
+            for linea in p.stdout:
+                print(linea, end="", flush=True) if linea.startswith(MARCA) else dicho.append(linea)
+        finally:
+            reloj.cancel()
+    return "".join(dicho), p.returncode
 
 
 def ejecutar(pasos, sis=None):
@@ -317,10 +362,8 @@ def ejecutar(pasos, sis=None):
             kw = {"user": uid, "group": gid, "extra_groups": grupos}
             entorno.update(HOME=casa, USER=extra, LOGNAME=extra)
         try:
-            r = subprocess.run(args, capture_output=True, encoding="utf-8", errors="replace", timeout=3600, stdin=subprocess.DEVNULL,
-                               cwd="/", env=entorno, **kw)
-            salida, rc = r.stdout + r.stderr, r.returncode
-        except (OSError, subprocess.TimeoutExpired) as e:
+            salida, rc = _correr(args, cwd="/", env=entorno, **kw)
+        except OSError as e:
             salida, rc = str(e), 1
         if salida:
             texto.append(salida.rstrip("\n"))
@@ -360,6 +403,8 @@ def main(argv):
     except Rechazo as e:
         print(str(e), file=sys.stderr)
         return 2
+    if argv[0] == "restaurar":
+        _avance("apagar")
     codigo, texto = ejecutar(pasos)
     if texto:
         print(texto)
