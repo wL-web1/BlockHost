@@ -261,9 +261,27 @@ async function pedirPwLinux(error) {
     el("p", { class: "muted peq" }, "Se pide una sola vez, para dejar esta PC lista."), error ? el("div", { class: "error", role: "alert" }, error) : null),
     [{ texto: "Cancelar", clase: "gris", valor: null }, { texto: "Continuar", valor: () => pw.value || null }]);
 }
+// en una red nueva (un cafe, la escuela) nadie mas puede manejar esta PC hasta que la persona diga que esa red es suya
+const TITULO_OTRA_RED = "Estás en otra red", TEXTO_OTRA_RED = "Por seguridad, tus otras PCs no pueden manejar esta PC desde aquí. Si estás en tu casa o confías en esta red, dilo.";
+async function confiarEnRed() {
+  try {
+    const r = await api("/api/agente/red", {});
+    if (r.ok) return true;
+    aviso(r.error || "No se pudo reconocer esta red. Prueba otra vez.", "mal");
+  } catch (e) { aviso(e.message, "mal"); }
+  return false;
+}
+async function pedirCodigo(cuerpo = {}) {
+  try { return await api("/api/agente/codigo", cuerpo); }
+  catch (e) {
+    if (!(e.datos && e.datos.otra_red)) throw e;
+    if (!await confirmar(TITULO_OTRA_RED, TEXTO_OTRA_RED, false, "Esta también es mi red") || !await confiarEnRed()) return null;
+    return api("/api/agente/codigo", cuerpo);
+  }
+}
 async function agregarOtraPC(alTerminar) {
   let r;
-  try { r = sesionInfo.agente || estaPCDaCodigos() ? await api("/api/agente/codigo", {}) : await prepararEstaPC(); }
+  try { r = sesionInfo.agente || estaPCDaCodigos() ? await pedirCodigo() : await prepararEstaPC(); }
   catch (e) { if (e.message !== "Sin sesion") aviso(e.message, "mal"); return; }
   if (!r) return;
   if (!r.codigo) return aviso(r.error || "No se pudo crear el código.", "mal");
@@ -277,7 +295,7 @@ async function agregarOtraPC(alTerminar) {
       alVencer: () => {
         codigo.classList.add("vencido"); cuenta.textContent = "El código venció.";
         vaciar(pie, boton("Nuevo código", "reiniciar", "mini", async () => {
-          try { const n = await api("/api/agente/codigo", {}); if (n.codigo) pintar(n); else aviso(n.error || "No se pudo crear el código.", "mal"); }
+          try { const n = await pedirCodigo(); if (!n) return; if (n.codigo) pintar(n); else aviso(n.error || "No se pudo crear el código.", "mal"); }
           catch (e) { if (e.message !== "Sin sesion") aviso(e.message, "mal"); }
         }));
       } });

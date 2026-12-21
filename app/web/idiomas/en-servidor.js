@@ -421,6 +421,8 @@ IDIOMAS.agregar("en", {
   "La descarga llegó dañada y no se usó. Prueba otra vez más tarde.": "The download arrived damaged and wasn't used. Try again later.",
   "No se pudo descargar la actualización. Revisa tu internet.": "Couldn't download the update. Check your internet.",
   "Falta decir si se actualiza sola o no.": "Say whether it should update by itself or not.",
+  "Esta PC está en una red que no es la tuya, así que nadie más puede controlarla.": "This PC is on a network that isn't yours, so nobody else can control it.",
+  "No se pudo reconocer esta red. Revisa que la PC tenga internet.": "Couldn't recognize this network. Check that the PC has internet.",
   "Primero crea el reporte.": "Create the report first.",
   "BlockHost se actualiza solo.": "BlockHost updates itself.",
   "BlockHost ya no se actualiza solo. Te avisa cuando haya una versión nueva.": "BlockHost no longer updates itself. It tells you when there's a new version.",

@@ -35,6 +35,18 @@ class PruebaFlujos(pi.ConNavegador):
             self.assertIn("BlockHost-reporte", g.p.locator("#modal").inner_text())
             self.assertEqual(g.problemas(), [])
 
+    def test_en_otra_red_no_se_da_un_codigo_sin_confirmar(self):
+        with Panel(modo="agente", otra_red=True) as panel, self.navegador.abrir(panel) as g:
+            g.esperados.add("/api/agente/codigo")
+            confiadas = lambda: [c for c in panel.enviadas("/api/agente/red") if c is not None]      # None = solo pregunto
+            for paso in (*ajuste("otras"), "[data-cat=otras] .pie-cat .btn:last-child"):
+                g.tocar(paso)
+            self.assertEqual((confiadas(), panel.codigo), ([], None))
+            g.tocar(CONFIRMAR)
+            self.assertEqual(confiadas(), [{}])
+            g.p.locator("#modal .codigo").wait_for(state="visible")
+            self.assertEqual(g.problemas(), [])
+
 
 if __name__ == "__main__":
     unittest.main()

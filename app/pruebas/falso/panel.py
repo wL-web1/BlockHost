@@ -169,11 +169,12 @@ class Panel:
     """Un BlockHost de mentira con su estado en memoria. Se usa con `with` o con cerrar()."""
     ahora = AHORA
 
-    def __init__(self, modo="windows", servidor="prendido", vacio=False, guardados=(), linux=None, actualizacion=None, pendientes=(), puerto=0):
+    def __init__(self, modo="windows", servidor="prendido", vacio=False, guardados=(), linux=None, actualizacion=None, pendientes=(), puerto=0, otra_red=False):
         if modo not in MODOS or servidor not in SERVIDOR:
             raise ValueError(f"modo {MODOS} y servidor {SERVIDOR}")
         self.modo = None if modo == "entrada" else modo
         self.linux = modo == "local" if linux is None else linux      # sistema de ESTA PC (no el de la PC del servidor)
+        self.otra_red = otra_red
         self.agente = "a1b2" if modo == "agente" else None
         self.servidor, self.vacio, self.actualizacion = servidor, vacio, actualizacion
         self.guardados = tuple(guardados) or (("a1b2",) if modo == "agente" else ())     # "a1b2", "dormida", "huella" o "ip"
@@ -272,7 +273,13 @@ class Panel:
         id_ag = d.get("id") or "a1b2"
         return {"ok": True, "id": id_ag, "nombre": AGENTES[id_ag]}
 
+    def confiar_red(self, d):
+        self.otra_red = False
+        return {"ok": True}
+
     def dar_codigo(self, d):
+        if self.otra_red:
+            return 409, {"error": "Esta PC está en una red que no es la tuya, así que nadie más puede controlarla.", "otra_red": True}
         self.codigo = "482915"
         return {"ok": True, "codigo": self.codigo, "expira_s": 300, "nombre": "PC-SALA"}
 
@@ -499,6 +506,8 @@ RUTAS = {
     ("GET", "/api/diagnostico"): Panel.diagnostico,
     ("GET", "/api/despertador"): Panel.despertador,
     ("GET", "/api/windows"): Panel.ver_windows,
+    ("GET", "/api/agente/red"): lambda p, d: {"casa": not p.otra_red},
+    ("POST", "/api/agente/red"): Panel.confiar_red,
     ("GET", "/api/agente/pcs"): lambda p, d: {"pcs": p.pcs, "yo": "local"},
     ("GET", "/api/agente/codigo_estado"): lambda p, d: {"codigo": p.codigo, "expira_s": 300 if p.codigo else 0, "conectada": None},
     ("POST", "/api/login"): Panel.login,

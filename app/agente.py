@@ -27,6 +27,7 @@ from http.server import ThreadingHTTPServer
 import pareo
 import raiz_cliente
 from descubrir import PUERTO_TLS, Anunciador
+from red_conocida import RedDeCasa
 
 CABECERA = "X-BlockHost-Credencial"
 ID_LOCAL = "local"                               # la credencial de la propia PC (agente-local.json)
@@ -42,6 +43,7 @@ MAX_SESIONES_POR_PC = 8                          # pareos a medio hacer de una s
 TOCAR_CADA_S = 300                               # "ultima vez vista" se guarda como mucho cada 5 min
 ACTUALIZAR_CADA_S = 6 * 3600
 PRIMERA_REVISION_S = 600
+OTRA_RED = "Esta PC está en una red que no es la tuya, así que nadie más puede controlarla."
 
 
 # ---------- datos de esta PC ----------
@@ -90,6 +92,7 @@ def info_anuncio(app, estado):
 class ServidorAgente(ThreadingHTTPServer):
     allow_reuse_address = False           # en Windows SO_REUSEADDR deja que otro programa use el mismo puerto
     daemon_threads = True
+    casa = None                           # RedDeCasa, si solo se atiende en las redes de la persona
 
     def __init__(self, direccion, manejador, ctx, anotar=None):
         self._ctx = ctx
@@ -141,6 +144,9 @@ class ServidorAgente(ThreadingHTTPServer):
             self._sale(client_address[0])
 
     def finish_request(self, request, client_address):
+        # fuera de las redes de la persona no se atiende a nadie mas que a esta misma PC
+        if self.casa and not client_address[0].startswith("127.") and not self.casa.en_casa():
+            raise ConnectionAbortedError
         request.do_handshake()
         super().finish_request(request, client_address)
 
@@ -182,6 +188,9 @@ def _caja():
 
 
 def _clase_manejador(app, estado):
+    def en_casa():
+        return estado["casa"] is None or estado["casa"].en_casa()
+
     class ManejadorAgente(app.Manejador):
         """El Manejador de siempre, pero con la credencial de PC en lugar del token + Host/Origin."""
         timeout = 60
@@ -258,6 +267,8 @@ def _clase_manejador(app, estado):
             if ruta == "/api/agente/codigo_estado":
                 cod = estado["codigos"]
                 return self._enviar({"codigo": cod.vigente(), "expira_s": cod.restante_s(), "conectada": estado["conectada"]})
+            if ruta == "/api/agente/red":
+                return self._enviar({"casa": en_casa()})
             if ruta == "/api/agente/bajar":
                 return self._bajar()
             return super().do_GET()
@@ -332,6 +343,14 @@ def _clase_manejador(app, estado):
                 return self._enviar({"error": "sin_acceso"}, 401)
             if ruta in ("/api/login", "/api/logout"):
                 return self._enviar({"error": "La PC del servidor lleva su propia sesión."}, 400)
+            if ruta == "/api/agente/red":                 # "Esta tambien es mi red": solo desde esta misma PC
+                if self._quien != ID_LOCAL:
+                    return self._enviar({"error": "Hazlo en la PC del servidor."}, 400)
+                if estado["casa"] and not estado["casa"].es_mia():
+                    return self._enviar({"ok": False, "error": "No se pudo reconocer esta red. Revisa que la PC tenga internet."})
+                return self._enviar({"ok": True})
+            if ruta == "/api/agente/codigo" and not en_casa():
+                return self._enviar({"error": OTRA_RED, "otra_red": True}, 409)
             if ruta == "/api/agente/codigo":
                 codigo = estado["codigos"].nuevo()
                 estado["conectada"] = None
@@ -464,14 +483,14 @@ def _credencial_local(datos):
     return secrets.token_urlsafe(32)
 
 
-def crear_servidor(app, datos, puerto=PUERTO_TLS, host="0.0.0.0"):
-    """Arma el servidor TLS del agente (sin arrancarlo). -> (servidor, estado)."""
+def crear_servidor(app, datos, puerto=PUERTO_TLS, host="0.0.0.0", casa=None):
+    """Arma el servidor TLS del agente (sin arrancarlo). casa: RedDeCasa (None = atiende en cualquier red). -> (servidor, estado)."""
     os.makedirs(datos, exist_ok=True)
     cert, llave, huella = pareo.generar_certificado(datos)
     yo = _identidad(datos)
     estado = {"codigos": pareo.Codigos(), "intentos": pareo.IntentosPorPC(), "pcs": pareo.PCsConAcceso(os.path.join(datos, "agente-pcs.json")),
               "huella": huella, "id": yo["id"], "nombre": yo["nombre"], "credencial_local": _credencial_local(datos),
-              "conectada": None, "sesiones": {}, "visto": {}, "lock": threading.Lock()}
+              "casa": casa, "conectada": None, "sesiones": {}, "visto": {}, "lock": threading.Lock()}
     ctx = _contexto_tls(cert, llave)
     manejador = _clase_manejador(app, estado)
     candidatos = [puerto] if puerto == 0 else [puerto] + [p for p in PUERTOS_RESERVA if p != puerto]
@@ -484,6 +503,7 @@ def crear_servidor(app, datos, puerto=PUERTO_TLS, host="0.0.0.0"):
             error = e
     else:
         raise error
+    srv.casa = casa
     estado["puerto"] = srv.server_address[1]
     pareo._guardar_json(os.path.join(datos, "agente-local.json"),
                         {"puerto": estado["puerto"], "huella": huella, "credencial": estado["credencial_local"]})
@@ -621,11 +641,11 @@ def main_agente(app):
         app.anotar(f"agente: {e}")
         raise
     app.SESION.usar(sesion)
-    srv, estado = crear_servidor(app, datos)
+    srv, estado = crear_servidor(app, datos, casa=RedDeCasa(datos, anotar=app.anotar))
     pareo._guardar_json(os.path.join(datos, "agente.lock"), {"puerto": estado["puerto"], "pid": os.getpid()})
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     try:
-        Anunciador(lambda: info_anuncio(app, estado)).iniciar()
+        Anunciador(lambda: info_anuncio(app, estado) if estado["casa"].en_casa() else None).iniciar()
     except OSError as e:
         app.anotar(f"agente: no se pudo responder busquedas en la red: {e}")
     threading.Thread(target=app.vigilar_pendientes, daemon=True).start()

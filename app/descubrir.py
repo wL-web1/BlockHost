@@ -64,7 +64,10 @@ class Anunciador:
         if not (isinstance(msg, dict) and msg.get("blockhost") == "buscar"
                 and msg.get("v") == 1):
             return
-        resp = {"blockhost": "agente", "v": 1, **self._info()}
+        info = self._info()
+        if info is None:                  # no esta en su red de casa: como si no estuviera
+            return
+        resp = {"blockhost": "agente", "v": 1, **info}
         self._sock.sendto(json.dumps(resp).encode("utf-8"), origen)
 
 

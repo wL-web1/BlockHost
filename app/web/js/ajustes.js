@@ -302,10 +302,13 @@ definir("ajustes", {
     if (!sesionInfo.agente && !estaPCDaCodigos())     // esta PC todavia no da codigos: nadie mas tiene acceso
       return vaciar(this.cajaOtras, vacioBonito("pcs", "Ninguna otra PC tiene acceso", "Toca Agregar otra PC para darle acceso a una."));
     let d;
-    try { d = await api("/api/agente/pcs"); }
+    let casa = true;
+    try { d = await api("/api/agente/pcs"); casa = (await api("/api/agente/red").catch(() => ({ casa: true }))).casa; }
     catch (e) { if (e.message !== "Sin sesion") vaciar(this.cajaOtras, alerta("AVISO", "No se pudo ver la lista de PCs", e.message)); return; }
     const pcs = d.pcs || [];
-    vaciar(this.cajaOtras, el("p", { class: "muted peq" }, "Estas PCs pueden manejar el servidor desde la red de tu casa."),
+    const otraRed = casa ? null : el("div", { class: "columna" }, alerta("AVISO", TITULO_OTRA_RED, TEXTO_OTRA_RED),
+      el("div", { class: "grupo-btn" }, boton("Esta también es mi red", "red", "mini", async () => { if (await confiarEnRed()) this.cargarOtras(); })));
+    vaciar(this.cajaOtras, otraRed, el("p", { class: "muted peq" }, "Estas PCs pueden manejar el servidor desde la red de tu casa."),
       pcs.length ? el("div", { class: "cartas lista-filas" }, pcs.map(p => {
         const yo = p.id === d.yo;
         return el("div", { class: "fila-item" }, orbe("monitor", yo ? "" : "gris"),

@@ -52,6 +52,8 @@ def _pedir_codigo_local(d, releer=None):
             st, cuerpo = _post_codigo(nuevo)
     if st == 200 and cuerpo.get("codigo"):
         return str(cuerpo["codigo"])
+    if st == 409 and cuerpo.get("otra_red"):
+        raise RuntimeError(cuerpo["error"])
     if st == 401:
         raise RuntimeError("Quedó abierto un BlockHost viejo en esta PC. " + REINICIAR_AGENTE)
     if st == 200:
