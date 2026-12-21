@@ -22,7 +22,7 @@ definir("inicio", {
     const invitar = boton("Invitar", "jugadores", "mini", () => irA("invitar")); invitar.id = "btnInvitar";
     this.jug = el("div");
     this.alertas = el("div", { class: "columna" });
-    this.lento = el("div");
+    this.lento = el("div"); this.fabric = el("div");
     this.estado = el("div"); this.salida = nuevaSalida();
     this.diag = el("div");
     this.noResponde = el("div");
@@ -43,6 +43,7 @@ definir("inicio", {
       this.diag,
       this.estado,
       this.lento,
+      this.fabric,
       this.alertas,
       resultado(this.salida),
       Tarjetas.crear({ entrar: this.tarjetaDirs, pasos: this.pasos, pc: this.tecnico, botones: Botones.crear(),
@@ -91,11 +92,13 @@ definir("inicio", {
   datosGuia() {
     const viejo = (k, ms) => { if (this[k] && Date.now() - this[k] < ms) return false; this[k] = Date.now(); return true; };
     const luego = () => Guia.pintar(this);
+    const verFabric = () => { if (this.instalado && soyDueno() && viejo("fabricHora", 60000)) Cargador.enInicio(this.fabric); };
     // sin servidor se vuelve a preguntar seguido: en cuanto se crea, sale el boton Prender
     if (this.instalado !== true && viejo("instHora", this.instalado === false ? 5000 : 60000))
       api("/api/instalado", {}).then(i => { this.instalado = !!(i.instalado || i.carpeta || i.servicio); }).catch(() => { this.instalado ??= null; })
-        .then(() => { if (ultimoEstado) this.pintarMc(ultimoEstado); });
+        .then(() => { if (ultimoEstado) this.pintarMc(ultimoEstado); verFabric(); });
     if (((this.p || {}).direcciones || []).some(d => d.nota === Paso.nota) && viejo("pasoHora", 1800000)) Paso.revisar().catch(() => {});
+    verFabric();
     if (viejo("botHora", 60000)) Botones.cargar();
     if (viejo("jugHora", 30000)) api("/api/jugadores").then(j => { ultimosJugadores = j; luego(); }).catch(() => {});
     if (viejo("respHora", 300000)) api("/api/respaldos").then(rs => { guardarInfoRespaldos(rs); luego(); }).catch(() => {});

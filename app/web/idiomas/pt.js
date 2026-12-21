@@ -3,6 +3,11 @@
 "use strict";
 // selector de idioma (Ajustes > Apariencia y pantallas de entrada)
 IDIOMAS.agregar("pt", {
+  "Hay un Fabric más nuevo": "Há um Fabric mais novo",
+  "Algunos mods nuevos lo piden. Tus mods y tus mundos se quedan igual.": "Alguns mods novos pedem isso. Seus mods e mundos ficam iguais.",
+  "Actualizar Fabric": "Atualizar Fabric",
+  "Actualizando Fabric...": "Atualizando Fabric...",
+  "La que tienes": "A que você tem",
   "Seguir": "Continuar",
   "En el servidor sale así: ": "No servidor aparece assim: ",
   "Quiero que alguien me ayude": "Quero que alguém me ajude",
@@ -602,7 +607,7 @@ IDIOMAS.agregar("pt", {
   [/^Minecraft (\S+) · (\S+)$/, "Minecraft $1 · $2"],
   [/^(\S+) · Minecraft (\S+)( \(beta\))?$/, "$1 · Minecraft $2$3"],
   [/^(\S+) (\S+), Minecraft (\S+)$/, "$1 $2, Minecraft $3"],
-  [/^Para que tus amigos entren por internet, instala Playit \(playit\.gg\) en esta PC\. Luego crea ahí un túnel Minecraft Java al puerto (\d+)\.$/, "Para seus amigos entrarem pela internet, instale o Playit (playit.gg) neste PC. Depois crie lá um túnel Minecraft Java para a porta $1."],
+  [/^Fabric pasa de la (\S+) a la (\S+)\. Si el servidor no prende con la nueva, vuelve solo a la de antes\.$/, "O Fabric passa da $1 para a $2. Se o servidor não ligar com a nova, volta sozinho para a de antes."],
   [/^Temas: (\d+)$/, "Temas: $1"],
   [/^Elige tu PC y Minecraft Java\. Deja el puerto (\d+) y toca Create tunnel\.$/, "Escolha seu PC e Minecraft Java. Deixe a porta $1 e toque em Create tunnel."],
   [/^No se pudo: (.+)$/, "Não deu certo: $t1"],

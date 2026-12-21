@@ -4,6 +4,11 @@
 "use strict";
 // selector de idioma (Ajustes > Apariencia y pantallas de entrada)
 IDIOMAS.agregar("en", {
+  "Hay un Fabric más nuevo": "There's a newer Fabric",
+  "Algunos mods nuevos lo piden. Tus mods y tus mundos se quedan igual.": "Some new mods need it. Your mods and worlds stay the same.",
+  "Actualizar Fabric": "Update Fabric",
+  "Actualizando Fabric...": "Updating Fabric...",
+  "La que tienes": "The one you have",
   "Seguir": "Continue",
   "En el servidor sale así: ": "On the server it shows as: ",
   "Quiero que alguien me ayude": "I want someone to help me",
@@ -603,7 +608,7 @@ IDIOMAS.agregar("en", {
   [/^Minecraft (\S+) · (\S+)$/, "Minecraft $1 · $2"],
   [/^(\S+) · Minecraft (\S+)( \(beta\))?$/, "$1 · Minecraft $2$3"],
   [/^(\S+) (\S+), Minecraft (\S+)$/, "$1 $2, Minecraft $3"],
-  [/^Para que tus amigos entren por internet, instala Playit \(playit\.gg\) en esta PC\. Luego crea ahí un túnel Minecraft Java al puerto (\d+)\.$/, "So your friends can join over the internet, install Playit (playit.gg) on this PC. Then create a Minecraft Java tunnel there to port $1."],
+  [/^Fabric pasa de la (\S+) a la (\S+)\. Si el servidor no prende con la nueva, vuelve solo a la de antes\.$/, "Fabric goes from $1 to $2. If the server won't start with the new one, it goes back by itself."],
   [/^Temas: (\d+)$/, "Topics: $1"],
   [/^Elige tu PC y Minecraft Java\. Deja el puerto (\d+) y toca Create tunnel\.$/, "Pick your PC and Minecraft Java. Leave port $1 and tap Create tunnel."],
   [/^No se pudo: (.+)$/, "It didn't work: $t1"],

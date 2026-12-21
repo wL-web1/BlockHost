@@ -1,22 +1,14 @@
 /* Crear un servidor (asistente) */
 "use strict";
 
-Object.assign(ICONOS, {      // iconos de los tipos de servidor (solo los usa esta pagina)
-  rayo: ["M13 2L4 14h7l-1 8 9-12h-7z"],
-  enchufe: ["M9 2v6M15 2v6", "M6 8h12v4a6 6 0 0 1-12 0z", "M12 18v4"],
-  pluma: ["M20 4C12 4 6 10 6 18v2", "M6 18c5 0 11-3 13-9", "M10 14h6"],
-  parche: ["M4 4h16v16H4z", "M4 12h16M12 4v16", "M7 7h.01M17 17h.01"],
-  yunque: ["M3 6h13a4 4 0 0 1-4 4h-1v3h2v3H8v-3h2v-3H8A5 5 0 0 1 3 6z", "M5 20h14", "M8 16l-1 4M16 16l1 4"],
-  martillo: ["M13 3l7 7-3 3-7-7z", "M11.5 8.5L3 17l3 3 8.5-8.5"]
-});
 const TIPOS_SRV = [
-  ["vanilla", "cubo", "Vanilla", "Minecraft tal cual, el oficial"],
-  ["paper", "rayo", "Paper", "Rápido, el más usado"],
-  ["purpur", "enchufe", "Purpur", "Como Paper, con más opciones"],
-  ["fabric", "pluma", "Fabric", "Mods ligeros"],
-  ["quilt", "parche", "Quilt", "Mods ligeros, compatible con Fabric"],
-  ["forge", "yunque", "Forge", "Mods grandes"],
-  ["neoforge", "martillo", "NeoForge", "Mods grandes, la versión nueva de Forge"]];
+  ["vanilla", "Vanilla", "Minecraft tal cual, el oficial"],
+  ["paper", "Paper", "Rápido, el más usado"],
+  ["purpur", "Purpur", "Como Paper, con más opciones"],
+  ["fabric", "Fabric", "Mods ligeros"],
+  ["quilt", "Quilt", "Mods ligeros, compatible con Fabric"],
+  ["forge", "Forge", "Mods grandes"],
+  ["neoforge", "NeoForge", "Mods grandes, la versión nueva de Forge"]];
 // La primera pregunta: que quieres jugar. `tipos` son los que sirven para eso; el primero ya viene elegido.
 // Un modpack trae su programa y su version: se elige en modpacks.js.
 const PARA_JUGAR = [
@@ -24,7 +16,7 @@ const PARA_JUGAR = [
   { id: "plugins", dibujo: "letrero", titulo: "Con plugins", texto: "Comandos y protecciones. Tus amigos no instalan nada.", tipos: ["paper", "purpur"] },
   { id: "mods", dibujo: "mesa", titulo: "Con mods", texto: "Cosas nuevas en el juego. Cada quien pone los mismos mods en su PC.", tipos: ["fabric", "quilt", "forge", "neoforge"] },
   { id: "modpack", dibujo: "paquete", titulo: "Un modpack", texto: "Muchos mods ya juntos. Cada quien pone el mismo modpack en su PC.", tipos: [] }];
-const NOMBRE_TIPO = Object.fromEntries(TIPOS_SRV.map(t => [t[0], t[2]]));
+const NOMBRE_TIPO = Object.fromEntries(TIPOS_SRV.map(t => [t[0], t[1]]));
 const CON_LOADER = new Set(["fabric", "quilt", "forge", "neoforge"]);
 const MODOS_TXT = { survival: "Supervivencia", creative: "Creativo", adventure: "Aventura" };
 const DIFICULTAD_TXT = { peaceful: "Pacífico", easy: "Fácil", normal: "Normal", hard: "Difícil" };
@@ -142,10 +134,10 @@ definir("instalar", {
   // con que programa: solo si para eso hay mas de uno
   pintarMotor() {
     const s = this.sel, tipos = TIPOS_SRV.filter(([v]) => s.para.tipos.includes(v));
-    vaciar(this.motor, tipos.length < 2 ? null : el("div", { class: "inst-tipos", role: "group", "aria-label": "Programa del servidor" }, tipos.map(([v, i, t, d]) =>
+    vaciar(this.motor, tipos.length < 2 ? null : el("div", { class: "inst-tipos", role: "group", "aria-label": "Programa del servidor" }, tipos.map(([v, t, d]) =>
       el("button", { type: "button", "aria-pressed": String(s.tipo === v), class: "inst-tipo" + (s.tipo === v ? " elegido" : ""), "data-tipo": v, "data-foco": "tipo " + v,
         onclick: () => { if (s.tipo === v) return; this.ponerTipo(v); this.pintarMotor(); this.cargarVersiones(); } },
-        el("span", { class: "inst-tipo-ico" }, ico(i)), el("span", { class: "inst-tipo-txt" }, el("b", {}, t), el("span", {}, d)),
+        dibujoTipo(v), el("span", { class: "inst-tipo-txt" }, el("b", {}, t), el("span", {}, d)),
         s.tipo === v ? el("span", { class: "inst-tipo-check" }, ico("check")) : null))));
   },
   // lo que se va a crear, en una linea; o por que todavia no se puede
@@ -154,7 +146,7 @@ definir("instalar", {
     if (problema) return vaciar(this.resumen, problema);
     if (this.esPack()) return vaciar(this.resumen, Modpacks.resumen(s.pack));
     if (!d) return vaciar(this.resumen, el("p", { class: "muted" }, el("span", { class: "girando" }), " Buscando la última versión..."));
-    vaciar(this.resumen, el("b", {}, `Minecraft ${s.version}`), el("span", { class: "muted" }, NOMBRE_TIPO[s.tipo]),
+    vaciar(this.resumen, dibujoTipo(s.tipo), el("b", {}, `Minecraft ${s.version}`), el("span", { class: "muted" }, NOMBRE_TIPO[s.tipo]),
       s.version === (this.listas[`${s.tipo}|${s.snapshots}`] || {}).recomendada ? el("span", { class: "pill ok" }, "Recomendada") : null, s.traido ? Traer.resumen(s.traido) : null);
   },
   versiones() {
@@ -163,7 +155,7 @@ definir("instalar", {
     this.buscar.addEventListener("input", () => this.pintarLista());
     const sw = interruptor(s.snapshots, { "aria-label": "Mostrar versiones de prueba" });
     sw.addEventListener("change", () => { s.snapshots = sw.checked; this.cargarVersiones(); });
-    this.lista = el("div", { class: "inst-lista", role: "group", "aria-label": "Versiones de Minecraft" });
+    this.lista = el("div", { class: "inst-lista", role: "group", "aria-label": "Versiones de Minecraft", onkeydown: ev => this.flechas(ev) });
     this.detalle = el("div", { class: "columna" });
     return el("div", { class: "inst-dos" },
       el("div", { class: "columna" }, el("div", { class: "inst-herr" }, this.buscar,
@@ -198,17 +190,29 @@ definir("instalar", {
     const q = this.buscar.value.trim().toLowerCase();
     const vs = r.versiones.filter(v => (!q || v.id.toLowerCase().includes(q)) && (!(s.traido || s.cambio) || Traer.sirve(s.traido || s.cambio, v.id)));
     if (!vs.length) return vaciar(this.lista, el("p", { class: "muted inst-cargando" }, q ? `Ninguna versión tiene "${q}".` : "No hay versiones."));
-    vaciar(this.lista, vs.map(v => el("button", { type: "button", "aria-pressed": String(v.id === s.version),
+    const parada = vs.some(v => v.id === s.version) ? s.version : vs[0].id, tuya = v => s.cambio && s.cambio.version === v.id && s.cambio.tipo === s.tipo;
+    vaciar(this.lista, vs.map(v => el("button", { type: "button", "aria-pressed": String(v.id === s.version), tabindex: v.id === parada ? "0" : "-1",
       class: "inst-ver" + (v.id === s.version ? " elegido" : ""), "data-v": v.id, onclick: () => { s.suya = true; this.elegirVersion(v.id); } },
       el("span", { class: "inst-ver-id" }, v.id), el("span", { class: "espacio" }),
-      v.recomendada ? el("span", { class: "pill ok" }, "Recomendada") : v.snapshot ? el("span", { class: "pill aviso" }, "De prueba") : null)));
+      tuya(v) ? el("span", { class: "pill" }, "La que tienes") : null,
+      v.recomendada ? el("span", { class: "pill ok" }, "Recomendada") : v.snapshot ? el("span", { class: "pill aviso" }, "De prueba") : null, ico("check", "inst-ver-check"))));
     if (enfocar) { const b = this.lista.querySelector(".elegido"); if (b) b.scrollIntoView({ block: "nearest" }); }
+  },
+  // la lista es una sola parada de Tab; dentro se camina con las flechas y se elige con Enter
+  flechas(ev) {
+    const filas = [...this.lista.querySelectorAll(".inst-ver")], i = filas.indexOf(document.activeElement);
+    const a = { ArrowDown: i + 1, ArrowUp: i - 1, Home: 0, End: filas.length - 1 }[ev.key];
+    if (i < 0 || a === undefined) return;
+    ev.preventDefault();
+    const va = filas[Math.min(Math.max(a, 0), filas.length - 1)];
+    filas.forEach(f => { f.tabIndex = f === va ? 0 : -1; });
+    va.focus();
   },
   async elegirVersion(v) {
     const s = this.sel;
     if (s.version !== v) s.loader = null;
     s.version = v;
-    this.lista.querySelectorAll(".inst-ver").forEach(b => { const si = b.dataset.v === v; b.classList.toggle("elegido", si); b.setAttribute("aria-pressed", String(si)); });
+    this.lista.querySelectorAll(".inst-ver").forEach(b => { const si = b.dataset.v === v; b.classList.toggle("elegido", si); b.setAttribute("aria-pressed", String(si)); b.tabIndex = si ? 0 : -1; });
     this.revisar(); this.pintarResumen(); vaciar(this.avisoVer);
     const clave = `${s.tipo}|${v}`;
     if (!this.detalles[clave]) {
@@ -309,8 +313,7 @@ definir("instalar", {
         p.anterior ? fila("Servidor anterior", p.anterior.split(/[\\/]/).pop()) : null,
         document.body.classList.contains("modo-windows") ? el("p", { class: "muted peq" }, "Si Windows pregunta, toca \"Permitir acceso\" para que tus amigos puedan entrar.") : null,
         p.mods_fallidos && p.mods_fallidos.length ? fila("Mods apagados o sin instalar", p.mods_fallidos.join(", ")) : null,
-        p.cambio ? null : el("p", { class: "muted peq" }, `Para que tus amigos entren por internet, instala Playit (playit.gg) en esta PC. Luego crea ahí un túnel Minecraft Java al puerto ${p.puerto || 25565}.`),
-        pie(boton("Ir a Inicio", "inicio", "", () => this.terminar(true)))));
+        pie(p.cambio ? null : boton("Invitar amigos", "jugadores", "gris", () => { this.terminar(true); irA("invitar"); }), boton("Ir a Inicio", "inicio", "", () => this.terminar(true)))));
     else if (p.fin) final = el("div", { class: "columna" }, alerta("CRITICO", "No se pudo terminar la instalación", sinTecnico(tr(p.error || p.texto))),
       el("p", { class: "muted peq" }, "Lo que ya se descargó se queda guardado. Corrige el problema y prueba otra vez."),
       pie(boton("Volver a los pasos", "volver", "gris", () => this.terminar(false))));

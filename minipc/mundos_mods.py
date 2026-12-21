@@ -899,8 +899,10 @@ def _url(url):
 
 
 def loader():
-    actual = version_loader()
+    actual = version_loader() if TIPO == "fabric" else None          # al cambiar de tipo quedan las librerias del de antes
     ultima = None
+    if not actual:
+        salir({"ok": True, "actual": None, "ultima": None, "hay_copia": False, "desactualizado": False})
     try:
         lista = json.loads(_url(f"https://meta.fabricmc.net/v2/versions/loader/{VERSION_MC}"))
         estables = [x["loader"]["version"] for x in lista if x.get("loader", {}).get("stable")]

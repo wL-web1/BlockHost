@@ -6,6 +6,7 @@ const COLOR_DIBUJO = {
   p: "#6cb544", P: "#4d9130", t: "#a9764c", T: "#875a37", m: "#c49358", M: "#96683a",
   h: "#58a044", H: "#3f7d33", g: "#a3aebb", G: "#7b8794", b: "#f7f4ea", B: "#d9d2be",
   a: "#4fb0ee", A: "#2580c4", r: "#d9534a", y: "#ffd95e", n: "#f29a3c", k: "#4b3524",
+  c: "#4dbfae", C: "#2f978a", v: "#cda2d8", z: "#a878b5", W: "#7f5690",
 };
 const DIBUJOS = {
   "fogata": [
@@ -249,13 +250,144 @@ const DIBUJOS = {
     ".....TTTTTTTTTTTTTTTTTTTTTT",
   ],
 };
+// el dibujo de cada tipo de servidor, de 16 x 16. Son nuestros: los logos de cada programa son marcas de otros
+const TIPOS_DIBUJO = {
+  "vanilla": [
+    "......pppp",
+    "....pppppppp",
+    "..pppPppppPppp",
+    "pppppppppppppppp",
+    "hhpppppPppppppHH",
+    "thhhpppppppHHHHT",
+    "tthhhhppppHHHHTT",
+    "tttthhhhHHHHTTTT",
+    "ttttthhhHHHTTTTT",
+    "tMttttthHTTTTkTT",
+    "ttttMtttTTTkTTTT",
+    "ttttttttTTTTTTTT",
+    "..ttMtttTTTkTT",
+    "....ttttTTTT",
+    "......ttTT",
+    "",
+  ],
+  "paper": [
+    "",
+    "..gggggggggg",
+    "..gbbbbbbbbgg",
+    "..gbAAAAbbbgBg",
+    "..gbbbbbbbbgggg",
+    "..gbbbbbbbbbbbg",
+    "..gbGGGGGGGGGbg",
+    "..gbbbbbbbbbbbg",
+    "..gbGGGGGGGbbbg",
+    "..gbbbbbbbbbbbg",
+    "..gbGGGGGGGGGbg",
+    "..gbbbbbbbbbbbg",
+    "..gbGGGGGbbbbbg",
+    "..gbbbbbbbbbbbg",
+    "..ggggggggggggg",
+    "",
+  ],
+  "purpur": [
+    "......vvvv",
+    "....vvvvvvvv",
+    "..vvvzvvvvzvvv",
+    "vvvvvvvvvvvvvvvv",
+    "zzvvvvvzvvvvvvWW",
+    "zzzzvvvvvvvWWWWW",
+    "zzzzzzvvvvWWWWWW",
+    "zzzzzzzzWWWWWWWW",
+    "zzzzzzzzWWWWWWWW",
+    "zWzzzzzzWWWWWzWW",
+    "zzzzWzzzWWWzWWWW",
+    "zzzzzzzzWWWWWWWW",
+    "..zzWzzzWWWzWW",
+    "....zzzzWWWW",
+    "......zzWW",
+    "",
+  ],
+  "fabric": [
+    "",
+    "..mmmmmmmmmm..g",
+    "..MMMMMMMMMM..g",
+    "...cccccccc...G",
+    "...CCCCCCCC...g",
+    "...cccccccc...g",
+    "...CCCCCCCCccc",
+    "...cccccccc..c",
+    "...CCCCCCCC..cg",
+    "...cccccccc..cg",
+    "...CCCCCCCC..cg",
+    "...cccccccc.cg",
+    "...CCCCCCCC..g",
+    "..mmmmmmmmmm.g",
+    "..MMMMMMMMMM.G",
+    "",
+  ],
+  "quilt": [
+    "",
+    ".MMMMMMMMMMMMMM",
+    ".MrrrraaaayyyyM",
+    ".MrbrrabaaybyyM",
+    ".MrrbraabayybyM",
+    ".MrrrraaaayyyyM",
+    ".MccccbbbbnnnnM",
+    ".McbccbkbbnbnnM",
+    ".MccbcbbkbnnbnM",
+    ".MccccbbbbnnnnM",
+    ".MaaaapppprrrrM",
+    ".MabaapbpprbrrM",
+    ".MaabappbprrbrM",
+    ".MaaaapppprrrrM",
+    ".MMMMMMMMMMMMMM",
+    "",
+  ],
+  "forge": [
+    "",
+    ".GGGGGGGGGGGGGG",
+    ".GggggGgggggggG",
+    ".GgggggggggGggG",
+    ".GGGGGGGGGGGGGG",
+    ".GggkkkkkkkkggG",
+    ".GgkkkkknkkkkgG",
+    ".GgkkknknnkkkgG",
+    ".GGkkknnnnkkkGG",
+    ".GgkknnyynnkkgG",
+    ".GgkknyyyynkkgG",
+    ".GgkknybbynkkgG",
+    ".GgMMMMMMMMMMgG",
+    ".GgmmmMmmmMmmgG",
+    ".GGGGGGGGGGGGGG",
+    "",
+  ],
+  "neoforge": [
+    "",
+    "...GGGGGGGGGG",
+    "..GggggggggggG",
+    "..GgbbggggggGG",
+    "..GggggggggggG",
+    "...GGGGmMGGGG",
+    ".......mM",
+    ".......mM",
+    ".......mM",
+    ".y.....mM.....y",
+    "...y...mM...y",
+    ".......mM",
+    "..rnnnnnnnnnnr",
+    "..rnyyyyyyyynr",
+    "..rrrrrrrrrrrr",
+    "",
+  ],
+};
+const dibujo = nombre => pixeles(nombre, DIBUJOS[nombre], 32, 18, "dibujo");
+const dibujoTipo = tipo => pixeles(tipo, TIPOS_DIBUJO[tipo], 16, 16, "dibujo-tipo");
 // una sola forma por color: los cuadritos seguidos de una fila se juntan en una tira
-function dibujo(nombre) {
+function pixeles(nombre, filas, ancho, alto, clase) {
   const svg = document.createElementNS(NS, "svg"), tiras = {};
-  DIBUJOS[nombre].forEach((fila, y) => {
+  filas.forEach((fila, y) => {
     for (const m of fila.matchAll(/([^.])\1*/g)) tiras[m[1]] = (tiras[m[1]] || "") + `M${m.index} ${y}h${m[0].length}v1h-${m[0].length}z`;
   });
-  svg.setAttribute("viewBox", "0 0 32 18"); svg.setAttribute("class", "dibujo"); svg.setAttribute("aria-hidden", "true"); svg.dataset.dibujo = nombre;
+  svg.setAttribute("viewBox", `0 0 ${ancho} ${alto}`); svg.setAttribute("class", clase); svg.setAttribute("aria-hidden", "true"); svg.dataset.dibujo = nombre;
   for (const [color, d] of Object.entries(tiras)) {
     const p = document.createElementNS(NS, "path"); p.setAttribute("fill", COLOR_DIBUJO[color]); p.setAttribute("d", d); svg.append(p);
   }

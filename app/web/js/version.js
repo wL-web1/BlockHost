@@ -19,11 +19,13 @@ const CambioVersion = {
     pag.resumen = el("div", { class: "inst-resumen" }); pag.sinRed = el("div"); pag.motor = el("div"); pag.avisoVer = el("div", { class: "columna" });
     this.mods = el("div", { class: "columna", role: "status" }); this.listo = false;
     vaciar(pag.contenido, pag.sinRed,
-      el("p", {}, "Ahora tienes ", el("b", {}, `Minecraft ${s.cambio.version} · ${NOMBRE_TIPO[s.cambio.tipo]}`)),
+      el("section", { class: "tarjeta version-ahora" }, dibujoTipo(s.cambio.tipo), el("div", { class: "columna apretada" }, el("span", { class: "muted peq" }, "Ahora tienes"),
+        el("b", {}, `Minecraft ${s.cambio.version} · ${NOMBRE_TIPO[s.cambio.tipo]}`)), el("span", { class: "espacio" }), this.cargador = el("div", { class: "version-cargador" })),
       tarjeta(null, null, "¿A cuál quieres cambiar?", pag.resumen, pag.motor, pag.versiones()),
       pag.avisoVer, this.mods,
       el("p", { class: "muted peq" }, "Primero se hace un respaldo. Si el servidor no prende, todo vuelve a quedar como estaba. Tarda de 5 a 15 minutos y nadie puede jugar mientras tanto."));
     pag.pintarMotor(); pag.cargarVersiones();
+    Cargador.enVersion(this.cargador);
   },
   igual(s) { return s.version === s.cambio.version && s.tipo === s.cambio.tipo; },
   // que pasa con cada mod: se mira cada vez que se elige otra version

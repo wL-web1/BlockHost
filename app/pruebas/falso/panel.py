@@ -192,7 +192,8 @@ class Panel:
     """Un BlockHost de mentira con su estado en memoria. Se usa con `with` o con cerrar()."""
     ahora = AHORA
 
-    def __init__(self, modo="windows", servidor="prendido", vacio=False, guardados=(), linux=None, actualizacion=None, pendientes=(), puerto=0, otra_red=False, permiso="dueno", fluidez="bien", sin_internet=False, paso="cerrado", pin=None, tipo="fabric", novedades=(), con_modpack=False, varios=False, trabajo=None, bedrock=None, botones=(), discord=False, guia=False):
+    def __init__(self, modo="windows", servidor="prendido", vacio=False, guardados=(), linux=None, actualizacion=None, pendientes=(), puerto=0, otra_red=False, permiso="dueno", fluidez="bien", sin_internet=False, paso="cerrado", pin=None, tipo="fabric", novedades=(), con_modpack=False, varios=False, trabajo=None, bedrock=None, botones=(), discord=False, guia=False, fabric_viejo=False):
+        self.fabric_viejo = fabric_viejo
         if modo not in MODOS or servidor not in SERVIDOR:
             raise ValueError(f"modo {MODOS} y servidor {SERVIDOR}")
         self.modo = None if modo == "entrada" else modo
@@ -751,7 +752,8 @@ RUTAS = {
     ("POST", "/api/traer/carpeta"): Panel.traer,
     ("POST", "/api/para_jugar"): Panel.para_jugar,
     ("POST", "/api/memoria"): _fijo(MEMORIA),
-    ("POST", "/api/loader"): _fijo({"ok": True, "actual": "0.16.9", "ultima": "0.16.14", "hay_copia": False, "desactualizado": True}),
+    ("POST", "/api/loader"): lambda p, d: {"ok": True, "actual": "0.16.9" if p.fabric_viejo else "0.16.14", "ultima": "0.16.14", "hay_copia": False, "desactualizado": p.fabric_viejo}
+    if p.tipo == "fabric" else {"ok": True, "actual": None, "ultima": None, "hay_copia": False, "desactualizado": False},
     ("POST", "/api/icono"): lambda p, d: {"png": "" if p.vacio else ICONO_SERVIDOR},
     ("POST", "/api/cabeza"): lambda p, d: {"img": "" if d["nombre"].startswith(".") else CARA},
     ("POST", "/api/imagen"): _fijo({"img": ICONO_MOD}),
