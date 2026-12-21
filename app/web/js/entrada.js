@@ -98,6 +98,7 @@ const bvCrearAqui = paso => infoLogin.puede_windows ? entrarWindows() : bvIrALog
 let loginVuelveA = null;     // a que paso del inicio vuelve el Volver del login
 $("#bvEstaPC").addEventListener("click", () => { loginVuelveA = "pregunta"; bvCrearAqui(); });
 $("#bvOtraPC").addEventListener("click", () => bvPaso("otra"));
+$("#bvInvitacion").addEventListener("click", () => pantallaControlar(volverAPaso("pregunta")));
 $("#bvSi").addEventListener("click", () => pantallaControlar(volverAPaso("otra")));
 $("#bvNo").addEventListener("click", () => bvPaso("instalar"));
 $("#bvInstalado").addEventListener("click", () => pantallaControlar(volverAPaso("instalar")));

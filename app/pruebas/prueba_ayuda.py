@@ -57,9 +57,9 @@ class PruebaInvitarAyudante(pi.ConNavegador):
             g.tocar(self.ABRIR)
             g.tocar("[data-camino=pc]")
             g.tocar("#modal [data-permiso=ayudante]")
-            g.tocar("#modal .pie-cat .btn")
+            g.tocar("#modal .botones .btn:last-child")
             g.p.locator("#modal .codigo").wait_for()
-            self.assertEqual([c[2] for c in panel.llamadas if c[1] == "/api/agente/codigo"][-1], {"permiso": "ayudante"})
+            self.assertEqual([c[2] for c in panel.llamadas if c[1] == "/api/agente/invitar"][-1], {"permiso": "ayudante", "dura": "siempre"})
 
     def test_dentro_del_juego_avisa_antes_de_dar_el_permiso(self):
         with Panel() as panel, self.navegador.abrir(panel) as g:

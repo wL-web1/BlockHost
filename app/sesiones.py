@@ -422,7 +422,7 @@ class HuellaCambiada(Exception):
 
 CABECERA_AGENTE = "X-BlockHost-Credencial"
 CABECERA_SERVIDOR = "X-Servidor"            # cual servidor de la PC: en la respuesta, el abierto; en la peticion, el que se ve en pantalla
-MOTIVOS = ("pausa",)                        # sin acceso por ahora: la PC no se olvida
+MOTIVOS = ("pausa", "vencida", "espera", "rechazada")          # por que no hay acceso (ver agente.py)
 NO_AGENTE = "Esto se hace en la PC del servidor."
 CONOCIDOS = pareo.ServidoresConocidos(os.path.join(DATOS, "servidores-agente.json"))
 

@@ -203,7 +203,7 @@ def _como_root():
     return hasattr(os, "geteuid") and os.geteuid() == 0
 
 
-def activar(pw, app, correr=subprocess.run, espera_s=15):
+def activar(pw, app, correr=subprocess.run, espera_s=15, pedir=None):
     """Deja el agente listo en esta PC y devuelve un codigo, con la misma forma que activar_agente_windows."""
     if _como_root():      # el agente correria como root: cualquier PC emparejada tendria root
         return {"ok": False, "error": NO_SUDO}
@@ -215,7 +215,7 @@ def activar(pw, app, correr=subprocess.run, espera_s=15):
                 return {"ok": False, "error": error}
         if not d:
             return {"ok": False, "error": "Esta PC no pudo prepararse. Prueba otra vez en un momento."}
-        codigo = app._pedir_codigo_local(d)
+        codigo = (pedir or app._pedir_codigo_local)(d)
         return {"ok": True, "codigo": codigo, "nombre": socket.gethostname(), "expira_s": 300}
     except Exception as e:
         app.anotar(f"activar agente (Linux): {type(e).__name__}")
@@ -255,7 +255,7 @@ def cli(argv, app):
         if not r.get("ok"):
             print(r.get("error") or NO_ACTIVO)
             return 1
-        print(f"\nTu PC: {r['nombre']}\n\n    Código:  {r['codigo']}\n\nEn la otra PC abre BlockHost, toca En otra PC y luego Sí")
+        print(f"\nTu PC: {r['nombre']}\n\n    Código:  {r['codigo']}\n\nEn la otra PC abre BlockHost y toca Tengo una invitación")
         print(f"(El código vale {r['expira_s'] // 60} minutos.)")
         return 0
     print("Uso: BlockHost --servidor | --codigo --json | --version", file=sys.stderr)

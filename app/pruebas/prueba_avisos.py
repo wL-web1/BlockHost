@@ -59,7 +59,7 @@ ACCIONES_ROTAS = (
     ("paquete para amigos", "/api/paquete/guardar", (pi.INVITAR, "#paqueteAmigos .btn"), {}),
     ("datos de un mundo", "/api/mundos/detalle", (menu("mundo"), ".c-mundo .carta-acciones .btn-solo"), {}),
     ("elegir texturas", "/api/texturas/elegir", (menu("contenido"), "#tab-texturas", TIENDA.format("texturas"), "#pag-texturas .c-tienda .carta-acciones .btn"), {}),
-    ("dar un codigo", "/api/agente/codigo", (*ajuste("otras"), "[data-cat=otras] .pie-cat .btn:last-child"), {"modo": "agente"}),
+    ("invitar", "/api/agente/invitar", (*ajuste("otras"), "[data-cat=otras] .pie-cat .btn:last-child", "#modal .botones .btn:last-child"), {"modo": "agente"}),
     ("probar Discord", "/api/accion", (*ajuste("avisos"), ".cat-panel[data-cat=avisos] .tarjeta-cab .btn"), {"discord": True}),
     ("crear el servidor", "/api/accion", (*pi.CON_PLUGINS, "#instEula", ".inst-pie .btn.grande"), {"servidor": "sin crear", "vacio": True}),
     ("entrar con codigo", "/api/agente/emparejar", (*pi.CON_CODIGO, pi.codigo("111111"), "#cajaConectar .btn.grande"), {"modo": "entrada"}),

@@ -60,19 +60,22 @@ const medidaDe = pc => new Set(pc.permiso === "medida" ? pc.puede : pc.permiso =
 
 // al invitar: "¿Qué podrá hacer?". alCambiar(permiso, lista de interruptores)
 function elegirPermiso(inicial) {
-  const nota = el("p", { class: "muted peq centro" }), suyos = medidaDe({}), medida = cajaMedida(suyos), eleccion = { permiso: inicial, puede: suyos };
+  const nota = el("p", { class: "muted peq centro" }), suyos = medidaDe({}), medida = cajaMedida(suyos), eleccion = { permiso: inicial, puede: suyos, dura: "siempre" };
+  const sel = el("select", { id: "durAcceso", onchange: () => { eleccion.dura = sel.value; } }, DURACIONES.map(([v, t]) => el("option", { value: v }, t)));
+  const hasta = control(el("label", { for: "durAcceso" }, "¿Hasta cuándo?"), sel);
   const botones = PERMISOS.map(([v, t]) => el("button", { type: "button", class: "segmento", "data-permiso": v, onclick: () => marcar(v) }, t));
   const marcar = v => {
     eleccion.permiso = v;
     for (const b of botones) { const si = b.dataset.permiso === v; b.classList.toggle("activo", si); b.setAttribute("aria-pressed", String(si)); }
     nota.textContent = dePermiso(v)[2];
     medida.classList.toggle("oculto", v !== "medida");
+    hasta.classList.toggle("oculto", v === "dueno");      // un dueño puede dar acceso: no tendria sentido que se le acabara
   };
   marcar(inicial);
-  return { eleccion, caja: el("div", { class: "columna apretada" }, el("div", { class: "segmentos varios", role: "group", "aria-label": "Qué podrá hacer esa PC" }, botones), nota, medida) };
+  return { eleccion, caja: el("div", { class: "columna apretada" }, el("div", { class: "segmentos varios", role: "group", "aria-label": "Qué podrá hacer esa PC" }, botones), nota, medida, hasta) };
 }
-// lo que se manda: los interruptores solo van con "A medida"
-const datosPermiso = e => ({ permiso: e.permiso, ...(e.permiso === "medida" ? { puede: [...e.puede] } : {}) });
+// lo que se manda: los interruptores solo van con "A medida", y un dueño no tiene fin
+const datosPermiso = e => ({ permiso: e.permiso, ...(e.permiso === "medida" ? { puede: [...e.puede] } : {}), ...(e.dura && e.permiso !== "dueno" ? { dura: e.dura } : {}) });
 
 // por SSH, quien da los codigos es la PC del servidor y no esta
 const porSSH = () => sesionInfo.modo === "remoto" && !sesionInfo.agente;
@@ -159,7 +162,12 @@ async function dejarDeAyudar() {
 
 // aviso cuando entra una PC nueva (solo a los dueños, una vez por PC)
 const PCNueva = {
-  empezar() { clearInterval(this.reloj); this.reloj = setInterval(() => this.mirar(), 60000); this.mirar(); },
+  empezar() { clearInterval(this.reloj); this.reloj = setInterval(() => { this.mirar(); Invitacion.mirar(); }, 60000); this.mirar(); Invitacion.mirar(); },
+  // la que se acaba de aceptar no se avisa otra vez
+  async visto() {
+    const d = await api("/api/agente/bitacora").catch(() => ({})), ultima = (d.lineas || []).find(x => x.tipo === "pc_nueva");
+    if (ultima) localStorage.setItem("pc-nueva-" + ((sesionInfo.agente || {}).id || "local"), String(ultima.hora));
+  },
   async mirar() {
     if (!sesionActiva || !sesionInfo.agente || !soyDueno()) return;
     let d; try { d = await api("/api/agente/bitacora"); } catch { return; }

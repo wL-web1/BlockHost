@@ -9,7 +9,7 @@ import prueba_interfaz as pi  # noqa: E402
 from prueba_interfaz import ajuste  # noqa: E402
 
 CONFIRMAR = "#modal .botones .btn:last-child"
-CREAR = "#modal .pie-cat .btn"
+INVITAR = "/api/agente/invitar"
 
 
 class PruebaFlujos(pi.ConNavegador):
@@ -107,14 +107,13 @@ class PruebaFlujos(pi.ConNavegador):
 
     def test_en_otra_red_no_se_da_un_codigo_sin_confirmar(self):
         with Panel(modo="agente", otra_red=True) as panel, self.navegador.abrir(panel) as g:
-            g.esperados.add("/api/agente/codigo")
             confiadas = lambda: [c for c in panel.enviadas("/api/agente/red") if c is not None]      # None = solo pregunto
             for paso in (*ajuste("otras"), "[data-cat=otras] .pie-cat .btn:last-child"):
                 g.tocar(paso)
             self.assertEqual((confiadas(), panel.codigo), ([], None))
             g.tocar(CONFIRMAR)
             self.assertEqual((confiadas(), panel.codigo), ([{}], None))
-            g.tocar(CREAR)
+            g.tocar(CONFIRMAR)
             g.p.locator("#modal .codigo").wait_for(state="visible")
             self.assertEqual(g.problemas(), [])
 
@@ -122,14 +121,56 @@ class PruebaFlujos(pi.ConNavegador):
         with Panel(modo="agente") as panel, self.navegador.abrir(panel) as g:
             for paso in (*ajuste("otras"), "[data-cat=otras] .pie-cat .btn:last-child", "#modal .segmento[data-permiso=mirar]"):
                 g.tocar(paso)
-            self.assertEqual(panel.enviadas("/api/agente/codigo"), [])         # sin elegir todavia no hay codigo
-            g.tocar(CREAR)
-            self.assertEqual(panel.enviadas("/api/agente/codigo"), [{"permiso": "mirar"}])
+            g.p.locator("#modal #durAcceso").select_option("semana")
+            self.assertEqual(panel.enviadas(INVITAR), [])         # sin elegir todavia no hay codigo
+            g.tocar(CONFIRMAR)
+            self.assertEqual(panel.enviadas(INVITAR), [{"permiso": "mirar", "dura": "semana"}])
             g.tocar(CONFIRMAR)
             g.p.locator("[data-cat=otras] .fila-item select").first.select_option("mirar")
             g.quieta()
             self.assertEqual(panel.enviadas("/api/agente/permiso")[-1]["permiso"], "mirar")
             self.assertEqual(g.problemas(), [])
+
+    def test_nadie_entra_hasta_que_el_dueno_acepta(self):
+        with Panel(modo="agente") as panel, self.navegador.abrir(panel) as g:
+            for paso in (*ajuste("otras"), "[data-cat=otras] .pie-cat .btn:last-child", CONFIRMAR):
+                g.tocar(paso)
+            g.p.locator("#modal .codigo").wait_for()
+            panel.pedir_entrar("<b>PC</b> de Ana")
+            g.p.locator("#modal .fila-item", has_text="<b>PC</b> de Ana quiere entrar").wait_for()
+            self.assertEqual(panel.enviadas("/api/agente/aceptar"), [])
+            g.tocar("#modal .btn:has-text('Dejar entrar')")
+            self.assertEqual(panel.enviadas("/api/agente/aceptar"), [{"id": "p1", "si": True}])
+            g.p.locator("#modal .alerta.OK").wait_for()
+            self.assertEqual(g.p.locator("[data-pc=c3]").count(), 1)
+            self.assertEqual(g.p.locator("#bannerPide").count(), 0)
+            self.assertEqual(g.problemas(), [])
+
+    def test_con_la_ventana_cerrada_se_pregunta_en_la_esquina(self):
+        with Panel(modo="agente", pide=True) as panel, self.navegador.abrir(panel) as g:
+            g.tocar("#bannerPide .btn:has-text('Rechazar')")
+            self.assertEqual(panel.enviadas("/api/agente/aceptar"), [{"id": "p1", "si": False}])
+            g.p.locator("#bannerPide").wait_for(state="detached")
+            self.assertEqual(len(panel.pcs), 2)
+
+    def test_un_codigo_quemado_se_dice_y_se_hace_otro(self):
+        with Panel(modo="agente") as panel, self.navegador.abrir(panel) as g:
+            for paso in (*ajuste("otras"), "[data-cat=otras] .pie-cat .btn:last-child", CONFIRMAR):
+                g.tocar(paso)
+            panel.codigo, panel.fin = None, "quemado"
+            g.p.locator("#modal p", has_text="Se equivocaron 3 veces").wait_for()
+            g.tocar("#modal .btn:has-text('Otra invitación')")
+            g.p.locator("#modal .codigo").wait_for()
+            self.assertEqual(len(panel.enviadas(INVITAR)), 2)
+
+    def test_con_una_invitacion_se_espera_y_luego_se_entra_solo(self):
+        with Panel(modo="entrada") as panel, self.navegador.abrir(panel) as g:
+            g.esperados.add("/api/login")
+            for paso in ("#bvInvitacion", pi.codigo("222222"), "#cajaConectar .btn.grande"):
+                paso(g) if callable(paso) else g.tocar(paso)
+            g.p.locator("#cajaConectar h1", has_text="Falta que te acepten").wait_for()
+            panel.espera = False
+            g.p.locator("#app").wait_for(state="visible", timeout=10000)
 
     def test_pausar_reanudar_y_ver_quien_hizo_que_de_una_persona(self):
         with Panel(modo="agente") as panel, self.navegador.abrir(panel) as g:

@@ -20,7 +20,7 @@ SOLO_TERMINAL = {"minipc/alerta_discord.py", "minipc/seguridad.sh", "minipc/inst
 SIN_TRADUCIR = {
     # lo que imprime `BlockHost --servidor` / `--codigo` en la terminal
     "Contraseña de Linux (solo para instalar el acceso con código): ",
-    "\nTu PC: 7\n\n    Código:  7\n\nEn la otra PC abre BlockHost, toca En otra PC y luego Sí",
+    "\nTu PC: 7\n\n    Código:  7\n\nEn la otra PC abre BlockHost y toca Tengo una invitación",
     "(El código vale 7 minutos.)",
     "Este programa solo funciona en la PC del servidor, con Linux.",
     "Muestra guardada en 7 (salud: 7)",

@@ -140,6 +140,8 @@ class PruebaDosPCs(unittest.TestCase):
         st, r = self._llamar(a, "POST", "/api/agente/activar", {})
         self.assertEqual(st, 200, r)
         self.assertTrue(r.get("ok"), r)
+        self.assertIsNone(self.estado["codigos"].vigente())        # preparar la PC no deja un codigo abierto
+        st, r = self._llamar(a, "POST", "/api/agente/invitar", {"permiso": "dueno"})
         codigo = r["codigo"]
         self.assertRegex(codigo, r"^\d{6}$")
         self.assertEqual(a.SESION.modo, "agente")                  # la ventana de A usa el agente (un solo cerebro)
@@ -150,14 +152,21 @@ class PruebaDosPCs(unittest.TestCase):
         with mock.patch.object(descubrir, "buscar", buscar_local):
             st, r = self._llamar(b, "POST", "/api/agente/emparejar", {"codigo": f"{codigo[:3]} {codigo[3:]}"})
         self.assertEqual(st, 200, r)
-        self.assertTrue(r.get("ok"), r)
+        self.assertTrue(r.get("ok") and r["espera"], r)
         self.assertEqual(r["id"], self.estado["id"])
         guardado = b.CONOCIDOS.obtener(r["id"])
         self.assertEqual((guardado["ip"], guardado["puerto"], guardado["huella"]),
                          ("127.0.0.1", self.estado["puerto"], self.estado["huella"]))
         self.assertIsNone(self.estado["codigos"].vigente())         # un solo uso
 
-        # 3) B entra y maneja el servidor de A
+        # 3) hasta que A acepta, B espera y no se olvida de A
+        entrar = {"modo": "agente", "id": self.estado["id"]}
+        self.assertEqual(self._llamar(b, "POST", "/api/login", entrar), (401, {"error": "sin_acceso", "motivo": "espera"}))
+        self.assertIsNotNone(b.CONOCIDOS.obtener(self.estado["id"]))
+        p, = self._llamar(a, "GET", "/api/agente/invitacion")[1]["piden"]
+        self.assertTrue(self._llamar(a, "POST", "/api/agente/aceptar", {"id": p["id"], "si": True})[1]["ok"])
+
+        # B entra y maneja el servidor de A
         st, r = self._llamar(b, "POST", "/api/login", {"modo": "agente", "id": self.estado["id"]})
         self.assertEqual(st, 200, r)
         self.assertTrue(r.get("ok"), r)
@@ -184,6 +193,15 @@ class PruebaDosPCs(unittest.TestCase):
         st, r = self._llamar(b, "POST", "/api/login", {"modo": "agente", "id": self.estado["id"]})
         self.assertEqual((st, r), (401, {"error": "sin_acceso"}))
         self.assertEqual(self.mc, ["start"])
+
+        # 6) otra invitacion, pero esta vez A dice que no: B se olvida de A
+        codigo = self._llamar(a, "POST", "/api/agente/invitar", {"permiso": "mirar"})[1]["codigo"]
+        with mock.patch.object(descubrir, "buscar", buscar_local):
+            self._llamar(b, "POST", "/api/agente/emparejar", {"codigo": codigo})
+        p, = self._llamar(a, "GET", "/api/agente/invitacion")[1]["piden"]
+        self._llamar(a, "POST", "/api/agente/aceptar", {"id": p["id"], "si": False})
+        self.assertEqual(self._llamar(b, "POST", "/api/login", entrar), (401, {"error": "sin_acceso", "motivo": "rechazada"}))
+        self.assertIsNone(b.CONOCIDOS.obtener(self.estado["id"]))
 
 
 if __name__ == "__main__":

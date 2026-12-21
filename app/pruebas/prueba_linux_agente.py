@@ -321,7 +321,7 @@ class PruebaCli(Base):
         self.assertEqual(rc, 0)
         self.assertIn("Contraseña de Linux (solo para instalar el acceso con código): ", gp.call_args[0][0])
         self.assertIn("123456", out.getvalue())
-        self.assertIn("toca En otra PC", out.getvalue())
+        self.assertIn("toca Tengo una invitación", out.getvalue())
         self.assertNotIn(PW, out.getvalue())
 
     def test_servidor_con_sudo_se_niega(self):

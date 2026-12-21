@@ -386,7 +386,7 @@ async function apiReal(ruta, cuerpo) {
   if (r.status === 409 && j.error === "otro_servidor") { otroServidor(); throw new Error("Se abrió otro servidor."); }
   if (r.status === 423) { Pin.pedir(); throw new Error("Escribe tu PIN."); }
   if (r.status === 401 && j.error === "sin_sesion") { if (sesionActiva) sesionTerminada("La sesión se cerró. Vuelve a entrar."); throw new Error("Sin sesion"); }
-  if (r.status === 401 && j.error === "sin_acceso") { sinAcceso(j.motivo); throw Object.assign(new Error("Sin sesion"), { datos: j }); }
+  if (r.status === 401 && j.error === "sin_acceso") { if (j.motivo !== "espera") sinAcceso(j.motivo); throw Object.assign(new Error("Sin sesion"), { datos: j }); }
   if (!r.ok) throw Object.assign(new Error(j.error || `No se pudo. Prueba otra vez (respuesta ${r.status}).`), { datos: j, codigo: r.status });
   return j;
 }
@@ -396,7 +396,10 @@ function sinAcceso(motivo) {
   if (sinAcceso.yendo) return;
   sinAcceso.yendo = true; sesionActiva = false; clearTimeout(reloj);
   const ag = agenteEnCurso;
-  if (motivo === "pausa") mostrarBienvenida(`Tu acceso a ${(ag && ag.nombre) || "esta PC"} está en pausa. Pregúntale al dueño del servidor.`, { nivel: "INFO" });
+  const cual = (ag && ag.nombre) || "esa PC";
+  if (motivo === "pausa") mostrarBienvenida(`Tu acceso a ${cual} está en pausa. Pregúntale al dueño del servidor.`, { nivel: "INFO" });
+  else if (motivo === "vencida") mostrarBienvenida(`Tu acceso a ${cual} se terminó. Pídele otra invitación al dueño.`, { nivel: "INFO" });
+  else if (motivo === "rechazada") mostrarBienvenida(`No te aceptaron en ${cual}. Pídele otra invitación al dueño.`);
   else if (ag && ag.id) mostrarBienvenida(`Ya no tienes acceso a ${ag.nombre || "esta PC"}`, { texto: "Olvidar esta PC", id: ag.id, alClic: () => olvidarDelInicio(ag.id, ag.nombre) });
   else mostrarBienvenida("Ya no tienes acceso a esta PC");
   sinAcceso.yendo = false;

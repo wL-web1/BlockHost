@@ -24,13 +24,13 @@ from sesiones import (
 REINICIAR_AGENTE = "Cierra BlockHost por completo (también el icono junto al reloj) y vuelve a abrirlo."
 
 
-def _post_codigo(d):
-    """Un POST /api/agente/codigo al agente por 127.0.0.1. -> (status, cuerpo dict). Huella distinta: RuntimeError."""
+def _post_codigo(d, metodo="POST", ruta="/api/agente/codigo"):
+    """Una llamada al agente por 127.0.0.1. -> (status, cuerpo dict). Huella distinta: RuntimeError."""
     con, huella = _tls_agente("127.0.0.1", d["puerto"])
     try:
         if not _misma_huella(huella, _huella_normal(d["huella"])):
             raise RuntimeError("Contestó otro programa en vez de BlockHost. " + REINICIAR_AGENTE)
-        con.request("POST", "/api/agente/codigo", body=b"{}",
+        con.request(metodo, ruta, body=b"{}" if metodo == "POST" else None,
                     headers={CABECERA_AGENTE: d["credencial"], "Content-Type": "application/json"})
         r = con.getresponse()
         try:
@@ -42,14 +42,27 @@ def _post_codigo(d):
         con.close()
 
 
-def _pedir_codigo_local(d, releer=None):
-    """Pide un codigo al agente de esta PC, comprobando que el certificado es el suyo (huella).
-    Si no acepta la credencial (401) se vuelve a leer agente-local.json una vez: el agente pudo reescribirlo."""
-    st, cuerpo = _post_codigo(d)
+def _hablar_local(d, releer=None, **como):
+    """Si el agente de esta PC no acepta la credencial (401) se vuelve a leer agente-local.json una vez: pudo reescribirlo."""
+    st, cuerpo = _post_codigo(d, **como)
     if st == 401:
         nuevo = (releer or _agente_local)()
         if nuevo and nuevo.get("credencial") != d.get("credencial"):
-            st, cuerpo = _post_codigo(nuevo)
+            return _post_codigo(nuevo, **como)
+    return st, cuerpo
+
+
+def _saludar_local(d):
+    """El agente de esta PC contesta y es el suyo. No abre ningun codigo: eso lo hace la invitacion. -> ""."""
+    st, _ = _hablar_local(d, metodo="GET", ruta="/api/ping")
+    if st != 200:
+        raise RuntimeError("Quedó abierto un BlockHost viejo en esta PC. " + REINICIAR_AGENTE)
+    return ""
+
+
+def _pedir_codigo_local(d, releer=None):
+    """Pide un codigo al agente de esta PC, comprobando que el certificado es el suyo (huella). Para una PC sin pantalla: entra sin Aceptar."""
+    st, cuerpo = _hablar_local(d, releer)
     if st == 200 and cuerpo.get("codigo"):
         return str(cuerpo["codigo"])
     if st == 409 and cuerpo.get("otra_red"):
@@ -189,7 +202,7 @@ def _emparejar_con(ip, puerto, codigo, id_esperado=None):
     CONOCIDOS.guardar({"id": id_ag, "nombre": nombre, "huella": huella_vista[0], "ip": ip, "puerto": puerto,
                        "credencial": cred, "macs": macs})
     anotar(f"emparejada con la PC {nombre} ({ip})")
-    return {"ok": True, "id": id_ag, "nombre": nombre}
+    return {"ok": True, "id": id_ag, "nombre": nombre, **({"espera": True} if datos.get("espera") is True else {})}
 
 
 def emparejar_agente(d):
@@ -222,8 +235,10 @@ def _olvidar_ultimo(id_ag=None):
 
 
 def _sin_acceso(id_ag, motivo):
-    if not motivo:
+    if motivo not in ("pausa", "espera"):         # esas dos se arreglan solas: la PC se queda
         _olvidar_ultimo(id_ag)
+    if motivo == "rechazada":
+        CONOCIDOS.quitar(id_ag)
     return 401, {"error": "sin_acceso", **({"motivo": motivo} if motivo else {})}
 
 
@@ -310,7 +325,7 @@ def _preparar_linux():
 def activar_agente(d):
     """POST /api/agente/activar: esta PC sera el servidor y se controla desde otra."""
     if SISTEMA == "windows":
-        r = activar_agente_windows()
+        r = activar_agente_windows(pedir=_saludar_local)
         if r.get("ok"):
             s = elegir_sesion_inicial()          # la ventana pasa a usar el agente (para ver cuando se conecta la otra PC)
             if s:
@@ -323,7 +338,7 @@ def activar_agente(d):
         import linux_agente
         if d.get("solo_ayudante"):          # reinstala el ayudante viejo: sin tocar la sesion ni crear codigo
             return linux_agente.actualizar_ayudante(pw, sys.modules[__name__])
-        r = linux_agente.activar(pw, sys.modules[__name__])
+        r = linux_agente.activar(pw, sys.modules[__name__], pedir=_saludar_local)
         if r.get("ok"):
             s = elegir_sesion_inicial()
             if s:

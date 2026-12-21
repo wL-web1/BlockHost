@@ -41,30 +41,6 @@ function entradaCodigo(alCambiar) {
     enfocar: () => (cajas.find(c => !c.value) || cajas[5]).focus()
   };
 }
-// sigue un codigo abierto: cuenta atras cada segundo y pregunta al agente cada 2 s si ya se conecto otra PC
-function vigilarCodigo(segundos, { cuenta, vivo, alConectar, alVencer }) {
-  let fin = Date.now() + segundos * 1000, ultima = 0, esperando = false, terminado = false;
-  const parar = () => { terminado = true; clearInterval(t); };
-  const preguntar = () => {
-    esperando = true; ultima = Date.now();
-    api("/api/agente/codigo_estado").then(r => {
-      if (terminado || !vivo()) return;
-      if (r.codigo) { if (r.expira_s) fin = Date.now() + r.expira_s * 1000; }
-      else if (r.conectada) { parar(); alConectar(r.conectada); }     // el agente borra "conectada" al crear un codigo nuevo
-      else if (!r.codigo) { parar(); alVencer(); }
-    }).catch(() => { /* se vuelve a preguntar */ }).finally(() => { esperando = false; });
-  };
-  const tic = () => {
-    if (terminado) return;
-    if (!vivo()) return parar();
-    const resta = Math.max(0, Math.round((fin - Date.now()) / 1000));
-    cuenta.textContent = venceTxt(resta);
-    if (resta <= 0) { parar(); return alVencer(); }
-    if (!esperando && Date.now() - ultima >= 2000) preguntar();
-  };
-  const t = setInterval(tic, 1000); tic();
-  return parar;
-}
 // pantalla propia (como la bienvenida) para el codigo, escribirlo y los problemas al conectar
 const Conectar = {
   turno: 0,
@@ -98,7 +74,7 @@ function errorConectar(titulo, texto, reintentar, volver) {
 }
 
 // lo que se hace en la otra PC para escribir el codigo de esta
-const PASO_OTRA_PC = "En la otra PC abre BlockHost, toca En otra PC y luego Sí.";
+const PASO_OTRA_PC = "En la otra PC abre BlockHost y toca Tengo una invitación.";
 // Linux: una parte de BlockHost en esta PC es de una version vieja; se actualiza con la contrasena (ventana sobre la app)
 let ayudanteViejoVisto = false;
 async function pantallaAyudanteViejo(error) {
@@ -134,7 +110,7 @@ function pantallaControlar(volver) {
     onclick: () => { err.textContent = ""; campoIp.classList.remove("oculto"); lineaIp.remove(); ip.focus(); } }, "¿No funciona? Escribe su IP"));
   const form = el("form", { class: "columna", autocomplete: "off" }, entrada.caja, campoIp, elegir, btn, err, lineaIp,
     AYUDA_CODIGO(), pieVolver(volver));
-  const t = Conectar.mostrar(cabConectar("Escribe el código", "Son 6 números."), form);
+  const t = Conectar.mostrar(cabConectar("Escribe el código", "Son los 6 números de tu invitación."), form);
   const emparejar = async id => {
     const codigo = entrada.valor();
     if (codigo.length !== 6) { err.textContent = "El código tiene 6 números."; entrada.marcar(true); return entrada.enfocar(); }
@@ -184,6 +160,7 @@ async function entrarUltimoAgente(id, nombre) {
   resultadoAgente(r, id, nombre, volver);
 }
 async function resultadoAgente(r, id, nombre, volver) {
+  if (r.motivo === "espera") return pantallaEspera(id, nombre, volver);
   if (r.error === "sin_acceso") return;     // ya se volvio al inicio
   if (r.huella) return pantallaPeligro(id, nombre, r.error, volver);
   if (r.dormida) return pantallaDormida(id, nombre, r.puede_prender, volver);
@@ -191,6 +168,19 @@ async function resultadoAgente(r, id, nombre, volver) {
   localStorage.setItem("bienvenidaVista", "1");
   let s = null; try { s = infoLogin = await api("/api/sesion"); } catch { /* se usa lo que ya se sabe */ }
   mostrarApp(infoDeSesion(s, { modo: "agente", agente: { id, nombre } }));
+}
+// el codigo fue correcto, pero solo se entra cuando el dueño toca Dejar entrar en su pantalla. Se pregunta cada 3 s
+function pantallaEspera(id, nombre, volver) {
+  const t = Conectar.mostrar(cabConectar("Falta que te acepten", null, "llave"), esperaConectar("Esperando al dueño del servidor..."),
+    el("p", { class: "muted peq centro" }, `En ${nombre || "esa PC"} sale el nombre de tu PC con el botón Dejar entrar.`), pieVolver(volver));
+  const otraVez = async () => {
+    if (!Conectar.vigente(t)) return;
+    const r = await loginAgente(id, nombre);
+    if (!Conectar.vigente(t)) return;
+    if (r.motivo === "espera" || r.dormida) return setTimeout(otraVez, 3000);
+    resultadoAgente(r, id, nombre, volver);
+  };
+  setTimeout(otraVez, 3000);
 }
 // la PC del servidor no contesta: Prender (si se puede), Reintentar, y se reintenta solo cada 15 s
 function pantallaDormida(id, nombre, puedePrender, volver) {
@@ -228,14 +218,13 @@ async function permitirConCodigo() {
   let r;
   try { r = await api("/api/agente/activar_remoto", {}); } catch (e) { r = datosError(e); }
   if (!r.ok) return aviso(r.error || "No se pudo preparar esa PC.", "mal");
-  const c = String(r.codigo);
-  const entrar = await modal([orbe("check", "verde"), "Listo"], el("div", { class: "columna" },
-    el("p", {}, "Listo. Esta PC ya entra sin contraseña."),
-    el("p", {}, "Código para otras PCs: ", el("b", {}, c.slice(0, 3) + " " + c.slice(3)))),
-    [{ texto: "Cerrar", clase: "gris", valor: false }].concat(r.emparejada && r.id ? [{ texto: "Entrar con código ahora", valor: true }] : []));
+  const ya = r.emparejada && r.id, c = String(r.codigo);      // si esta PC ya lo uso, ese codigo no sirve para otra
+  const entrar = await modal([orbe("check", "verde"), "Listo"], el("div", { class: "columna" }, ya ? el("p", {}, "Listo. Esta PC ya entra sin contraseña.")
+    : el("p", {}, "Entra con este código: ", el("b", {}, c.slice(0, 3) + " " + c.slice(3)))),
+    [{ texto: "Cerrar", clase: "gris", valor: false }].concat(ya ? [{ texto: "Entrar ahora", valor: true }] : []));
   if (entrar) entrarAgente(r.id, r.nombre);
 }
-// --- Ayudantes -> "Agregar otra PC": el agente da un codigo nuevo (mismo diseno de 6 casillas)
+// --- Ayudantes -> "Agregar otra PC": una invitacion. El codigo deja pedir entrar; entra quien el dueño acepte
 const estaPCDaCodigos = () => !!(infoLogin.agente_local && infoLogin.agente_local.activo);
 const puedeDarCodigos = () => !!(infoLogin.puede_windows || infoLogin.puede_local) && ["windows", "linux"].includes(infoLogin.sistema);
 // la primera vez, esta PC se prepara para dar codigos (en Linux pide la contrasena una sola vez)
@@ -247,7 +236,7 @@ async function prepararEstaPC() {
     pw = await pedirPwLinux(pw ? textoActivar(r.error) : "");
     if (pw === null) return null;
   }
-  if (r.ok && r.codigo) { infoLogin = { ...infoLogin, agente_local: { activo: true } }; }
+  if (r.ok) { infoLogin = { ...infoLogin, agente_local: { activo: true } }; }
   return r.error ? { ...r, error: textoActivar(r.error) } : r;
 }
 // errores del backend al preparar esta PC -> texto corto para la persona (sin "agente")
@@ -283,31 +272,79 @@ async function agregarOtraPC(alTerminar) {
   if (!sesionInfo.agente && !estaPCDaCodigos()) {          // la primera vez esta PC se prepara
     const r = await prepararEstaPC();
     if (!r) return;
-    if (!r.codigo) return aviso(r.error || "No se pudo crear el código.", "mal");
+    if (!r.ok) return aviso(r.error || "No se pudo crear la invitación.", "mal");
   }
   if (!await enMiRed()) return;
-  const cuerpo = el("div", { class: "columna" }), { caja: elegir, eleccion } = elegirPermiso("ayudante");
-  let parar = null;
-  const nuevo = async () => {
-    try { const n = await api("/api/agente/codigo", datosPermiso(eleccion)); if (n.codigo) pintar(n); else aviso(n.error || "No se pudo crear el código.", "mal"); }
-    catch (e) { if (e.message !== "Sin sesion") aviso(e.message, "mal"); }
-  };
-  // primero que podra hacer, y luego el codigo: asi no hay un codigo dando vueltas con otro permiso
-  const preguntar = () => vaciar(cuerpo, el("h3", {}, "¿Qué podrá hacer?"), elegir, pie(boton("Crear el código", "llave", "", nuevo)));
-  const pintar = r => {
-    const cuenta = el("p", { class: "cuenta" }), codigo = casillasCodigo(r.codigo), abajo = el("div", { class: "grupo-btn centrado" });
-    if (parar) parar();
-    vaciar(cuerpo, codigo, el("p", { class: "centro" }, PASO_OTRA_PC), cuenta, abajo);
-    parar = vigilarCodigo(r.expira_s || 300, { cuenta, vivo: () => cuerpo.isConnected && !$("#cubiertaModal").classList.contains("oculto"),
-      alConectar: nombre => { vaciar(cuerpo, alerta("OK", `Listo, ${nombre} ya puede manejar este servidor.`)); alTerminar(); },
-      alVencer: () => {
-        codigo.classList.add("vencido"); cuenta.textContent = "El código venció.";
-        vaciar(abajo, boton("Nuevo código", "reiniciar", "mini", nuevo));
-      } });
-  };
-  const abierto = modal([orbe("pcs"), "Agregar otra PC"], cuerpo, [{ texto: "Cerrar", clase: "gris", valor: null }]);
-  preguntar();
-  await abierto;
-  if (parar) parar();
+  const { caja, eleccion } = elegirPermiso("ayudante");
+  if (!await modal([orbe("pcs"), "Agregar otra PC"], el("div", { class: "columna" }, el("h3", {}, "¿Qué podrá hacer?"), caja),
+    [{ texto: "Cancelar", clase: "gris", valor: false }, { texto: "Crear la invitación", icono: "llave", valor: true }])) return;
+  const nueva = () => api("/api/agente/invitar", datosPermiso(eleccion)).catch(e => { if (e.message !== "Sin sesion") aviso(e.message, "mal"); });
+  if (await nueva()) await Invitacion.ventana(nueva);
   alTerminar();
 }
+const DURACIONES = [["siempre", "Sin fin", 0], ["dia", "1 día", 86400], ["semana", "1 semana", 604800], ["mes", "1 mes", 2592000]];
+const POR_QUE_NO = { vencido: "El código venció.", quemado: "Se equivocaron 3 veces, así que el código ya no sirve.", usado: "Esa invitación ya se usó." };
+const Invitacion = {
+  pintar: null,             // con su ventana abierta, quien la pinta; sin ella, el aviso de la esquina
+  async mirar() {
+    clearTimeout(this.reloj);
+    if (!sesionActiva || !soyDueno() || porSSH() || !sesionInfo.agente && !estaPCDaCodigos()) return;
+    const r = await api("/api/agente/invitacion").catch(() => null);      // un BlockHost de antes no lo tiene
+    if (r) (this.pintar || this.esquina)(r);
+    if (this.pintar || r && (r.codigo || r.piden.length)) this.reloj = setTimeout(() => this.mirar(), 2000);
+  },
+  // quien quiere entrar y con que. El nombre lo puso la otra PC: por eso se pide que la conozca
+  quien(p) {
+    const dura = DURACIONES.find(d => d[2] === p.dura) || DURACIONES[0];
+    return el("div", { class: "fila-item-txt" }, el("b", {}, `${p.nombre} quiere entrar`),
+      el("span", { class: "peq" }, nombrePermiso(p.permiso), " · ", dura[1]), el("span", { class: "peq" }, quePuede(p.permiso, p.puede)),
+      p.ya ? el("span", { class: "muted peq" }, "Ya tenía acceso: se cambia por este.") : null,
+      el("span", { class: "muted peq" }, "Acéptala solo si la conoces."));
+  },
+  botones(p) {
+    return [boton("Rechazar", "x", "gris", () => this.contestar(p, false)), boton("Dejar entrar", "check", "", () => this.contestar(p, true))];
+  },
+  async contestar(p, si) {
+    try {
+      const r = await api("/api/agente/aceptar", { id: p.id, si });
+      if (!r.ok) throw new Error(r.error || "Esa PC ya no está esperando. Haz otra invitación.");
+      if (si) { this.entro = p.nombre; await PCNueva.visto(); }
+      if (!this.pintar) aviso(si ? `Listo, ${p.nombre} ya puede entrar.` : "Rechazada: no puede entrar.");
+    } catch (e) { if (e.message !== "Sin sesion") aviso(e.message, "mal"); }
+    await this.mirar();
+    if (actual === "ayudantes") PAGINAS.ayudantes.cargar();
+  },
+  esquina(r) {
+    const p = r.piden[0], viejo = $("#bannerPide");
+    if (viejo && p && viejo.dataset.pide === p.id) return;
+    if (viejo) viejo.remove();
+    if (p) $("#esquina").append(el("div", { id: "bannerPide", class: "banner-act", role: "alert", "data-pide": p.id }, orbe("llave", ""), Invitacion.quien(p),
+      el("div", { class: "grupo-btn" }, Invitacion.botones(p))));
+  },
+  // el codigo, la cuenta atras y, cuando alguien lo escribe, Dejar entrar o Rechazar
+  async ventana(nueva) {
+    const cuerpo = el("div", { class: "columna" }), cuenta = el("p", { class: "cuenta" });
+    let visto = null, fin = 0;
+    const caso = r => {
+      if (r.piden.length) return [r.piden[0].id, () => [el("div", { class: "lista-filas" }, el("div", { class: "fila-item" }, orbe("monitor", ""), this.quien(r.piden[0]))),
+        el("div", { class: "grupo-btn centrado" }, this.botones(r.piden[0]))]];
+      if (r.codigo) return [r.codigo, () => [casillasCodigo(r.codigo), el("p", { class: "centro" }, PASO_OTRA_PC), cuenta]];
+      if (this.entro) return ["entro", () => [alerta("OK", `Listo, ${this.entro} ya puede entrar.`)]];
+      return ["fin", () => [el("p", { class: "centro" }, POR_QUE_NO[r.fin] || POR_QUE_NO.vencido),
+        el("div", { class: "grupo-btn centrado" }, boton("Otra invitación", "reiniciar", "", async () => { if (await nueva()) this.mirar(); }))]];
+    };
+    const tic = setInterval(() => { cuenta.textContent = venceTxt(Math.max(0, Math.round((fin - Date.now()) / 1000))); }, 1000);
+    this.entro = null;
+    this.pintar = r => {
+      fin = Date.now() + r.expira_s * 1000;
+      const [clave, hacer] = caso(r);
+      if (clave !== visto) { visto = clave; vaciar(cuerpo, hacer()); }
+      cuenta.textContent = venceTxt(r.expira_s);
+    };
+    const viejo = $("#bannerPide"); if (viejo) viejo.remove();
+    this.mirar();
+    await modal([orbe("pcs"), "Invitación para otra PC"], cuerpo, [{ texto: "Cerrar", clase: "gris", valor: null }]);
+    clearInterval(tic); this.pintar = null;
+    this.mirar();
+  }
+};

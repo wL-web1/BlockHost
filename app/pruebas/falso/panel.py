@@ -212,7 +212,7 @@ class Panel:
     """Un BlockHost de mentira con su estado en memoria. Se usa con `with` o con cerrar()."""
     ahora = AHORA
 
-    def __init__(self, modo="windows", servidor="prendido", vacio=False, guardados=(), linux=None, actualizacion=None, pendientes=(), puerto=0, otra_red=False, permiso="dueno", fluidez="bien", sin_internet=False, paso="cerrado", pin=None, quieren=(), afuera="si", fijo=None, casa_antes="", tipo="fabric", novedades=(), con_modpack=False, varios=False, trabajo=None, bedrock=None, botones=(), discord=False, guia=False, preparar=None, fabric_viejo=False, dormir_en=None, medida=()):
+    def __init__(self, modo="windows", servidor="prendido", vacio=False, guardados=(), linux=None, actualizacion=None, pendientes=(), puerto=0, otra_red=False, permiso="dueno", pide=False, vencida=False, fluidez="bien", sin_internet=False, paso="cerrado", pin=None, quieren=(), afuera="si", fijo=None, casa_antes="", tipo="fabric", novedades=(), con_modpack=False, varios=False, trabajo=None, bedrock=None, botones=(), discord=False, guia=False, preparar=None, fabric_viejo=False, dormir_en=None, medida=()):
         self.fabric_viejo = fabric_viejo
         self.preparar = {"tamano": "mediano", "mundo": "world", "pedido": "correr", "estado": "avanza", "pct": 34.6, "falta_s": 2160, "motivo": "", **preparar} if preparar else None
         if modo not in MODOS or servidor not in SERVIDOR:
@@ -276,7 +276,10 @@ class Panel:
         self.dormir = {"instalado": not vacio, "activo": servidor == "durmiendo" or dormir_en is not None, "minutos": 10, "faltan_s": dormir_en}
         self.pcs = [] if vacio else [{"id": "local", "nombre": "PC-SALA", "desde": AHORA - 40 * DIA, "visto": AHORA - 20, "permiso": "dueno"},
                                      {"id": "b2", "nombre": "PC-DE-JUAN", "desde": AHORA - 12 * DIA, "visto": AHORA - 5 * HORA, "permiso": "ayudante"}]
-        self.codigo = None
+        if vencida:
+            self.pcs[1].update(vence=AHORA - DIA, vencida=True)
+        self.codigo, self.fin, self.oferta = None, "", {"permiso": "ayudante", "puede": [], "dura": 604800}
+        self.piden, self.espera = [{"id": "p1", "nombre": "PC-DE-ANA", "ya": False, **self.oferta}] if pide else [], False
         self.http = _Servidor(("127.0.0.1", puerto), _Manejador)
         self.http.panel = self
         self.puerto = self.http.server_address[1]
@@ -351,6 +354,8 @@ class Panel:
                 return {"error": "La PC del servidor está apagada o en otra red.", "dormida": True, "puede_prender": True}
             if d.get("id") == "huella":
                 return {"error": "Peligro: la PC del servidor no es la misma de antes. Podría ser otra haciéndose pasar por ella, y no me conecté.", "huella": True}
+            if self.espera:
+                return 401, {"error": "sin_acceso", "motivo": "espera"}
             self.agente = d.get("id")
         elif modo != "windows" and d.get("pw") != "bien":       # la contrasena buena de las pruebas
             return 401, {"error": "Usuario o contraseña incorrectos."}
@@ -364,6 +369,7 @@ class Panel:
     def emparejar(self, d):
         if d.get("codigo") == "000000":
             return {"error": "El código no es correcto. Revisa los números."}
+        self.espera = d.get("codigo") == "222222"            # falta que el dueno acepte
         if d.get("codigo") == "111111" and not d.get("id"):
             return {"elegir": [{"id": "a1b2", "nombre": "PC-SALA"}, {"id": "dormida", "nombre": "PC-CUARTO"}]}
         id_ag = d.get("id") or "a1b2"
@@ -391,6 +397,23 @@ class Panel:
             return 409, {"error": "Esta PC está en una red que no es la tuya, así que nadie más puede controlarla.", "otra_red": True}
         self.codigo = "482915"
         return {"ok": True, "codigo": self.codigo, "expira_s": 300, "nombre": "PC-SALA"}
+
+    def invitar(self, d):
+        r = self.dar_codigo(d)
+        self.oferta = {"permiso": d["permiso"], "puede": d.get("puede", []), "dura": permisos.DURACIONES[d.get("dura", "siempre")]}
+        self.fin = ""
+        return r
+
+    def pedir_entrar(self, nombre="PC-DE-ANA"):
+        """Lo que pasa cuando la otra PC escribe bien el codigo."""
+        self.codigo, self.fin = None, "usado"
+        self.piden = [{"id": "p1", "nombre": nombre, "ya": False, **self.oferta}]
+
+    def aceptar(self, d):
+        p, self.piden = self.piden[0], []
+        if d["si"]:
+            self.pcs = [*self.pcs, {"id": "c3", "nombre": p["nombre"], "desde": AHORA, "visto": AHORA, "permiso": p["permiso"], "puede": p["puede"], "vence": p["dura"] and AHORA + p["dura"]}]
+        return {"ok": True, "nombre": p["nombre"]}
 
     def quitar_pc(self, d):
         self.pcs = [p for p in self.pcs if p["id"] != d.get("id")]
@@ -874,6 +897,9 @@ RUTAS = {
     ("POST", "/api/agente/activar"): Panel.dar_codigo,
     ("POST", "/api/agente/activar_remoto"): Panel.dar_codigo,
     ("POST", "/api/agente/codigo"): Panel.dar_codigo,
+    ("POST", "/api/agente/invitar"): Panel.invitar,
+    ("POST", "/api/agente/aceptar"): Panel.aceptar,
+    ("GET", "/api/agente/invitacion"): lambda p, d: {"codigo": p.codigo, "expira_s": 600 if p.codigo else 0, "fin": p.fin, "piden": p.piden},
     ("POST", "/api/agente/quitar"): Panel.quitar_pc,
     ("POST", "/api/agente/pausar"): Panel.pausar_pc,
     ("POST", "/api/agente/salir"): OK,

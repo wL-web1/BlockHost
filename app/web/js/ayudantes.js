@@ -33,11 +33,12 @@ definir("ayudantes", {
         const yo = p.id === d.yo;
         return el("div", { class: "fila-item", "data-pc": p.id }, orbe("monitor", yo ? "" : "gris"),
           el("div", { class: "fila-item-txt" }, el("span", { class: "pc-nombre" }, p.nombre ? el("b", { "data-no-tr": "" }, p.nombre) : el("b", {}, "PC sin nombre"),
-            yo ? el("span", { class: "pill ok" }, "Esta PC") : null, p.pausada ? el("span", { class: "pill aviso" }, "En pausa") : null),
+            yo ? el("span", { class: "pill ok" }, "Esta PC") : null, p.vencida ? el("span", { class: "pill aviso" }, "Terminó") : p.pausada ? el("span", { class: "pill aviso" }, "En pausa") : null),
             el("span", { class: "peq" }, quePuede(p.permiso, p.puede)),
-            el("span", { class: "muted peq" }, `Tiene acceso desde el ${fechaTxt(p.desde)} · Última vez: ${haceTxt(p.visto)}`)),
+            el("span", { class: "muted peq" }, `Tiene acceso desde el ${fechaTxt(p.desde)} · Última vez: ${haceTxt(p.visto)}`),
+            p.vence ? el("span", { class: "muted peq" }, p.vencida ? "Su acceso se acabó. Para que vuelva, haz otra invitación." : `Vale hasta el ${fechaTxt(p.vence)}`) : null),
           el("div", { class: "grupo-btn" }, yo ? el("span", { class: "muted peq" }, nombrePermiso(p.permiso)) : selectorPermiso(p, () => this.cargar()),
-            yo ? null : boton(p.pausada ? "Reanudar" : "Pausar", p.pausada ? "play" : "pausa", "mini gris", () => this.pausarPC(p)),
+            yo || p.vencida ? null : boton(p.pausada ? "Reanudar" : "Pausar", p.pausada ? "play" : "pausa", "mini gris", () => this.pausarPC(p)),
             boton("Quitar acceso", "basura", "mini rojo", () => this.quitarPC(p, yo))));
       })) : this.sinOtras());
     this.cajaQuien.classList.remove("oculto");
@@ -53,8 +54,8 @@ definir("ayudantes", {
     this.cargar();
   },
   async quitarPC(p, yo) {
-    const txt = yo ? "Esta PC dejará de manejar el servidor. Para volver a entrar vas a necesitar un código nuevo."
-      : `${p.nombre || "Esa PC"} ya no podrá manejar el servidor. Si la quieres de vuelta, dale un código nuevo.`;
+    const txt = yo ? "Esta PC dejará de manejar el servidor. Para volver a entrar vas a necesitar otra invitación."
+      : `${p.nombre || "Esa PC"} ya no podrá manejar el servidor. Si la quieres de vuelta, haz otra invitación.`;
     if (!await confirmar("Quitar acceso", txt, true)) return;
     try { await api("/api/agente/quitar", { id: p.id }); aviso("Acceso quitado."); }
     catch (e) { if (e.message !== "Sin sesion") aviso(e.message, "mal"); }

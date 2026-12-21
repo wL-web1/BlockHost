@@ -38,6 +38,9 @@ MAC_OK = re.compile(r"^([0-9a-f]{2}:){5}[0-9a-f]{2}$")
 MAX_CUERPO_PAREO = 8192
 MAX_SESIONES = 64                                # pareos a medio hacer
 VIDA_SESION_S = 120
+VIDA_INVITACION_S = 600                          # lo que dura el codigo de una invitacion, y despues lo que se espera a que el dueno acepte
+VIDA_RECHAZO_S = 600                             # cuanto se recuerda, para decirselo a la otra PC
+VIGILAR_CADA_S = 2                               # a quien se le acaba el acceso se le corta lo que tenga abierto
 MAX_CONEXIONES = 32                              # hilos de conexion a la vez; las demas se cierran
 MAX_POR_PC = 16                                  # de esas, cuantas puede ocupar una sola direccion
 MAX_SESIONES_POR_PC = 8                          # pareos a medio hacer de una sola direccion
@@ -105,6 +108,10 @@ class Conexiones:
             if not suyas:
                 self._de.pop(id_pc, None)
 
+    def ids(self):
+        with self._lock:
+            return set(self._de)
+
     def cortar(self, id_pc, salvo=None, sigue=lambda ruta: False):
         with self._lock:
             suyas = [s for s, ruta in self._de.get(id_pc, {}).items() if s is not salvo and not sigue(ruta)]
@@ -124,6 +131,7 @@ def cortar(sock):
 class ServidorAgente(ThreadingHTTPServer):
     allow_reuse_address = False           # en Windows SO_REUSEADDR deja que otro programa use el mismo puerto
     daemon_threads = True
+    vigilar, _vigilar_a_las = None, 0     # corta a quien se le acabo el acceso
     casa = None                           # RedDeCasa, si solo se atiende en las redes de la persona
 
     def __init__(self, direccion, manejador, ctx, anotar=None):
@@ -138,6 +146,11 @@ class ServidorAgente(ThreadingHTTPServer):
             self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
         socketserver.TCPServer.server_bind(self)      # sin getfqdn (puede tardar en Windows)
         self.server_name, self.server_port = self.server_address[:2]
+
+    def service_actions(self):            # serve_forever la llama cada medio segundo
+        if self.vigilar and time.monotonic() >= self._vigilar_a_las:
+            self._vigilar_a_las = time.monotonic() + VIGILAR_CADA_S
+            self.vigilar()
 
     def get_request(self):
         sock, direccion = self.socket.accept()
@@ -223,6 +236,17 @@ def _clase_manejador(app, estado):
     def en_casa():
         return estado["casa"] is None or estado["casa"].en_casa()
 
+    def _como_va(cred):
+        """Una PC que ya puso bien su codigo y todavia no entra: "espera" (falta que el dueno la acepte), "rechazada" o ""."""
+        ahora, h, como = time.time(), hashlib.sha256(cred.encode("utf-8", "replace")).hexdigest(), ""
+        with estado["lock"]:
+            for k in [k for k, p in estado["piden"].items() if ahora > p["hasta"] + VIDA_RECHAZO_S]:
+                del estado["piden"][k]
+            for p in estado["piden"].values():
+                if hmac.compare_digest(p["hash"], h):
+                    como = "rechazada" if p["no"] or ahora > p["hasta"] else "espera"
+        return como
+
     class ManejadorAgente(app.Manejador):
         """El Manejador de siempre, pero con la credencial de PC en lugar del token + Host/Origin."""
         timeout = 60
@@ -298,7 +322,8 @@ def _clase_manejador(app, estado):
             return pc["id"]
 
         def _sin_acceso(self):
-            motivo = estado["pcs"].por_que_no((self.headers.get(CABECERA) or "")[:200])
+            cred = (self.headers.get(CABECERA) or "")[:200]
+            motivo = estado["pcs"].por_que_no(cred) or _como_va(cred)
             if motivo:                        # es alguien conocido: que alcance a leer por que no entra
                 self._tirar_cuerpo()
             return self._enviar({"error": "sin_acceso", **({"motivo": motivo} if motivo else {})}, 401)
@@ -356,6 +381,8 @@ def _clase_manejador(app, estado):
             if ruta == "/api/agente/codigo_estado":
                 cod = estado["codigos"]
                 return self._enviar({"codigo": cod.vigente(), "expira_s": cod.restante_s(), "conectada": estado["conectada"]})
+            if ruta == "/api/agente/invitacion":
+                return self._invitacion()
             if ruta == "/api/agente/red":
                 return self._enviar({"casa": en_casa()})
             if ruta == "/api/agente/bajar":
@@ -446,22 +473,21 @@ def _clase_manejador(app, estado):
                 if estado["casa"] and not estado["casa"].es_mia():
                     return self._enviar({"ok": False, "error": "No se pudo reconocer esta red. Revisa que la PC tenga internet."})
                 return self._enviar({"ok": True})
-            if ruta == "/api/agente/codigo" and not en_casa():
+            if ruta in ("/api/agente/codigo", "/api/agente/invitar") and not en_casa():
                 return self._enviar({"error": OTRA_RED, "otra_red": True}, 409)
             if ruta == "/api/agente/codigo":
                 try:
-                    d = self._cuerpo(2000)
-                    permiso = d.get("permiso", permisos.DUENO)
-                    medida = permisos.medida_valida(permiso, d.get("puede"))
+                    oferta = permisos.invitacion_valida({"permiso": permisos.DUENO, **self._cuerpo(2000)})
                 except ValueError:
                     return self._enviar({"error": "Faltan datos o están mal escritos. Revísalos y prueba otra vez."}, 400)
-                with estado["lock"]:                      # el permiso va con ese codigo, no con el siguiente
-                    codigo = estado["codigos"].nuevo()
-                    estado["oferta"] = {"permiso": permiso, "puede": medida}
-                estado["conectada"] = None
+                codigo = self._codigo_con({**oferta, "aceptar": False})
                 self._anotar_quien("codigo")
                 app.anotar(f"agente: codigo para emparejar creado (pedido por {self._quien})")
-                return self._enviar({"codigo": codigo, "expira_s": pareo.VIDA_CODIGO_S, "permiso": permiso})
+                return self._enviar({"codigo": codigo, "expira_s": pareo.VIDA_CODIGO_S, "permiso": oferta["permiso"]})
+            if ruta == "/api/agente/invitar":
+                return self._invitar()
+            if ruta == "/api/agente/aceptar":
+                return self._aceptar()
             if ruta == "/api/agente/permiso":
                 return self._poner_permiso()
             if ruta == "/api/agente/quitar":
@@ -473,6 +499,54 @@ def _clase_manejador(app, estado):
             if ruta == "/api/accion":
                 return self._accion()
             return super().do_POST()
+
+        # ----- invitaciones: el codigo solo deja pedir entrar; entra cuando el dueno toca Aceptar -----
+        def _codigo_con(self, oferta):
+            with estado["lock"]:                      # lo que se ofrece va con ese codigo, no con el siguiente
+                estado["oferta"], estado["conectada"] = oferta, None
+                return estado["codigos"].nuevo(VIDA_INVITACION_S if oferta["aceptar"] else None)
+
+        def _invitar(self):
+            try:
+                oferta = permisos.invitacion_valida(self._cuerpo(2000))
+            except ValueError:
+                return self._enviar({"error": "Faltan datos o están mal escritos. Revísalos y prueba otra vez."}, 400)
+            codigo = self._codigo_con({**oferta, "aceptar": True})
+            self._anotar_quien("invitacion")
+            app.anotar(f"agente: invitacion de {oferta['permiso']} creada (por {self._quien})")
+            return self._enviar({"codigo": codigo, "expira_s": VIDA_INVITACION_S})
+
+        def _invitacion(self):
+            """Como va el codigo y quien esta esperando. `ya`: esa PC ya tenia acceso y se le cambiaria por este."""
+            cod, ahora, tienen = estado["codigos"], time.time(), {p["id"] for p in estado["pcs"].lista()}
+            with estado["lock"]:
+                piden = [{**{k: p[k] for k in ("id", "nombre", "permiso", "puede", "dura")}, "ya": p["id_pc"] in tienen}
+                         for p in estado["piden"].values() if not p["no"] and ahora < p["hasta"]]
+            return self._enviar({"codigo": cod.vigente(), "expira_s": cod.restante_s(), "fin": cod.fin, "piden": piden})
+
+        def _aceptar(self):
+            try:
+                d = self._cuerpo(2000)
+            except ValueError:
+                d = {}
+            ident, si = d.get("id"), d.get("si")
+            if not isinstance(ident, str) or not isinstance(si, bool):
+                return self._enviar({"error": "Faltan datos o están mal escritos. Revísalos y prueba otra vez."}, 400)
+            with estado["lock"]:                      # dos toques o dos duenos a la vez: cuenta el primero
+                p = estado["piden"].get(ident)
+                if not p or p["no"] or time.time() >= p["hasta"]:
+                    return self._enviar({"ok": False, "error": "Esa PC ya no está esperando. Haz otra invitación."})
+                if si:
+                    estado["pcs"].agregar_hash(p["id_pc"], p["nombre"], p["hash"], p["permiso"], p["puede"], p["dura"])
+                    del estado["piden"][ident]
+                else:
+                    p["no"] = True
+            if si:                                    # si ya tenia acceso, lo de antes se corta: vale lo de ahora
+                estado["conexiones"].cortar(p["id_pc"], salvo=self.connection)
+                estado["bitacora"].anotar(p["id_pc"], p["nombre"], "pc_nueva", {"permiso": permisos.NOMBRES[p["permiso"]]})
+            self._anotar_quien("acceso_dado" if si else "acceso_rechazado", {"nombre": p["nombre"]})
+            app.anotar(f"agente: la PC {p['id_pc']} {'entra' if si else 'fue rechazada'} (por {self._quien})")
+            return self._enviar({"ok": True, "nombre": p["nombre"]})
 
         def _nombre_de(self, id_pc):
             return next((p["nombre"] for p in estado["pcs"].lista() if p["id"] == id_pc), "")
@@ -602,7 +676,8 @@ def _clase_manejador(app, estado):
                     raise ValueError
             except (ValueError, binascii.Error):
                 return self._enviar({"error": "Faltan datos o están mal escritos. Revísalos y prueba otra vez."}, 400)
-            codigo = estado["codigos"].vigente()
+            with estado["lock"]:
+                codigo, oferta = estado["codigos"].vigente(), estado["oferta"]
             if codigo is None:
                 return self._enviar({"error": "sin_codigo"}, 409)
             pa = pareo.PareoAgente(codigo, estado["huella"])
@@ -618,7 +693,7 @@ def _clase_manejador(app, estado):
                     del ses[k]
                 if len(ses) >= MAX_SESIONES or sum(v["ip"] == ip for v in ses.values()) >= MAX_SESIONES_POR_PC:
                     return self._enviar({"error": "ocupado"}, 503)
-                ses[sesion] = {"pareo": pa, "codigo": codigo, "id_pc": id_pc, "nombre": nombre, "creada": ahora, "ip": ip}
+                ses[sesion] = {"pareo": pa, "codigo": codigo, "oferta": oferta, "id_pc": id_pc, "nombre": nombre, "creada": ahora, "ip": ip}
             return self._enviar({"sesion": sesion, "msg": _b64(msg_s)})
 
         def _pareo_confirmar(self):
@@ -630,12 +705,12 @@ def _clase_manejador(app, estado):
             except (ValueError, binascii.Error):
                 return self._enviar({"error": "Faltan datos o están mal escritos. Revísalos y prueba otra vez."}, 400)
             cod = estado["codigos"]
-            vencido, prueba_s, cred = False, None, None
+            vencido, prueba_s, cred, oferta = False, None, None, None
             with estado["lock"]:
                 s = estado["sesiones"].pop(sid, None)        # cada pareo se confirma una sola vez
                 if s is None or time.time() - s["creada"] > VIDA_SESION_S:
                     return self._enviar({"error": "sesion_no_valida"}, 400)
-                if cod.vigente() != s["codigo"]:              # el codigo vencio, se uso o se cambio por otro
+                if cod.vigente() != s["codigo"] or s["oferta"] is not estado["oferta"]:      # vencio, se uso o se cambio por otro (aunque salga el mismo numero)
                     vencido = True
                 else:
                     prueba_s = s["pareo"].confirmar(prueba_c)
@@ -645,19 +720,24 @@ def _clase_manejador(app, estado):
                     else:
                         cod.usar()
                         estado["intentos"].bien(self.client_address[0])
-                        oferta = estado["oferta"]
-                        cred = estado["pcs"].agregar(s["id_pc"], s["nombre"], **oferta)
-                        estado["bitacora"].anotar(s["id_pc"], s["nombre"], "pc_nueva", {"permiso": permisos.NOMBRES[oferta["permiso"]]})
-                        estado["conectada"] = s["nombre"]
+                        oferta = s["oferta"]
+                        quien = {"id_pc": s["id_pc"], "nombre": s["nombre"], **{k: oferta[k] for k in ("permiso", "puede", "dura")}}
+                        if oferta["aceptar"]:                 # la credencial va, pero no sirve hasta que el dueno acepte
+                            cred, ident = secrets.token_urlsafe(32), secrets.token_urlsafe(12)
+                            estado["piden"][ident] = {**quien, "id": ident, "hash": hashlib.sha256(cred.encode()).hexdigest(), "hasta": time.time() + VIDA_INVITACION_S, "no": False}
+                        else:
+                            cred = estado["pcs"].agregar(**quien)
+                            estado["bitacora"].anotar(s["id_pc"], s["nombre"], "pc_nueva", {"permiso": permisos.NOMBRES[oferta["permiso"]]})
+                            estado["conectada"] = s["nombre"]
             if vencido:
                 return self._enviar({"error": "sin_codigo"}, 409)
             if prueba_s is None:
                 time.sleep(pareo.ESPERA_FALLO_S)              # frena la fuerza bruta (fuera del lock)
                 app.anotar(f"agente: codigo equivocado desde {self.client_address[0]}")
                 return self._enviar({"error": "codigo_incorrecto"}, 403)
-            app.anotar(f"agente: PC emparejada: {s['nombre']} ({s['id_pc']})")
+            app.anotar(f"agente: PC {'pide entrar' if oferta['aceptar'] else 'emparejada'}: {s['nombre']} ({s['id_pc']})")
             datos = json.dumps({"credencial": cred, "id": estado["id"], "nombre": estado["nombre"],
-                                "macs": macs_propias()}).encode("utf-8")
+                                "macs": macs_propias(), **({"espera": True} if oferta["aceptar"] else {})}).encode("utf-8")
             return self._enviar({"prueba": _b64(prueba_s), "datos": _b64(s["pareo"].cifrar(datos))})
 
     return ManejadorAgente
@@ -672,6 +752,12 @@ def _credencial_local(datos):
     return secrets.token_urlsafe(32)
 
 
+def _cortar_cerradas(estado):
+    abiertas = estado["conexiones"].ids()
+    for id_pc in abiertas & estado["pcs"].cerradas() if abiertas else ():
+        estado["conexiones"].cortar(id_pc)
+
+
 def crear_servidor(app, datos, puerto=PUERTO_TLS, host="0.0.0.0", casa=None):
     """Arma el servidor TLS del agente (sin arrancarlo). casa: RedDeCasa (None = atiende en cualquier red). -> (servidor, estado)."""
     os.makedirs(datos, exist_ok=True)
@@ -679,7 +765,7 @@ def crear_servidor(app, datos, puerto=PUERTO_TLS, host="0.0.0.0", casa=None):
     yo = _identidad(datos)
     estado = {"codigos": pareo.Codigos(), "intentos": pareo.IntentosPorPC(), "pcs": pareo.PCsConAcceso(os.path.join(datos, "agente-pcs.json")),
               "huella": huella, "id": yo["id"], "nombre": yo["nombre"], "credencial_local": _credencial_local(datos),
-              "casa": casa, "oferta": {"permiso": permisos.DUENO, "puede": []}, "conectada": None,
+              "casa": casa, "oferta": {"permiso": permisos.DUENO, "puede": [], "dura": 0, "aceptar": False}, "piden": {}, "conectada": None,
               "bitacora": permisos.Bitacora(os.path.join(datos, "quien-hizo.jsonl")), "sesiones": {}, "visto": {}, "conexiones": Conexiones(), "lock": threading.Lock()}
     ctx = _contexto_tls(cert, llave)
     manejador = _clase_manejador(app, estado)
@@ -694,6 +780,7 @@ def crear_servidor(app, datos, puerto=PUERTO_TLS, host="0.0.0.0", casa=None):
     else:
         raise error
     srv.casa = casa
+    srv.vigilar = lambda: _cortar_cerradas(estado)
     estado["puerto"] = srv.server_address[1]
     pareo._guardar_json(os.path.join(datos, "agente-local.json"),
                         {"puerto": estado["puerto"], "huella": huella, "credencial": estado["credencial_local"]})

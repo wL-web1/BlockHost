@@ -19,6 +19,8 @@ INTERRUPTORES = ("prender", "jugadores", "consola", "contenido", "mundos", "resp
 VER, BOTONES, REVISAR = "ver", "botones", "revisar"
 AYUDANTE_PUEDE = ("prender", "jugadores", "contenido", "mundos", "respaldos", "ajustes")
 
+DURACIONES = {"siempre": 0, "dia": 86400, "semana": 7 * 86400, "mes": 30 * 86400}      # hasta cuando vale una invitacion aceptada
+
 RUTAS = {
     VER: {"/api/ping", "/api/sesion", "/api/servidores", "/api/estado", "/api/avance", "/api/avisos/eventos", "/api/jugadores", "/api/respaldos", "/api/mundos",
           "/api/diagnostico", "/api/fluidez", "/api/paso", "/api/tunel", "/api/amigo", "/api/despertador", "/api/horarios", "/api/bedrock", "/api/pendientes",
@@ -31,7 +33,7 @@ RUTAS = {
     REVISAR: {"/api/registro", "/api/seguridad", "/api/tunel/probar"},
     DUENO: {"/api/ajustes_todos", "/api/avisos", "/api/instalar/detalle", "/api/instalar/eula", "/api/instalar/versiones", "/api/modpack/archivo", "/api/modpack/buscar",
             "/api/modpack/versiones", "/api/traer/archivo", "/api/traer/carpeta", "/api/version/revisar",
-            "/api/agente/bitacora", "/api/agente/codigo", "/api/agente/codigo_estado", "/api/agente/pausar", "/api/agente/pcs", "/api/agente/permiso", "/api/agente/quitar", "/api/agente/red",
+            "/api/agente/aceptar", "/api/agente/bitacora", "/api/agente/codigo", "/api/agente/codigo_estado", "/api/agente/invitacion", "/api/agente/invitar", "/api/agente/pausar", "/api/agente/pcs", "/api/agente/permiso", "/api/agente/quitar", "/api/agente/red",
             # cada PC las contesta ella misma, sin pasar por el agente: desde otra no hacen falta
             "/api/abrir_descargas", "/api/abrir_guia", "/api/actualizacion", "/api/agente/activar", "/api/agente/activar_remoto", "/api/agente/buscar", "/api/agente/emparejar",
             "/api/agente/estado_local", "/api/agente/olvidar", "/api/agente/prender", "/api/avisos/pc", "/api/buscar", "/api/login", "/api/logout", "/api/pin", "/api/prender",
@@ -85,12 +87,22 @@ FRASES = {
     "nombre_mensajes": ("Cambió el nombre con que habla el servidor", None),
     "pc_nueva": ("Entró una PC nueva", "permiso"), "acceso_quitado": ("Quitó el acceso a una PC", "nombre"), "acceso_pausado": ("Pausó el acceso de una PC", "nombre"),
     "acceso_reanudado": ("Le devolvió el acceso a una PC", "nombre"), "acceso_dejado": ("Dejó de ayudar", None), "permiso": ("Cambió el permiso de una PC", "nombre"), "codigo": ("Creó un código para otra PC", None),
+    "invitacion": ("Hizo una invitación para otra PC", None), "acceso_dado": ("Aceptó a una PC", "nombre"), "acceso_rechazado": ("Rechazó a una PC", "nombre"),
 }
 # estas acciones dicen lo que se hizo segun su dato, que ya no hace falta mostrar
 FRASES_SEGUN = {"start": "Prendió el servidor", "stop": "Apagó el servidor", "restart": "Reinició el servidor",
                 "poweroff": "Apagó la PC del servidor", "reboot": "Reinició la PC del servidor"}
 MAX_LINEAS = 2000
 MAX_DATO = 80
+
+
+def invitacion_valida(d):
+    """Lo que el dueno eligio en la invitacion -> {"permiso", "puede", "dura"}, o ValueError."""
+    permiso, dura = d.get("permiso"), d.get("dura", "siempre")
+    puede = medida_valida(permiso, d.get("puede"))
+    if not isinstance(dura, str) or dura not in DURACIONES or permiso == DUENO and dura != "siempre":      # un dueno con fin se daria a si mismo otro sin fin
+        raise ValueError("Faltan datos o están mal escritos. Revísalos y prueba otra vez.")
+    return {"permiso": permiso, "puede": puede, "dura": DURACIONES[dura]}
 
 
 def _legible(dato):

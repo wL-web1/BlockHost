@@ -102,6 +102,8 @@ def normalizar_codigo(texto):
 
 
 class Codigos:
+    fin = ""                              # como acabo el ultimo: "vencido", "quemado" (3 fallos) o "usado"
+
     def __init__(self, ahora=time.time):
         self._ahora = ahora
         self._codigo = None
@@ -109,16 +111,16 @@ class Codigos:
         self._fallos = 0
         self._lock = threading.Lock()
 
-    def nuevo(self) -> str:
+    def nuevo(self, vida=None) -> str:
         with self._lock:
             self._codigo = f"{secrets.randbelow(1000000):06d}"
-            self._vence = self._ahora() + VIDA_CODIGO_S
-            self._fallos = 0
+            self._vence = self._ahora() + (vida or VIDA_CODIGO_S)
+            self._fallos, self.fin = 0, ""
             return self._codigo
 
     def _vigente(self):
         if self._codigo is not None and self._ahora() >= self._vence:
-            self._codigo = None
+            self._codigo, self.fin = None, "vencido"
         return self._codigo
 
     def vigente(self):
@@ -137,13 +139,13 @@ class Codigos:
             if self._codigo is not None:
                 self._fallos += 1
                 if self._fallos >= MAX_FALLOS:
-                    self._codigo = None
+                    self._codigo, self.fin = None, "quemado"
         if esperar:
             time.sleep(ESPERA_FALLO_S)   # frena la fuerza bruta
 
     def usar(self) -> None:
         with self._lock:
-            self._codigo = None
+            self._codigo, self.fin = None, "usado"
 
 
 class IntentosPorPC:
@@ -257,14 +259,19 @@ class PCsConAcceso:
         d = _leer_json(self.ruta, [])
         return d if isinstance(d, list) else []
 
-    def agregar(self, id_pc: str, nombre: str, permiso: str = "dueno", puede=()) -> str:
+    def agregar(self, id_pc: str, nombre: str, permiso: str = "dueno", puede=(), dura=0) -> str:
         cred = secrets.token_urlsafe(32)
+        self.agregar_hash(id_pc, nombre, _sha(cred), permiso, puede, dura)
+        return cred
+
+    def agregar_hash(self, id_pc, nombre, huella_cred, permiso, puede=(), dura=0) -> None:
+        """La credencial ya la tiene esa PC (se le mando cifrada al dar el codigo). `dura`: segundos de acceso, 0 = sin fin."""
         ahora = int(time.time())
         with self._lock:
             pcs = [p for p in self._cargar() if p.get("id") != id_pc]
-            pcs.append({"id": id_pc, "nombre": nombre, "hash": _sha(cred), "desde": ahora, "visto": ahora, "permiso": permiso, "puede": list(puede)})
+            pcs.append({"id": id_pc, "nombre": nombre, "hash": huella_cred, "desde": ahora, "visto": ahora, "permiso": permiso, "puede": list(puede),
+                        **({"vence": ahora + dura} if dura else {})})
             _guardar_json(self.ruta, pcs)
-        return cred
 
     def _de(self, credencial: str):
         if not credencial:
@@ -283,18 +290,25 @@ class PCsConAcceso:
         return None if pc is None or self._cerrada(pc) else pc
 
     def por_que_no(self, credencial: str) -> str:
-        """Para quien trae una credencial buena que ahora no sirve: "pausa". Si no se conoce, ""."""
+        """Para quien trae una credencial buena que ahora no sirve: "pausa" o "vencida". Si no se conoce, ""."""
         pc = self._de(credencial)
         return self._cerrada(pc) if pc else ""
 
     @staticmethod
     def _cerrada(pc) -> str:
+        if pc.get("vence") and not (isinstance(pc["vence"], (int, float)) and time.time() < pc["vence"]):
+            return "vencida"
         return "pausa" if pc.get("pausada") else ""
+
+    def cerradas(self):
+        """Los ids que ahora no pueden entrar."""
+        return {p.get("id") for p in self._cargar() if self._cerrada(p)}
 
     def lista(self):
         with self._lock:
             # sin "permiso": PCs de antes de que hubiera permisos, que ya podian hacer todo
             return [{**{k: p.get(k) for k in ("id", "nombre", "desde", "visto")}, "permiso": p.get("permiso", "dueno"), "pausada": bool(p.get("pausada")),
+                 "vence": p.get("vence") or 0, "vencida": self._cerrada(p) == "vencida",
                  **({"puede": p.get("puede") or []} if p.get("permiso") == "medida" else {})} for p in self._cargar()]
 
     def _cambiar(self, id_pc: str, **datos) -> bool:
@@ -306,7 +320,7 @@ class PCsConAcceso:
             return True
 
     def poner_permiso(self, id_pc: str, permiso: str, puede=()) -> bool:
-        return self._cambiar(id_pc, permiso=permiso, puede=list(puede))
+        return self._cambiar(id_pc, permiso=permiso, puede=list(puede), **({"vence": 0} if permiso == "dueno" else {}))      # un dueno no tiene fin
 
     def pausar(self, id_pc: str, si: bool) -> bool:
         return self._cambiar(id_pc, pausada=si)
