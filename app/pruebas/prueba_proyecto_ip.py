@@ -50,8 +50,57 @@ class ProyectoIpCambiada(unittest.TestCase):
     def test_macs_de_otro_host_no_cuentan(self):
         self.ficha("ip:192.168.1.244", macs=["aa:bb:cc:00:11:22"])
         with mock.patch.dict(S.CONFIG, {"macs_de": "192.168.1.244"}):
-            self.assertEqual(S.proyecto()["direcciones"], [])
+            self.assertEqual(self.dirs(), [("192.168.1.246", True)])          # la ficha de otra PC no se copia: solo la de casa
         self.assertIn("ip:192.168.1.244", S.cargar(self.f, {})["servidores"])
+
+    # ---- la direccion de casa se pone sola (fase 6 del plan 2)
+    def en_esta_pc(self, ip, direcciones=(), **extra):
+        """El servidor esta en esta PC, que ahora tiene esa IP."""
+        self.addCleanup(mock.patch.stopall)
+        mock.patch.dict(S.CONFIG, {"modo": "windows"}).start()
+        mock.patch.object(S.SESION, "modo", "windows").start()
+        if direcciones is not None:
+            S.guardar(self.f, {"servidores": {"windows": {"nombre": "MiServer", "direcciones": list(direcciones), **extra}}})
+        self.mover(ip)
+
+    def mover(self, ip):
+        mock.patch.object(S, "ip_local", lambda: ip).start()
+
+    def dirs(self):
+        return [(d["direccion"], bool(d.get("auto"))) for d in S.proyecto()["direcciones"]]
+
+    def guardar(self, direcciones):
+        S.guardar_proyecto({"nombre": "MiServer", "direcciones": direcciones})
+
+    def test_la_de_casa_se_guarda_y_sigue_a_la_pc(self):
+        self.en_esta_pc("192.168.1.50", None)
+        self.assertEqual(self.dirs(), [("192.168.1.50", True)])
+        self.guardar(S.proyecto()["direcciones"])                       # guardar otra cosa no la vuelve "escrita a mano"
+        self.mover("192.168.1.77")
+        self.assertEqual(self.dirs(), [("192.168.1.77", True)])
+        self.assertEqual(S.cargar(self.f, {})["servidores"]["windows"]["direcciones"][0]["direccion"], "192.168.1.77")
+
+    def test_la_escrita_a_mano_no_se_toca(self):
+        mia = {"para": "Casa", "direccion": "192.168.1.9", "puerto": "", "nota": "la mía"}
+        self.en_esta_pc("192.168.1.50", [mia])
+        self.assertEqual(S.proyecto()["direcciones"], [mia])
+
+    def test_la_que_se_agrego_con_el_boton_de_antes_tambien_sigue(self):
+        self.en_esta_pc("192.168.1.50", [{"para": "Java (at home)", "direccion": "192.168.1.9", "puerto": "25565", "nota": "Only when connected to the same network"}])
+        self.assertEqual(self.dirs(), [("192.168.1.50", True)])
+
+    def test_cambiada_o_quitada_no_vuelve(self):
+        self.en_esta_pc("192.168.1.50", None)
+        self.guardar([{**S.proyecto()["direcciones"][0], "direccion": "192.168.1.60"}])
+        self.assertEqual(self.dirs(), [("192.168.1.60", False)])
+        self.guardar([])
+        self.assertEqual(self.dirs(), [])
+
+    def test_una_direccion_de_internet_no_estorba_y_una_vpn_no_cuenta(self):
+        self.en_esta_pc("192.168.1.50", [{"para": "Java", "direccion": "x.joinmc.link", "puerto": "", "nota": ""}])
+        self.assertEqual(self.dirs(), [("x.joinmc.link", False), ("192.168.1.50", True)])
+        self.mover("100.80.1.2")
+        self.assertEqual(self.dirs()[1], ("192.168.1.50", True))
 
     def test_misma_mac_con_varias_fichas(self):
         S.guardar(self.f, {"servidores": {"ip:10.0.0.5": {"nombre": "Otro", "direcciones": []},
@@ -60,7 +109,7 @@ class ProyectoIpCambiada(unittest.TestCase):
 
     def test_otra_pc_con_otra_mac_no_se_lleva_la_ficha(self):
         self.ficha("ip:192.168.1.244", macs=["ff:ff:ff:00:00:01"])
-        self.assertEqual(S.proyecto()["direcciones"], [])
+        self.assertEqual(self.dirs(), [("192.168.1.246", True)])
         self.assertIn("ip:192.168.1.244", S.cargar(self.f, {})["servidores"])
 
 

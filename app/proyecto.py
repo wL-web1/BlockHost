@@ -2,6 +2,7 @@
 import json
 import os
 import re
+import threading
 
 import perfil
 from nucleo import CONFIG, DATOS, SISTEMA, anotar, cargar, guardar
@@ -11,6 +12,10 @@ from sesiones import SESION
 
 
 PROYECTO_F = os.path.join(DATOS, "proyecto.json")
+CERROJO = threading.RLock()          # la pantalla lee mientras otra parte guarda: sin esto, uno borra lo del otro
+CASA_JAVA = {"para": "Java (en casa)", "nota": "Solo conectado a la misma red"}
+# como la guardaba BlockHost cuando habia que agregarla a mano (en el idioma de cada quien)
+NOTAS_CASA = (CASA_JAVA["nota"], "Only when connected to the same network", "Só conectado à mesma rede")
 DIR_OK = re.compile(r"^[A-Za-z0-9.\-:_@\[\]]{1,100}$")
 
 
@@ -91,24 +96,69 @@ def _adoptar_por_ip_cambiada(todo, clave):
     return datos
 
 
+def _es_casa(x):
+    return bool(RE_IP_CASA.match(str(x.get("direccion", ""))))
+
+
+def _solo_la_automatica(datos):
+    return not datos.get("nombre") and all(x.get("auto") for x in datos.get("direcciones") or [] if isinstance(x, dict))
+
+
+def _con_la_de_casa(direcciones, ip, puerto):
+    """La direccion de casa se pone sola y sigue a la PC. La que escribio la persona no se toca."""
+    casa = {"direccion": ip, "puerto": puerto, "auto": True}
+    mia = next((i for i, x in enumerate(direcciones) if x.get("auto")), None)
+    if mia is None:                    # la que se agrego con el boton de antes, sin cambiarle nada
+        mia = next((i for i, x in enumerate(direcciones) if x.get("nota") in NOTAS_CASA and _es_casa(x)), None)
+    if mia is not None:
+        return [{**x, **casa} if i == mia else x for i, x in enumerate(direcciones)]
+    if any(_es_casa(x) and "@" not in x["direccion"] and "bedrock" not in str(x.get("para", "")).lower() for x in direcciones) or len(direcciones) >= 12:
+        return direcciones
+    return [*direcciones, {**CASA_JAVA, **casa}]
+
+
+def _poner_la_de_casa(todo, clave, datos, ip, puerto):
+    antes = [x for x in datos.get("direcciones") or [] if isinstance(x, dict)]
+    if datos.get("sin_casa") or SESION._pw is None or not RE_IP_CASA.match(ip or ""):
+        return antes
+    nuevas = _con_la_de_casa(antes, ip, puerto)
+    if nuevas != antes:
+        todo["servidores"][clave] = {**datos, "direcciones": nuevas}
+        guardar(PROYECTO_F, todo)
+        anotar("proyecto: direccion de casa al dia")
+    return nuevas
+
+
 def proyecto():
+    with CERROJO:
+        return _proyecto()
+
+
+def _proyecto():
     """Datos editables de la pagina Proyecto: nombre y direcciones para conectarse (de este servidor)."""
     todo, clave = _proyectos(), clave_servidor()
-    datos = todo["servidores"].get(clave) or _adoptar_por_ip_cambiada(todo, clave) or {}
+    datos = todo["servidores"].get(clave) or {}
+    if _solo_la_automatica(datos):
+        datos = _adoptar_por_ip_cambiada(todo, clave) or datos
     nombre = datos.get("nombre") if isinstance(datos.get("nombre"), str) else ""
-    direcciones = [x for x in datos.get("direcciones") or [] if isinstance(x, dict)]
     if SESION.modo == "agente" and SESION._pw is not None:
         ip = ip_local() if SESION.ip == "127.0.0.1" else SESION.ip
     else:
         ip = ip_local() if CONFIG.get("modo") in ("local", "windows") else CONFIG.get("host")
-    sugeridas = []
+    sugeridas, puerto = [], str(puerto_servidor())
+    direcciones = _poner_la_de_casa(todo, clave, datos, ip, puerto)
     if ip:
-        sugeridas = [{"para": "Java (en casa)", "direccion": ip, "puerto": str(puerto_servidor()), "nota": "Solo conectado a la misma red"},
+        sugeridas = [{**CASA_JAVA, "direccion": ip, "puerto": puerto},
                      {"para": "Bedrock (en casa)", "direccion": ip, "puerto": str(perfil.PUERTO_BEDROCK), "nota": "Solo si usas Geyser o ViaProxy"}]
     return {"nombre": nombre or "Mi servidor", "direcciones": direcciones, "sugeridas": sugeridas, "nombres": nombres()}
 
 
 def guardar_proyecto(d):
+    with CERROJO:
+        return _guardar_proyecto(d)
+
+
+def _guardar_proyecto(d):
     nombre = d.get("nombre")
     lista = d.get("direcciones")
     if not isinstance(nombre, str) or not 1 <= len(nombre.strip()) <= 40 or not isinstance(lista, list) or len(lista) > 12:
@@ -129,10 +179,15 @@ def guardar_proyecto(d):
             raise ValueError(f"El puerto {puerto[:10]} no es válido. Usa un número del 1 al 65535.")
         if len(nota) > 80 or "\n" in nota:
             raise ValueError("La nota puede tener hasta 80 letras.")
-        limpias.append({"para": para, "direccion": direccion, "puerto": puerto, "nota": nota})
+        limpias.append({"para": para, "direccion": direccion, "puerto": puerto, "nota": nota, **({"auto": True} if x.get("auto") is True else {})})
     todo = _proyectos()
     clave = clave_servidor()
+    antes = todo["servidores"].get(clave) or {}
+    autos = {(x.get("direccion"), x.get("puerto")) for x in antes.get("direcciones") or [] if isinstance(x, dict) and x.get("auto")}
+    limpias = [x if (x["direccion"], x["puerto"]) in autos else {k: v for k, v in x.items() if k != "auto"} for x in limpias]      # cambiada a mano: ya es suya
     ficha = {"nombre": nombre.strip(), "direcciones": limpias}
+    if antes.get("sin_casa") or (autos and not any(x.get("auto") for x in limpias)):
+        ficha["sin_casa"] = True          # la quito a proposito: no vuelve sola
     if clave.startswith("ip:") and _macs_actuales():
         ficha["macs"] = _macs_actuales()      # para reconocerla si el router le cambia la IP
     todo["servidores"][clave] = ficha
