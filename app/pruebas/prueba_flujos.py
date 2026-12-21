@@ -47,6 +47,36 @@ class PruebaFlujos(pi.ConNavegador):
             g.p.locator("#modal .codigo").wait_for(state="visible")
             self.assertEqual(g.problemas(), [])
 
+    def test_dar_un_codigo_con_permiso_y_cambiarlo_despues(self):
+        with Panel(modo="agente") as panel, self.navegador.abrir(panel) as g:
+            for paso in (*ajuste("otras"), "[data-cat=otras] .pie-cat .btn:last-child", "#modal .segmento[data-permiso=mirar]"):
+                g.tocar(paso)
+            self.assertEqual(panel.enviadas("/api/agente/codigo"), [{}, {"permiso": "mirar"}])
+            g.tocar(CONFIRMAR)
+            g.p.locator("[data-cat=otras] .fila-item select").first.select_option("mirar")
+            g.quieta()
+            self.assertEqual(panel.enviadas("/api/agente/permiso")[-1]["permiso"], "mirar")
+            self.assertEqual(g.problemas(), [])
+
+    def test_solo_mirar_no_ve_los_botones_que_cambian_algo(self):
+        with Panel(modo="agente", permiso="mirar") as panel, self.navegador.abrir(panel) as g:
+            for paso, ocultos in ((pi.menu("inicio"), ("#accionSrv .btn", "#menu button[data-pag=consola]")),
+                                  (pi.menu("deshacer"), ("#pag-deshacer .btn.solo-dueno", "#pag-deshacer .btn.no-mirar"))):
+                g.tocar(paso)
+                for selector in ocultos:
+                    self.assertGreater(g.p.locator(selector).count(), 0, selector)
+                    self.assertEqual(g.p.locator(selector + ":visible").count(), 0, selector)
+
+    def test_avisa_cuando_entra_una_pc_nueva(self):
+        with Panel(modo="agente") as panel, self.navegador.abrir(panel) as g:
+            self.assertEqual(g.p.locator("#bannerPC").count(), 0)               # la de antes no se avisa
+            nueva = {**panel.bitacora[2], "hora": panel.bitacora[0]["hora"] + 60, "id": "c3", "pc": "PC-DE-ANA"}
+            panel.bitacora.insert(0, nueva)
+            g.p.evaluate("PCNueva.mirar()")
+            g.p.locator("#bannerPC", has_text="PC-DE-ANA").wait_for(state="visible")
+            g.tocar("#bannerPC .btn.mini:not(.gris)")
+            g.p.locator("[data-cat=otras] .fila-item").first.wait_for(state="visible")
+
 
 if __name__ == "__main__":
     unittest.main()

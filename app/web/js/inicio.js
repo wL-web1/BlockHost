@@ -14,7 +14,7 @@ definir("inicio", {
     this.btnNombre = botonIco("lapiz", "mini gris btn-nombre", "Cambiar el nombre", () => this.editarNombre());
     this.cajaNombre = el("div", { class: "srv-nombre-fila" }, this.nombreSrv, this.btnNombre);
     this.datosSrv = el("div", { class: "srv-datos" });
-    this.accionesSrv = el("div", { class: "grupo-btn" });
+    this.accionesSrv = el("div", { class: "grupo-btn no-mirar" });
     this.notaSrv = el("div");
     this.stats = el("div", { class: "stats" });
     this.dirs = el("div");

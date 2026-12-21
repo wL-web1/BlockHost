@@ -25,6 +25,7 @@ import uuid
 from http.server import ThreadingHTTPServer
 
 import pareo
+import permisos
 import raiz_cliente
 from descubrir import PUERTO_TLS, Anunciador
 from red_conocida import RedDeCasa
@@ -195,6 +196,9 @@ def _clase_manejador(app, estado):
         """El Manejador de siempre, pero con la credencial de PC en lugar del token + Host/Origin."""
         timeout = 60
         _quien = None                     # id de la PC que llama ("local" = esta PC), o None
+        _permiso = None                   # lo que puede hacer (permisos.py)
+        _pc = ""                          # su nombre
+        _bien = True                      # si la accion salio bien (para "Quien hizo que")
 
         def log_message(self, *a):
             pass
@@ -209,6 +213,10 @@ def _clase_manejador(app, estado):
             """Respuestas del Manejador de siempre: si la peticion pidio la contrasena de Linux, se avisa.
             Siempre con 200 (aunque la accion haya lanzado una excepcion): asi el panel abre el cuadro de contrasena."""
             caja = _caja()
+            if isinstance(datos, dict):
+                self._bien = codigo == 200 and datos.get("ok") is not False
+                if self.path.split("?")[0] == "/api/sesion":
+                    datos = {**datos, "permiso": self._permiso}
             if caja and caja["pide"] and isinstance(datos, dict):
                 datos = {k: v for k, v in datos.items() if k != "error"}
                 datos.update({"ok": False, "pide_pw_root": True})
@@ -233,15 +241,28 @@ def _clase_manejador(app, estado):
             if not cred or len(cred) > 200:
                 return None
             if hmac.compare_digest(cred.encode("utf-8"), estado["credencial_local"].encode("utf-8")):
+                self._permiso, self._pc = permisos.DUENO, estado["nombre"]
                 return ID_LOCAL
             pc = estado["pcs"].validar(cred)
             if not pc:
                 return None
+            self._permiso, self._pc = pc.get("permiso", permisos.DUENO), str(pc.get("nombre") or "")
             ahora = time.time()
             if ahora - estado["visto"].get(pc["id"], 0) > TOCAR_CADA_S:
                 estado["visto"][pc["id"]] = ahora
                 estado["pcs"].tocar(pc["id"])
             return pc["id"]
+
+        def _no_puede(self, ruta, tipo=None):
+            """True (y ya contesto) si el permiso de esta PC no alcanza."""
+            if permisos.puede(self._permiso, ruta, tipo):
+                return False
+            texto = f"Tu PC tiene permiso de {permisos.NOMBRES.get(self._permiso, 'Solo mirar')}. Pídele esto al dueño del servidor."
+            self._enviar({"ok": False, "error": texto, "mensaje": texto, "sin_permiso": True}, 403)
+            return True
+
+        def _anotar_quien(self, tipo, datos=None, bien=True):
+            estado["bitacora"].anotar(self._quien, self._pc, tipo, datos, bien)
 
         def _cuerpo(self, maximo):
             if not (self.headers.get("Content-Type") or "").startswith("application/json"):
@@ -262,6 +283,10 @@ def _clase_manejador(app, estado):
             self._quien = self._autenticar()
             if self._quien is None:
                 return self._enviar({"error": "sin_acceso"}, 401)
+            if self._no_puede(ruta):
+                return None
+            if ruta == "/api/agente/bitacora":
+                return self._enviar({"lineas": estado["bitacora"].ultimas(), "yo": self._quien})
             if ruta == "/api/agente/pcs":
                 return self._enviar({"pcs": estado["pcs"].lista(), "yo": self._quien})
             if ruta == "/api/agente/codigo_estado":
@@ -341,6 +366,8 @@ def _clase_manejador(app, estado):
             self._quien = self._autenticar()
             if self._quien is None:
                 return self._enviar({"error": "sin_acceso"}, 401)
+            if ruta != "/api/accion" and self._no_puede(ruta):
+                return None
             if ruta in ("/api/login", "/api/logout"):
                 return self._enviar({"error": "La PC del servidor lleva su propia sesión."}, 400)
             if ruta == "/api/agente/red":                 # "Esta tambien es mi red": solo desde esta misma PC
@@ -352,24 +379,54 @@ def _clase_manejador(app, estado):
             if ruta == "/api/agente/codigo" and not en_casa():
                 return self._enviar({"error": OTRA_RED, "otra_red": True}, 409)
             if ruta == "/api/agente/codigo":
-                codigo = estado["codigos"].nuevo()
+                try:
+                    permiso = self._cuerpo(2000).get("permiso", permisos.DUENO)
+                except ValueError:
+                    permiso = None
+                if permiso not in permisos.PERMISOS:
+                    return self._enviar({"error": "Faltan datos o están mal escritos. Revísalos y prueba otra vez."}, 400)
+                with estado["lock"]:                      # el permiso va con ese codigo, no con el siguiente
+                    codigo = estado["codigos"].nuevo()
+                    estado["permiso_codigo"] = permiso
                 estado["conectada"] = None
+                self._anotar_quien("codigo")
                 app.anotar(f"agente: codigo para emparejar creado (pedido por {self._quien})")
-                return self._enviar({"codigo": codigo, "expira_s": pareo.VIDA_CODIGO_S})
+                return self._enviar({"codigo": codigo, "expira_s": pareo.VIDA_CODIGO_S, "permiso": permiso})
+            if ruta == "/api/agente/permiso":
+                return self._poner_permiso()
             if ruta == "/api/agente/quitar":
                 try:
                     d = self._cuerpo(2000)
                 except ValueError:
                     return self._enviar({"error": "Faltan datos o están mal escritos. Revísalos y prueba otra vez."}, 400)
                 id_pc = d.get("id")
+                nombre = self._nombre_de(id_pc)
                 ok = isinstance(id_pc, str) and estado["pcs"].quitar(id_pc)
                 if ok:
+                    self._anotar_quien("acceso_quitado", {"nombre": nombre})
                     estado["visto"].pop(id_pc, None)
                     app.anotar(f"agente: acceso quitado a la PC {id_pc} (por {self._quien})")
                 return self._enviar({"ok": bool(ok)})
             if ruta == "/api/accion":
                 return self._accion()
             return super().do_POST()
+
+        def _nombre_de(self, id_pc):
+            return next((p["nombre"] for p in estado["pcs"].lista() if p["id"] == id_pc), "")
+
+        def _poner_permiso(self):
+            try:
+                d = self._cuerpo(2000)
+            except ValueError:
+                d = {}
+            id_pc, permiso = d.get("id"), d.get("permiso")
+            if not isinstance(id_pc, str) or permiso not in permisos.PERMISOS:
+                return self._enviar({"error": "Faltan datos o están mal escritos. Revísalos y prueba otra vez."}, 400)
+            ok = estado["pcs"].poner_permiso(id_pc, permiso)
+            if ok:
+                app.anotar(f"agente: la PC {id_pc} ahora es {permiso} (por {self._quien})")
+                self._anotar_quien("permiso", {"nombre": f"{self._nombre_de(id_pc)}: {permisos.NOMBRES[permiso]}"})
+            return self._enviar({"ok": ok})
 
         def _accion(self):
             """Las acciones que tocan BlockHost mismo se resuelven aqui; las demas siguen al Manejador de siempre."""
@@ -381,9 +438,21 @@ def _clase_manejador(app, estado):
                 return self._enviar({"error": "Eso es demasiado grande. Prueba con algo más pequeño."}, 413)
             cuerpo = self.rfile.read(largo)
             try:
-                tipo = json.loads(cuerpo or b"{}").get("tipo")
+                d = json.loads(cuerpo or b"{}")
+                tipo = d.get("tipo")
             except (ValueError, AttributeError):
-                tipo = None
+                d, tipo = {}, None
+            if not isinstance(tipo, str):
+                return self._enviar({"error": "Faltan datos o están mal escritos. Revísalos y prueba otra vez."}, 400)
+            if self._no_puede("/api/accion", tipo):
+                return None
+            self._bien = False
+            try:
+                return self._hacer_accion(tipo, cuerpo)
+            finally:
+                self._anotar_quien(tipo, d, self._bien)
+
+        def _hacer_accion(self, tipo, cuerpo):
             if tipo == "abrir_pagina_blockhost":
                 return self._enviar({"error": "Esto se abre en tu PC, no en la del servidor."}, 400)
             if tipo == "firewall_windows" and self._quien != ID_LOCAL:      # el permiso de Windows sale en la PC del servidor
@@ -395,6 +464,7 @@ def _clase_manejador(app, estado):
                     return self._enviar({"error": str(e) or "Faltan datos o están mal escritos. Revísalos y prueba otra vez."}, 400)
                 except Exception as e:
                     return self._enviar({"error": str(e)[:300]}, 500)
+                self._bien = codigo == 0
                 return self._enviar({"ok": codigo == 0, "mensaje": msg or ("Hecho." if codigo == 0 else "No se pudo hacer. Prueba otra vez.")})
             self.rfile = io.BytesIO(cuerpo)                   # el Manejador de siempre lo vuelve a leer
             return super().do_POST()
@@ -458,7 +528,9 @@ def _clase_manejador(app, estado):
                     else:
                         cod.usar()
                         estado["intentos"].bien(self.client_address[0])
-                        cred = estado["pcs"].agregar(s["id_pc"], s["nombre"])
+                        permiso = estado["permiso_codigo"]
+                        cred = estado["pcs"].agregar(s["id_pc"], s["nombre"], permiso)
+                        estado["bitacora"].anotar(s["id_pc"], s["nombre"], "pc_nueva", {"permiso": permisos.NOMBRES[permiso]})
                         estado["conectada"] = s["nombre"]
             if vencido:
                 return self._enviar({"error": "sin_codigo"}, 409)
@@ -490,7 +562,8 @@ def crear_servidor(app, datos, puerto=PUERTO_TLS, host="0.0.0.0", casa=None):
     yo = _identidad(datos)
     estado = {"codigos": pareo.Codigos(), "intentos": pareo.IntentosPorPC(), "pcs": pareo.PCsConAcceso(os.path.join(datos, "agente-pcs.json")),
               "huella": huella, "id": yo["id"], "nombre": yo["nombre"], "credencial_local": _credencial_local(datos),
-              "casa": casa, "conectada": None, "sesiones": {}, "visto": {}, "lock": threading.Lock()}
+              "casa": casa, "permiso_codigo": permisos.DUENO, "conectada": None,
+              "bitacora": permisos.Bitacora(os.path.join(datos, "quien-hizo.jsonl")), "sesiones": {}, "visto": {}, "lock": threading.Lock()}
     ctx = _contexto_tls(cert, llave)
     manejador = _clase_manejador(app, estado)
     candidatos = [puerto] if puerto == 0 else [puerto] + [p for p in PUERTOS_RESERVA if p != puerto]

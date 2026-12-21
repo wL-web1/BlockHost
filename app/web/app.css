@@ -94,6 +94,10 @@ img { display: block; }
 
 /* utilidades */
 .oculto { display: none !important; }
+/* lo que esta PC no puede hacer (js/permisos.js) */
+.no-dueno .solo-dueno, .solo-mirar .no-mirar { display: none !important; }
+.no-dueno .categoria:is([data-cat=energia], [data-cat=ram], [data-cat=loader], [data-cat=pc], [data-cat=dormido], [data-cat=chat], [data-cat=crear]),
+.solo-mirar .categoria:is([data-cat=mundo], [data-cat=seguridad]) { display: none; }
 .muted { color: var(--suave); }
 .peq { font-size: var(--t-12); }
 .num { font-variant-numeric: tabular-nums; text-align: right; }

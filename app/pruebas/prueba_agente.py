@@ -17,6 +17,7 @@ from http.server import BaseHTTPRequestHandler
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 import agente
 import pareo
+import permisos
 import raiz_cliente
 
 
@@ -264,6 +265,96 @@ class PruebaAgente(unittest.TestCase):
             return st, r2
         self.assertTrue(co.verificar(base64.b64decode(r2["prueba"])))
         return st, json.loads(co.descifrar(base64.b64decode(r2["datos"])))
+
+    # ---------- permisos ----------
+    def _con_permiso(self, permiso, id_pc="pc1", nombre="Laptop"):
+        st, r, _ = self._llamar("POST", "/api/agente/codigo", {"permiso": permiso}, cred=self.local["credencial"])
+        self.assertEqual((st, r["permiso"]), (200, permiso))
+        return self._emparejar(r["codigo"], id_pc, nombre)[1]["credencial"]
+
+    def _accion(self, cred, tipo, **datos):
+        return self._llamar("POST", "/api/accion", {"tipo": tipo, **datos}, cred=cred)[:2]
+
+    def test_solo_mirar_no_cambia_nada(self):
+        cred = self._con_permiso("mirar")
+        self.assertEqual(self._llamar("GET", "/api/ping", cred=cred)[0], 200)
+        for tipo in permisos.FRASES:
+            with self.subTest(tipo):
+                st, r = self._accion(cred, tipo)
+                self.assertEqual((st, r["sin_permiso"]), (403, True))
+        for ruta in ("/api/agente/codigo", "/api/agente/quitar", "/api/agente/permiso", "/api/agente/emparejar", "/api/proyecto/guardar", "/api/loquesea"):
+            with self.subTest(ruta):
+                self.assertEqual(self._llamar("POST", ruta, {"id": "pc1", "permiso": "dueno"}, cred=cred)[0], 403)
+        self.assertEqual(self._llamar("GET", "/api/agente/bajar?archivo=novamc-2026-01-01_0000.tar.gz", cred=cred)[0], 403)
+
+    def test_ayudante_no_da_acceso_ni_restaura_ni_borra(self):
+        cred = self._con_permiso("ayudante")
+        self.assertEqual(self._accion(cred, "servicio", accion="start")[0], 200)
+        for tipo in ("restaurar", "borrar_respaldo", "mundo_borrar", "mod_borrar", "actualizar_blockhost", "energia", "password", "rcon", "instalar_servidor", "algo_nuevo"):
+            with self.subTest(tipo):
+                self.assertEqual(self._accion(cred, tipo)[0], 403)
+        for ruta in ("/api/agente/codigo", "/api/agente/quitar", "/api/agente/permiso"):
+            with self.subTest(ruta):
+                self.assertEqual(self._llamar("POST", ruta, {"id": "pc1", "permiso": "dueno"}, cred=cred)[0], 403)
+        self.app.instalar_actualizacion.assert_not_called()
+
+    def test_el_dueno_cambia_el_permiso_y_vale_al_momento(self):
+        cred = self._con_permiso("mirar")
+        self.assertEqual(self._accion(cred, "servicio")[0], 403)
+        st, r, _ = self._llamar("POST", "/api/agente/permiso", {"id": "pc1", "permiso": "ayudante"}, cred=self.local["credencial"])
+        self.assertEqual((st, r), (200, {"ok": True}))
+        self.assertEqual(self._accion(cred, "servicio")[0], 200)
+        self.assertEqual(self._llamar("POST", "/api/agente/permiso", {"id": "pc1", "permiso": "rey"}, cred=self.local["credencial"])[0], 400)
+
+    def test_una_pc_de_antes_sigue_siendo_duena(self):
+        cred = self.estado["pcs"].agregar("vieja", "Vieja")
+        with open(os.path.join(self.tmp, "agente-pcs.json"), encoding="utf-8") as f:
+            pcs = json.load(f)
+        with open(os.path.join(self.tmp, "agente-pcs.json"), "w", encoding="utf-8") as f:
+            json.dump([{k: v for k, v in p.items() if k != "permiso"} for p in pcs], f)
+        self.assertEqual(self._accion(cred, "restaurar")[0], 200)
+
+    def test_queda_escrito_quien_hizo_que(self):
+        cred = self._con_permiso("ayudante", nombre="PC de Ana")
+        self._accion(cred, "whitelist", op="add", nombre="Beto")
+        self._accion(cred, "restaurar", archivo="x")                      # no pudo: no se hizo, no se anota
+        self._accion(self.local["credencial"], "respaldo_ahora")
+        st, r, _ = self._llamar("GET", "/api/agente/bitacora", cred=self.local["credencial"])
+        self.assertEqual([(x["pc"], x["tipo"], x["dato"]) for x in r["lineas"]],
+                         [(self.estado["nombre"], "respaldo_ahora", ""), ("PC de Ana", "whitelist", "Beto"),
+                          ("PC de Ana", "pc_nueva", "Ayudante"), (self.estado["nombre"], "codigo", "")])
+        self.assertEqual(r["lineas"][1]["frase"], "Cambió la lista blanca")
+        self.assertEqual(self._llamar("GET", "/api/agente/bitacora", cred=cred)[0], 403)
+
+    def test_prender_y_apagar_se_dicen_con_palabras(self):
+        b = permisos.Bitacora(os.path.join(self.tmp, "b.jsonl"))
+        for accion in ("start", "stop"):
+            b.anotar("x", "PC", "servicio", {"accion": accion})
+        self.assertEqual([(x["frase"], x["dato"]) for x in b.ultimas()], [("Apagó el servidor", ""), ("Prendió el servidor", "")])
+
+    def test_la_lista_no_crece_sin_fin_ni_se_rompe(self):
+        b = permisos.Bitacora(os.path.join(self.tmp, "b.jsonl"))
+        with mock.patch.object(permisos, "MAX_LINEAS", 5):
+            for i in range(23):
+                b.anotar("x", "PC", "rcon", {"comando": f"say {i}" + "z" * 500})
+        with open(os.path.join(self.tmp, "b.jsonl"), "a", encoding="utf-8") as f:
+            f.write('{"a medi')
+        self.assertLessEqual(len(b.ultimas()), 10)
+        self.assertTrue(b.ultimas()[0]["dato"].startswith("say 22"))
+        self.assertLessEqual(len(b.ultimas()[0]["dato"]), permisos.MAX_DATO)
+
+    def test_todas_las_acciones_tienen_frase_y_las_de_ayudante_existen(self):
+        """Una accion nueva tiene que decidir su frase; una del ayudante mal escrita no serviria de nada."""
+        app_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
+        texto = ""
+        for n in ("acciones.py", "cambios.py"):
+            with open(os.path.join(app_dir, n), encoding="utf-8") as f:
+                texto += f.read()
+        con_reinicio = re.findall(r'"([a-z_]+)"', re.search(r"^CON_REINICIO = \((.*?)\)", texto, re.S | re.M).group(1))
+        tipos = {t for m in re.findall(r"\btipo (?:== (\"[a-z_]+\")|in \(([^)]*)\))", texto) for t in re.findall(r'"([a-z_]+)"', "".join(m))} | set(con_reinicio)
+        solo_locales = {"abrir_pagina_blockhost", "actualizar_solo", "copiar_respaldo", "descargar_actualizacion", "reiniciar_actualizacion"}
+        self.assertEqual(tipos - solo_locales - set(permisos.FRASES), set())
+        self.assertEqual(permisos.ACCIONES_AYUDANTE - tipos, set())
 
     # ---------- pruebas ----------
     def test_emparejar_y_llamar(self):

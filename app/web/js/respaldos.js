@@ -9,7 +9,7 @@ definir("deshacer", {
     this.diario = el("div");
     const ay = ayuda("Cada día se hace uno automático y se guardan los últimos 7. También se hace uno antes de crear otro servidor. Restaurar devuelve el mundo a ese día; el de ahora se guarda aparte.");
     vaciar(r, barraPag(el("p", { class: "muted" }, "Para volver atrás si algo sale mal."), el("span", { class: "espacio" }),
-        ay.boton, boton("Crear respaldo ahora", "mas", "", () => this.respaldoAhora())),
+        ay.boton, boton("Crear respaldo ahora", "mas", "no-mirar", () => this.respaldoAhora())),
       ay.texto, this.diario, this.resp, resultado(this.salida));
   },
   pintarDiario(o) {          // solo en Windows: el respaldo diario lo hace el vigilante de BlockHost
@@ -43,11 +43,11 @@ definir("deshacer", {
         i === 0 ? el("span", { class: "pill ok" }, "El más nuevo") : null,
         el("span", { class: "fila-item-tam muted num" }, b.mb + " MB"),
         el("div", { class: "grupo-btn" },
-          boton("Restaurar", "historial", "mini gris", () => this.restaurar(b)),
-          botonIco("descarga", "mini gris", "Copiar a esta PC", () => this.copiar(b)),
-          botonIco("basura", "mini rojo", "Borrar respaldo", () => this.borrar(b)))); }))
+          boton("Restaurar", "historial", "mini gris solo-dueno", () => this.restaurar(b)),
+          botonIco("descarga", "mini gris no-mirar", "Copiar a esta PC", () => this.copiar(b)),
+          botonIco("basura", "mini rojo solo-dueno", "Borrar respaldo", () => this.borrar(b)))); }))
       : el("section", { class: "tarjeta" }, vacioBonito("guardar", "No hay respaldos todavía", "Cada día se hace uno automático. También puedes crear uno ahora.",
-        boton("Crear respaldo ahora", "mas", "mini", () => this.respaldoAhora()))));
+        boton("Crear respaldo ahora", "mas", "mini no-mirar", () => this.respaldoAhora()))));
   },
   async respaldoAhora() {
     if (!await confirmar("Crear respaldo", "Tarda 1 o 2 minutos y el servidor sigue prendido. Si ya hay 7, se borra el más viejo.")) return;

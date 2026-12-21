@@ -255,12 +255,12 @@ class PCsConAcceso:
         d = _leer_json(self.ruta, [])
         return d if isinstance(d, list) else []
 
-    def agregar(self, id_pc: str, nombre: str) -> str:
+    def agregar(self, id_pc: str, nombre: str, permiso: str = "dueno") -> str:
         cred = secrets.token_urlsafe(32)
         ahora = int(time.time())
         with self._lock:
             pcs = [p for p in self._cargar() if p.get("id") != id_pc]
-            pcs.append({"id": id_pc, "nombre": nombre, "hash": _sha(cred), "desde": ahora, "visto": ahora})
+            pcs.append({"id": id_pc, "nombre": nombre, "hash": _sha(cred), "desde": ahora, "visto": ahora, "permiso": permiso})
             _guardar_json(self.ruta, pcs)
         return cred
 
@@ -277,7 +277,16 @@ class PCsConAcceso:
 
     def lista(self):
         with self._lock:
-            return [{k: p.get(k) for k in ("id", "nombre", "desde", "visto")} for p in self._cargar()]
+            # sin "permiso": PCs de antes de que hubiera permisos, que ya podian hacer todo
+            return [{**{k: p.get(k) for k in ("id", "nombre", "desde", "visto")}, "permiso": p.get("permiso", "dueno")} for p in self._cargar()]
+
+    def poner_permiso(self, id_pc: str, permiso: str) -> bool:
+        with self._lock:
+            pcs = self._cargar()
+            if not any(p.get("id") == id_pc for p in pcs):
+                return False
+            _guardar_json(self.ruta, [{**p, "permiso": permiso} if p.get("id") == id_pc else p for p in pcs])
+            return True
 
     def quitar(self, id_pc: str) -> bool:
         with self._lock:

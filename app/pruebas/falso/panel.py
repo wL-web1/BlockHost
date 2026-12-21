@@ -169,12 +169,16 @@ class Panel:
     """Un BlockHost de mentira con su estado en memoria. Se usa con `with` o con cerrar()."""
     ahora = AHORA
 
-    def __init__(self, modo="windows", servidor="prendido", vacio=False, guardados=(), linux=None, actualizacion=None, pendientes=(), puerto=0, otra_red=False):
+    def __init__(self, modo="windows", servidor="prendido", vacio=False, guardados=(), linux=None, actualizacion=None, pendientes=(), puerto=0, otra_red=False, permiso="dueno"):
         if modo not in MODOS or servidor not in SERVIDOR:
             raise ValueError(f"modo {MODOS} y servidor {SERVIDOR}")
         self.modo = None if modo == "entrada" else modo
         self.linux = modo == "local" if linux is None else linux      # sistema de ESTA PC (no el de la PC del servidor)
-        self.otra_red = otra_red
+        self.otra_red, self.permiso = otra_red, permiso
+        self.bitacora = [] if vacio else [
+            {"hora": AHORA - 300, "id": "b2", "pc": "PC-DE-JUAN", "tipo": "whitelist", "bien": True, "dato": "Beto_99", "frase": "Cambió la lista blanca"},
+            {"hora": AHORA - 7200, "id": "local", "pc": "PC-SALA", "tipo": "respaldo_ahora", "bien": True, "dato": "", "frase": "Hizo un respaldo"},
+            {"hora": AHORA - 9000, "id": "b2", "pc": "PC-DE-JUAN", "tipo": "pc_nueva", "bien": True, "dato": "Ayudante", "frase": "Entró una PC nueva"}]
         self.agente = "a1b2" if modo == "agente" else None
         self.servidor, self.vacio, self.actualizacion = servidor, vacio, actualizacion
         self.guardados = tuple(guardados) or (("a1b2",) if modo == "agente" else ())     # "a1b2", "dormida", "huella" o "ip"
@@ -241,7 +245,7 @@ class Panel:
 
     def sesion(self, d):
         ip = "ip" in self.guardados or self.modo == "remoto"
-        ag = {"id": self.agente, "nombre": AGENTES[self.agente], "modo_real": "windows", "protocolo_ok": True} if self.agente else None
+        ag = {"id": self.agente, "nombre": AGENTES[self.agente], "modo_real": "windows", "permiso": self.permiso, "protocolo_ok": True} if self.agente else None
         return {"conectado": self.modo is not None, "modo": self.modo, "puede_local": self.linux, "puede_windows": not self.linux,
                 "host": "192.168.1.60" if ip else "", "usuario": "walter" if ip else "", "usuario_local": "walter", "nombre_mensajes": "Servidor",
                 "macs": [], "sistema": "linux" if self.linux else "windows", "protocolo": S.PROTOCOLO,
@@ -272,6 +276,10 @@ class Panel:
             return {"elegir": [{"id": "a1b2", "nombre": "PC-SALA"}, {"id": "dormida", "nombre": "PC-CUARTO"}]}
         id_ag = d.get("id") or "a1b2"
         return {"ok": True, "id": id_ag, "nombre": AGENTES[id_ag]}
+
+    def poner_permiso(self, d):
+        self.pcs = [{**p, "permiso": d["permiso"]} if p["id"] == d["id"] else p for p in self.pcs]
+        return {"ok": True}
 
     def confiar_red(self, d):
         self.otra_red = False
@@ -506,6 +514,8 @@ RUTAS = {
     ("GET", "/api/diagnostico"): Panel.diagnostico,
     ("GET", "/api/despertador"): Panel.despertador,
     ("GET", "/api/windows"): Panel.ver_windows,
+    ("GET", "/api/agente/bitacora"): lambda p, d: {"lineas": p.bitacora, "yo": "local"},
+    ("POST", "/api/agente/permiso"): Panel.poner_permiso,
     ("GET", "/api/agente/red"): lambda p, d: {"casa": not p.otra_red},
     ("POST", "/api/agente/red"): Panel.confiar_red,
     ("GET", "/api/agente/pcs"): lambda p, d: {"pcs": p.pcs, "yo": "local"},

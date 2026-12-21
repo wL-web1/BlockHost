@@ -149,7 +149,7 @@ class Manejador(BaseHTTPRequestHandler):
     def _info_sesion(self, conectado):
         agente = None
         if conectado and SESION.modo == "agente":
-            agente = {"id": SESION.id, "nombre": SESION.nombre, "modo_real": SESION.modo_real,
+            agente = {"id": SESION.id, "nombre": SESION.nombre, "modo_real": SESION.modo_real, "permiso": getattr(SESION, "permiso", "dueno"),
                       "protocolo_ok": getattr(SESION, "protocolo", None) == PROTOCOLO}
         ultimo = CONOCIDOS.obtener(CONFIG.get("ultimo_agente")) if self._ventana() and CONFIG.get("ultimo_agente") else None
         return {"agente": agente, "ultimo_agente": {"id": ultimo["id"], "nombre": ultimo.get("nombre")} if ultimo else None, "agente_local": {"activo": _agente_local() is not None},

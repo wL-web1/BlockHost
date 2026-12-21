@@ -286,18 +286,21 @@ async function agregarOtraPC(alTerminar) {
   if (!r) return;
   if (!r.codigo) return aviso(r.error || "No se pudo crear el código.", "mal");
   const cuerpo = el("div", { class: "columna" });
-  let parar = null;
+  let parar = null, permiso = "dueno";
+  const nuevo = async () => {
+    try { const n = await pedirCodigo({ permiso }); if (!n) return; if (n.codigo) pintar(n); else aviso(n.error || "No se pudo crear el código.", "mal"); }
+    catch (e) { if (e.message !== "Sin sesion") aviso(e.message, "mal"); }
+  };
+  const elegir = elegirPermiso(permiso, v => { permiso = v; nuevo(); });
   const pintar = r => {
     const cuenta = el("p", { class: "cuenta" }), codigo = casillasCodigo(r.codigo), pie = el("div", { class: "grupo-btn centrado" });
-    vaciar(cuerpo, codigo, el("p", { class: "centro" }, PASO_OTRA_PC), cuenta, pie);
+    if (parar) parar();
+    vaciar(cuerpo, elegir, codigo, el("p", { class: "centro" }, PASO_OTRA_PC), cuenta, pie);
     parar = vigilarCodigo(r.expira_s || 300, { cuenta, vivo: () => cuerpo.isConnected && !$("#cubiertaModal").classList.contains("oculto"),
       alConectar: nombre => { vaciar(cuerpo, alerta("OK", `Listo, ${nombre} ya puede manejar este servidor.`)); alTerminar(); },
       alVencer: () => {
         codigo.classList.add("vencido"); cuenta.textContent = "El código venció.";
-        vaciar(pie, boton("Nuevo código", "reiniciar", "mini", async () => {
-          try { const n = await pedirCodigo(); if (!n) return; if (n.codigo) pintar(n); else aviso(n.error || "No se pudo crear el código.", "mal"); }
-          catch (e) { if (e.message !== "Sin sesion") aviso(e.message, "mal"); }
-        }));
+        vaciar(pie, boton("Nuevo código", "reiniciar", "mini", nuevo));
       } });
   };
   const abierto = modal([orbe("pcs"), "Agregar otra PC"], cuerpo, [{ texto: "Cerrar", clase: "gris", valor: null }]);

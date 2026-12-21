@@ -53,6 +53,7 @@ function mostrarApp(info) {
   $("#pantallaBienvenida").classList.add("oculto"); $("#pantallaLogin").classList.add("oculto"); $("#app").classList.remove("oculto");
   vaciar($("#infoConexion"), ico(sesionInfo.modo === "local" ? "monitor" : "enlace"),
     sesionInfo.modo === "local" ? "Esta PC" : sesionInfo.host || "conectado", ico("abajo"));
+  aplicarPermiso(); PCNueva.empezar();
   if (PAGINAS.ajustes) PAGINAS.ajustes.pintarSesion();
   irA(actual);
   Pendientes.cargar();

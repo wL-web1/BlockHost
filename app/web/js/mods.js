@@ -83,7 +83,7 @@ definir("mods", {
         (m.falta || []).length ? el("div", { class: "etiqueta-peligro peq" }, ico("alerta"), "Le falta: " + (m.falta || []).join(", ")) : null,
         m.entorno === "client" ? el("div", { class: "etiqueta-peligro peq" }, ico("alerta"), "No sirve en servidores, solo en el juego") : null,
         activo ? null : el("div", { class: "carta-acciones" }, el("span", { class: "muted peq" }, "Desactivado"), el("span", { class: "espacio" }),
-          botonIco("basura", "mini rojo", `Borrar ${m.nombre}`, () => this.borrar(m))));
+          botonIco("basura", "mini rojo solo-dueno", `Borrar ${m.nombre}`, () => this.borrar(m))));
     };
     // cambios que esperan reinicio: se ven ya en la lista
     const pendEstado = Object.fromEntries(Pendientes.de("mod_estado").map(p => [p.datos.archivo, p]));

@@ -134,7 +134,7 @@
     <button type="button" data-pag="jugadores" data-ico="jugadores" aria-label="Jugadores"><span class="tip" aria-hidden="true">Jugadores</span></button>
     <button type="button" data-pag="contenido" data-ico="cubo" aria-label="Contenido"><span class="tip" aria-hidden="true">Contenido</span></button>
     <button type="button" data-pag="deshacer" data-ico="guardar" aria-label="Respaldos"><span class="tip" aria-hidden="true">Respaldos</span></button>
-    <button type="button" data-pag="consola" data-ico="consola" aria-label="Consola"><span class="tip" aria-hidden="true">Consola</span></button>
+    <button type="button" data-pag="consola" class="solo-dueno" data-ico="consola" aria-label="Consola"><span class="tip" aria-hidden="true">Consola</span></button>
     <span class="espacio"></span>
     <button type="button" data-pag="ayuda" data-ico="ayuda" aria-label="Ayuda"><span class="tip" aria-hidden="true">Ayuda</span></button>
     <button type="button" data-pag="ajustes" data-ico="engranaje" aria-label="Ajustes"><span class="tip" aria-hidden="true">Ajustes</span></button>
@@ -147,7 +147,7 @@
       <button type="button" class="info info-btn" id="infoConexion" title="Cambiar de servidor"></button>
       <span class="info" id="infoHora"></span>
       <span id="estadoSrv"></span>
-      <span id="accionSrv"></span>
+      <span id="accionSrv" class="no-mirar"></span>
     </header>
 
     <main class="contenido">
@@ -202,6 +202,7 @@
 <script src="/js/sesion.js"></script>
 <script src="/js/actualizar.js"></script>
 <script src="/js/conectar.js"></script>
+<script src="/js/permisos.js"></script>
 <script src="/js/entrada.js"></script>
 <script src="/app.js"></script>
 </body>

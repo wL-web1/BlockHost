@@ -407,6 +407,7 @@ class SesionAgente(_Comun):
         self.host, self.usuario, self._pw = self.ip, "", None
         self.modo_real = None
         self.protocolo = None
+        self.permiso = "dueno"
 
     @property
     def conectado(self):
@@ -472,6 +473,7 @@ class SesionAgente(_Comun):
         try:
             info = json.loads(cuerpo)
             self.modo_real, self.protocolo = info.get("modo"), info.get("protocolo")
+            self.permiso = info.get("permiso") or "dueno"      # un BlockHost de antes no manda permiso: podia hacer todo
         except (ValueError, AttributeError):
             raise ConnectionError("La PC del servidor contestó algo raro. Actualiza BlockHost en las dos PCs.")
         self._pw = ""                            # los chequeos de siempre (SESION._pw is None) pasan

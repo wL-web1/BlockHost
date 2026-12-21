@@ -1,0 +1,106 @@
+"""Que puede hacer cada PC con acceso, y quien hizo que.
+
+Todo lo que no esta en las listas de abajo es solo del dueno: algo nuevo nace cerrado hasta que alguien decide lo contrario.
+No importa `servidor`: lo usa el agente.
+"""
+import json
+import os
+import threading
+import time
+
+DUENO, AYUDANTE, MIRAR = "dueno", "ayudante", "mirar"
+PERMISOS = (DUENO, AYUDANTE, MIRAR)
+NOMBRES = {DUENO: "Dueño", AYUDANTE: "Ayudante", MIRAR: "Solo mirar"}
+
+RUTAS_MIRAR = {
+    "/api/ping", "/api/sesion", "/api/estado", "/api/jugadores", "/api/respaldos", "/api/mundos", "/api/diagnostico", "/api/despertador",
+    "/api/pendientes", "/api/mundos/lista", "/api/mundos/detalle", "/api/roles", "/api/reglas", "/api/loader", "/api/icono", "/api/memoria",
+    "/api/instalado", "/api/cabeza", "/api/iconos_mods", "/api/imagen", "/api/windows", "/api/procesos",
+}
+RUTAS_AYUDANTE = RUTAS_MIRAR | {"/api/mods/buscar", "/api/texturas/buscar", "/api/texturas/elegir", "/api/registro", "/api/seguridad", "/api/agente/bajar"}
+ACCIONES_AYUDANTE = {
+    "servicio", "mensaje", "expulsar", "teleport", "modo_jugador", "whitelist", "lista_mundo", "regla", "respaldo_ahora", "ajustes_vivo",
+    "ajustes_servidor", "mod_instalar", "mod_estado", "mundo_crear", "mundo_cambiar", "mundo_duplicar", "mundo_renombrar", "mundo_renombrar_activo", "icono_servidor", "pendientes_aplicar", "pendientes_quitar",
+}
+# lo que queda escrito en "Quien hizo que": tipo -> (frase, dato que la acompana)
+FRASES = {
+    "servicio": ("Cambió el servidor", "accion"), "mensaje": ("Mandó un mensaje", None), "expulsar": ("Expulsó a un jugador", "nombre"),
+    "teleport": ("Teletransportó a un jugador", "jugador"), "modo_jugador": ("Cambió el modo de un jugador", "nombre"), "rol": ("Cambió los permisos de un jugador", "nombre"),
+    "whitelist": ("Cambió la lista blanca", "nombre"), "lista_mundo": ("Cambió la lista blanca de un mundo", "nombre"), "regla": ("Cambió una regla del mundo", "nombre"),
+    "rcon": ("Usó la consola", "comando"), "respaldo_ahora": ("Hizo un respaldo", None), "restaurar": ("Restauró un respaldo", "archivo"),
+    "borrar_respaldo": ("Borró un respaldo", "archivo"), "ajustes_vivo": ("Cambió los ajustes del servidor", None), "ajustes_servidor": ("Cambió los ajustes del servidor", None),
+    "mod_instalar": ("Instaló un mod", "slug"), "mod_estado": ("Activó o desactivó un mod", "archivo"), "mod_borrar": ("Borró un mod", "archivo"),
+    "mods_restaurar": ("Restauró los mods de antes", None), "loader_actualizar": ("Actualizó Fabric Loader", "version"), "memoria_servidor": ("Cambió la memoria del servidor", None),
+    "mundo_crear": ("Creó un mundo", "nombre"), "mundo_cambiar": ("Cambió de mundo", "nombre"), "mundo_duplicar": ("Duplicó un mundo", "origen"),
+    "mundo_renombrar": ("Cambió el nombre de un mundo", "nombre"), "mundo_renombrar_activo": ("Cambió el nombre de un mundo", "nombre"), "mundo_borrar": ("Borró un mundo", "nombre"),
+    "icono_servidor": ("Cambió la imagen del servidor", None), "pendientes_aplicar": ("Aplicó los cambios pendientes", None), "pendientes_quitar": ("Quitó un cambio pendiente", None),
+    "energia": ("Apagó la PC del servidor", "modo"), "instalar_servidor": ("Creó un servidor", "version"), "aceptar_eula": ("Aceptó la licencia de Minecraft", None),
+    "actualizar_blockhost": ("Actualizó BlockHost en la PC del servidor", None), "despertador": ("Cambió el apagado automático", None),
+    "opciones_windows": ("Cambió las opciones de la PC del servidor", None), "firewall_windows": ("Abrió los puertos en Windows", None), "arreglar": ("Arregló un punto de seguridad", None),
+    "matar": ("Cerró un programa de la PC del servidor", None), "prioridad": ("Cambió la prioridad de un programa", None), "password": ("Cambió la contraseña de la PC del servidor", None),
+    "nombre_mensajes": ("Cambió el nombre con que habla el servidor", None),
+    "pc_nueva": ("Entró una PC nueva", "permiso"), "acceso_quitado": ("Quitó el acceso a una PC", "nombre"), "permiso": ("Cambió el permiso de una PC", "nombre"), "codigo": ("Creó un código para otra PC", None),
+}
+# estas acciones dicen lo que se hizo segun su dato, que ya no hace falta mostrar
+FRASES_SEGUN = {"start": "Prendió el servidor", "stop": "Apagó el servidor", "restart": "Reinició el servidor",
+                "poweroff": "Apagó la PC del servidor", "reboot": "Reinició la PC del servidor"}
+MAX_LINEAS = 2000
+MAX_DATO = 80
+
+
+def puede(permiso, ruta, tipo=None):
+    """True si una PC con `permiso` puede llamar a `ruta` (y, en /api/accion, hacer `tipo`)."""
+    if permiso == DUENO:
+        return True
+    if ruta == "/api/accion":
+        return permiso == AYUDANTE and tipo in ACCIONES_AYUDANTE
+    return ruta in (RUTAS_AYUDANTE if permiso == AYUDANTE else RUTAS_MIRAR if permiso == MIRAR else ())
+
+
+class Bitacora:
+    """Quien hizo que, en un archivo con una linea por accion. Se conservan las ultimas MAX_LINEAS."""
+
+    def __init__(self, ruta):
+        self._ruta, self._lock = ruta, threading.Lock()
+        self._lineas = None
+
+    def _leer(self):
+        try:
+            with open(self._ruta, encoding="utf-8", errors="replace") as f:
+                return f.read().splitlines()
+        except OSError:
+            return []
+
+    def anotar(self, id_pc, pc, tipo, datos=None, bien=True):
+        if tipo not in FRASES:
+            return
+        campo = FRASES[tipo][1]
+        dato = (datos or {}).get(campo) if campo else None
+        linea = json.dumps({"hora": int(time.time()), "id": id_pc, "pc": pc, "tipo": tipo, "bien": bool(bien),
+                            "dato": str(dato)[:MAX_DATO] if isinstance(dato, (str, int)) else ""}, ensure_ascii=False)
+        with self._lock:
+            if self._lineas is None:
+                self._lineas = len(self._leer())
+            if self._lineas >= MAX_LINEAS * 2:
+                tmp = self._ruta + ".tmp"
+                with open(tmp, "w", encoding="utf-8") as f:
+                    f.write("\n".join(self._leer()[-MAX_LINEAS:]) + "\n")
+                os.replace(tmp, self._ruta)
+                self._lineas = MAX_LINEAS
+            with open(self._ruta, "a", encoding="utf-8") as f:
+                f.write(linea + "\n")
+            self._lineas += 1
+
+    def ultimas(self, cuantas=200):
+        """Las mas nuevas primero, con su frase."""
+        with self._lock:
+            lineas = self._leer()[-cuantas:]
+        salida = []
+        for linea in reversed(lineas):
+            try:
+                e = json.loads(linea)
+                segun = FRASES_SEGUN.get(e.get("dato")) if e["tipo"] in ("servicio", "energia") else None
+                salida.append({**e, "frase": segun or FRASES[e["tipo"]][0], "dato": "" if segun else e.get("dato", "")})
+            except (ValueError, KeyError, TypeError):      # una linea a medias (se fue la luz) no tapa las demas
+                continue
+        return salida

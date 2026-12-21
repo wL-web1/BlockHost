@@ -38,7 +38,7 @@ definir("mundos", {
     this.reglas = el("div", { class: "ajustes-rejilla" }, el("p", { class: "muted" }, "Cargando..."));
     vaciar(r, barraPag(this.resumen, el("span", { class: "espacio" }), ay.boton,
         botonIco("reiniciar", "gris", "Actualizar", () => this.cargar().catch(e => aviso(e.message, "mal"))),
-        boton("Crear mundo", "mas", "", () => this.nuevo())),
+        boton("Crear mundo", "mas", "no-mirar", () => this.nuevo())),
       ay.texto, this.estado, this.tabla,
       el("section", { class: "tarjeta" }, h3(0, 0, "Reglas del mundo activo", el("span", { class: "muted peq" }, "Se aplican al instante"),
           el("span", { class: "acciones" }, boton("Ajustes del servidor", "engranaje", "mini gris", () => irA("ajustes/mundo")),
@@ -130,13 +130,13 @@ definir("mundos", {
         m.activo ? el("span", { class: "pill ok" }, "Jugando") : m.copia ? el("span", { class: "pill gris" }, "Copia") : null),
       el("span", { class: "muted peq" }, m.copia ? "Se guardó sola al restaurar un respaldo." : "Jugado: " + fechaCorta(m.jugado)),
       el("div", { class: "carta-acciones" },
-        m.activo ? null : boton("Jugar", "play", "mini", () => this.cambiar(m)),
+        m.activo ? null : boton("Jugar", "play", "mini no-mirar", () => this.cambiar(m)),
         el("span", { class: "espacio" }),
         botonIco("info", "mini gris", "Ver todos los datos del mundo", () => this.detalles(m)),
         botonIco("lista", "mini gris", "Lista blanca de este mundo", () => this.listaBlanca(m)),
-        botonIco("lapiz", "mini gris", "Cambiar nombre", () => this.renombrar(m)),
-        botonIco("copiar", "mini gris", "Hacer una copia", () => this.duplicar(m)),
-        m.activo ? null : botonIco("basura", "mini rojo", "Borrar mundo", () => this.borrar(m))))),
+        botonIco("lapiz", "mini gris no-mirar", "Cambiar nombre", () => this.renombrar(m)),
+        botonIco("copiar", "mini gris no-mirar", "Hacer una copia", () => this.duplicar(m)),
+        m.activo ? null : botonIco("basura", "mini rojo solo-dueno", "Borrar mundo", () => this.borrar(m))))),
       ["red", "No se encontró ningún mundo", "Crea uno nuevo con el botón de arriba."], "c-mundo"));
   },
   async nuevo() {
