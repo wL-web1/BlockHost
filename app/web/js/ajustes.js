@@ -133,7 +133,7 @@ const MINUTOS_DORMIR = [5, 10, 15, 30, 60];
 const ESTADOS_DORMIDO = { despierto: ["ok", "Despierto"], durmiendo: ["dormido", "Durmiendo"],
   despertando: ["aviso", "Despertando..."], apagado: ["gris", "Apagado"], desconocido: ["gris", "No se sabe"] };
 const CATEGORIAS = [
-  ["apariencia", "sol", "Apariencia", "Tema e idioma"],
+  ["apariencia", "sol", "Apariencia", "Tema, color, letra e idioma"],
   ["chat", "mensaje", "Chat", "Tu nombre en los mensajes"],
   ["sesion", "enlace", "Sesión y conexión", "PC, usuario y cerrar sesión"],
   ["energia", "energia", "Energía de la PC", "Reiniciar o apagar la PC del servidor"],
@@ -177,8 +177,7 @@ definir("ajustes", {
     const grande = (icono, t, d, clase, fn) => el("button", { type: "button", class: "ctl ctl-boton " + (clase || ""), onclick: fn },
       el("span", { class: "ctl-etq" }, ico(icono), el("span", {}, el("b", {}, t), el("span", { class: "muted peq" }, d))), ico("flecha", "categoria-flecha"));
     this.paneles = {
-      apariencia: [el("div", { class: "ajustes-rejilla" }, control("Tema", tema, "div"), control("Idioma / Language", selectorIdioma(), "div")),
-        nota(`Automático usa el idioma de esta PC (${NOMBRES_IDIOMA[IDIOMAS.delDispositivo()]}).`)],
+      apariencia: panelApariencia(tema),
       chat: [el("div", { class: "ajustes-rejilla" }, control("Nombre en el chat", this.nombreMsg)),
         nota("Así sales en el chat cuando mandas mensajes desde aquí."), pie(boton("Guardar", "check", "", () => this.guardarNombre()))],
       sesion: [this.sesion],

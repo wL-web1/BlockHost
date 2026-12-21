@@ -36,9 +36,9 @@
   --anillo-logo: 0 0 0 2px rgba(255, 255, 255, .55), 0 4px 14px rgba(30, 130, 210, .35);
   --anillo-logo-suave: 0 0 0 2px rgba(255, 255, 255, .45), 0 2px 8px rgba(30, 130, 210, .16);
   /* semanticos (minerales: esmeralda, oro, redstone, amatista) */
-  --ok: #12774a; --aviso: #8d5400; --peligro: #c62f35; --info: var(--acento); --dormido: #6c4bd0; --sobre-peligro: #ffffff;
+  --ok: #12774a; --aviso: #8d5400; --peligro: #c62f35; --info: #076bab; --dormido: #6c4bd0; --sobre-peligro: #ffffff;
   --ok-tenue: #e1f3e9; --aviso-tenue: #fcf0d9; --peligro-tenue: #fce8e8;
-  --info-tenue: var(--acento-tenue); --dormido-tenue: #eeeafd; --gris-tenue: #e9edf2;
+  --info-tenue: #e0f0fb; --dormido-tenue: #eeeafd; --gris-tenue: #e9edf2;
   /* controles segun la capa donde estan (ver "capas" abajo) */
   --ctl: var(--sup); --ctl-hover: var(--sup2); --ctl-borde: var(--borde);
   --pista-seg: rgba(18, 40, 64, .07); --seg-activo: #ffffff; --pista: #c3cdd9; --perilla: #ffffff; --perilla-activa: #ffffff; --sobre-avatar: #ffffff;
@@ -76,7 +76,7 @@ body.oscuro {
   --texto: #e5ebf2; --suave: #9ba8b7; --tenue: #8794a3; --deshabilitado: #5d6878;
   --acento: #4cb4f5; --acento-hover: #72c5f8; --acento-presionado: #2f9fe4; --sobre-acento: #05192a;
   --acento-tenue: rgba(76, 180, 245, .14); --acento-linea: rgba(76, 180, 245, .40);
-  --info: var(--acento); --info-tenue: var(--acento-tenue);      /* repetir aqui: si no, se quedan con el color del tema claro */
+  --info: #4cb4f5; --info-tenue: rgba(76, 180, 245, .14);
   --ok: #4cc98f; --aviso: #f0b44c; --peligro: #f57f7f; --dormido: #b39cf7; --sobre-peligro: #1c0a0b;
   --ok-tenue: rgba(76, 201, 143, .14); --aviso-tenue: rgba(240, 180, 76, .14); --peligro-tenue: rgba(245, 127, 127, .14);
   --dormido-tenue: rgba(179, 156, 247, .14); --gris-tenue: rgba(155, 168, 183, .12);
@@ -198,6 +198,7 @@ img { display: block; }
 /* ================================================================ tarjetas */
 .tarjeta { background: var(--sup); border: 1px solid var(--borde); border-radius: var(--r-tarjeta); padding: var(--e-5); display: flex; flex-direction: column; gap: var(--e-4); min-width: 0; box-shadow: var(--sombra-1); }
 .tarjeta.sin-relleno { padding: 0; overflow: hidden; }
+.tabla-caja.tarjeta.sin-relleno { overflow: auto; }      /* sin esto la tabla de programas quedaba cortada */
 .tarjeta-cab { display: flex; align-items: center; gap: 10px; min-height: 32px; flex-wrap: wrap; }
 .tarjeta-cab h2 { font-size: var(--t-16); font-weight: var(--p-semi); display: flex; align-items: center; gap: 10px; }
 .tarjeta-cab .acciones { margin-left: auto; display: flex; align-items: center; gap: var(--e-2); }
@@ -1081,3 +1082,64 @@ body:not(.con-otras-pcs) .categoria[data-cat="otras"] { display: none; }
 .opcion b { font-weight: var(--p-semi); }
 @media (prefers-reduced-motion: reduce) { .resalta { animation: none; } }
 /* el boton de cada paso se ve como boton aunque la fila ya tenga fondo */
+
+/* ================================================================ Ajustes > Apariencia (js/apariencia.js)
+   Cada opcion es un data-... en <body> que solo cambia tokens. Sin tocar nada no hay ninguno: se ve como siempre.
+   prueba_apariencia.py mide el contraste de cada color y que con la letra mas grande no se corte nada. */
+/* color: en <body> cambia toda la app; en una cosa suelta, solo esa */
+[data-acento=celeste] { --acento: #076bab; --acento-hover: #065d95; --acento-presionado: #054f80; --sobre-acento: #ffffff; --acento-tenue: #e0f0fb; --acento-linea: rgba(7, 107, 171, .34); }
+[data-acento=turquesa] { --acento: #0a7178; --acento-hover: #096167; --acento-presionado: #075258; --sobre-acento: #ffffff; --acento-tenue: #e2eeef; --acento-linea: rgba(10, 113, 120, .34); }
+[data-acento=verde] { --acento: #1d7539; --acento-hover: #196531; --acento-presionado: #15552a; --sobre-acento: #ffffff; --acento-tenue: #e4eee7; --acento-linea: rgba(29, 117, 57, .34); }
+[data-acento=morado] { --acento: #7b3ec6; --acento-hover: #6a35aa; --acento-presionado: #5a2d91; --sobre-acento: #ffffff; --acento-tenue: #efe8f8; --acento-linea: rgba(123, 62, 198, .34); }
+[data-acento=rosa] { --acento: #b0256e; --acento-hover: #97205f; --acento-presionado: #801b50; --sobre-acento: #ffffff; --acento-tenue: #f6e5ee; --acento-linea: rgba(176, 37, 110, .34); }
+[data-acento=naranja] { --acento: #a04708; --acento-hover: #8a3d07; --acento-presionado: #753406; --sobre-acento: #ffffff; --acento-tenue: #f4e9e1; --acento-linea: rgba(160, 71, 8, .34); }
+.oscuro[data-acento=celeste], .oscuro [data-acento=celeste] { --acento: #4cb4f5; --acento-hover: #72c5f8; --acento-presionado: #2f9fe4; --sobre-acento: #05192a; --acento-tenue: rgba(76, 180, 245, .14); --acento-linea: rgba(76, 180, 245, .40); }
+.oscuro[data-acento=turquesa], .oscuro [data-acento=turquesa] { --acento: #3ec8c4; --acento-hover: #68d4d1; --acento-presionado: #35aca9; --sobre-acento: #061414; --acento-tenue: rgba(62, 200, 196, .14); --acento-linea: rgba(62, 200, 196, .40); }
+.oscuro[data-acento=verde], .oscuro [data-acento=verde] { --acento: #62cf7e; --acento-hover: #85da9a; --acento-presionado: #54b26c; --sobre-acento: #0a150d; --acento-tenue: rgba(98, 207, 126, .14); --acento-linea: rgba(98, 207, 126, .40); }
+.oscuro[data-acento=morado], .oscuro [data-acento=morado] { --acento: #c293f7; --acento-hover: #cfabf9; --acento-presionado: #a77ed4; --sobre-acento: #130f19; --acento-tenue: rgba(194, 147, 247, .14); --acento-linea: rgba(194, 147, 247, .40); }
+.oscuro[data-acento=rosa], .oscuro [data-acento=rosa] { --acento: #f590c4; --acento-hover: #f7a8d1; --acento-presionado: #d37ca9; --sobre-acento: #180e14; --acento-tenue: rgba(245, 144, 196, .14); --acento-linea: rgba(245, 144, 196, .40); }
+.oscuro[data-acento=naranja], .oscuro [data-acento=naranja] { --acento: #f79d55; --acento-hover: #f9b37a; --acento-presionado: #d48749; --sobre-acento: #191008; --acento-tenue: rgba(247, 157, 85, .14); --acento-linea: rgba(247, 157, 85, .40); }
+/* el foco y el riel se calculan con el acento: hay que repetirlos donde cambia. --info no cambia: un aviso
+   en naranja o verde pareceria una advertencia o un "todo bien". */
+[data-acento] { --foco: 0 0 0 3px var(--acento-linea);
+  --riel-activo: linear-gradient(180deg, color-mix(in srgb, var(--acento) 26%, transparent), color-mix(in srgb, var(--acento) 12%, transparent)); }
+[data-acento] .spark:not(.verde) stop:first-child { stop-color: color-mix(in srgb, var(--acento) 45%, transparent); }
+/* tamano de letra */
+[data-letra=grande] { --t-12: 15px; --t-13: 16px; --t-14: 17px; --t-16: 19px; --t-20: 22px; --t-24: 27px; --t-30: 33px;
+  --h-mini: 34px; --h-ctl: 42px; --h-grande: 48px; }
+[data-letra=enorme] { --t-12: 17px; --t-13: 18px; --t-14: 19px; --t-16: 21px; --t-20: 25px; --t-24: 30px; --t-30: 36px;
+  --h-mini: 38px; --h-ctl: 46px; --h-grande: 52px; }
+/* con la letra grande los nombres largos bajan a otra linea en vez de cortarse */
+[data-letra] :is(.carta-titulo, .stat-det, .dir-valor, .act-error, td.cmd, .bv-entrar .bv-txt b) { white-space: normal; overflow-wrap: anywhere; overflow: visible; }
+[data-letra] .recorte { -webkit-line-clamp: none; overflow: visible; }
+[data-letra] .ayuda-caso .btn { height: auto; min-height: var(--h-ctl); white-space: normal; }
+/* espacio entre cosas */
+[data-espacio=junto] { --e-2: 6px; --e-3: 8px; --e-4: 12px; --e-5: 14px; --e-6: 16px; --e-8: 24px; --e-10: 28px; }
+[data-espacio=amplio] { --e-2: 10px; --e-3: 16px; --e-4: 20px; --e-5: 26px; --e-6: 32px; --e-8: 40px; --e-10: 52px; }
+/* brillo y cielo: "Suave" es lo de siempre */
+[data-aero=nada] { --cielo-fondo: var(--fondo); --cielo-entrada: var(--fondo); --brillo-btn: none; --vidrio: var(--riel); --filo: 0 0 transparent;
+  --riel-activo: var(--acento-tenue); --anillo-logo: 0 0 transparent; --anillo-logo-suave: 0 0 transparent; }
+[data-aero=mas] {
+  --cielo-fondo:
+    radial-gradient(1300px 640px at 50% -160px, rgba(56, 160, 235, .38), transparent 72%),
+    radial-gradient(1000px 460px at 100% 115%, rgba(110, 190, 60, .28), transparent 70%),
+    linear-gradient(180deg, #e2f1fc 0%, #f1f8f7 60%, #e8f4e1 100%);
+  --cielo-entrada: var(--cielo-fondo); --suave: #414c59; --tenue: #4b5663;
+  --brillo-btn: linear-gradient(180deg, rgba(255, 255, 255, .42), rgba(255, 255, 255, 0) 45%);
+  --vidrio: rgba(255, 255, 255, .5); --filo: inset 0 1px 0 rgba(255, 255, 255, .9), inset 0 0 0 1px rgba(255, 255, 255, .35);
+  --anillo-logo: 0 0 0 2px rgba(255, 255, 255, .7), 0 4px 18px rgba(30, 130, 210, .5); --anillo-logo-suave: var(--anillo-logo); }
+.oscuro[data-aero=mas] {
+  --cielo-fondo:
+    radial-gradient(1300px 640px at 50% -160px, rgba(46, 140, 220, .36), transparent 72%),
+    radial-gradient(1000px 460px at 100% 115%, rgba(90, 170, 60, .20), transparent 70%),
+    linear-gradient(180deg, #0f1c2b 0%, #10161e 55%, #101a1a 100%);
+  --suave: #aab6c4; --tenue: #a0adbb;
+  --brillo-btn: linear-gradient(180deg, rgba(255, 255, 255, .42), rgba(255, 255, 255, 0) 45%);
+  --vidrio: rgba(22, 34, 48, .5); --filo: inset 0 1px 0 rgba(255, 255, 255, .14), inset 0 0 0 1px rgba(255, 255, 255, .03); }
+/* la pantalla: circulos de color y un pedacito de la app para ver el cambio */
+.muestras { display: flex; flex-wrap: wrap; gap: var(--e-2); }
+.muestra { width: 34px; height: 34px; padding: 0; border: 0; border-radius: 50%; display: grid; place-items: center; background: var(--acento); color: var(--sobre-acento); cursor: pointer; box-shadow: var(--filo); }
+.muestra .icono { width: 18px; height: 18px; stroke-width: 2.4; visibility: hidden; }
+.muestra:hover { background: var(--acento-hover); }
+.muestra.activo { box-shadow: 0 0 0 2px var(--sup), 0 0 0 4px var(--acento); }
+.muestra.activo .icono { visibility: visible; }

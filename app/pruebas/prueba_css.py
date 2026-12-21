@@ -3,6 +3,7 @@ import os, re, unittest
 
 RUTA = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "web", "app.css")
 BLOQUES_DE_TOKENS = (":root", "body.oscuro")
+DE_APARIENCIA = re.compile(r"(\.oscuro ?)?\[data-(acento|letra|espacio|aero)=\w+\]")      # Ajustes > Apariencia: cambia tokens, nada mas
 LISTAS = {"font-size": "--t-", "border-radius": "--r-"}
 LIBRES = {"font-size": {"inherit"}, "border-radius": {"0", "50%", "inherit"}}      # 50% = circulo
 DURACION = re.compile(r"(?<![\w.-])\d*\.?\d+m?s\b")
@@ -23,10 +24,16 @@ def declaraciones(css):
                 yield " ".join(selector.split()), propiedad.strip(), " ".join(valor.split())
 
 
+def es_token(selector, propiedad):
+    if selector in BLOQUES_DE_TOKENS or selector == "@font-face":
+        return True
+    return propiedad.startswith("--") and all(DE_APARIENCIA.fullmatch(s.strip()) for s in selector.split(","))
+
+
 def fuera_de_escala(css):
     malas = []
     for selector, p, v in declaraciones(css):
-        if selector in BLOQUES_DE_TOKENS or selector == "@font-face":
+        if es_token(selector, p):
             continue
         limpio = v.replace("!important", "").strip()
         base = "border-radius" if re.fullmatch(r"border(-\w+){0,2}-radius", p) else p
@@ -62,11 +69,14 @@ def contraste(a, b):
     return (claro + 0.05) / (oscuro + 0.05)
 
 
-def tokens(css, tema):
+def tokens(css, tema, **elegido):
+    """valor(token) en ese tema. `elegido`: lo de Ajustes > Apariencia, como acento="rosa"."""
+    bloques = [":root"] + ["body.oscuro"] * (tema == "oscuro")
+    bloques += [f"[data-{k}={v}]" for k, v in elegido.items()] + [f".oscuro[data-{k}={v}]" for k, v in elegido.items() if tema == "oscuro"]
     t = {}
-    for selector, p, v in declaraciones(css):
-        if p.startswith("--") and (selector == ":root" or (selector == "body.oscuro" and tema == "oscuro")):
-            t[p] = v
+    for bloque in bloques:
+        t.update({p: v for selector, p, v in declaraciones(css) if p.startswith("--") and bloque in [s.strip() for s in selector.split(",")]})
+
     def valor(nombre):
         v = t[nombre]
         m = re.fullmatch(r"var\((--[\w-]+)\)", v)
@@ -86,7 +96,8 @@ class PruebaEscala(unittest.TestCase):
     def test_nota_lo_que_esta_fuera(self):
         malos = (".a { font-size: 13px }", ".a { font: 13px/1.5 Arial }", ".a { border-radius: 7px }", ".a { border-top-left-radius: 5px }",
                  ".a { border-radius: var(--r-ctl) 3px }", ".a { transition: color .2s }", "@media (x) { .a { animation: girar 700ms linear } }", ".a { color: #fff }",
-                 ".a { background: linear-gradient(rgba(0, 0, 0, .1), transparent) }", ".a { font-size: var(--e-4) }")
+                 ".a { background: linear-gradient(rgba(0, 0, 0, .1), transparent) }", ".a { font-size: var(--e-4) }",
+                 "[data-letra=grande] { font-size: 20px }", "[data-letra=grande] .a { color: #fff }")
         for css in malos:
             with self.subTest(css):
                 self.assertTrue(fuera_de_escala(css))

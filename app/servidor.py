@@ -80,6 +80,7 @@ ESTATICOS = {"/": ("index.html", "text/html; charset=utf-8"),
 FUENTE_RE = re.compile(r"^/fuentes/([a-z0-9-]+\.woff2)\Z")
 ULTIMO_PING = [time.time()]
 PUERTO = [0]
+PUERTOS_VENTANA = (25610, 25611, 25612)      # fuera de los del agente y de los que el sistema reparte al azar
 # con una SesionAgente, todo lo demas se reenvia a la PC del servidor
 RUTAS_LOCALES = {"/api/ping", "/api/actualizacion", "/api/sesion", "/api/proyecto", "/api/proyecto/guardar",
                  "/api/login", "/api/logout", "/api/imagen", "/api/cabeza", "/api/agente/buscar",
@@ -92,6 +93,17 @@ ACCIONES_LOCALES = ("copiar_respaldo", "actualizar_blockhost", "reiniciar_actual
 
 class ServidorLocal(ThreadingHTTPServer):
     request_queue_size = 64      # la interfaz pide varias cosas a la vez; con 5, una PC cargada rechaza alguna
+    allow_reuse_address = SISTEMA != "windows"      # en Windows dejaria abrir un puerto que ya usa otro programa
+
+
+def abrir_puerto():
+    """Siempre el mismo puerto si se puede: el navegador guarda tema, idioma y apariencia por direccion, con todo y puerto."""
+    for puerto in PUERTOS_VENTANA:
+        try:
+            return ServidorLocal(("127.0.0.1", puerto), Manejador)
+        except OSError:              # lo usa otro programa
+            continue
+    return ServidorLocal(("127.0.0.1", 0), Manejador)
 
 
 class Manejador(BaseHTTPRequestHandler):
@@ -578,7 +590,7 @@ def main():
     if aplicar_al_abrir():                # hay una version nueva ya bajada: se aplica y se vuelve a abrir sola
         return
     _preparar_linux()
-    srv = ServidorLocal(("127.0.0.1", 0), Manejador)
+    srv = abrir_puerto()
     PUERTO[0] = srv.server_address[1]
     guardar(LOCK_F, {"puerto": PUERTO[0], "token": TOKEN})
     try:   # el archivo de bloqueo (tiene el token) solo lo puede leer este usuario

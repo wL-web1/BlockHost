@@ -68,9 +68,11 @@ En claro el celeste se oscurece (`#076bab`) porque un celeste brillante sobre bl
 | `--ok` (esmeralda) | `#4cc98f` | `#12774a` | `rgba(76,201,143,.14)` | `#e1f3e9` |
 | `--aviso` (oro) | `#f0b44c` | `#8d5400` | `rgba(240,180,76,.14)` | `#fcf0d9` |
 | `--peligro` (redstone) | `#f57f7f` | `#c62f35` | `rgba(245,127,127,.14)` | `#fce8e8` |
-| `--info` | = acento | = acento | = acento tenue | = acento tenue |
+| `--info` | `#4cb4f5` | `#076bab` | `rgba(76,180,245,.14)` | `#e0f0fb` |
 | `--dormido` (amatista) | `#b39cf7` | `#6c4bd0` | `rgba(179,156,247,.14)` | `#eeeafd` |
 | `--gris-tenue` | | | `rgba(155,168,183,.12)` | `#e9edf2` |
+
+`--info` es siempre celeste, aunque la persona elija otro acento: en naranja o verde pareceria una advertencia.
 
 Los fondos tenues (`--ok-tenue`, `--aviso-tenue`, etc.) son para pills y alertas. En claro son
 tintes solidos porque las transparencias de colores oscuros se veian sucias sobre el gris claro.
@@ -297,12 +299,35 @@ Asi no hacen falta reglas especiales por tema para cada caso.
 - **Paso**: `.num-paso`, pildora celeste tenue de 12px encima del titulo ("Paso 1 de 2").
 - **Ayuda "?"**: `details.bv-necesito` con `.ayuda-q` (circulo de 20px con "?") y un texto corto; cerrado por defecto.
 
+## Apariencia (Ajustes > Apariencia)
+
+Color, tamano de letra, espacio y brillo se guardan en esta PC (`localStorage`, como el tema) y son un `data-...` en
+`<body>` que **solo cambia tokens** (bloque "Ajustes > Apariencia" al final de `app.css`). Lo normal no pone ningun
+`data-...`: se ve exactamente como siempre. Un estilo nuevo que use tokens ya funciona con todas las opciones.
+
+| Color | Oscuro | Peor contraste | Claro | Peor contraste |
+|---|---|---|---|---|
+| Celeste | `#4cb4f5` | 4.99 | `#076bab` | 4.56 |
+| Turquesa | `#3ec8c4` | 5.49 | `#0a7178` | 4.63 |
+| Verde | `#62cf7e` | 5.70 | `#1d7539` | 4.61 |
+| Morado | `#c293f7` | 4.83 | `#7b3ec6` | 5.04 |
+| Rosa | `#f590c4` | 5.26 | `#b0256e` | 5.06 |
+| Naranja | `#f79d55` | 5.38 | `#a04708` | 4.96 |
+
+- **Letra**: Normal, Grande (+2 px) y Muy grande (+4 px), con botones un poco mas altos. Con letra grande los nombres
+  largos bajan a otra linea en vez de terminar en puntos suspensivos.
+- **Espacio**: Poco, Normal y Mucho cambian `--e-2` a `--e-10`.
+- **Brillo y cielo**: Nada (fondo liso, botones planos), Suave (lo de siempre) y Mas (cielo y brillo mas fuertes; el
+  texto apagado se oscurece un poco para seguir leyendose).
+- `prueba_apariencia.py` mide cada color en los dos temas y busca texto cortado con la letra mas grande en 1040x700.
+
 ## Reglas para cambiar algo
 
 1. Si necesitas un color o tamano nuevo, primero mira si ya hay un token. Si no, agregalo en los dos temas.
 2. Comprueba el contraste con el script y anota el ratio aqui.
 3. Nada de `<style>`, `style=""` ni `onclick=""` en el HTML (la politica de seguridad lo bloquea).
-4. El toque Aero no crece: nada de burbujas, desenfoques ni degradados de adorno nuevos.
+4. El toque Aero no crece por su cuenta: nada de burbujas, desenfoques ni degradados de adorno nuevos. Quien quiera
+   mas (o nada) lo elige en Ajustes > Apariencia.
 5. `prueba_css.py` falla con un tamano, radio, duracion o color suelto, y con un par de colores sin contraste.
    `prueba_accesible.py` pasa axe-core por todas las pantallas en los dos temas y las recorre con el teclado.
 
