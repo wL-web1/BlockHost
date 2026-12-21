@@ -234,8 +234,9 @@ class Panel:
         self.ultimo_horario = None if vacio else {"que": "reinicio", "hora": AHORA - 48600, "como": "tarde" if modo == "remoto" else "hecho"}
         self.horarios = {"reinicio": {"activo": not vacio, "hora": "05:00"}, "prender": {"activo": False, "hora": "16:00"}, "apagar": {"activo": False, "hora": "23:00"},
                          "mensajes": [] if vacio else [{"id": "0000000a", "hora": "18:00", "texto": "Hoy a las 8 hay evento en la arena"}], "emisor": "Servidor"}
-        self.bedrock = {"puesto": False, "floodgate": False, "puerto": 19132, "version": "1.21.11", "mods": tipo not in ("paper", "vanilla"), "abierto": False, "puede": True,
+        self.bedrock = {"puesto": False, "floodgate": False, "puerto": 19132, "archivo": "config/Geyser-Fabric/config.yml", "version": "1.21.11", "mods": tipo not in ("paper", "vanilla"), "abierto": False, "puede": True,
                         "motivo": "", "sin_revisar": False, "novedad": False, "casa": "192.168.1.50", "windows": modo == "windows"}
+        self.tunel, self.tunel_contesta = {"puesto": False, "prendido": False, "unido": False}, True
         if tipo == "vanilla":
             self.bedrock.update(puede=False, motivo="Vanilla no deja instalar lo que hace falta. Crea otro servidor con plugins o con mods.")
         self.bedrock.update(bedrock or {})
@@ -582,6 +583,13 @@ class Panel:
         return {"estado": self.paso, "texto": S.PASO_MENSAJES.get(self.paso, "") if self.paso in ("sin_router", "proveedor", "ocupado") else "",
                 "ip": "203.0.113.9" if abierto else "", "puerto": "25565" if abierto else ""}
 
+    def ver_tunel(self, d):
+        return self.tunel
+
+    def probar_tunel(self, d):
+        return {"contesta": self.tunel_contesta, "dudoso": bool(d["bedrock"]) and not self.tunel_contesta,
+                "texto": S.PROBADO["" if self.tunel_contesta else "callada"]}
+
     def _a_paso(self, d):
         self.paso = "abierto" if d["abrir"] else "cerrado"
 
@@ -687,6 +695,8 @@ RUTAS = {
     ("GET", "/api/registro"): _fijo({"lineas": ["2026-01-15 18:02:11  whitelist add Diego_Builds", "2026-01-15 17:58:40  sesion iniciada en walter@192.168.1.60"]}),
     ("GET", "/api/fluidez"): Panel.ver_fluidez,
     ("GET", "/api/paso"): Panel.ver_paso,
+    ("GET", "/api/tunel"): Panel.ver_tunel,
+    ("POST", "/api/tunel/probar"): Panel.probar_tunel,
     ("GET", "/api/estado"): Panel.estado,
     ("GET", "/api/servidores"): Panel.ver_servidores,
     ("GET", "/api/botones"): lambda p, d: {"botones": p.botones},

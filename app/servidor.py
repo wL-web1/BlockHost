@@ -56,7 +56,7 @@ from nucleo import (
 )
 from ordenes import _gm
 from pin import RUTAS_SIN_PIN, bloqueada, usar_pin
-from paso import mantener_paso, ver_paso
+from paso import mantener_paso, probar_tunel, ver_paso, ver_tunel
 from pasos import _memoria
 from proyecto import guardar_proyecto, proyecto
 from red import buscar_pcs
@@ -333,6 +333,8 @@ class Manejador(BaseHTTPRequestHandler):
                 return self._json({"revisiones": seguridad_completa()})
             if ruta == "/api/paso":
                 return self._json(ver_paso())
+            if ruta == "/api/tunel":
+                return self._json(ver_tunel())
             if ruta == "/api/fluidez":            # "¿Por que va lento?": mide unos segundos en la PC del servidor
                 codigo, out, err = SESION.ejecutar("python3 ~/BlockHost/fluidez.py", timeout=40)
                 try:
@@ -587,6 +589,10 @@ class Manejador(BaseHTTPRequestHandler):
                         return self._json({"png": ""})
                 _, out, _ = SESION.ejecutar(f"base64 -w0 {SESION.sh(SESION.en_servidor('server-icon.png'))} 2>/dev/null | head -c 140000")
                 return self._json({"png": out.strip() if re.fullmatch(r"[A-Za-z0-9+/=]*", out.strip()) else ""})
+            if ruta == "/api/tunel/probar":
+                if SESION._pw is None:
+                    return self._json({"error": "sin_sesion"}, 401)
+                return self._json(probar_tunel(d))
             if ruta == "/api/amigo":
                 if SESION._pw is None:
                     return self._json({"error": "sin_sesion"}, 401)

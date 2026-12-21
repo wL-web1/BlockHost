@@ -117,16 +117,16 @@ class PruebaFlujos(pi.ConNavegador):
             self.assertEqual(g.problemas(), [])
 
     def test_abrir_la_entrada_y_que_quede_la_direccion(self):
-        with Panel() as panel, self.navegador.abrir(panel) as g:
-            for paso in (pi.INVITAR, "#pag-invitar .pie-cat .btn"):
+        with Panel(vacio=True) as panel, self.navegador.abrir(panel) as g:
+            for paso in (pi.INVITAR, "#otraCasa .pie-cat .btn"):
                 g.tocar(paso)
-            g.p.locator("#pag-invitar .alerta.OK").wait_for()
+            g.p.locator("#otraCasa .alerta.OK").wait_for()
             self.assertEqual(panel.enviadas("/api/accion"), [{"tipo": "paso", "abrir": True}])
             self.assertIn("203.0.113.9", g.p.locator("#pag-invitar .dir-valor").all_inner_texts())
             self.assertIn("203.0.113.9", [d["direccion"] for d in panel.proyecto["direcciones"]])
-            g.tocar("#pag-invitar .pie-cat .btn")
+            g.tocar("#otraCasa .pie-cat .btn")
             g.tocar(CONFIRMAR)
-            g.p.locator("#pag-invitar .alerta.OK").wait_for(state="detached")
+            g.p.locator("#otraCasa .alerta.OK").wait_for(state="detached")
             self.assertNotIn("203.0.113.9", [d["direccion"] for d in panel.proyecto["direcciones"]])      # la que no sirve no se queda
             self.assertEqual(g.problemas(), [])
 
@@ -136,7 +136,7 @@ class PruebaFlujos(pi.ConNavegador):
                 g.p.evaluate("navigator.clipboard.writeText = t => { window.copiado = t; return Promise.resolve(); }")
                 g.tocar(pi.INVITAR)
                 g.p.locator("#paraJugar .fila-dir").first.wait_for()
-                g.tocar("#pag-invitar .invitacion .btn:has-text('Copiar invitación')")
+                g.tocar("#panelInvitar .btn:has-text('Copiar invitación')")
                 self.assertIn(espera, g.p.evaluate("window.copiado"))
                 self.assertEqual(g.problemas(), [])
 
@@ -148,6 +148,71 @@ class PruebaFlujos(pi.ConNavegador):
                 g.tocar(".pasos-tunel .fila-tunel .btn")
                 self.assertEqual([(d["direccion"], d["puerto"]) for d in panel.proyecto["direcciones"]], guardadas)
             self.assertEqual(g.problemas(), [])
+
+    def test_un_tunel_para_pc_y_otro_para_celular(self):
+        with Panel(paso="proveedor", vacio=True, bedrock=pi.BEDROCK) as panel, self.navegador.abrir(panel) as g:
+            def guardar(texto):
+                g.p.locator(".pasos-tunel input").fill(texto)
+                g.tocar(".pasos-tunel .fila-tunel .btn")
+
+            def guardadas():
+                return {(d["para"], d["direccion"], d["puerto"]) for d in panel.proyecto["direcciones"]}
+
+            def a_la_vista():
+                return g.p.locator("#panelInvitar .dir-valor").all_inner_texts()
+            g.tocar(pi.INVITAR)
+            guardar("primos.joinmc.link")
+            g.tocar("#tab-celular")
+            self.assertEqual(a_la_vista(), ["192.168.1.50"])               # la de Java no sale aqui
+            guardar("primos.tun.ply.gg")
+            de_pc, de_celular = ("Java (por internet)", "primos.joinmc.link", ""), ("Bedrock (por internet)", "primos.tun.ply.gg", "19132")
+            self.assertEqual(guardadas(), {de_pc, de_celular})
+            self.assertEqual(a_la_vista(), ["primos.tun.ply.gg", "192.168.1.50"])
+            g.tocar("#tab-pc")
+            self.assertEqual(a_la_vista(), ["primos.joinmc.link", "192.168.1.50"])
+            g.tocar("#otraCasa summary")                                    # otro tunel de PC cambia el de PC y deja el otro
+            guardar("nuevo.joinmc.link")
+            self.assertEqual(guardadas(), {("Java (por internet)", "nuevo.joinmc.link", ""), de_celular})
+            self.assertEqual(g.problemas(), [])
+
+    def test_probar_la_direccion_del_tunel(self):
+        with Panel(paso="sin_router") as panel, self.navegador.abrir(panel) as g:
+            g.tocar(pi.INVITAR)
+            for contesta, nivel in ((False, "AVISO"), (True, "OK")):
+                panel.tunel_contesta = contesta
+                g.tocar("#otraCasa .btn:has-text('Probar')")
+                g.p.locator(f"#otraCasa .alerta.{nivel}").wait_for()
+            self.assertEqual(panel.enviadas("/api/tunel/probar")[0], {"direccion": "los-primos.gl.joinmc.link", "puerto": "", "bedrock": False})
+            self.assertEqual(g.problemas(), [])
+
+    def test_los_pasos_del_tunel_se_marcan_solos(self):
+        for tunel, hechos in (({}, 0), ({"puesto": True}, 1), ({"puesto": True, "prendido": True, "unido": True}, 3), ({"puesto": True, "unido": None}, 1)):
+            with self.subTest(tunel), Panel(paso="sin_router", vacio=True) as panel, self.navegador.abrir(panel) as g:
+                panel.tunel = {"puesto": False, "prendido": False, "unido": False, **tunel}
+                g.tocar(pi.INVITAR)
+                g.p.locator(".pasos-tunel").wait_for()
+                self.assertEqual(g.p.locator(".paso-tunel.hecho").count(), hechos)
+
+    def test_el_qr_es_para_celular_y_lleva_su_puerto(self):
+        with Panel(bedrock={**pi.BEDROCK, "puerto": 19140}) as panel, self.navegador.abrir(panel) as g:
+            g.p.evaluate("navigator.clipboard.writeText = t => { window.copiado = t; return Promise.resolve(); }")
+            g.p.evaluate("() => { const f = dibujoQR; window.dibujoQR = (t, e) => { window.enQR = t; return f(t, e); }; }")
+            g.tocar(pi.INVITAR)
+            self.assertEqual(g.p.locator("#panelInvitar .qr").count(), 0)          # un celular no juega Java
+            g.tocar("#tab-celular")
+            g.p.locator("#panelInvitar .qr").wait_for()
+            self.assertEqual(g.p.evaluate("window.enQR"), "minecraft://?addExternalServer=Los%20primos|192.168.1.50:19140")
+            g.tocar("#panelInvitar .btn:has-text('Copiar invitación')")
+            self.assertIn("Dirección: 192.168.1.50\nPuerto: 19140", g.p.evaluate("window.copiado"))
+            self.assertNotIn("joinmc", g.p.evaluate("window.copiado"))
+
+    def test_sin_consola_y_celular_no_hay_qr_y_se_activa_desde_ahi(self):
+        with Panel() as panel, self.navegador.abrir(panel) as g:
+            for paso in pi.CELULAR:
+                g.tocar(paso)
+            self.assertEqual(g.p.locator("#panelInvitar .qr").count(), 0)
+            g.tocar("#panelInvitar .btn:has-text('Activar consola y celular')")
+            g.p.locator("[data-cat=bedrock] .opcion-pc").wait_for()
 
     def test_por_que_no_entra_y_arreglarlo(self):
         with Panel(paso="abierto") as panel, self.navegador.abrir(panel) as g:

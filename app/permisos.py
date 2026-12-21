@@ -13,11 +13,11 @@ PERMISOS = (DUENO, AYUDANTE, MIRAR)
 NOMBRES = {DUENO: "Dueño", AYUDANTE: "Ayudante", MIRAR: "Solo mirar"}
 
 RUTAS_MIRAR = {
-    "/api/ping", "/api/sesion", "/api/servidores", "/api/estado", "/api/avance", "/api/avisos/eventos", "/api/jugadores", "/api/respaldos", "/api/mundos", "/api/diagnostico", "/api/fluidez", "/api/paso", "/api/amigo", "/api/despertador", "/api/horarios", "/api/bedrock",
+    "/api/ping", "/api/sesion", "/api/servidores", "/api/estado", "/api/avance", "/api/avisos/eventos", "/api/jugadores", "/api/respaldos", "/api/mundos", "/api/diagnostico", "/api/fluidez", "/api/paso", "/api/tunel", "/api/amigo", "/api/despertador", "/api/horarios", "/api/bedrock",
     "/api/pendientes", "/api/mundos/lista", "/api/mundos/detalle", "/api/roles", "/api/reglas", "/api/loader", "/api/icono", "/api/memoria",
     "/api/instalado", "/api/cabeza", "/api/iconos_mods", "/api/para_jugar", "/api/imagen", "/api/windows", "/api/procesos",
 }
-RUTAS_AYUDANTE = RUTAS_MIRAR | {"/api/botones", "/api/mods/buscar", "/api/mods/novedades", "/api/texturas/buscar", "/api/texturas/elegir", "/api/registro", "/api/seguridad", "/api/agente/bajar"}
+RUTAS_AYUDANTE = RUTAS_MIRAR | {"/api/tunel/probar", "/api/botones", "/api/mods/buscar", "/api/mods/novedades", "/api/texturas/buscar", "/api/texturas/elegir", "/api/registro", "/api/seguridad", "/api/agente/bajar"}
 ACCIONES_AYUDANTE = {
     "boton",                 # solo los que el dueno marco para el Ayudante (ver botones.py)
     "servidor_abrir", "servicio", "mensaje", "expulsar", "teleport", "modo_jugador", "whitelist", "lista_mundo", "regla", "respaldo_ahora", "ajustes_vivo",

@@ -63,8 +63,7 @@ const Bedrock = {
       el("div", { class: "lista-dirs" }, d.casa ? dato("Dirección en tu casa", d.casa) : null, dato("Puerto", String(d.puerto))),
       el("p", { class: "muted" }, "En celular o tableta: Jugar, Servidores, Agregar servidor. La primera vez, Minecraft pregunta si confían en el servidor."),
       el("div", { class: "fila-icono" }, el("span", { class: "muted" }, "Desde otra casa usan la dirección de Invitar amigos, con este mismo puerto."),
-        el("span", { class: "espacio" }), boton("Invitar amigos", "jugadores", "mini gris", () => irA("invitar"))),
-      el("p", { class: "muted peq" }, "Si usas playit.gg, crea también un túnel de Minecraft Bedrock con este puerto.")];
+        el("span", { class: "espacio" }), boton("Invitar amigos", "jugadores", "mini gris", () => irA("invitar/celular")))];
   },
   consolas() {
     return masDetalles("Xbox, PlayStation y Switch",

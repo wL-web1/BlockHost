@@ -233,7 +233,7 @@ def ver(p, tipo, version):
     puesto = "geyser" in hay
     puerto = (_puerto_de(p.carpeta, tipo) if puesto else None) or (_puerto_para(p) if tipo in PIEZAS else perfil.PUERTO_BEDROCK)
     d = {"puesto": puesto, "floodgate": "floodgate" in hay, "puerto": puerto, "version": version, "mods": tipo in PIEZAS and tipo not in extras.DE_PLUGINS,
-         "abierto": apuntes.get("abierto") is True, "puede": True, "motivo": "", "sin_revisar": False, "novedad": False}
+         "abierto": apuntes.get("abierto") is True, "archivo": PIEZAS[tipo][1] if puesto else "", "puede": True, "motivo": "", "sin_revisar": False, "novedad": False}
     try:
         lista, floodgate = plan(p.carpeta, tipo, version)
         if puesto:

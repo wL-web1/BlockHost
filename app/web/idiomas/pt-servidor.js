@@ -2,6 +2,12 @@
 // Las claves y los patrones son los mismos de en-servidor.js. Ver docs/TRADUCIR.md.
 IDIOMAS.agregar("pt", {
   // encabezados de los mensajes largos (se traducen linea por linea)
+  "Contesta. Tus amigos ya pueden entrar.": "Responde. Seus amigos já podem entrar.",
+  "Esa dirección no existe. Cópiala otra vez de playit.gg.": "Esse endereço não existe. Copie de novo do playit.gg.",
+  "Esa dirección es de tu casa. Copia la que te da playit.gg.": "Esse endereço é da sua casa. Copie o que o playit.gg dá.",
+  "No contestó. Revisa que el servidor y playit estén prendidos.": "Não respondeu. Veja se o servidor e o playit estão ligados.",
+  "No se pudo comprobar desde aquí. Pide a un amigo que pruebe con su celular.": "Não deu para verificar daqui. Peça a um amigo para testar no celular.",
+  "No se pudo revisar playit.gg. Prueba otra vez.": "Não foi possível verificar o playit.gg. Tente de novo.",
   "Respaldos en otro disco": "Backups em outro disco",
   "Hay una copia fuera de este disco.": "Há uma cópia fora deste disco.",
   "Los respaldos están solo en este disco. Si se daña, se pierden. Elige una segunda carpeta en Respaldos.": "Os backups estão só neste disco. Se ele estragar, você perde tudo. Escolha uma segunda pasta em Backups.",

@@ -1,14 +1,28 @@
 """La entrada para los amigos de otras casas: BlockHost la abre en el router (minipc/router.py) o guia para usar un tunel."""
 import json
+import re
 import threading
 import time
 
 from lugar import EN_USO
-from nucleo import anotar
+from nucleo import OPCION_RARA, anotar
 from sesiones import SESION
 
 CADA_S = 30 * 60
-TUNEL_URL = "https://playit.gg/download"
+TUNEL_URLS = {
+    "bajar": "https://playit.gg/download",
+    "cuenta": "https://playit.gg/login/create",
+    "tuneles": "https://playit.gg/account/tunnels",
+    "geyser": "https://playit.gg/support/use-geyser-with-playit/",
+}
+DIRECCION_TUNEL = re.compile(r"[a-z0-9][a-z0-9.-]{2,98}[a-z0-9]")
+TUNEL_SIN_VER = "No se pudo revisar playit.gg. Prueba otra vez."
+PROBADO = {
+    "": "Contesta. Tus amigos ya pueden entrar.",
+    "no_existe": "Esa dirección no existe. Cópiala otra vez de playit.gg.",
+    "de_casa": "Esa dirección es de tu casa. Copia la que te da playit.gg.",
+    "callada": "No contestó. Revisa que el servidor y playit estén prendidos.",
+}
 PASO_MENSAJES = {
     "abierto": "Listo, tus amigos ya pueden entrar desde su casa.",
     "cerrado": "Listo, la entrada quedó cerrada.",
@@ -62,3 +76,36 @@ def mantener_paso():
             anotar(f"router: no se pudo comprobar la entrada ({type(e).__name__})")
         ROUTER_YA.wait(CADA_S)
         ROUTER_YA.clear()
+
+
+# ------------------------------------------------------------ el tunel de playit.gg (minipc/tunel.py)
+def _tunel(*orden):
+    _, out, err = SESION.ejecutar("python3 ~/BlockHost/tunel.py " + " ".join(orden), timeout=60)
+    try:
+        return json.loads(out)
+    except ValueError as e:
+        anotar("tunel: " + (err or out).strip()[-200:])
+        raise RuntimeError(TUNEL_SIN_VER) from e
+
+
+def ver_tunel():
+    """Que pasos ya estan hechos en la PC del servidor: {"puesto", "prendido", "unido"}"""
+    return _tunel("ver")
+
+
+def probar_tunel(d):
+    """El boton "Probar": la PC del servidor sale a internet y vuelve a entrar por esa direccion."""
+    direccion, puerto, bedrock = d.get("direccion"), str(d.get("puerto") or ""), d.get("bedrock") is True
+    if not isinstance(direccion, str) or not DIRECCION_TUNEL.fullmatch(direccion.lower()) or not (puerto == "" or (puerto.isdecimal() and 1 <= int(puerto) <= 65535)):
+        raise ValueError("Faltan datos o están mal escritos. Revísalos y prueba otra vez.")
+    r = _tunel("probar", "bedrock" if bedrock else "java", SESION.sh(direccion.lower()), *([str(int(puerto))] if puerto else []))
+    # el tunel de consola y celular no siempre contesta a una PC: no se dice que esta mal
+    dudoso = bedrock and r["motivo"] == "callada"
+    return {"contesta": r["contesta"], "dudoso": dudoso,
+            "texto": "No se pudo comprobar desde aquí. Pide a un amigo que pruebe con su celular." if dudoso else PROBADO[r["motivo"]]}
+
+
+def pagina_tunel(cual):
+    if cual not in TUNEL_URLS:
+        raise ValueError(OPCION_RARA)
+    return TUNEL_URLS[cual]

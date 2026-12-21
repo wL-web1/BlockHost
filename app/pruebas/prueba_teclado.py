@@ -112,7 +112,7 @@ class PruebaSoloTeclado(ConNavegador):
     def test_3_invitar_a_un_amigo(self):
         panel, g, t = self.abrir()
         g.p.context.grant_permissions(["clipboard-read", "clipboard-write"])
-        t.usar("#btnInvitar").usar("#pag-invitar .invitacion .btn:not(.btn-solo)")
+        t.usar("#btnInvitar").usar("#panelInvitar .btn:has-text('Copiar invitación')")
         self.assertIn("los-primos.gl.joinmc.link", g.p.evaluate("navigator.clipboard.readText()"))
         self.dice(g, "Invitación copiada")
         t.usar("#pag-invitar .btn:has-text('Volver')")

@@ -161,7 +161,7 @@ const interruptor = (encendido, attrs) => el("input", { type: "checkbox", role: 
 // control uniforme estilo "opciones": etiqueta a la izquierda, valor a la derecha, todos del mismo alto
 const control = (etiqueta, ctl, tag, clase) => el(tag || "label", { class: "ctl " + (clase || "") }, el("span", { class: "ctl-etq" }, etiqueta), el("span", { class: "ctl-valor" }, ctl));
 // tarjeta "Resultado": solo se ve cuando la salida tiene texto
-const resultado = salida => el("section", { class: "tarjeta resultado" }, h3(null, null, "Resultado", el("span", { class: "acciones" },
+const resultado = salida => el("section", { class: "tarjeta resultado" }, h3(null, null, "Detalles", el("span", { class: "acciones" },
   botonIco("x", "mini gris", "Ocultar resultado", () => { salida.textContent = ""; }))), salida);
 const nuevaSalida = () => el("div", { class: "salida", tabindex: "0", role: "group", "aria-label": "Resultado" });
 // botones al final de una tarjeta o pantalla: a la derecha y el principal de ultimo, igual que en las ventanas

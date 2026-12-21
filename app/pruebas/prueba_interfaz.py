@@ -78,6 +78,7 @@ PENDIENTES = ({"id": "p1", "tipo": "mod_instalar", "datos": {"slug": "ferrite-co
 
 NUEVAS = ({"archivo": "LuckPerms-5.4.150.jar", "nombre": "LuckPerms", "de": "5.4.150", "a": "5.5.95"}, {"archivo": "Vault-1.7.3.jar", "nombre": "Vault", "de": "1.7.3", "a": "1.7.4"})
 INVITAR = "#btnInvitar"
+CELULAR = (INVITAR, "#tab-celular")
 BOTONES = ({"nombre": "Hacer de día", "comando": "time set day", "ayudante": True}, {"nombre": "Quitar la lluvia", "comando": "weather clear"},
            {"nombre": "A dormir", "comando": "say A dormir, ya es tarde", "confirmar": True})
 PANTALLAS = (
@@ -187,12 +188,16 @@ PANTALLAS = (
     Pantalla("ajustes", "ajustes-ayudante", ".categorias", menu("ajustes"), modo="agente", permiso="ayudante"),
     Pantalla("inicio", "inicio-lento", "#pag-inicio .alerta.AVISO .btn", fluidez="lento", angosta=True),
     Pantalla("ajustes", "ajustes-rendimiento-justo", "#pag-rendimiento .alerta.AVISO .btn", *ajuste("rendimiento"), modo="remoto", fluidez="justo", experto=True),
-    Pantalla("invitar", "invitar-cerrada", "#pag-invitar .pie-cat .btn", INVITAR, angosta=True),
+    Pantalla("invitar", "invitar-cerrada", "#otraCasa .pie-cat .btn", INVITAR, vacio=True, angosta=True),
     Pantalla("invitar", "invitar-abierta", "#pag-invitar .alerta.OK", INVITAR, paso="abierto"),
     Pantalla("invitar", "invitar-por-que", "#pag-invitar .alerta.AVISO .btn", INVITAR, ("#porQue input", "Beto_99"), "#porQue .btn", paso="abierto", angosta=True),
     Pantalla("invitar", "invitar-modpack", "#paraJugar .fila-dir", INVITAR, con_modpack=True, angosta=True),
     Pantalla("invitar", "invitar-tunel-malo", ".error-campo", INVITAR, (".fila-tunel input", "hola"), ".fila-tunel .btn", paso="sin_router", vacio=True, angosta=True),
     Pantalla("invitar", "invitar-tunel", ".pasos-tunel", INVITAR, paso="sin_router", vacio=True, angosta=True),
+    Pantalla("invitar", "invitar-celular", "#panelInvitar .qr", *CELULAR, bedrock=BEDROCK, angosta=True),
+    Pantalla("invitar", "invitar-celular-apagado", "#panelInvitar .pie-cat .btn", *CELULAR),
+    Pantalla("invitar", "invitar-celular-no", "#panelInvitar .alerta.AVISO", *CELULAR, tipo="vanilla"),
+    Pantalla("invitar", "invitar-celular-tunel", ".pasos-tunel", *CELULAR, paso="sin_router", vacio=True, bedrock=BEDROCK, angosta=True),
     Pantalla("inicio", "inicio-solo-mirar", "#miPermiso", modo="agente", permiso="mirar"),
     Pantalla("ajustes", "ajustes-otras-red", "[data-cat=otras] .alerta.AVISO", *ajuste("otras"), modo="agente", otra_red=True),
     Pantalla("ajustes", "ajustes-otras-codigo", VENTANA + " .codigo", *ajuste("otras"), "[data-cat=otras] .pie-cat .btn:last-child", modo="agente"),

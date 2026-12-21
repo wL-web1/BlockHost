@@ -225,7 +225,7 @@ definir("inicio", {
     vaciar(this.dirs, el("div", { class: "lista-dirs" }, lista.map(d => {
       const completa = d.direccion + (d.puerto ? ":" + d.puerto : "");
       return el("div", { class: "fila-dir" },
-        el("div", { class: "dir-txt" }, el("b", { "data-no-tr": "" }, d.para), d.nota ? crudo(d.nota, "muted peq") : null),
+        el("div", { class: "dir-txt" }, el("b", { "data-no-tr": "" }, nombreDir(d)), d.nota ? crudo(notaDir(d), "muted peq") : null),
         el("code", { class: "dir-valor" }, completa), botonCopiar(completa));
     })));
   },

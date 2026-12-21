@@ -305,23 +305,24 @@ def _texto_motd(d):
     return ""
 
 
-def ping_minecraft(host=None, puerto=None, timeout=6, intentos=2):
+def ping_minecraft(host=None, puerto=None, timeout=6, intentos=2, nombre=None):
     """Protocolo 'Server List Ping'. Se reintenta: en una CPU lenta el servidor puede tardar
-    en contestar mientras guarda el mundo, y eso no significa que este apagado."""
+    en contestar mientras guarda el mundo, y eso no significa que este apagado.
+    nombre: la direccion que escribio la persona; hay servidores que solo contestan si la oyen."""
     for i in range(intentos):
-        r = _ping_una_vez(host, puerto, timeout)
+        r = _ping_una_vez(host, puerto, timeout, nombre)
         if r.get("en_linea") or i == intentos - 1:
             return r
         time.sleep(1)
 
 
-def _ping_una_vez(host, puerto, timeout):
+def _ping_una_vez(host, puerto, timeout, nombre=None):
     host = host or CONFIG["host"]
     puerto = puerto or CONFIG["puerto_java"]
     try:
         with socket.create_connection((host, puerto), timeout=timeout) as s:
             s.settimeout(timeout)
-            h = host.encode()
+            h = (nombre or host).encode()
             handshake = b"\x00" + _varint(-1) + _varint(len(h)) + h + struct.pack(">H", puerto) + _varint(1)
             s.sendall(_varint(len(handshake)) + handshake)
             s.sendall(b"\x01\x00")                                  # status request

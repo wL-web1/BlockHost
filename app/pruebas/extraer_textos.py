@@ -27,13 +27,13 @@ IGNORAR = {
     "carta carta-rol rol-", "carta carta-jugador", "columna detalle-mundo", "gris mini volver", "multi-user.target",
     "time set day", "time set night", "time set noon", "weather clear", "weather rain", "weather thunder",
     "whitelist list", "tick query", "time set", "effect give", "effect clear", "xp add", "whitelist add",
-    "whitelist remove", "worldborder set", "locate structure", "NetworkManager", "ViaProxy", "Playit",
+    "whitelist remove", "worldborder set", "locate structure", "NetworkManager", "ViaProxy", "Playit", "invitar/celular", "ajustes/bedrock",
 }
 SELECTOR = r"""(?:button|input|select|textarea|summary|a\[href\]|\[[a-z-]+(?:=['"\w]+)?\])"""
 IGNORAR_RE = [
     re.compile(rf"^{SELECTOR}(, {SELECTOR})*$"),      # selectores de CSS
     re.compile(r"^[/#.]"),                       # rutas, selectores
-    re.compile(r"^https?:"),
+    re.compile(r"^(https?|minecraft):"),
     re.compile(r"^[\W\d_]*$"),                   # sin letras
     re.compile(r"^[a-z][a-zA-Z0-9_]*$"),         # identificadores, clases, iconos
     re.compile(r"^[A-Z0-9_]+$"),                 # CONSTANTES
@@ -42,7 +42,7 @@ IGNORAR_RE = [
     re.compile(r"^[a-z]+ 7( 7)*$"),              # clases con variables
     re.compile(r"^[a-z0-9_-]+(=|:)"),            # atributos / estilos
     re.compile(r"^(rgba?|url|var|translate|M\d)"),
-    re.compile(r"\.(js|css|png|jar|zip|json|txt|log|woff2|mrpack|tar\.gz)$"),
+    re.compile(r"\.(js|css|png|jar|zip|json|txt|log|woff2|mrpack|tar\.gz|yml)$"),
 ]
 
 

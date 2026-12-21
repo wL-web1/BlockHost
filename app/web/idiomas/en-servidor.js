@@ -3,6 +3,12 @@
 // Patrones: el primero que coincide gana; $1 copia el grupo, $t1 lo traduce tambien.
 IDIOMAS.agregar("en", {
   // encabezados de los mensajes largos (se traducen linea por linea)
+  "Contesta. Tus amigos ya pueden entrar.": "It answers. Your friends can join now.",
+  "Esa dirección no existe. Cópiala otra vez de playit.gg.": "That address doesn't exist. Copy it again from playit.gg.",
+  "Esa dirección es de tu casa. Copia la que te da playit.gg.": "That address is from your home. Copy the one playit.gg gives you.",
+  "No contestó. Revisa que el servidor y playit estén prendidos.": "No answer. Check that the server and playit are on.",
+  "No se pudo comprobar desde aquí. Pide a un amigo que pruebe con su celular.": "Couldn't check from here. Ask a friend to try on their phone.",
+  "No se pudo revisar playit.gg. Prueba otra vez.": "Couldn't check playit.gg. Try again.",
   "Respaldos en otro disco": "Backups on another drive",
   "Hay una copia fuera de este disco.": "There's a copy outside this drive.",
   "Los respaldos están solo en este disco. Si se daña, se pierden. Elige una segunda carpeta en Respaldos.": "The backups are only on this drive. If it breaks, they're gone. Pick a second folder in Backups.",

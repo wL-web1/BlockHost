@@ -1,4 +1,4 @@
-/* Invitar amigos: las direcciones para copiar y la entrada desde otras casas (router o tunel) */
+/* Invitar amigos: una pestana para los de PC y otra para los de celular o consola. La entrada desde otras casas: el router (aqui) o un tunel (tunel.js) */
 "use strict";
 
 // la entrada del router (app/paso.py). La direccion abierta se guarda sola en "Como entrar" y se corrige si cambia
@@ -17,77 +17,146 @@ const Paso = {
   },
 };
 
+const QR_LARGO = 106;          // letras que caben en el dibujo (qr.js)
+// cada direccion es de una de las dos: la de consola y celular se usa con otro puerto y en otro Minecraft
+const esBedrock = d => /bedrock|celular|consola|phone|console/i.test(d.para || "") || String(d.puerto) === "19132";
+// las que puso BlockHost se leen en el idioma de la app; las que escribio la persona se quedan como estan
+const esPropia = d => !!d.auto || [Paso.nota, Tunel.nota].includes(d.nota);
+const nombreDir = d => esPropia(d) ? tr(d.para) : d.para;
+const notaDir = d => esPropia(d) ? tr(d.nota) : d.nota;
+
 definir("invitar", {
   crear(r) {
-    this.dirs = el("div"); this.fuera = el("div", { class: "columna" }); this.causas = el("div", { class: "columna" });
+    this.tab = "pc"; this.bedrock = null;
+    this.tabs = pestanas([["pc", "En PC"], ["celular", "En celular o consola"]], v => this.abrir(v), "Dónde juega tu amigo", () => "panelInvitar");
+    this.dirs = el("div", { class: "columna" }); this.fuera = el("div", { class: "columna" }); this.causas = el("div", { class: "columna" });
     this.necesitan = tarjeta(0, 0, "Tus amigos necesitan esto", el("div", { class: "columna", id: "paraJugar" })); this.necesitan.classList.add("oculto");
     this.amigo = el("input", { type: "text", maxlength: "17", placeholder: "Nombre en Minecraft", "aria-label": "Nombre en Minecraft", spellcheck: "false", autocapitalize: "off" });
     this.amigo.addEventListener("keydown", e => { if (e.key === "Enter") btnAmigo.click(); });
     const btnAmigo = boton("Revisar", "buscar", "", () => this.porQue());
-    vaciar(r, el("div", {}, boton("Volver", "volver", "gris", () => irA("inicio"))),
-      tarjeta(0, 0, "Tu dirección", this.dirs),
+    this.otraCasa = tarjeta(0, 0, "Para amigos de otras casas", this.fuera); this.otraCasa.id = "otraCasa";
+    this.panel = el("div", { class: "columna panel-invitar", id: "panelInvitar", role: "tabpanel" },
+      this.entrar = tarjeta(0, 0, "Lo que escribe tu amigo", this.dirs),
       this.necesitan,
-      tarjeta(0, 0, "Desde otra casa", this.fuera),
-      tarjeta(0, 0, "¿Tu amigo no puede entrar?", el("p", { class: "muted" }, "Escribe su nombre y BlockHost busca la causa."), el("div", { class: "fila-tunel", id: "porQue" }, this.amigo, btnAmigo), this.causas));
+      this.otraCasa,
+      this.noEntra = tarjeta(0, 0, "¿Tu amigo no puede entrar?", el("p", { class: "muted" }, "Escribe su nombre y BlockHost busca la causa."), el("div", { class: "fila-tunel", id: "porQue" }, this.amigo, btnAmigo), this.causas));
+    vaciar(r, el("div", { class: "cab-invitar" }, boton("Volver", "volver", "gris", () => irA("inicio")), this.tabs), this.panel);
+    this.marcar();
+  },
+  marcar() { this.tabs.marcar(this.tab); this.panel.setAttribute("aria-labelledby", "tab-" + this.tab); },
+  enCelular() { return this.tab === "celular"; },
+  async abrir(v, sinCargar) {
+    if (!["pc", "celular"].includes(v) || v === this.tab) return;
+    this.tab = v; this.marcar(); vaciar(this.causas);
+    if (!sinCargar) await this.cargar();
   },
   async cargar() {
-    this.pintarDirs(await api("/api/proyecto"));
-    ParaJugar.cargar(this.necesitan);
-    await this.revisar();
+    const tab = this.tab, sigue = () => tab === this.tab;
+    this.p = await api("/api/proyecto");
+    if (!this.enCelular()) {
+      this.pintarDirs(); ParaJugar.cargar(this.necesitan);
+    } else {
+      this.necesitan.classList.add("oculto");
+      if (!this.bedrock) { this.soloPrimera(true); vaciar(this.dirs, el("p", { class: "muted" }, el("span", { class: "girando" }), " Revisando...")); }
+      let d;
+      try { d = await api("/api/bedrock"); }
+      catch (e) { if (sigue()) { this.soloPrimera(true); vaciar(this.dirs, noCargo("No se pudo revisar", e.message, () => this.cargar())); } return; }
+      if (!sigue()) return;
+      this.bedrock = d;
+      if (!d.puesto) return this.pintarApagado(d);
+      this.pintarDirs();
+    }
+    this.soloPrimera(false);
+    await this.revisar(sigue);
   },
-  pintarDirs(p) {
-    const guardadas = p.direcciones || [], casa = guardadas.some(d => !esDirInternet(d)) ? [] : (p.sugeridas || []).slice(0, 1).map(d => ({ ...d, para: tr(d.para), nota: tr(d.nota) }));
-    const todas = [...guardadas.filter(esDirInternet), ...guardadas.filter(d => !esDirInternet(d)), ...casa];
-    const mejor = todas.find(d => !/bedrock/i.test(d.para)) || todas[0], completaDe = d => d.direccion + (d.puerto && d.puerto !== "25565" ? ":" + d.puerto : "");
-    const otras = el("div", { class: "lista-dirs" }, todas.map(d => {
-      const completa = completaDe(d);
-      return el("div", { class: "fila-dir" }, el("div", { class: "dir-txt" }, el("b", { "data-no-tr": "" }, d.para), d.nota ? crudo(d.nota, "muted peq") : null), el("code", { class: "dir-valor" }, completa), botonCopiar(completa));
-    }));
-    if (!mejor) return vaciar(this.dirs, vacioBonito("letrero", "Sin direcciones", "Agrega lo que tus amigos escriben en Minecraft para entrar.",
-      boton("Agregar direcciones", "mas", "mini no-mirar", async () => { await PAGINAS.inicio.editarDirs(true); this.pintarDirs(await api("/api/proyecto")); })));
-    const texto = completaDe(mejor);
-    vaciar(this.dirs, el("div", { class: "invitacion" },
-      el("div", { class: "columna" }, otras,
-        el("p", { class: "muted peq" }, "En Minecraft: Multijugador, Agregar servidor, y pegan la dirección."),
-        el("div", {}, boton("Copiar invitación", "copiar", "", () => this.copiarInvitacion(texto)))),
-      el("figure", { class: "qr-caja" }, dibujoQR(texto, "Código QR con la dirección"), el("figcaption", { class: "muted peq" }, "Para el celular"))));
+  // sin consola y celular activado no hay nada mas que hacer en esa pestana
+  soloPrimera(si) { this.entrar.querySelector("h2").textContent = tr(si ? "Consola y celular" : "Lo que escribe tu amigo"); this.otraCasa.classList.toggle("oculto", si); this.noEntra.classList.toggle("oculto", si); },
+  pintarApagado(d) {
+    this.soloPrimera(true);
+    if (d.sin_revisar) return vaciar(this.dirs, noCargo("No se pudo revisar", d.motivo, () => this.cargar()));
+    if (!d.puede) return vaciar(this.dirs, alerta("AVISO", "En este servidor no se puede", d.motivo));
+    vaciar(this.dirs, el("p", {}, "En celular, Xbox, PlayStation y Switch se juega Minecraft Bedrock. Para que entren a tu servidor hay que activarlo una vez."),
+      pie(boton("Activar consola y celular", "juego", "solo-dueno", () => irA("ajustes/bedrock"))));
   },
-  async copiarInvitacion(dir) {
+  // las de esta pestana: primero la que sirve desde cualquier lado
+  direcciones() {
+    const guardadas = (this.p.direcciones || []).filter(d => esBedrock(d) === this.enCelular());
+    const hayCasa = guardadas.some(d => !esDirInternet(d)), b = this.bedrock;
+    const casa = hayCasa ? [] : this.enCelular() ? (b.casa ? [{ para: tr("En tu casa"), direccion: b.casa, puerto: String(b.puerto), nota: tr("Solo conectado a la misma red") }] : [])
+      : (this.p.sugeridas || []).slice(0, 1).map(d => ({ ...d, para: tr(d.para), nota: tr(d.nota) }));
+    return [...guardadas.filter(esDirInternet), ...guardadas.filter(d => !esDirInternet(d)), ...casa];
+  },
+  pintarDirs() {
+    const todas = this.direcciones(), cel = this.enCelular();
+    if (!todas.length) return vaciar(this.dirs, vacioBonito("letrero", "Sin direcciones", "Agrega lo que tus amigos escriben en Minecraft para entrar.",
+      boton("Agregar direcciones", "mas", "mini no-mirar", async () => { await PAGINAS.inicio.editarDirs(true); this.p = await api("/api/proyecto"); this.pintarDirs(); })));
+    const deBedrock = d => String(d.puerto || (this.bedrock || {}).puerto || 19132);
+    const completa = d => cel ? d.direccion : d.direccion + (d.puerto && d.puerto !== "25565" ? ":" + d.puerto : "");
+    const lista = el("div", { class: "lista-dirs" }, todas.map(d => el("div", { class: "fila-dir" },
+      el("div", { class: "dir-txt" }, el("b", { "data-no-tr": "" }, nombreDir(d)), d.nota ? crudo(notaDir(d), "muted peq") : null),
+      cel ? el("span", { class: "muted peq dir-puerto" }, "Puerto ", el("b", {}, deBedrock(d))) : null,
+      el("code", { class: "dir-valor" }, completa(d)), botonCopiar(completa(d)))));
+    const ayuda = el("p", { class: "muted peq" }, cel ? "En Minecraft: Jugar, Servidores, Agregar servidor. Escribe la dirección y el puerto." : "En Minecraft: Multijugador, Agregar servidor, y pega la dirección.");
+    const invita = boton("Copiar invitación", "copiar", "", () => this.copiarInvitacion(completa(todas[0]), cel ? deBedrock(todas[0]) : ""));
+    if (!cel) return vaciar(this.dirs, el("div", { class: "columna" }, lista, ayuda, pie(invita)));
+    // quien escanea esta frente a esta pantalla: su celular ya esta en la red de la casa
+    const cerca = todas.find(d => !esDirInternet(d)) || todas[0];
+    const qr = dibujoQR(this.enlaceBedrock(cerca.direccion, deBedrock(cerca)), "Código QR que agrega el servidor en el celular");
+    vaciar(this.dirs, el("div", { class: "invitacion" }, el("div", { class: "columna" }, lista, ayuda, this.deConsola()),
+      qr ? el("figure", { class: "qr-caja" }, qr, el("figcaption", { class: "muted peq" }, "Escanéalo con la cámara del celular")) : null), pie(invita));
+  },
+  // abre Minecraft en el celular con el servidor ya escrito
+  enlaceBedrock(direccion, puerto) {
+    const enlace = n => `minecraft://?addExternalServer=${encodeURIComponent(n.replace(/\|/g, " "))}|${direccion}:${puerto}`;
+    const suyo = enlace(this.p.nombre || "Minecraft");
+    return suyo.length <= QR_LARGO ? suyo : enlace("Minecraft");
+  },
+  deConsola() {
+    return el("p", { class: "muted peq" }, "Xbox, PlayStation y Switch necesitan un paso más. Míralo en ",
+      el("button", { type: "button", class: "enlace-btn", onclick: () => irA("ajustes/bedrock") }, "Consola y celular"));
+  },
+  async copiarInvitacion(dir, puerto) {
     const v = ((ultimoEstado || {}).minecraft || {}).estado || {}, nombre = (PAGINAS.inicio.p || {}).nombre;
-    const lineas = [tr(`Entra a mi servidor de Minecraft: ${nombre && nombre !== "Mi servidor" ? nombre : tr("Mi servidor")}`), tr("Dirección:") + " " + dir, v.version ? tr("Versión:") + " " + v.version : "", ...ParaJugar.lineas()];
+    const lineas = [tr(`Entra a mi servidor de Minecraft: ${nombre && nombre !== "Mi servidor" ? nombre : tr("Mi servidor")}`), tr("Dirección:") + " " + dir,
+      ...(puerto ? [tr("Puerto:") + " " + puerto, tr("En Minecraft: Jugar, Servidores, Agregar servidor.")] : [v.version ? tr("Versión:") + " " + v.version : "", ...ParaJugar.lineas()])];
     await navigator.clipboard.writeText(lineas.filter(Boolean).join("\n"));
     aviso("Invitación copiada. Pégala en el chat con tus amigos.");
   },
   async porQue() {
     vaciar(this.causas, el("p", { class: "muted" }, el("span", { class: "girando" }), " Buscando la causa..."));
     let r;
-    try { r = await api("/api/amigo", { nombre: this.amigo.value.trim() }); }
+    try { r = await api("/api/amigo", { nombre: this.enCelular() && this.amigo.value.trim() ? nombreDeConsola(this.amigo.value) : this.amigo.value.trim() }); }
     catch (e) { return vaciar(this.causas, noCargo("No se pudo revisar", e.message, () => this.porQue())); }
     const nivel = c => c.id === "dentro" ? "OK" : "AVISO";
     if (r.causas.length) return vaciar(this.causas, r.causas.map(c => alerta(nivel(c), c.titulo, c.texto,
       c.arreglo ? boton(c.arreglo.texto, c.arreglo.ir ? "flecha" : "varita", "mini no-mirar", () => this.arreglar(c.arreglo)) : null)));
     vaciar(this.causas, alerta("OK", "Tu servidor está bien", "Pídele que revise estas cosas:"),
-      el("ul", { class: "lista-simple" }, [r.version ? ["Que use ", crudo(r.version), "."] : null, "Que copie la dirección completa, sin espacios.",
-        "Si está en otra casa, que use la dirección de Desde otra casa."].filter(Boolean).map(x => el("li", {}, x))));
+      el("ul", { class: "lista-simple" }, [r.version && !this.enCelular() ? ["Que use ", crudo(r.version), "."] : null, "Que copie la dirección completa, sin espacios.",
+        "Si está en otra casa, que no use la dirección de tu casa."].filter(Boolean).map(x => el("li", {}, x))));
   },
   async arreglar(a) {
     if (a.ir) return irA(a.ir);
     const r = await hacer(a.accion);
     if (r.ok) await this.porQue();
   },
-  async revisar() {
+  async revisar(sigue = () => true) {
     vaciar(this.fuera, el("p", { class: "muted" }, el("span", { class: "girando" }), " Revisando tu router..."));
     let r;
     try { r = await Paso.revisar(); }
-    catch (e) { return vaciar(this.fuera, noCargo("No se pudo revisar el router", e.message, () => this.revisar())); }
-    this.pintarDirs(await api("/api/proyecto"));
+    catch (e) { return sigue() && vaciar(this.fuera, noCargo("No se pudo revisar el router", e.message, () => this.revisar())); }
+    this.p = await api("/api/proyecto");
+    if (!sigue()) return;
+    this.pintarDirs();
+    const cel = this.enCelular();
     if (r.estado === "abierto") return vaciar(this.fuera,
       alerta("OK", "La entrada está abierta", "Tus amigos entran con la dirección de arriba. Si tu compañía de internet la cambia, aquí sale la nueva."),
-      el("div", { class: "pie-cat" }, el("span", { class: "espacio" }), boton("Cerrar la entrada", "candado", "gris solo-dueno", () => this.cambiar(false))));
-    if (r.estado === "cerrado") return vaciar(this.fuera,
-      el("p", {}, "BlockHost puede abrir la entrada en tu router. Solo se abre Minecraft, nada más de tu PC."),
-      el("div", { class: "pie-cat" }, el("span", { class: "espacio" }), boton("Abrir la entrada", "enlace", "solo-dueno", () => this.cambiar(true))));
-    this.pintarTunel(r);
+      pie(boton("Cerrar la entrada", "candado", "gris solo-dueno", () => this.cambiar(false))));
+    const tunel = await Tunel.pintar(cel, this.p, r.texto, r.estado === "cerrado");
+    if (!sigue()) return;
+    const router = r.estado !== "cerrado" ? [] : [el("p", {}, "BlockHost puede abrir la entrada en tu router. Solo se abre Minecraft, nada más de tu PC."),
+      pie(boton("Abrir la entrada", "enlace", "solo-dueno", () => this.cambiar(true)))];
+    if (!Tunel.hay(this.p, cel)) return vaciar(this.fuera, router, tunel);
+    vaciar(this.fuera, tunel, router.length ? masDetalles("Usar la entrada de tu router", ...router) : null);
   },
   async cambiar(abrir) {
     if (!abrir && !await confirmar("Cerrar la entrada", "Tus amigos de otras casas ya no podrán entrar.", true)) return;
@@ -95,28 +164,5 @@ definir("invitar", {
     if (!r.ok && /lista blanca/.test(r.mensaje || "")) return vaciar(this.fuera, alerta("AVISO", "Primero activa la lista blanca", "Así solo entran tus amigos.",
       boton("Ver la lista blanca", "candado", "mini", () => irA("jugadores"))));
     await this.revisar();
-  },
-  // el router no puede: un tunel de playit.gg, paso a paso
-  pintarTunel(r) {
-    const dir = el("input", { type: "text", maxlength: "100", placeholder: "nombre.gl.joinmc.link", "aria-label": "Dirección del túnel", spellcheck: "false", autocapitalize: "off" });
-    const paso = (n, t, ...x) => el("li", { class: "paso-tunel" }, el("span", { class: "paso-num", "aria-hidden": "true" }, String(n)), el("div", { class: "columna" }, el("b", {}, t), ...x));
-    const yaTiene = ((PAGINAS.inicio.p || {}).direcciones || []).some(d => esDirInternet(d) && d.nota !== Paso.nota);
-    vaciar(this.fuera, yaTiene ? alerta("OK", "Ya tienes una dirección para otras casas", "Es la de arriba.") : el("p", {}, r.texto),
-      (yaTiene ? (...h) => masDetalles("Usar otro túnel", ...h) : (...h) => el("div", { class: "columna" }, ...h))(
-        el("ol", { class: "pasos-tunel" },
-          paso(1, "Instala playit.gg en la PC del servidor", el("p", { class: "muted peq" }, "Es gratis y la dirección no cambia. Crea tu cuenta y sigue sus pasos."),
-            el("div", {}, boton("Abrir playit.gg", "enlace", "gris", () => hacer({ tipo: "abrir_tunel" })))),
-          paso(2, "Crea un túnel", el("p", { class: "muted peq" }, "Elige Minecraft Java y deja el puerto como está.")),
-          paso(3, "Pega aquí la dirección que te dio", el("div", { class: "fila-tunel" }, dir, boton("Guardar", "check", "", () => this.guardarTunel(dir)))))));
-  },
-  async guardarTunel(campo) {
-    const m = campo.value.trim().toLowerCase().match(/^([a-z0-9-]+(?:\.[a-z0-9-]+)+)(?::(\d{1,5}))?$/);
-    if (!m || !esDirInternet({ direccion: m[1] })) return errorCampo(campo, "Copia la dirección completa, como nombre.gl.joinmc.link.");
-    const p = await api("/api/proyecto");
-    await api("/api/proyecto/guardar", { nombre: p.nombre, direcciones: [...(p.direcciones || []).filter(d => d.direccion !== m[1]),
-      { para: "Java (por internet)", direccion: m[1], puerto: m[2] || "", nota: "Túnel de playit.gg" }] });
-    PAGINAS.inicio.p = await api("/api/proyecto"); PAGINAS.inicio.pintarDirs();
-    aviso("Dirección guardada. Ya puedes mandarla a tus amigos.");
-    this.pintarDirs(PAGINAS.inicio.p); this.pintarTunel({ texto: "" });
   },
 });

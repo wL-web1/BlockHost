@@ -21,7 +21,7 @@ from nucleo import (
 )
 from ordenes import _gm, _ints, _jugador, _lista_agregar, _lista_blanca_activa, _lista_quitar, _mc, _mc_windows, _num, _rcon, _texto
 import progreso
-from paso import TUNEL_URL, cambiar_paso
+from paso import cambiar_paso, pagina_tunel
 from red import _wol, red_casa
 from respaldos import poner_opciones
 from seguridad import ARREGLOS, arreglar_windows
@@ -70,7 +70,7 @@ def accion(d):
         abrir_url(buscar_actualizacion()["url"])
         return 0, "Abriendo la página de BlockHost..."
     if tipo == "abrir_tunel":
-        abrir_url(TUNEL_URL)
+        abrir_url(pagina_tunel(d.get("pagina", "bajar")))
         return 0, "Abriendo la página de playit.gg..."
     if tipo == "abrir_guia_consolas":
         abrir_url(GUIA_URL)
