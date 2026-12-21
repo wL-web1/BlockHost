@@ -72,7 +72,9 @@ class ConCasa(unittest.TestCase):
         self.assertTrue(self.R.DESTINO.startswith(self.casa))
         self.R.ESPERA_GUARDADO_S = self.R.PAUSA_MOVER_S = 0
         for n in ("_discos_windows", "_discos_linux"):          # sin mirar los discos de verdad
-            setattr(self.R, n, lambda: [])
+            quieto = mock.patch.object(self.R.lugares, n, lambda: [])
+            quieto.start()
+            self.addCleanup(quieto.stop)
         self.escribir("server.properties", b"level-name=Mi mundo\nmotd=Hola\n")
         self.escribir("Mi mundo/level.dat", gzip.compress(b"datos del mundo"))
         self.escribir("Mi mundo/region/r.0.0.mca", random.Random(1).randbytes(300_000))
@@ -336,13 +338,13 @@ class PruebaSegundaCarpeta(ConCasa):
         self.respaldar()
         nuevo = self.nombres()[0]
         self.assertEqual(self.nombres(self.copias), [*VIEJOS[-2:], nuevo])
-        self.assertEqual(self.R._huella(os.path.join(self.copias, nuevo)), self.R._huella(os.path.join(self.respaldos, nuevo)))
+        self.assertEqual(self.R.lugares.huella(os.path.join(self.copias, nuevo)), self.R.lugares.huella(os.path.join(self.respaldos, nuevo)))
         self.assertTrue(self.lista()["copia"]["bien"])
 
     def test_con_el_disco_desconectado_el_respaldo_se_hace_y_se_avisa(self):
         self.opciones(carpeta=self.usb)
         shutil.rmtree(self.copias)          # /mnt/usb sigue ahi, pero vacia: es el disco de siempre
-        self.assertIn("No encontré la segunda carpeta", self.respaldar())
+        self.assertIn("Conéctalo o quítalo de la lista", self.respaldar())
         self.assertEqual((os.listdir(self.usb), len(self.nombres())), ([], 1))
         d = self.lista()
         self.assertEqual((d["ultimo"]["bien"], d["copia"]["bien"]), (True, False))
@@ -352,7 +354,7 @@ class PruebaSegundaCarpeta(ConCasa):
     def test_una_copia_que_no_queda_igual_no_reemplaza_a_las_de_antes(self):
         self.opciones(carpeta=self.usb, conservar=1)
         self.poner_viejos(carpeta=self.copias)
-        with mock.patch.object(self.R, "_huella", side_effect=["a", "b"]):
+        with mock.patch.object(self.R.lugares, "huella", side_effect=["a", "b"]):
             self.assertIn("La copia no quedó igual", self.respaldar())
         self.assertEqual(self.nombres(self.copias), VIEJOS)
 
@@ -370,7 +372,9 @@ class PruebaSegundaCarpeta(ConCasa):
         self.assertEqual(self.correr(self.R.guardar_opciones, "no es json")[0], 1)
         self.opciones(carpeta=self.usb)
         with open(config, encoding="utf-8") as f:
-            self.assertEqual(json.load(f), {"dormir": 1, "respaldos": {"conservar": 10, "carpeta": self.usb}})
+            d = json.load(f)
+        self.assertEqual((d["dormir"], [x["ruta"] for x in d["respaldos"]["lugares"]]), (1, [self.usb]))
+        self.assertEqual({k: self.lista()["opciones"][k] for k in ("conservar", "carpeta")}, {"conservar": 10, "carpeta": self.usb})
 
     def test_ofrece_las_carpetas_de_la_nube(self):
         os.makedirs(os.path.join(self.casa, "Dropbox"))
@@ -396,7 +400,7 @@ class PruebaDiario(unittest.TestCase):
             self.assertEqual([o[0] for o in ordenes], ["daemon-reload", "enable", "restart"])
             with open(os.path.join(systemd, respaldo_diario.unidades()[0]), encoding="utf-8") as f:
                 servicio = f.read()
-            self.assertIn("\nUser=ana\nExecStart=/usr/bin/python3 /home/ana/BlockHost/respaldo.py\n", servicio)
+            self.assertIn("\nUser=ana\nExecStart=/usr/bin/python3 /home/ana/BlockHost/respaldo.py --diario\n", servicio)
             for usuario, casa, hora in (("root", "/root", "04:00"), ("ana", "/home/ana\nUser=root", "04:00"), ("ana", "/home/ana", "4:00"),
                                         ("ana\n", "/home/ana", "04:00"), ("ana", "/home/ana", "04:00\n"), ("ana", "/home/ana", "25:00")):
                 self.assertTrue(respaldo_diario.poner(usuario, casa, hora, systemd, systemctl), (usuario, casa, hora))

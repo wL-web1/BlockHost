@@ -5,6 +5,7 @@ import json
 import os
 import shutil
 import sys
+import tarfile
 import tempfile
 import unittest
 import zipfile
@@ -42,6 +43,9 @@ def mundo(base, version="1.21.1", **mas):
 PROPS = "#Minecraft\nmotd=\\u00a7aLos \\u00a7lprimos\nserver-port=40123\nrcon.password=secreta\nenable-rcon=true\nlevel-name=mundo\\ de ana\npvp=false\nmax-players=33\nonline-mode=true\nwhite-list=true\ndifficulty=hard\n"
 
 
+SIN_PROGRAMA = ("versions/", "libraries/", "logs/", "server.jar", "paper.jar")          # lo que un respaldo no trae
+
+
 class ConEjemplos(unittest.TestCase):
     def setUp(self):
         self.tienda = Tienda(self)
@@ -52,6 +56,16 @@ class ConEjemplos(unittest.TestCase):
         ruta = os.path.join(self.tmp, nombre)
         with open(ruta, "wb") as f:
             f.write(jar(archivos))
+        return ruta
+
+    def respaldo(self, archivos, nombre="traer.zip"):          # como lo hace BlockHost; lo que se sube se llama asi
+        ruta = os.path.join(self.tmp, nombre)
+        with tarfile.open(ruta, "w:gz") as t:
+            for r, datos in archivos.items():
+                datos = datos if isinstance(datos, bytes) else datos.encode("utf-8")
+                i = tarfile.TarInfo(f"minecraft-server/{r}")
+                i.size = len(datos)
+                t.addfile(i, io.BytesIO(datos))
         return ruta
 
     def carpeta(self, archivos, nombre="ejemplo"):
@@ -331,6 +345,44 @@ class Pantallas(pi.ConNavegador):
             g.tocar("#modal .botones .btn:last-child")
             self.assertEqual(p.enviadas("/api/accion"), [{"tipo": "mundo_traer", "nombre": "Aldea_de_Ana"}])
             self.assertEqual(g.problemas(), [])
+
+
+class PruebaRespaldo(ConEjemplos):
+    """Crear un servidor desde un respaldo de BlockHost, en otra PC."""
+
+    def test_se_reconoce_y_se_copia_completo(self):
+        for hacer, tipo, version in ((self.vanilla, "vanilla", "1.21.1"), (self.paper, "paper", "1.20.4")):
+            with self.subTest(tipo=tipo):
+                archivos = {r: d for r, d in hacer().items() if not r.startswith(SIN_PROGRAMA)}
+                ruta = self.respaldo(archivos)
+                info = traer.mirar(ruta)
+                self.assertEqual((info["clase"], info["tipo"], info["version"]), ("servidor", tipo, version))
+                destino = os.path.join(self.tmp, "nuevo-" + tipo)
+                os.makedirs(destino)
+                r = traer.poner(ruta, destino, tipo, version)
+                with open(os.path.join(destino, r["mundo"], "region", "r.0.0.mca"), "rb") as f:
+                    self.assertEqual(f.read(), b"tierra")
+                self.assertFalse(os.path.exists(os.path.join(destino, r["mundo"], "session.lock")))
+                self.assertNotIn("rcon.password", r["ajustes"])
+
+    def test_el_tipo_lo_dice_el_mundo(self):
+        for marca in ("neoforge", "forge", "quilt", "fabric"):
+            archivos = {"server.properties": "level-name=world\n", ".novamc-version": "1.21.1", "mods/a.jar": b"jar", **mundo("world", marca=marca)}
+            with mock.patch.object(traer, "_de_modrinth", lambda h: set()):
+                self.assertEqual(traer.mirar(self.respaldo(archivos))["tipo"], marca)
+
+    def test_uno_danado_o_con_trampa_no_entra(self):
+        ruta = self.respaldo(self.vanilla())
+        with open(ruta, "r+b") as f:
+            f.truncate(os.path.getsize(ruta) // 2)
+        with self.assertRaisesRegex(ValueError, "dañado"):
+            traer.mirar(ruta)
+        with tarfile.open(ruta, "w:gz") as t:
+            i = tarfile.TarInfo("../../fuera.txt")
+            i.size = 1
+            t.addfile(i, io.BytesIO(b"x"))
+        with self.assertRaisesRegex(ValueError, "no es seguro"):
+            traer.mirar(ruta)
 
 
 if __name__ == "__main__":

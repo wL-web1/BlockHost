@@ -15,7 +15,7 @@ import threading
 from avance import MARCA          # de minipc/: nucleo pone esa carpeta en la ruta
 
 NOMBRES = {
-    "guardar": "Guardar el mundo", "copiar": "Copiar el servidor", "comprobar": "Comprobar el respaldo", "segunda": "Hacer la segunda copia",
+    "guardar": "Guardar el mundo", "copiar": "Copiar el servidor", "comprobar": "Comprobar el respaldo", "segunda": "Copiar a los otros lugares", "traer": "Traer el respaldo",
     "revisar": "Revisar el respaldo", "sacar": "Sacar el mundo del respaldo", "apagar": "Apagar el servidor", "cambiar": "Cambiar el mundo",
     "aplicar": "Hacer los cambios", "prender": "Prender el servidor", "mundo": "Copiar el mundo", "bajar": "Copiar a esta PC"}
 _AHORA = [None]                   # el que se ve: {"pasos": (id...), "paso": id, "pct": 0..100 o None}

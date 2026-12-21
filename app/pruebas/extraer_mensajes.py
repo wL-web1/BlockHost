@@ -26,6 +26,7 @@ NO_LEER = {"anotar", "_anotar", "log", "log_error", "compile", "search", "match"
 ORDEN = {"ejecutar", "root", "ejecutar_real", "_rcon", "cmd", "correr", "run", "Popen", "json_remoto", "write", "join", "isfile"}
 # textos que no son frases para la persona aunque lo parezcan
 NO_SON = [re.compile(p) for p in (
+    r"^(Proton Drive|Mi unidad|My Drive|Meu Drive)$",          # carpetas de la nube
     r"^\s*(sh|sudo|systemctl|python3|cd|set|if|for|mv|cp|rm|kill|renice|bash|mkdir|env|netsh|Get-|Start-|say|ban|execute|tellraw|"
     r"whitelist|gamerule|kick|printf|setsid|DEBIAN|ufw|INPUT|mspt|x64)\b",
     r"&&|\$\(|\$\{?[A-Za-z_]|2>/dev/null|\[Unit\]|\[Service\]|\[Desktop Entry\]|^#|</?\w+>|\{q\(|^=====|Remove-Item",

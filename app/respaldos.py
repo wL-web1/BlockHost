@@ -1,10 +1,12 @@
-"""Los respaldos: la lista, como salio el ultimo y las opciones (cuantos, a que hora y la segunda carpeta).
+"""Los respaldos: la lista, como salio el ultimo, las opciones (cuantos, a que hora) y los otros lugares donde se copian.
 
 Todo lo contesta respaldo.py en la PC del servidor, que es donde estan los respaldos y los discos.
 """
+import contextlib
 import json
 import re
 
+import progreso
 from nucleo import OPCION_RARA, RESPALDO_OK, anotar
 from ordenes import de_servicio
 from sesiones import SESION, _winsrv
@@ -42,6 +44,30 @@ def poner_opciones(d):
             return codigo, texto
     anotar("opciones de los respaldos: " + ", ".join(sorted(cambios)))
     return 0, "Guardado."
+
+
+LUGAR_OK = re.compile(r"[0-9a-f]{8}")
+OPERACIONES = {"poner": "lugar", "quitar": "id", "copiar": "id", "fijar": "archivo"}
+
+
+def cambiar_lugares(d):
+    """Agregar o quitar un lugar, copiar ahi ahora, o fijar un respaldo. Lo comprueba y lo guarda respaldo.py."""
+    op = d.get("op")
+    if op not in OPERACIONES or OPERACIONES[op] not in d:
+        raise ValueError(OPCION_RARA)
+    pedido = {k: d[k] for k in ("op", "id", "lugar", "archivo", "si") if k in d}
+    with progreso.trabajo("segunda") if op == "copiar" else contextlib.nullcontext():
+        codigo, out, err = SESION.ejecutar("python3 ~/BlockHost/respaldo.py --lugares" + (" --avance" if op == "copiar" else ""),
+                                           entrada=json.dumps(pedido), timeout=1800 if op == "copiar" else 60)
+    anotar(f"lugares de los respaldos: {op} -> {'ok' if codigo == 0 else 'error'}")
+    return codigo, (out or err).strip()[-400:]
+
+
+def traer_de(lugar, archivo):
+    """Trae a la PC del servidor un respaldo que esta en otro lugar, comprobado."""
+    if not (isinstance(lugar, str) and LUGAR_OK.fullmatch(lugar)):
+        raise ValueError(OPCION_RARA)
+    return SESION.ejecutar(f"python3 ~/BlockHost/respaldo.py --traer {lugar} {archivo} --avance", timeout=1800)
 
 
 def _programar(cambios):

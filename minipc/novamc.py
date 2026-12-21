@@ -422,6 +422,21 @@ def _despertador_estado():
         return None
 
 
+def _ultimo_bueno():
+    """Cuando fue el ultimo respaldo diario que salio bien: si nadie jugo no hace otro archivo, pero el que hay sigue al dia."""
+    u = _estado_respaldos().get("ultimo")
+    return u["hora"] if isinstance(u, dict) and u.get("bien") and isinstance(u.get("hora"), int) else 0
+
+
+def _estado_respaldos():
+    try:
+        with open(os.path.join(PERFIL.datos, "respaldos.json"), encoding="utf-8") as f:
+            d = json.load(f)
+        return d if isinstance(d, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
 def respaldos():
     archivos = []
     for carpeta in CONFIG["respaldos"]:
@@ -431,10 +446,16 @@ def respaldos():
     if not archivos:
         return {"cantidad": 0, "ultimo": None, "dias_desde_ultimo": None}
     ultimo = archivos[0]
-    edad = (time.time() - os.path.getmtime(ultimo)) / 86400
+    edad = (time.time() - max(os.path.getmtime(ultimo), _ultimo_bueno())) / 86400
     return {"cantidad": len(archivos), "ultimo": ultimo,
             "tam_mb": round(os.path.getsize(ultimo) / 1e6, 1),
             "dias_desde_ultimo": round(edad, 1)}
+
+
+def _salud_de_los_lugares():
+    import lugares
+    l = lugares.Lugares(PERFIL)
+    return [(x["nivel"], x["titulo"]) for x in lugares.salud(l.todos(), l.estado())]
 
 
 # ---------------------------------------------------------------- alertas
@@ -486,6 +507,7 @@ def alertas(r):
         a.append(("AVISO", "No hay ningún respaldo del mundo"))
     elif rp["dias_desde_ultimo"] > C["max_dias_sin_respaldo"]:
         a.append(("AVISO", f"El último respaldo tiene {rp['dias_desde_ultimo']} días"))
+    a += _salud_de_los_lugares()
     if r["sistema"]["modo_arranque"] == "graphical.target":
         a.append(("INFO", "El escritorio de Linux está prendido y gasta RAM"))
     return [{"nivel": n, "mensaje": m} for n, m in a]
@@ -955,14 +977,13 @@ def _punto(id_, ok, titulo, detalle, arreglo=None):
 
 
 def _respaldos_en_otro_disco():
-    try:
-        with open(os.path.join(PERFIL.datos, "config.json"), encoding="utf-8") as f:
-            elegida = (json.load(f).get("respaldos") or {}).get("carpeta") or ""
-    except (OSError, ValueError, AttributeError):
-        elegida = ""
-    donde = [os.path.join(elegida, "novamc-respaldos"), elegida] if elegida else []
+    import lugares
+    l = lugares.Lugares(PERFIL)
+    copiados = l.estado()["lugares"]
+    if any((copiados.get(x["id"]) or {}).get("copiado") for x in l.todos() if x["tipo"] != "carpeta"):
+        return True
     usb = glob.glob(f"/media/{os.environ.get('USER', '')}/*/novamc-respaldos") + glob.glob("/mnt/*/novamc-respaldos")
-    return any(glob.glob(os.path.join(glob.escape(d), "novamc-*.tar.gz")) for d in donde + usb)
+    return any(glob.glob(os.path.join(glob.escape(d), "novamc-*.tar.gz")) for d in usb)
 
 
 def revisar_servidor():
@@ -990,7 +1011,7 @@ def revisar_servidor():
         "No hay ningún respaldo." if not rp["cantidad"] else "El último es de hoy." if not dias or dias < 1 else f"El último es de hace {int(dias)} días.", "respaldos")
     fuera = _respaldos_en_otro_disco()
     chk("respaldo_usb", fuera, "Respaldos en otro disco", "Hay una copia fuera de este disco." if fuera
-        else "Los respaldos están solo en este disco. Si se daña, se pierden. Elige una segunda carpeta en Respaldos.", "respaldo_usb")
+        else "Los respaldos están solo en este disco. Si se daña, se pierden. Agrega otro lugar en Respaldos.", "respaldo_usb")
     return r
 
 

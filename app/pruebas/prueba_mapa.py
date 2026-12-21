@@ -25,9 +25,10 @@ CUENTA = """raiz => { const ok = e => e.checkVisibility({ visibilityProperty: tr
    const g = e.closest('.segmentos, .muestras, .fila-icono'); if (g) { if (juntos.has(g)) continue; juntos.add(g); } n++; }
  return n; }"""
 LUGARES = ["inicio", *(f"jugadores/{t}" for t in ("conectados", "lista", "roles", "estadisticas", "invitar/pc", "invitar/celular")), "mundo/mundos", "mundo/reglas",
-           "contenido/mods", "contenido/modpacks", "contenido/texturas", "deshacer", "ayudantes", "consola", "ayuda", "ajustes"]
+           "contenido/mods", "contenido/modpacks", "contenido/texturas", "deshacer", "deshacer/lugares", "deshacer/diario", "ayudantes", "consola", "ayuda", "ajustes"]
 # lo que cambio de nombre a proposito (antes -> ahora)
-CAMBIO = {"Ajustes del servidor": "Volver a leer las reglas", "Activar consola y celular": "Entrar desde consola y celular"}
+CAMBIO = {"Ajustes del servidor": "Volver a leer las reglas", "Activar consola y celular": "Entrar desde consola y celular",
+          "Carpeta de la segunda copia": "Agregar lugar", "Cuántos respaldos guardar": "Cuántos guardar"}
 
 
 def lugares(g):

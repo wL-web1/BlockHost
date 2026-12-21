@@ -33,7 +33,7 @@ FRASES = {
     "whitelist": ("Cambió la lista blanca", "nombre"), "lista_mundo": ("Cambió la lista blanca de un mundo", "nombre"), "regla": ("Cambió una regla del mundo", "nombre"),
     "boton": ("Usó un botón propio", None), "botones_guardar": ("Cambió los botones propios", None), "avisos_guardar": ("Cambió los avisos", None), "avisos_probar": ("Probó los avisos", None),
     "rcon": ("Usó la consola", "comando"), "respaldo_ahora": ("Hizo un respaldo", None), "restaurar": ("Restauró un respaldo", "archivo"),
-    "borrar_respaldo": ("Borró un respaldo", "archivo"), "opciones_respaldos": ("Cambió las opciones de los respaldos", None), "ajustes_vivo": ("Cambió los ajustes del servidor", None), "ajustes_servidor": ("Cambió los ajustes del servidor", None),
+    "borrar_respaldo": ("Borró un respaldo", "archivo"), "opciones_respaldos": ("Cambió las opciones de los respaldos", None), "lugares_respaldos": ("Cambió dónde se guardan los respaldos", None), "ajustes_vivo": ("Cambió los ajustes del servidor", None), "ajustes_servidor": ("Cambió los ajustes del servidor", None),
     "ajustes_todos": ("Cambió los ajustes del servidor", None),
     "mod_instalar": ("Instaló un mod o plugin", "slug"), "mods_actualizar": ("Actualizó mods o plugins", None), "mod_estado": ("Activó o desactivó un mod o plugin", "archivo"), "mod_borrar": ("Borró un mod o plugin", "archivo"),
     "mods_restaurar": ("Restauró los mods o plugins de antes", None), "loader_actualizar": ("Actualizó Fabric Loader", "version"), "memoria_servidor": ("Cambió la memoria del servidor", None),

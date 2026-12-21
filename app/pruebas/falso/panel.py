@@ -52,7 +52,7 @@ AGENTES = {"a1b2": "PC-SALA", "dormida": "PC-CUARTO", "huella": "PC-RARA"}
 SIN_SESION = ("/api/ping", "/api/sesion", "/api/actualizacion", "/api/proyecto", "/api/registro", "/api/login", "/api/logout", "/api/buscar",
               "/api/prender", "/api/pendientes", "/api/cabeza", "/api/imagen", "/api/abrir_descargas", "/api/abrir_guia", "/api/reporte")
 ACCIONES = {*S.ACCIONES_VARIOS, "servicio", "whitelist", "rol", "modo_jugador", "rcon", "mensaje", "expulsar", "teleport", "respaldo_ahora", "borrar_respaldo",
-            "copiar_respaldo", "restaurar", "opciones_respaldos", "opciones_windows", "firewall_windows", "despertador", "seguir_despierto", "horarios", "puerto_bedrock", "abrir_guia_consolas", "aceptar_eula", "energia", "matar", "prioridad",
+            "copiar_respaldo", "restaurar", "opciones_respaldos", "lugares_respaldos", "opciones_windows", "firewall_windows", "despertador", "seguir_despierto", "horarios", "puerto_bedrock", "abrir_guia_consolas", "aceptar_eula", "energia", "matar", "prioridad",
             "regla", "arreglar", "password", "nombre_mensajes", "ajustes_vivo", "lista_mundo", "mundo_renombrar", "mundo_borrar", "mundo_duplicar", "mundo_traer",
             "mod_borrar", "mods_actualizar", "pendientes_aplicar", "pendientes_quitar", "instalar_servidor", "cambiar_version", "abrir_pagina_blockhost", "reiniciar_actualizacion", "actualizar_solo", "descargar_actualizacion", "paso", "abrir_tunel",
             "boton", "botones_guardar", "avisos_guardar", "avisos_probar",
@@ -135,6 +135,15 @@ def _respaldos():
             for d, mb in ((15, 912.4), (14, 908.1), (13, 899.7), (12, 871.0), (10, 850.3))]
 
 
+def _lugares(respaldos):
+    guardar = {"ultimos": 7, "semanas": 4, "meses": 3}
+    solo_ahi = {"archivo": "novamc-2025-12-28_0400.tar.gz", "mb": 801.2, "fecha": AHORA - 18 * DIA}
+    return [{"id": "aaaaaaa1", "ruta": "C:\\Users\\walter\\Google Drive", "tipo": "nube", "nombre": "Google Drive", "guardar": guardar, "fuera": True, "conectado": True, "libre_gb": 11.4,
+             "copias": [*respaldos[:3], solo_ahi], "estado": {"hora": AHORA, "bien": True, "error": "", "copiado": AHORA}},
+            {"id": "aaaaaaa2", "ruta": "E:\\", "tipo": "usb", "nombre": "E:", "guardar": {"ultimos": 3, "semanas": 0, "meses": 0}, "fuera": True, "conectado": False, "copias": [],
+             "estado": {"hora": AHORA, "bien": False, "error": "No encontré la USB E:. Conéctalo o quítalo de la lista.", "copiado": AHORA - DIA}}]
+
+
 def _procesos():
     def p(pid, nombre, usuario, cpu, ram, cmd, **extra):
         return {"pid": pid, "ppid": 1, "nombre": nombre, "usuario": usuario, "estado": "S", "estado_txt": "durmiendo", "cpu_pct": cpu, "cpu_tiempo_s": 3120.5,
@@ -157,7 +166,7 @@ SEGURIDAD = [
     {"id": "ssh_lan", "ok": False, "titulo": "Entrada a distancia solo desde tu casa", "detalle": "Alguien de fuera podría intentar entrar a la PC del servidor.", "arreglo": "ssh_lan"},
     {"id": "whitelist", "ok": True, "titulo": "Lista blanca", "detalle": "Solo entran los jugadores de la lista.", "arreglo": "whitelist"},
     {"id": "respaldo_usb", "ok": False, "titulo": "Respaldos en otro disco",
-     "detalle": "Los respaldos están solo en este disco. Si se daña, se pierden. Elige una segunda carpeta en Respaldos.", "arreglo": "respaldo_usb"},
+     "detalle": "Los respaldos están solo en este disco. Si se daña, se pierden. Agrega otro lugar en Respaldos.", "arreglo": "respaldo_usb"},
     {"id": "ssh_pw", "ok": None, "titulo": "Contraseña de la PC del servidor", "detalle": "Usa una larga que no uses en otro sitio. Puedes cambiarla abajo."}]
 
 SEGURIDAD_WINDOWS = [
@@ -241,10 +250,10 @@ class Panel:
         if tipo == "vanilla":
             self.bedrock.update(puede=False, motivo="Vanilla no deja instalar lo que hace falta. Crea otro servidor con plugins o con mods.")
         self.bedrock.update(bedrock or {})
-        self.opciones_respaldos = {"conservar": 7, "carpeta": "" if vacio else "E:\\", "lugares": [
-            {"ruta": "C:\\Users\\walter\\OneDrive", "tipo": "nube", "nombre": "OneDrive"}, {"ruta": "E:\\", "tipo": "usb", "nombre": "E:"}]}
-        self.copia = None if vacio else {"hora": AHORA, "bien": False, "carpeta": "E:\\",
-                                         "error": "No encontré la segunda carpeta: E:\\novamc-respaldos. Conecta el disco o elige otra."}
+        self.opciones_respaldos = {"guardar": {"ultimos": 7, "semanas": 4, "meses": 3}, "conservar": 7, "carpeta": "" if vacio else "E:\\", "lugares": [
+            {"ruta": "C:\\Users\\walter\\OneDrive", "tipo": "nube", "nombre": "OneDrive"}, {"ruta": "E:\\", "tipo": "usb", "nombre": "E:"}, {"ruta": "F:\\", "tipo": "disco", "nombre": "F:"}]}
+        self.lugares, self.fijados = [] if vacio else _lugares(self.respaldos), [] if vacio else ["novamc-2026-01-12_0400.tar.gz"]
+        self.avisos_respaldos = [] if vacio else [{"nivel": "AVISO", "titulo": "No se pudo copiar en la USB E:", "texto": self.lugares[1]["estado"]["error"], "lugar": self.lugares[1]["id"]}]
         self.dormir = {"instalado": not vacio, "activo": servidor == "durmiendo" or dormir_en is not None, "minutos": 10, "faltan_s": dormir_en}
         self.pcs = [] if vacio else [{"id": "local", "nombre": "PC-SALA", "desde": AHORA - 40 * DIA, "visto": AHORA - 20},
                                      {"id": "c9", "nombre": "PC-DE-JUAN", "desde": AHORA - 12 * DIA, "visto": AHORA - 5 * HORA}]
@@ -421,7 +430,7 @@ class Panel:
 
     def ver_respaldos(self, d):
         return {"respaldos": self.respaldos, "ledger": False, "diario": {k: self.opciones[k] for k in ("respaldo_diario", "hora_respaldo")},
-                "opciones": self.opciones_respaldos, "ultimo": {"hora": AHORA, "bien": True, "error": ""}, "copia": self.copia}
+                "opciones": self.opciones_respaldos, "ultimo": {"hora": AHORA, "bien": True, "error": ""}, "lugares": self.lugares, "avisos": self.avisos_respaldos, "fijados": self.fijados}
 
     def diagnostico(self, d):
         registro = "" if self.vacio else {"prendido": REGISTRO_BIEN, "apagado": REGISTRO_MAL}.get(self.servidor, "")
@@ -634,6 +643,18 @@ class Panel:
     def _a_opciones_respaldos(self, d):
         for k, v in d["cambios"].items():
             (self.opciones if k in self.opciones else self.opciones_respaldos)[k] = v
+
+    def _a_lugares_respaldos(self, d):
+        if d["op"] == "fijar":
+            self.fijados = [n for n in self.fijados if n != d["archivo"]] + ([d["archivo"]] if d["si"] else [])
+        elif d["op"] == "quitar":
+            self.lugares = [x for x in self.lugares if x["id"] != d["id"]]
+        elif d["op"] == "poner" and d["lugar"].get("id"):
+            self.lugares = [{**x, **d["lugar"]} if x["id"] == d["lugar"]["id"] else x for x in self.lugares]
+        elif d["op"] == "poner":
+            ruta = d["lugar"]["ruta"]
+            hay = next((x for x in self.opciones_respaldos["lugares"] if x["ruta"] == ruta), {"tipo": "carpeta", "nombre": ruta})
+            self.lugares = [*self.lugares, {**hay, "id": f"{len(self.lugares):08x}", "ruta": ruta, "guardar": {"ultimos": 7, "semanas": 4, "meses": 3}, "conectado": True, "copias": [], "estado": None}]
 
     def ver_horarios(self, d):
         h = self.horarios

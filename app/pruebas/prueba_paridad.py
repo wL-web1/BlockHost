@@ -26,7 +26,7 @@ SOLO_LINUX = {"energia", "password"}
 DATOS = {"servicio": {"nombre": "minecraft", "accion": "stop"}, "whitelist": {"op": "add", "nombre": "Ana"}, "rol": {"nombre": "Ana", "rol": "jugador"},
          "modo_jugador": {"nombre": "Ana", "modo": "creative"}, "rcon": {"comando": "list"}, "mensaje": {"destino": "@a", "texto": "hola"}, "expulsar": {"nombre": "Ana"},
          "teleport": {"jugador": "Ana", "destino": {"tipo": "jugador", "jugador": "Beto"}}, "borrar_respaldo": {"archivo": "novamc-2026-01-01_0400.tar.gz"},
-         "copiar_respaldo": {"archivo": "novamc-2026-01-01_0400.tar.gz"}, "restaurar": {"archivo": "novamc-2026-01-01_0400.tar.gz"}, "opciones_respaldos": {"cambios": {"diario": False}},
+         "copiar_respaldo": {"archivo": "novamc-2026-01-01_0400.tar.gz"}, "restaurar": {"archivo": "novamc-2026-01-01_0400.tar.gz"}, "lugares_respaldos": {"op": "quitar", "id": "00000000"}, "opciones_respaldos": {"cambios": {"diario": False}},
          "opciones_windows": {"cambios": {"inicio": False, "sin_sesion": True}}, "despertador": {"activo": True, "minutos": 10}, "aceptar_eula": {"acepto": True},
          "matar": {"pids": [999999], "senal": 15}, "prioridad": {"pids": [999999], "valor": 10}, "regla": {"nombre": "keep_inventory", "valor": "true"},
          "nombre_mensajes": {"valor": "Casa"}, "ajustes_vivo": {"clave": "difficulty", "valor": "easy"}, "lista_mundo": {"nombre": "world", "op": "guardar"},

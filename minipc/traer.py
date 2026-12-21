@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""BlockHost - traer un servidor o un mundo que ya existe: una carpeta o un .zip (de Aternos, de Realms, de un jugador...).
+"""BlockHost - traer un servidor o un mundo que ya existe: una carpeta, un .zip (de Aternos, de Realms, de un jugador...) o un respaldo de BlockHost (.tar.gz).
 
   mirar RUTA             que es: servidor o mundo, de que version, que trae (JSON)
   mundo RUTA NOMBRE      pone ese mundo en el servidor como uno mas (JSON); RUTA "-" es BlockHost/traer.zip, y luego se borra
@@ -13,6 +13,7 @@ import os
 import re
 import shutil
 import sys
+import tarfile
 import zipfile
 import zlib
 
@@ -31,6 +32,8 @@ ARCHIVOS = {"whitelist.json", "ops.json", "banned-players.json", "banned-ips.jso
 NO_AJUSTES = re.compile(r"server-port|server-ip|query\..*|enable-query|rcon\..*|enable-rcon|broadcast-.*|online-mode|white-list|enforce-whitelist|level-name|level-seed|management-.*|enable-jmx.*|eula|debug")
 DIMENSIONES = {"_nether": "DIM-1", "_the_end": "DIM1"}          # Paper guarda cada dimension en su propia carpeta
 NO_ES = "Ahí no hay un servidor ni un mundo de Minecraft Java. Elige otro."
+DANADO = "Ese archivo está dañado. Descárgalo otra vez o elige otro."
+ROTO = (zipfile.BadZipFile, tarfile.TarError, zlib.error, EOFError, NotImplementedError)
 RESERVADOS = re.compile(r"(con|prn|aux|nul|com\d|lpt\d)(\..*)?", re.I)
 
 
@@ -90,8 +93,43 @@ class Zip:
         return self.z.open(self.de[ruta])
 
 
+class Tar:
+    """Un respaldo de BlockHost. Los archivos quedan en el orden en que estan dentro: leerlos en otro orden es descomprimirlo todo cada vez."""
+
+    def __init__(self, ruta):
+        self.archivos, self.de = {}, {}
+        try:
+            self.t = tarfile.open(ruta, "r:gz")
+            for m in self.t:
+                r = _ruta_ok(m.name) if m.isfile() else None          # ni enlaces ni carpetas
+                if r:
+                    self.archivos[r], self.de[r] = m.size, m
+                if len(self.archivos) > MAX_ARCHIVOS:
+                    raise ValueError("Ahí hay demasiados archivos. Elige solo la carpeta del servidor o del mundo.")
+        except (*ROTO, OSError):
+            raise ValueError(DANADO) from None
+
+    def __enter__(self): return self
+    def __exit__(self, *_): self.t.close()
+
+    def abrir(self, ruta):
+        return self.t.extractfile(self.de[ruta])
+
+
 def fuente(ruta):
-    return Carpeta(ruta) if os.path.isdir(ruta) else Zip(ruta)
+    if os.path.isdir(ruta):
+        return Carpeta(ruta)
+    try:
+        with open(ruta, "rb") as f:          # por lo que es, no por su nombre: lo que se sube se llama traer.zip
+            es_tar = f.read(2) == b"\x1f\x8b"
+    except OSError:
+        es_tar = False
+    return Tar(ruta) if es_tar else Zip(ruta)
+
+
+def _en_orden(f, lista, cual):
+    orden = {r: i for i, r in enumerate(f.archivos)}
+    return sorted(lista, key=lambda x: orden[cual(x)])
 
 
 def _leer(f, ruta, maximo=MAX_LEER):
@@ -160,7 +198,7 @@ def tupla(v):
     return n + (0,) * (3 - len(n))
 
 
-def _tipo(rel):
+def _tipo(rel, marcas=""):
     """Con que programa corria, por los archivos que deja."""
     def hay(patron):
         return any(re.match(patron, r) for r in rel)
@@ -169,7 +207,9 @@ def _tipo(rel):
                         ("paper", r"paper|config/paper-|spigot\.yml$|bukkit\.yml$|plugins/[^/]+\.jar$")):
         if hay(pista):
             return tipo
-    return "fabric" if hay(r"mods/[^/]+\.jar$") else "vanilla"
+    if hay(r"mods/[^/]+\.jar$"):          # un respaldo no trae el programa: lo dice el mundo
+        return next((t for t in ("neoforge", "forge", "quilt") if t in marcas), "fabric")
+    return "vanilla"
 
 
 def _version_y_cargador(f, rel):
@@ -263,7 +303,7 @@ def _jars(f, raiz, tipo):
     """{ruta desde la raiz: sha512} de los mods o plugins."""
     usa = extras.que_usa(tipo)
     res = {}
-    for r, completa in _bajo(f, raiz).items():
+    for r, completa in _en_orden(f, _bajo(f, raiz).items(), lambda x: x[1]):
         if usa and re.fullmatch(usa + r"/[^/]+\.jar", r):
             h = hashlib.sha512()
             with f.abrir(completa) as a:
@@ -280,7 +320,7 @@ def _que_es(f, ruta):
     mundos = _mundos(f, clase, raiz, props)
     niveles = [_nivel(f, m) for m, n in mundos if _sin_dimension(n) == n]
     marcas = " ".join(str(x) for n in niveles[:1] for x in (n.get("ServerBrands") or [])).lower()
-    tipo = _tipo(rel) if clase == "servidor" else next((t for t in ("neoforge", "forge", "quilt", "fabric") if t in marcas), "vanilla")
+    tipo = _tipo(rel, marcas) if clase == "servidor" else next((t for t in ("neoforge", "forge", "quilt", "fabric") if t in marcas), "vanilla")
     version, loader = _version_y_cargador(f, rel) if clase == "servidor" else ("", "")
     del_mundo = max((version_de_nivel(n) for n in niveles), key=tupla, default="")
     if del_mundo and not VERSION.fullmatch(del_mundo):
@@ -335,7 +375,7 @@ def _copiar(f, van, carpeta, avisar):
     total, hecho, ultimo = sum(f.archivos[c] for _, c, _ in van) or 1, 0, -1
     if shutil.disk_usage(carpeta).free < total + RESERVA:
         raise ValueError(f"No hay espacio para copiarlo. Se necesitan {(total + RESERVA) / (1 << 30):.1f} GB libres.")
-    for r, completa, _ in van:
+    for r, completa, _ in _en_orden(f, van, lambda x: x[1]):
         destino = os.path.join(carpeta, *r.split("/"))
         os.makedirs(os.path.dirname(destino), exist_ok=True)
         quedan = f.archivos[completa]
@@ -344,10 +384,10 @@ def _copiar(f, van, carpeta, avisar):
                 while trozo := a.read(1 << 20):
                     quedan -= len(trozo)
                     if quedan < 0:          # el .zip dice que ocupa menos de lo que ocupa
-                        raise ValueError("Ese .zip está dañado. Descárgalo otra vez.")
+                        raise ValueError(DANADO)
                     s.write(trozo)
-        except (zipfile.BadZipFile, zlib.error, EOFError, NotImplementedError):
-            raise ValueError("Ese .zip está dañado. Descárgalo otra vez.") from None
+        except ROTO:
+            raise ValueError(DANADO) from None
         hecho += f.archivos[completa]
         if hecho * 100 // total != ultimo:
             ultimo = hecho * 100 // total

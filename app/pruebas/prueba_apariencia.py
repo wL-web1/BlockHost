@@ -6,7 +6,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import extraer_textos  # noqa: E402
 from falso.panel import Panel, S  # noqa: E402
 from prueba_css import contraste, encima, leer, rgb, tokens  # noqa: E402
-from prueba_interfaz import MAS_IDIOMAS, PANTALLAS, ConNavegador, ajuste, andar, menu  # noqa: E402
+from prueba_interfaz import MAS_IDIOMAS, PANTALLAS, ConNavegador, ajuste, andar  # noqa: E402
 
 JS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "web", "js", "apariencia.js")
 MINIMA = (1040, 700)            # lo mas chica que puede ser la ventana (min_size en ventanas.py)

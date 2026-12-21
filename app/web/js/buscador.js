@@ -16,6 +16,8 @@ const LUGARES_BUSCADOR = {
   "contenido/mods": ["cubo", "Mods y plugins", "instalar, agregar, complementos"],
   "contenido/modpacks": ["cubo", "Modpacks", "muchos mods juntos, paquete"],
   "contenido/texturas": ["pincel", "Texturas", "paquete de recursos, apariencia de los bloques"],
+  "deshacer/lugares": ["disco", "Lugares de los respaldos", "nube, google drive, onedrive, dropbox, usb, otro disco, copiar respaldos, disco de red"],
+  "deshacer/diario": ["reloj", "Hora del respaldo diario", "cada cuándo, automático"],
   "servidor/ram": ["ram", "Memoria RAM", "gigas, lento, va mal, tirones, lag"],
   "servidor/version": ["reiniciar", "Cambiar la versión", "actualizar minecraft, paper, fabric, otro servidor"],
   "servidor/energia": ["energia", "Reiniciar o apagar la PC", "energía"],

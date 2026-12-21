@@ -32,7 +32,7 @@ import threading
 
 DIR_LIB = "/usr/local/lib/blockhost"
 PYTHON = "/usr/bin/python3"
-VERSION_AYUDANTE = 3
+VERSION_AYUDANTE = 4
 CARPETA = "minecraft-server"
 ID = r"[a-z0-9](?:[a-z0-9-]{0,22}[a-z0-9])?"
 RE_SERVICIO = re.compile("minecraft(?:-" + ID + ")?")

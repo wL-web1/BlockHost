@@ -1,4 +1,4 @@
-/* Traer un servidor o un mundo que ya tienes: una carpeta o un .zip. Lo usan crear.js y mundos.js */
+/* Traer un servidor o un mundo que ya tienes: una carpeta, un .zip o un respaldo. Lo usan crear.js y mundos.js */
 "use strict";
 
 const numeroVersion = v => String(v).split(".").map(Number).concat(0, 0).slice(0, 3);
@@ -11,7 +11,7 @@ const Traer = {
   },
   // los dos botones para elegir. alTener(info) recibe que es
   botones(donde, alTener) {
-    const archivo = el("input", { type: "file", accept: ".zip", class: "oculto", "aria-label": "Archivo .zip" });
+    const archivo = el("input", { type: "file", accept: ".zip,.gz,.tgz", class: "oculto", "aria-label": "Archivo .zip o respaldo" });
     const mirar = async pedido => {
       vaciar(donde, el("p", { class: "muted", role: "status" }, el("span", { class: "girando" }), " Viendo qué hay dentro. Si es grande, tarda un poco."));
       let r;
@@ -20,14 +20,14 @@ const Traer = {
       if (!r.cancelado) alTener(r);
     };
     archivo.addEventListener("change", () => { const f = archivo.files[0]; archivo.value = ""; if (f) mirar(() => api("/api/traer/archivo", f)); });
-    return el("div", { class: "inst-herr" }, archivo, boton("Elegir un .zip", "capas", "", () => archivo.click()),
+    return el("div", { class: "inst-herr" }, archivo, boton("Elegir un archivo", "capas", "", () => archivo.click()),
       boton("Elegir una carpeta", "carpeta", "gris", () => mirar(() => api("/api/traer/carpeta", {}))));
   },
   // ---- en el asistente de crear
   elegir(pag) {
     const donde = el("div", { class: "columna" });
     vaciar(pag.contenido, el("h2", { class: "inst-titulo" }, "Trae lo que ya tienes"),
-      el("p", { class: "muted" }, "Un servidor de otro programa o de Aternos, o un mundo tuyo o de Realms. Se copia: el original no se toca."),
+      el("p", { class: "muted" }, "Un respaldo de BlockHost, un servidor de Aternos o de otro programa, o un mundo tuyo. Se copia: el original no se toca."),
       this.botones(donde, info => this.usar(pag, info)), donde);
   },
   usar(pag, info) {

@@ -23,7 +23,7 @@ from ordenes import _gm, _ints, _jugador, _lista_agregar, _lista_blanca_activa, 
 import progreso
 from paso import cambiar_paso, pagina_tunel
 from red import _wol, red_casa
-from respaldos import poner_opciones
+from respaldos import cambiar_lugares, poner_opciones, traer_de
 from seguridad import ARREGLOS, arreglar_windows
 from sesiones import SESION, _winsrv
 from traidos import traer_mundo
@@ -141,8 +141,11 @@ def accion(d):
         archivo = d.get("archivo")
         if not (isinstance(archivo, str) and RESPALDO_OK.match(archivo)):
             raise ValueError("Ese respaldo no es válido. Elige otro de la lista.")
-        with progreso.trabajo("revisar", "sacar", "apagar", "cambiar", "prender"):
-            codigo, out, err = _restaurar(archivo)
+        lugar = d.get("lugar")
+        with progreso.trabajo(*(["traer"] if lugar else []), "revisar", "sacar", "apagar", "cambiar", "prender"):
+            codigo, out, err = traer_de(lugar, archivo) if lugar else (0, "", "")
+            if not codigo:
+                codigo, out, err = _restaurar(archivo)
         anotar(f"MUNDO RESTAURADO desde {archivo} -> {'ok' if codigo == 0 else 'error'}")
         return codigo, (out + err).strip()[-600:]
     if tipo == "borrar_respaldo":
@@ -154,6 +157,8 @@ def accion(d):
         return codigo, "Respaldo borrado." if codigo == 0 else (out + err).strip()
     if tipo == "opciones_respaldos":
         return poner_opciones(d)
+    if tipo == "lugares_respaldos":
+        return cambiar_lugares(d)
     if tipo == "horarios":
         return poner_horarios(d)
     if tipo == "copiar_respaldo":

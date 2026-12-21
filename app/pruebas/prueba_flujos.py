@@ -70,22 +70,48 @@ class PruebaFlujos(pi.ConNavegador):
 
     def test_elegir_como_se_hacen_los_respaldos(self):
         with Panel() as panel, self.navegador.abrir(panel) as g:
+            pedidos = lambda: [{k: v for k, v in c.items() if k != "tipo"} for c in panel.enviadas("/api/accion")]
             g.tocar(pi.menu("deshacer"))
-            cambios = lambda: [c["cambios"] for c in panel.enviadas("/api/accion")]
-            self.assertIn("No encontré la segunda carpeta", g.p.locator("#pag-deshacer .alerta").inner_text())
-            for etiqueta, valor in (("Cuántos respaldos guardar", "12"), ("Hora del respaldo diario", "21:30")):
-                g.p.locator(f"#pag-deshacer [aria-label='{etiqueta}']").fill(valor)
-                g.p.keyboard.press("Tab")
-                g.quieta()
-            carpeta = g.p.locator("#pag-deshacer select")
-            carpeta.select_option("otra")
-            g.p.locator("#modal input").fill("F:\\Mis respaldos")
+            g.tocar("#pag-copias .alerta .btn")                       # el aviso lleva a Lugares
+            self.assertIn("No encontré la USB E:", g.p.locator("#pag-lugares").inner_text())
+            g.tocar("#pag-lugares .barra-pag .btn.solo-dueno")
+            g.tocar("#modal .ctl-boton:has-text('F:')")               # lo que ya esta no se ofrece otra vez
+            self.assertEqual(pedidos()[-1], {"op": "poner", "lugar": {"ruta": "F:\\"}})
+            g.tocar("#pag-lugares .barra-pag .btn.solo-dueno")
+            self.assertEqual(g.p.locator("#modal .ctl-boton").all_inner_texts()[-1].split("\n")[0], "Otra carpeta o disco de red")
+            g.tocar("#modal .ctl-boton:last-of-type")
+            g.p.locator("#modal input").fill("\\\\NAS\\mundos")
             g.tocar(CONFIRMAR)
-            self.assertEqual(cambios(), [{"conservar": 12}, {"respaldo_diario": True, "hora_respaldo": "21:30"}, {"carpeta": "F:\\Mis respaldos"}])
-            self.assertEqual(carpeta.input_value(), "F:\\Mis respaldos")
-            carpeta.select_option("")
+            self.assertEqual(pedidos()[-1], {"op": "poner", "lugar": {"ruta": "\\\\NAS\\mundos"}})
+            g.tocar("#pag-lugares .fila-item:first-child .btn")       # cuantos en la PC del servidor
+            g.p.locator("#modal input").first.fill("0")
+            g.tocar(CONFIRMAR)
+            self.assertTrue(g.p.locator("#modal").is_visible())       # cero no se puede
+            g.p.locator("#modal input").first.fill("12")
+            g.tocar(CONFIRMAR)
+            self.assertEqual(pedidos()[-1], {"cambios": {"guardar": {"ultimos": 12, "semanas": 4, "meses": 3}}})
+            g.tocar("#pag-lugares [data-lugar=aaaaaaa2] .btn.rojo")
+            g.tocar(CONFIRMAR)
+            self.assertEqual(pedidos()[-1], {"op": "quitar", "id": "aaaaaaa2"})
+            g.tocar("#tab-diario")
+            g.p.locator("[aria-label='Hora del respaldo diario']").fill("21:30")
+            g.p.keyboard.press("Tab")
             g.quieta()
-            self.assertEqual(cambios()[-1], {"carpeta": ""})
+            self.assertEqual(pedidos()[-1], {"cambios": {"respaldo_diario": True, "hora_respaldo": "21:30"}})
+            self.assertEqual(g.problemas(), [])
+
+    def test_restaurar_uno_que_solo_esta_en_la_nube(self):
+        with Panel() as panel, self.navegador.abrir(panel) as g:
+            g.tocar(pi.menu("deshacer"))
+            fila = "#pag-copias .fila-item:last-child "
+            self.assertNotIn("En la PC del servidor", g.p.locator(fila).inner_text())
+            g.tocar(fila + ".btn")
+            self.assertIn("Google Drive", g.p.locator("#modal").inner_text())
+            g.p.locator("#modal input").fill("RESTAURAR")
+            g.tocar(CONFIRMAR)
+            self.assertEqual(panel.enviadas("/api/accion"), [{"tipo": "restaurar", "archivo": "novamc-2025-12-28_0400.tar.gz", "lugar": "aaaaaaa1"}])
+            g.tocar("#pag-copias .fila-item:nth-child(4) [aria-label='Dejar que se borre solo']")
+            self.assertEqual(panel.fijados, [])
             self.assertEqual(g.problemas(), [])
 
     def test_actualizar_los_plugins_de_una_vez(self):

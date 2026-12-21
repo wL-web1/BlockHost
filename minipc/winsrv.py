@@ -754,11 +754,11 @@ def _ultimo_respaldo_dia():
 
 def _respaldar():
     if getattr(sys, "frozen", False):
-        cmd = [sys.executable, "--script", "respaldo.py"]
+        cmd = [sys.executable, "--script", "respaldo.py", "--diario"]
     else:
-        cmd = [sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), "respaldo.py")]
+        cmd = [sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), "respaldo.py"), "--diario"]
     try:
-        r = subprocess.run(cmd, capture_output=True, creationflags=0x08000000, timeout=3600, cwd=HOME, env=entorno())
+        r = subprocess.run(cmd, capture_output=True, creationflags=0x08000000, timeout=3 * 3600, cwd=HOME, env=entorno())
         _anotar("respaldo diario -> " + ("ok" if r.returncode == 0 else "error: " + r.stdout.decode("utf-8", "replace")[-200:]))
         return r.returncode == 0
     except Exception as ex:

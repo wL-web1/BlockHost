@@ -74,7 +74,7 @@ def poner(usuario, casa, hora, systemd=SYSTEMD, systemctl=_systemctl, servicio=M
     unidad, reloj = unidades(servicio)
     de_quien = f"Environment=BLOCKHOST_SERVIDOR={_ident(servicio)}\n" if _ident(servicio) else ""
     _escribir(os.path.join(systemd, unidad), f"[Unit]\nDescription=BlockHost - respaldo del mundo\nAfter={servicio}.service\n\n[Service]\nType=oneshot\n"
-                                             f"User={usuario}\n{de_quien}ExecStart=/usr/bin/python3 {casa}/BlockHost/respaldo.py\n")
+                                             f"User={usuario}\n{de_quien}ExecStart=/usr/bin/python3 {casa}/BlockHost/respaldo.py --diario\n")
     _escribir(os.path.join(systemd, reloj), f"[Unit]\nDescription=BlockHost - respaldo diario\n\n[Timer]\nOnCalendar=*-*-* {hora}:00\nPersistent=true\n\n"
                                             "[Install]\nWantedBy=timers.target\n")
     # restart: un reloj que ya corria seguiria con la hora de antes

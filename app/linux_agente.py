@@ -19,7 +19,7 @@ from raiz_cliente import PW_MALA_SUDO
 CASA_APP = os.path.join(os.path.expanduser("~"), ".local", "share", "BlockHost")
 AYUDANTE = "/usr/local/lib/blockhost/raiz_agente.py"
 PYTHON = "/usr/bin/python3"
-VERSION_AYUDANTE = "3"
+VERSION_AYUDANTE = "4"
 ERROR_PW = "La contraseña no es correcta."
 NO_ACTIVO = "No se pudo activar el acceso desde otras PCs. Prueba otra vez."
 NO_SUDO = "No uses sudo: escribe solo  BlockHost --servidor"

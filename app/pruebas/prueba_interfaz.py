@@ -75,7 +75,7 @@ def codigo(numeros):
 
 
 def RESPALDANDO(g):
-    g.p.evaluate("() => { Avances.empezar(PAGINAS.deshacer.estado, 'Creando el respaldo...', 'El servidor sigue prendido.'); }")
+    g.p.evaluate("() => { Avances.empezar(PAGINAS.copias.estado, 'Creando el respaldo...', 'El servidor sigue prendido.'); }")
     g.p.locator(".avance-pasos").wait_for()
 
 
@@ -87,6 +87,7 @@ CON_MODS = (".inst-tarjeta:nth-child(3)",)
 TRAER = ".inst-jugar + .inst-herr .btn"
 CON_MODPACK = ".inst-tarjeta[data-jugar=modpack]"
 VENTANA = "#cubiertaModal .modal"
+LUGARES_RESPALDO = (menu("deshacer"), "#tab-lugares")
 PENDIENTES = ({"id": "p1", "tipo": "mod_instalar", "datos": {"slug": "ferrite-core"}, "desc": "Instalar el mod FerriteCore", "cuando": "vacio"},
               {"id": "p2", "tipo": "mod_estado", "datos": {"archivo": "lithium-0.14.3.jar", "accion": "desactivar"}, "desc": "Desactivar el mod lithium-0.14.3.jar", "cuando": "manual"})
 
@@ -168,7 +169,13 @@ PANTALLAS = (
     Pantalla("contenido", "contenido-mundo-nuevo", VENTANA, menu("mundo"), "#pag-mundos .barra-pag .btn:last-child"),
     Pantalla("contenido", "respaldos", ".fila-item", menu("deshacer"), angosta=True),
     Pantalla("contenido", "respaldos-avance", ".avance [role=progressbar]", menu("deshacer"), RESPALDANDO, angosta=True,
-             trabajo={"pasos": ["Guardar el mundo", "Copiar el servidor", "Comprobar el respaldo", "Hacer la segunda copia"], "paso": 2, "pct": 43}),
+             trabajo={"pasos": ["Guardar el mundo", "Copiar el servidor", "Comprobar el respaldo", "Copiar a los otros lugares"], "paso": 2, "pct": 43}),
+    Pantalla("contenido", "respaldos-lugares", "#pag-lugares .fila-item", *LUGARES_RESPALDO, angosta=True),
+    Pantalla("contenido", "respaldos-lugares-vacio", "#pag-lugares .vacio", *LUGARES_RESPALDO, vacio=True),
+    Pantalla("contenido", "respaldos-agregar-lugar", VENTANA, *LUGARES_RESPALDO, "#pag-lugares .barra-pag .btn.solo-dueno"),
+    Pantalla("contenido", "respaldos-cuantos", VENTANA, *LUGARES_RESPALDO, "#pag-lugares .fila-item .btn"),
+    Pantalla("contenido", "respaldos-horario", "#pag-diario .ctl", menu("deshacer"), "#tab-diario"),
+    Pantalla("contenido", "respaldos-de-otro-lugar", VENTANA, menu("deshacer"), "#pag-copias .fila-item:last-child .btn"),
     Pantalla("contenido", "respaldos-vacio", "#pag-deshacer .vacio", menu("deshacer"), vacio=True),
     Pantalla("contenido", "respaldos-restaurar", VENTANA, menu("deshacer"), "#pag-deshacer .fila-item .btn"),
     # ---- Ajustes (Windows y Linux no muestran las mismas categorias)

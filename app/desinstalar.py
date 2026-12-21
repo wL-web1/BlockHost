@@ -13,6 +13,7 @@ import time
 
 import diario
 import nucleo
+import lugares
 import perfil
 from hijos import entorno_hijo
 from sesiones import _winsrv
@@ -61,13 +62,12 @@ def mundos_y_respaldos():
 
 
 def otras_copias():
-    """La segunda carpeta que eligio la persona y los respaldos que se bajo: nunca se borran."""
+    """Los otros lugares que eligio la persona y los respaldos que se bajo: nunca se borran."""
     rutas = [nucleo.COPIAS_PC]
     for p in _perfiles():
-        opciones = nucleo.cargar(os.path.join(p.datos, "config.json"), {}).get("respaldos")
-        elegida = opciones.get("carpeta") if isinstance(opciones, dict) else None
-        if isinstance(elegida, str) and elegida:
-            rutas += [elegida, os.path.join(elegida, "novamc-respaldos")]
+        otros = lugares.Lugares(p)
+        for x in otros.todos():
+            rutas += [x["ruta"], os.path.join(x["ruta"], lugares.SEGUNDA), otros.carpeta_de(x)]
     return tuple(dict.fromkeys(r for r in rutas if _respaldos_en(r)))
 
 
