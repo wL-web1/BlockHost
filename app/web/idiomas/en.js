@@ -1740,6 +1740,8 @@ IDIOMAS.agregar("en", {
   "Windows y otros": "Windows and others",
   "Prender sin entrar a tu usuario": "Turn on without signing in",
   "El servidor se prende al prender la PC, antes de poner tu contraseña. Sirve si se va la luz y no estás. Windows pide permiso una vez.": "The server turns on when the PC turns on, before you type your password. Useful if the power goes out while you're away. Windows asks for permission once.",
+  "Encerrar Minecraft": "Lock Minecraft in",
+  "Minecraft y sus mods no pueden leer tus archivos. Se aplica al reiniciar el servidor.": "Minecraft and its mods can't read your files. Applies when the server restarts.",
 });
 
 // fase 11: menos preguntas y avance de los trabajos largos

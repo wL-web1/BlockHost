@@ -128,7 +128,7 @@ class Motor(Base):
         casa.esperar(lambda: self.W.estado()["caido"])
         self.assertEqual(self.S.diagnostico()["servicio"]["activo"], "failed")
         casa.falso()
-        with mock.patch.object(self.W, "opciones", return_value={**self.W.OPCIONES_DEF, "no_dormir": False, "respaldo_diario": False}):
+        with mock.patch.object(self.W, "opciones", return_value={**self.W.opciones(), "no_dormir": False, "respaldo_diario": False}):
             self.W.vigilar_paso({"despierta": False})
         self.assertTrue(self.S.servidor_arranca(20))
         self.assertEqual(self.W.estado()["caidas"], 1)

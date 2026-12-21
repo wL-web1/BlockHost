@@ -66,13 +66,14 @@ class PruebaServidorInseguro(unittest.TestCase):
 
 class PruebaWindows(unittest.TestCase):
     def test_firewall_y_consola(self):
-        pc = {"firewall": False, "consola": False}
+        pc = {"firewall": False, "consola": False, "encerrado": False}
         w = mock.Mock(firewall_encendido=lambda: pc["firewall"], consola_cerrada=lambda: pc["consola"],
-                      prender_firewall=lambda: pc.update(firewall=True), cerrar_consola=lambda: pc.update(consola=True))
+                      prender_firewall=lambda: pc.update(firewall=True), cerrar_consola=lambda: pc.update(consola=True),
+                      NOVA="", _leer_json=lambda ruta, defecto: {"encerrado": True}, opciones=lambda: pc, guardar_opciones=pc.update)
         with mock.patch.object(S, "SESION", mock.Mock(modo="windows", json_remoto=lambda a: [])), mock.patch.object(S, "anotar"), \
                 mock.patch.object(S, "_winsrv", lambda: w), mock.patch.object(S, "_otras_pcs", lambda: {"id": "otras_pcs", "ok": True}):
             malos = [p for p in S.seguridad_completa() if p["ok"] is False]
-            self.assertEqual([p["id"] for p in malos], ["firewall", "rcon_local"])
+            self.assertEqual([p["id"] for p in malos], ["firewall", "rcon_local", "encierro"])
             for p in malos:
                 self.assertEqual(S.accion(p["arreglo"]["accion"])[0], 0)
             self.assertEqual([p for p in S.seguridad_completa() if not p["ok"]], [])

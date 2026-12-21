@@ -57,20 +57,34 @@ def _otras_pcs():
             "detalle": f"Pueden hacer todo: {', '.join(duenos)}." if duenos else "Solo esta PC puede hacer todo."}
 
 
+# como quedo Minecraft la ultima vez que prendio (minipc/encierro.py)
+ENCIERRO = {"si": (True, "Minecraft y sus mods no pueden leer tus archivos ni las llaves de BlockHost."),
+            "falta": (None, "Falta reiniciar: después, Minecraft y sus mods ya no podrán leer tus archivos."),
+            "no": (False, "Está apagado: un mod malo podría leer tus archivos."),
+            "fallo": (False, "Tu servidor no prendió encerrado, y ahora un mod malo podría leer tus archivos.")}
+
+
+def _encierro(w):
+    import encierro
+    ok, detalle = ENCIERRO[encierro.estado(w)]
+    return {"id": "encierro", "ok": ok, "titulo": "Tus archivos, lejos de los mods", "detalle": detalle, **({"arreglo": "encierro"} if ok is False else {})}
+
+
 def _puntos_windows():
     w = _winsrv()
     prendido, cerrada = w.firewall_encendido(), w.consola_cerrada()
     return [{"id": "firewall", "ok": prendido, "titulo": "Firewall de Windows", "arreglo": "firewall_prender",
              "detalle": "Bloquea a los desconocidos." if prendido else "No se pudo leer." if prendido is None else "Está apagado y no bloquea a nadie."},
             {"id": "rcon_local", "ok": cerrada, "titulo": "Consola interna solo desde esta PC", "arreglo": "consola_windows",
-             "detalle": "Nadie de la red puede usar la consola de Minecraft." if cerrada else "Otra PC de la red podría intentar entrar a la consola de Minecraft."}]
+             "detalle": "Nadie de la red puede usar la consola de Minecraft." if cerrada else "Otra PC de la red podría intentar entrar a la consola de Minecraft."},
+            _encierro(w)]
 
 
 def arreglar_windows(clave):
     w = _winsrv()
-    {"firewall_prender": w.prender_firewall, "consola_windows": w.cerrar_consola}[clave]()
+    {"firewall_prender": w.prender_firewall, "consola_windows": w.cerrar_consola, "encierro": lambda: w.guardar_opciones({"encerrado": True})}[clave]()
     anotar(f"seguridad: {clave} arreglado")
-    return 0, "Listo, quedó arreglado."
+    return 0, "Listo. Se aplica la próxima vez que prendas el servidor." if clave == "encierro" else "Listo, quedó arreglado."
 
 
 def seguridad_completa():

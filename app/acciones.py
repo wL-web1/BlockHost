@@ -295,7 +295,7 @@ def accion(d):
             r = _gm("clave-consola")
             anotar("contrasena nueva de la consola interna")
             return 0, r["mensaje"]
-        if SESION.modo == "windows" and clave in ("firewall_prender", "consola_windows"):
+        if SESION.modo == "windows" and clave in ("firewall_prender", "consola_windows", "encierro"):
             return arreglar_windows(clave)
         if clave not in ARREGLOS or SESION.modo == "windows":
             raise ValueError(OPCION_RARA)

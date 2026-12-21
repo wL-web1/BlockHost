@@ -9,7 +9,7 @@ Cada servidor tiene sus carpetas (ver perfil.py) y su vigilante. En la de datos 
   ~/BlockHost/parado            existe si el usuario lo apago a proposito (no es una caida)
   ~/BlockHost/cambiando.json    {"pid", "inicio"} de quien esta cambiando el servidor: el vigilante no lo prende mientras
   ~/BlockHost/caidas.json       horas de las ultimas caidas (freno: 4 en 5 minutos)
-  ~/BlockHost/opciones-windows.json  {"inicio", "sin_sesion", "no_dormir", "respaldo_diario", "hora_respaldo"}
+  ~/BlockHost/opciones-windows.json  {"inicio", "sin_sesion", "no_dormir", "respaldo_diario", "hora_respaldo", "encerrado"}
   ~/BlockHost/guardian.pid      el vigilante en segundo plano (winsrv.py guardian)
 
 El vigilante (guardian) corre aparte de la ventana de BlockHost: vuelve a prender el servidor si se cae
@@ -44,7 +44,7 @@ def usar(p):
 
 usar(perfil.actual())
 OTRO_RESPALDO_S = 3600            # si el diario falla (disco lleno, servidor apagandose), se prueba cada hora
-OPCIONES_DEF = {"inicio": False, "no_dormir": True, "respaldo_diario": True, "hora_respaldo": "04:00", "nunca_dormir": False, "sin_sesion": False}
+OPCIONES_DEF = {"inicio": False, "no_dormir": True, "respaldo_diario": True, "hora_respaldo": "04:00", "nunca_dormir": False, "sin_sesion": False, "encerrado": True}
 REGLA_FW_AGENTE = "BlockHost Agente"
 AGENTE_TCP = "25590-25599"          # el agente usa 25590 (o el primero libre hasta 25599)
 AGENTE_UDP = 25591                  # descubrimiento en la red local
@@ -232,22 +232,27 @@ def prender():
     except OSError:
         pass
     _soltar_puerto()
+    import encierro
+    encierro.como_fue(sys.modules[__name__])
     salida = open(CONSOLA, "ab")
     salida.write(b"\n" + MARCA_PRENDER + f" {time.strftime('%Y-%m-%d %H:%M:%S')} =====\n".encode())
     salida.flush()
     cmd = [a["java"], f"-Xms{xms}M", f"-Xmx{xmx}M"] + [str(x) for x in a["args"]]
-    hijo = subprocess.Popen(cmd, cwd=DIR, stdin=subprocess.DEVNULL, stdout=salida, stderr=subprocess.STDOUT,
-                            creationflags=FLAGS, close_fds=True)
-    salida.close()
+    try:
+        pid = encierro.prender(sys.modules[__name__], cmd, salida)
+        if pid is None:
+            pid = subprocess.Popen(cmd, cwd=DIR, stdin=subprocess.DEVNULL, stdout=salida, stderr=subprocess.STDOUT, creationflags=FLAGS, close_fds=True).pid
+    finally:
+        salida.close()
     inicio = time.time()
     if psutil is not None:
         try:
-            inicio = psutil.Process(hijo.pid).create_time()
+            inicio = psutil.Process(pid).create_time()
         except psutil.Error:
             pass
-    _guardar_json(PID_F, {"pid": hijo.pid, "inicio": inicio})
+    _guardar_json(PID_F, {"pid": pid, "inicio": inicio})
     _ya_no_parado()
-    return hijo.pid
+    return pid
 
 
 def _dicho_al_prender():
@@ -369,6 +374,9 @@ def guardar_opciones(cambios):
         poner_inicio(o["inicio"])
     if "sin_sesion" in cambios:
         poner_tarea(o["sin_sesion"])
+    if cambios.get("encerrado"):
+        import encierro
+        encierro.otra_vez(sys.modules[__name__])
     _guardar_json(OPCIONES_F, {k: o[k] for k in OPCIONES_DEF})
     return opciones()
 

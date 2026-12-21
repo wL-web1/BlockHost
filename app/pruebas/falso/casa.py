@@ -151,6 +151,8 @@ class Casa:
             "level-name": "world"}.items()))
         with open(os.path.join(self.nova, "arranque.json"), "w", encoding="utf-8") as f:
             json.dump({"java": self.java, "xms": 512, "xmx": 1024, "args": [MINECRAFT, "nogui"]}, f)
+        with open(os.path.join(self.nova, "opciones-windows.json"), "w", encoding="utf-8") as f:
+            json.dump({"encerrado": False}, f)          # el java de mentira es Python, que vive en la carpeta de la persona (ver prueba_encierro)
 
     # ------------------------------------------------ archivos del servidor
     def ruta(self, *partes):

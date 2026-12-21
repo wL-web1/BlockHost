@@ -714,6 +714,12 @@ IDIOMAS.agregar("en", {
   "Ese programa es BlockHost. Ciérralo desde su ventana.": "That program is BlockHost. Close it from its window.",
   "Windows no lo guardó. Toca \"Sí\" cuando Windows pida permiso.": "Windows didn't save it. Tap \"Yes\" when Windows asks for permission.",
   "En espera": "Waiting",
+  "Tus archivos, lejos de los mods": "Your files, away from the mods",
+  "Minecraft y sus mods no pueden leer tus archivos ni las llaves de BlockHost.": "Minecraft and its mods can't read your files or BlockHost's keys.",
+  "Falta reiniciar: después, Minecraft y sus mods ya no podrán leer tus archivos.": "A restart is needed: after that, Minecraft and its mods can't read your files.",
+  "Está apagado: un mod malo podría leer tus archivos.": "It's off: a bad mod could read your files.",
+  "Tu servidor no prendió encerrado, y ahora un mod malo podría leer tus archivos.": "Your server didn't start locked in, so a bad mod could read your files.",
+  "Listo. Se aplica la próxima vez que prendas el servidor.": "Done. It applies the next time you turn on the server.",
 }, [
   // ---------------------------------------------------------------- cambios con reinicio (mensajes armados por partes)
   [/^(.+) Siguen pendientes\.$/, "$t1 They're still pending."],

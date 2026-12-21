@@ -163,6 +163,7 @@ SEGURIDAD_WINDOWS = [
     {"id": "whitelist", "ok": True, "titulo": "Lista blanca", "detalle": "Solo entran los jugadores de la lista.", "arreglo": "whitelist"},
     {"id": "online_mode", "ok": True, "titulo": "Cuentas oficiales", "detalle": "Solo entran cuentas compradas de Minecraft.", "arreglo": "online_mode"},
     {"id": "firewall", "ok": False, "titulo": "Firewall de Windows", "detalle": "Está apagado y no bloquea a nadie.", "bien": "Bloquea a los desconocidos.", "arreglo": "firewall_prender"},
+    {"id": "encierro", "ok": True, "titulo": "Tus archivos, lejos de los mods", "detalle": "Minecraft y sus mods no pueden leer tus archivos ni las llaves de BlockHost."},
     {"id": "respaldos", "ok": False, "titulo": "Respaldos recientes", "detalle": "El último es de hace 6 días.", "arreglo": "respaldos"},
     {"id": "otras_pcs", "ok": None, "titulo": "Otras PCs con todos los permisos", "detalle": "Pueden hacer todo: PC-DE-JUAN.", "arreglo": "otras_pcs"}]
 
@@ -226,7 +227,7 @@ class Panel:
             {"para": "Java por internet", "direccion": "los-primos.gl.joinmc.link", "puerto": "", "nota": "La que se comparte"},
             {"para": "Java (en casa)", "direccion": "192.168.1.50", "puerto": "25565", "nota": "Solo conectado a la misma red"}]}
         self.sugeridas = [{"para": "Java (en casa)", "direccion": "192.168.1.50", "puerto": "25565", "nota": "Solo conectado a la misma red"}]
-        self.opciones = {"inicio": True, "no_dormir": True, "nunca_dormir": False, "respaldo_diario": not vacio, "hora_respaldo": "04:00"}
+        self.opciones = {"inicio": True, "sin_sesion": False, "encerrado": True, "no_dormir": True, "nunca_dormir": False, "respaldo_diario": not vacio, "hora_respaldo": "04:00"}
         self.ultimo_horario = None if vacio else {"que": "reinicio", "hora": AHORA - 48600, "como": "tarde" if modo == "remoto" else "hecho"}
         self.horarios = {"reinicio": {"activo": not vacio, "hora": "05:00"}, "prender": {"activo": False, "hora": "16:00"}, "apagar": {"activo": False, "hora": "23:00"},
                          "mensajes": [] if vacio else [{"id": "0000000a", "hora": "18:00", "texto": "Hoy a las 8 hay evento en la arena"}], "emisor": "Servidor"}
