@@ -87,7 +87,7 @@ async function invitarAyudante() {
     orbe(icono, "", true), el("div", {}, el("b", {}, titulo), el("span", {}, texto)), ico("flecha", "opcion-flecha"));
   const cual = await modal([orbe("jugadores"), "Invitar a alguien a ayudar"], el("div", { class: "opciones" },
     camino("juego", "Dentro del juego", "Da objetos, cambia el clima y saca a quien moleste, desde el chat.", "juego"),
-    camino("pcs", "Desde otra PC de tu casa", "Usa BlockHost en su PC. Tú eliges qué puede hacer.", "pc")), [{ texto: "Cancelar", clase: "gris", valor: null }]);
+    camino("pcs", "Desde otra PC", "Usa BlockHost en su PC. Tú eliges qué puede hacer.", "pc")), [{ texto: "Cancelar", clase: "gris", valor: null }]);
   if (cual === "juego") {
     const n = await pedirJugador("Dar permiso en el juego", "Seguir");
     if (n) await PAGINAS.jugadores.cambiarRol(n, "jugador", { value: "admin" });

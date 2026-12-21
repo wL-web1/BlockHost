@@ -109,7 +109,7 @@ function pantallaControlar(volver) {
   const lineaIp = el("p", { class: "muted peq centro oculto" }, el("button", { type: "button", class: "enlace-btn",
     onclick: () => { err.textContent = ""; campoIp.classList.remove("oculto"); lineaIp.remove(); ip.focus(); } }, "¿No funciona? Escribe su IP"));
   const form = el("form", { class: "columna", autocomplete: "off" }, entrada.caja, campoIp, elegir, btn, err, lineaIp,
-    AYUDA_CODIGO(), pieVolver(volver));
+    AYUDA_CODIGO(), Privada.ayuda(), pieVolver(volver));
   const t = Conectar.mostrar(cabConectar("Escribe el código", "Son los 6 números de tu invitación."), form);
   const emparejar = async id => {
     const codigo = entrada.valor();

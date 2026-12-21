@@ -24,6 +24,7 @@ import uuid
 
 import pareo
 import permisos
+import privada as red_privada
 import raiz_cliente
 from descubrir import PUERTO_TLS, Anunciador
 from puerta import CabeceraConTope, Entrada, ServidorAgente, contexto_tls, cortar
@@ -87,6 +88,14 @@ def info_anuncio(app, estado):
     """Lo que el agente contesta a las busquedas de la red local."""
     return {"id": estado["id"], "nombre": estado["nombre"], "puerto": estado["puerto"], "version": app.VERSION,
             "codigo_abierto": estado["codigos"].vigente() is not None, "macs": macs_propias()}
+
+
+def contestar_busqueda(app, estado, ip):
+    """Lo que se le dice a quien pregunta desde esa direccion, o None: por la red privada, solo con su interruptor; en lo demas, solo en casa."""
+    red = estado["privada"]
+    if red and red.es_de_ella("", ip):
+        return {k: v for k, v in info_anuncio(app, estado).items() if k != "macs"} if red.activa else None
+    return info_anuncio(app, estado) if not estado["casa"] or estado["casa"].en_casa() else None
 
 
 class Conexiones:
@@ -313,6 +322,8 @@ def _clase_manejador(app, estado):
                 return self._invitacion()
             if ruta == "/api/agente/red":
                 return self._enviar({"casa": en_casa()})
+            if ruta == "/api/agente/privada" and estado["privada"]:
+                return self._enviar(red_privada.para_ver(estado["privada"]))
             if ruta == "/api/agente/bajar":
                 return self._bajar()
             if ruta == "/api/botones":
@@ -414,6 +425,8 @@ def _clase_manejador(app, estado):
                 return self._enviar({"codigo": codigo, "expira_s": pareo.VIDA_CODIGO_S, "permiso": oferta["permiso"]})
             if ruta == "/api/agente/invitar":
                 return self._invitar()
+            if ruta == "/api/agente/privada" and estado["privada"]:
+                return self._poner_privada()
             if ruta == "/api/agente/aceptar":
                 return self._aceptar()
             if ruta == "/api/agente/permiso":
@@ -475,6 +488,22 @@ def _clase_manejador(app, estado):
             self._anotar_quien("acceso_dado" if si else "acceso_rechazado", {"nombre": p["nombre"]})
             app.anotar(f"agente: la PC {p['id_pc']} {'entra' if si else 'fue rechazada'} (por {self._quien})")
             return self._enviar({"ok": True, "nombre": p["nombre"]})
+
+        def _poner_privada(self):
+            """El interruptor "Desde otra casa". Al apagarlo se corta lo que este abierto por ahi."""
+            try:
+                activa = self._cuerpo(2000).get("activa")
+            except ValueError:
+                activa = None
+            if not isinstance(activa, bool):
+                return self._enviar({"error": "Faltan datos o están mal escritos. Revísalos y prueba otra vez."}, 400)
+            red = estado["privada"]
+            red.poner(activa)
+            if not activa:
+                self.server.lugares.cortar_de(lambda ip: red.es_de_ella("", ip), salvo=self._lugar)
+            self._anotar_quien("privada_si" if activa else "privada_no")
+            app.anotar(f"agente: desde otra casa {'prendido' if activa else 'apagado'} (por {self._quien})")
+            return self._enviar({"ok": True, **red_privada.para_ver(red)})
 
         def _nombre_de(self, id_pc):
             return next((p["nombre"] for p in estado["pcs"].lista() if p["id"] == id_pc), "")
@@ -686,17 +715,18 @@ def _cortar_cerradas(estado):
         estado["conexiones"].cortar(id_pc)
 
 
-def crear_servidor(app, datos, puerto=PUERTO_TLS, host="0.0.0.0", casa=None):
+def crear_servidor(app, datos, puerto=PUERTO_TLS, host="0.0.0.0", casa=None, privada=None):
     """Arma el servidor TLS del agente (sin arrancarlo). -> (servidor, estado).
     host: la direccion de esta PC donde escucha. "0.0.0.0" = todas; con una sola (la de una red privada, por ejemplo) por las demas
     no contesta nadie, tampoco por 127.0.0.1, que es por donde entra la ventana de esta PC.
-    casa: RedDeCasa (None = atiende en cualquier red)."""
+    casa: RedDeCasa (None = atiende en cualquier red).
+    privada: RedPrivada, para entrar desde otra casa (None = no la hay, y por ahi se atiende como por cualquier otra red)."""
     os.makedirs(datos, exist_ok=True)
     cert, llave, huella = pareo.generar_certificado(datos)
     yo = _identidad(datos)
     estado = {"codigos": pareo.Codigos(), "intentos": pareo.IntentosPorPC(), "pcs": pareo.PCsConAcceso(os.path.join(datos, "agente-pcs.json")),
               "huella": huella, "id": yo["id"], "nombre": yo["nombre"], "credencial_local": _credencial_local(datos),
-              "casa": casa, "oferta": {"permiso": permisos.DUENO, "puede": [], "dura": 0, "aceptar": False}, "piden": {}, "conectada": None,
+              "casa": casa, "privada": privada, "oferta": {"permiso": permisos.DUENO, "puede": [], "dura": 0, "aceptar": False}, "piden": {}, "conectada": None,
               "bitacora": permisos.Bitacora(os.path.join(datos, "quien-hizo.jsonl")), "sesiones": {}, "visto": {}, "conexiones": Conexiones(), "lock": threading.Lock()}
     ctx = contexto_tls(cert, llave)
     manejador = _clase_manejador(app, estado)
@@ -710,7 +740,7 @@ def crear_servidor(app, datos, puerto=PUERTO_TLS, host="0.0.0.0", casa=None):
             error = e
     else:
         raise error
-    srv.casa = casa
+    srv.casa, srv.privada = casa, privada
     srv.vigilar = lambda: _cortar_cerradas(estado)
     estado["puerto"] = srv.server_address[1]
     pareo._guardar_json(os.path.join(datos, "agente-local.json"),
@@ -850,11 +880,11 @@ def main_agente(app):
         raise
     app.SESION.usar(sesion)
     app.retomar()
-    srv, estado = crear_servidor(app, datos, casa=RedDeCasa(datos, anotar=app.anotar))
+    srv, estado = crear_servidor(app, datos, casa=RedDeCasa(datos, anotar=app.anotar), privada=red_privada.RedPrivada(datos))
     pareo._guardar_json(os.path.join(datos, "agente.lock"), {"puerto": estado["puerto"], "pid": os.getpid()})
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     try:
-        Anunciador(lambda: info_anuncio(app, estado) if estado["casa"].en_casa() else None).iniciar()
+        Anunciador(lambda ip: contestar_busqueda(app, estado, ip)).iniciar()
     except OSError as e:
         app.anotar(f"agente: no se pudo responder busquedas en la red: {e}")
     threading.Thread(target=app.vigilar_pendientes, daemon=True).start()

@@ -65,6 +65,7 @@ from preparar_mundo import ver_preparar
 from pin import RUTAS_SIN_PIN, bloqueada, usar_pin
 from paso import mantener_paso, probar_tunel, ver_paso, ver_tunel
 from pasos import _memoria
+from privada import PAGINAS as PAGINAS_PRIVADA
 from proyecto import guardar_proyecto, proyecto
 from red import buscar_pcs
 from reporte import armar, guardar_reporte
@@ -102,7 +103,7 @@ PUERTOS_VENTANA = (25610, 25611, 25612)      # fuera de los del agente y de los 
 RUTAS_LOCALES = {"/api/ping", "/api/actualizacion", "/api/sesion", "/api/proyecto", "/api/proyecto/guardar",
                  "/api/login", "/api/logout", "/api/imagen", "/api/cabeza", "/api/agente/buscar",
                  "/api/agente/emparejar", "/api/agente/prender", "/api/agente/olvidar", "/api/agente/activar",
-                 "/api/agente/estado_local", "/api/agente/activar_remoto", "/api/abrir_descargas", "/api/abrir_guia", "/api/reporte", "/api/paquete/guardar", "/api/pin", "/api/avisos/pc"}
+                 "/api/agente/estado_local", "/api/agente/activar_remoto", "/api/abrir_descargas", "/api/abrir_guia", "/api/abrir_privada", "/api/reporte", "/api/paquete/guardar", "/api/pin", "/api/avisos/pc"}
 REPORTE = [""]                      # el ultimo reporte que vio la persona
 ACCIONES_LOCALES = ("copiar_respaldo", "actualizar_blockhost", "reiniciar_actualizacion", "descargar_actualizacion", "actualizar_solo",
                     "abrir_pagina_blockhost", "abrir_tunel", "abrir_nombre_fijo", "abrir_guia_consolas")
@@ -486,6 +487,11 @@ class Manejador(BaseHTTPRequestHandler):
                 return self._json({"ok": True, "ruta": guardar_reporte(REPORTE[0])})
             if ruta == "/api/abrir_descargas":     # inicio: "Instala BlockHost en esa PC" (direccion fija, sin datos del usuario)
                 abrir_url(DESCARGAS_URL)
+                return self._json({"ok": True})
+            if ruta == "/api/abrir_privada":       # las paginas de la red privada: solo estas dos direcciones
+                if d.get("pagina") not in ("bajar", "compartir"):
+                    return self._json({"error": "Faltan datos o están mal escritos. Revísalos y prueba otra vez."}, 400)
+                abrir_url(PAGINAS_PRIVADA[d["pagina"]])
                 return self._json({"ok": True})
             if ruta == "/api/abrir_guia":
                 return self._json(abrir_guia(d))

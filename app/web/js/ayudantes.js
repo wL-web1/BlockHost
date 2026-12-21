@@ -20,15 +20,15 @@ definir("ayudantes", {
     this.btnOtra.classList.remove("oculto");
     if (!soyDueno()) return vaciar(this.cajaOtras, alerta("INFO", `Tu PC tiene permiso de ${nombrePermiso(miPermiso())}`, "Solo el dueño ve y cambia quién tiene acceso."));
     if (porSSH() || !sesionInfo.agente && !estaPCDaCodigos())     // esta PC todavia no da codigos: nadie mas tiene acceso
-      return vaciar(this.cajaOtras, this.sinOtras());
+      return vaciar(this.cajaOtras, this.sinOtras(), porSSH() ? null : await Privada.fila());
     let d;
-    let casa = true;
-    try { d = await api("/api/agente/pcs"); casa = (await api("/api/agente/red").catch(() => ({ casa: true }))).casa; }
+    let casa = true, otraCasa = null;
+    try { d = await api("/api/agente/pcs"); casa = (await api("/api/agente/red").catch(() => ({ casa: true }))).casa; otraCasa = await Privada.fila(); }
     catch (e) { if (e.message !== "Sin sesion") vaciar(this.cajaOtras, noCargo("No se pudo ver la lista de PCs", e.message, () => this.cargar())); return; }
     const pcs = d.pcs || [];
     const otraRed = casa ? null : alerta("AVISO", TITULO_OTRA_RED, TEXTO_OTRA_RED,
       boton("Esta también es mi red", "red", "mini gris", async () => { if (await confiarEnRed()) this.cargar(); }));
-    vaciar(this.cajaOtras, otraRed, el("p", { class: "muted peq" }, "Estas PCs pueden manejar el servidor desde la red de tu casa."),
+    vaciar(this.cajaOtras, otraRed, el("p", { class: "muted peq" }, "Estas PCs pueden manejar el servidor."),
       pcs.length ? el("div", { class: "lista-filas" }, pcs.map(p => {
         const yo = p.id === d.yo;
         return el("div", { class: "fila-item", "data-pc": p.id }, orbe("monitor", yo ? "" : "gris"),
@@ -40,7 +40,7 @@ definir("ayudantes", {
           el("div", { class: "grupo-btn" }, yo ? el("span", { class: "muted peq" }, nombrePermiso(p.permiso)) : selectorPermiso(p, () => this.cargar()),
             yo || p.vencida ? null : boton(p.pausada ? "Reanudar" : "Pausar", p.pausada ? "play" : "pausa", "mini gris", () => this.pausarPC(p)),
             boton("Quitar acceso", "basura", "mini rojo", () => this.quitarPC(p, yo))));
-      })) : this.sinOtras());
+      })) : this.sinOtras(), otraCasa);
     this.cajaQuien.classList.remove("oculto");
     Bitacora.pintar();
   },

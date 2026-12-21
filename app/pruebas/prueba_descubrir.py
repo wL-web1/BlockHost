@@ -13,7 +13,7 @@ def puerto_libre():
     return p
 
 
-def info():
+def info(ip=None):
     return {"id": "abc", "nombre": "PC de prueba", "puerto": 25590,
             "version": "1.0", "codigo_abierto": False, "macs": ["aa:bb:cc:dd:ee:ff"]}
 
@@ -50,7 +50,7 @@ class PruebaDescubrir(unittest.TestCase):
         self.assertEqual(len(r), 1)
 
     def test_ignora_id_no_texto(self):
-        malo = descubrir.Anunciador(lambda: {"id": ["x"], "nombre": "malo"}, self.p)
+        malo = descubrir.Anunciador(lambda ip: {"id": ["x"], "nombre": "malo"}, self.p)
         self.a.parar()
         self.addCleanup(malo.parar)
         malo.iniciar()

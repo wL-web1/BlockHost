@@ -279,6 +279,8 @@ PANTALLAS = (
     Pantalla("ajustes", "ajustes-otras-codigo", VENTANA + " .codigo", menu("ayudantes"), "[data-cat=otras] .pie-cat .btn:last-child", "#modal .botones .btn:last-child", modo="agente"),
     Pantalla("ajustes", "ayudantes-pide", VENTANA + " .fila-item", menu("ayudantes"), "[data-cat=otras] .pie-cat .btn:last-child", "#modal .botones .btn:last-child", modo="agente", pide=True, angosta=True),
     Pantalla("ajustes", "ayudantes-pide-esquina", "#bannerPide .btn", modo="agente", pide=True, angosta=True),
+    Pantalla("ajustes", "ayudantes-otra-casa", "#desdeOtraCasa .alerta.AVISO", menu("ayudantes"), modo="agente", privada=True, angosta=True),
+    Pantalla("ajustes", "ayudantes-otra-casa-pasos", VENTANA + " .paso-tunel.hecho", menu("ayudantes"), "#desdeOtraCasa .btn", modo="agente", privada=True, angosta=True),
     Pantalla("ajustes", "ayudantes-vencida", "[data-cat=otras] .pill.aviso", menu("ayudantes"), modo="agente", vencida=True),
     Pantalla("ajustes", "ayudantes-medida", "#miPermiso", menu("servidor"), modo="agente", permiso="medida", medida=("horarios", "consola")),
     # ---- el asistente Crear servidor

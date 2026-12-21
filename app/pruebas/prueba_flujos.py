@@ -153,6 +153,21 @@ class PruebaFlujos(pi.ConNavegador):
             g.p.locator("#bannerPide").wait_for(state="detached")
             self.assertEqual(len(panel.pcs), 2)
 
+    def test_desde_otra_casa_se_prende_y_dice_que_falta(self):
+        with Panel(modo="agente") as panel, self.navegador.abrir(panel) as g:
+            g.tocar(pi.menu("ayudantes"))
+            self.assertEqual(g.p.locator("#pasosOtraCasa").count(), 0)             # los pasos no estorban
+            g.tocar("#otraCasaSw")
+            self.assertEqual(panel.enviadas("/api/agente/privada")[-1] or panel.privada["activa"], True)
+            self.assertEqual(g.p.locator("#pasosOtraCasa .pill.aviso").count(), 2)
+            panel.privada.update(instalado=True, conectado=True)
+            g.p.locator("#pasosOtraCasa .pill.ok").nth(1).wait_for(timeout=9000)
+            g.tocar("#pasosOtraCasa .btn:has-text('Ver mis PCs')")
+            self.assertEqual(panel.enviadas("/api/abrir_privada"), [{"pagina": "compartir"}])
+            g.tocar("#pasosOtraCasa .btn:has-text('Agregar otra PC')")
+            g.p.locator("#modal #durAcceso").wait_for()
+            self.assertEqual(g.problemas(), [])
+
     def test_un_codigo_quemado_se_dice_y_se_hace_otro(self):
         with Panel(modo="agente") as panel, self.navegador.abrir(panel) as g:
             for paso in (*ajuste("otras"), "[data-cat=otras] .pie-cat .btn:last-child", CONFIRMAR):

@@ -132,6 +132,12 @@ class PruebaControlador(unittest.TestCase):
         finally:
             con.close()
 
+    def test_abrir_las_paginas_de_la_red_privada_y_ninguna_otra(self):
+        with mock.patch.object(S, "abrir_url") as abrir:
+            for pagina, st in (("bajar", 200), ("compartir", 200), ("https://malo.example", 400), (["bajar"], 400), (None, 400)):
+                self.assertEqual(self._llamar("POST", "/api/abrir_privada", {"pagina": pagina})[0], st)
+        self.assertEqual([c.args[0] for c in abrir.call_args_list], ["https://tailscale.com/download", "https://login.tailscale.com/admin/machines"])
+
     def test_abrir_descargas_sin_sesion_y_con_agente(self):
         """El inicio abre la pagina de descargas sin haber entrado, y con una PC por codigo no se reenvia al agente."""
         with mock.patch.object(S, "abrir_url") as abrir:

@@ -41,8 +41,8 @@ def cortar(sock):
 
 class Lugar:
     """Una conexion abierta. `extrano`: todavia no mostro una credencial buena."""
-    def __init__(self, ip, tipo, desde):
-        self.ip, self.tipo, self.desde, self.sock = ip, tipo, desde, None
+    def __init__(self, ip, clase, desde):
+        self.ip, self.clase, self.desde, self.sock = ip, clase, desde, None
         self.extrano, self.abierto = True, True
 
 
@@ -57,17 +57,17 @@ class Lugares:
     def entra(self, ip):
         """Un Lugar, o None si no hay. Si los extranos llenaron los suyos, sale el que lleva mas tiempo sin identificarse."""
         with self._lock:
-            tipo = "local" if es_local(ip) else "conocida" if ip in self._conocidas else "extrana"
-            total, por_ip = LUGARES[tipo]
-            suyas = [x for x in self._abiertas if x.tipo == tipo]
-            if sum(x.ip == ip for x in suyas) >= por_ip or tipo == "extrana" and (len(self._saliendo) >= MAX_SALIENDO or not self._va_despacio(ip)):
+            clase = "local" if es_local(ip) else "conocida" if ip in self._conocidas else "extrana"
+            total, por_ip = LUGARES[clase]
+            suyas = [x for x in self._abiertas if x.clase == clase]
+            if sum(x.ip == ip for x in suyas) >= por_ip or clase == "extrana" and (len(self._saliendo) >= MAX_SALIENDO or not self._va_despacio(ip)):
                 return None
             if len(suyas) >= total:
-                viejo = next((x for x in suyas if x.extrano), None) if tipo == "extrana" else None
+                viejo = next((x for x in suyas if x.extrano), None) if clase == "extrana" else None
                 if not viejo:
                     return None
                 self._soltar(viejo)
-            lugar = Lugar(ip, tipo, self._ahora())
+            lugar = Lugar(ip, clase, self._ahora())
             self._abiertas[lugar] = None
             return lugar
 
@@ -99,8 +99,8 @@ class Lugares:
         """Mostro una credencial buena: ya no es extrana, y su direccion tampoco."""
         with self._lock:
             lugar.extrano = False
-            if lugar.tipo != "local":
-                lugar.tipo = "conocida"
+            if lugar.clase != "local":
+                lugar.clase = "conocida"
                 self._conocidas[lugar.ip] = None
                 self._conocidas.move_to_end(lugar.ip)
                 if len(self._conocidas) > MAX_CONOCIDAS:
@@ -110,6 +110,12 @@ class Lugares:
         """Vino sin una credencial buena (o no dijo nada): esa direccion vuelve a ser extrana."""
         with self._lock:
             self._conocidas.pop(ip, None)
+
+    def cortar_de(self, es_suya, salvo):
+        """Corta ya las que vienen de esas direcciones, menos la que lo esta pidiendo."""
+        with self._lock:
+            for x in [x for x in self._abiertas if x is not salvo and es_suya(x.ip)]:
+                self._soltar(x)
 
     def cortar_lentas(self):
         with self._lock:
@@ -159,6 +165,7 @@ class ServidorAgente(ThreadingHTTPServer):
     request_queue_size = 128              # las que llegan de golpe esperan su turno, no se pierden
     vigilar, _vigilar_a_las = None, 0     # corta a quien se le acabo el acceso
     casa = None                           # RedDeCasa, si solo se atiende en las redes de la persona
+    privada = None                        # RedPrivada, si ademas se puede entrar desde otra casa
 
     def __init__(self, direccion, manejador, ctx, anotar=None):
         self._ctx, self._anotar = ctx, anotar
@@ -200,8 +207,7 @@ class ServidorAgente(ThreadingHTTPServer):
             self.lugares.sale(lugar)
 
     def finish_request(self, request, client_address):
-        # fuera de las redes de la persona no se atiende a nadie mas que a esta misma PC
-        if self.casa and not es_local(client_address[0]) and not self.casa.en_casa():
+        if not self._se_atiende(request.getsockname()[0], client_address[0]):
             raise ConnectionAbortedError
         while True:
             try:
@@ -211,6 +217,12 @@ class ServidorAgente(ThreadingHTTPServer):
                 if not request.lugar.abierto:
                     raise
         super().finish_request(request, client_address)
+
+    def _se_atiende(self, propia, remota):
+        """Por la red privada, solo con su interruptor. Fuera de ella, nadie mas que esta misma PC si no se esta en casa."""
+        if self.privada and self.privada.es_de_ella(propia, remota):
+            return self.privada.atiende(propia, remota)
+        return not self.casa or es_local(remota) or self.casa.en_casa()
 
     def handle_error(self, request, client_address):
         e = sys.exc_info()[1]

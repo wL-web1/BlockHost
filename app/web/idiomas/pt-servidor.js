@@ -138,6 +138,8 @@ IDIOMAS.agregar("pt", {
   "Quedó desactivado, pero Minecraft todavía usa el archivo. Apaga el servidor y quítalo otra vez.": "Ficou desativado, mas o Minecraft ainda usa o arquivo. Desligue o servidor e remova de novo.",
   "Datapack quitado.": "Datapack removido.",
   "No se pudo tocar la carpeta del mundo. Prueba otra vez.": "Não foi possível mexer na pasta do mundo. Tente de novo.",
+  "Dejó entrar desde otra casa": "Permitiu entrar de outra casa",
+  "Dejó de permitir entrar desde otra casa": "Deixou de permitir entrar de outra casa",
   "Hizo una invitación para otra PC": "Fez um convite para outro PC",
   "Aceptó a una PC": "Aceitou um PC",
   "Rechazó a una PC": "Recusou um PC",

@@ -34,9 +34,9 @@ RUTAS = {
     DUENO: {"/api/ajustes_todos", "/api/avisos", "/api/instalar/detalle", "/api/instalar/eula", "/api/instalar/versiones", "/api/modpack/archivo", "/api/modpack/buscar",
             "/api/modpack/versiones", "/api/traer/archivo", "/api/traer/carpeta", "/api/version/revisar",
             "/api/afuera", "/api/datapacks/archivo", "/api/archivos", "/api/archivos/leer",
-            "/api/agente/aceptar", "/api/agente/bitacora", "/api/agente/codigo", "/api/agente/codigo_estado", "/api/agente/invitacion", "/api/agente/invitar", "/api/agente/pausar", "/api/agente/pcs", "/api/agente/permiso", "/api/agente/quitar", "/api/agente/red",
+            "/api/agente/aceptar", "/api/agente/bitacora", "/api/agente/codigo", "/api/agente/codigo_estado", "/api/agente/invitacion", "/api/agente/invitar", "/api/agente/pausar", "/api/agente/pcs", "/api/agente/permiso", "/api/agente/privada", "/api/agente/quitar", "/api/agente/red",
             # cada PC las contesta ella misma, sin pasar por el agente: desde otra no hacen falta
-            "/api/abrir_descargas", "/api/abrir_guia", "/api/actualizacion", "/api/agente/activar", "/api/agente/activar_remoto", "/api/agente/buscar", "/api/agente/emparejar",
+            "/api/abrir_descargas", "/api/abrir_guia", "/api/abrir_privada", "/api/actualizacion", "/api/agente/activar", "/api/agente/activar_remoto", "/api/agente/buscar", "/api/agente/emparejar",
             "/api/agente/estado_local", "/api/agente/olvidar", "/api/agente/prender", "/api/avisos/pc", "/api/buscar", "/api/login", "/api/logout", "/api/pin", "/api/prender",
             "/api/paquete/guardar", "/api/proyecto", "/api/proyecto/guardar", "/api/proyecto/tarea", "/api/reporte"},
 }
@@ -90,6 +90,7 @@ FRASES = {
     "pc_nueva": ("Entró una PC nueva", "permiso"), "acceso_quitado": ("Quitó el acceso a una PC", "nombre"), "acceso_pausado": ("Pausó el acceso de una PC", "nombre"),
     "acceso_reanudado": ("Le devolvió el acceso a una PC", "nombre"), "acceso_dejado": ("Dejó de ayudar", None), "permiso": ("Cambió el permiso de una PC", "nombre"), "codigo": ("Creó un código para otra PC", None),
     "invitacion": ("Hizo una invitación para otra PC", None), "acceso_dado": ("Aceptó a una PC", "nombre"), "acceso_rechazado": ("Rechazó a una PC", "nombre"),
+    "privada_si": ("Dejó entrar desde otra casa", None), "privada_no": ("Dejó de permitir entrar desde otra casa", None),
 }
 # estas acciones dicen lo que se hizo segun su dato, que ya no hace falta mostrar
 FRASES_SEGUN = {"start": "Prendió el servidor", "stop": "Apagó el servidor", "restart": "Reinició el servidor",

@@ -25,6 +25,7 @@ const LUGARES_BUSCADOR = {
   "servidor/energia": ["energia", "Reiniciar o apagar la PC", "energía"],
   "servidor/dormido": ["luna", "Servidor dormido", "apagar solo, ahorrar luz, sin jugadores"],
   "servidor/horarios": ["reloj", "Horarios", "reiniciar solo, prender solo, programar"],
+  "ayudantes": ["llave", "Ayudar desde otra casa", "red privada, tailscale, otra ciudad, lejos, vpn"],
   "ajustes/apariencia": ["sol", "Apariencia e idioma", "tema oscuro, claro, colores, inglés, portugués, tamaño de letra, modo experto"],
   "ajustes/avisos": ["campana", "Avisos", "discord, notificaciones"],
   "ajustes/seguridad": ["seguridad", "Seguridad", "pin, bloquear, contraseña, revisar"],

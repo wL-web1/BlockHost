@@ -52,7 +52,7 @@ VERSIONES = {"vanilla": _TODAS, "paper": _TODAS, "purpur": _TODAS[:9], "fabric":
 AGENTES = {"a1b2": "PC-SALA", "dormida": "PC-CUARTO", "huella": "PC-RARA"}
 # rutas que contestan aunque no haya un servidor abierto
 SIN_SESION = ("/api/ping", "/api/sesion", "/api/actualizacion", "/api/proyecto", "/api/registro", "/api/login", "/api/logout", "/api/buscar",
-              "/api/prender", "/api/pendientes", "/api/cabeza", "/api/imagen", "/api/abrir_descargas", "/api/abrir_guia", "/api/reporte")
+              "/api/prender", "/api/pendientes", "/api/cabeza", "/api/imagen", "/api/abrir_descargas", "/api/abrir_guia", "/api/abrir_privada", "/api/reporte")
 ACCIONES = {*S.ACCIONES_VARIOS, "servicio", "whitelist", "rol", "modo_jugador", "rcon", "mensaje", "expulsar", "teleport", "respaldo_ahora", "borrar_respaldo",
             "copiar_respaldo", "restaurar", "opciones_respaldos", "lugares_respaldos", "opciones_windows", "firewall_windows", "despertador", "seguir_despierto", "horarios", "puerto_bedrock", "abrir_guia_consolas", "aceptar_eula", "energia", "matar", "prioridad",
             "regla", "arreglar", "password", "nombre_mensajes", "ajustes_vivo", "lista_mundo", "mundo_renombrar", "mundo_borrar", "mundo_duplicar", "mundo_traer", "datapack_agregar", "datapack_estado", "datapack_quitar", "preparar_mundo", "archivo_guardar", "archivo_deshacer",
@@ -212,7 +212,7 @@ class Panel:
     """Un BlockHost de mentira con su estado en memoria. Se usa con `with` o con cerrar()."""
     ahora = AHORA
 
-    def __init__(self, modo="windows", servidor="prendido", vacio=False, guardados=(), linux=None, actualizacion=None, pendientes=(), puerto=0, otra_red=False, permiso="dueno", pide=False, vencida=False, fluidez="bien", sin_internet=False, paso="cerrado", pin=None, quieren=(), afuera="si", fijo=None, casa_antes="", tipo="fabric", novedades=(), con_modpack=False, varios=False, trabajo=None, bedrock=None, botones=(), discord=False, guia=False, preparar=None, fabric_viejo=False, dormir_en=None, medida=()):
+    def __init__(self, modo="windows", servidor="prendido", vacio=False, guardados=(), linux=None, actualizacion=None, pendientes=(), puerto=0, otra_red=False, permiso="dueno", pide=False, vencida=False, privada=False, fluidez="bien", sin_internet=False, paso="cerrado", pin=None, quieren=(), afuera="si", fijo=None, casa_antes="", tipo="fabric", novedades=(), con_modpack=False, varios=False, trabajo=None, bedrock=None, botones=(), discord=False, guia=False, preparar=None, fabric_viejo=False, dormir_en=None, medida=()):
         self.fabric_viejo = fabric_viejo
         self.preparar = {"tamano": "mediano", "mundo": "world", "pedido": "correr", "estado": "avanza", "pct": 34.6, "falta_s": 2160, "motivo": "", **preparar} if preparar else None
         if modo not in MODOS or servidor not in SERVIDOR:
@@ -279,6 +279,7 @@ class Panel:
         if vencida:
             self.pcs[1].update(vence=AHORA - DIA, vencida=True)
         self.codigo, self.fin, self.oferta = None, "", {"permiso": "ayudante", "puede": [], "dura": 604800}
+        self.privada = {"activa": privada, "instalado": privada, "conectado": False, "otras": 0}
         self.piden, self.espera = [{"id": "p1", "nombre": "PC-DE-ANA", "ya": False, **self.oferta}] if pide else [], False
         self.http = _Servidor(("127.0.0.1", puerto), _Manejador)
         self.http.panel = self
@@ -397,6 +398,10 @@ class Panel:
             return 409, {"error": "Esta PC está en una red que no es la tuya, así que nadie más puede controlarla.", "otra_red": True}
         self.codigo = "482915"
         return {"ok": True, "codigo": self.codigo, "expira_s": 300, "nombre": "PC-SALA"}
+
+    def poner_privada(self, d):
+        self.privada = {**self.privada, **d}
+        return {"ok": True, **self.privada}
 
     def invitar(self, d):
         r = self.dar_codigo(d)
@@ -888,6 +893,9 @@ RUTAS = {
     ("POST", "/api/prender"): _fijo({"ok": True, "mensaje": "Se mandó la señal para prender la PC."}),
     ("POST", "/api/buscar"): _fijo({"encontrados": [{"ip": "192.168.1.60", "nombre": "mini-pc", "propia": False}, {"ip": "192.168.1.50", "nombre": "PC-SALA", "propia": True}]}),
     ("POST", "/api/abrir_descargas"): OK,
+    ("POST", "/api/abrir_privada"): OK,
+    ("GET", "/api/agente/privada"): lambda p, d: p.privada,
+    ("POST", "/api/agente/privada"): Panel.poner_privada,
     ("POST", "/api/abrir_guia"): OK,
     ("POST", "/api/reporte"): Panel.reporte,
     ("POST", "/api/agente/buscar"): Panel.buscar_agentes,

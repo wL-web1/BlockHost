@@ -109,7 +109,7 @@ class PruebaDosPCs(unittest.TestCase):
         app.SESION.usar(app_sesion)
         self.srv_agente, self.estado = agente.crear_servidor(app, app.DATOS, puerto=0, host="127.0.0.1")
         threading.Thread(target=self.srv_agente.serve_forever, daemon=True).start()
-        self.anunciador = descubrir.Anunciador(lambda: agente.info_anuncio(app, self.estado), puerto=0)
+        self.anunciador = descubrir.Anunciador(lambda ip: agente.contestar_busqueda(app, self.estado, ip), puerto=0)
         self.anunciador.iniciar()
         self.puerto_udp = self.anunciador._sock.getsockname()[1]
 

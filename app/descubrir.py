@@ -14,7 +14,7 @@ _BUFFER = 2048  # mayor que MAX_PAQUETE para detectar paquetes largos sin error
 
 
 class Anunciador:
-    """Responde a las búsquedas de otras PCs con los datos de este agente."""
+    """Responde a las búsquedas de otras PCs con los datos de este agente. info(ip de quien pregunta) -> datos, o None para callar."""
 
     def __init__(self, info, puerto=PUERTO_UDP):
         self._info = info
@@ -64,8 +64,8 @@ class Anunciador:
         if not (isinstance(msg, dict) and msg.get("blockhost") == "buscar"
                 and msg.get("v") == 1):
             return
-        info = self._info()
-        if info is None:                  # no esta en su red de casa: como si no estuviera
+        info = self._info(origen[0])
+        if info is None:                  # a ese no se le contesta (no es su red de casa): como si no estuviera
             return
         resp = {"blockhost": "agente", "v": 1, **info}
         self._sock.sendto(json.dumps(resp).encode("utf-8"), origen)
@@ -98,8 +98,9 @@ def _destinos_por_defecto():
     return destinos
 
 
-def buscar(espera=1.5, puerto=PUERTO_UDP, destinos=None):
-    """Busca agentes; devuelve una respuesta por `id`, con la `ip` del remitente."""
+def buscar(espera=1.5, puerto=PUERTO_UDP, destinos=None, ademas=()):
+    """Busca agentes; devuelve una respuesta por `id`, con la `ip` del remitente.
+    ademas: direcciones sueltas a las que un aviso a toda la red no llega (las de la red privada)."""
     if destinos is None:
         destinos = _destinos_por_defecto()
     s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
@@ -107,7 +108,7 @@ def buscar(espera=1.5, puerto=PUERTO_UDP, destinos=None):
     try:
         s.bind(("", 0))
         paquete = json.dumps({"blockhost": "buscar", "v": 1}).encode("utf-8")
-        for d in destinos:
+        for d in dict.fromkeys([*destinos, *ademas]):
             try:
                 s.sendto(paquete, (d, puerto))
             except OSError:

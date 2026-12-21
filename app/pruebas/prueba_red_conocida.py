@@ -137,7 +137,7 @@ class PruebaAgente(Base):
 
     def test_no_contesta_busquedas_fuera_de_casa(self):
         s = mock.Mock()
-        a = descubrir.Anunciador(lambda: {"id": "x"} if self.casa.en_casa() else None)
+        a = descubrir.Anunciador(lambda ip: {"id": "x"} if self.casa.en_casa() else None)
         a._sock = s
         a._responder(b'{"blockhost": "buscar", "v": 1}', ("10.0.0.2", 5))
         self.assertEqual(s.sendto.call_count, 1)

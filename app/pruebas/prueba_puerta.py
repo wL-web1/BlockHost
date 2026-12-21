@@ -54,7 +54,7 @@ class PruebaLugares(unittest.TestCase):
         x = self.lugares.entra("10.0.0.2")
         self.lugares.identificada(x)
         self.lugares.desconocer("10.0.0.2")
-        self.assertEqual(self.lugares.entra("10.0.0.2").tipo, "extrana")
+        self.assertEqual(self.lugares.entra("10.0.0.2").clase, "extrana")
 
     def test_el_ritmo_y_su_memoria_tienen_tope(self):
         entraron = 0

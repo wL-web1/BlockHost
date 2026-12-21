@@ -12,6 +12,7 @@ import time
 import activar_remoto
 import descubrir
 import pareo
+import privada
 from actualizar import huellas_publicadas
 from nucleo import CONFIG, CONFIG_F, DATOS, HOST_OK, MAC_OK, RAIZ, REPO, SISTEMA, VERSION, anotar, cargar, guardar
 from red import _wol
@@ -127,10 +128,10 @@ def elegir_sesion_inicial():
 
 
 def buscar_agentes():
-    """PCs con BlockHost en la red (descubrimiento UDP), sin el agente de esta misma PC."""
+    """PCs con BlockHost en la red (descubrimiento UDP) y en la red privada, sin el agente de esta misma PC."""
     propio = cargar(os.path.join(DATOS, "agente.json"), {})
     propio = propio.get("id") if isinstance(propio, dict) else None
-    return [a for a in descubrir.buscar() if a.get("id") != propio]
+    return [a for a in descubrir.buscar(ademas=privada.leer()["equipos"]) if a.get("id") != propio]
 
 
 def _id_pc():
