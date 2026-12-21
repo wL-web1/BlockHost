@@ -96,7 +96,7 @@ definir("inicio", {
     if (this.instalado !== true && viejo("instHora", this.instalado === false ? 5000 : 60000))
       api("/api/instalado", {}).then(i => { this.instalado = !!(i.instalado || i.carpeta || i.servicio); }).catch(() => { this.instalado ??= null; })
         .then(() => { if (ultimoEstado) this.pintarMc(ultimoEstado); verFabric(); });
-    if (((this.p || {}).direcciones || []).some(d => d.nota === Paso.nota) && viejo("pasoHora", 1800000)) Paso.revisar().catch(() => {});
+    if (((this.p || {}).direcciones || []).some(d => [Paso.nota, Fijo.nota].includes(d.nota) || IP_SUELTA.test(d.direccion) && esDirInternet(d)) && viejo("pasoHora", 1800000)) Paso.revisar().catch(() => {});
     verFabric();
     if (viejo("botHora", 60000)) Botones.cargar();
     if (viejo("jugHora", 30000)) api("/api/jugadores").then(j => { ultimosJugadores = j; luego(); }).catch(() => {});

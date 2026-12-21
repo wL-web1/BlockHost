@@ -32,7 +32,7 @@ FRASES = {
     "teleport": ("Teletransportó a un jugador", "jugador"), "modo_jugador": ("Cambió el modo de un jugador", "nombre"), "rol": ("Cambió los permisos de un jugador", "nombre"),
     "whitelist": ("Cambió la lista blanca", "nombre"), "lista_mundo": ("Cambió la lista blanca de un mundo", "nombre"), "regla": ("Cambió una regla del mundo", "nombre"),
     "boton": ("Usó un botón propio", None), "botones_guardar": ("Cambió los botones propios", None), "avisos_guardar": ("Cambió los avisos", None), "avisos_probar": ("Probó los avisos", None),
-    "afuera_permiso": ("Cambió el permiso para comprobar desde internet", None),
+    "nombre_fijo": ("Cambió el nombre fijo para entrar", None), "afuera_permiso": ("Cambió el permiso para comprobar desde internet", None),
     "rcon": ("Usó la consola", "comando"), "respaldo_ahora": ("Hizo un respaldo", None), "restaurar": ("Restauró un respaldo", "archivo"),
     "borrar_respaldo": ("Borró un respaldo", "archivo"), "opciones_respaldos": ("Cambió las opciones de los respaldos", None), "lugares_respaldos": ("Cambió dónde se guardan los respaldos", None), "ajustes_vivo": ("Cambió los ajustes del servidor", None), "ajustes_servidor": ("Cambió los ajustes del servidor", None),
     "ajustes_todos": ("Cambió los ajustes del servidor", None),

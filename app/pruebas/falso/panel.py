@@ -55,7 +55,7 @@ ACCIONES = {*S.ACCIONES_VARIOS, "servicio", "whitelist", "rol", "modo_jugador", 
             "copiar_respaldo", "restaurar", "opciones_respaldos", "lugares_respaldos", "opciones_windows", "firewall_windows", "despertador", "seguir_despierto", "horarios", "puerto_bedrock", "abrir_guia_consolas", "aceptar_eula", "energia", "matar", "prioridad",
             "regla", "arreglar", "password", "nombre_mensajes", "ajustes_vivo", "lista_mundo", "mundo_renombrar", "mundo_borrar", "mundo_duplicar", "mundo_traer",
             "mod_borrar", "mods_actualizar", "pendientes_aplicar", "pendientes_quitar", "instalar_servidor", "cambiar_version", "abrir_pagina_blockhost", "reiniciar_actualizacion", "actualizar_solo", "descargar_actualizacion", "paso", "abrir_tunel",
-            "afuera_permiso", "boton", "botones_guardar", "avisos_guardar", "avisos_probar",
+            "afuera_permiso", "nombre_fijo", "abrir_nombre_fijo", "boton", "botones_guardar", "avisos_guardar", "avisos_probar",
             *S.CON_REINICIO}
 
 
@@ -201,7 +201,7 @@ class Panel:
     """Un BlockHost de mentira con su estado en memoria. Se usa con `with` o con cerrar()."""
     ahora = AHORA
 
-    def __init__(self, modo="windows", servidor="prendido", vacio=False, guardados=(), linux=None, actualizacion=None, pendientes=(), puerto=0, otra_red=False, permiso="dueno", fluidez="bien", sin_internet=False, paso="cerrado", pin=None, quieren=(), afuera="si", tipo="fabric", novedades=(), con_modpack=False, varios=False, trabajo=None, bedrock=None, botones=(), discord=False, guia=False, fabric_viejo=False, dormir_en=None):
+    def __init__(self, modo="windows", servidor="prendido", vacio=False, guardados=(), linux=None, actualizacion=None, pendientes=(), puerto=0, otra_red=False, permiso="dueno", fluidez="bien", sin_internet=False, paso="cerrado", pin=None, quieren=(), afuera="si", fijo=None, casa_antes="", tipo="fabric", novedades=(), con_modpack=False, varios=False, trabajo=None, bedrock=None, botones=(), discord=False, guia=False, fabric_viejo=False, dormir_en=None):
         self.fabric_viejo = fabric_viejo
         if modo not in MODOS or servidor not in SERVIDOR:
             raise ValueError(f"modo {MODOS} y servidor {SERVIDOR}")
@@ -231,6 +231,7 @@ class Panel:
         self.errores, self.llamadas, self._cerrojo = {}, [], threading.Lock()
         self.jugadores = {k: [] for k in _jugadores()} if vacio else _jugadores()
         self.lista_activa = not vacio
+        self.casa, self.fijo = "203.0.113.9", fijo          # la direccion de internet de la casa, y el nombre fijo
         self.afuera_si, self.afuera = False, afuera          # el permiso, y lo que diria el servicio: "si", "no" o "duda"
         self.quieren = list(quieren)            # nombres que quisieron entrar sin estar en la lista blanca
         self.mods, self.apagados = ([], []) if vacio or tipo == "vanilla" else _plugins() if tipo == "paper" else _mods()
@@ -241,6 +242,8 @@ class Panel:
         self.proyecto = {"nombre": "Mi servidor", "direcciones": []} if vacio else {"nombre": "Los primos", "direcciones": [
             {"para": "Java por internet", "direccion": "los-primos.gl.joinmc.link", "puerto": "", "nota": "La que se comparte"},
             {"para": "Java (en casa)", "direccion": "192.168.1.50", "puerto": "25565", "nota": "Solo conectado a la misma red"}]}
+        if casa_antes:          # BlockHost abrio la entrada y despues la compania de internet cambio la direccion
+            self.proyecto["direcciones"].append({"para": "Java (por internet)", "direccion": casa_antes, "puerto": "25565", "nota": "Entrada abierta en tu router"})
         self.sugeridas = [{"para": "Java (en casa)", "direccion": "192.168.1.50", "puerto": "25565", "nota": "Solo conectado a la misma red"}]
         self.opciones = {"inicio": True, "sin_sesion": False, "encerrado": True, "no_dormir": True, "nunca_dormir": False, "respaldo_diario": not vacio, "hora_respaldo": "04:00"}
         self.ultimo_horario = None if vacio else {"que": "reinicio", "hora": AHORA - 48600, "como": "tarde" if modo == "remoto" else "hecho"}
@@ -575,7 +578,8 @@ class Panel:
                                     "cuando": d["cuando"], "creado": AHORA})
             return {"ok": True, "mensaje": "Guardado como pendiente."}
         cambio = getattr(self, "_a_" + tipo, None)
-        return {"ok": True, "mensaje": (cambio(d) if cambio else None) or "Hecho."}
+        dice = cambio(d) if cambio else None
+        return {"ok": False, "mensaje": dice[1]} if isinstance(dice, tuple) else {"ok": True, "mensaje": dice or "Hecho."}
 
     def _a_mods_actualizar(self, d):
         self.novedades = [n for n in self.novedades if n["archivo"] not in d["archivos"]]
@@ -602,7 +606,15 @@ class Panel:
     def ver_paso(self, d):
         abierto = self.paso == "abierto"
         return {"estado": self.paso, "texto": S.PASO_MENSAJES.get(self.paso, "") if self.paso in ("sin_router", "proveedor", "ocupado") else "",
-                "ip": "203.0.113.9" if abierto else "", "puerto": "25565" if abierto else ""}
+                "casa": self.casa if self.paso in ("abierto", "cerrado") else "", "fijo": self.fijo, "ip": self.casa if abierto else "", "puerto": "25565" if abierto else ""}
+
+    def _a_nombre_fijo(self, d):
+        if d.get("quitar"):
+            self.fijo = None
+            return
+        if d["codigo"] == "malo":
+            return 1, S.NO_SIRVE
+        self.fijo = {"servicio": d["servicio"], "nombre": d["nombre"], "problema": "", "listo": True}
 
     def ver_tunel(self, d):
         return self.tunel

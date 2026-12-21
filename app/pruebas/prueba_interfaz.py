@@ -97,6 +97,7 @@ REPORTAR = ("[data-tema=reporte]", "#temaAyuda .btn")
 CELULAR = (INVITAR, "#tab-celular")
 BOTONES = ({"nombre": "Hacer de día", "comando": "time set day", "ayudante": True}, {"nombre": "Quitar la lluvia", "comando": "weather clear"},
            {"nombre": "A dormir", "comando": "say A dormir, ya es tarde", "confirmar": True})
+FIJO_MALO = {"servicio": "duckdns", "nombre": "primos.duckdns.org", "problema": "El nombre o el código no son correctos. Cópialos otra vez.", "listo": False}
 PANTALLAS = (
     # ---- la entrada
     Pantalla("entrada", "entrada-pregunta", "#bvPregunta", modo="entrada", angosta=True),
@@ -235,6 +236,10 @@ PANTALLAS = (
     Pantalla("invitar", "invitar-modpack", "#paraJugar .fila-dir", INVITAR, con_modpack=True, angosta=True),
     Pantalla("invitar", "invitar-afuera", "#desdeAfuera .alerta.AVISO", INVITAR, "#desdeAfuera .btn", "#modal .botones .btn:last-child", paso="abierto", afuera="no", angosta=True),
     Pantalla("invitar", "invitar-afuera-permiso", VENTANA, INVITAR, "#desdeAfuera .btn", paso="abierto"),
+    Pantalla("inicio", "inicio-direccion-nueva", "#bannerCambio", paso="abierto", casa_antes="203.0.113.5", angosta=True),
+    Pantalla("invitar", "invitar-nombre-fijo", "#pasosFijo .fila-tunel", INVITAR, "#otraCasa .mas-detalles summary", paso="abierto", angosta=True),
+    Pantalla("invitar", "invitar-nombre-fijo-dynu", "#pasosFijo .paso-tunel:nth-child(4)", INVITAR, "#otraCasa .mas-detalles summary", "#tab-dynu", paso="abierto"),
+    Pantalla("invitar", "invitar-nombre-fijo-malo", "#otraCasa .alerta.AVISO", INVITAR, paso="abierto", fijo=FIJO_MALO, angosta=True),
     Pantalla("invitar", "invitar-paquete", "#paqueteAmigos .ayuda-pasos", INVITAR, "#paqueteAmigos .btn", paso="abierto", angosta=True),
     Pantalla("invitar", "invitar-tunel-malo", ".error-campo", INVITAR, (".fila-tunel input", "hola"), ".fila-tunel .btn", paso="sin_router", vacio=True, angosta=True),
     Pantalla("invitar", "invitar-tunel", ".pasos-tunel", INVITAR, paso="sin_router", vacio=True, angosta=True),

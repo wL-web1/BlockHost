@@ -7,10 +7,11 @@ const Paso = {
   async revisar() { const r = await api("/api/paso"); await this.anotar(r); return r; },
   async anotar(r) {
     if (!["abierto", "cerrado", "proveedor"].includes(r.estado)) return;       // no contesto: no se sabe, no se toca nada
-    const p = await api("/api/proyecto"), antes = p.direcciones || [];
+    const p = await api("/api/proyecto"), antes = p.direcciones || [], casa = r.fijo && r.fijo.listo ? r.fijo.nombre : r.ip;
     const nuevas = antes.filter(d => d.nota !== this.nota);
-    if (r.estado === "abierto") nuevas.push({ para: "Java (por internet)", direccion: r.ip, puerto: r.puerto, nota: this.nota });
-    if (r.estado === "abierto" && r.bedrock) nuevas.push({ para: "Bedrock (por internet)", direccion: r.ip, puerto: r.bedrock, nota: this.nota });
+    Cambio.mirar(r, antes, nuevas);
+    if (r.estado === "abierto") nuevas.push({ para: "Java (por internet)", direccion: casa, puerto: r.puerto, nota: this.nota });
+    if (r.estado === "abierto" && r.bedrock) nuevas.push({ para: "Bedrock (por internet)", direccion: casa, puerto: r.bedrock, nota: this.nota });
     if (JSON.stringify(nuevas) === JSON.stringify(antes) || nuevas.length > 12) return;
     await api("/api/proyecto/guardar", { nombre: p.nombre, direcciones: nuevas });
     PAGINAS.inicio.p = await api("/api/proyecto"); PAGINAS.inicio.pintarDirs();
@@ -21,7 +22,7 @@ const QR_LARGO = 106;          // letras que caben en el dibujo (qr.js)
 // cada direccion es de una de las dos: la de consola y celular se usa con otro puerto y en otro Minecraft
 const esBedrock = d => /bedrock|celular|consola|phone|console/i.test(d.para || "") || String(d.puerto) === "19132";
 // las que puso BlockHost se leen en el idioma de la app; las que escribio la persona se quedan como estan
-const esPropia = d => !!d.auto || [Paso.nota, Tunel.nota].includes(d.nota);
+const esPropia = d => !!d.auto || [Paso.nota, Tunel.nota, Fijo.nota].includes(d.nota);
 const nombreDir = d => esPropia(d) ? tr(d.para) : d.para;
 const notaDir = d => esPropia(d) ? tr(d.nota) : d.nota;
 
@@ -150,14 +151,14 @@ definir("invitar", {
     this.pintarDirs(); Afuera.mostrar(this.direcciones()[0], this.enCelular());
     const cel = this.enCelular();
     if (r.estado === "abierto") return vaciar(this.fuera,
-      alerta("OK", "La entrada está abierta", "Tus amigos entran con la dirección de arriba. Si tu compañía de internet la cambia, aquí sale la nueva."),
+      alerta("OK", "La entrada está abierta", "Tus amigos entran con la dirección de arriba. Si tu compañía de internet la cambia, aquí sale la nueva."), Fijo.pintar(r, this.p),
       pie(boton("Cerrar la entrada", "candado", "gris solo-dueno", () => this.cambiar(false))));
     const tunel = await Tunel.pintar(cel, this.p, r.texto, r.estado === "cerrado");
     if (!sigue()) return;
     const router = r.estado !== "cerrado" ? [] : [el("p", {}, "BlockHost puede abrir la entrada en tu router. Solo se abre Minecraft, nada más de tu PC."),
       pie(boton("Abrir la entrada", "enlace", "solo-dueno", () => this.cambiar(true)))];
-    if (!Tunel.hay(this.p, cel)) return vaciar(this.fuera, router, tunel);
-    vaciar(this.fuera, tunel, router.length ? masDetalles("Usar la entrada de tu router", ...router) : null);
+    if (!Tunel.hay(this.p, cel)) return vaciar(this.fuera, router, tunel, Fijo.pintar(r, this.p));
+    vaciar(this.fuera, tunel, router.length ? masDetalles("Usar la entrada de tu router", ...router) : null, Fijo.pintar(r, this.p));
   },
   async cambiar(abrir) {
     if (!abrir && !await confirmar("Cerrar la entrada", "Tus amigos de otras casas ya no podrán entrar.", true)) return;

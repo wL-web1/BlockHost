@@ -4,6 +4,7 @@ import re
 import threading
 import time
 
+import nombre_fijo
 from lugar import EN_USO
 from nucleo import OPCION_RARA, anotar
 from sesiones import SESION
@@ -50,8 +51,8 @@ def _router(*orden):
 
 def ver_paso():
     r = _router("ver")
-    e = r["estado"]
-    return {"estado": e, "texto": PASO_MENSAJES[e] if e in ("sin_router", "proveedor", "ocupado") else "",
+    e, casa = r["estado"], r.get("ip") or ""
+    return {"estado": e, "casa": casa, "fijo": nombre_fijo.al_dia(casa) if e != "proveedor" else nombre_fijo.ver(), "texto": PASO_MENSAJES[e] if e in ("sin_router", "proveedor", "ocupado") else "",
             "ip": r["ip"] if e == "abierto" else "", "puerto": str(r["puerto"]) if e == "abierto" else "", "bedrock": str(r.get("bedrock") or "")}
 
 
@@ -64,6 +65,17 @@ def cambiar_paso(d):
     return 0 if r["ok"] else 1, PASO_MENSAJES[r["estado"]]
 
 
+def cambiar_nombre(d):
+    """Pone o quita el nombre fijo (nombre_fijo.py)."""
+    if d.get("quitar") is True:
+        return nombre_fijo.quitar()
+    nombre_fijo.revisar(d)          # lo mal escrito se dice sin ir al router
+    r = _router("ver")
+    if r["estado"] == "proveedor":
+        raise ValueError("Tu compañía de internet no deja entrar directo a tu casa, así que un nombre fijo no sirve. Usa un túnel.")
+    return nombre_fijo.guardar(d, r.get("ip") or "")
+
+
 def mantener_paso():
     """Un router que se reinicia olvida la entrada: cada media hora se comprueba y se vuelve a abrir (solo si la persona la abrio)."""
     while True:
@@ -72,6 +84,8 @@ def mantener_paso():
             if SESION._pw is not None and SESION.modo != "agente":        # con agente, lo hace la PC del servidor
                 with EN_USO.usando():
                     _router("mantener-todos")
+                    if nombre_fijo.ver():
+                        ver_paso()          # de paso le avisa al nombre fijo si cambio la direccion
         except Exception as e:
             anotar(f"router: no se pudo comprobar la entrada ({type(e).__name__})")
         ROUTER_YA.wait(CADA_S)

@@ -20,9 +20,10 @@ from nucleo import (
     CONFIG, CONFIG_F, COPIAS_PC, DIMENSIONES, MODOS_JUEGO, NOMBRE_OK, OPCION_RARA, OPERACION, REGLAS_OK, RESPALDO_OK, SERVICIOS,
     anotar, guardar,
 )
+import nombre_fijo
 from ordenes import _gm, _ints, _jugador, _lista_agregar, _lista_blanca_activa, _lista_quitar, _mc, _mc_windows, _num, _rcon, _texto
 import progreso
-from paso import cambiar_paso, pagina_tunel
+from paso import cambiar_nombre, cambiar_paso, pagina_tunel
 from red import _wol, red_casa
 from respaldos import cambiar_lugares, poner_opciones, traer_de
 from seguridad import ARREGLOS, arreglar_windows
@@ -48,7 +49,7 @@ def _restaurar(archivo):
         return SESION.root(f"bash /home/{SESION.usuario}/BlockHost/restaurar.sh {shlex.quote(ruta)}", timeout=1800)
 
 
-PROPIAS = {"boton": tocar_boton, "botones_guardar": guardar_botones, "avisos_guardar": guardar_avisos, "avisos_probar": probar_discord, "afuera_permiso": poner_permiso}
+PROPIAS = {"boton": tocar_boton, "botones_guardar": guardar_botones, "avisos_guardar": guardar_avisos, "avisos_probar": probar_discord, "afuera_permiso": poner_permiso, "nombre_fijo": cambiar_nombre}
 
 
 def accion(d):
@@ -70,6 +71,9 @@ def accion(d):
     if tipo == "abrir_pagina_blockhost":
         abrir_url(buscar_actualizacion()["url"])
         return 0, "Abriendo la página de BlockHost..."
+    if tipo == "abrir_nombre_fijo":
+        abrir_url(nombre_fijo.pagina(d.get("pagina")))
+        return 0, "Abriendo la página..."
     if tipo == "abrir_tunel":
         abrir_url(pagina_tunel(d.get("pagina", "bajar")))
         return 0, "Abriendo la página de playit.gg..."

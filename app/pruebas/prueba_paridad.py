@@ -79,7 +79,10 @@ class TodoFunciona(ConCasa):
         actual = [None]
         self.poner(sesion, "ejecutar", mirar)
         self.poner(sesion, "root", lambda s, comando, *a, **k: faltan.append((actual[0], comando)) or (1, "", no))
-        acciones = sorted(panel.ACCIONES - SOLO_LINUX - {"actualizar_blockhost", "reiniciar_actualizacion", "descargar_actualizacion", "abrir_pagina_blockhost", "abrir_tunel", "abrir_guia_consolas", "instalar_servidor", "cambiar_version"})
+        acciones = sorted(panel.ACCIONES - SOLO_LINUX - {"actualizar_blockhost", "reiniciar_actualizacion", "descargar_actualizacion", "abrir_pagina_blockhost", "abrir_tunel", "abrir_nombre_fijo", "abrir_guia_consolas", "instalar_servidor", "cambiar_version"})
+        navegador = mock.patch("webbrowser.open")          # que ninguna abra el navegador de verdad
+        navegador.start()
+        self.addCleanup(navegador.stop)
         for tipo in acciones:
             actual[0] = tipo
             try:
