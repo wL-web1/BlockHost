@@ -828,6 +828,8 @@ IDIOMAS.agregar("pt", {
   "Servidor borrado.": "Servidor excluído.",
   "Ya tienes muchos servidores en esta PC. Borra uno para crear otro.": "Você já tem muitos servidores neste PC. Exclua um para criar outro.",
   "No se pudo hacer el último respaldo, así que no se borró nada.": "Não foi possível fazer o último backup, então nada foi excluído.",
+  "Otro programa está prendiendo este servidor. Prueba otra vez en un momento.": "Outro programa está ligando este servidor. Tente de novo daqui a pouco.",
+  "Ese servidor usa la carpeta de otro, así que no se borró nada.": "Esse servidor usa a pasta de outro, então nada foi excluído.",
   "Otro programa está usando la carpeta del servidor. Ciérralo y prueba otra vez.": "Outro programa está usando a pasta do servidor. Feche e tente de novo.",
   "Apaga el servidor antes de borrarlo.": "Desligue o servidor antes de excluir.",
   "Trajo un mundo": "Trouxe um mundo",

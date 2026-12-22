@@ -173,13 +173,7 @@ def _leer():
 
 
 def _guardar(d):
-    os.makedirs(os.path.dirname(GUARDADO), exist_ok=True)
-    tmp = GUARDADO + ".tmp"
-    with open(tmp, "w", encoding="utf-8") as f:
-        json.dump(d, f)
-        f.flush()
-        os.fsync(f.fileno())
-    os.replace(tmp, GUARDADO)
+    perfil.escribir_json(GUARDADO, d)
 
 
 def _publica(ip):
@@ -252,14 +246,20 @@ def hacer(que, puerto=None, sin_lista=False):
             if e["estado"] == "abierto":
                 e["bedrock"] = _bedrock(router, consolas, guardado.get("bedrock"))
                 _guardar({"version": 1, "abierto": True, "puerto": puerto, "ip": e["ip"], "bedrock": consolas or guardado.get("bedrock")})
-        elif que == "cerrar":
-            for p in {puerto, viejo} - {None}:
-                if router is not None and router.duenno(p) == router.mi_ip:             # la de otra PC no se toca
+        elif que == "cerrar" and router is not None:          # sin router que conteste sigue abierta (UPnP la deja para siempre)
+            nuestras, b_viejo = {puerto, viejo} - {None}, guardado.get("bedrock") or consolas
+            for p in nuestras:
+                if router.duenno(p) == router.mi_ip:             # la de otra PC no se toca
                     router.cerrar(p)
-            if router is not None:
-                _bedrock(router, None, guardado.get("bedrock") or consolas)
-            _guardar({"version": 1, "abierto": False})
-            e = {"estado": "cerrado"} if router is not None else e
+            _bedrock(router, None, b_viejo)
+            quedan = [p for p in nuestras if router.duenno(p) == router.mi_ip] + \
+                     [b_viejo for por in ("TCP", "UDP") if b_viejo and router.duenno(b_viejo, por) == router.mi_ip]
+            if quedan:                    # el router dijo que si pero sigue ahi: no se guarda como cerrada
+                print(f"router: {sorted(set(quedan))}", file=sys.stderr)
+                e = {"estado": "sin_router"}
+            else:
+                _guardar({"version": 1, "abierto": False})
+                e = {"estado": "cerrado"}
         elif que == "ver" and e["estado"] == "abierto":
             e["bedrock"] = consolas if _bedrock_abierto(router, consolas) else None
     except ErrorRouter as x:

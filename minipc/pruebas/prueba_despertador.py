@@ -563,6 +563,36 @@ class PruebaConfig(Base):
             self.assertEqual(json.load(f), {"a": 2})
         self.assertEqual([n for n in os.listdir(self.tmp) if n.endswith(".tmp")], [])
 
+    def test_escribir_en_casa_crea_lo_que_falta(self):
+        ruta = os.path.join(self.tmp, "nueva", "BlockHost", "x.json")
+        D.escribir_en_casa(ruta, '{"a":1}')
+        with open(ruta) as f:
+            self.assertEqual(json.load(f), {"a": 1})
+        D.borrar_en_casa(ruta)
+        self.assertEqual(os.listdir(os.path.dirname(ruta)), [])
+
+    @unittest.skipUnless(D.SIN_ENLACES, "en Windows no escribe root")
+    def test_root_no_sigue_un_enlace_que_puso_la_persona(self):
+        """~/BlockHost -> /etc: root escribiria sus archivos (de la persona) en otra carpeta."""
+        otro, casa = os.path.join(self.tmp, "otro"), os.path.join(self.tmp, "casa2")
+        os.makedirs(otro)
+        os.makedirs(os.path.join(casa, "minecraft-server"))
+        os.symlink(otro, os.path.join(casa, "BlockHost"))
+        with open(os.path.join(otro, "despertador-estado.json"), "w") as f:
+            f.write("de otro")
+        with self.assertRaises(OSError):
+            D.escribir_en_casa(os.path.join(casa, "BlockHost", "config.json"), "{}")
+        with self.assertRaises(OSError):
+            D.borrar_en_casa(os.path.join(casa, "BlockHost", "despertador-estado.json"))
+        dijo = []
+        d = D.Demonio("nova", casa, ejecutar_systemctl=self.sc, reloj=self.reloj, ping=self.ping_falso,
+                      ruta_bandera=os.path.join(self.tmp, "b2"), ruta_run=os.path.join(self.tmp, "r2.json"), log=dijo.append)
+        d.guardar()
+        self.assertEqual(sorted(os.listdir(otro)), ["despertador-estado.json"])
+        with open(os.path.join(otro, "despertador-estado.json")) as f:
+            self.assertEqual(f.read(), "de otro")
+        self.assertTrue(any("no se pudo guardar" in x for x in dijo))
+
     def test_estado_cli_no_instalado(self):
         r = D.cmd_estado(ejecutar=self.sc, ruta_unidad=os.path.join(self.tmp, "no.service"), home=self.home)
         self.assertEqual(r["instalado"], False)

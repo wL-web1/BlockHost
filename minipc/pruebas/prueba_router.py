@@ -152,6 +152,26 @@ class PruebaRouter(unittest.TestCase):
         R.hacer("mantener")
         self.assertEqual(list(r.entradas), [25580])
 
+    def test_cerrar_sin_que_conteste_el_router_no_la_da_por_cerrada(self):
+        """UPnP sin tiempo de vida deja la entrada para siempre: si el router no contesto, sigue abierta y se dice."""
+        r = self.con()
+        R.hacer("abrir")
+        with mock.patch.object(R, "BUSCAR", ("127.0.0.1", 9)):
+            d = R.hacer("cerrar")
+        self.assertEqual((d["ok"], d["estado"]), (False, "sin_router"))
+        self.assertEqual(R._leer()["abierto"], True)
+        self.assertEqual(r.entradas, {25570: "127.0.0.1"})
+        self.assertTrue(R.hacer("cerrar")["ok"])          # cuando contesta, se cierra de verdad
+        self.assertEqual((r.entradas, R._leer()["abierto"]), ({}, False))
+
+    def test_si_el_router_dice_que_si_pero_no_la_cierra(self):
+        r = self.con()
+        R.hacer("abrir")
+        with mock.patch.object(R.Router, "cerrar", lambda *a, **k: None):
+            self.assertFalse(R.hacer("cerrar")["ok"])
+        self.assertEqual(R._leer()["abierto"], True)
+        self.assertEqual(r.entradas, {25570: "127.0.0.1"})
+
     def test_la_entrada_de_otra_pc_no_se_toca(self):
         r = self.con()
         r.entradas[25570] = "192.168.1.77"

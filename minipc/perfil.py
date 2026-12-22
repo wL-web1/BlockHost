@@ -12,6 +12,7 @@ Que servidor es lo dice BLOCKHOST_SERVIDOR=ID; sin eso, el primero. Los puertos 
 import json
 import os
 import re
+import tempfile
 from typing import NamedTuple
 
 CARPETA, DATOS, RESPALDOS = "minecraft-server", "BlockHost", "respaldos"
@@ -34,7 +35,8 @@ class Perfil(NamedTuple):
 
     @property
     def carpeta(self):
-        return os.environ.get("NOVAMC_DIR") or os.path.join(self.casa, CARPETA)
+        propia = os.environ.get("NOVAMC_DIR") if self.id == PRINCIPAL else None     # la de siempre, solo para el primero
+        return propia or os.path.join(self.casa, CARPETA)
 
     @property
     def datos(self):
@@ -126,6 +128,26 @@ def actual(hogar=None, ident=None):
     if ident == PRINCIPAL:
         return _de_ficha({"id": PRINCIPAL}, hogar)
     raise ValueError("Ese servidor ya no está en la lista.")
+
+
+def escribir_json(ruta, datos, **como):
+    """Guarda `datos` de una vez: un temporal propio en la misma carpeta y luego os.replace.
+    Si se va la luz queda el archivo de antes o el nuevo, nunca medio; y dos que guardan a la vez no se pisan el temporal."""
+    carpeta = os.path.dirname(ruta) or "."
+    os.makedirs(carpeta, exist_ok=True)
+    fd, tmp = tempfile.mkstemp(prefix=os.path.basename(ruta) + ".", suffix=".tmp", dir=carpeta)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            json.dump(datos, f, **como)
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(tmp, ruta)
+    except BaseException:
+        try:
+            os.remove(tmp)
+        except OSError:
+            pass
+        raise
 
 
 def leer_props(carpeta):

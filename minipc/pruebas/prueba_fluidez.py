@@ -71,6 +71,25 @@ class PruebaMedidas(unittest.TestCase):
         for texto, mb in (("java -Xms1G -Xmx4G -jar x", 4096), ("java -Xmx2500M", 2500), ("java -jar x", None)):
             self.assertEqual(fluidez._mb(texto), mb)
 
+    def _linux(self, principal_pid):
+        procesos = [{"pid": 100, "ppid": 1, "nombre": "java", "cmd": "java -Xmx2G -jar server.jar", "cpu_pct": 50.0},
+                    {"pid": 200, "ppid": 1, "nombre": "java", "cmd": "java -Xmx6G -jar server.jar", "cpu_pct": 5.0}]
+        with mock.patch.object(fluidez.novamc, "lista_procesos", return_value={"procesos": procesos, "cpu_total_pct": 60, "memoria": {"disponible_mb": 4000, "total_mb": 16000}}), \
+                mock.patch.object(fluidez.novamc, "uso_cpu", return_value={"iowait_pct": 0}), mock.patch.object(fluidez.novamc, "temperaturas", return_value={"max_c": 50}), \
+                mock.patch.object(fluidez.novamc, "PERFIL", fluidez.novamc.PERFIL._replace(servicio="minecraft-amigos")), \
+                mock.patch.object(fluidez.novamc, "cmd", side_effect=lambda *a, **k: str(principal_pid) if "minecraft-amigos" in a else "999") as cmd:
+            m = fluidez._pc_linux()
+        return m, cmd
+
+    def test_en_linux_mide_el_java_de_este_servidor(self):
+        """Con dos servidores en la PC, el otro Java cuenta como otro programa."""
+        m, _ = self._linux(200)
+        self.assertEqual((m["encendido"], m["xmx_mb"], m["otro_programa"]), (True, 6144, "java"))
+
+    def test_en_linux_si_este_esta_apagado_no_mira_el_de_otro(self):
+        m, _ = self._linux(0)
+        self.assertFalse(m["encendido"])
+
     def test_mide_esta_pc_sin_servidor(self):
         if sys.platform.startswith("win"):               # sin mirar si hay un servidor de verdad en esta PC
             import winsrv

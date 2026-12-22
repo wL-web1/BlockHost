@@ -24,7 +24,8 @@ MAX_NOMBRE, MAX_SERVIDORES, MAX_ID = 40, 12, 24
 RESPALDO_S = 3600
 # en el primero, sus datos comparten carpeta con los programas de BlockHost: solo se borra lo que es de un servidor
 DEL_SERVIDOR = re.compile(r"arranque\.json\.borrando|(?:arranque|caidas|cambiando|config|instalacion|opciones-instalacion|opciones-windows|reemplazo|router|bedrock|encierro|despertador-estado|dormido|horarios|horarios-estado)\.json"
-                          r"|instalacion.*\.log|guardian\.log.*|(?:guardian|servidor)\.pid|parado|soltar-puerto|horario-en-marcha|cambio-en-curso|modpack\.mrpack")
+                          r"|instalacion.*\.log|guardian\.log.*|(?:guardian|servidor)\.pid|parado|soltar-puerto|horario-en-marcha|cambio-en-curso|modpack\.mrpack"
+                          r"|(?:prendiendo|guardian)\.lock|respaldo-diario\.log")
 
 
 class NoSePuede(ValueError):
@@ -49,13 +50,7 @@ def _fichas():
 
 
 def _guardar(fichas):
-    ruta = perfil.registro()
-    os.makedirs(os.path.dirname(ruta), exist_ok=True)
-    with open(ruta + ".tmp", "w", encoding="utf-8") as f:
-        json.dump({"version": perfil.VERSION, "servidores": fichas}, f, ensure_ascii=False, indent=1)
-        f.flush()
-        os.fsync(f.fileno())
-    os.replace(ruta + ".tmp", ruta)
+    perfil.escribir_json(perfil.registro(), {"version": perfil.VERSION, "servidores": fichas}, ensure_ascii=False, indent=1)
 
 
 def _nombre_ok(nombre):
@@ -189,8 +184,14 @@ def _borrar_carpeta(ruta):
     shutil.rmtree(aparte, ignore_errors=True)
 
 
+def _misma(a, b):
+    return os.path.normcase(os.path.realpath(a)) == os.path.normcase(os.path.realpath(b))
+
+
 def quitar(ident):
     p = perfil.actual(ident=ident)
+    if p.id != perfil.PRINCIPAL and any(_misma(p.carpeta, o.carpeta) or _misma(p.datos, o.datos) for o in perfil.todos() + [perfil.actual(ident=perfil.PRINCIPAL)] if o.id != p.id):
+        raise NoSePuede("Ese servidor usa la carpeta de otro, así que no se borró nada.")
     if p.id in _prendidos([p]):
         raise NoSePuede("Apaga el servidor antes de borrarlo.")
     hay = _hay_algo(p.carpeta)
@@ -210,7 +211,10 @@ def quitar(ident):
     if p.id == perfil.PRINCIPAL:
         for n in os.listdir(p.datos) if os.path.isdir(p.datos) else []:
             if DEL_SERVIDOR.fullmatch(n):
-                os.remove(os.path.join(p.datos, n))
+                try:
+                    os.remove(os.path.join(p.datos, n))
+                except OSError:
+                    pass                       # un candado que todavia tiene alguien: no guarda nada del servidor
     else:
         shutil.rmtree(p.datos, ignore_errors=True)      # el servidor ya no esta: si algo suelto no se deja borrar, no importa
     quedan = [f for f in _fichas() if f["id"] != p.id]

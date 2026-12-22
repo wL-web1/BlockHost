@@ -139,6 +139,35 @@ class DondeAcaba(unittest.TestCase):
             self.assertEqual(list(encierro._arriba(os.path.join(casa, "juegos", "servidor"))), [os.path.join(casa, "juegos"), casa])
 
 
+class CarpetaDeJava(unittest.TestCase):
+    """Al Java encerrado se le deja leer su carpeta; nunca la personal entera porque Java no estaba en ...\\bin."""
+    def setUp(self):
+        self.casa = os.path.join(tempfile.gettempdir(), "ana")
+        p = mock.patch.object(encierro.os.path, "expanduser", return_value=self.casa)
+        p.start()
+        self.addCleanup(p.stop)
+
+    def test_la_de_arriba_de_bin(self):
+        java = os.path.join(self.casa, "BlockHost", "java", "21", "bin", "java.exe")
+        self.assertEqual(encierro.carpeta_java(java), os.path.join(self.casa, "BlockHost", "java", "21"))
+
+    def test_fuera_de_bin_o_demasiado_arriba_ninguna(self):
+        for java in (os.path.join(self.casa, "java.exe"), os.path.join(self.casa, "cosas", "java.exe"),
+                     os.path.join(self.casa, "bin", "java.exe"), os.path.join(os.path.dirname(self.casa), "bin", "java.exe"),
+                     os.path.join(os.path.abspath(os.sep), "bin", "java.exe"), os.path.join(self.casa, "x", "bin", "otro.exe")):
+            with self.subTest(java):
+                self.assertIsNone(encierro.carpeta_java(java))
+
+    def test_preparar_no_toca_la_carpeta_personal(self):
+        tocadas, dijo = [], []
+        with tempfile.TemporaryDirectory() as t, mock.patch.object(encierro, "_apis", return_value=(None, None)), \
+                mock.patch.object(encierro, "permitir", side_effect=lambda ruta, *a, **k: tocadas.append(ruta)), \
+                mock.patch.object(encierro, "_de_todos", return_value=False), mock.patch.object(encierro, "_dar"):
+            encierro.preparar(os.path.join(t, "srv"), os.path.join(self.casa, "java.exe"), os.path.join(t, "tmp"), "S-1-5-80-1-2-3-4-5", dijo.append)
+        self.assertEqual(tocadas, [os.path.join(t, "srv"), os.path.join(t, "tmp")])
+        self.assertTrue(dijo)
+
+
 class ComoQuedo(unittest.TestCase):
     """Que se recuerda de una vez a otra."""
     def setUp(self):
@@ -193,6 +222,13 @@ class ComoQuedo(unittest.TestCase):
         self.assertIsNone(self.prender(side_effect=encierro.NoSePudo("no")))
         self.assertEqual(encierro.estado(self.w), "fallo")
         self.assertTrue(self.dijo)
+
+    def test_un_permiso_raro_de_windows_tampoco_deja_sin_servidor(self):
+        for error in (encierro.struct.error("corto"), ValueError("raro")):
+            with self.subTest(error):
+                self.nota.clear()
+                self.assertIsNone(self.prender(side_effect=error))
+                self.assertEqual(encierro.estado(self.w), "fallo")
 
     def test_apagado_en_ajustes(self):
         self.opciones["encerrado"] = False

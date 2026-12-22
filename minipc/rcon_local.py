@@ -53,7 +53,7 @@ def _correr(orden):
 
 def proteger(carpeta, servicio=MINECRAFT, systemd=SYSTEMD, correr=_correr):
     """Escribe el drop-in y aplica la regla ya. True si la regla quedo puesta."""
-    if not RE_SERVICIO.match(servicio):
+    if not RE_SERVICIO.fullmatch(servicio):
         raise ValueError("Ese nombre de servidor no es válido.")
     puerto = puerto_rcon(carpeta)
     destino = os.path.join(systemd, servicio + ".service.d")
@@ -65,7 +65,7 @@ def proteger(carpeta, servicio=MINECRAFT, systemd=SYSTEMD, correr=_correr):
 
 
 def quitar(servicio=MINECRAFT, systemd=SYSTEMD, correr=_correr):
-    if not RE_SERVICIO.match(servicio):
+    if not RE_SERVICIO.fullmatch(servicio):
         raise ValueError("Ese nombre de servidor no es válido.")
     try:
         os.remove(os.path.join(systemd, servicio + ".service.d", ARCHIVO))

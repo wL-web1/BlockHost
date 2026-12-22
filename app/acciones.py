@@ -24,7 +24,7 @@ from nucleo import (
     anotar, guardar,
 )
 import nombre_fijo
-from ordenes import _gm, _ints, _jugador, _lista_agregar, _lista_blanca_activa, _lista_quitar, _mc, _mc_windows, _num, _rcon, _texto
+from ordenes import TIMEOUT_SERVICIO_S, _gm, _ints, _jugador, _lista_agregar, _lista_blanca_activa, _lista_quitar, _mc, _mc_windows, _num, _rcon, _texto
 import progreso
 from paso import cambiar_nombre, cambiar_paso, pagina_tunel
 from red import _wol, red_casa
@@ -244,11 +244,12 @@ def accion(d):
         nombre, acc = d.get("nombre"), d.get("accion")
         if nombre not in SERVICIOS or acc not in ("start", "stop", "restart", "enable", "disable"):
             raise ValueError(OPCION_RARA)
-        cmd = f"systemctl disable --now {nombre}" if acc == "disable" else \
-              f"systemctl enable --now {nombre}" if acc == "enable" else f"systemctl {acc} {nombre}"
+        unidad = SESION.servicio if nombre == "minecraft" else nombre          # "minecraft" es el servidor abierto: con varios, el suyo
+        cmd = f"systemctl disable --now {unidad}" if acc == "disable" else \
+              f"systemctl enable --now {unidad}" if acc == "enable" else f"systemctl {acc} {unidad}"
         if acc in ("start", "restart", "enable"):        # quitar el freno de caidas si estaba puesto
-            cmd = f"sh -c 'systemctl reset-failed {nombre} 2>/dev/null; {cmd}'"
-        codigo, out, err = SESION.root(cmd)
+            cmd = f"sh -c 'systemctl reset-failed {unidad} 2>/dev/null; {cmd}'"
+        codigo, out, err = SESION.root(cmd, timeout=TIMEOUT_SERVICIO_S) if nombre == "minecraft" else SESION.root(cmd)
         anotar(f"servicio {nombre} {acc} -> {'ok' if codigo == 0 else 'error'}")
         return codigo, (out + err).strip()
     if tipo == "regla":

@@ -11,11 +11,14 @@ Cada servidor tiene sus carpetas (ver perfil.py) y su vigilante. En la de datos 
   ~/BlockHost/caidas.json       horas de las ultimas caidas (freno: 4 en 5 minutos)
   ~/BlockHost/opciones-windows.json  {"inicio", "sin_sesion", "no_dormir", "respaldo_diario", "hora_respaldo", "encerrado"}
   ~/BlockHost/guardian.pid      el vigilante en segundo plano (winsrv.py guardian)
+  ~/BlockHost/prendiendo.lock y guardian.lock   candados: un solo Java y un solo vigilante por servidor
+  ~/BlockHost/respaldo-diario.log  lo que dijo el ultimo respaldo diario
 
 El vigilante (guardian) corre aparte de la ventana de BlockHost: vuelve a prender el servidor si se cae
 (con freno), evita que la PC se duerma mientras hay jugadores, hace el respaldo diario y apaga el servidor si nadie juega
 (dormir_windows.py). Con "sin_sesion" lo lanza una tarea de Windows al prender la PC, antes de entrar al usuario.
 """
+import contextlib
 import json
 import os
 import re
@@ -33,9 +36,11 @@ HOME = os.path.expanduser("~")
 def usar(p):
     """Desde aqui todo lo de este archivo es del servidor `p` (un perfil.Perfil)."""
     global PERFIL, DIR, NOVA, ARRANQUE, PID_F, PARADO_F, CAIDAS_F, CAMBIANDO_F, CONSOLA, OPCIONES_F, GUARDIAN_F, REGLA_FW, REGLA_FW_RCON, RUN_SERVIDOR
+    global PRENDIENDO_F, CANDADO_GUARDIAN_F, RESPALDO_LOG
     PERFIL, DIR, NOVA = p, p.carpeta, p.datos
-    ARRANQUE, PID_F, PARADO_F, CAIDAS_F, CAMBIANDO_F, OPCIONES_F, GUARDIAN_F = (os.path.join(NOVA, n) for n in (
-        "arranque.json", "servidor.pid", "parado", "caidas.json", "cambiando.json", "opciones-windows.json", "guardian.pid"))
+    ARRANQUE, PID_F, PARADO_F, CAIDAS_F, CAMBIANDO_F, OPCIONES_F, GUARDIAN_F, PRENDIENDO_F, CANDADO_GUARDIAN_F, RESPALDO_LOG = (os.path.join(NOVA, n) for n in (
+        "arranque.json", "servidor.pid", "parado", "caidas.json", "cambiando.json", "opciones-windows.json", "guardian.pid",
+        "prendiendo.lock", "guardian.lock", "respaldo-diario.log"))
     CONSOLA = os.path.join(DIR, "logs", "blockhost-consola.log")
     cual = "" if p.id == perfil.PRINCIPAL else p.id       # en Windows (reglas y arranque) cada servidor tiene lo suyo
     REGLA_FW, REGLA_FW_RCON = (n + (" " + cual if cual else "") for n in ("BlockHost Minecraft", "BlockHost consola interna"))
@@ -56,6 +61,11 @@ FRENO_CAIDAS, FRENO_SEGUNDOS = 4, 300
 MARCA_PRENDER = b"===== BlockHost: prendiendo"
 VUELTA_S = 15                       # cada cuanto da una vuelta el vigilante
 PASO_APAGADO_S = 1                  # cada cuanto se mira si ya se apago (las pruebas lo bajan)
+SIGUE_GUARDANDO_S = 30              # al apagar: si sigue escribiendo en su registro (guarda el mundo), se le da este tiempo mas
+APAGADO_MAX_S = 300                 # ...pero nunca mas que esto en total antes de cerrarlo a la fuerza
+ESPERA_PRENDER_S = 120              # cuanto se espera a otro que esta prendiendo este mismo servidor
+RESPALDO_MAX_S = 3 * 3600           # un respaldo diario que tarda mas que esto se da por colgado
+MARCA_FORZADO = b"===== BlockHost: no se apago a tiempo y se cerro a la fuerza"
 
 try:
     import psutil
@@ -72,12 +82,51 @@ def _leer_json(ruta, defecto=None):
 
 
 def _guardar_json(ruta, datos):
+    perfil.escribir_json(ruta, datos)          # si se va la luz queda el archivo de antes o el nuevo, nunca medio
+
+
+def _candado(ruta):
+    """Abre `ruta` y la deja cerrada para los demas (otros procesos u otro hilo). Windows y Linux la sueltan solos si
+    el proceso muere, asi que nunca queda un candado viejo. None si otro la tiene."""
     os.makedirs(os.path.dirname(ruta), exist_ok=True)
-    with open(ruta + ".tmp", "w", encoding="utf-8") as f:
-        json.dump(datos, f)
-        f.flush()
-        os.fsync(f.fileno())          # si se va la luz queda el archivo de antes o el nuevo, nunca medio
-    os.replace(ruta + ".tmp", ruta)
+    f = open(ruta, "a+b")
+    try:
+        f.seek(0)
+        if os.name == "nt":
+            import msvcrt
+            msvcrt.locking(f.fileno(), msvcrt.LK_NBLCK, 1)
+        else:
+            import fcntl
+            fcntl.flock(f.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError:
+        f.close()
+        return None
+    return f
+
+
+def _soltar_candado(f):
+    try:
+        f.seek(0)
+        if os.name == "nt":
+            import msvcrt
+            msvcrt.locking(f.fileno(), msvcrt.LK_UNLCK, 1)
+    except OSError:
+        pass
+    f.close()
+
+
+@contextlib.contextmanager
+def _prendiendo(espera=None):
+    """Solo uno a la vez prende este servidor: el vigilante, la app y el que lo despierta no lanzan dos Java sobre el mismo mundo."""
+    fin = time.monotonic() + (ESPERA_PRENDER_S if espera is None else espera)
+    while (f := _candado(PRENDIENDO_F)) is None:
+        if time.monotonic() >= fin:
+            raise RuntimeError("Otro programa está prendiendo este servidor. Prueba otra vez en un momento.")
+        time.sleep(0.2)
+    try:
+        yield
+    finally:
+        _soltar_candado(f)
 
 
 def leer_arranque():
@@ -209,6 +258,11 @@ def _volver_a_bajar_java(ruta):
 
 def prender():
     """Prende el servidor (si no esta prendido). Devuelve el PID."""
+    with _prendiendo():          # mirar si ya corre y lanzarlo, sin que otro se meta en medio
+        return _prender()
+
+
+def _prender():
     p = proceso()
     if p:
         _ya_no_parado()
@@ -292,13 +346,13 @@ def detener(espera=90, a_proposito=True):
         return True
     try:
         _rcon("stop")
-    except Exception:
-        pass
-    limite = time.time() + espera
-    while time.time() < limite:
-        if not proceso():
-            return True
-        time.sleep(PASO_APAGADO_S)
+    except Exception as ex:          # sin consola no hay parada limpia: se espera igual, por si ya se estaba apagando
+        _anotar(f"apagar: la consola no contestó ({type(ex).__name__}: {ex})")
+    desde = time.time()
+    if _esperar_apagado(espera):
+        return True
+    _anotar(f"apagar: no se apagó solo en {round(time.time() - desde)} s; se cierra a la fuerza (puede perder lo último)")
+    _marcar_consola(MARCA_FORZADO)
     pid = _leer_json(PID_F, {}).get("pid")
     if psutil is not None and p is not True:
         try:
@@ -311,6 +365,35 @@ def detener(espera=90, a_proposito=True):
         subprocess.run(["taskkill", "/PID", str(pid), "/T", "/F"], capture_output=True, creationflags=0x08000000)
     time.sleep(PASO_APAGADO_S)
     return not proceso()
+
+
+def _tam_consola():
+    try:
+        return os.path.getsize(CONSOLA)
+    except OSError:
+        return -1
+
+
+def _esperar_apagado(espera):
+    """True si se apago solo. Mientras siga escribiendo en su registro (guarda el mundo) se le da mas tiempo, hasta APAGADO_MAX_S."""
+    inicio = time.time()
+    limite, tope, tam = inicio + espera, inicio + max(espera, APAGADO_MAX_S), _tam_consola()
+    while time.time() < limite:
+        if not proceso():
+            return True
+        time.sleep(PASO_APAGADO_S)
+        ahora = _tam_consola()
+        if ahora != tam:
+            tam, limite = ahora, min(tope, max(limite, time.time() + SIGUE_GUARDANDO_S))
+    return not proceso()
+
+
+def _marcar_consola(marca):
+    try:
+        with open(CONSOLA, "ab") as f:
+            f.write(b"\n" + marca + f" {time.strftime('%Y-%m-%d %H:%M:%S')} =====\n".encode())
+    except OSError:
+        pass
 
 
 def caidas_recientes():
@@ -703,13 +786,26 @@ def _mantener_despierta(si):
 
 
 def jugadores_conectados():
+    """Cuantos juegan: lo dice la consola o, si no contesta, el ping del juego. None si no se sabe."""
     try:
-        r = _rcon("list")
+        m = re.search(r"(\d+)\s*(?:of|de|/)\s*(?:a max of\s*)?\d+", _rcon("list") or "")
+        if m:
+            return int(m.group(1))
     except Exception:
-        return 0
-    import re
-    m = re.search(r"(\d+)\s*(?:of|de|/)\s*(?:a max of\s*)?\d+", r or "")
-    return int(m.group(1)) if m else 0
+        pass
+    try:
+        import novamc
+        r = novamc.ping_minecraft("127.0.0.1", _puerto_juego(), timeout=3, intentos=1)
+    except Exception:
+        return None
+    n = r.get("jugadores")
+    return n if r.get("en_linea") and isinstance(n, int) and not isinstance(n, bool) else None
+
+
+def _quiza_juegan():
+    """Si no se sabe cuantos juegan, se cuenta como que juegan: mejor despierta de mas que dormir a alguien jugando."""
+    n = jugadores_conectados()
+    return n is None or n > 0
 
 
 def vigilar_paso(estado_previo):
@@ -725,14 +821,17 @@ def vigilar_paso(estado_previo):
         if not frenado():
             prender()
     o = opciones()
-    despierta = bool(o["nunca_dormir"] or (o["no_dormir"] and e["activo"] and (preparando or jugadores_conectados() > 0)))
+    despierta = bool(o["nunca_dormir"] or (o["no_dormir"] and e["activo"] and (preparando or _quiza_juegan())))
     if despierta != estado_previo.get("despierta"):
         _mantener_despierta(despierta)
     hoy = time.strftime("%Y-%m-%d")
-    if (o["respaldo_diario"] and e["instalado"] and time.strftime("%H:%M") >= o["hora_respaldo"]
+    if estado_previo.get("respaldando"):
+        _revisar_respaldo(estado_previo)
+    elif (o["respaldo_diario"] and e["instalado"] and time.strftime("%H:%M") >= o["hora_respaldo"]
             and estado_previo.get("respaldo") != hoy and _ultimo_respaldo_dia() != hoy and time.time() >= estado_previo.get("otro_intento", 0)):
-        if _respaldar():
-            estado_previo["respaldo"] = hoy
+        proc = _respaldar()
+        if proc:               # corre aparte: el vigilante sigue levantando caidas y atendiendo a quien quiere entrar
+            estado_previo["respaldando"] = {"proc": proc, "dia": hoy, "desde": time.time()}
         else:
             estado_previo["otro_intento"] = time.time() + OTRO_RESPALDO_S
     estado_previo["despierta"] = despierta
@@ -764,17 +863,46 @@ def _ultimo_respaldo_dia():
 
 
 def _respaldar():
+    """Lanza el respaldo diario aparte y devuelve su proceso (None si no se pudo lanzar). Lo que dice va a RESPALDO_LOG."""
     if getattr(sys, "frozen", False):
         cmd = [sys.executable, "--script", "respaldo.py", "--diario"]
     else:
         cmd = [sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), "respaldo.py"), "--diario"]
     try:
-        r = subprocess.run(cmd, capture_output=True, creationflags=0x08000000, timeout=3 * 3600, cwd=HOME, env=entorno())
-        _anotar("respaldo diario -> " + ("ok" if r.returncode == 0 else "error: " + r.stdout.decode("utf-8", "replace")[-200:]))
-        return r.returncode == 0
+        os.makedirs(NOVA, exist_ok=True)
+        with open(RESPALDO_LOG, "wb") as salida:
+            return subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=salida, stderr=subprocess.STDOUT,
+                                    creationflags=0x08000000, cwd=HOME, env=entorno())
     except Exception as ex:
         _anotar(f"respaldo diario -> error: {ex}")
-        return False
+        return None
+
+
+def _revisar_respaldo(estado_previo):
+    """Una vuelta con el respaldo diario corriendo: si termino, anota como le fue; si se colgo, lo cierra."""
+    r = estado_previo["respaldando"]
+    codigo = r["proc"].poll()
+    if codigo is None and time.time() - r["desde"] < RESPALDO_MAX_S:
+        return
+    if codigo is None:
+        try:
+            r["proc"].kill()
+            r["proc"].wait(10)
+        except Exception:
+            pass
+        _anotar(f"respaldo diario -> error: tardó más de {RESPALDO_MAX_S // 3600} h y se cerró")
+    else:
+        try:
+            with open(RESPALDO_LOG, "rb") as f:
+                dicho = f.read()[-200:].decode("utf-8", "replace")
+        except OSError:
+            dicho = ""
+        _anotar("respaldo diario -> " + ("ok" if codigo == 0 else "error: " + dicho))
+    del estado_previo["respaldando"]
+    if codigo == 0:
+        estado_previo["respaldo"] = r["dia"]
+    else:
+        estado_previo["otro_intento"] = time.time() + OTRO_RESPALDO_S
 
 
 def _anotar(msg):
@@ -789,8 +917,17 @@ def _anotar(msg):
 
 
 def guardian(prender_al_inicio=False):
-    if guardian_vivo():
+    candado = _candado(CANDADO_GUARDIAN_F)          # lo tiene mientras viva: dos vigilantes no se lanzan a la vez
+    if candado is None:
         return
+    try:
+        if not guardian_vivo():          # uno de una version de antes, sin candado
+            _vigilar(prender_al_inicio)
+    finally:
+        _soltar_candado(candado)
+
+
+def _vigilar(prender_al_inicio):
     _guardar_json(GUARDIAN_F, _yo())
     _anotar("vigilante iniciado")
     if prender_al_inicio and leer_arranque():

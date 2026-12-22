@@ -39,9 +39,12 @@ class PruebaRconLocal(unittest.TestCase):
             self.assertEqual(R.puerto_rcon(self.tmp), 25575, raro)
 
     def test_no_acepta_otros_servicios(self):
-        for malo in ("ufw", "ssh", "../x", "minecraft;reboot", "minecraft.service"):
-            with self.assertRaises(ValueError):
-                R.proteger(self.tmp, malo, systemd=self.tmp, correr=self.correr)
+        for malo in ("ufw", "ssh", "../x", "minecraft;reboot", "minecraft.service", "minecraft\n", "mc-amigos\n"):
+            with self.subTest(malo):
+                with self.assertRaises(ValueError):
+                    R.proteger(self.tmp, malo, systemd=self.tmp, correr=self.correr)
+                with self.assertRaises(ValueError):
+                    R.quitar(malo, systemd=self.tmp, correr=self.correr)
         self.assertEqual(self.ordenes, [])
 
     def test_quitar(self):

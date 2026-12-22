@@ -60,7 +60,7 @@ def _causas(m):
            {"cambio": {"tipo": "ajustes_servidor", "cambios": cambios}, "texto": "Bajar la distancia"})
     yield (mods > MODS_MUCHOS, "mods", "Hay muchos mods", "Desactiva los que no uses y mira si mejora.", {"ir": "contenido/mods", "texto": "Ver mods"})
     yield True, "mundo", "El mundo le está dando mucho trabajo", "Suele ser por granjas grandes o muchos animales juntos. Reiniciar ayuda un rato.", {"accion": {
-        "tipo": "servicio", "nombre": "minecraft", "accion": "restart"}, "texto": "Reiniciar servidor"}
+        "tipo": "servicio", "nombre": "minecraft", "accion": "restart"}, "texto": "Reiniciar servidor"}       # "minecraft": la app reinicia el servidor abierto (su servicio)
 
 
 def veredicto(m):
@@ -125,9 +125,16 @@ def _pasos():
         rcon.cerrar()
 
 
+def _pid_servicio():
+    """El proceso principal del servicio de este servidor (0 si esta apagado). Con varios servidores hay varios Java."""
+    v = (novamc.cmd("systemctl", "show", novamc.PERFIL.servicio, "-p", "MainPID", "--value") or "").strip()
+    return int(v) if v.isdigit() else 0
+
+
 def _pc_linux():
     d = novamc.lista_procesos(1.0)
-    java = next((p for p in d["procesos"] if p["nombre"] == "java" and "viaproxy" not in p["cmd"].lower()), None)
+    pid = _pid_servicio()
+    java = next((p for p in d["procesos"] if pid and p["nombre"] == "java" and pid in (p["pid"], p.get("ppid"))), None)
     otros = [p for p in d["procesos"] if not java or p["pid"] != java["pid"]]
     espera = novamc.uso_cpu(0.5)["iowait_pct"]
     return _resumen(d["cpu_total_pct"], java, otros, d["memoria"], espera, novamc.temperaturas()["max_c"])

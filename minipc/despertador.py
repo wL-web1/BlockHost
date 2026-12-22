@@ -18,6 +18,7 @@ ID: cual servidor de la PC (ver perfil.py); sin eso, el primero. Cada uno tiene 
 
 Solo libreria estandar, Python 3.8+.
 """
+import errno
 import json
 import os
 import re
@@ -388,12 +389,18 @@ def leer_texto_seguro(ruta, maximo=262144):
         os.close(fd)
 
 
-def escribir_atomico(ruta, texto, uid=None, gid=None, modo=0o644):
-    """Escribe en un temporal nuevo (O_EXCL, sin seguir enlaces) y lo renombra encima."""
-    carpeta = os.path.dirname(ruta) or "."
-    tmp = os.path.join(carpeta, ".%s.%d.%s.tmp" % (os.path.basename(ruta), os.getpid(), os.urandom(4).hex()))
+def escribir_atomico(ruta, texto, uid=None, gid=None, modo=0o644, dir_fd=None):
+    """Escribe en un temporal nuevo (O_EXCL, sin seguir enlaces) y lo renombra encima.
+    Con dir_fd, `ruta` es solo el nombre dentro de esa carpeta ya abierta (ver carpeta_fd)."""
+    nombre = os.path.basename(ruta)
+    tmp = ".%s.%d.%s.tmp" % (nombre, os.getpid(), os.urandom(4).hex())
+    if dir_fd is None:
+        tmp = os.path.join(os.path.dirname(ruta) or ".", tmp)
+    else:
+        ruta = nombre
+    en = {} if dir_fd is None else {"dir_fd": dir_fd}
     flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0)
-    fd = os.open(tmp, flags, modo)
+    fd = os.open(tmp, flags, modo, **en)
     try:
         try:
             os.write(fd, texto.encode("utf-8"))
@@ -405,13 +412,66 @@ def escribir_atomico(ruta, texto, uid=None, gid=None, modo=0o644):
                 os.fsync(fd)
         finally:
             os.close(fd)
-        os.replace(tmp, ruta)
+        os.replace(tmp, ruta, src_dir_fd=dir_fd, dst_dir_fd=dir_fd)
     except BaseException:
         try:
-            os.unlink(tmp)
+            os.unlink(tmp, **en)
         except OSError:
             pass
         raise
+
+
+SIN_ENLACES = os.name != "nt" and os.open in os.supports_dir_fd and hasattr(os, "O_NOFOLLOW")
+
+
+def carpeta_fd(carpeta, uid=None, gid=None):
+    """Abre `carpeta` (la crea si falta, de uid) sin seguir por el camino enlaces que no sean de root.
+    root escribe en la casa de la persona: un enlace que ella puso (~/BlockHost -> /etc) no lo lleva a escribir en otro sitio.
+    -> fd de la carpeta (hay que cerrarlo). OSError si en el camino hay un enlace ajeno."""
+    seguir = os.O_RDONLY | os.O_DIRECTORY
+    fd = os.open("/", seguir)
+    try:
+        for parte in [p for p in os.path.abspath(carpeta).split("/") if p]:
+            try:
+                nuevo = os.open(parte, seguir | os.O_NOFOLLOW, dir_fd=fd)
+            except FileNotFoundError:
+                os.mkdir(parte, 0o755, dir_fd=fd)
+                nuevo = os.open(parte, seguir | os.O_NOFOLLOW, dir_fd=fd)
+                if uid is not None:
+                    os.fchown(nuevo, uid, gid if gid is not None else -1)
+            except OSError:
+                st = os.lstat(parte, dir_fd=fd)
+                if not (stat.S_ISLNK(st.st_mode) and st.st_uid == 0):
+                    raise OSError(errno.ELOOP, os.strerror(errno.ELOOP), carpeta) from None          # un enlace que no es de root
+                nuevo = os.open(parte, seguir, dir_fd=fd)          # los del sistema (/home -> /data/home) si valen
+            os.close(fd)
+            fd = nuevo
+        return fd
+    except BaseException:
+        os.close(fd)
+        raise
+
+
+def escribir_en_casa(ruta, texto, uid=None, gid=None, modo=0o644):
+    """Como escribir_atomico, para lo que root escribe en la casa de la persona: la carpeta se abre sin enlaces ajenos."""
+    if not SIN_ENLACES:                 # Windows: ahi no escribe root
+        os.makedirs(os.path.dirname(ruta), 0o755, exist_ok=True)
+        return escribir_atomico(ruta, texto, uid, gid, modo)
+    dfd = carpeta_fd(os.path.dirname(ruta), uid, gid)
+    try:
+        escribir_atomico(ruta, texto, uid, gid, modo, dir_fd=dfd)
+    finally:
+        os.close(dfd)
+
+
+def borrar_en_casa(ruta):
+    if not SIN_ENLACES:
+        return os.unlink(ruta)
+    dfd = carpeta_fd(os.path.dirname(ruta))
+    try:
+        os.unlink(os.path.basename(ruta), dir_fd=dfd)
+    finally:
+        os.close(dfd)
 
 
 def leer_json_dict(ruta, maximo=262144):
@@ -623,11 +683,7 @@ class Demonio:
         if datos == self._ultimo_guardado:
             return
         try:
-            if not os.path.isdir(self.dir_bh):
-                os.makedirs(self.dir_bh, 0o755)
-                if self.uid is not None and hasattr(os, "chown"):
-                    os.chown(self.dir_bh, self.uid, self.gid if self.gid is not None else -1)
-            escribir_atomico(self.ruta_estado, json.dumps(datos), self.uid, self.gid, 0o644)
+            escribir_en_casa(self.ruta_estado, json.dumps(datos), self.uid, self.gid, 0o644)
             self._ultimo_guardado = datos
         except OSError as e:
             self.log("no se pudo guardar el estado: %s" % e)
@@ -934,11 +990,7 @@ def _ruta_dropin(servicio):
 
 def _guardar_config_usuario(pw, cambios):
     """Mezcla 'despertador' en config.json del usuario conservando las demas claves."""
-    dir_bh = os.path.join(_casa(pw.pw_dir), "BlockHost")
-    if not os.path.isdir(dir_bh):
-        os.makedirs(dir_bh, 0o755)
-        os.chown(dir_bh, pw.pw_uid, pw.pw_gid)
-    ruta = os.path.join(dir_bh, "config.json")
+    ruta = os.path.join(_casa(pw.pw_dir), "BlockHost", "config.json")
     obj = leer_json_dict(ruta)
     if obj is None:
         obj = {}
@@ -946,7 +998,7 @@ def _guardar_config_usuario(pw, cambios):
     d = dict(d) if isinstance(d, dict) else {}
     d.update(cambios)
     obj["despertador"] = d
-    escribir_atomico(ruta, json.dumps(obj, indent=2, ensure_ascii=False) + "\n", pw.pw_uid, pw.pw_gid, 0o644)
+    escribir_en_casa(ruta, json.dumps(obj, indent=2, ensure_ascii=False) + "\n", pw.pw_uid, pw.pw_gid, 0o644)
     return obj
 
 
@@ -1059,7 +1111,7 @@ def cmd_desinstalar(ejecutar=systemctl_real):
     if pw:
         try:
             _guardar_config_usuario(pw, {"activo": False})
-            os.unlink(os.path.join(casa, "BlockHost", "despertador-estado.json"))
+            borrar_en_casa(os.path.join(casa, "BlockHost", "despertador-estado.json"))
         except OSError:
             pass
     if error:

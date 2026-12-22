@@ -828,9 +828,7 @@ def configurar_nuevo(op, tipo, version, jugador, pack):
         props.update({**suyos, "level-name": traido["mundo"]})
     if os.environ.get("BLOCKHOST_PRUEBA_LOCAL") == "1":      # pruebas: solo escucha en esta PC (sin aviso del firewall)
         props["server-ip"] = "127.0.0.1"
-    with open(os.path.join(DIR, "server.properties"), "w", encoding="ascii") as f:
-        f.write("# Creado por BlockHost\n" + "".join(f"{k}={traer.escapar(v)}\n" for k, v in props.items()))
-    os.chmod(os.path.join(DIR, "server.properties"), 0o600)
+    escribir_privado(os.path.join(DIR, "server.properties"), "# Creado por BlockHost\n" + "".join(f"{k}={traer.escapar(v)}\n" for k, v in props.items()))
     if jugador:
         u, nombre = uuid_de(jugador)
         if u:
@@ -840,6 +838,17 @@ def configurar_nuevo(op, tipo, version, jugador, pack):
         else:
             log(f"No se encontro la cuenta {jugador}; se agrega despues desde el panel.")
     return puerto, traido
+
+
+def escribir_privado(ruta, texto, codificacion="ascii"):
+    """Un archivo con claves (la de la consola): solo su dueno lo puede leer desde que nace, ni un momento con los permisos de siempre."""
+    fd = os.open(ruta, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | getattr(os, "O_NOFOLLOW", 0), 0o600)
+    with os.fdopen(fd, "w", encoding=codificacion) as f:
+        if hasattr(os, "fchmod"):
+            os.fchmod(f.fileno(), 0o600)          # si ya existia con otros permisos
+        f.write(texto)
+    if not hasattr(os, "fchmod"):
+        os.chmod(ruta, 0o600)
 
 
 def cambiar_de_version(antes, tipo, version):

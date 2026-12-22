@@ -65,11 +65,7 @@ def _leer(ruta):
 
 
 def _escribir(ruta, datos):
-    with open(ruta + ".tmp", "w", encoding="utf-8") as f:
-        json.dump(datos, f, indent=2, ensure_ascii=False)
-        f.flush()
-        os.fsync(f.fileno())
-    os.replace(ruta + ".tmp", ruta)
+    perfil.escribir_json(ruta, datos, indent=2, ensure_ascii=False)
 
 
 def _hora_ok(h):

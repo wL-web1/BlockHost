@@ -829,6 +829,8 @@ IDIOMAS.agregar("en", {
   "Servidor borrado.": "Server deleted.",
   "Ya tienes muchos servidores en esta PC. Borra uno para crear otro.": "You already have many servers on this PC. Delete one to create another.",
   "No se pudo hacer el último respaldo, así que no se borró nada.": "Couldn't make the last backup, so nothing was deleted.",
+  "Otro programa está prendiendo este servidor. Prueba otra vez en un momento.": "Another program is starting this server. Try again in a moment.",
+  "Ese servidor usa la carpeta de otro, así que no se borró nada.": "That server uses another one's folder, so nothing was deleted.",
   "Otro programa está usando la carpeta del servidor. Ciérralo y prueba otra vez.": "Another program is using the server's folder. Close it and try again.",
   "Apaga el servidor antes de borrarlo.": "Turn off the server before deleting it.",
   "Trajo un mundo": "Brought a world",

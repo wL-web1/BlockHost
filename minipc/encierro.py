@@ -192,17 +192,34 @@ def _arriba(ruta):
         ruta = os.path.dirname(ruta)
 
 
-def preparar(carpeta, java, temporal, sid):
+def carpeta_java(java):
+    """La carpeta de Java: la de arriba de ...\\bin\\java.exe. None si Java no esta asi, o si esa carpeta es la personal,
+    una de mas arriba o la raiz de un disco: darle permiso de leer seria darselo a todo lo que hay adentro."""
+    java = os.path.abspath(java)
+    bin_ = os.path.dirname(java)
+    if os.path.basename(java).lower() not in ("java.exe", "javaw.exe", "java") or os.path.basename(bin_).lower() != "bin":
+        return None
+    de_java = os.path.dirname(bin_)
+    casa, d = os.path.normcase(os.path.abspath(os.path.expanduser("~"))), os.path.normcase(de_java)
+    if os.path.dirname(de_java) == de_java or d == casa or casa.startswith(d.rstrip("\\/") + os.sep):
+        return None
+    return de_java
+
+
+def preparar(carpeta, java, temporal, sid, anotar=None):
     """Deja al encierro lo unico que puede tocar."""
     k, a = _apis()
     shutil.rmtree(temporal, ignore_errors=True)
     os.makedirs(temporal, exist_ok=True)
     permitir(carpeta, sid, CAMBIAR, bajar=True)
     permitir(temporal, sid, CAMBIAR, bajar=True)
-    de_java = os.path.dirname(os.path.dirname(os.path.abspath(java)))
-    if not _de_todos(de_java):
+    de_java = carpeta_java(java)
+    if de_java is None:
+        if anotar:
+            anotar(f"encierro: Java no está en su carpeta bin ({java}); no se le dan permisos a la carpeta de arriba")
+    elif not _de_todos(de_java):
         permitir(de_java, sid, LEER)
-    for ruta in dict.fromkeys(r for x in (carpeta, temporal, de_java) for r in _arriba(x)):
+    for ruta in dict.fromkeys(r for x in (carpeta, temporal, de_java) if x for r in _arriba(x)):
         if not _de_todos(ruta):
             _dar(k, a, ruta, (_bytes_sid(sid),), VER_NOMBRES, 0)
 
@@ -377,9 +394,9 @@ def prender(w, cmd, salida):
         return None
     temporal, sid = _temporal(w), sid_de(w.PERFIL.id)
     try:
-        preparar(w.DIR, cmd[0], temporal, sid)
+        preparar(w.DIR, cmd[0], temporal, sid, w._anotar)
         pid = lanzar([cmd[0], "-Djava.io.tmpdir=" + temporal, "-Duser.home=" + temporal, *cmd[1:]], w.DIR, sid, temporal, salida, w.FLAGS)
-    except OSError as e:
+    except (OSError, struct.error, ValueError) as e:          # un permiso de Windows que no se entiende tampoco deja sin servidor
         w._anotar(f"no se pudo encerrar: {e}")
         _apuntar(w, encerrado=False, fallo=str(e)[:200])
         return None

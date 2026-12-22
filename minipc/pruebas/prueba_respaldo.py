@@ -529,15 +529,17 @@ class PruebaDiario(unittest.TestCase):
 
     def test_windows_si_el_diario_falla_se_prueba_mas_tarde(self):
         opciones = {**winsrv.OPCIONES_DEF, "no_dormir": False, "hora_respaldo": "00:00"}
-        resultados = [False, True]
+        termino_bien = mock.Mock(**{"poll.return_value": 0})          # el respaldo corre aparte: el vigilante solo lo lanza y lo revisa
+        resultados = [None, termino_bien]
         with mock.patch.multiple(winsrv, cambiando=lambda: False, estado=lambda: {"caido": False, "frenado": False, "activo": False, "instalado": True},
                                  opciones=lambda: opciones, _ultimo_respaldo_dia=lambda: "2000-01-01", _respaldar=lambda: resultados.pop(0)):
             e = winsrv.vigilar_paso({"despierta": False})
             winsrv.vigilar_paso(e)
-            self.assertEqual(resultados, [True])          # todavia no ha pasado una hora
+            self.assertEqual(resultados, [termino_bien])          # todavia no ha pasado una hora
             e = winsrv.vigilar_paso({**e, "otro_intento": 0})
-            winsrv.vigilar_paso({**e, "otro_intento": 0})
+            e = winsrv.vigilar_paso({**e, "otro_intento": 0})
         self.assertEqual(resultados, [])
+        self.assertEqual(e["respaldo"], winsrv.time.strftime("%Y-%m-%d"))
 
 
 if __name__ == "__main__":

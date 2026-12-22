@@ -28,8 +28,8 @@ CONFIG = {
     "server_dir": PERFIL.carpeta,
     "servicios": ["minecraft", "playit", "viaproxy"],
     "host": "127.0.0.1",
-    "puerto_java": perfil.PUERTO,
-    "puerto_bedrock": perfil.PUERTO_BEDROCK,
+    "puerto_java": None,           # None: el de su server.properties (puerto_java()); la app lo pone en Windows
+    "puerto_bedrock": None,        # None: el de su Geyser, si lo tiene (puerto_bedrock())
     "historial": os.path.join(PERFIL.casa, ".novamc", "historial.jsonl"),
     "respaldos": [PERFIL.respaldos, PERFIL.casa],   # donde buscar *.tar.gz
     # umbrales de alerta
@@ -227,11 +227,11 @@ def puertos():
     tcp = cmd("ss", "-Htln") or ""
     udp = cmd("ss", "-Huln") or ""
     escucha = lambda salida, p: bool(re.search(rf":{p}\s", salida + " "))
-    return {
-        f"{CONFIG['puerto_java']}/tcp (Java)": escucha(tcp, CONFIG["puerto_java"]),
-        f"{CONFIG['puerto_bedrock']}/udp (Bedrock)": escucha(udp, CONFIG["puerto_bedrock"]),
-        "22/tcp (SSH)": escucha(tcp, 22),
-    }
+    java, bedrock = puerto_java(), puerto_bedrock()
+    return {f"{java}/tcp (Java)": escucha(tcp, java),
+            # sin Geyser no entra nadie desde Bedrock: el 19132 seria el de otro servidor
+            **({f"{bedrock}/udp (Bedrock)": escucha(udp, bedrock)} if bedrock else {}),
+            "22/tcp (SSH)": escucha(tcp, 22)}
 
 
 # ---------------------------------------------------------------- servicios
@@ -318,7 +318,7 @@ def ping_minecraft(host=None, puerto=None, timeout=6, intentos=2, nombre=None):
 
 def _ping_una_vez(host, puerto, timeout, nombre=None):
     host = host or CONFIG["host"]
-    puerto = puerto or CONFIG["puerto_java"]
+    puerto = puerto or puerto_java()
     try:
         with socket.create_connection((host, puerto), timeout=timeout) as s:
             s.settimeout(timeout)
@@ -677,8 +677,12 @@ class Rcon:
     def __init__(self, puerto, clave, host="127.0.0.1", timeout=5):
         self.s = socket.create_connection((host, puerto), timeout=timeout)
         self._id = 0
-        if self._pedir(3, clave) == -1:
-            raise PermissionError("contraseña de la consola incorrecta")
+        try:
+            if self._pedir(3, clave) == -1:
+                raise PermissionError("contraseña de la consola incorrecta")
+        except BaseException:
+            self.s.close()
+            raise
 
     def _leer(self, n):
         b = b""
@@ -721,6 +725,22 @@ def _props_servidor():
 
 def puerto_mc():
     return perfil.puerto(_props_servidor())
+
+
+def puerto_java():
+    """El puerto del juego de este servidor: el que puso la app, o el de su server.properties (nunca 25565 fijo)."""
+    return CONFIG["puerto_java"] or puerto_mc()
+
+
+def puerto_bedrock():
+    """El puerto de Geyser de este servidor, o None si no lo tiene."""
+    if CONFIG["puerto_bedrock"]:
+        return CONFIG["puerto_bedrock"]
+    try:
+        import bedrock
+        return bedrock.puerto_puesto(CONFIG["server_dir"])
+    except Exception:              # un jar danado o sin bedrock.py: no se sabe, no se inventa
+        return None
 
 
 def conectar_rcon():
