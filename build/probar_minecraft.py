@@ -165,6 +165,9 @@ class EnWindows(Sitio):
     def apagar(self):
         return self.winsrv.detener(180)
 
+    def prender(self):
+        self.winsrv.prender()
+
     def registro(self):
         return self.winsrv.CONSOLA
 
@@ -200,6 +203,9 @@ class EnLinux(Sitio):
     def apagar(self):
         self.correr("sudo", "systemctl", "stop", self.servicio)
         return not self.prendido()
+
+    def prender(self):
+        self.correr("sudo", "systemctl", "start", self.servicio)
 
     def registro(self):
         return os.path.join(self.perfil.carpeta, "logs", "latest.log")
@@ -274,11 +280,14 @@ def probar(sitio, tipo, version=""):
     comprobar(any("-antes-de-restaurar-" in d for d in os.listdir(sitio.perfil.carpeta)), "el mundo de antes se guardo aparte")
 
     paso("Apagar")
+    marcar(sitio, "alfinal")          # sin save-all: solo queda si al apagar se guardo el mundo
     puerto = sitio.puerto
     comprobar(sitio.apagar(), "el servidor se apago")
     comprobar(puerto_cerrado(puerto), "ya no contesta")
-    with open(os.path.join(sitio.perfil.carpeta, "logs", "latest.log"), encoding="utf-8", errors="replace") as f:
-        comprobar("Stopping server" in f.read(), "se apago guardando el mundo, no a la fuerza")
+    sitio.prender()
+    esperar_que_conteste(sitio)
+    comprobar("alfinal" in sitio.orden("scoreboard objectives list"), "al apagar se guardo el mundo")
+    comprobar(sitio.apagar(), "el servidor se apago otra vez")
 
 
 def fin_del_registro(sitio):

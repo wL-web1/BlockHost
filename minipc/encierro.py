@@ -141,11 +141,16 @@ def _cambiar(k, a, ruta, que, nuevo):
         k.CloseHandle(h)
 
 
-def _dar(k, a, ruta, sids, derechos, heredan, bajar=False):
+def _ve_nombres(sd, s):
+    """Ya hay una entrada que le deja a `s` ver que hay en la carpeta (no basta con que aparezca: puede ser solo para cambiar permisos)."""
+    return any(tipo == 0 and not banderas & 0x8 and struct.unpack_from("<I", x, 4)[0] & 0x1 and x[8:] == s for banderas, tipo, x in _entradas(sd)[1])
+
+
+def _dar(k, a, ruta, sids, derechos, heredan, bajar=False, ya=lambda sd, s: s in sd):
     """`sids`: el del encierro y el de la persona. Hacen falta los dos: en una carpeta privada de Python la persona solo puede por ser
-    la duenia, y eso no le vale a un permiso recortado."""
+    la duenia, y eso no le vale a un permiso recortado. `ya(sd, sid)`: si ese ya tiene lo que hace falta."""
     def nuevo(sd):
-        faltan = [s for s in sids if s not in sd]
+        faltan = [s for s in sids if not ya(sd, s)]
         return _con_permiso(sd, faltan, derechos, heredan, bajar) if faltan or (bajar and _bytes_sid(BAJA) not in sd) else None
     return _cambiar(k, a, ruta, DACL | (ETIQUETA if bajar else 0), nuevo)
 
@@ -221,17 +226,21 @@ def preparar(carpeta, java, temporal, sid, anotar=None):
         permitir(de_java, sid, LEER)
     for ruta in dict.fromkeys(r for x in (carpeta, temporal, de_java) if x for r in _arriba(x)):
         if not _de_todos(ruta):
-            _dar(k, a, ruta, (_bytes_sid(sid),), VER_NOMBRES, 0)
+            _dar(k, a, ruta, (_bytes_sid(sid), _bytes_sid(_yo(k, a))), VER_NOMBRES, 0, ya=_ve_nombres)          # Java mira los nombres de cada
+            # carpeta de arriba (toRealPath): una privada de Python, o de un BlockHost abierto como administrador, solo deja a sus duenios
 
 
 def olvidar(carpetas, sid):
     """Quita al encierro de las carpetas de arriba (al borrar el servidor o desinstalar)."""
     k, a = _apis()
-    sid = _bytes_sid(sid)
+    sid, yo = _bytes_sid(sid), _bytes_sid(_yo(k, a))
+    de_la_persona = struct.pack("<BBHI", 0, 0, 8 + len(yo), VER_NOMBRES) + yo          # la que puso preparar() arriba, tal cual
 
     def sin_el(sd):
         version, viejas = _entradas(sd)
-        return _descriptor(sd, version, [(b, x) for b, _, x in viejas if sid not in x]) if sid in sd else None
+        if sid not in sd and de_la_persona not in sd:
+            return None
+        return _descriptor(sd, version, [(b, x) for b, _, x in viejas if sid not in x and x != de_la_persona])
     for ruta in dict.fromkeys(r for x in carpetas for r in _arriba(x)):
         try:
             _cambiar(k, a, ruta, DACL, sin_el)

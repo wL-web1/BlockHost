@@ -124,6 +124,19 @@ class ModEspia(unittest.TestCase):
         encierro.olvidar((self.srv, self.temporal), self.sid)
         self.assertEqual(permisos(), antes)
 
+    def test_ve_los_nombres_de_las_carpetas_de_arriba(self):
+        """Java resuelve la ruta de su carpeta mirando los nombres de cada carpeta de arriba (toRealPath): si no puede, no prende."""
+        privada = os.path.join(self.casa, "privada")
+        self.srv = os.path.join(privada, "minecraft-server")
+        escribir(self.srv, "server.properties", texto="MIO")
+        yo = encierro._yo(*encierro._apis())
+        subprocess.run(["icacls", self.srv, "/grant", f"*{yo}:(OI)(CI)F"], capture_output=True, check=True)
+        # como la deja Python (mkdtemp) o un BlockHost abierto como administrador: solo Windows, los administradores y su duenio
+        subprocess.run(["icacls", privada, "/inheritance:r", "/grant:r", "*S-1-5-18:(OI)(CI)F", "*S-1-5-32-544:(OI)(CI)F",
+                        f"*{yo}:(RC,WDAC,S,RA)"], capture_output=True, check=True)          # la persona aparece, pero no puede ver que hay
+        self.addCleanup(subprocess.run, ["icacls", privada, "/reset", "/T", "/Q"], capture_output=True)
+        self.assertIn("ARRIBA-BIEN", self.correr(f'dir /b "{privada}" | findstr minecraft-server >nul && echo ARRIBA-BIEN'))
+
     def test_la_persona_sigue_pudiendo_todo(self):
         self.correr("echo suyo> de-minecraft.txt")
         with open(os.path.join(self.srv, "de-minecraft.txt"), encoding="utf-8") as f:
@@ -161,6 +174,7 @@ class CarpetaDeJava(unittest.TestCase):
     def test_preparar_no_toca_la_carpeta_personal(self):
         tocadas, dijo = [], []
         with tempfile.TemporaryDirectory() as t, mock.patch.object(encierro, "_apis", return_value=(None, None)), \
+                mock.patch.object(encierro, "_yo", return_value="S-1-5-21-1-2-3-4"), \
                 mock.patch.object(encierro, "permitir", side_effect=lambda ruta, *a, **k: tocadas.append(ruta)), \
                 mock.patch.object(encierro, "_de_todos", return_value=False), mock.patch.object(encierro, "_dar"):
             encierro.preparar(os.path.join(t, "srv"), os.path.join(self.casa, "java.exe"), os.path.join(t, "tmp"), "S-1-5-80-1-2-3-4-5", dijo.append)
