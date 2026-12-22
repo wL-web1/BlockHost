@@ -173,7 +173,7 @@ class EnWindows(Sitio):
 
     def encerrado(self):
         import encierro
-        return encierro.estado(self.winsrv) not in ("fallo", "falta")
+        return encierro.estado(self.winsrv) == "si"          # "no" es apagado en Ajustes: tampoco lo protege
 
     def limpiar(self):
         self.winsrv.detener(30)

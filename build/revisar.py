@@ -103,6 +103,8 @@ def correr_parte(ruta, i, n, destino):
     arriba = os.path.dirname(carpeta) if os.path.exists(os.path.join(carpeta, "__init__.py")) else None
     if arriba:
         os.chdir(arriba)
+    sys.path.append(os.path.join(RAIZ, "app"))
+    import pruebas  # noqa: F401   desde aqui la carpeta personal es una de mentira (ver app/pruebas/__init__.py)
     todas = list(_sueltas(unittest.TestLoader().discover(carpeta, pattern=archivo, top_level_dir=arriba)))
     r = unittest.TextTestRunner(verbosity=0).run(unittest.TestSuite(todas[i::n]))
     with open(destino, "w", encoding="utf-8") as f:

@@ -85,9 +85,9 @@ class ModEspia(unittest.TestCase):
             self.assertNotIn(secreto, dicho)
 
     def test_tampoco_las_de_verdad(self):
-        casa = os.path.expanduser("~")
+        casa = os.environ.get("BLOCKHOST_PRUEBAS_CASA_REAL") or os.path.expanduser("~")          # revisar.py corre las pruebas con otra de mentira
         for carpeta in (os.path.join(casa, "Documents"), os.path.join(casa, "Desktop"), os.path.join(casa, ".ssh"),
-                        os.path.join(os.environ.get("LOCALAPPDATA", casa), "BlockHost")):
+                        os.path.join(casa, "AppData", "Local", "BlockHost")):
             if os.path.isdir(carpeta):
                 self.assertNotIn("PUDO", self.correr(f'dir /a /b "{carpeta}" >nul 2>nul && echo PUDO'), carpeta)
 

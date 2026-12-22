@@ -165,6 +165,9 @@ class Programas(ConCasa):
         pedir(tipo="prioridad", valor=10)
         self.assertEqual(p.nice(), psutil.BELOW_NORMAL_PRIORITY_CLASS)
         pedir(tipo="matar", senal=19)
+        limite = time.monotonic() + 10          # con la PC ocupada, Windows tarda un momento en decirlo
+        while p.status() != psutil.STATUS_STOPPED and time.monotonic() < limite:
+            time.sleep(0.1)
         self.assertEqual(p.status(), psutil.STATUS_STOPPED)
         pedir(tipo="matar", senal=18)
         self.assertNotEqual(p.status(), psutil.STATUS_STOPPED)

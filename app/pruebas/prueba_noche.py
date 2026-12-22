@@ -116,6 +116,17 @@ class Guion(unittest.TestCase):
         self.assertEqual(CASA.vivos(), [])
 
 
+class Encerrado(unittest.TestCase):
+    """Solo cuenta si Minecraft de verdad prendio encerrado: apagado, sin probar o con fallo no sirve."""
+    def test_en_windows(self):
+        sitio = P.EnWindows.__new__(P.EnWindows)
+        sitio.winsrv = None
+        for estado, vale in (("si", True), ("no", False), ("falta", False), ("fallo", False)):
+            encierro = mock.Mock(estado=lambda w, dicho=estado: dicho)
+            with self.subTest(estado), mock.patch.dict(sys.modules, {"encierro": encierro}):
+                self.assertIs(sitio.encerrado(), vale)
+
+
 class Puerto(unittest.TestCase):
     def test_el_de_la_prueba_solo_vale_si_se_pide(self):
         import perfil

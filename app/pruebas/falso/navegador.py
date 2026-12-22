@@ -143,9 +143,11 @@ class Navegador:
         except ImportError:
             raise SinNavegador("Falta Playwright: python -m pip install playwright")
         self._pw, self.pestanas = sync_playwright().start(), {}
+        # Edge y Chrome no abren en Windows si la carpeta personal es la de mentira de las pruebas. Su perfil es siempre uno temporal
+        entorno = {**os.environ, "USERPROFILE": os.environ.get("BLOCKHOST_PRUEBAS_CASA_REAL") or os.path.expanduser("~")}
         for canal in CANALES:
             try:
-                self.navegador = self._pw.chromium.launch(channel=canal, headless=True, args=OPCIONES)
+                self.navegador = self._pw.chromium.launch(channel=canal, headless=True, args=OPCIONES, env=entorno)
                 return
             except Error:
                 continue
