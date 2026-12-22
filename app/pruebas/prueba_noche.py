@@ -111,7 +111,7 @@ class Guion(unittest.TestCase):
         with mock.patch.object(P, "crear", crear), contextlib.redirect_stdout(io.StringIO()) as dijo:
             sitio.encerrado = lambda: True          # el java de mentira va suelto; el encierro lo revisa prueba_encierro
             P.probar(sitio, "paper", "1.21.1")
-        for esperado in ("contesta con los ajustes", "hay un respaldo, y sirve", "el mundo volvio a como estaba", "no a la fuerza"):
+        for esperado in ("contesta con los ajustes", "hay un respaldo, y sirve", "el mundo volvio a como estaba", "al apagar se guardo el mundo"):
             self.assertIn(esperado, dijo.getvalue())
         self.assertEqual(CASA.vivos(), [])
 

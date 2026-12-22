@@ -324,7 +324,11 @@ def main(argv=None):
         p.error("lee la licencia de Minecraft (https://aka.ms/MinecraftEULA) y agrega --acepto-la-eula si la aceptas")
     if not WINDOWS:
         return en_su_carpeta(args, os.path.expanduser("~"))
-    with tempfile.TemporaryDirectory(prefix="blockhost-prueba-", ignore_cleanup_errors=True) as t:
+    # como en una PC de verdad (C:\\Users\\nombre): la carpeta personal es privada, pero la de arriba la pueden ver todos los usuarios.
+    # Dentro de la carpeta temporal de Windows, que es privada, Minecraft encerrado no podria resolver su propia ruta.
+    arriba = os.path.join(os.environ.get("SystemDrive", "C:") + os.sep, "BlockHostPruebas")
+    os.makedirs(arriba, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix="blockhost-prueba-", dir=arriba, ignore_cleanup_errors=True) as t:
         return en_su_carpeta(args, os.path.realpath(t))
 
 
