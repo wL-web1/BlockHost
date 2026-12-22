@@ -98,7 +98,7 @@ FRASES_SIN_TILDE = tuple((re.compile(p), bien) for p, bien in (
     (r"\b[Qq]ue paso\b|\b[Qq]ue tan\b|^Que (tipo|versi[oó]n)", "qué"),
     (r"\b([Dd]ice|[Ss]abes?|[Ss]aber|[Vv]er|[Mm]ostrar|[Rr]evisa|[Pp]regunto|[Mm]ira) (que(?= (pas|hac))|como|donde|cual|cuando|cuant[oa]s?|quien)\b", "qué, cómo, dónde... con tilde"),
     (r"^(Cuant[oa]s?|Cual|Donde)\b|^Como [a-zñ]+(ar|er|ir)\b|\b[Cc]ada cuanto\b|^Quien (puede|tiene)\b", "la pregunta lleva tilde"),
-    (r"\b[Ss]e (?!lo\b|solo\b|como\b|todo\b|poco\b|nuevo\b|cuando\b|cuanto\b|uno\b|mismo\b|pudo\b|puso\b|dijo\b|quiso\b|vino\b|\w+(hizo|tuvo|dujo|trajo)\b)[a-z]+[^aeiou\s]i?o\b", "pasado con tilde: se cerró"),
+    (r"\b[Ss]e (?!lo\b|solo\b|como\b|todo\b|poco\b|nuevo\b|cuando\b|cuanto\b|uno\b|mismo\b|pudo\b|puso\b|dijo\b|quiso\b|vino\b|\w*(hizo|tuvo|dujo|trajo)\b)[a-z]+[^aeiou\s]i?o\b", "pasado con tilde: se cerró"),
     (r"\b[Aa]un\b(?! (as[ií]|cuando))", "aún"),
     (r"\b[Pp]or que\b(?=[.?)]|$)", "por qué"),
 ))

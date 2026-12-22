@@ -63,6 +63,18 @@ def bueno(**cambios):
     return {**d, **cambios}
 
 
+
+PIXELES = """async b => { const d = Uint8Array.from(atob(b), c => c.charCodeAt(0)); const f = await createImageBitmap(new Blob([d], { type: 'image/png' }));
+  const c = document.createElement('canvas'); c.width = f.width; c.height = f.height; const x = c.getContext('2d'); x.drawImage(f, 0, 0);
+  const w = f.width, h = f.height;
+  return [[w >> 1, h >> 1], [w >> 2, Math.floor(h / 5)], [w - 20, h - 20]].map(([px, py]) => [[px, py], Array.from(x.getImageData(px, py, 1, 1).data.slice(0, 3))]); }"""
+
+
+def pixeles(pagina, png):
+    """[(punto, (r, g, b))] de tres puntos de una captura: el centro, arriba a la izquierda y la esquina de abajo. Sin librerias de imagen."""
+    import base64
+    return [(tuple(p), tuple(c)) for p, c in pagina.evaluate(PIXELES, base64.b64encode(png).decode())]
+
 class ConPersonalizar(pi.ConNavegador):
     def abrir_personalizar(self, g):
         g.p.evaluate("r => irA(r)", PERSONALIZAR)
@@ -246,8 +258,6 @@ class PruebaColores(ConPersonalizar):
 
     def test_el_fondo_deja_leer_el_texto(self):
         """Se mira el fondo de verdad, ya pintado (con todo lo de encima escondido): ahi tiene que leerse el texto y lo suave."""
-        import io
-        from PIL import Image
         poner_imagen = """async c => { const l = document.createElement('canvas'); l.width = 64; l.height = 64; const x = l.getContext('2d'); x.fillStyle = c; x.fillRect(0, 0, 64, 64);
           const b = await new Promise(r => l.toBlob(r, 'image/png')); Gustos.ponerImagen(await leerImagenFondo(new File([b], 'f.png', { type: 'image/png' }))); }"""
         for tema in ("claro", "oscuro"):
@@ -261,11 +271,10 @@ class PruebaColores(ConPersonalizar):
                         self.assertEqual(g.p.evaluate("document.body.dataset.fondo"), fondo)
                         letras = [color_css(x) for x in g.p.evaluate(LETRAS)]
                         g.p.evaluate("v => document.querySelectorAll('body > *').forEach(e => { e.style.visibility = v; })", "hidden")
-                        foto = Image.open(io.BytesIO(g.p.screenshot())).convert("RGB")
+                        puntos = pixeles(g.p, g.p.screenshot())
                         g.p.evaluate("v => document.querySelectorAll('body > *').forEach(e => { e.style.visibility = v; })", "")
-                        w, h = foto.size
-                        for punto in ((w // 2, h // 2), (w // 4, h // 5), (w - 20, h - 20)):
-                            detras = foto.getpixel(punto) + (1.0,)
+                        for punto, color in puntos:
+                            detras = tuple(color) + (1.0,)
                             for letra in letras:
                                 self.assertGreaterEqual(contraste(letra, detras), TEXTO, (punto, detras, letra))
 
