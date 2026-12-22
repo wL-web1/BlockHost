@@ -146,11 +146,13 @@ class ModEspia(unittest.TestCase):
         os.set_handle_inheritable(asa, True)          # como la salida de un programa que otro lanzo con su salida en un tubo
         encierro.preparar(self.srv, CMD, self.temporal, self.sid)
         with open(os.path.join(self.srv, "salida.txt"), "wb") as f:
-            encierro.lanzar([CMD, "/d", "/c", "ping -n 4 127.0.0.1 >nul"], self.srv, self.sid, self.temporal, f, SIN_VENTANA)
+            pid = encierro.lanzar([CMD, "/d", "/c", "ping -n 20 127.0.0.1 >nul"], self.srv, self.sid, self.temporal, f, SIN_VENTANA)
+        self.addCleanup(time.sleep, 0.5)          # Windows tarda un momento en soltar la carpeta de un programa cerrado
+        self.addCleanup(subprocess.run, ["taskkill", "/PID", str(pid), "/T", "/F"], capture_output=True)
         os.close(escribir_fd)
         listo = threading.Event()
         threading.Thread(target=lambda: (os.read(leer, 1), listo.set()), daemon=True).start()
-        self.assertTrue(listo.wait(1.5), "el programa encerrado se quedo con la salida de quien lo prendio")
+        self.assertTrue(listo.wait(5), "el programa encerrado se quedo con la salida de quien lo prendio")
         os.close(leer)
 
     def test_la_persona_sigue_pudiendo_todo(self):

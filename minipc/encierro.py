@@ -12,6 +12,7 @@ de la carpeta del servidor, sin abrirlo: Java lo necesita para resolver sus ruta
 encierro.json, en los datos del servidor, recuerda como prendio la ultima vez. La primera vez que un servidor prende encerrado puede
 fallar (un mod que de verdad necesita algo de afuera): la siguiente prende sin encierro y Ajustes > Seguridad lo dice.
 """
+import contextlib
 import ctypes
 import hashlib
 import os
@@ -28,7 +29,8 @@ HEREDAN = 0x3                              # tambien lo que se cree adentro
 READ_CONTROL, WRITE_DAC, WRITE_OWNER = 0x20000, 0x40000, 0x80000
 DACL, ETIQUETA = 0x4, 0x10
 ENLACES = (0xA000000C, 0xA0000003)         # symlink y junction: un mod podria dejar uno que apunte a otra carpeta
-SUSPENDIDO, UNICODE = 0x4, 0x400
+SUSPENDIDO, UNICODE, CON_LISTA = 0x4, 0x400, 0x80000
+SOLO_ESTAS_ASAS = 0x20002              # PROC_THREAD_ATTRIBUTE_HANDLE_LIST
 PRIVILEGIOS_FUERA, SIN_ADMIN = 0x1, 0x4
 SOLO_LO_SUYO = 0xFF                        # del escritorio: ni portapapeles, ni ventanas de otros, ni apagar la PC
 PRUEBA = "BLOCKHOST_PRUEBA_SIN_ENCIERRO"     # el java de las pruebas es Python, que vive en la carpeta de la persona
@@ -61,6 +63,10 @@ class _Inicio(ctypes.Structure):
                 ("entrada", wintypes.HANDLE), ("salida", wintypes.HANDLE), ("error", wintypes.HANDLE)]
 
 
+class _InicioConLista(ctypes.Structure):
+    _fields_ = [("inicio", _Inicio), ("lista", ctypes.c_void_p)]
+
+
 class _Proceso(ctypes.Structure):
     _fields_ = [("proceso", wintypes.HANDLE), ("hilo", wintypes.HANDLE), ("pid", wintypes.DWORD), ("tid", wintypes.DWORD)]
 
@@ -73,6 +79,8 @@ def _apis():
             (k, "CreateFileW", H, (wintypes.LPCWSTR, D, D, P, D, D, H)), (k, "ResumeThread", D, (H,)), (k, "TerminateProcess", wintypes.BOOL, (H, D)),
             (k, "CreateJobObjectW", H, (P, wintypes.LPCWSTR)), (k, "SetInformationJobObject", wintypes.BOOL, (H, ctypes.c_int, P, D)),
             (k, "AssignProcessToJobObject", wintypes.BOOL, (H, H)),
+            (k, "InitializeProcThreadAttributeList", wintypes.BOOL, (P, D, D, P)), (k, "DeleteProcThreadAttributeList", None, (P,)),
+            (k, "UpdateProcThreadAttribute", wintypes.BOOL, (P, D, ctypes.c_size_t, P, ctypes.c_size_t, P, P)),
             (a, "OpenProcessToken", wintypes.BOOL, (H, D, P)), (a, "GetTokenInformation", wintypes.BOOL, (H, ctypes.c_int, P, D, P)),
             (a, "SetTokenInformation", wintypes.BOOL, (H, ctypes.c_int, P, D)),
             (a, "CreateRestrictedToken", wintypes.BOOL, (H, D, D, P, D, P, D, P, P)),
@@ -334,6 +342,22 @@ def _entorno(temporal):
     return "".join(f"{n}={v}\0" for n, v in sorted(d.items(), key=lambda x: x[0].upper())) + "\0"
 
 
+@contextlib.contextmanager
+def _solo_estas(k, asas):
+    """La lista de lo unico que hereda el programa. Sin ella hereda tambien lo de quien lo prende (la salida del instalador, por
+    ejemplo), y quien espera a que esa salida se cierre esperaria hasta que se apague Minecraft."""
+    mide = ctypes.c_size_t()
+    k.InitializeProcThreadAttributeList(None, 1, 0, ctypes.byref(mide))          # esta primera vez solo dice cuanto mide
+    lista = ctypes.create_string_buffer(mide.value)
+    _bien(k.InitializeProcThreadAttributeList(lista, 1, 0, ctypes.byref(mide)), "InitializeProcThreadAttributeList")
+    try:
+        valores = (wintypes.HANDLE * len(asas))(*asas)          # Windows no la copia: tiene que vivir hasta lanzar el programa
+        _bien(k.UpdateProcThreadAttribute(lista, 0, SOLO_ESTAS_ASAS, valores, ctypes.sizeof(valores), None, None), "UpdateProcThreadAttribute")
+        yield ctypes.addressof(lista)
+    finally:
+        k.DeleteProcThreadAttributeList(lista)
+
+
 def lanzar(cmd, cwd, sid, temporal, salida, banderas):
     """Como subprocess.Popen(cmd, stdin=nada, stdout=stderr=salida), encerrado. -> pid"""
     import msvcrt
@@ -345,12 +369,14 @@ def lanzar(cmd, cwd, sid, temporal, salida, banderas):
             asas = [msvcrt.get_osfhandle(f.fileno()) for f in (nada, salida)]
             for asa in asas:
                 os.set_handle_inheritable(asa, True)
-            inicio = _Inicio(cb=ctypes.sizeof(_Inicio), banderas=0x100, entrada=asas[0], salida=asas[1], error=asas[1])
+            inicio = _Inicio(cb=ctypes.sizeof(_InicioConLista), banderas=0x100, entrada=asas[0], salida=asas[1], error=asas[1])
             entorno = ctypes.create_unicode_buffer(_entorno(temporal))
             linea = ctypes.create_unicode_buffer(subprocess.list2cmdline(cmd))
             try:
-                _bien(a.CreateProcessAsUserW(token, cmd[0], linea, None, None, True, banderas | SUSPENDIDO | UNICODE, entorno, cwd,
-                                             ctypes.byref(inicio), ctypes.byref(p)), "CreateProcessAsUser")
+                with _solo_estas(k, asas) as lista:
+                    todo = _InicioConLista(inicio, lista)
+                    _bien(a.CreateProcessAsUserW(token, cmd[0], linea, None, None, True, banderas | SUSPENDIDO | UNICODE | CON_LISTA, entorno, cwd,
+                                                 ctypes.byref(todo), ctypes.byref(p)), "CreateProcessAsUser")
             finally:
                 for asa in asas:
                     os.set_handle_inheritable(asa, False)
