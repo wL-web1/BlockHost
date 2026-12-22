@@ -42,7 +42,7 @@ const Marca = {
 const IMAGENES_LISTAS = [["cubo", "Bloque"], ["corazon", "Corazón"], ["estrella", "Estrella"], ["trofeo", "Trofeo"], ["sol", "Sol"], ["luna", "Luna"]];
 async function pintarDibujo(nombre, fondo, trazo) {
   const svg = ico(nombre);
-  for (const [k, v] of Object.entries({ xmlns: NS, width: 64, height: 64, fill: "none", stroke: trazo, "stroke-width": 1.8, "stroke-linecap": "round", "stroke-linejoin": "round" })) svg.setAttribute(k, v);
+  for (const [k, v] of Object.entries({ xmlns: NS, width: 64, height: 64, fill: "none", stroke: trazo, "stroke-width": 2, "stroke-linecap": "round", "stroke-linejoin": "round" })) svg.setAttribute(k, v);
   const img = new Image();
   img.src = "data:image/svg+xml," + encodeURIComponent(new XMLSerializer().serializeToString(svg));
   await img.decode();

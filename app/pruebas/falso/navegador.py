@@ -227,6 +227,7 @@ class Pagina:
             malos.append("hay dos botones de Prender o Apagar a la vista")
         malos += self.p.evaluate(REPETIDOS)
         malos += [f"botones: {x}" for x in self.p.evaluate(REGLA_BOTONES)]
+        malos += [f"icono que no existe: {x}" for x in self.p.evaluate("[...document.querySelectorAll('svg[data-falta]')].map(s => s.getAttribute('data-falta'))")]
         for linea in self.p.evaluate(TEXTOS).splitlines():
             if BASURA.search(linea):
                 malos.append(f"texto roto: {linea.strip()[:120]}")

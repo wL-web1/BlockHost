@@ -233,9 +233,12 @@ Solo hay movimiento como respuesta a algo que hiciste (abrir, cambiar, confirmar
 
 ## Iconos
 
-SVG propios de linea, sin relleno, extremos redondeados. Trazo `--trazo` = 1.8 en todos.
-Tamanos: 18px normal, 22px en la barra izquierda y categorias, 14-16px en pills y chips,
-17px dentro de botones (trazo 2 para que no se vean flacos).
+Los de [Lucide](https://lucide.dev) 1.94.0 (licencia ISC en `web/LICENCIA-iconos.txt`, que va en el paquete), guardados como
+`d` de path en `ICONOS` (`js/base.js`) con nuestros nombres. De linea, sin relleno, rejilla de 24 con 2 de margen, trazo
+`--trazo` = 2 con extremos y uniones redondeados, como Lucide. Lo que Lucide no tiene se dibuja con esas mismas reglas
+(hoy solo `pcs`, una PC con su torre). Un nombre que no existe sale como `info` y `problemas()` lo nota; `prueba_iconos` revisa
+que cada nombre usado exista y que cada dibujo sea valido y quepa.
+Tamanos: 18px normal, 22px en la barra izquierda y categorias, 14-16px en pills y chips, 17px dentro de botones.
 
 ## Capas (como un control sabe su color)
 

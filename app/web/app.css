@@ -68,7 +68,7 @@
   --rapido: 120ms; --medio: 180ms; --lento: 480ms; --giro: 700ms; --giro-lento: 2s; --senal: 1400ms;
   --ease: cubic-bezier(.2, .8, .2, 1); --ease-sale: cubic-bezier(.4, 0, 1, 1);
   /* iconos */
-  --trazo: 1.8;
+  --trazo: 2;
 }
 body.oscuro {
   --fondo: #11151b; --riel: #0d1116; --sup: #191f27; --sup2: #212833; --sup3: #2b3440; --sup-alta: #36404d;
@@ -147,7 +147,7 @@ img { display: block; }
 .grupo-chips { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
 .recorte { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 
-/* iconos: trazo uniforme, 18px por defecto */
+/* iconos (Lucide): trazo 2 con extremos y uniones redondeados, como los dibuja Lucide; 18px por defecto */
 .icono { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor; stroke-width: var(--trazo); stroke-linecap: round; stroke-linejoin: round; }
 
 /* ================================================================ estructura */
@@ -251,7 +251,7 @@ img { display: block; }
   background: var(--acento); color: var(--sobre-acento); font-weight: var(--p-semi); font-size: var(--t-14); cursor: pointer; white-space: nowrap; }
 .btn:hover { background: var(--acento-hover); }
 .btn:not(:disabled):active { background: var(--acento-presionado); }
-.btn .icono { width: 17px; height: 17px; stroke-width: 2; }
+.btn .icono { width: 17px; height: 17px; }
 /* secundario (gris), aviso (naranja) y peligro (rojo): fondo de la capa, solo cambia el color del texto */
 .btn.gris, .btn.naranja, .btn.rojo { background: var(--ctl); color: var(--texto); box-shadow: inset 0 0 0 1px var(--ctl-borde); }
 .btn.gris:hover, .btn.naranja:hover, .btn.rojo:hover { background: var(--ctl-hover); }

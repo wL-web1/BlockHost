@@ -110,6 +110,11 @@ def faltan():
     return [m for m in NECESITA if importlib.util.find_spec(m) is None]
 
 
+def copiar_web(app):
+    """La interfaz entera, con las licencias de las fuentes y de los iconos (fuentes/LICENCIA-*.txt, LICENCIA-iconos.txt)."""
+    shutil.copytree(os.path.join(RAIZ, "app", "web"), os.path.join(app, "web"), ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
+
+
 def main():
     if len(sys.argv) > 1 and sys.argv[1] == "--revisar-etiqueta":
         error = revisar_etiqueta(sys.argv[2] if len(sys.argv) > 2 else "")
@@ -134,8 +139,7 @@ def main():
     shutil.rmtree(SALIDA, ignore_errors=True)
     app = os.path.join(CARPETA, "app")
     shutil.copytree(os.path.join(B, "dist", "BlockHost"), app)
-    no_py = shutil.ignore_patterns("__pycache__", "*.pyc")
-    shutil.copytree(os.path.join(RAIZ, "app", "web"), os.path.join(app, "web"), ignore=no_py)
+    copiar_web(app)
     for f in ("icono.ico", "icono.png", "proyecto.json"):
         if os.path.exists(os.path.join(RAIZ, "app", f)):
             shutil.copy2(os.path.join(RAIZ, "app", f), app)
