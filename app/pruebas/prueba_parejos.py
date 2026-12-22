@@ -25,5 +25,21 @@ class PruebaParejos(pi.ConNavegador):
                 self.assertEqual(g.p.evaluate(HUECOS), [])
 
 
+class PruebaReglaBotones(pi.ConNavegador):
+    """Fase 15 del plan 4: problemas() avisa cuando una fila de botones no sigue docs/DISENO.md."""
+    def fila(self, g, *botones):
+        g.p.evaluate("""bs => { document.querySelector('.pie-prueba')?.remove();
+          const f = el('div', { class: 'pie-cat pie-prueba' }, bs.map(([t, c]) => t === '-' ? el('span', { class: 'espacio' }) : boton(t, null, c, () => {})));
+          document.querySelector('#pag-inicio').prepend(f); }""", [list(b) for b in botones])
+        return [m for m in g.problemas() if m.startswith("botones:")]
+
+    def test_avisa_lo_mal_puesto_y_deja_lo_bien_puesto(self):
+        with Panel() as panel, self.navegador.abrir(panel) as g:
+            self.assertEqual(self.fila(g, ("Quitar", "rojo"), ("-", ""), ("Cancelar", "gris"), ("Guardar", "")), [])
+            self.assertIn("no va a la derecha", " ".join(self.fila(g, ("-", ""), ("Guardar", ""), ("Cancelar", "gris"))))
+            self.assertIn("hay 2 principales", " ".join(self.fila(g, ("-", ""), ("Uno", ""), ("Otro", ""))))
+            self.assertIn("no va aparte", " ".join(self.fila(g, ("-", ""), ("Cancelar", "gris"), ("Borrar", "rojo"), ("Guardar", ""))))
+
+
 if __name__ == "__main__":
     unittest.main()

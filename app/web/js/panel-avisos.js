@@ -30,7 +30,7 @@ const PanelAvisos = {
     const nota = el("p", { class: "muted peq" }, sesionInfo.agente ? "Los de Discord los manda la PC del servidor, aunque cierres esta ventana."
       : "Los de Discord salen mientras BlockHost está abierto en esta PC.");
     if (this.discord.discord) return el("section", { class: "tarjeta" }, h3(0, 0, "Discord", el("span", { class: "pill ok" }, "Conectado"), el("span", { class: "acciones" },
-        boton("Probar", "enviar", "mini", () => this.probarDiscord()), boton("Quitar", "basura", "mini gris", () => this.quitar()))),
+        boton("Quitar", "basura", "mini gris", () => this.quitar()), boton("Probar", "enviar", "mini", () => this.probarDiscord()))),
       this.discord.error ? alerta("AVISO", "El último aviso no llegó", this.discord.error) : null, nota);
     const enlace = el("input", { type: "password", "aria-label": "Enlace de Discord", placeholder: "https://discord.com/api/webhooks/...", autocomplete: "off", spellcheck: "false" });
     const conectar = async () => {

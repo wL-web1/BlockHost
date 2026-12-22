@@ -315,6 +315,18 @@ Asi no hacen falta reglas especiales por tema para cada caso.
 - **Tus botones** (`js/botones.js`): todos iguales y grises, con el nombre que les puso la persona (no se traduce).
 - **Avisos** (`js/panel-avisos.js`): una tabla de interruptores, que pasa contra donde se avisa.
 
+## Donde va cada boton
+
+En toda fila de botones (pie de un grupo, ventana, cabecera de tarjeta, barra de una pagina):
+
+- El **principal** va a la **derecha**, en color, y hay uno solo. Los demas son grises (`gris`) y van a su izquierda.
+- **Borrar, quitar o descartar** va en el **otro extremo**, a la izquierda, separado del resto (24 px o mas).
+  En una ventana que pregunta "¿seguro?", el rojo es el que confirma: ahi si va a la derecha.
+- Nunca dos botones pegados: entre uno y otro, 8 px o mas.
+- Los botones de solo icono (cerrar una tarjeta, subir, bajar) y los segmentos no cuentan para el orden.
+
+`problemas()` (`REGLA_BOTONES` en `app/pruebas/falso/navegador.py`) lo revisa en todas las pantallas de `prueba_interfaz`.
+
 ## Apariencia (Ajustes > Apariencia)
 
 Color, tamano de letra, espacio y brillo se guardan en esta PC (`localStorage`, como el tema) y son un `data-...` en

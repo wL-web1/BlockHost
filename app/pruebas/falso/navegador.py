@@ -59,6 +59,33 @@ BOTONES = """() => [...document.querySelectorAll("[data-foco=prender-apagar]")].
   return e.checkVisibility() && (e.closest(".barra-sup") || c.top >= document.querySelector(".barra-sup").getBoundingClientRect().bottom && c.bottom <= innerHeight); }).length"""
 
 # titulos que dicen lo mismo en una pantalla ("Consola" y "Consola del servidor"), y subtitulos que solo repiten su titulo
+# docs/DISENO.md, "Donde va cada boton": el principal a la derecha y solo uno; borrar o quitar al otro lado y aparte; nunca dos pegados
+REGLA_BOTONES = """() => {
+  const vis = e => e.checkVisibility({ visibilityProperty: true });
+  const fila = '.pie-cat, #modal .botones, .pie-login, .inst-pie, .tarjeta-cab .acciones, .barra-pag, .sub-cab';
+  const malos = [];
+  for (const c of document.querySelectorAll(fila)) {
+    if (!vis(c)) continue;
+    const todos = [...c.querySelectorAll(':scope > .btn, :scope > * > .btn')].filter(b => vis(b) && !b.closest('.segmentos, .grupo-btn'));
+    const nombre = b => (b.getAttribute('aria-label') || b.textContent || '').trim().slice(0, 40);
+    const conTexto = todos.filter(b => b.textContent.trim());          // los de solo icono (cerrar una tarjeta, subir) no cuentan para el orden
+    const enVentana = c.matches('#modal .botones');
+    const tipo = b => b.classList.contains('rojo') ? (enVentana ? 'principal' : 'peligro') : (b.classList.contains('gris') || b.classList.contains('naranja')) ? 'otro' : 'principal';
+    const donde = (c.id ? '#' + c.id : '') + '.' + [...c.classList].join('.');
+    const ps = conTexto.filter(b => tipo(b) === 'principal');
+    if (conTexto.length > 1 && ps.length && conTexto[conTexto.length - 1] !== ps[ps.length - 1]) malos.push(`${donde}: el principal "${nombre(ps[0])}" no va a la derecha`);
+    if (ps.length > 1) malos.push(`${donde}: hay ${ps.length} principales`);
+    conTexto.forEach((b, i) => {
+      if (tipo(b) !== 'peligro' || conTexto.length < 2) return;
+      const vecino = conTexto[i ? i - 1 : 1], a = vecino.getBoundingClientRect(), r = b.getBoundingClientRect();
+      const lejos = i ? r.left - a.right : a.left - r.right;
+      if (lejos < 24 || (ps.length && i === conTexto.length - 1)) malos.push(`${donde}: "${nombre(b)}" (borrar o quitar) no va aparte al otro lado`);
+    });
+    todos.forEach((b, i) => { if (!i) return; const a = todos[i - 1].getBoundingClientRect(), r = b.getBoundingClientRect();
+      if (Math.abs(a.top - r.top) < 4 && r.left - a.right < 8) malos.push(`${donde}: "${nombre(todos[i - 1])}" y "${nombre(b)}" van pegados`); });
+  }
+  return [...new Set(malos)];
+}"""
 REPETIDOS = """() => {
   const MUDAS = new Set("de del la las el los un una tu tus tu su sus mi en con sin para por y o a que se me the your of in to a and with my its servidor server".split(" "));
   const claves = t => [...new Set(t.toLowerCase().match(/[\\p{L}\\p{N}.]+/gu) || [])].filter(p => !MUDAS.has(p)).map(p => p.slice(0, 5).replace(/r$/, "")).sort();
@@ -199,6 +226,7 @@ class Pagina:
         if self.p.evaluate(BOTONES) > 1:
             malos.append("hay dos botones de Prender o Apagar a la vista")
         malos += self.p.evaluate(REPETIDOS)
+        malos += [f"botones: {x}" for x in self.p.evaluate(REGLA_BOTONES)]
         for linea in self.p.evaluate(TEXTOS).splitlines():
             if BASURA.search(linea):
                 malos.append(f"texto roto: {linea.strip()[:120]}")

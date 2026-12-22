@@ -71,8 +71,8 @@ const Pendientes = {
         d.ultimo.mensaje, boton("Entendido", "check", "mini gris", () => { localStorage.setItem("pendVisto", String(Date.now())); this.pintar(); })));
     if (lista.length && !d.aplicando) partes.push(el("div", { class: "tarjeta pend-caja" },
       h3("reloj", "naranja", `Cambios pendientes (${lista.length})`, el("span", { class: "acciones" },
-        boton("Aplicar ahora", "play", "mini pide-prender", () => this.aplicar()),
-        boton("Descartar todos", "basura", "mini gris pide-prender", () => this.quitar("todos")))),
+        boton("Descartar todos", "basura", "mini gris pide-prender", () => this.quitar("todos")),
+        boton("Aplicar ahora", "play", "mini pide-prender", () => this.aplicar()))),
       el("div", { class: "lista" }, lista.map(p => el("div", { class: "item" },
         ico(p.cuando === "vacio" ? "jugadores" : "reloj"), el("span", {}, p.desc),
         el("span", { class: "der grupo-btn" }, el("span", { class: "muted peq" }, p.cuando === "vacio" ? "cuando no haya nadie" : "cuando toques Aplicar ahora"),

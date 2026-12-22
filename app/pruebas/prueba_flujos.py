@@ -221,7 +221,7 @@ class PruebaFlujos(pi.ConNavegador):
         """Solo mirar no lo ve ni lo pide; un Ayudante lo ve, pero prender y apagar es solo Minecraft."""
         for permiso, ve, botones in (("mirar", 0, 0), ("ayudante", 1, 1), ("dueno", 1, 2)):
             with self.subTest(permiso), Panel(modo="agente", permiso=permiso) as panel, self.navegador.abrir(panel) as g:
-                g.p.evaluate("() => irA('ajustes/ram')")
+                g.p.evaluate("() => irA('ajustes/rendimiento')")          # va plegado en "Más opciones": llegar ahi lo abre
                 g.quieta()
                 g.p.evaluate("() => PAGINAS.rendimiento.pintarEstado({ servicios: { minecraft: { activo: true }, playit: { activo: true } } })")
                 self.assertEqual(g.p.locator("[data-cat=rendimiento]:visible").count(), ve)
@@ -271,7 +271,7 @@ class PruebaFlujos(pi.ConNavegador):
             g.tocar("#modal .ctl-boton:has-text('F:')")               # lo que ya esta no se ofrece otra vez
             self.assertEqual(pedidos()[-1], {"op": "poner", "lugar": {"ruta": "F:\\"}})
             g.tocar("#pag-lugares .barra-pag .btn.solo-dueno")
-            self.assertEqual(g.p.locator("#modal .ctl-boton:visible").all_inner_texts()[-1].split("\n")[0], "Otra carpeta o disco de red")
+            self.assertEqual([t.split("\n")[0] for t in g.p.locator("#modal .ctl-boton:visible").all_inner_texts()[-2:]], ["Otra carpeta o disco de red", "Nextcloud, SFTP o S3"])
             g.tocar("#modal .ctl-boton:has-text('Otra carpeta')")
             g.p.locator("#modal input").fill("\\\\NAS\\mundos")
             g.tocar(CONFIRMAR)
