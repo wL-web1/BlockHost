@@ -61,6 +61,7 @@ def _otras_pcs():
 ENCIERRO = {"si": (True, "Minecraft y sus mods no pueden leer tus archivos ni las llaves de BlockHost."),
             "falta": (None, "Falta reiniciar: después, Minecraft y sus mods ya no podrán leer tus archivos."),
             "no": (False, "Está apagado: un mod malo podría leer tus archivos."),
+            "caida": (None, "Minecraft está encerrado, pero se cerró antes de terminar de prender. Si no es por un mod, apaga Encerrar Minecraft en Ajustes."),
             "fallo": (False, "Tu servidor no prendió encerrado, y ahora un mod malo podría leer tus archivos.")}
 
 

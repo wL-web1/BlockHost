@@ -151,11 +151,12 @@ def escribir_json(ruta, datos, **como):
 
 
 def leer_props(carpeta):
+    import enlaces          # aqui: enlaces usa este archivo
     try:
-        with open(os.path.join(carpeta, "server.properties"), encoding="utf-8", errors="replace") as f:
-            return {k.strip(): v.strip() for k, _, v in (l.partition("=") for l in f if "=" in l and l[0] not in "#!")}
+        lineas = enlaces.leer_texto("server.properties", carpeta, "replace").split("\n")
     except OSError:
         return {}
+    return {k.strip(): v.strip() for k, _, v in (l.partition("=") for l in lineas if "=" in l and l[0] not in "#!")}
 
 
 def puerto(props, clave="server-port", normal=PUERTO):

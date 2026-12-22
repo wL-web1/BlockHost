@@ -229,11 +229,29 @@ class ComoQuedo(unittest.TestCase):
         self.assertEqual(self.orden[-2:], ["-jar", "server.jar"])
         self.assertEqual(encierro.estado(self.w), "si")
 
-    def test_si_la_primera_vez_se_cae_la_siguiente_va_sin_encierro(self):
+    def test_si_la_primera_vez_se_cae_sigue_encerrado_y_se_dice(self):
+        """Un mod no puede salirse tirando el servidor, tampoco la primera vez: solo la persona lo apaga."""
         self.prender()
-        self.assertIsNone(self.prender())
-        self.assertEqual(encierro.estado(self.w), "fallo")
-        self.assertIsNone(self.prender())          # y no vuelve a probar solo
+        for _ in range(3):
+            self.assertEqual(self.prender(), 77)
+            self.assertEqual(encierro.estado(self.w), "caida")
+        self.termino = True
+        self.assertEqual(encierro.estado(self.w), "si")
+        self.prender()
+        self.termino = False
+        self.assertEqual(encierro.estado(self.w), "si")
+
+    def test_al_que_una_version_vieja_dejo_suelto_se_encierra_otra_vez(self):
+        self.nota.update(encerrado=False, fallo="caida")
+        self.assertEqual(self.prender(), 77)
+
+    def test_si_ya_se_pudo_y_ahora_no_se_deja_no_prende_suelto(self):
+        """Un mod puede poner en su carpeta algo a lo que no se le puedan dar permisos."""
+        self.prender()
+        self.termino = True
+        with self.assertRaises(RuntimeError):
+            self.prender(side_effect=encierro.NoSePudo("no"))
+        self.assertEqual(self.prender(), 77)
 
     def test_si_ya_habia_prendido_encerrado_una_caida_no_lo_suelta(self):
         """Un mod no puede salirse tirando el servidor."""

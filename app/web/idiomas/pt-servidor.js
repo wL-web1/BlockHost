@@ -874,6 +874,8 @@ IDIOMAS.agregar("pt", {
   "Minecraft y sus mods no pueden leer tus archivos ni las llaves de BlockHost.": "O Minecraft e os mods não podem ler seus arquivos nem as chaves do BlockHost.",
   "Falta reiniciar: después, Minecraft y sus mods ya no podrán leer tus archivos.": "Falta reiniciar: depois, o Minecraft e os mods não vão mais poder ler seus arquivos.",
   "Está apagado: un mod malo podría leer tus archivos.": "Está desligado: um mod ruim poderia ler seus arquivos.",
+  "Minecraft está encerrado, pero se cerró antes de terminar de prender. Si no es por un mod, apaga Encerrar Minecraft en Ajustes.": "O Minecraft está isolado, mas fechou antes de terminar de ligar. Se não for por causa de um mod, desligue Isolar o Minecraft em Ajustes.",
+  "No se pudo encerrar Minecraft y no se prendió. Prueba otra vez. Si sigue igual, apaga Encerrar Minecraft en Ajustes.": "Não foi possível isolar o Minecraft e ele não ligou. Tente de novo. Se continuar, desligue Isolar o Minecraft em Ajustes.",
   "Tu servidor no prendió encerrado, y ahora un mod malo podría leer tus archivos.": "Seu servidor não ligou isolado, e agora um mod ruim poderia ler seus arquivos.",
   "Listo. Se aplica la próxima vez que prendas el servidor.": "Pronto. É aplicado na próxima vez que você ligar o servidor.",
 }, [
@@ -1239,5 +1241,7 @@ IDIOMAS.agregar("pt", {
   [/^Ponle un nombre al botón, de hasta (\d+) letras\.$/, "Dê um nome ao botão, de até $1 letras."],
   [/^Caben hasta (\d+) botones\. Borra alguno\.$/, "Cabem até $1 botões. Exclua algum."],
   [/^El ajuste (\S+) tiene que ser un número\.$/, "A configuração $1 tem que ser um número."],
+  [/^'(.+)' no es un archivo o carpeta normal\. No se tocó\.$/, "'$1' não é um arquivo ou pasta normal. Não foi alterado."],
+  [/^'(.+)' está fuera de la carpeta del servidor\. No se tocó\.$/, "'$1' está fora da pasta do servidor. Não foi alterado."],
   [/^'(.+)' no es un archivo o carpeta normal\. No se copió\.$/, "'$1' não é um arquivo ou pasta normal. Não foi copiado."]
 ]);

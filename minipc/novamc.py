@@ -18,6 +18,7 @@ import argparse, glob, json, os, re, shutil, socket, struct, subprocess, sys, ti
 from datetime import datetime, timedelta
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import enlaces  # noqa: E402
 import extras  # noqa: E402
 import perfil  # noqa: E402
 
@@ -41,12 +42,40 @@ CONFIG = {
 
 
 # ---------------------------------------------------------------- utilidades
+MAX_REGISTRO = 1 << 20
+
+
 def leer(ruta, defecto=None):
     try:
         with open(ruta, encoding="utf-8", errors="replace") as f:
             return f.read()
     except OSError:
         return defecto
+
+
+def leer_srv(ruta, defecto=None):
+    """Como leer(), de la carpeta del servidor: los mods escriben ahi, y lo que se lee sale en la app."""
+    try:
+        return enlaces.leer_texto(ruta, CONFIG["server_dir"], "replace")
+    except OSError:
+        return defecto
+
+
+def registros():
+    """El final del registro de Minecraft y su ultimo informe de caida, si es de hoy."""
+    d = CONFIG["server_dir"]
+    try:
+        log = "\n".join(enlaces.final(os.path.join("logs", "latest.log"), d, MAX_REGISTRO).decode("utf-8", "replace").splitlines()[-800:])
+    except OSError:
+        log = ""
+    try:
+        carpeta = os.path.join(d, "crash-reports")
+        enlaces.comprobar(carpeta, d)
+        cuando, n = max((os.lstat(os.path.join(carpeta, n)).st_mtime, n) for n in os.listdir(carpeta) if n.endswith(".txt"))
+        crash = f"{n}\n" + enlaces.leer(os.path.join(carpeta, n), d, 30000).decode("utf-8", "replace") if time.time() - cuando < 86400 else ""
+    except (OSError, ValueError):          # ValueError: no hay ninguno
+        crash = ""
+    return {"log": log, "crash": crash.replace("\r\n", "\n")}
 
 
 def cmd(*args, timeout=5):
@@ -427,14 +456,14 @@ def info_minecraft():
     res = {"carpeta": d, "existe": os.path.isdir(d)}
     if not res["existe"]:
         return res
-    props = dict(re.findall(r"^([\w.-]+)=(.*)$", leer(os.path.join(d, "server.properties"), "") or "", re.M))
+    props = dict(re.findall(r"^([\w.-]+)=(.*)$", leer_srv("server.properties", "") or "", re.M))
     claves = ["level-name", "gamemode", "difficulty", "max-players", "view-distance",
               "simulation-distance", "online-mode", "white-list", "enable-rcon", "server-port"]
     res["propiedades"] = {k: props.get(k) for k in claves if k in props}
     usa = extras.que_usa(extras.tipo_servidor(d))
     mods = sorted(os.path.basename(f) for f in glob.glob(os.path.join(glob.escape(d), usa, "*.jar"))) if usa else []
     res["mods"] = mods
-    log = leer(os.path.join(d, "logs", "latest.log"))
+    log = leer_srv(os.path.join("logs", "latest.log"))
     if log is not None:
         res["log"] = analizar_log(log)
         tocado, ahora = os.path.getmtime(os.path.join(d, "logs", "latest.log")), time.time()
@@ -720,7 +749,7 @@ class Rcon:
 
 def _props_servidor():
     return dict(re.findall(r"^([\w.-]+)=(.*)$",
-                           leer(os.path.join(CONFIG["server_dir"], "server.properties"), "") or "", re.M))
+                           leer_srv("server.properties", "") or "", re.M))
 
 
 def puerto_mc():
@@ -809,7 +838,7 @@ def jugador_en_vivo(rcon, nombre):
 
 def _leer_json(nombre):
     try:
-        return json.loads(leer(os.path.join(CONFIG["server_dir"], nombre), "[]") or "[]")
+        return json.loads(leer_srv(nombre, "[]") or "[]")
     except ValueError:
         return []
 
@@ -829,7 +858,7 @@ def estadisticas_jugadores():
     for f in glob.glob(os.path.join(mundo, "stats", "*.json")):
         uuid = os.path.basename(f)[:-5]
         try:
-            st = json.loads(leer(f, "{}")).get("stats", {})
+            st = json.loads(leer_srv(f, "{}")).get("stats", {})
         except ValueError:
             continue
         c = st.get("minecraft:custom", {})
@@ -888,7 +917,7 @@ def info_jugadores():
     res["baneados"] = [{"nombre": o.get("name"), "razon": o.get("reason")} for o in _leer_json("banned-players.json")]
     res["whitelist_activa"] = _props_servidor().get("white-list") == "true"
     res["estadisticas"] = estadisticas_jugadores()
-    log = leer(os.path.join(CONFIG["server_dir"], "logs", "latest.log"), "") or ""
+    log = leer_srv(os.path.join("logs", "latest.log"), "") or ""
     res["actividad_hoy"] = [
         {"hora": m.group(1), "nombre": m.group(3), "evento": "entro" if m.group(4) == "joined" else "salio"}
         for m in re.finditer(r"^\[(\d{2}:\d{2}:\d{2})\] \[[^\]]+\]: ((\.?\w+)) (joined|left) the game", log, re.M)
@@ -1123,9 +1152,12 @@ def main():
     ap.add_argument("--jugadores", action="store_true", help="quien esta conectado, estadisticas y datos del mundo")
     ap.add_argument("--rcon", metavar="COMANDO", help="ejecutar un comando en la consola del servidor")
     ap.add_argument("--seguridad", action="store_true", help="revision de seguridad en JSON")
+    ap.add_argument("--registros", action="store_true", help="final del registro e informe de caida, en JSON")
     ap.add_argument("--version", action="store_true", help="version del programa")
     a = ap.parse_args()
 
+    if a.registros:
+        print(json.dumps(registros())); return
     if not sys.platform.startswith("linux"):
         print("Este programa solo funciona en la PC del servidor, con Linux."); sys.exit(1)
     if a.version:

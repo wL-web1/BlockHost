@@ -875,6 +875,8 @@ IDIOMAS.agregar("en", {
   "Minecraft y sus mods no pueden leer tus archivos ni las llaves de BlockHost.": "Minecraft and its mods can't read your files or BlockHost's keys.",
   "Falta reiniciar: después, Minecraft y sus mods ya no podrán leer tus archivos.": "A restart is needed: after that, Minecraft and its mods can't read your files.",
   "Está apagado: un mod malo podría leer tus archivos.": "It's off: a bad mod could read your files.",
+  "Minecraft está encerrado, pero se cerró antes de terminar de prender. Si no es por un mod, apaga Encerrar Minecraft en Ajustes.": "Minecraft is locked in, but it closed before it finished starting. If it isn't because of a mod, turn off \"Lock Minecraft in\" in Settings.",
+  "No se pudo encerrar Minecraft y no se prendió. Prueba otra vez. Si sigue igual, apaga Encerrar Minecraft en Ajustes.": "Couldn't lock Minecraft in, so it didn't start. Try again. If it keeps happening, turn off \"Lock Minecraft in\" in Settings.",
   "Tu servidor no prendió encerrado, y ahora un mod malo podría leer tus archivos.": "Your server didn't start locked in, so a bad mod could read your files.",
   "Listo. Se aplica la próxima vez que prendas el servidor.": "Done. It applies the next time you turn on the server.",
 }, [
@@ -1240,5 +1242,7 @@ IDIOMAS.agregar("en", {
   [/^Ponle un nombre al botón, de hasta (\d+) letras\.$/, "Give the button a name, up to $1 letters."],
   [/^Caben hasta (\d+) botones\. Borra alguno\.$/, "Up to $1 buttons fit. Delete one."],
   [/^El ajuste (\S+) tiene que ser un número\.$/, "The setting $1 has to be a number."],
+  [/^'(.+)' no es un archivo o carpeta normal\. No se tocó\.$/, "'$1' is not a normal file or folder. It was not touched."],
+  [/^'(.+)' está fuera de la carpeta del servidor\. No se tocó\.$/, "'$1' is outside the server folder. It was not touched."],
   [/^'(.+)' no es un archivo o carpeta normal\. No se copió\.$/, "'$1' is not a normal file or folder. It was not copied."]
 ]);

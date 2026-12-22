@@ -11,6 +11,7 @@ No reinicia el servidor: eso lo hace la app (o: sudo systemctl restart minecraft
 import json, os, re, sys, tempfile, urllib.error, zipfile
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import enlaces  # noqa: E402
 import extras  # noqa: E402
 import internet  # noqa: E402
 import perfil  # noqa: E402
@@ -112,6 +113,7 @@ def bajar(lista, carpeta):
 
 def poner(carpeta, viejos=()):
     """Pasa lo bajado a la carpeta del servidor y quita las versiones viejas."""
+    enlaces.comprobar(MODS, SRV)
     os.makedirs(MODS, exist_ok=True)
     nuevos = extras.jars(carpeta)
     for n in nuevos:
@@ -135,7 +137,7 @@ def instalar(proyecto, copia=None, revisar=False):
     if not lista:
         print("Ya está instalado.")
         return
-    with tempfile.TemporaryDirectory(prefix=".bajando-", dir=SRV) as tmp:
+    with tempfile.TemporaryDirectory(prefix="bajando-", dir=perfil.actual().datos) as tmp:
         bajar(lista, tmp)
         if revisar:     # solo comprobar que se puede instalar (no cambia nada)
             print("Se puede instalar.")
@@ -157,7 +159,7 @@ def actualizar(archivos, copia=None):
             if v["project_id"] not in visto:
                 visto.add(v["project_id"])
                 lista.append(v)
-    with tempfile.TemporaryDirectory(prefix=".bajando-", dir=SRV) as tmp:
+    with tempfile.TemporaryDirectory(prefix="bajando-", dir=perfil.actual().datos) as tmp:
         bajar(lista, tmp)
         print(f"Copia de antes: {copiar_mods(copia)}")
         poner(tmp, [n["archivo"] for n in nuevas])

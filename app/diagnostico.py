@@ -1,8 +1,7 @@
 """Explica en palabras simples por que el servidor no prende o se cayo."""
-import os
 import re
-import time
 
+import enlaces
 from privacidad import limpiar
 from sesiones import SESION, _winsrv
 
@@ -112,43 +111,21 @@ def explicar_errores(texto, resultado=""):
     return problemas[:8]
 
 
-def _diag_windows():
-    """Lo mismo que diagnostico() pero leyendo los archivos de esta PC (servidor en Windows)."""
-    import glob as _glob
-    w = _winsrv()
-    e = w.estado()
-    def cola(ruta, n):
-        try:
-            with open(ruta, encoding="utf-8", errors="replace") as f:
-                return "\n".join(f.read().splitlines()[-n:])
-        except OSError:
-            return ""
-    log = cola(os.path.join(w.DIR, "logs", "latest.log"), 800)
-    consola = cola(w.CONSOLA, 120)       # errores de Java antes de que Minecraft abra su registro
-    crash = ""
-    reportes = sorted(_glob.glob(os.path.join(w.DIR, "crash-reports", "*.txt")), key=os.path.getmtime)
-    if reportes and time.time() - os.path.getmtime(reportes[-1]) < 86400:
-        with open(reportes[-1], encoding="utf-8", errors="replace") as f:
-            crash = os.path.basename(reportes[-1]) + "\n" + f.read(30000)
-    estado = {"activo": "active" if e["activo"] else "failed" if (e["frenado"] or e["caido"]) else "inactive",
-              "sub": "running" if e["activo"] else "dead", "resultado": "start-limit-hit" if e["frenado"] else "success",
-              "reinicios": e["caidas"]}
-    return estado, log, crash, consola
-
-
 def diagnostico():
+    dicho = SESION.json_remoto("--registros")
+    log, crash = dicho["log"], dicho["crash"].strip()
     if SESION.modo == "windows":
-        est, log, crash, journal = _diag_windows()
-        return _armar_diagnostico(est["activo"], est["sub"], est["resultado"], str(est["reinicios"]), log, crash, journal)
-    _, out, _ = SESION.ejecutar(
-        f"systemctl show {SESION.servicio} -p ActiveState -p SubState -p Result -p NRestarts 2>/dev/null; echo '@@BH@@'; "
-        f"cd {SESION.sh(SESION.en_servidor())} 2>/dev/null && {{ tail -n 800 logs/latest.log 2>/dev/null; echo '@@BH@@'; "
-        "f=$(ls -t crash-reports/*.txt 2>/dev/null | head -n 1); "
-        "if [ -n \"$f\" ] && [ $(( $(date +%s) - $(stat -c %Y \"$f\") )) -lt 86400 ]; then basename \"$f\"; head -c 30000 \"$f\"; fi; }", timeout=40)
-    partes = (out.split("@@BH@@") + ["", "", ""])[:3]
-    est = dict(l.split("=", 1) for l in partes[0].splitlines() if "=" in l)
+        w = _winsrv()
+        e = w.estado()
+        try:
+            consola = "\n".join(enlaces.final(w.CONSOLA, w.DIR, 200_000).decode("utf-8", "replace").splitlines()[-120:])       # errores de Java antes de que Minecraft abra su registro
+        except OSError:
+            consola = ""
+        return _armar_diagnostico("active" if e["activo"] else "failed" if (e["frenado"] or e["caido"]) else "inactive", "running" if e["activo"] else "dead",
+                                  "start-limit-hit" if e["frenado"] else "success", str(e["caidas"]), log, crash, consola)
+    _, out, _ = SESION.ejecutar(f"systemctl show {SESION.servicio} -p ActiveState -p SubState -p Result -p NRestarts 2>/dev/null", timeout=40)
+    est = dict(l.split("=", 1) for l in out.splitlines() if "=" in l)
     activo, sub, resultado, reinicios = (est.get(k, "") for k in ("ActiveState", "SubState", "Result", "NRestarts"))
-    log, crash = partes[1], partes[2].strip()
     try:
         _, journal, _ = SESION.root(f"journalctl -u {SESION.servicio} -n 120 --no-pager -o cat")
     except Exception:

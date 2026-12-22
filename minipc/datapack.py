@@ -22,6 +22,7 @@ import zipfile
 import zlib
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import enlaces  # noqa: E402
 import perfil  # noqa: E402
 from traer import Zip, _padres  # noqa: E402
 
@@ -216,7 +217,7 @@ def _nbt_lista(nombre, textos):
 def _abrir_nivel(mundo):
     """(bytes, campo Data, campo DataPacks o None, activos, apagados)"""
     try:
-        with gzip.open(os.path.join(mundo, "level.dat")) as f:
+        with enlaces.abrir(os.path.join(mundo, "level.dat"), os.path.dirname(mundo)) as g, gzip.open(g) as f:
             d = f.read(MAX_NIVEL + 1)
         if len(d) > MAX_NIVEL:
             raise ValueError(len(d))
@@ -233,13 +234,7 @@ def _guardar_nivel(mundo, activos, apagados):
     d, datos, packs, _, _ = _abrir_nivel(mundo)
     nuevo = b"\x0a" + _nbt_texto("DataPacks") + _nbt_lista("Enabled", activos) + _nbt_lista("Disabled", apagados) + b"\0"
     ini, fin = (packs[1], packs[3]) if packs else (datos[3] - 1, datos[3] - 1)
-    ruta = os.path.join(mundo, "level.dat")
-    with open(ruta + ".nuevo", "wb") as f:
-        f.write(gzip.compress(d[:ini] + nuevo + d[fin:]))
-        f.flush()
-        os.fsync(f.fileno())
-    os.chmod(ruta + ".nuevo", os.stat(ruta).st_mode & 0o777)
-    os.replace(ruta + ".nuevo", ruta)
+    enlaces.escribir(os.path.join(mundo, "level.dat"), gzip.compress(d[:ini] + nuevo + d[fin:]), os.path.dirname(mundo))
 
 
 # ---------------------------------------------------------------- Minecraft prendido
@@ -305,6 +300,10 @@ class Mundo:
         if not re.fullmatch(r"[\w\-]{1,40}", nombre, re.A) or not os.path.isfile(os.path.join(self.ruta, "level.dat")):
             raise ValueError("Ese mundo no es válido. Elige otro de la lista.")
         self.carpeta = os.path.join(self.ruta, "datapacks")
+        try:
+            enlaces.comprobar(self.carpeta, srv)
+        except enlaces.Enlace as e:
+            raise ValueError(str(e)) from None
 
     def archivos(self):
         hay = sorted(os.listdir(self.carpeta), key=str.lower) if os.path.isdir(self.carpeta) else []
@@ -328,14 +327,13 @@ class Mundo:
         return [n for n in self.archivos() if f"file/{n}" not in apagados], [n for n in activos if not n.startswith("file/")]
 
 
-def _ficha(ruta, formato):
+def _ficha(srv, ruta, formato):
     """Lo que dice de si mismo uno que ya esta puesto (tambien los que alguien copio a mano)."""
     try:
         if os.path.isdir(ruta):
-            with open(os.path.join(ruta, "pack.mcmeta"), "rb") as f:
-                d = _meta(f.read(MAX_META))
+            d = _meta(enlaces.leer(os.path.join(ruta, "pack.mcmeta"), srv, MAX_META))
         else:
-            with zipfile.ZipFile(ruta) as z, z.open("pack.mcmeta") as f:
+            with enlaces.abrir(ruta, srv) as g, zipfile.ZipFile(g) as z, z.open("pack.mcmeta") as f:
                 d = _meta(f.read(MAX_META))
     except (OSError, ValueError, KeyError, RuntimeError, NotImplementedError, zipfile.BadZipFile, zlib.error):
         return {"descripcion": "", "roto": True, "otra_version": False}
@@ -354,7 +352,7 @@ def ver(srv, version, nombre):
         return {"hay": True, "version": version, "datapacks": [], "de_fabrica": [], "prendiendo": True}
     formato = formato_servidor(srv, version)
     return {"hay": True, "version": version, "de_fabrica": fabrica,
-            "datapacks": [{"archivo": n, "nombre": re.sub(r"\.zip$", "", n, flags=re.I), "activo": n in activos, "kb": _kb(os.path.join(m.carpeta, n)), **_ficha(os.path.join(m.carpeta, n), formato)}
+            "datapacks": [{"archivo": n, "nombre": re.sub(r"\.zip$", "", n, flags=re.I), "activo": n in activos, "kb": _kb(os.path.join(m.carpeta, n)), **_ficha(srv, os.path.join(m.carpeta, n), formato)}
                           for n in m.archivos()]}
 
 
@@ -364,22 +362,18 @@ def _kb(ruta):
     return max(1, sum(os.lstat(os.path.join(r, a)).st_size for r, _, archivos in os.walk(ruta) for a in archivos) // 1024)
 
 
-def _poner(origen, base, destino):
+def _poner(origen, base, destino, srv):
     """Lo deja con su nombre solo cuando esta entero. Si el .zip trae todo dentro de una carpeta, se saca de ahi: Minecraft no lo encontraria."""
-    parcial = destino + ".parcial"
-    try:
-        if not base:
-            shutil.copyfile(origen, parcial)
-        else:
-            with Zip(origen) as f, zipfile.ZipFile(parcial, "w", zipfile.ZIP_DEFLATED, strict_timestamps=False) as z:
-                for r in f.archivos:
-                    if r.startswith(base + "/"):
-                        with f.abrir(r) as de, z.open(r[len(base) + 1:], "w") as a:
-                            shutil.copyfileobj(de, a, TROZO)
-        os.replace(parcial, destino)
-    finally:
-        if os.path.exists(parcial):
-            os.remove(parcial)
+    if not base:
+        return enlaces.traer(origen, destino, srv)
+
+    def sacar(s):
+        with Zip(origen) as f, zipfile.ZipFile(s, "w", zipfile.ZIP_DEFLATED, strict_timestamps=False) as z:
+            for r in f.archivos:
+                if r.startswith(base + "/"):
+                    with f.abrir(r) as de, z.open(r[len(base) + 1:], "w") as a:
+                        shutil.copyfileobj(de, a, TROZO)
+    enlaces.crear(destino, srv, sacar)
 
 
 def agregar(srv, version, nombre, archivo, origen):
@@ -395,8 +389,7 @@ def agregar(srv, version, nombre, archivo, origen):
         raise ValueError("No hay espacio en la PC del servidor. Borra algo y prueba otra vez.")
     rc = _consola(srv, m.ruta)                # antes de copiar: si se esta prendiendo, no se toca nada
     try:
-        os.makedirs(m.carpeta, exist_ok=True)
-        _poner(origen, d["base"], os.path.join(m.carpeta, archivo))
+        _poner(origen, d["base"], os.path.join(m.carpeta, archivo), srv)
         if rc:
             return "Datapack agregado y activo." if _cambiar_vivo(rc, archivo, True) else \
                 "Se agregó, pero Minecraft no lo quiso activar. Puede que no sirva para esta versión."

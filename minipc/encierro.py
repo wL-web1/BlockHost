@@ -405,7 +405,8 @@ def _temporal(w):
 
 def leer(w):
     d = w._leer_json(_nota(w), {})
-    return d if isinstance(d, dict) else {}
+    d = d if isinstance(d, dict) else {}
+    return {**d, "fallo": None, "se_cayo": True} if d.get("fallo") == "caida" else d          # hasta la 1.5.0 una caida lo dejaba sin encierro
 
 
 def _apuntar(w, **cambios):
@@ -413,13 +414,14 @@ def _apuntar(w, **cambios):
 
 
 def como_fue(w):
-    """Antes de prender otra vez: si la anterior llego a prender encerrada, ya se sabe que puede; si se cayo antes, esta vez va sin encierro."""
+    """Antes de prender otra vez: si la anterior llego a prender encerrada, ya se sabe que puede. Si se cayo antes se anota para decirselo a la
+    persona, pero el encierro sigue: si se quitara solo, a un mod le bastaria con tirar el servidor para salirse."""
     antes = leer(w)
     if antes.get("encerrado") and not antes.get("probado"):
         if w.termino_de_prender():
-            _apuntar(w, probado=True)
+            _apuntar(w, probado=True, se_cayo=False)
         elif not os.path.exists(w.PARADO_F):
-            _apuntar(w, fallo="caida")
+            _apuntar(w, se_cayo=True)
 
 
 def prender(w, cmd, salida):
@@ -433,6 +435,8 @@ def prender(w, cmd, salida):
         pid = lanzar([cmd[0], "-Djava.io.tmpdir=" + temporal, "-Duser.home=" + temporal, *cmd[1:]], w.DIR, sid, temporal, salida, w.FLAGS)
     except (OSError, struct.error, ValueError) as e:          # un permiso de Windows que no se entiende tampoco deja sin servidor
         w._anotar(f"no se pudo encerrar: {e}")
+        if leer(w).get("probado"):          # en esta PC si se puede: algo lo impide ahora, y puede ser un mod
+            raise RuntimeError("No se pudo encerrar Minecraft y no se prendió. Prueba otra vez. Si sigue igual, apaga Encerrar Minecraft en Ajustes.") from e
         _apuntar(w, encerrado=False, fallo=str(e)[:200])
         return None
     _apuntar(w, encerrado=True)
@@ -445,11 +449,11 @@ def otra_vez(w):
 
 
 def estado(w):
-    """"si", "no", "fallo", o "falta" si se aplica la proxima vez que prenda."""
+    """"si", "no", "fallo", "caida" si encerrado todavia no ha podido prender, o "falta" si se aplica la proxima vez que prenda."""
     d = leer(w)
     if not w.opciones()["encerrado"]:
         return "no"
-    return "fallo" if d.get("fallo") else "si" if d.get("encerrado") else "falta"
+    return "fallo" if d.get("fallo") else "caida" if d.get("se_cayo") and not w.termino_de_prender() else "si" if d.get("encerrado") else "falta"
 
 
 def quitar(w):

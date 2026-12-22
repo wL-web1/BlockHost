@@ -28,6 +28,7 @@ import sys
 import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import enlaces  # noqa: E402
 import perfil  # noqa: E402
 
 HOME = os.path.expanduser("~")
@@ -279,16 +280,15 @@ def _prender():
         xms = int(a.get("xms") or max(512, xmx // 2))
     except (TypeError, ValueError):
         xmx, xms = 2048, 1024
-    os.makedirs(os.path.dirname(CONSOLA), exist_ok=True)
     try:
         if os.path.getsize(CONSOLA) > 5_000_000:          # que no crezca sin fin
-            os.replace(CONSOLA, CONSOLA + ".anterior")
+            enlaces.mover(CONSOLA, CONSOLA + ".anterior", DIR)
     except OSError:
         pass
     _soltar_puerto()
     import encierro
     encierro.como_fue(sys.modules[__name__])
-    salida = open(CONSOLA, "ab")
+    salida = _abrir_consola()
     salida.write(b"\n" + MARCA_PRENDER + f" {time.strftime('%Y-%m-%d %H:%M:%S')} =====\n".encode())
     salida.flush()
     cmd = [a["java"], f"-Xms{xms}M", f"-Xmx{xmx}M"] + [str(x) for x in a["args"]]
@@ -309,12 +309,22 @@ def _prender():
     return pid
 
 
+def _abrir_consola():
+    """El registro esta en la carpeta del servidor: si un mod puso ahi un enlace, se quita. Minecraft escribiria afuera por esta salida."""
+    try:
+        try:
+            return enlaces.anexar(CONSOLA, DIR)
+        except enlaces.Enlace:
+            enlaces.borrar(CONSOLA, DIR)
+            return enlaces.anexar(CONSOLA, DIR)
+    except enlaces.Enlace as e:
+        raise RuntimeError(str(e)) from None
+
+
 def _dicho_al_prender():
     """Lo que Minecraft escribio desde la ultima vez que se prendio."""
     try:
-        with open(CONSOLA, "rb") as f:
-            f.seek(max(0, os.path.getsize(CONSOLA) - 1_000_000))
-            return f.read().rpartition(MARCA_PRENDER)[2]
+        return enlaces.final(CONSOLA, DIR, 1_000_000).rpartition(MARCA_PRENDER)[2]
     except OSError:
         return b""
 
@@ -390,7 +400,7 @@ def _esperar_apagado(espera):
 
 def _marcar_consola(marca):
     try:
-        with open(CONSOLA, "ab") as f:
+        with enlaces.anexar(CONSOLA, DIR) as f:
             f.write(b"\n" + marca + f" {time.strftime('%Y-%m-%d %H:%M:%S')} =====\n".encode())
     except OSError:
         pass

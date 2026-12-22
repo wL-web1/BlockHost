@@ -1,5 +1,5 @@
 """Lista blanca: prender/apagar con el servidor prendido, apagado o con la consola rota; agregar y quitar."""
-import os, sys, tempfile, unittest
+import os, sys, unittest
 from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -37,14 +37,14 @@ class Activar(Base):
     def test_prendido_va_por_la_consola_y_guarda_el_archivo(self):
         self.assertEqual(S.accion({"tipo": "whitelist", "op": "on"}), (0, "Lista blanca prendida."))
         self.rcon.assert_called_once_with("whitelist on")
-        self.assertIn("white-list=true", self.ses.cmds[-1])
+        self.gm.assert_called_once_with("lista-blanca", "true")
 
     def test_apagado_avisa_que_se_aplica_al_prender(self):
         self.rcon.side_effect = RuntimeError(S.RCON_APAGADO)
         codigo, msg = S.accion({"tipo": "whitelist", "op": "off"})
         self.assertEqual(codigo, 0)
         self.assertIn("Se aplica al prender", msg)
-        self.assertIn("white-list=false", self.ses.cmds[-1])
+        self.gm.assert_called_once_with("lista-blanca", "false")
 
     def test_consola_rota_no_dice_apagado(self):
         error = "La contrasena de la consola (RCON) no coincide. Reinicia el servidor e intenta otra vez."
@@ -56,20 +56,9 @@ class Activar(Base):
         self.assertIn("reiniciar", msg)
 
     def test_si_no_se_puede_guardar_el_archivo_es_error(self):
-        self.ses.ejecutar = lambda *a, **k: (1, "", "sed: couldn't open temporary file: Permission denied")
+        self.gm.side_effect = RuntimeError("Permission denied")
         with self.assertRaisesRegex(RuntimeError, "Permission denied"):
             S.accion({"tipo": "whitelist", "op": "on"})
-
-    def test_windows_reescribe_server_properties(self):
-        tmp = tempfile.mkdtemp()
-        ruta = os.path.join(tmp, "server.properties")
-        with open(ruta, "w", encoding="utf-8") as f:
-            f.write("motd=x\nwhite-list=false\nenforce-whitelist=true\n")
-        self.ses.modo = "windows"
-        with mock.patch.object(S, "_winsrv", lambda: mock.Mock(DIR=tmp)):
-            S.accion({"tipo": "whitelist", "op": "on"})
-        with open(ruta, encoding="utf-8") as f:
-            self.assertEqual(f.read(), "motd=x\nwhite-list=true\nenforce-whitelist=true\n")
 
 
 class AgregarQuitar(Base):

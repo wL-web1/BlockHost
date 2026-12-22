@@ -20,6 +20,7 @@ import time
 from collections import Counter
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import enlaces  # noqa: E402
 import perfil  # noqa: E402
 from traer import RESERVADOS  # noqa: E402
 
@@ -212,26 +213,19 @@ def huella(crudo):
     return hashlib.sha256(crudo).hexdigest()
 
 
-def _leer(ruta):
-    with open(ruta, "rb") as f:
-        return f.read(MAX_BYTES + 1)
+def _leer(ruta, base):
+    return enlaces.leer(ruta, base, MAX_BYTES + 1)
 
 
-def _escribir(ruta, crudo, visto):
+def _escribir(ruta, crudo, visto, base):
     """Entero o nada, y solo si nadie lo cambio mientras tanto."""
-    tmp = f"{ruta}.{os.urandom(4).hex()}.nuevo"
-    try:
-        with open(tmp, "xb") as f:
-            f.write(crudo)
-            f.flush()
-            os.fsync(f.fileno())
-        os.chmod(tmp, os.stat(ruta).st_mode & 0o777)
-        if huella(_leer(ruta)) != visto:
+    def llenar(f):
+        f.write(crudo)
+        f.flush()
+        os.fsync(f.fileno())          # lo que tarda va antes de mirar: entre mirar y cambiarlo no queda casi nada
+        if huella(_leer(ruta, base)) != visto:
             raise ValueError(CAMBIO)
-        os.replace(tmp, ruta)
-    finally:
-        if os.path.exists(tmp):
-            os.remove(tmp)
+    enlaces.crear(ruta, base, llenar)
 
 
 # ---------------------------------------------------------------- que este bien escrito
@@ -350,7 +344,7 @@ def _nota(ruta):
 def _abrir(p, ruta, visto=None):
     """(ruta completa, bytes, Texto). Con `visto`, solo si sigue igual que cuando se leyo."""
     completa = _archivo(p.carpeta, ruta)
-    crudo = _leer(completa)
+    crudo = _leer(completa, p.carpeta)
     if visto is not None and huella(crudo) != visto:
         raise ValueError(CAMBIO)
     return completa, crudo, Texto(crudo)
@@ -383,7 +377,7 @@ def guardar(p, d):
         _sin_tocar_lo_de_blockhost(antes.texto, nuevo)
     copia = _apartar(p.datos, ruta, crudo)
     try:
-        _escribir(completa, escrito, visto)
+        _escribir(completa, escrito, visto, p.carpeta)
     except (OSError, ValueError):          # no se cambio nada: tampoco hay nada que deshacer
         os.remove(copia)
         raise
@@ -397,10 +391,10 @@ def deshacer(p, ruta, visto):
     copias = _copias(p.datos, ruta)
     if not copias:
         raise ValueError("No hay nada que deshacer en ese archivo.")
-    crudo = _leer(copias[-1])
+    crudo = _leer(copias[-1], p.datos)
     if ruta.lower() == "server.properties":          # si el puerto o el mundo cambiaron desde entonces, esa copia ya no sirve
         _sin_tocar_lo_de_blockhost(antes.texto, Texto(crudo).texto)
-    _escribir(completa, crudo, visto)
+    _escribir(completa, crudo, visto, p.carpeta)
     os.remove(copias[-1])
     return {"mensaje": "Listo, volvió a como estaba antes."}
 

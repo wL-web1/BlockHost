@@ -3,7 +3,6 @@
 aplicar_paso(tipo, datos, apuntar) llama a apuntar([orden, dato...]) ANTES de tocar nada: eso queda en el disco (diario.py).
 deshacer_paso([orden, dato...]) se puede repetir y no falla si ese cambio no se llego a hacer.
 """
-import base64
 import json
 import os
 import shlex
@@ -12,7 +11,7 @@ import time
 
 from consolas import abrir_puerto, cambiar_piezas
 from nucleo import OPCION_RARA
-from ordenes import _gm, de_servicio
+from ordenes import _gm, archivo_servidor, de_servicio, escribir_en_servidor
 from sesiones import SESION, _winsrv
 
 
@@ -49,10 +48,8 @@ def _mundo_crear(d, apuntar):
     apuntar(["mundo_nuevo", d["nombre"]])
     _guardar_lista_actual(info, apuntar)
     _poner_props({"level-name": d["nombre"], "level-seed": d["semilla"], "level-type": d["tipo_mundo"]}, apuntar)
-    if d["lista"] == "vacia" and SESION.modo == "windows":     # en Windows no hay shell para printf
-        SESION.escribir_bytes(SESION.en_servidor("whitelist.json"), b"[]")
-    elif d["lista"] == "vacia":
-        SESION.ejecutar(f"cd {SESION.sh(SESION.en_servidor())} && printf '[]' > whitelist.json")
+    if d["lista"] == "vacia":
+        escribir_en_servidor("whitelist.json", b"[]")
 
 
 def guardar_listas_nuevas(pasos):
@@ -131,29 +128,12 @@ def _memoria_servidor(d, apuntar):
         raise RuntimeError(r.get("error", "No se pudo cambiar la RAM. Prueba otra vez."))
 
 
-def _icono_windows():
-    ruta = os.path.join(_winsrv().DIR, "server-icon.png")
-    return ruta, ruta + ".anterior"
+ICONO, ICONO_ANTERIOR = "server-icon.png", "server-icon.png.anterior"
 
 
 def _icono_servidor(d, apuntar):
-    if SESION.modo == "windows":
-        ruta, anterior = _icono_windows()
-        habia = os.path.isfile(ruta)
-        if habia:
-            shutil.copyfile(ruta, anterior)
-        apuntar(["icono", habia])
-        SESION.escribir_bytes(ruta, base64.b64decode(d["png"]))
-        return
-    _, out, _ = SESION.ejecutar(f"cd {SESION.sh(SESION.en_servidor())} && rm -f server-icon.png.anterior && if [ -f server-icon.png ]; "
-                                "then cp -p server-icon.png server-icon.png.anterior && echo HABIA; else echo NADA; fi")
-    if "HABIA" not in out and "NADA" not in out:
-        raise RuntimeError("No se pudo guardar la imagen en la PC del servidor. Prueba otra vez.")
-    apuntar(["icono", "HABIA" in out])
-    _, out, _ = SESION.ejecutar(f"cd {SESION.sh(SESION.en_servidor())} && base64 -d > server-icon.png.nuevo && mv server-icon.png.nuevo server-icon.png "
-                                "&& echo LISTO", entrada=d["png"])
-    if "LISTO" not in out:
-        raise RuntimeError("No se pudo guardar la imagen en la PC del servidor. Prueba otra vez.")
+    apuntar(["icono", archivo_servidor("copiar", ICONO, ICONO_ANTERIOR)["habia"]])
+    archivo_servidor("escribir", ICONO, entrada=d["png"])
 
 
 def _bedrock(d, apuntar):
@@ -210,16 +190,10 @@ def _volver_ram(xms, xmx):
 
 
 def _volver_icono(habia):
-    if SESION.modo == "windows":
-        ruta, anterior = _icono_windows()
-        if habia and os.path.isfile(anterior):
-            os.replace(anterior, ruta)
-        elif not habia and os.path.isfile(ruta):
-            os.remove(ruta)
-    elif habia:
-        SESION.ejecutar(f"cd {SESION.sh(SESION.en_servidor())} && if [ -f server-icon.png.anterior ]; then mv server-icon.png.anterior server-icon.png; fi")
+    if habia:
+        archivo_servidor("mover", ICONO_ANTERIOR, ICONO)
     else:
-        SESION.ejecutar("rm -f " + SESION.sh(SESION.en_servidor("server-icon.png")))
+        archivo_servidor("borrar", ICONO)
 
 
 DESHACER = {"props": lambda antes: _gm("props-volver", json.dumps(antes)), "lista": lambda mundo: _gm("lista-cargar", mundo, "copiar"),

@@ -176,7 +176,7 @@ class Guardar(ConCarpeta):
 
     def test_si_minecraft_lo_cambia_al_ultimo_momento_no_se_pisa(self):
         d = A.leer(self.p, "server.properties")
-        with mock.patch.object(A.os, "chmod", lambda *a: self.poner("server.properties", "motd=De Minecraft\n")):
+        with mock.patch.object(A.os, "fsync", lambda *a: self.poner("server.properties", "motd=De Minecraft\n")):
             self.no(lambda: self.guardar("server.properties", d["texto"].replace("Hola", "Adiós")), "cambió mientras")
         self.assertEqual((self.tiene("server.properties"), A.leer(self.p, "server.properties")["copias"]), (b"motd=De Minecraft\n", 0))
 

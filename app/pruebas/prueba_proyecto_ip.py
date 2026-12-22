@@ -113,39 +113,6 @@ class ProyectoIpCambiada(unittest.TestCase):
         self.assertIn("ip:192.168.1.244", S.cargar(self.f, {})["servidores"])
 
 
-class ListaBlancaWindowsArchivo(unittest.TestCase):
-    """server.properties en Windows: CRLF, bytes latin-1 y sin salto final se respetan."""
-    def setUp(self):
-        self.dir = tempfile.mkdtemp()
-        self.ruta = os.path.join(self.dir, "server.properties")
-        falso = mock.Mock(DIR=self.dir, _rcon=mock.Mock(side_effect=ConnectionRefusedError("Connection refused")))
-        self.p = [mock.patch.object(S, "SESION", mock.Mock(modo="windows")), mock.patch.object(S, "_winsrv", lambda: falso)]
-        for x in self.p:
-            x.start()
-
-    def tearDown(self):
-        for x in self.p:
-            x.stop()
-
-    def escribir(self, b):
-        with open(self.ruta, "wb") as f:
-            f.write(b)
-
-    def leer(self):
-        with open(self.ruta, "rb") as f:
-            return f.read()
-
-    def test_crlf_y_latin1(self):
-        self.escribir(b"motd=Hola se\xf1or\r\nwhite-list=false\r\nlevel-name=world\r\n")
-        S._lista_blanca_activa(True)
-        self.assertEqual(self.leer(), b"motd=Hola se\xf1or\r\nwhite-list=true\r\nlevel-name=world\r\n")
-
-    def test_sin_clave_ni_salto_final(self):
-        self.escribir(b"motd=x\r\nlevel-name=world")
-        S._lista_blanca_activa(True)
-        self.assertEqual(self.leer(), b"motd=x\r\nlevel-name=world\r\nwhite-list=true\r\n")
-
-
 class ErrorRcon(unittest.TestCase):
     def test_entiende_los_textos_nuevos_y_los_de_una_pc_sin_actualizar(self):
         for texto in ("la consola cerró la conexión", "RCON cerro la conexion"):

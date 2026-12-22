@@ -25,7 +25,7 @@ from nucleo import (
     anotar, poner_config,
 )
 import nombre_fijo
-from ordenes import TIMEOUT_SERVICIO_S, _gm, _ints, _jugador, _lista_agregar, _lista_blanca_activa, _lista_quitar, _mc, _mc_windows, _num, _rcon, _texto
+from ordenes import TIMEOUT_SERVICIO_S, _gm, _ints, _jugador, _lista_agregar, _lista_blanca_activa, _lista_quitar, _mc, _mc_windows, _num, _rcon, _texto, escribir_en_servidor
 import progreso
 from paso import cambiar_nombre, cambiar_paso, pagina_tunel
 from red import _wol, red_casa
@@ -128,7 +128,7 @@ def accion(d):
     if tipo == "aceptar_eula":
         if d.get("acepto") is not True:
             raise ValueError("Acepta la licencia de Minecraft (EULA) para seguir.")
-        SESION.escribir_bytes(SESION.en_servidor("eula.txt"), b"# Aceptada en BlockHost (https://aka.ms/MinecraftEULA)\neula=true\n")
+        escribir_en_servidor("eula.txt", b"# Aceptada en BlockHost (https://aka.ms/MinecraftEULA)\neula=true\n")
         anotar("EULA aceptada por el usuario")
         _mc("restart")
         return 0, "Licencia aceptada. Prendiendo el servidor..."

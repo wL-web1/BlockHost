@@ -55,6 +55,18 @@ class PruebaMundosMods(unittest.TestCase):
         for malo in ("§6" + "x" * 60, "§zHola", "Hola§", "§6" * 400 + "a"):
             self.assertFalse(self.correr("props", "motd=" + malo)["ok"], malo[:10])
 
+    def test_la_lista_blanca_no_toca_lo_demas(self):
+        """CRLF, bytes latin-1 y sin salto final se respetan."""
+        ruta = os.path.join(self.srv, "server.properties")
+        for antes, valor, despues in ((b"motd=se\xf1or\r\nwhite-list=false\r\nenforce-whitelist=true\r\n", "true", b"motd=se\xf1or\r\nwhite-list=true\r\nenforce-whitelist=true\r\n"),
+                                      (b"motd=x\r\nlevel-name=world", "true", b"motd=x\r\nlevel-name=world\r\nwhite-list=true\r\n"),
+                                      (b"white-list=true\nmotd=x\n", "false", b"white-list=false\nmotd=x\n")):
+            with open(ruta, "wb") as f:
+                f.write(antes)
+            self.assertTrue(self.correr("lista-blanca", valor)["ok"])
+            with open(ruta, "rb") as f:
+                self.assertEqual(f.read(), despues)
+
     def test_borrar_un_mundo_lo_deja_una_semana_en_la_papelera(self):
         self.escribir("viejo/level.dat", "del viejo")
         papelera = os.path.join(self.casa, "BlockHost", "papelera")

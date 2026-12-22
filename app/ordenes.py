@@ -1,6 +1,6 @@
 """Ordenes al servidor de Minecraft: consola, lista blanca, avisos y esperar a que prenda."""
+import base64
 import json
-import os
 import re
 import shlex
 import time
@@ -67,28 +67,7 @@ def _lista_blanca_activa(activa):
         fallo = None
     except Exception as e:
         fallo = str(e) or RCON_APAGADO
-    if SESION.modo == "windows":
-        ruta = os.path.join(_winsrv().DIR, "server.properties")
-        # surrogateescape: un motd con acentos en latin-1 no rompe la lectura; los bytes vuelven tal cual
-        with open(ruta, encoding="utf-8", errors="surrogateescape", newline="") as f:
-            texto = f.read()
-        nuevo, n = re.subn(r"(?m)^white-list=[^\r\n]*", f"white-list={valor}", texto)
-        if not n:
-            fin = "\r\n" if "\r\n" in texto else "\n"
-            nuevo = texto + ("" if not texto or texto.endswith("\n") else fin) + f"white-list={valor}{fin}"
-        temporal = ruta + ".blockhost-tmp"
-        with open(temporal, "w", encoding="utf-8", errors="surrogateescape", newline="") as f:
-            f.write(nuevo)
-            f.flush()
-            os.fsync(f.fileno())              # si se va la luz justo despues, no queda vacio
-        os.replace(temporal, ruta)
-    else:
-        codigo, out, err = SESION.ejecutar(
-            f"cd {SESION.sh(SESION.en_servidor())} && if grep -q '^white-list=' server.properties; "
-            f"then sed -i 's/^white-list=.*/white-list={valor}/' server.properties; "
-            f"else printf '\\nwhite-list={valor}\\n' >> server.properties; fi")
-        if codigo:
-            raise RuntimeError("No se pudo guardar el cambio: " + ((err or out).strip()[-200:] or "no dijo por qué"))
+    _gm("lista-blanca", valor)
     estado = "prendida" if activa else "apagada"
     if fallo is None:
         return f"Lista blanca {estado}."
@@ -225,6 +204,15 @@ def _json_de(programa, *args, timeout=120, entrada=None):
     if not r.get("ok"):
         raise RuntimeError(r.get("error") or "No se pudo hacer. Prueba otra vez.")
     return r
+
+
+def archivo_servidor(orden, *args, **mas):
+    """Lee o cambia un archivo de la carpeta del servidor sin seguir enlaces (minipc/enlaces.py). Igual en los cuatro modos."""
+    return _json_de("enlaces.py", orden, *args, **mas)
+
+
+def escribir_en_servidor(nombre, datos):
+    archivo_servidor("escribir", nombre, entrada=base64.b64encode(datos).decode("ascii"))
 
 
 def _avisar(texto):

@@ -40,6 +40,7 @@ from datetime import datetime, timedelta
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import avance  # noqa: E402
+import enlaces  # noqa: E402
 import extras  # noqa: E402
 import internet  # noqa: E402
 import perfil  # noqa: E402
@@ -113,21 +114,12 @@ def error(texto):
 
 
 def escribir_seguro(ruta, texto):
-    """Se escribe aparte y se cambia de una vez: si se va la luz queda el archivo de antes o el nuevo, nunca medio."""
-    tmp = ruta + ".nuevo"
-    with open(tmp, "w", encoding="utf-8", errors="surrogateescape") as f:
-        f.write(texto)
-        f.flush()
-        os.fsync(f.fileno())
-    if os.path.exists(ruta):
-        os.chmod(tmp, os.stat(ruta).st_mode & 0o777)
-    os.replace(tmp, ruta)
+    enlaces.escribir(ruta, texto.replace("\n", os.linesep).encode("utf-8", "surrogateescape"), SRV)
 
 
 def _lineas_props():
     """Tal cual: una letra que no es UTF-8 (archivo viejo) se guarda igual que estaba."""
-    with open(PROPS, encoding="utf-8", errors="surrogateescape") as f:
-        texto = f.read()
+    texto = enlaces.leer_texto(PROPS, SRV, "surrogateescape")
     return (texto[:-1] if texto.endswith("\n") else texto).split("\n")
 
 
@@ -168,6 +160,17 @@ def escribir_props(cambios):
     escribir_seguro(PROPS, "\n".join(lineas) + "\n")
 
 
+def lista_blanca(valor):
+    """Solo cambia esa linea: lo demas queda byte por byte como estaba."""
+    crudo, linea = enlaces.leer(PROPS, SRV), b"white-list=" + valor.encode("ascii")
+    nuevo, n = re.subn(rb"(?m)^white-list=[^\r\n]*", linea, crudo)
+    if not n:
+        fin = b"\r\n" if b"\r\n" in crudo else b"\n"
+        nuevo = crudo + (b"" if not crudo or crudo.endswith(b"\n") else fin) + linea + fin
+    enlaces.escribir(PROPS, nuevo, SRV)
+    salir({"ok": True})
+
+
 def tamano_mb(ruta):
     total = 0
     for raiz, _, archivos in os.walk(ruta):
@@ -186,7 +189,9 @@ def mundo_activo():
 def ruta_mundo(nombre):
     if not MUNDO_OK.match(nombre or ""):
         error("Ese nombre no sirve. Usa letras, números, - o _, sin espacios ni acentos.")
-    return os.path.join(SRV, nombre)
+    ruta = os.path.join(SRV, nombre)
+    enlaces.comprobar(ruta, SRV)
+    return ruta
 
 
 def info_jar(ruta):
@@ -386,8 +391,7 @@ def _escribir_json(ruta, datos):
 
 def _leer_lista(ruta):
     try:
-        with open(ruta, encoding="utf-8") as f:
-            d = json.load(f)
+        d = json.loads(enlaces.leer(ruta, SRV).decode("utf-8"))
         return [e for e in d if isinstance(e, dict) and e.get("name") and e.get("uuid")]
     except (OSError, ValueError):
         return None
@@ -474,8 +478,7 @@ def lista_poner(nombre, nombres):
 
 def leer_json(nombre):
     try:
-        with open(os.path.join(SRV, nombre), encoding="utf-8") as f:
-            return json.load(f)
+        return json.loads(enlaces.leer(nombre, SRV).decode("utf-8"))
     except (OSError, ValueError):
         return []
 
@@ -558,8 +561,7 @@ def _nbt(datos):
 
 
 def leer_nbt(ruta):
-    with open(ruta, "rb") as f:
-        crudo = f.read()
+    crudo = enlaces.leer(ruta, SRV)
     try:
         crudo = gzip.decompress(crudo)
     except OSError:
@@ -681,13 +683,12 @@ def duplicar(origen, destino):
 def mover_mod(archivo, accion):
     if not JAR_OK.match(archivo or ""):
         error("Ese archivo no es válido. Elige otro de la lista.")
-    os.makedirs(APAGADOS, exist_ok=True)
     de, a = (APAGADOS, MODS) if accion == "activar" else (MODS, APAGADOS)
     if not os.path.isfile(os.path.join(de, archivo)):
         error("Ese archivo ya no está. Recarga la lista.")
     if os.path.exists(os.path.join(a, archivo)):
         error("Ya hay un archivo con ese nombre en el destino.")
-    os.rename(os.path.join(de, archivo), os.path.join(a, archivo))
+    enlaces.mover(os.path.join(de, archivo), os.path.join(a, archivo), SRV)
     salir({"ok": True})
 
 
@@ -697,7 +698,7 @@ def borrar_mod(archivo):
     r = os.path.join(APAGADOS, archivo)
     if not os.path.isfile(r):
         error("Solo se puede borrar lo que está desactivado.")
-    os.remove(r)
+    enlaces.borrar(r, SRV)
     salir({"ok": True, "mensaje": "Borrado."})
 
 
@@ -850,17 +851,17 @@ def textura(slug):
 LANZADOR = os.path.join(SRV, "fabric-server-launch.jar")
 
 
-def version_loader():
+def version_loader(carpeta=SRV):
     """Version de Fabric Loader que usa el servidor (leida del lanzador). None si no se sabe."""
     try:
-        with zipfile.ZipFile(LANZADOR) as z:
+        with enlaces.abrir("fabric-server-launch.jar", carpeta) as f, zipfile.ZipFile(f) as z:
             manifiesto = z.read("META-INF/MANIFEST.MF").decode("utf-8", "replace").replace("\r\n ", "").replace("\n ", "")
         m = re.search(r"fabric-loader[/-](\d+\.\d+\.\d+[\w.+-]*?)(?:/|\.jar)", manifiesto)
         if m:
             return m.group(1)
     except (OSError, KeyError, zipfile.BadZipFile):
         pass
-    base = os.path.join(SRV, "libraries", "net", "fabricmc", "fabric-loader")
+    base = os.path.join(carpeta, "libraries", "net", "fabricmc", "fabric-loader")
     vs = sorted(os.listdir(base), key=_tupla) if os.path.isdir(base) else []
     return vs[-1] if vs else None
 
@@ -943,22 +944,24 @@ def loader_actualizar(version):
     import hashlib
     if hashlib.sha256(datos).hexdigest() != firma:
         error("El instalador de Fabric llegó dañado. No se instaló nada. Prueba otra vez.")
-    tmp = os.path.join(SRV, ".fabric-installer.jar")
-    with open(tmp, "wb") as f:
-        f.write(datos)
-    for n in ARCHIVOS_LOADER:
-        r = os.path.join(SRV, n)
-        if os.path.isfile(r):
-            extras.copiar_archivo(r, r + ".anterior")
     import subprocess
-    try:
-        p = subprocess.run([_java(), "-jar", tmp, "server", "-mcversion", VERSION_MC, "-loader", version, "-dir", SRV],
-                           capture_output=True, text=True, timeout=600, cwd=SRV, creationflags=0x08000000 if os.name == "nt" else 0)
-    finally:
-        os.remove(tmp)
-    if p.returncode != 0 or version_loader() != version:
-        _volver_loader()
-        error("No se pudo instalar Fabric: " + (p.stdout + p.stderr).strip()[-300:])
+    import tempfile
+    # el instalador corre sin encierro: trabaja en una carpeta que los mods no alcanzan, y de ahi se pasa lo que hizo
+    with tempfile.TemporaryDirectory(prefix="fabric-", dir=perfil.actual().datos) as tmp:
+        jar, hecho = os.path.join(tmp, "instalador.jar"), os.path.join(tmp, "hecho")
+        os.mkdir(hecho)
+        with open(jar, "wb") as f:
+            f.write(datos)
+        p = subprocess.run([_java(), "-jar", jar, "server", "-mcversion", VERSION_MC, "-loader", version, "-dir", hecho],
+                           capture_output=True, text=True, timeout=600, cwd=tmp, creationflags=0x08000000 if os.name == "nt" else 0)
+        if p.returncode != 0 or version_loader(hecho) != version:
+            error("No se pudo instalar Fabric: " + (p.stdout + p.stderr).strip()[-300:])
+        for n in ARCHIVOS_LOADER:
+            if enlaces.existe(n, SRV):
+                enlaces.copiar(n, n + ".anterior", SRV)
+        nuevos = [os.path.relpath(os.path.join(raiz, a), hecho) for raiz, _, archivos in os.walk(hecho) for a in archivos]
+        for n in sorted(nuevos, key=lambda n: n in ARCHIVOS_LOADER):          # el lanzador al final: ya tiene todo lo que pide
+            enlaces.traer(os.path.join(hecho, n), n, SRV)
     salir({"ok": True, "mensaje": f"Fabric Loader {version} instalado."})
 
 
@@ -967,16 +970,14 @@ ARCHIVOS_LOADER = ("fabric-server-launch.jar", "fabric-server-launcher.propertie
 
 def loader_preparar():
     for n in ARCHIVOS_LOADER:
-        if os.path.isfile(os.path.join(SRV, n + ".anterior")):
-            os.remove(os.path.join(SRV, n + ".anterior"))
+        enlaces.borrar(n + ".anterior", SRV)
     salir({"ok": True})
 
 
 def _volver_loader():
     for n in ARCHIVOS_LOADER:
-        r = os.path.join(SRV, n)
-        if os.path.isfile(r + ".anterior"):
-            extras.copiar_archivo(r + ".anterior", r)
+        if enlaces.existe(n + ".anterior", SRV):
+            enlaces.copiar(n + ".anterior", n, SRV)
 
 
 def loader_deshacer():
@@ -985,11 +986,10 @@ def loader_deshacer():
 
 
 def errores():
-    log = os.path.join(SRV, "logs", "latest.log")
-    if not os.path.isfile(log):
+    try:
+        lineas = enlaces.leer_texto(os.path.join("logs", "latest.log"), SRV, "replace").splitlines()
+    except OSError:
         salir({"ok": True, "lineas": []})
-    with open(log, encoding="utf-8", errors="replace") as f:
-        lineas = f.read().splitlines()
     claves = re.compile(r"(ERROR|FATAL|Incompatible|requires|Mod resolution failed|crash|Caused by|is not compatible|"
                         r"missing|could not|Install |Replace |Remove |wrong version|potential solution|More details)", re.I)
     sel = [l.strip()[:300] for l in lineas if claves.search(l) and not l.lstrip().startswith("at ")]
@@ -1013,6 +1013,8 @@ def main():
         props_ver(a[1:])
     elif orden == "props-volver" and len(a) == 2:
         props_volver(a[1])
+    elif orden == "lista-blanca" and len(a) == 2 and a[1] in ("true", "false"):
+        lista_blanca(a[1])
     elif orden == "clave-consola" and len(a) == 1:
         clave_consola()
     elif orden == "borrar-mundo" and len(a) == 2:
@@ -1073,4 +1075,7 @@ if __name__ == "__main__":
     for _s in (sys.stdout, sys.stderr):        # con LANG=C los acentos romperian la salida
         if hasattr(_s, "reconfigure"):
             _s.reconfigure(encoding="utf-8", errors="replace")
-    main()
+    try:
+        main()
+    except enlaces.Enlace as e:
+        error(str(e))

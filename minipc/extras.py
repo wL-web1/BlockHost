@@ -14,6 +14,7 @@ import urllib.parse
 import zipfile
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import enlaces  # noqa: E402
 import internet  # noqa: E402
 import perfil  # noqa: E402
 
@@ -63,14 +64,14 @@ def carpetas(srv, tipo):
 # para que volver a ella no le quite nada a los jugadores.
 def jars(carpeta):
     def es(ruta):
-        return os.path.isfile(ruta) and not os.path.islink(ruta)
+        return os.path.isfile(ruta) and not enlaces.es_enlace(ruta)
     return sorted(n for n in os.listdir(carpeta) if n.endswith(".jar") and es(os.path.join(carpeta, n))) if os.path.isdir(carpeta) else []
 
 
 # La carpeta del servidor la escriben tambien los mods, que corren encerrados; estas copias no. Un mod puede dejar ahi un enlace a algo
 # que el no alcanza (las llaves de la persona): si se siguiera, se lo traeriamos nosotros, o escribiriamos afuera por el.
 def _no_enlace(ruta, malo=None):
-    if os.path.islink(ruta) if malo is None else malo:
+    if enlaces.es_enlace(ruta) if malo is None else malo:
         raise OSError(f"'{os.path.basename(ruta)}' no es un archivo o carpeta normal. No se copió.")
 
 
@@ -100,6 +101,10 @@ def copiar_archivo(de, a):
 def copiar_carpeta(de, a, copiar=copiar_archivo, **mas):
     """Una carpeta entera; los enlaces de adentro se copian como enlaces, sin traer lo que hay al otro lado."""
     _no_enlace(de)
+    for raiz, dirs, _ in os.walk(de):          # copytree si entraria en una union de carpetas de Windows
+        for n in dirs:
+            ruta = os.path.join(raiz, n)
+            _no_enlace(ruta, malo=not os.path.islink(ruta) and enlaces.es_enlace(ruta))
     shutil.copytree(de, a, symlinks=True, copy_function=copiar, **mas)
 
 
@@ -309,8 +314,5 @@ def bajar(v, carpeta):
     datos = internet.leer(f["url"], timeout=60, maximo=MAX_ARCHIVO)          # si se corta, la huella no coincide
     if hashlib.sha512(datos).hexdigest() != f["sha512"]:
         raise ValueError(f"{f['archivo']} llegó dañado y no se instaló. Prueba otra vez.")
-    destino = os.path.join(carpeta, f["archivo"])
-    with open(destino + ".part", "wb") as s:
-        s.write(datos)
-    os.replace(destino + ".part", destino)
+    enlaces.escribir(f["archivo"], datos, carpeta)
     return f["archivo"], len(datos) // 1024

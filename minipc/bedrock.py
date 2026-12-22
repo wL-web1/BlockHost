@@ -21,6 +21,7 @@ import tempfile
 import urllib.error
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import enlaces  # noqa: E402
 import extras  # noqa: E402
 import internet  # noqa: E402
 import perfil  # noqa: E402
@@ -45,11 +46,10 @@ RARO = "GeyserMC contestó algo raro. Prueba otra vez."
 
 
 # ---------------------------------------------------------------- lo que hay
-def _leer(ruta):
+def _leer(ruta, base):
     try:
-        with open(ruta, encoding="utf-8", errors="replace") as f:
-            return f.read()
-    except OSError:
+        return enlaces.leer_texto(ruta, base, "replace")
+    except (FileNotFoundError, NotADirectoryError):
         return None
 
 
@@ -70,7 +70,10 @@ def puestas(srv, tipo):
 
 def _puerto_de(srv, tipo):
     """El puerto que dice la config de Geyser. None si todavia no hay config."""
-    texto = _leer(os.path.join(srv, PIEZAS[tipo][1]))
+    try:
+        texto = _leer(PIEZAS[tipo][1], srv)
+    except OSError:
+        texto = None
     if texto is None:
         return None
     m = re.search(r"^bedrock:\s*$.*?^\s+port:\s*(\d+)", texto, re.M | re.S)
@@ -173,9 +176,8 @@ def plan(srv, tipo, version):
     return lista, _floodgate_plugin()
 
 
-def _huella(ruta, clase):
-    with open(ruta, "rb") as f:
-        return hashlib.new(clase, f.read()).hexdigest()
+def _huella(ruta, clase, srv):
+    return hashlib.new(clase, enlaces.leer(ruta, srv)).hexdigest()
 
 
 def al_dia(srv, tipo, lista, floodgate, hay):
@@ -184,18 +186,18 @@ def al_dia(srv, tipo, lista, floodgate, hay):
         return False
     carpeta = os.path.join(srv, PIEZAS[tipo][0])
     nuevas = {extras.archivo_de(v)["sha512"] for v in lista}
-    if _huella(os.path.join(carpeta, hay["geyser"]), "sha512") not in nuevas:
+    if _huella(os.path.join(carpeta, hay["geyser"]), "sha512", srv) not in nuevas:
         return False
     ruta = os.path.join(carpeta, hay["floodgate"])
-    return _huella(ruta, "sha256") == floodgate["sha256"] if floodgate else _huella(ruta, "sha512") in nuevas
+    return _huella(ruta, "sha256", srv) == floodgate["sha256"] if floodgate else _huella(ruta, "sha512", srv) in nuevas
 
 
 # ---------------------------------------------------------------- lo que se recuerda
 def _apuntes(p):
     try:
-        d = json.loads(_leer(os.path.join(p.datos, "bedrock.json")) or "{}")
+        d = json.loads(_leer("bedrock.json", p.datos) or "{}")
         return d if isinstance(d, dict) else {}
-    except ValueError:
+    except (OSError, ValueError):
         return {}
 
 
@@ -209,16 +211,12 @@ def _apuntar(p, **cambios):
 
 def configurar(srv, tipo, puerto):
     """Escribe la config de Geyser antes de su primer arranque. Si ya hay una, solo se asegura de que use Floodgate."""
-    ruta = os.path.join(srv, PIEZAS[tipo][1])
-    texto = _leer(ruta)
+    texto = _leer(PIEZAS[tipo][1], srv)
     if texto is None:
-        os.makedirs(os.path.dirname(ruta), exist_ok=True)
         texto = CONFIG_NUEVA.format(puerto=puerto, version=VERSION_CONFIG)
     else:
         texto = re.sub(r"(?m)^(\s+auth-type:[ \t]*)[^\s#]+", r"\g<1>floodgate", texto, count=1)
-    with open(ruta + ".nuevo", "w", encoding="utf-8") as f:
-        f.write(texto)
-    os.replace(ruta + ".nuevo", ruta)
+    enlaces.escribir(PIEZAS[tipo][1], texto.encode("utf-8"), srv)
 
 
 # ---------------------------------------------------------------- ordenes
@@ -253,7 +251,8 @@ def poner(p, tipo, version, copia):
     puerto = _puerto_de(p.carpeta, tipo) or _puerto_para(p)
     if not antes.get("geyser") and _ocupado(puerto):
         raise NoSePuede(f"Otro programa de la PC del servidor ya usa el puerto {puerto}. No se instaló nada.")
-    with tempfile.TemporaryDirectory(prefix=".bajando-", dir=p.carpeta) as tmp:
+    os.makedirs(p.datos, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix="bajando-", dir=p.datos) as tmp:
         I.bajar(lista, tmp)
         if floodgate:
             _bajar_floodgate(floodgate, tmp)

@@ -388,6 +388,10 @@ class SesionWindows(_Comun):
             _winsrv()
             import novamc
             return novamc.info_jugadores()
+        if args == "--registros":
+            _winsrv()
+            import novamc
+            return novamc.registros()
         if args == "--seguridad":
             _winsrv()
             import novamc

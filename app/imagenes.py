@@ -11,6 +11,7 @@ import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 
 from nucleo import DATOS, JAR_OK, NOMBRE_OK, cargar, guardar
+from ordenes import archivo_servidor
 from sesiones import SESION
 
 
@@ -65,6 +66,9 @@ def _modrinth_json(ruta, datos=None, timeout=8):
                                  headers={"User-Agent": "BlockHost/2.0", "Content-Type": "application/json"})
     with urllib.request.urlopen(req, timeout=timeout) as r:
         return json.loads(r.read(2_000_000))
+
+
+MAX_ICONO = 100000
 
 
 def _huellas_mods(carpetas=CARPETAS_MODS):
@@ -132,6 +136,13 @@ def iconos_mods():
 
 CABEZAS = {}                    # nombre en minusculas -> (hora, data url)
 CABEZAS_DIR = os.path.join(DATOS, "cabezas")
+
+
+def icono_servidor():
+    try:
+        return {"png": archivo_servidor("leer", "server-icon.png", MAX_ICONO)["datos"]}
+    except RuntimeError:
+        return {"png": ""}
 
 
 def cabeza_jugador(nombre):

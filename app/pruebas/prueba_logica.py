@@ -231,15 +231,10 @@ class PruebaDetalles(ConParches):
         """Se va la luz justo despues: sin fsync, el archivo nuevo puede quedar vacio."""
         import tempfile
         with tempfile.TemporaryDirectory() as t:
-            ruta = os.path.join(t, "server.properties")
-            with open(ruta, "w", encoding="utf-8") as f:
-                f.write("motd=Hola\nwhite-list=false\n")
-            self.parchar(SESION=_Sesion(), _winsrv=lambda: mock.Mock(DIR=t), _rcon=mock.Mock(side_effect=RuntimeError("apagado")))
+            import enlaces
             with mock.patch("os.fsync") as fsync:
-                S._lista_blanca_activa(True)
+                enlaces.escribir("server.properties", b"motd=Hola\n", t)
             self.assertTrue(fsync.called)
-            with open(ruta, encoding="utf-8") as f:
-                self.assertIn("white-list=true", f.read())
             for clase in (S.SesionWindows, S.SesionLocal):
                 with self.subTest(clase.__name__), mock.patch("os.fsync") as fsync:
                     s = clase.__new__(clase)
