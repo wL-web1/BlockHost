@@ -1,4 +1,5 @@
 """Actualizar como Modrinth: se baja sola en segundo plano, "Reiniciar para actualizar", o se aplica al abrir."""
+import contextlib
 import base64
 import hashlib
 import json
@@ -471,6 +472,28 @@ class PruebaLecturasConTope(unittest.TestCase):
                 con.getresponse.return_value = _Respuesta(cabeceras=cab)
                 with self.subTest(cab), mock.patch.object(s, "_conexion", return_value=con), self.assertRaises(RuntimeError):
                     s.bajar("respaldos/novamc-2026-01-01_0000.tar.gz", os.path.join(t, "r.tar.gz"))
+
+    def test_una_copia_cortada_o_distinta_no_se_acepta(self):
+        import hashlib
+        import io
+        import sesiones
+        s = sesiones.SesionAgente({"id": "a", "ip": "127.0.0.1", "puerto": 1, "huella": "0" * 64, "credencial": "c"})
+
+        def contesta(datos, largo=None, tipo="application/octet-stream"):
+            r = io.BytesIO(datos)
+            r.status, cab = 200, {"Content-Length": str(len(datos) if largo is None else largo), "Content-Type": tipo}
+            r.getheader = lambda n, defecto=None: cab.get(n, defecto)
+            return r
+        buena, bien = json.dumps({"huella": hashlib.sha256(b"respaldo").hexdigest()}).encode(), {"tipo": "application/json; charset=utf-8"}
+        casos = {"entera": (contesta(b"respaldo"), contesta(buena, **bien), True), "cortada": (contesta(b"resp", 8), contesta(buena, **bien), False),
+                 "distinta": (contesta(b"RESPALDO"), contesta(buena, **bien), False),
+                 "de un BlockHost de antes": (contesta(b"respaldo"), contesta(b"respaldo"), True)}          # no sabe decir la huella: manda el archivo otra vez
+        for nombre, (archivo, huella, vale) in casos.items():
+            con = mock.Mock()
+            con.getresponse.side_effect = [archivo, huella]
+            with self.subTest(nombre), tempfile.TemporaryDirectory() as t, mock.patch.object(s, "_conexion", return_value=con):
+                with contextlib.nullcontext() if vale else self.assertRaisesRegex(RuntimeError, "No se pudo copiar el respaldo"):
+                    s.bajar("respaldos/novamc-2026-01-01_0000.tar.gz", os.path.join(t, "r"))
 
 
 if __name__ == "__main__":

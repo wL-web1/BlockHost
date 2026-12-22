@@ -55,6 +55,9 @@ class _FalsoManejador(BaseHTTPRequestHandler):
             return self._json({"recibido": json.loads(self.rfile.read(int(self.headers["Content-Length"])))})
         return self.do_GET()
 
+    def _de_otro_servidor(self, ruta):
+        return False
+
 
 class _FalsaSesion:
     modo = "windows"
@@ -64,6 +67,9 @@ class _FalsaSesion:
 
     def _ruta(self, ruta):
         return os.path.join(self.casa, ruta)
+
+    def en_casa(self, *partes):
+        return "/".join(partes)
 
 
 def _b64(b):
@@ -620,6 +626,14 @@ class PruebaAgente(unittest.TestCase):
             f.write(b"datos" * 1000)
         st, datos, _ = self._llamar("GET", "/api/agente/bajar?archivo=" + nombre, cred=self.local["credencial"], crudo=True)
         self.assertEqual((st, datos), (200, b"datos" * 1000))
+        st, r, _ = self._llamar("GET", f"/api/agente/bajar?archivo={nombre}&huella=1", cred=self.local["credencial"])
+        self.assertEqual((st, r), (200, {"huella": __import__("hashlib").sha256(b"datos" * 1000).hexdigest()}))
+        with mock.patch.object(self.app.SESION, "en_casa", lambda *p: os.path.join(self.casa, "otro", *p)):          # el abierto es otro servidor
+            self.assertEqual(self._llamar("GET", "/api/agente/bajar?archivo=" + nombre, cred=self.local["credencial"])[0], 404)
+            os.makedirs(os.path.join(self.casa, "otro", "respaldos"))
+            with open(os.path.join(self.casa, "otro", "respaldos", nombre), "wb") as f:
+                f.write(b"del otro")
+            self.assertEqual(self._llamar("GET", "/api/agente/bajar?archivo=" + nombre, cred=self.local["credencial"], crudo=True)[:2], (200, b"del otro"))
         for cred in (self._con_permiso("ayudante", "pc2"), self.estado["pcs"].agregar("m", "M", "medida", list(permisos.INTERRUPTORES))):
             self.assertEqual(self._llamar("GET", "/api/agente/bajar?archivo=" + nombre, cred=cred, crudo=True)[0], 403)      # lleva la clave de la consola
 

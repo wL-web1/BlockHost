@@ -14,7 +14,7 @@ from datetime import date, timedelta
 from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from prueba_respaldo import ConCasa  # noqa: E402
+from prueba_respaldo import ConCasa, VIEJOS  # noqa: E402
 
 import lugares as L  # noqa: E402
 
@@ -187,6 +187,98 @@ class PruebaVariosLugares(ConLugares):
         self.assertEqual(self.lista()["fijados"], [])
         for malo in ("../x", "novamc-2026-01-01_0400.tar.gz/../..", None):
             self.pedir(bien=False, op="fijar", archivo=malo, si=True)
+
+
+class PruebaDosPCs(ConLugares):
+    """Dos PCs que guardan en el mismo disco de red: cada una borraba los viejos de la otra."""
+
+    def setUp(self):
+        super().setUp()
+        self.disco = os.path.join(self.casa, "red")
+        self.base = os.path.join(self.disco, "novamc-respaldos")
+        os.makedirs(self.disco)
+
+    def otra_pc(self):
+        """Los lugares de otra PC, con su propia carpeta personal y un respaldo suyo de la misma hora."""
+        casa = os.path.join(self.casa, "otra")
+        os.makedirs(os.path.join(casa, "respaldos"), exist_ok=True)
+        with mock.patch.dict(os.environ, {"HOME": casa, "USERPROFILE": casa}):
+            return L.Lugares(self.R.perfil.actual(ident="principal"), lambda t: None)
+
+    def copiar(self, lugares, nombre, texto):
+        ruta = os.path.join(lugares.destino, nombre)
+        os.makedirs(lugares.destino, exist_ok=True)
+        with open(ruta, "w") as f:
+            f.write(texto)
+        lugar = lugares.todos()[0]
+        self.assertEqual(lugares.copiar(lugar, nombre, lambda x: ruta), "")
+
+    def test_cada_una_en_su_carpeta(self):
+        una, otra = self.R.LUGARES, self.otra_pc()
+        for x in (una, otra):
+            self.assertEqual(x.poner({"ruta": self.disco, "guardar": {"ultimos": 1, "semanas": 0, "meses": 0}}), "")
+        self.assertNotEqual(una.carpeta_de({"ruta": self.disco}), otra.carpeta_de({"ruta": self.disco}))
+        self.copiar(una, VIEJOS[0], "de una")
+        for n in VIEJOS[:3]:
+            self.copiar(otra, n, "de la otra")
+        self.assertEqual(L.nombres(self.base), VIEJOS[:1])
+        with open(os.path.join(self.base, VIEJOS[0])) as f:
+            self.assertEqual(f.read(), "de una")
+        self.assertEqual(L.nombres(otra.carpeta_de({"ruta": self.disco})), [VIEJOS[2]])
+        self.copiar(una, VIEJOS[1], "de una")
+        self.assertEqual(L.nombres(self.base), [VIEJOS[1]])          # los suyos si los rota
+
+    def test_las_que_ya_compartian_dejan_de_borrarse(self):
+        """Con la version de antes las dos escribian en la misma carpeta."""
+        self.poner_viejos(3, carpeta=self.base)
+        una, otra = self.R.LUGARES, self.otra_pc()
+        for x in (una, otra):
+            x.escribir({"carpeta": self.disco, "guardar": {"ultimos": 1, "semanas": 0, "meses": 0}})
+        self.poner_viejos(1)          # solo el primero es de esta PC
+        self.copiar(una, VIEJOS[3], "de una")
+        self.assertEqual(L.nombres(self.base), VIEJOS[1:4])
+        self.copiar(otra, VIEJOS[4], "de la otra")
+        self.assertEqual(L.nombres(self.base), VIEJOS[1:4])
+
+    def test_una_pc_nueva_ve_y_trae_lo_que_habia(self):
+        """Se dano la PC: en la nueva se conecta el disco de siempre para volver a poner el mundo."""
+        vieja, nueva = self.otra_pc(), self.R.LUGARES
+        vieja.poner({"ruta": self.disco})
+        self.copiar(vieja, VIEJOS[0], "el mundo")
+        nueva.poner({"ruta": self.disco})
+        lugar = nueva.ver()[0]
+        self.assertEqual([c["archivo"] for c in lugar["copias"]], VIEJOS[:1])
+        self.assertEqual(nueva.traer(lugar["id"], VIEJOS[0]), "")
+        with open(os.path.join(self.respaldos, VIEJOS[0])) as f:
+            self.assertEqual(f.read(), "el mundo")
+
+    def test_una_usb_compartida_guarda_su_marca(self):
+        discos = [self.usb("red")]
+        with mock.patch.object(L, "discos", lambda: discos):
+            una, otra = self.R.LUGARES, self.otra_pc()
+            for x in (una, otra):
+                self.assertEqual(x.poner({"ruta": self.disco}), "")
+            self.copiar(una, VIEJOS[0], "de una")
+            self.copiar(otra, VIEJOS[0], "de la otra")
+            os.rename(self.disco, self.disco + "-F")          # otra letra
+            discos[:] = [self.usb("red-F")]
+            self.copiar(otra, VIEJOS[1], "de la otra")
+            self.assertEqual(L.nombres(os.path.join(self.disco + "-F", "novamc-respaldos")), VIEJOS[:1])
+
+    def test_a_una_nube_no_se_pisa_lo_de_otra_pc(self):
+        una = self.R.LUGARES
+        lugar = {"id": "0" * 8, "ruta": "nube", "tipo": "remoto", "nombre": "Nube", "guardar": {"ultimos": 1, "semanas": 0, "meses": 0}}
+        donde = mock.Mock(spec=L.nube.EnNube)
+        donde.nombres.return_value, donde.copias.return_value, donde.libre_gb.return_value = VIEJOS[:3], [], 1
+        os.makedirs(una.destino, exist_ok=True)
+        ruta = os.path.join(una.destino, VIEJOS[2])
+        with open(ruta, "w") as f:
+            f.write("x")
+        with mock.patch.object(una, "abrir", return_value=donde):
+            self.assertIn("otra PC", una.copiar(lugar, VIEJOS[2], lambda x: ruta))
+            donde.subir.assert_not_called()
+            self.assertEqual(una.copiar(lugar, VIEJOS[3], lambda x: ruta), "")
+        donde.borrar.assert_not_called()
 
 
 class PruebaDiario(ConLugares):

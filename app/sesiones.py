@@ -103,25 +103,54 @@ class _Comun(Lugar):
         self._pw = nueva
 
 
+LATIDO_S = 15          # cada cuanto se avisa que seguimos ahi: sin eso, una conexion muerta no se nota hasta mucho despues
+ABRIR_S = 15
+ESPERA_SFTP_S = 60          # sin recibir nada en ese tiempo, la copia se da por cortada
+A_LA_VEZ = 6          # sshd deja 10 por conexion
+CORTADA = "La PC del servidor no contestó. Prueba otra vez."
+MAL_COPIADO = "No se pudo copiar el respaldo. Prueba otra vez."
+
+
+def _leer_errores(canal, trozos):
+    """Va en su hilo: si nadie lee los errores mientras llega la salida, un comando que dice muchos se queda parado."""
+    while True:
+        try:
+            trozo = canal.recv_stderr(1 << 16)
+        except socket.timeout:
+            if canal.closed:
+                return
+            continue
+        except (OSError, EOFError, paramiko.SSHException):
+            return
+        if not trozo:
+            return
+        trozos.append(trozo)
+
+
 class Sesion(_Comun):
-    """Modo remoto: la app corre en otra computadora y entra por SSH."""
+    """Modo remoto: la app corre en otra computadora y entra por SSH.
+    Cada comando va por su canal de la misma conexion: uno largo no deja esperando a los demas. `lock` es solo para entrar."""
     modo = "remoto"
 
     def __init__(self):
         self.cli = None
         self.host = self.usuario = self._pw = None
         self.lock = threading.Lock()
+        self._sitio = threading.BoundedSemaphore(A_LA_VEZ)
 
     @property
     def conectado(self):
-        return self.cli is not None and self.cli.get_transport() is not None and self.cli.get_transport().is_active()
+        cli = self.cli          # otro hilo puede quitarla entre una pregunta y la siguiente
+        transporte = cli.get_transport() if cli is not None else None
+        return transporte is not None and transporte.is_active()
 
     def conectar(self, host, usuario, pw, huella=None):
         cli = paramiko.SSHClient()
         if os.path.exists(KNOWN_HOSTS):
             cli.load_host_keys(KNOWN_HOSTS)
         cli.set_missing_host_key_policy(Politica(huella))
-        cli.connect(host, username=usuario, password=pw, timeout=10, look_for_keys=False, allow_agent=False)
+        cli.connect(host, username=usuario, password=pw, timeout=10, banner_timeout=15, auth_timeout=20, look_for_keys=False, allow_agent=False)
+        cli.get_transport().set_keepalive(LATIDO_S)
         self.cerrar()
         self.cli, self.host, self.usuario, self._pw = cli, host, usuario, pw
 
@@ -136,45 +165,77 @@ class Sesion(_Comun):
     def ejecutar(self, comando, entrada=None, timeout=60):
         if not self._pw:
             raise PermissionError("La sesión se cerró. Vuelve a entrar.")
-        with self.lock:
-            i, o, e = self._lanzar(self._con_servidor(comando), timeout)
+        with self._sitio:
+            comando = self._con_servidor(comando)
+            cli, canal = self._lanzar(lambda c: c.exec_command(comando), timeout)
             # desde aqui el comando ya corre alla: si se corta no se repite (restaurar o instalar dos veces a la vez)
+            errores = []
+            lector = threading.Thread(target=_leer_errores, args=(canal, errores), daemon=True)
+            lector.start()
             try:
                 if entrada is not None:
-                    i.write(entrada)
-                    i.flush()
-                i.channel.shutdown_write()
-                salida = (progreso.separar(iter(lambda: o.channel.recv(1 << 16), b"")) if progreso.en_trabajo() else o.read()).decode("utf-8", "replace")
-                error = e.read().decode("utf-8", "replace")
-                return o.channel.recv_exit_status(), salida, error
+                    canal.sendall(entrada.encode("utf-8") if isinstance(entrada, str) else entrada)
+                canal.shutdown_write()
+                trozos = iter(lambda: canal.recv(1 << 16), b"")
+                salida = progreso.separar(trozos) if progreso.en_trabajo() else b"".join(trozos)
+                if not canal.status_event.wait(timeout):
+                    raise socket.timeout()
+                codigo = canal.recv_exit_status()
+                if codigo == -1 and not cli.get_transport().is_active():
+                    raise ConnectionError(CORTADA)
+                lector.join(timeout)
+                return codigo, salida.decode("utf-8", "replace"), b"".join(errores).decode("utf-8", "replace")
             except socket.timeout:
-                self.cli = None
+                self._olvidar(cli)
                 raise TimeoutError(f"Tardó más de {timeout} segundos y se canceló. Prueba otra vez.") from None
             except (paramiko.SSHException, OSError, EOFError):
-                self.cli = None
+                self._olvidar(cli)
                 raise
+            finally:
+                canal.close()
 
-    def _lanzar(self, comando, timeout):
-        """Manda el comando; si la conexion estaba muerta, entra otra vez y lo manda."""
-        for intento in range(2):
-            try:
-                if not self.conectado:
-                    self.conectar(self.host, self.usuario, self._pw)
-                return self.cli.exec_command(comando, timeout=timeout)
-            except (paramiko.SSHException, OSError, EOFError):
+    def _olvidar(self, cli):
+        """El siguiente comando entra otra vez. No se cierra: otros pueden seguir usandola, y se cierra sola con el ultimo."""
+        with self.lock:
+            if self.cli is cli:
                 self.cli = None
+
+    def _conexion(self):
+        with self.lock:
+            if not self.conectado:
+                self.conectar(self.host, self.usuario, self._pw)
+            return self.cli
+
+    def _lanzar(self, pedir, timeout):
+        """Abre un canal y pide algo en el; si la conexion estaba muerta, entra otra vez. -> (la conexion, el canal)"""
+        for intento in range(2):
+            cli = None
+            try:
+                cli = self._conexion()
+                canal = cli.get_transport().open_session(timeout=ABRIR_S)
+                canal.settimeout(timeout)
+                pedir(canal)
+                return cli, canal
+            except (paramiko.SSHException, OSError, EOFError):
+                if cli is not None:
+                    self._olvidar(cli)
                 if intento:
                     raise
 
     def _con_sftp(self, hacer):
         """Abre SFTP, ejecuta hacer(sftp, casa) y lo cierra. Las rutas relativas son desde la carpeta personal."""
-        self.ejecutar("true")      # asegura que la conexion este viva
-        with self.lock:
-            sftp = self.cli.open_sftp()
+        if not self._pw:
+            raise PermissionError("La sesión se cerró. Vuelve a entrar.")
+        with self._sitio:
+            cli, canal = self._lanzar(lambda c: c.invoke_subsystem("sftp"), ESPERA_SFTP_S)
             try:
+                sftp = paramiko.SFTPClient(canal)
                 return hacer(sftp, sftp.normalize("."))
+            except socket.timeout:
+                self._olvidar(cli)
+                raise TimeoutError(CORTADA) from None
             finally:
-                sftp.close()
+                canal.close()
 
     @staticmethod
     def _ruta(casa, ruta):
@@ -183,6 +244,9 @@ class Sesion(_Comun):
     def bajar(self, ruta, destino_local):
         self._con_sftp(lambda s, casa: s.get(self._ruta(casa, ruta), destino_local,
                                              callback=lambda van, total: progreso.paso("bajar", van * 100 // total if total else None)))
+        codigo, out, _ = self.ejecutar(f"sha256sum < {self.sh(ruta)}", timeout=1800)
+        if codigo or out.split()[:1] != [progreso.huella(destino_local)]:
+            raise RuntimeError(MAL_COPIADO)
 
     def subir(self, origen_local, ruta):
         """Como escribir_bytes, sin tener el archivo entero en la memoria."""
@@ -545,8 +609,9 @@ class SesionAgente(_Comun):
         archivo = ruta.rsplit("/", 1)[-1]
         con = self._conexion(1800)
         try:
-            con.request("GET", "/api/agente/bajar?archivo=" + urllib.parse.quote(archivo),
-                        headers={CABECERA_AGENTE: self._credencial})
+            pedido = "/api/agente/bajar?archivo=" + urllib.parse.quote(archivo)
+            cab = {CABECERA_AGENTE: self._credencial, **({CABECERA_SERVIDOR: self.servidor} if self.servidor else {})}
+            con.request("GET", pedido, headers=cab)
             r = con.getresponse()
             if r.status != 200:
                 cuerpo = r.read(4000)
@@ -557,12 +622,32 @@ class SesionAgente(_Comun):
                     error = json.loads(cuerpo).get("error")
                 except (ValueError, AttributeError):
                     error = None
+                if error == "otro_servidor":
+                    raise RuntimeError("Ese respaldo ya no está. Elige otro de la lista.")
                 raise RuntimeError(error or f"No se pudo copiar el respaldo (código {r.status}). Prueba otra vez.")
             largo = (r.getheader("Content-Length") or "").strip()
             if not (largo.isascii() and largo.isdecimal()):       # sin largo se leeria hasta que la otra PC quiera: se llenaria el disco
-                raise RuntimeError("No se pudo copiar el respaldo. Prueba otra vez.")
+                raise RuntimeError(MAL_COPIADO)
             with open(destino_local, "wb") as f:
                 progreso.copiar(r, f, int(largo))
+        finally:
+            con.close()
+        huella = self._huella_de(pedido, cab)
+        if huella and huella != progreso.huella(destino_local):
+            raise RuntimeError(MAL_COPIADO)
+
+    def _huella_de(self, pedido, cab):
+        """La del archivo que esta alla. None si esa PC tiene un BlockHost de antes, que no la dice: queda lo que se sabe por el tamano."""
+        con = self._conexion(1800)
+        try:
+            con.request("GET", pedido + "&huella=1", headers=cab)
+            r = con.getresponse()
+            if r.status != 200 or not (r.getheader("Content-Type") or "").startswith("application/json"):
+                return None
+            huella = json.loads(r.read(4000)).get("huella")
+            return huella if isinstance(huella, str) and HUELLA_OK.match(huella) else None
+        except (OSError, ValueError, AttributeError, http.client.HTTPException) as e:
+            raise ConnectionError(CORTADA) from e
         finally:
             con.close()
 

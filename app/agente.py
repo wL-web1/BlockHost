@@ -351,6 +351,8 @@ def _clase_manejador(app, estado):
             return permisos.AYUDANTE if self._permiso == permisos.MEDIDA and permisos.BOTONES in permisos.grupos(self._permiso, self._medida) else self._permiso
 
         def _bajar(self):
+            if self._de_otro_servidor("/api/agente/bajar"):
+                return None
             q = urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query)
             archivo = (q.get("archivo") or [""])[0]
             if not app.RESPALDO_OK.fullmatch(archivo):
@@ -359,10 +361,12 @@ def _clase_manejador(app, estado):
             if ruta_de is None:
                 return self._enviar({"error": "Desde aquí no se puede copiar el respaldo. Hazlo en la PC del servidor."}, 400)
             try:
-                f = open(ruta_de(f"respaldos/{archivo}"), "rb")
+                f = open(ruta_de(app.SESION.en_casa("respaldos", archivo)), "rb")
             except OSError:
                 return self._enviar({"error": "BlockHost no encontró eso. Actualízalo en todas tus PCs."}, 404)
             with f:
+                if q.get("huella"):
+                    return self._enviar({"huella": hashlib.file_digest(f, "sha256").hexdigest()})
                 self.send_response(200)
                 self.send_header("Content-Type", "application/octet-stream")
                 self.send_header("Content-Length", str(os.fstat(f.fileno()).st_size))

@@ -1245,5 +1245,6 @@ IDIOMAS.agregar("pt", {
   [/^'(.+)' está fuera de la carpeta del servidor\. No se tocó\.$/, "'$1' está fora da pasta do servidor. Não foi alterado."],
   [/^'(.+)' no es un archivo o carpeta normal\. No se copió\.$/, "'$1' não é um arquivo ou pasta normal. Não foi copiado."],
   [/^No se pudo copiar el mundo\. (.+)$/, "Não foi possível copiar o mundo. $t1"],
-  [/^Un respaldo se cortó: Minecraft vuelve a guardar solo\.$/, "Um backup foi interrompido: o Minecraft volta a salvar sozinho."]
+  [/^Un respaldo se cortó: Minecraft vuelve a guardar solo\.$/, "Um backup foi interrompido: o Minecraft volta a salvar sozinho."],
+  [/^En (.+) ya copia otra PC\. Usa otra carpeta para esta\.$/, "Outro PC já copia para $1. Use outra pasta para este."]
 ]);

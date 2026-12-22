@@ -499,7 +499,7 @@ class Motor(Base):
         nombre = d["respaldos"][0]["archivo"]
         self.assertEqual((d["respaldos"][0]["bien"], d["diario"], d["opciones"]["conservar"], d["copia"]["bien"]),
                          (True, {"respaldo_diario": True, "hora_respaldo": "21:30"}, 3, True))
-        self.assertEqual([n for _, _, hay in os.walk(os.path.join(usb, "novamc-respaldos")) for n in hay], [nombre])          # el segundo servidor, en su propia carpeta
+        self.assertEqual([n for _, _, hay in os.walk(os.path.join(usb, "novamc-respaldos")) for n in hay if n.startswith("novamc-")], [nombre])          # el segundo servidor, en su propia carpeta
         self.assertIn("ultimo respaldo bueno", self.cambiar("borrar_respaldo", archivo=nombre)[1].replace("ú", "u"))
         casa.escribir("world/marca.txt", "de ahora")
         self.assertEqual(self.cambiar("restaurar", archivo=nombre)[0], 0)

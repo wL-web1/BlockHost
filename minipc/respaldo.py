@@ -646,13 +646,14 @@ def _copiar_a_otras(nombre, nuevo=True):
         for lugar in LUGARES.todos():
             LUGARES.copiar(lugar, nombre, preparado, otra_vez=nuevo)
     propias = {os.path.realpath(LUGARES.carpeta_de(x)) for x in LUGARES.todos()}
-    for usb in _usbs():
-        if os.path.realpath(usb) not in propias and (nuevo or not os.path.isfile(os.path.join(usb, nombre))):
-            try:
+    for raiz in _usbs():
+        try:
+            usb = LUGARES.apartar({"ruta": raiz})
+            if usb and os.path.realpath(usb) not in propias and (nuevo or not os.path.isfile(os.path.join(usb, nombre))):
                 lugares.copiar_a(os.path.join(DESTINO, nombre), usb, nombre)
-                lugares.rotar(usb, nombre, LUGARES.guardar(), lugares.fijados_de(_estado()), log=log)
-            except OSError as e:
-                log(f"No se pudo copiar a {usb}. {_motivo(e)}")
+                lugares.rotar(usb, nombre, LUGARES.guardar(), LUGARES.sin_borrar(usb), log=log)
+        except OSError as e:
+            log(f"No se pudo copiar a {raiz}. {_motivo(e)}")
 
 
 def _usbs():

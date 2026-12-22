@@ -7,6 +7,7 @@ Los programas de minipc/ tambien lo cuentan, en su salida (ver minipc/avance.py)
 con correr() segun va llegando. `pct` solo se da si se midio: lo que no se puede medir se queda sin porcentaje.
 """
 import contextlib
+import hashlib
 import json
 import os
 import subprocess
@@ -49,18 +50,35 @@ def ver():
     return {"trabajo": a and {"pasos": [NOMBRES[p] for p in a["pasos"]], "paso": a["pasos"].index(a["paso"]) + 1, "pct": a["pct"]}}
 
 
+def huella(ruta):
+    h = hashlib.sha256()
+    with open(ruta, "rb") as f:
+        while trozo := f.read(1 << 20):
+            h.update(trozo)
+    return h.hexdigest()
+
+
 def copiar(origen, destino, total):
-    """Copia de un archivo abierto a otro contando lo que lleva."""
+    """Copia de un archivo abierto a otro contando lo que lleva. RuntimeError si no llego entero. -> su huella"""
+    h = hashlib.sha256()
     lleva = 0
     while trozo := origen.read(1 << 20):
         destino.write(trozo)
+        h.update(trozo)
         lleva += len(trozo)
         paso("bajar", min(100, lleva * 100 // total) if total else None)
+    destino.flush()
+    if lleva != total:
+        raise RuntimeError("No se pudo copiar el respaldo. Prueba otra vez.")
+    return h.hexdigest()
 
 
 def copiar_ruta(origen, destino):
     with open(origen, "rb") as de, open(destino, "wb") as a:
-        copiar(de, a, os.fstat(de.fileno()).st_size)
+        original = copiar(de, a, os.fstat(de.fileno()).st_size)
+        os.fsync(a.fileno())
+    if huella(destino) != original:
+        raise RuntimeError("No se pudo copiar el respaldo. Prueba otra vez.")
 
 
 # ---------------------------------------------------------------- leer lo que cuentan los programas

@@ -137,8 +137,11 @@ class PruebaRemoto(ConLugares):
         for n in ("novamc-2026-01-01_0400.tar.gz", "novamc-2026-01-02_0400.tar.gz", "tuyo.txt"):
             with open(os.path.join(carpeta, n), "wb") as f:
                 f.write(b"x")
+        with open(os.path.join(carpeta, "novamc-2025-01-01_0400.tar.gz"), "wb") as f:
+            f.write(b"de otra PC")
+        self.R.LUGARES._anotar_lugar(x["id"], huellas={"novamc-2026-01-01_0400.tar.gz": "a", "novamc-2026-01-02_0400.tar.gz": "b"})
         self.respaldar()
-        self.assertEqual(sorted(os.listdir(carpeta)), [self.nombres()[0], "tuyo.txt"])
+        self.assertEqual(sorted(os.listdir(carpeta)), ["novamc-2025-01-01_0400.tar.gz", self.nombres()[0], "tuyo.txt"])
 
     def test_el_candado(self):
         for hacer in (self.agregar, lambda: self.lugar("OneDrive")):

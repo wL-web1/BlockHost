@@ -498,8 +498,8 @@ class PruebaSegundaCarpeta(ConCasa):
         self.assertEqual(self.opciones(carpeta=self.usb, conservar=3)[0], 0)
         self.poner_viejos(carpeta=self.copias)
         self.respaldar()
-        nuevo = self.nombres()[0]
-        self.assertEqual(self.nombres(self.copias), [*VIEJOS[-2:], nuevo])
+        nuevo = self.nombres()[-1]
+        self.assertEqual(self.R.lugares.nombres(self.copias), [*VIEJOS[-2:], nuevo])
         self.assertEqual(self.R.lugares.huella(os.path.join(self.copias, nuevo)), self.R.lugares.huella(os.path.join(self.respaldos, nuevo)))
         self.assertTrue(self.lista()["copia"]["bien"])
 
@@ -518,7 +518,7 @@ class PruebaSegundaCarpeta(ConCasa):
         self.poner_viejos(carpeta=self.copias)
         with mock.patch.object(self.R.lugares, "huella", side_effect=["a", "b"]):
             self.assertIn("La copia no quedó igual", self.respaldar())
-        self.assertEqual(self.nombres(self.copias), VIEJOS)
+        self.assertEqual(self.R.lugares.nombres(self.copias), VIEJOS)
 
     def test_opciones_validas(self):
         config = os.path.join(self.casa, "BlockHost", "config.json")
@@ -590,7 +590,8 @@ class PruebaDiario(unittest.TestCase):
         opciones = {**winsrv.OPCIONES_DEF, "no_dormir": False, "hora_respaldo": "00:00"}
         termino_bien = mock.Mock(**{"poll.return_value": 0})          # el respaldo corre aparte: el vigilante solo lo lanza y lo revisa
         resultados = [None, termino_bien]
-        with mock.patch.multiple(winsrv, cambiando=lambda: False, estado=lambda: {"caido": False, "frenado": False, "activo": False, "instalado": True},
+        with tempfile.TemporaryDirectory() as nova, mock.patch.multiple(winsrv, NOVA=nova, _anotar=mock.Mock(), _horarios=lambda: None, _preparar_mundo=lambda: False,
+                                                                        cambiando=lambda: False, estado=lambda: {"caido": False, "frenado": False, "activo": False, "instalado": True},
                                  opciones=lambda: opciones, _ultimo_respaldo_dia=lambda: "2000-01-01", _respaldar=lambda: resultados.pop(0)):
             e = winsrv.vigilar_paso({"despierta": False})
             winsrv.vigilar_paso(e)

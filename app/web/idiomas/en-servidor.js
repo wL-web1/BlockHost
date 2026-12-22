@@ -1246,5 +1246,6 @@ IDIOMAS.agregar("en", {
   [/^'(.+)' está fuera de la carpeta del servidor\. No se tocó\.$/, "'$1' is outside the server folder. It was not touched."],
   [/^'(.+)' no es un archivo o carpeta normal\. No se copió\.$/, "'$1' is not a normal file or folder. It was not copied."],
   [/^No se pudo copiar el mundo\. (.+)$/, "Couldn't copy the world. $t1"],
-  [/^Un respaldo se cortó: Minecraft vuelve a guardar solo\.$/, "A backup was cut short: Minecraft saves on its own again."]
+  [/^Un respaldo se cortó: Minecraft vuelve a guardar solo\.$/, "A backup was cut short: Minecraft saves on its own again."],
+  [/^En (.+) ya copia otra PC\. Usa otra carpeta para esta\.$/, "Another PC already copies to $1. Use a different folder for this one."]
 ]);

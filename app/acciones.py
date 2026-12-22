@@ -1,5 +1,6 @@
 """POST /api/accion: valida y ejecuta cada accion de la interfaz."""
 import decimal
+import contextlib
 import json
 import os
 import re
@@ -189,9 +190,13 @@ def accion(d):
             raise ValueError("Ese respaldo no es válido. Elige otro de la lista.")
         os.makedirs(COPIAS_PC, exist_ok=True)
         destino = os.path.join(COPIAS_PC, archivo)
-        with progreso.trabajo("bajar"):
-            SESION.bajar(f"respaldos/{archivo}", destino + ".parcial")
-        os.replace(destino + ".parcial", destino)
+        try:
+            with progreso.trabajo("bajar"):
+                SESION.bajar(SESION.en_casa("respaldos", archivo), destino + ".parcial")
+            os.replace(destino + ".parcial", destino)
+        finally:
+            with contextlib.suppress(OSError):
+                os.remove(destino + ".parcial")
         anotar(f"respaldo copiado a esta PC: {archivo}")
         return 0, f"Copiado a {destino}"
     if tipo == "energia":

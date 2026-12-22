@@ -173,6 +173,36 @@ class PruebaMientrasSeInstala(ConParches):
         self.assertEqual([c.args for c in w.marcar_cambio.call_args_list], [(True,), (False,)])          # mientras se instala, ni la marca
 
 
+class PruebaCopiarRespaldo(ConParches):
+    ARCHIVO = "novamc-2026-01-01_0000.tar.gz"
+
+    def test_del_servidor_abierto_y_sin_dejar_pedazos(self):
+        import tempfile
+        sesion = _Sesion("remoto")
+        sesion.en_casa = lambda *p: "/".join(["BlockHost/servidores/otro", *p])
+        with tempfile.TemporaryDirectory() as t:
+            self.parchar(SESION=sesion, COPIAS_PC=t)
+
+            def bajar(ruta, destino):
+                with open(destino, "w") as f:
+                    f.write(ruta)
+                if falla:
+                    raise RuntimeError("se corto")
+            sesion.bajar, falla = bajar, True
+            with self.assertRaises(RuntimeError):
+                S.accion({"tipo": "copiar_respaldo", "archivo": self.ARCHIVO})
+            self.assertEqual(os.listdir(t), [])
+            falla = False
+            S.accion({"tipo": "copiar_respaldo", "archivo": self.ARCHIVO})
+            with open(os.path.join(t, self.ARCHIVO)) as f:
+                self.assertEqual(f.read(), "BlockHost/servidores/otro/respaldos/" + self.ARCHIVO)
+
+    def test_copiar_en_la_misma_pc_se_comprueba(self):
+        import io
+        with self.assertRaisesRegex(RuntimeError, "No se pudo copiar el respaldo"):
+            S.progreso.copiar(io.BytesIO(b"cort"), io.BytesIO(), 8)
+
+
 class PruebaPendientesDeCadaPC(ConParches):
     def setUp(self):
         super().setUp()

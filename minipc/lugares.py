@@ -14,6 +14,7 @@ import glob
 import hashlib
 import json
 import os
+import platform
 import re
 import shutil
 import sys
@@ -25,10 +26,11 @@ from datetime import date
 
 import avance
 import nube
+import perfil
 from nube import NOMBRE_OK, Fallo
 
 WINDOWS = os.name == "nt"
-SEGUNDA, MARCA = "novamc-respaldos", ".blockhost-lugar"
+SEGUNDA, MARCA, DUENO = "novamc-respaldos", ".blockhost-lugar", ".blockhost-pc"
 BLOQUE = 1 << 20
 MARGEN_DISCO = 200 * BLOQUE
 MAX_CONSERVAR, MAX_LUGARES = 60, 8
@@ -203,17 +205,18 @@ def rotar(donde, nuevo, guardar, fijados=(), danados=(), log=print):
 class EnCarpeta:
     """Los respaldos de una carpeta. nube.EnNube hace lo mismo con un lugar de internet."""
 
-    def __init__(self, carpeta):
+    def __init__(self, carpeta, de_otra=None):
         self.carpeta = carpeta
+        self.de_otra = de_otra          # donde copia otra PC en ese mismo disco: se ve y se trae, pero no se borra ni se cuenta
 
     def nombres(self):
         return nombres(self.carpeta)
 
     def copias(self):
-        r = []
-        for n in self.nombres():
+        r, donde = [], {**{n: self.de_otra for n in (nombres(self.de_otra) if self.de_otra else [])}, **{n: self.carpeta for n in self.nombres()}}
+        for n in sorted(donde):
             with contextlib.suppress(OSError):
-                st = os.stat(os.path.join(self.carpeta, n))
+                st = os.stat(os.path.join(donde[n], n))
                 r.append({"archivo": n, "mb": round(st.st_size / 1e6, 1), "fecha": int(st.st_mtime)})
         return r
 
@@ -224,9 +227,10 @@ class EnCarpeta:
         copiar_a(origen, self.carpeta, archivo)
 
     def bajar(self, archivo, carpeta, paso="traer"):
-        if not os.path.isfile(os.path.join(self.carpeta, archivo)):
+        ruta = next((r for c in (self.carpeta, self.de_otra) if c and os.path.isfile(r := os.path.join(c, archivo))), None)
+        if not ruta:
             raise Fallo("Ese respaldo ya no está ahí. Elige otro de la lista.")
-        copiar_a(os.path.join(self.carpeta, archivo), carpeta, archivo, paso)
+        copiar_a(ruta, carpeta, archivo, paso)
 
     def borrar(self, archivo):
         os.remove(os.path.join(self.carpeta, archivo))
@@ -305,7 +309,13 @@ class Lugares:
         self.log, self.ident = log, p.id
         self.server, self.destino = p.carpeta, p.respaldos
         self.secretos = nube.Secretos(p.datos)
+        self._pc, self.pc_f = "", os.path.join(perfil.actual(ident=perfil.PRINCIPAL).datos, "pc.id")          # la misma para todos los servidores
         self.config_f, self.estado_f = os.path.join(p.datos, "config.json"), os.path.join(p.datos, "respaldos.json")
+
+    @property
+    def pc(self):
+        self._pc = self._pc or _esta_pc(self.pc_f)
+        return self._pc
 
     # --- lo que se eligio
     def _config(self):
@@ -373,10 +383,42 @@ class Lugares:
 
     # --- agregar y quitar
     def carpeta_de(self, lugar):
-        """La carpeta de respaldos de ese lugar. La de cada servidor va aparte: asi uno no borra los de otro."""
+        """La carpeta de respaldos de ese lugar. La de cada servidor va aparte, y la de cada PC tambien: asi uno no borra los de otro."""
+        c = self._comun(lugar)
+        dueno = _dueno(c).get("pc")
+        return c if dueno is None or dueno == self.pc else os.path.join(c, "pc-" + self.pc)
+
+    def _comun(self, lugar):
+        """La de siempre: es de la primera PC que copio ahi. Las demas usan una dentro."""
         c = lugar["ruta"]
         c = c if os.path.basename(os.path.normpath(c)) == SEGUNDA else os.path.join(c, SEGUNDA)
         return c if self.ident == "principal" else os.path.join(c, self.ident)
+
+    def apartar(self, lugar):
+        """La carpeta de esta PC en ese lugar, ya creada; None si no esta conectado. Se toma con turno: dos PCs pueden llegar a la vez."""
+        c, marca = self._comun(lugar), lugar.get("marca")
+        if not os.path.isdir(c) or marca and _leer_marca(os.path.join(c, MARCA)) != marca:
+            return None
+        if not os.path.lexists(os.path.join(c, DUENO)):
+            with turno(os.path.join(c, DUENO)), contextlib.suppress(FileExistsError):
+                # antes de esto varias PCs podian copiar aqui: lo que no es de esta no se borra nunca
+                huellas = (self.estado()["lugares"].get(lugar.get("id")) or {}).get("huellas") or {}
+                ajenos = [n for n in nombres(c) if n not in huellas and not _mismo_tamano(os.path.join(c, n), os.path.join(self.destino, n))]
+                with open(os.path.join(c, DUENO), "x", encoding="utf-8") as f:
+                    json.dump({"pc": self.pc, "ajenos": ajenos}, f)
+                    asegurar(f)
+        mia = self.carpeta_de(lugar)
+        if mia != c:
+            os.makedirs(mia, exist_ok=True)
+            if marca:
+                with open(os.path.join(mia, MARCA), "w", encoding="utf-8") as f:
+                    f.write(marca)
+        return mia
+
+    def sin_borrar(self, carpeta):
+        """Los que una rotacion ahi no toca: los fijados y los que dejo otra PC. None si no se sabe (ver fijados_de)."""
+        fijados = fijados_de(self.estado())
+        return None if fijados is None else [*fijados, *(n for n in _dueno(carpeta).get("ajenos") or [] if isinstance(n, str))]
 
     def preparar(self, ruta):
         """Comprueba que se puede escribir ahi y crea la carpeta de respaldos. -> "" o que esta mal."""
@@ -384,11 +426,12 @@ class Lugares:
             return "Escribe la carpeta completa, por ejemplo " + ("D:\\Respaldos." if WINDOWS else "/media/usb.")
         if not con_limite(lambda: os.path.isdir(ruta)):
             return "No encontré esa carpeta en la PC del servidor. Créala o conecta el disco."
-        destino = self.carpeta_de({"ruta": ruta})
+        destino = self._comun({"ruta": ruta})
         if dentro(destino, self.server) or dentro(destino, self.destino):
             return "Elige una carpeta fuera del servidor y de los respaldos."
         try:
             os.makedirs(destino, exist_ok=True)
+            destino = self.apartar({"ruta": ruta})
             prueba = os.path.join(destino, ".prueba-blockhost")
             with open(prueba, "w") as f:
                 f.write("x")
@@ -505,9 +548,14 @@ class Lugares:
         c = self.carpeta_de(lugar)
         if not marca:
             return c if os.path.isdir(c) else None
-        rutas = [lugar["ruta"], *(os.path.normpath(os.path.join(d["ruta"], lugar.get("dentro") or ".")) for d in discos() if d["tipo"] == "usb")]
-        carpetas = [self.carpeta_de({**lugar, "ruta": r}) for r in rutas]
+        carpetas = [self.carpeta_de(x) for x in self._donde_puede_estar(lugar)]
         return next((x for x in carpetas if _leer_marca(os.path.join(x, MARCA)) == marca), None)
+
+    @staticmethod
+    def _donde_puede_estar(lugar):
+        """Una USB, en la letra que tenga hoy."""
+        otras = [os.path.normpath(os.path.join(d["ruta"], lugar.get("dentro") or ".")) for d in discos() if d["tipo"] == "usb"] if lugar.get("marca") else []
+        return [{**lugar, "ruta": r} for r in (lugar["ruta"], *otras)]
 
     def abrir(self, lugar):
         """Por donde se llega a ese lugar: EnCarpeta o EnNube. None si no esta conectado."""
@@ -516,22 +564,35 @@ class Lugares:
         carpeta = self.encontrar(lugar)
         if carpeta and lugar.get("candado"):
             return nube.EnNube(lugar, self.secretos, self.ident, carpeta)
-        return EnCarpeta(carpeta) if carpeta else None
+        return self._en_carpeta(carpeta) if carpeta else None
+
+    def _en_carpeta(self, carpeta):
+        return EnCarpeta(carpeta, os.path.dirname(carpeta) if os.path.basename(carpeta) == "pc-" + self.pc else None)
 
     # --- copiar
     def copiar(self, lugar, archivo, preparado, otra_vez=False):
         """`preparado(lugar)` da el archivo que toca copiar ahi (a una nube va sin contrasenas). Si ya esta, no se repite. -> "" o que fallo"""
         error, antes = "", self.estado()["lugares"].get(lugar["id"]) or {}
         try:
+            if lugar["tipo"] != "remoto":
+                next(filter(None, map(self.apartar, self._donde_puede_estar(lugar))), None)
             donde = self.abrir(lugar)
             if not donde:          # no se crea: seria escribir en este disco con la USB desconectada
                 raise Fallo(f"No encontré {como_se_llama(lugar)}. Conéctalo o quítalo de la lista.")
-            if otra_vez or antes.get("archivo") != archivo or archivo not in donde.nombres():
+            hay, mias = donde.nombres(), antes.get("huellas") or {}
+            if lugar["tipo"] == "remoto" and archivo in hay and archivo not in mias:
+                raise Fallo(f"En {como_se_llama(lugar)} ya copia otra PC. Usa otra carpeta para esta.")
+            if otra_vez or antes.get("archivo") != archivo or archivo not in hay:
                 listo = preparado(lugar)
                 donde.subir(listo, archivo)
-                self._anotar_lugar(lugar["id"], huellas=dict([*list((antes.get("huellas") or {}).items())[-MAX_CONSERVAR:], (archivo, huella(listo))]))
+                self._anotar_lugar(lugar["id"], huellas={**{n: h for n, h in mias.items() if n in hay}, archivo: huella(listo)})
                 self.log(f"También lo copié en {como_se_llama(lugar)}")
-            rotar(donde, archivo, lugar["guardar"], fijados_de(self.estado()), log=self.log)
+            if lugar["tipo"] == "remoto":          # ahi no hay carpeta por PC: solo se borra lo que se sabe que puso esta
+                fijados = fijados_de(self.estado())
+                quedan = None if fijados is None else [*fijados, *(set(hay) - set(mias))]
+            else:
+                quedan = self.sin_borrar(self.encontrar(lugar))
+            rotar(donde, archivo, lugar["guardar"], quedan, log=self.log)
             if isinstance(donde, nube.EnNube):
                 self._anotar_lugar(lugar["id"], **self._visto({"copias": donde.copias(), "libre_gb": donde.libre_gb()}))
         except RAROS as e:          # cada lugar va por su lado: con lo que sea que falle uno, los demas siguen
@@ -588,7 +649,7 @@ class Lugares:
             carpeta = self.encontrar(x)
             if not carpeta:
                 return {"conectado": False}
-            donde = EnCarpeta(carpeta)
+            donde = self._en_carpeta(carpeta)
             return {"conectado": True, "libre_gb": donde.libre_gb(), "copias": donde.copias()[::-1]}
         hilos = [threading.Thread(target=lambda x=x: r.update({x["id"]: con_limite(lambda: mirar(x))}), daemon=True) for x in lista]
         for h in hilos:
@@ -617,6 +678,43 @@ class Lugares:
         except RAROS as e:
             return f"No se pudo traer el respaldo. {motivo(e)}"
         return ""
+
+
+def _esta_pc(ruta):
+    """Un nombre para esta PC que no se repite. Se inventa la primera vez."""
+    for _ in range(2):
+        with contextlib.suppress(OSError), open(ruta, encoding="utf-8") as f:
+            ident = f.read(20).strip()
+            if ID_OK.fullmatch(ident):
+                return ident
+        with contextlib.suppress(OSError):
+            os.makedirs(os.path.dirname(ruta), exist_ok=True)
+            tmp = f"{ruta}.{os.getpid()}.tmp"
+            with open(tmp, "w", encoding="utf-8") as f:
+                f.write(os.urandom(4).hex())
+                asegurar(f)
+            os.replace(tmp, ruta)
+    return hashlib.sha256(platform.node().encode()).hexdigest()[:8]          # no se pudo guardar: al menos, siempre el mismo
+
+
+def _mismo_tamano(a, b):
+    """Dos PCs respaldan a la misma hora: que se llame igual no dice que sea el mismo."""
+    try:
+        return os.path.getsize(a) == os.path.getsize(b)
+    except OSError:
+        return False
+
+
+def _dueno(carpeta):
+    """{} si nadie la ha tomado. Si no se entiende lo que dice, es de otra PC: es lo que no borra nada."""
+    try:
+        with open(os.path.join(carpeta, DUENO), encoding="utf-8") as f:
+            d = json.load(f)
+        return d if isinstance(d, dict) and isinstance(d.get("pc"), str) else {"pc": "?"}
+    except (FileNotFoundError, NotADirectoryError):
+        return {}
+    except (OSError, ValueError):
+        return {"pc": "?"}
 
 
 def como_se_llama(lugar):
