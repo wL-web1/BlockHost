@@ -9,7 +9,7 @@ from falso.panel import Panel  # noqa: E402
 import prueba_interfaz as pi  # noqa: E402
 from prueba_interfaz import BOTONES, menu  # noqa: E402
 
-SECCIONES = ("inicio", "jugadores", "mundo", "contenido", "deshacer", "servidor", "ayudantes", "ayuda", "ajustes")
+SECCIONES = ("inicio", "jugadores", "mundo", "contenido", "deshacer", "consola", "ayudantes", "ayuda", "ajustes")
 FRANJA = "#franja"
 
 

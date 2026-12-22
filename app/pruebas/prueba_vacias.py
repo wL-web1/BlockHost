@@ -54,7 +54,7 @@ class PruebaVacias(pi.ConNavegador):
 
     def test_ninguna_pantalla_vacia_se_queda_sin_dibujo(self):
         """Tambien las que no estan en la lista de arriba: todo hueco a la vista, en toda la app."""
-        caminos = [()] + [(menu(m),) for m in ("jugadores", "mundo", "contenido", "deshacer", "servidor", "ayudantes", "ayuda", "ajustes")] + [(pi.INVITAR,)]
+        caminos = [()] + [(menu(m),) for m in ("jugadores", "mundo", "contenido", "deshacer", "consola", "ayudantes", "ayuda", "ajustes")] + [(pi.INVITAR,)]
         with Panel(vacio=True, modo="remoto") as p, self.navegador.abrir(p) as g:
             for pasos in caminos:
                 pi.andar(g, (menu("inicio"), *pasos))

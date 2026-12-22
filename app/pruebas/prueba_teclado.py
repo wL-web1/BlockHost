@@ -156,13 +156,14 @@ class PruebaSoloTeclado(ConNavegador):
 
     def test_8_cambiar_un_ajuste(self):
         panel, g, t = self.abrir()
-        t.seccion("mundo").ir("#tab-mundos").tecla("ArrowRight")
+        t.seccion("ajustes").usar("#pag-ajustes .categoria[data-cat=juego]")
         t.escribir("#pag-reglas [aria-label='Máximo de jugadores']", "15").usar("#pag-reglas .pie-cat .btn:last-child")
         t.usar("#modal .botones .btn:last-child")
         d = self.pedido(panel)
         self.assertEqual((d["tipo"], d["cambios"], d["cuando"]), ("ajustes_servidor", {"max-players": "15"}, "ahora"))
         t.ver("guardar los ajustes")
-        t.seccion("servidor").usar(".categoria[data-cat=memoria]").tecla("Escape")
+        t.tecla("Escape")
+        t.usar(".categoria[data-cat=memoria]").tecla("Escape")
         self.assertTrue(t.en(".categoria[data-cat=memoria]"), "al volver, el foco no esta en el grupo")
 
 

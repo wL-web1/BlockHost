@@ -63,7 +63,7 @@ class PruebaBarra(ConNavegador):
 
     def test_no_tapa_el_principio_de_ninguna_pagina(self):
         with Panel() as panel, self.navegador.abrir(panel) as g:
-            for pagina in ("inicio", "jugadores", "mundo", "contenido", "deshacer", "servidor", "ayudantes", "ajustes", "ayuda"):
+            for pagina in ("inicio", "jugadores", "mundo", "contenido", "deshacer", "consola", "ayudantes", "ajustes", "ayuda"):
                 g.tocar(menu(pagina))
                 alto, primero = g.p.evaluate("""() => [document.querySelector('.barra-sup').getBoundingClientRect().bottom,
                   Math.min(...[...document.querySelector('.pagina.visible').querySelectorAll('*')].filter(e => e.checkVisibility() && e.offsetHeight).map(e => e.getBoundingClientRect().top))]""")
@@ -78,7 +78,7 @@ class PruebaBarra(ConNavegador):
                     self.assertEqual(g.p.evaluate(BOTONES), 1, y)
                     en_barra = g.p.locator("#accionSrv .btn").is_visible()
                     self.assertEqual((g.p.locator("#estadoSrv").is_visible(), en_barra), (y >= 90, y >= 90), y)
-                for pagina in ("jugadores", "mundo", "contenido", "deshacer", "servidor", "ayudantes", "ajustes", "ayuda", "inicio"):
+                for pagina in ("jugadores", "mundo", "contenido", "deshacer", "consola", "ayudantes", "ajustes", "ayuda", "inicio"):
                     g.tocar(menu(pagina))
                     g.p.wait_for_timeout(60)
                     self.assertEqual(g.p.evaluate(BOTONES), 1, pagina)
