@@ -1,4 +1,4 @@
-"""La barra de arriba: arriba del todo no se nota; al bajar se separa del contenido y se sigue leyendo. Y en Inicio, un solo Prender o Apagar."""
+"""La barra de arriba: siempre un vidrio suave con una linea fina; al bajar se marca mas y se sigue leyendo. Y en Inicio, un solo Prender o Apagar."""
 import os, sys, unittest
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -8,14 +8,16 @@ from prueba_interfaz import ConNavegador, menu  # noqa: E402
 
 BAJAR = "y => { const c = document.querySelector('.contenido'); c.scrollTop = y; return new Promise(r => requestAnimationFrame(() => requestAnimationFrame(() => r(c.scrollTop)))); }"
 # lo peor que puede quedar debajo del vidrio: una tarjeta, un boton de color, o letra (que ya borrosa cubre menos de la mitad)
-CONTRASTE = """() => {
+# arriba del todo no hay nada debajo de la barra, solo el fondo: se mide el titulo sobre el vidrio suave
+CONTRASTE = """o => {
+  const { vidrio = "--vidrio-fuerte", arriba = false } = o || {};
   const lienzo = document.createElement("canvas").getContext("2d", { willReadFrequently: true }); lienzo.canvas.width = lienzo.canvas.height = 1;
   const cs = getComputedStyle(document.body), color = v => cs.getPropertyValue(v).trim();
   const pintar = (...capas) => { lienzo.clearRect(0, 0, 1, 1); for (const c of capas) { lienzo.fillStyle = c; lienzo.fillRect(0, 0, 1, 1); } return [...lienzo.getImageData(0, 0, 1, 1).data].slice(0, 3); };
   const luz = c => { const [r, g, b] = c.map(x => (x /= 255) <= .04045 ? x / 12.92 : ((x + .055) / 1.055) ** 2.4); return .2126 * r + .7152 * g + .0722 * b; };
   const razon = (a, b) => { const [x, y] = [luz(a), luz(b)].sort((p, q) => q - p); return (x + .05) / (y + .05); };
-  const debajo = ["--sup", "--fondo", "--acento", "--peligro", "--pasto"].map(v => [color(v)]).concat([[color("--sup"), `color-mix(in srgb, ${color("--texto")} 45%, transparent)`]])
-    .map(c => pintar(color("--fondo"), ...c, color("--vidrio-fuerte")));
+  const debajo = (arriba ? [] : ["--sup", "--fondo", "--acento", "--peligro", "--pasto"].map(v => [color(v)]).concat([[color("--sup"), `color-mix(in srgb, ${color("--texto")} 45%, transparent)`]])).concat([[]])
+    .map(c => pintar(color("--fondo"), ...c, color(vidrio)));
   return Math.min(...["--texto", "--suave"].flatMap(t => debajo.map(d => razon(pintar(color(t)), d))));
 }"""
 
@@ -29,22 +31,34 @@ class PruebaBarra(ConNavegador):
         self.addCleanup(cdp.detach)
 
     def vidrio(self, g):
+        """opaco = opacidad del ::before por la transparencia de su color de fondo; linea = alfa del color de la linea de abajo."""
         g.p.wait_for_timeout(50)
         return g.p.evaluate("""() => { const v = getComputedStyle(document.querySelector('.barra-sup'), '::before');
-          return { opaco: +v.opacity, linea: v.borderBottomWidth, borroso: v.backdropFilter }; }""")
+          const alfa = c => { const n = c.match(/[\\d.]+/g).map(Number); return c.startsWith('rgba') ? n[3] : 1; };
+          return { opaco: +v.opacity * alfa(v.backgroundColor), linea: v.borderBottomWidth, tinta: alfa(v.borderBottomColor), borroso: v.backdropFilter }; }""")
 
-    def test_arriba_no_se_nota_y_al_bajar_se_separa(self):
+    def test_siempre_tiene_fondo_y_al_bajar_se_marca_mas(self):
         for tema in ("claro", "oscuro"):
             for transparencia in (True, False):
                 with self.subTest(tema, transparencia=transparencia), Panel(servidor="apagado") as panel, self.navegador.abrir(panel, tema, tamano=(1280, 600)) as g:
                     self.con_transparencia(g, transparencia)
-                    self.assertEqual(self.vidrio(g)["opaco"], 0)
+                    arriba = self.vidrio(g)
+                    self.assertGreater(arriba["opaco"], 0)
+                    self.assertEqual(arriba["linea"], "1px")
+                    self.assertGreater(arriba["tinta"], 0)
+                    self.assertGreaterEqual(g.p.evaluate(CONTRASTE, {"vidrio": "--vidrio-barra", "arriba": True}), 4.5)      # el titulo se lee
                     self.assertGreater(g.p.evaluate(BAJAR, 120), 0)
                     v = self.vidrio(g)
-                    self.assertEqual((v["opaco"], v["linea"], "blur" in v["borroso"]), (1, "1px", transparencia))
+                    self.assertEqual((v["linea"], "blur" in v["borroso"]), ("1px", transparencia))
+                    if transparencia:
+                        self.assertLess(arriba["opaco"], 0.75)      # arriba, sutil: menos que el vidrio casi opaco
+                        self.assertGreater(v["opaco"], arriba["opaco"])
+                    else:
+                        self.assertEqual(v["opaco"], 1)
+                    self.assertGreaterEqual(v["tinta"], arriba["tinta"])
                     self.assertGreaterEqual(g.p.evaluate(CONTRASTE), 4.5)
                     g.p.evaluate(BAJAR, 0)
-                    self.assertEqual(self.vidrio(g)["opaco"], 0)
+                    self.assertEqual(self.vidrio(g), arriba)
                     self.assertEqual(g.problemas(), [])
 
     def test_no_tapa_el_principio_de_ninguna_pagina(self):
