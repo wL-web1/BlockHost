@@ -671,9 +671,9 @@ def duplicar(origen, destino):
     medidor = avance.Medidor("mundo", int(tamano_mb(o) * 1048576))
 
     def copiar(de, a):
-        shutil.copy2(de, a)
+        extras.copiar_archivo(de, a)
         medidor.suma(os.path.getsize(a))
-    shutil.copytree(o, d + ".copiando", ignore=shutil.ignore_patterns("session.lock"), copy_function=copiar)
+    extras.copiar_carpeta(o, d + ".copiando", copiar, ignore=shutil.ignore_patterns("session.lock"))
     os.rename(d + ".copiando", d)
     salir({"ok": True, "mensaje": f"Copia creada: '{destino}'."})
 
@@ -731,7 +731,7 @@ def restaurar_mods(carpeta, fallido=None):
     if os.path.isdir(MODS) and _archivos(MODS) == _archivos(copia):
         salir({"ok": True, "mensaje": f"Los mods ya estaban como en la copia {carpeta}.", "fallido": None})
     shutil.rmtree(nueva, ignore_errors=True)
-    shutil.copytree(copia, nueva)          # primero la copia entera: si no cabe, la carpeta de mods sigue intacta
+    extras.copiar_carpeta(copia, nueva)          # primero la copia entera: si no cabe, la carpeta de mods sigue intacta
     if os.path.isdir(MODS):
         os.rename(MODS, os.path.join(SRV, fallido))
     os.rename(nueva, MODS)
@@ -949,8 +949,7 @@ def loader_actualizar(version):
     for n in ARCHIVOS_LOADER:
         r = os.path.join(SRV, n)
         if os.path.isfile(r):
-            shutil.copy2(r, r + ".copiando")
-            os.replace(r + ".copiando", r + ".anterior")
+            extras.copiar_archivo(r, r + ".anterior")
     import subprocess
     try:
         p = subprocess.run([_java(), "-jar", tmp, "server", "-mcversion", VERSION_MC, "-loader", version, "-dir", SRV],
@@ -977,7 +976,7 @@ def _volver_loader():
     for n in ARCHIVOS_LOADER:
         r = os.path.join(SRV, n)
         if os.path.isfile(r + ".anterior"):
-            shutil.copy2(r + ".anterior", r)
+            extras.copiar_archivo(r + ".anterior", r)
 
 
 def loader_deshacer():

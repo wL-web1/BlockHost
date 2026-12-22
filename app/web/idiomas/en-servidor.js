@@ -1239,5 +1239,6 @@ IDIOMAS.agregar("en", {
 }, [
   [/^Ponle un nombre al botón, de hasta (\d+) letras\.$/, "Give the button a name, up to $1 letters."],
   [/^Caben hasta (\d+) botones\. Borra alguno\.$/, "Up to $1 buttons fit. Delete one."],
-  [/^El ajuste (\S+) tiene que ser un número\.$/, "The setting $1 has to be a number."]
+  [/^El ajuste (\S+) tiene que ser un número\.$/, "The setting $1 has to be a number."],
+  [/^'(.+)' no es un archivo o carpeta normal\. No se copió\.$/, "'$1' is not a normal file or folder. It was not copied."]
 ]);

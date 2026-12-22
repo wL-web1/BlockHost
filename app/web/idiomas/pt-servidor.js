@@ -1238,5 +1238,6 @@ IDIOMAS.agregar("pt", {
 }, [
   [/^Ponle un nombre al botón, de hasta (\d+) letras\.$/, "Dê um nome ao botão, de até $1 letras."],
   [/^Caben hasta (\d+) botones\. Borra alguno\.$/, "Cabem até $1 botões. Exclua algum."],
-  [/^El ajuste (\S+) tiene que ser un número\.$/, "A configuração $1 tem que ser um número."]
+  [/^El ajuste (\S+) tiene que ser un número\.$/, "A configuração $1 tem que ser um número."],
+  [/^'(.+)' no es un archivo o carpeta normal\. No se copió\.$/, "'$1' não é um arquivo ou pasta normal. Não foi copiado."]
 ]);

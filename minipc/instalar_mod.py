@@ -8,7 +8,7 @@ Primero baja todo a una carpeta aparte. Antes de tocar la de los mods guarda una
 para que BlockHost sepa cual es aunque se corte a mitad).
 No reinicia el servidor: eso lo hace la app (o: sudo systemctl restart minecraft).
 """
-import json, os, re, shutil, sys, tempfile, urllib.error, zipfile
+import json, os, re, sys, tempfile, urllib.error, zipfile
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import extras  # noqa: E402
@@ -115,8 +115,7 @@ def poner(carpeta, viejos=()):
     os.makedirs(MODS, exist_ok=True)
     nuevos = extras.jars(carpeta)
     for n in nuevos:
-        shutil.copy2(os.path.join(carpeta, n), os.path.join(MODS, n + ".part"))
-        os.replace(os.path.join(MODS, n + ".part"), os.path.join(MODS, n))
+        extras.copiar_archivo(os.path.join(carpeta, n), os.path.join(MODS, n))
     for n in set(viejos) - set(nuevos):
         os.remove(os.path.join(MODS, n))
 

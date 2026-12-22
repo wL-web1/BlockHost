@@ -8,6 +8,7 @@ import json
 import os
 import re
 import shutil
+import stat
 import sys
 import urllib.parse
 import zipfile
@@ -61,30 +62,69 @@ def carpetas(srv, tipo):
 # Un plugin guarda sus datos junto a su .jar (dinero, permisos, terrenos...): la copia lleva solo los .jar,
 # para que volver a ella no le quite nada a los jugadores.
 def jars(carpeta):
-    return sorted(n for n in os.listdir(carpeta) if n.endswith(".jar") and os.path.isfile(os.path.join(carpeta, n))) if os.path.isdir(carpeta) else []
+    def es(ruta):
+        return os.path.isfile(ruta) and not os.path.islink(ruta)
+    return sorted(n for n in os.listdir(carpeta) if n.endswith(".jar") and es(os.path.join(carpeta, n))) if os.path.isdir(carpeta) else []
+
+
+# La carpeta del servidor la escriben tambien los mods, que corren encerrados; estas copias no. Un mod puede dejar ahi un enlace a algo
+# que el no alcanza (las llaves de la persona): si se siguiera, se lo traeriamos nosotros, o escribiriamos afuera por el.
+def _no_enlace(ruta, malo=None):
+    if os.path.islink(ruta) if malo is None else malo:
+        raise OSError(f"'{os.path.basename(ruta)}' no es un archivo o carpeta normal. No se copió.")
+
+
+def copiar_archivo(de, a):
+    """Como shutil.copy2, pero ni lee ni escribe a traves de un enlace. `a` cambia de golpe: nunca queda a medias."""
+    sin_enlaces = getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_BINARY", 0)
+    parcial = os.fspath(a) + ".copiando"
+    _no_enlace(de)
+    with open(os.open(de, os.O_RDONLY | sin_enlaces | getattr(os, "O_NONBLOCK", 0)), "rb") as f:
+        st = os.fstat(f.fileno())
+        _no_enlace(de, malo=not stat.S_ISREG(st.st_mode))
+        if os.path.lexists(parcial):
+            os.remove(parcial)
+        try:
+            with open(os.open(parcial, os.O_WRONLY | os.O_CREAT | os.O_EXCL | sin_enlaces, 0o600), "wb") as g:
+                shutil.copyfileobj(f, g, 1 << 20)
+                if hasattr(os, "fchmod"):
+                    os.fchmod(g.fileno(), st.st_mode & 0o777)
+            os.utime(parcial, ns=(st.st_atime_ns, st.st_mtime_ns), **({"follow_symlinks": False} if os.utime in os.supports_follow_symlinks else {}))
+            os.replace(parcial, a)
+        except BaseException:
+            if os.path.lexists(parcial):
+                os.remove(parcial)
+            raise
+
+
+def copiar_carpeta(de, a, copiar=copiar_archivo, **mas):
+    """Una carpeta entera; los enlaces de adentro se copian como enlaces, sin traer lo que hay al otro lado."""
+    _no_enlace(de)
+    shutil.copytree(de, a, symlinks=True, copy_function=copiar, **mas)
 
 
 def guardar_copia(carpeta, copia):
     """La copia solo existe con su nombre cuando esta entera: media copia seria perder mods al deshacer."""
+    _no_enlace(carpeta)
     parcial = copia + ".copiando"
     shutil.rmtree(parcial, ignore_errors=True)
     if os.path.basename(carpeta) == "plugins":
         os.makedirs(parcial)
         for n in jars(carpeta):
-            shutil.copy2(os.path.join(carpeta, n), parcial)
+            copiar_archivo(os.path.join(carpeta, n), os.path.join(parcial, n))
     else:
         os.makedirs(carpeta, exist_ok=True)
-        shutil.copytree(carpeta, parcial)
+        copiar_carpeta(carpeta, parcial)
     os.rename(parcial, copia)
 
 
 def poner_plugins(copia, carpeta):
     """Deja en plugins/ los .jar de la copia y no toca los datos. Se puede repetir si se corto a mitad."""
+    _no_enlace(carpeta)
+    _no_enlace(copia)
     os.makedirs(carpeta, exist_ok=True)
     for n in jars(copia):
-        parcial = os.path.join(carpeta, n + ".part")
-        shutil.copy2(os.path.join(copia, n), parcial)
-        os.replace(parcial, os.path.join(carpeta, n))
+        copiar_archivo(os.path.join(copia, n), os.path.join(carpeta, n))
     for n in set(jars(carpeta)) - set(jars(copia)):
         os.remove(os.path.join(carpeta, n))
 
