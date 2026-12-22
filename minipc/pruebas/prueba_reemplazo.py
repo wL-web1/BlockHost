@@ -2,6 +2,7 @@
 import json
 import os
 import shutil
+import subprocess
 import sys
 import tempfile
 import types
@@ -140,6 +141,43 @@ class PruebaReemplazo(ConServidor):
                         self.nuevo(windows).volver()
                     self.nuevo(windows).volver()
                     self.como_estaba(windows)
+
+    OTRO = ("import sys; sys.path.insert(0, sys.argv[1]); import reemplazo as r\n"
+            "x = r.Reemplazo(sys.argv[2], sys.argv[3], sys.argv[4], False, lambda c, timeout=0: (0, ''), print)\n"
+            "try: print('VOLVIO' if x.volver() else 'NADA')\n"
+            "except r.Ocupado as e: print('OCUPADO', e)\n")
+
+    def otro_proceso(self):
+        """El agente, o la otra ventana, que tambien ve el reemplazo a medias."""
+        r = subprocess.run([sys.executable, "-B", "-c", self.OTRO, os.path.dirname(reemplazo.__file__), self.dir, self.nova, self.systemd], capture_output=True, text=True, timeout=60)
+        return r.stdout.splitlines()[-1].split()[0] if r.stdout else r.stderr
+
+    def test_dos_a_la_vez_no_borran_el_mundo(self):
+        """Sin turno, el segundo borraba la carpeta que el primero acababa de devolver a su sitio."""
+        for windows in (True, False):
+            with self.subTest(windows=windows):
+                self.preparar()
+                self.instalar(windows)
+                r, dicho = self.nuevo(windows), []
+                apagar = r._apagar
+
+                def a_la_vez(apagar=apagar, dicho=dicho):          # el otro llega cuando este ya empezo
+                    apagar()
+                    dicho.append(self.otro_proceso())
+                r._apagar = a_la_vez
+                self.assertTrue(r.volver())
+                self.assertEqual(dicho, ["OCUPADO"])
+                self.como_estaba(windows)
+                self.assertEqual(self.otro_proceso(), "NADA")
+
+    def test_mientras_se_instala_nadie_lo_da_por_cortado(self):
+        self.instalar(False)
+        with reemplazo.turno(self.nova):
+            self.assertTrue(reemplazo.ocupado(self.nova))
+            self.assertEqual(self.otro_proceso(), "OCUPADO")
+        self.assertFalse(reemplazo.ocupado(self.nova))
+        self.assertEqual(self.leer(self.dir, "server.jar"), "nuevo")
+        self.assertEqual(self.otro_proceso(), "VOLVIO")          # el instalador murio: el sistema solto su turno
 
     def test_terminado_no_se_deshace(self):
         self.instalar(True)

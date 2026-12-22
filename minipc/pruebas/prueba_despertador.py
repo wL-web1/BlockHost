@@ -327,6 +327,22 @@ class PruebaDurmiendo(Base):
         self.assertEqual(self.d.estado, "durmiendo")
         self.assertIsNotNone(self.d.escucha)
 
+    def test_a_mitad_de_un_cambio_no_se_prende_ni_se_duerme(self):
+        """BlockHost apago Minecraft para cambiarle los mods: que alguien quiera entrar no puede prenderlo a medias."""
+        self.dormido()
+        for nombre in ("cambio-en-curso", "reemplazo.json"):
+            marca = os.path.join(self.home, "BlockHost", nombre)
+            open(marca, "w").close()
+            os.utime(marca, (self.reloj(), self.reloj()))
+            self.assertFalse(self.d.despertar("Ana quiere entrar"))
+            self.assertEqual((self.sc.cuantas("start"), self.d.estado), (0, "durmiendo"))
+            self.d.dormir_servidor()
+            self.assertEqual(self.sc.cuantas("stop"), 0)
+            for otra in (-3 * 3600, 3 * 3600):          # se cerro a la mitad, o la hora de la PC estaba mal: la marca deja de valer
+                os.utime(marca, (self.reloj() + otra, self.reloj() + otra))
+                self.assertFalse(self.d.cambiando())
+        self.assertTrue(self.d.despertar("Ana quiere entrar"))
+
     def test_bandera_soltar(self):
         self.dormido()
         open(self.d.ruta_bandera, "w").close()

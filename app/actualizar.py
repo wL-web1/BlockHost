@@ -106,6 +106,9 @@ function Arranca {{
 }}
 Wait-Process -Id {pid} -Timeout 60
 Start-Sleep -Seconds 1
+# un respaldo o una instalacion a la mitad: se les deja terminar, hasta 10 minutos
+$limite = (Get-Date).AddMinutes(10)
+while ((Get-Date) -lt $limite -and (Get-CimInstance Win32_Process -Filter "Name='BlockHost.exe'" | Where-Object {{ $_.ExecutablePath -eq {q(exe)} -and $_.CommandLine -match '--script\\W+(respaldo|instalar_servidor|mundos_mods)\\.py' }})) {{ Start-Sleep -Seconds 2 }}
 Parar
 $bien = $false
 if (-not (Copiar {q(base)} {q(anterior)})) {{ Nota 'la actualizacion no se aplico: no se pudo guardar la version anterior' }}

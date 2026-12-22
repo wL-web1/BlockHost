@@ -15,7 +15,7 @@ import diario
 import perfil
 import progreso
 from consolas import se_puede
-from crear import recuperar_reemplazo
+from crear import mirar_pausa, recuperar_guardado, recuperar_reemplazo
 from lugar import EN_USO
 from nucleo import (
     AJUSTES_OK, DATOS, JAR_OK, MODOS_JUEGO, MUNDO_OK, NOMBRE_OK, OPCION_RARA, OPERACION, SEMILLA_OK, SLUG_OK, TIPOS_MUNDO, anotar, cargar,
@@ -339,13 +339,31 @@ def _recuperar():
     ESTADO_CAMBIOS["aplicando"] = d.datos["cambios"]
     anotar(f"habia un cambio a medias ({d.datos['fase']}): {'; '.join(map(str, d.datos['cambios']))}")
     try:
-        if d.datos["fase"] == "prendiendo" and _prende(d):
+        if d.datos["fase"] == "prendiendo" and _se_puede_y_prende(d):
             _terminar(d)
             _quitar_pendientes(d.datos["pendientes"])
             return _avisar_recuperado(True, "BlockHost se cerró a mitad de un cambio. El servidor ya prendió con los cambios.", d)
         _recuperar_deshaciendo(d)
     finally:
         ESTADO_CAMBIOS["aplicando"] = None
+
+
+def _se_puede_y_prende(d):
+    try:
+        return _prende(d)
+    except RuntimeError as e:          # ni se pudo pedir (falta Java...): se deshace, que lo demas no dependa de esto
+        anotar(f"no se pudo prender para terminar el cambio: {str(e)[:200]}")
+        return False
+
+
+def _prender_otra_vez():
+    """True si se pudo pedir. Que no prenda no puede dejar el cambio a medias para siempre: bloquearia hasta restaurar un respaldo."""
+    try:
+        _mc("start")
+        return True
+    except RuntimeError as e:
+        anotar(f"el servidor sigue sin prender: {str(e)[:200]}")
+        return False
 
 
 def _recuperar_deshaciendo(d):
@@ -356,15 +374,14 @@ def _recuperar_deshaciendo(d):
     entero = _deshacer(d)
     if not entero and intento < MAX_RECUPERAR:
         raise RuntimeError("No se pudo deshacer un cambio que quedó a medias. Prueba otra vez en unos minutos.")
-    if d.datos["prendido"]:
-        _mc("start")
+    pedido = d.datos["prendido"] and _prender_otra_vez()
     d.cerrar() if entero else d.apartar()
     if not entero:
         texto = ("BlockHost se cerró a mitad de un cambio y no se pudo deshacer todo. "
                  "Revisa tus mundos y mods. Si algo falta, restaura un respaldo.")
     elif not d.datos["prendido"]:
         texto = "BlockHost se cerró a mitad de un cambio. Todo quedó como estaba."
-    elif servidor_arranca():
+    elif pedido and servidor_arranca():
         texto = "BlockHost se cerró a mitad de un cambio. Todo quedó como estaba y el servidor volvió a prender."
     else:
         texto = "BlockHost se cerró a mitad de un cambio. Todo quedó como estaba, pero el servidor sigue sin prender. Mira por qué en Inicio."
@@ -385,7 +402,7 @@ def recuperar_cambio():
         with diario.operacion():
             _recuperar()
     except ValueError as e:
-        if str(e) != diario.YA_HAY:          # que otro BlockHost de esta PC lo este haciendo es lo unico esperado
+        if str(e) not in diario.OCUPADO:          # que otro BlockHost de esta PC lo este haciendo es lo unico esperado
             anotar(f"recuperar un cambio a medias: {str(e)[:200]}")
 
 
@@ -398,9 +415,23 @@ def turno():
 
 
 def pendientes_de(ident=None):
-    """Cada servidor tiene su lista. La del primero es la de siempre."""
-    ident = ident or SESION.id_servidor
-    return PENDIENTES_F if ident == perfil.PRINCIPAL else f"{PENDIENTES_F[:-5]}{diario.marca(ident)}.json"
+    """Cada servidor de cada PC tiene su lista. La del primero de esta PC es la de siempre."""
+    ruta = f"{PENDIENTES_F[:-5]}{diario.marca(ident)}.json"
+    if (ident or SESION.id_servidor) == perfil.PRINCIPAL and SESION.modo == "remoto":
+        _repartir_los_de_antes(ruta)
+    return ruta
+
+
+def _hay_servidor_aqui():
+    return os.path.isdir(perfil.actual(ident=perfil.PRINCIPAL).carpeta)
+
+
+def _repartir_los_de_antes(ruta):
+    """Hasta la 1.5.0 el servidor principal de cualquier PC usaba la misma lista. Si en esta PC no hay servidor eran de una de afuera, no se sabe
+    cual: pasan a la primera a la que se entre, y esperan a que la persona diga."""
+    if ruta != PENDIENTES_F and not os.path.exists(ruta) and os.path.exists(PENDIENTES_F) and not _hay_servidor_aqui():
+        guardar(ruta, [{**p, "cuando": "manual"} for p in cargar(PENDIENTES_F, []) if isinstance(p, dict)])
+        os.remove(PENDIENTES_F)
 
 
 def _pendientes(ident=None):
@@ -450,7 +481,7 @@ def aplicar_si_vacio():
         try:
             aplicar_pendientes(lambda p: p.get("cuando") == "vacio")
         except ValueError as e:
-            if str(e) != diario.YA_HAY:       # otro cambio le gano el turno: a la vuelta siguiente
+            if str(e) not in diario.OCUPADO:       # otro cambio le gano el turno: a la vuelta siguiente
                 raise
 
 
@@ -458,7 +489,7 @@ def vigilar_pendientes():
     """Arregla un cambio que se haya quedado a medias y, si hay cambios para 'cuando no haya nadie', los aplica en
     cuanto el servidor se queda vacio."""
     while True:
-        for paso in (recuperar_cambio, recuperar_reemplazo, aplicar_si_vacio):
+        for paso in (recuperar_cambio, recuperar_reemplazo, recuperar_guardado, aplicar_si_vacio):
             try:
                 with EN_USO.usando():
                     paso()
@@ -578,21 +609,12 @@ def accion_mundos_mods_simple(tipo, d):
         origen, destino = d.get("origen"), d.get("destino")
         if not all(isinstance(x, str) and MUNDO_OK.match(x) for x in (origen, destino)):
             raise ValueError("Ese nombre no sirve. Usa letras, números, - o _, sin espacios ni acentos.")
-        activo = _gm("info")["mundo_activo"] == origen
-        if activo:   # que el servidor no escriba el mundo mientras se copia
-            try:
-                _rcon("save-off"); _rcon("save-all flush")
-            except Exception:
-                activo = False
         try:
             with progreso.trabajo("mundo"):
-                r = _gm("duplicar", origen, destino, "--avance", timeout=1200)
-        finally:
-            if activo:
-                try:
-                    _rcon("save-on")
-                except Exception:
-                    pass
+                r = _gm("duplicar", origen, destino, "--avance", timeout=1200)          # el mismo pausa el guardado y lo reanuda
+        except TimeoutError:
+            mirar_pausa()
+            raise
         anotar(f"mundo duplicado '{origen}' -> '{destino}'")
         return 0, r["mensaje"]
     if tipo == "mod_borrar":

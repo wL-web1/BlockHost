@@ -16,7 +16,7 @@ from avisos import guardar_avisos, probar_discord
 from botones import guardar_botones, tocar_boton
 from cambios import accion_mundos_mods, turno
 from consolas import GUIA_URL, accion_puerto
-from crear import instalar_servidor
+from crear import instalar_servidor, mirar_pausa
 from datapacks import accion_datapack
 from preparar_mundo import accion_preparar
 from editor import deshacer_archivo, guardar_archivo
@@ -152,7 +152,11 @@ def accion(d):
         return 0, _rcon(cmd)
     if tipo == "respaldo_ahora":
         with turno(), progreso.trabajo("guardar", "copiar", "comprobar"):
-            codigo, out, err = SESION.ejecutar("python3 ~/BlockHost/respaldo.py --avance", timeout=1800)
+            try:
+                codigo, out, err = SESION.ejecutar("python3 ~/BlockHost/respaldo.py --avance", timeout=1800)
+            except Exception:
+                mirar_pausa()
+                raise
         anotar(f"respaldo manual -> {'ok' if codigo == 0 else 'error'}")
         return codigo, (out + err).strip()[-500:]
     if tipo == "restaurar":

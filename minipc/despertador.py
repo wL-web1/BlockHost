@@ -58,6 +58,7 @@ MAX_PAQUETE_STATUS = 256
 TIMEOUT_CONEXION = 3.0
 ESPERA_ENTRE_DESPERTARES = 60  # rate limit: un despertar por minuto
 MAX_DESPERTANDO = 300          # 5 min esperando que el ping responda
+CAMBIO_S = 2 * 3600               # como en horarios.py
 # en Windows SO_REUSEADDR deja que dos programas usen el mismo puerto
 OPCION_PUERTO = getattr(socket, "SO_EXCLUSIVEADDRUSE", socket.SO_REUSEADDR)
 INTERVALOS = {"despierto": 30, "durmiendo": 5, "despertando": 5, "apagado": 10}
@@ -718,7 +719,20 @@ class Demonio:
         self.cambiar("durmiendo", motivo)
 
     # --- acciones
+    def cambiando(self):
+        """BlockHost esta cambiando el servidor (marca de diario.py) o instalando otro encima (reemplazo.py): de prenderlo se encarga el."""
+        for marca in ("cambio-en-curso", "reemplazo.json"):
+            try:
+                hace = self.reloj() - os.lstat(os.path.join(self.dir_bh, marca)).st_mtime
+            except OSError:
+                continue
+            if abs(hace) < CAMBIO_S:          # si se cerro a la mitad, la marca deja de valer
+                return True
+        return False
+
     def dormir_servidor(self):
+        if self.cambiando():
+            return
         servicio = self.cfg["servicio"]
         self.log("nadie jugando hace %d min: apagando %s" % (self.cfg["minutos"], servicio))
         rc, salida = self.systemctl("stop", servicio + ".service")
@@ -734,6 +748,9 @@ class Demonio:
 
     def despertar(self, motivo, forzar=False):
         ahora = self.reloj()
+        if self.cambiando():
+            self.log("despertar ignorado (BlockHost esta cambiando el servidor)")
+            return False
         if (not forzar and self.ultimo_despertar is not None
                 and ahora - self.ultimo_despertar < ESPERA_ENTRE_DESPERTARES):
             self.log("despertar ignorado (hace menos de 1 minuto del anterior)")

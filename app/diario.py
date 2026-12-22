@@ -18,10 +18,13 @@ from nucleo import DATOS, OPERACION, anotar, cargar, guardar
 import horarios
 from sesiones import SESION, _winsrv
 import perfil          # despues de nucleo, que pone minipc/ en la ruta
+import reemplazo
 
 VERSION_DIARIO = 1
 ESPERA_CIERRE_S = 900              # cerrar BlockHost espera a que termine el cambio, pero no para siempre
 YA_HAY = "Ya se están aplicando cambios. Espera a que terminen."
+INSTALANDO = "Ya se está instalando. Espera a que termine."
+OCUPADO = (YA_HAY, INSTALANDO)          # otro lo esta haciendo: no es un error
 HORARIO_EN_MARCHA = "El servidor se está apagando o reiniciando por su horario. Prueba otra vez en 3 minutos."
 
 
@@ -143,6 +146,8 @@ def _sin_vigilante():
             yield
         return
     w = _winsrv()
+    if reemplazo.ocupado(w.NOVA):          # el instalador va aparte y sigue solo varios minutos
+        raise ValueError(INSTALANDO)
     w.marcar_cambio(True)
     try:
         if horarios.en_marcha(w.NOVA):
@@ -160,7 +165,10 @@ def _sin_horarios_linux():
     casa = SESION.sh(SESION.en_casa("BlockHost"))
     marca = f"{casa}/{horarios.CAMBIO}"
     try:
-        _, sale, _ = SESION.ejecutar(f"mkdir -p {casa} && touch {marca} && find {casa}/{horarios.MARCHA} -mmin -{horarios.MARCHA_S // 60} 2>/dev/null")
+        _, sale, _ = SESION.ejecutar("pgrep -f '[i]nstalar_servidor[.]py' >/dev/null && echo INSTALANDO; "
+                                     f"mkdir -p {casa} && touch {marca} && find {casa}/{horarios.MARCHA} -mmin -{horarios.MARCHA_S // 60} 2>/dev/null")
+        if "INSTALANDO" in sale:
+            raise ValueError(INSTALANDO)
         if sale.strip():
             raise ValueError(HORARIO_EN_MARCHA)
         yield

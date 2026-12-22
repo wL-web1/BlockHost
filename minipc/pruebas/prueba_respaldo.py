@@ -419,6 +419,65 @@ class PruebaConsola(ConCasa):
             self.respaldar(consola, bien=False)
         self.assertEqual(consola.ordenes[-2], "save-on")
 
+    def pausado(self):
+        return os.path.exists(self.R.PAUSA)
+
+    def con(self, consola, funcion, *args):
+        with mock.patch.object(self.R, "conectar_rcon", lambda avisar=True: consola), mock.patch.object(self.R, "_puerto_cerrado", lambda: consola is None):
+            return self.correr(funcion, *args)
+
+    def test_si_tarda_en_guardar_no_se_queda_sin_guardar(self):
+        """save-all puede tardar mas de lo que se espera: save-off ya se habia hecho."""
+        consola = Consola()
+        original = consola.cmd
+
+        def lenta(texto, espera=10):
+            if texto.startswith("save-all"):
+                raise TimeoutError("timed out")
+            return original(texto, espera)
+        consola.cmd = lenta
+        self.respaldar(consola, bien=False)
+        self.assertIn("save-on", consola.ordenes)
+        self.assertFalse(self.pausado())
+
+    def test_cortado_a_la_fuerza_se_reanuda_despues(self):
+        """Lo cierran sin avisar (paso el tiempo, se actualizo BlockHost): nadie llego a mandar save-on."""
+        class Matado(BaseException):
+            pass
+        consola = Consola()
+        with mock.patch.object(self.R, "_comprimir_windows" if self.R.WINDOWS else "_comprimir_linux", side_effect=Matado), \
+                mock.patch.object(self.R, "_reanudar_guardado"), self.assertRaises(Matado):
+            self.con(consola, self.R.main)
+        self.assertTrue(self.pausado())
+        with self.R._uno_a_la_vez():          # otro respaldo en marcha: esa pausa es suya
+            self.assertEqual(self.con(consola, self.R.reanudar)[1].strip(), "EN_USO")
+        self.assertNotIn("save-on", consola.ordenes)
+        self.con(consola, self.R.reanudar)
+        self.assertEqual((consola.ordenes[-1], self.pausado()), ("save-on", False))
+
+    def test_apagado_no_hay_nada_que_reanudar_y_si_no_contesta_se_insiste(self):
+        os.makedirs(self.R.NOVA, exist_ok=True)
+        for cerrado, queda in ((True, False), (False, True)):
+            with open(self.R.PAUSA, "w"):
+                pass
+            with mock.patch.object(self.R, "conectar_rcon", lambda avisar=True: None), mock.patch.object(self.R, "_puerto_cerrado", lambda c=cerrado: c):
+                self.correr(self.R.reanudar)
+            self.assertEqual(self.pausado(), queda)
+
+    def test_el_mundo_quieto_para_duplicarlo(self):
+        consola = Consola()
+        with mock.patch.object(self.R, "conectar_rcon", lambda avisar=True: consola), contextlib.redirect_stdout(io.StringIO()):
+            with self.assertRaises(OSError), self.R.mundo_quieto():
+                raise OSError("disco lleno")
+            self.assertIn("save-on", consola.ordenes)
+            with self.R.mundo_quieto():
+                self.assertTrue(self.pausado())
+            with self.R._uno_a_la_vez(), self.assertRaisesRegex(RuntimeError, "Ya se está haciendo un respaldo"), self.R.mundo_quieto():
+                self.fail("no debia empezar")
+            with self.assertRaisesRegex(RuntimeError, "se prendió o se apagó"), self.R.mundo_quieto():
+                consola.viva = False
+        self.assertEqual([o for o in consola.ordenes if o == "save-off"], ["save-off"] * 3)
+
     def test_si_el_servidor_se_apaga_a_la_mitad_se_copia_otra_vez(self):
         copias = []
         nombre = "_comprimir_windows" if self.R.WINDOWS else "_comprimir_linux"

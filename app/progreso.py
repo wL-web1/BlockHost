@@ -90,6 +90,18 @@ def separar(trozos):
     return b"".join(resto) + (b"" if oir(queda.decode("utf-8", "replace")) else queda)
 
 
+GRACIA_S = 20          # para que un respaldo reanude el guardado de Minecraft antes de cerrarse
+
+
+def _cerrar(p):
+    """Primero con educacion (en Windows no hay otra forma que cerrarlo de golpe)."""
+    p.terminate()
+    try:
+        p.wait(GRACIA_S)
+    except subprocess.TimeoutExpired:
+        p.kill()
+
+
 def correr(orden, entrada, timeout, **opciones):
     """Como subprocess.run (tambien lanza TimeoutExpired), pero en un trabajo lee el avance segun llega. -> (codigo, salida, errores)"""
     if not en_trabajo():
@@ -97,7 +109,7 @@ def correr(orden, entrada, timeout, **opciones):
         return r.returncode, r.stdout, r.stderr
     errores, tarde = [], threading.Event()
     with subprocess.Popen(orden, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, **opciones) as p:
-        reloj = threading.Timer(timeout, lambda: (tarde.set(), p.kill()))
+        reloj = threading.Timer(timeout, lambda: (tarde.set(), _cerrar(p)))
         lector = threading.Thread(target=lambda: errores.append(p.stderr.read()), daemon=True)
         reloj.start()
         lector.start()

@@ -11,12 +11,13 @@ Uso: python3 respaldo.py                 crear un respaldo
      python3 respaldo.py --opciones      cambia las opciones (JSON por la entrada: {"conservar": 7, "carpeta": "/ruta"})
      python3 respaldo.py --revisar ARCH  dice si un respaldo sirve
      python3 respaldo.py --borrar ARCH   borrar un respaldo
+     python3 respaldo.py --reanudar      si uno se corto a la fuerza, Minecraft vuelve a guardar el mundo solo
      python3 respaldo.py --restaurar ARCH  (Windows) devolver el mundo a ese respaldo
 Con --avance, crear, --revisar y --restaurar cuentan por donde van (ver avance.py).
 ~/BlockHost/config.json -> "respaldos": {"conservar", "carpeta"};  ~/BlockHost/respaldos.json: cuales se revisaron y como salio el ultimo.
 """
 import contextlib
-import glob, gzip, hashlib, io, json, os, re, shutil, socket, struct, subprocess, sys, tarfile, time, zlib
+import glob, gzip, hashlib, io, json, os, re, shutil, signal, socket, struct, subprocess, sys, tarfile, time, zlib
 from datetime import datetime
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -293,6 +294,64 @@ def conectar_rcon(avisar=True):
         return None
 
 
+# Existe desde antes de save-off hasta despues de save-on. Si cierran este programa a la fuerza, se queda: sin ella nadie sabria que
+# Minecraft sigue sin guardar solo. La mira reanudar(): el siguiente respaldo, el vigilante de Windows y BlockHost al entrar.
+PAUSA = os.path.join(NOVA, "guardado-en-pausa")
+
+
+def _puerto_cerrado():
+    """True si Minecraft esta apagado; si solo tarda en contestar, no se sabe."""
+    try:
+        socket.create_connection(("127.0.0.1", perfil.puerto_rcon(_props())), timeout=10).close()
+        return False
+    except ConnectionRefusedError:
+        return True
+    except OSError:
+        return False
+
+
+def _quitar_pausa():
+    with contextlib.suppress(FileNotFoundError):
+        os.remove(PAUSA)
+
+
+def reanudar():
+    """Si un respaldo se corto con el guardado en pausa, Minecraft vuelve a guardar solo. Dice EN_USO si esa pausa es de uno que sigue."""
+    if not os.path.exists(PAUSA):
+        return
+    if not _libre():
+        return print("EN_USO")
+    with _uno_a_la_vez():
+        _reanudar_pendiente()
+
+
+def _reanudar_pendiente():
+    if not os.path.exists(PAUSA):
+        return
+    rcon = conectar_rcon(avisar=False)
+    if rcon:
+        rcon.cmd("save-on")
+        rcon.cerrar()
+        log("Un respaldo se cortó: Minecraft vuelve a guardar solo.")
+    elif not _puerto_cerrado():          # al prender, Minecraft guarda solo: apagado no hay nada que hacer
+        return
+    _quitar_pausa()
+
+
+@contextlib.contextmanager
+def mundo_quieto():
+    """Para copiar el mundo que se esta jugando (duplicarlo): ni cambia mientras tanto ni se queda sin guardar despues."""
+    os.makedirs(NOVA, exist_ok=True)
+    if not _libre():
+        raise RuntimeError("Ya se está haciendo un respaldo. Espera a que termine.")
+    with _uno_a_la_vez():
+        quieto = [False]
+        with _guardado_en_pausa(quieto):
+            yield
+        if not quieto[0]:
+            raise RuntimeError("El servidor se prendió o se apagó mientras se copiaba el mundo. Prueba otra vez.")
+
+
 @contextlib.contextmanager
 def _guardado_en_pausa(quieto):
     """El mundo no cambia mientras se copia. `quieto` queda en [False] si el servidor se prendio o se apago a la mitad."""
@@ -301,6 +360,8 @@ def _guardado_en_pausa(quieto):
         if rcon:
             avance.decir("guardar")
             rcon.cmd("say Respaldo del mundo en curso, puede ir un poco lento...")
+            with open(PAUSA, "w"):
+                pass
             rcon.cmd("save-off")
             log("Minecraft guardó el mundo: " + rcon.cmd("save-all flush", 120).strip())
             time.sleep(ESPERA_GUARDADO_S)
@@ -321,11 +382,14 @@ def _reanudar_guardado(rcon):
             rcon = conectar_rcon(avisar=False) if otra else rcon
             if rcon:
                 rcon.cmd("save-on")
+                _quitar_pausa()
                 rcon.cmd("say Respaldo terminado.")
                 rcon.cerrar()
                 return not otra
         except OSError as e:   # p.ej. el despertador apago Minecraft mientras se copiaba
             log(f"El servidor se apagó durante el respaldo ({e}).")
+    if _puerto_cerrado():
+        _quitar_pausa()
     return False
 
 
@@ -356,12 +420,16 @@ def _orden_tar(archivo):
 def _comprimir_linux(archivo):
     medidor, errores = avance.Medidor("copiar", _pesa(en_tar=True)), []
     with subprocess.Popen(_orden_tar(archivo), stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, encoding="utf-8", errors="replace") as p:
-        for linea in p.stderr:
-            m = re.fullmatch(r"\S*tar: (\d+)", linea.strip())
-            if m:
-                medidor.hasta(int(m.group(1)) * REGISTRO_TAR)
-            else:
-                errores.append(linea)
+        try:
+            for linea in p.stderr:
+                m = re.fullmatch(r"\S*tar: (\d+)", linea.strip())
+                if m:
+                    medidor.hasta(int(m.group(1)) * REGISTRO_TAR)
+                else:
+                    errores.append(linea)
+        except SystemExit:          # _al_cerrar: sin esto se esperaria a que tar acabe antes de reanudar el guardado
+            p.kill()
+            raise
     # tar devuelve 1 si un archivo cambio mientras copiaba: el respaldo sigue siendo util
     if p.returncode > 1:
         raise RuntimeError("".join(errores).strip()[:500])
@@ -443,6 +511,19 @@ def _uno_a_la_vez():
         yield
 
 
+def _libre():
+    try:
+        with contextlib.redirect_stdout(io.StringIO()), _uno_a_la_vez():
+            return True
+    except SystemExit:
+        return False
+
+
+def _al_cerrar(*_):
+    """Lo cierran con educacion (systemd, o BlockHost cuando pasa el tiempo): sale por los finally, que reanudan el guardado."""
+    sys.exit(1)
+
+
 def _sin_prisa():
     """Que el respaldo no le quite procesador al juego."""
     try:
@@ -477,6 +558,7 @@ def main(diario=False):
         log(f"No encontré la carpeta del servidor: {SERVER}"); sys.exit(1)
     os.makedirs(DESTINO, exist_ok=True)
     with _uno_a_la_vez():
+        _reanudar_pendiente()
         _sin_prisa()
         for viejo in glob.glob(os.path.join(glob.escape(DESTINO), "novamc-*.parcial")):          # de uno que se corto
             os.remove(viejo)
@@ -822,6 +904,9 @@ if __name__ == "__main__":
             _s.reconfigure(encoding="utf-8", errors="replace")
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
     args = avance.tomar_opcion(sys.argv[1:])
+    if not WINDOWS:
+        for _s in (signal.SIGTERM, signal.SIGHUP):
+            signal.signal(_s, _al_cerrar)
     if args == ["--lista"]:
         lista()
     elif args == ["--opciones"]:
@@ -836,6 +921,8 @@ if __name__ == "__main__":
         borrar(args[1])
     elif args[:1] == ["--restaurar"] and len(args) == 2 and WINDOWS:
         restaurar_windows(args[1])
+    elif args == ["--reanudar"]:
+        reanudar()
     elif args in ([], ["--diario"]):
         main(diario=bool(args))
     else:

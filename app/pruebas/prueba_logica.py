@@ -132,6 +132,85 @@ class PruebaReemplazoAMedias(ConParches):
         sesion.ejecutar.assert_called_once()           # y ya mirado bien, no otra vez
 
 
+class PruebaGuardadoEnPausa(ConParches):
+    def test_se_mira_al_entrar_y_despues_de_un_respaldo_cortado(self):
+        sesion = _Sesion("remoto")
+        sesion._actual = object()
+        sesion.ejecutar = mock.Mock(return_value=(0, "EN_USO\n", ""))
+        self.parchar(SESION=sesion, _SIN_PAUSA=[None])
+        S.recuperar_guardado()
+        sesion.ejecutar.return_value = (0, "", "")
+        S.recuperar_guardado()          # el respaldo seguia: se mira otra vez
+        S.recuperar_guardado()
+        self.assertEqual(sesion.ejecutar.call_count, 2)
+        self.assertIn("--reanudar", sesion.ejecutar.call_args[0][0])
+        self.parchar(turno=contextlib.nullcontext)
+        sesion.ejecutar.side_effect = TimeoutError("Tardó más de 1800 segundos y se canceló.")
+        with self.assertRaises(TimeoutError):
+            S.accion({"tipo": "respaldo_ahora"})
+        sesion.ejecutar.side_effect = None
+        S.recuperar_guardado()
+        self.assertEqual(sesion.ejecutar.call_count, 4)
+
+
+class PruebaMientrasSeInstala(ConParches):
+    def test_ningun_cambio_empieza(self):
+        """El turno se suelta al lanzar el instalador, que sigue solo varios minutos."""
+        sesion = _Sesion("remoto")
+        sesion.ejecutar = mock.Mock(return_value=(0, "INSTALANDO\n", ""))
+        self.parchar(SESION=sesion)
+        with self.assertRaisesRegex(ValueError, "instalando"), S.operacion():
+            self.fail("no debia empezar")
+        import reemplazo
+        import tempfile
+        with tempfile.TemporaryDirectory() as t:
+            w = mock.Mock(NOVA=t)
+            self.parchar(SESION=_Sesion(), _winsrv=lambda: w)
+            with reemplazo.turno(t), self.assertRaisesRegex(ValueError, "instalando"), S.operacion():
+                self.fail("no debia empezar")
+            with S.operacion():
+                pass
+        self.assertEqual([c.args for c in w.marcar_cambio.call_args_list], [(True,), (False,)])          # mientras se instala, ni la marca
+
+
+class PruebaPendientesDeCadaPC(ConParches):
+    def setUp(self):
+        super().setUp()
+        import tempfile
+        t = tempfile.TemporaryDirectory()
+        self.addCleanup(t.cleanup)
+        self.parchar(PENDIENTES_F=os.path.join(t.name, "pendientes.json"), _hay_servidor_aqui=lambda: False)
+        self.cambio = {"id": "a", "tipo": "mundo_borrar", "datos": {"x": 1}, "desc": "d", "cuando": "vacio"}
+
+    def entrar(self, modo, host=""):
+        s = _Sesion(modo)
+        s.id_servidor, s.host = "principal", host
+        self.parchar(SESION=s)
+
+    def test_los_de_una_pc_no_se_aplican_en_otra(self):
+        self.entrar("remoto", "192.168.1.5")
+        S.guardar(S.pendientes_de(), [self.cambio])
+        self.assertEqual(len(S._pendientes()), 1)
+        for modo, host in (("remoto", "192.168.1.6"), ("windows", "")):
+            self.entrar(modo, host)
+            self.assertEqual(S._pendientes(), [])
+
+    def test_los_de_antes_pasan_a_esa_pc_pero_esperan_a_la_persona(self):
+        S.guardar(S.PENDIENTES_F, [self.cambio])          # no se sabe de que PC eran: solos no se aplican
+        self.entrar("remoto", "192.168.1.5")
+        self.assertEqual([p["cuando"] for p in S._pendientes()], ["manual"])
+        self.entrar("remoto", "192.168.1.6")
+        self.assertEqual(S._pendientes(), [])
+
+    def test_si_aqui_hay_un_servidor_eran_suyos(self):
+        self.parchar(_hay_servidor_aqui=lambda: True)
+        S.guardar(S.PENDIENTES_F, [self.cambio])
+        self.entrar("remoto", "192.168.1.5")
+        self.assertEqual(S._pendientes(), [])
+        self.entrar("windows")
+        self.assertEqual(S._pendientes(), [self.cambio])
+
+
 class PruebaErroresQueNoSeCallan(ConParches):
     def test_recuperar_cambio_solo_calla_que_otro_lo_este_haciendo(self):
         self.parchar(SESION=_Sesion())

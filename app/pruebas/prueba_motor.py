@@ -256,6 +256,7 @@ class Motor(Base):
         self.assertEqual(codigo, 0, msg)
         self.assertEqual(foto(casa.ruta("Copia")), foto(casa.ruta("Casa")))
         self.assertEqual(self.S._rcon("save-on"), "Saving is already turned on")          # no quedo en pausa
+        self.assertFalse(os.path.exists(os.path.join(casa.nova, "guardado-en-pausa")))
 
     def test_lista_blanca_prendido_y_apagado(self):
         self.prender()
@@ -790,6 +791,24 @@ class NadaAMedias(ConPcLinux):
         self.assertEqual((self.S.hay(), self.pc.estado), (False, "active"))
         self.assertIn("restaura un respaldo", self.S.ESTADO_CAMBIOS["ultimo"]["mensaje"])
         self.assertTrue([n for n in os.listdir(self.S.DATOS) if n.endswith(".sin-deshacer")])      # se guarda para poder mirarlo
+
+    def test_si_el_servidor_no_prende_al_recuperar_se_puede_seguir_arreglando(self):
+        """Falta Java o algo asi: lo deshecho ya esta deshecho, y sin cerrar el diario no se podia ni restaurar un respaldo."""
+        self.assertEqual(self.cortar_en(6, self.cambio("ajustes_servidor", cambios={"pvp": "false"})), "aplicando")
+        self.pc.no_puede = ("start",)
+        self.S.recuperar_cambio()
+        self.assertEqual((casa.prop("pvp"), self.S.hay()), (None, False))
+        self.assertIn("sigue sin prender", self.S.ESTADO_CAMBIOS["ultimo"]["mensaje"])
+        with self.S.turno():
+            pass
+
+    def test_si_ni_se_puede_pedir_que_prenda_se_deshace(self):
+        items = (self.cambio("ajustes_servidor", cambios={"pvp": "false"}),)
+        fase = next(f for f in (self.cortar_en(n, *items) for n in range(6, 40)) if f == "prendiendo" or self.S.recuperar_cambio())
+        self.assertEqual(fase, "prendiendo")
+        self.pc.no_puede = ("start",)
+        self.S.recuperar_cambio()
+        self.assertEqual((casa.prop("pvp"), self.S.hay()), (None, False))
 
     def test_un_diario_ajeno_o_danado_no_estorba(self):
         for texto in ('{"version": 99, "fase": "aplicando"}', "{a medias", "[]"):

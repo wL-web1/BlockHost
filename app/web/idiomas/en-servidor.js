@@ -1244,5 +1244,7 @@ IDIOMAS.agregar("en", {
   [/^El ajuste (\S+) tiene que ser un número\.$/, "The setting $1 has to be a number."],
   [/^'(.+)' no es un archivo o carpeta normal\. No se tocó\.$/, "'$1' is not a normal file or folder. It was not touched."],
   [/^'(.+)' está fuera de la carpeta del servidor\. No se tocó\.$/, "'$1' is outside the server folder. It was not touched."],
-  [/^'(.+)' no es un archivo o carpeta normal\. No se copió\.$/, "'$1' is not a normal file or folder. It was not copied."]
+  [/^'(.+)' no es un archivo o carpeta normal\. No se copió\.$/, "'$1' is not a normal file or folder. It was not copied."],
+  [/^No se pudo copiar el mundo\. (.+)$/, "Couldn't copy the world. $t1"],
+  [/^Un respaldo se cortó: Minecraft vuelve a guardar solo\.$/, "A backup was cut short: Minecraft saves on its own again."]
 ]);

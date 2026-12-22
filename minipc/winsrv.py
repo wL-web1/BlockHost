@@ -835,6 +835,8 @@ def vigilar_paso(estado_previo):
     if despierta != estado_previo.get("despierta"):
         _mantener_despierta(despierta)
     hoy = time.strftime("%Y-%m-%d")
+    if not estado_previo.get("respaldando") and os.path.exists(os.path.join(NOVA, "guardado-en-pausa")):
+        _correr_respaldo("--reanudar")          # uno se corto a la fuerza; si es de otro que sigue, no hace nada
     if estado_previo.get("respaldando"):
         _revisar_respaldo(estado_previo)
     elif (o["respaldo_diario"] and e["instalado"] and time.strftime("%H:%M") >= o["hora_respaldo"]
@@ -872,12 +874,22 @@ def _ultimo_respaldo_dia():
     return time.strftime("%Y-%m-%d", time.localtime(max(map(os.path.getmtime, archivos)))) if archivos else None
 
 
+def _orden_respaldo(que):
+    if getattr(sys, "frozen", False):
+        return [sys.executable, "--script", "respaldo.py", que]
+    return [sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), "respaldo.py"), que]
+
+
+def _correr_respaldo(que):
+    try:
+        subprocess.run(_orden_respaldo(que), stdin=subprocess.DEVNULL, capture_output=True, creationflags=0x08000000, cwd=HOME, env=entorno(), timeout=60)
+    except (OSError, subprocess.SubprocessError) as ex:
+        _anotar(f"respaldo {que} -> error: {ex}")
+
+
 def _respaldar():
     """Lanza el respaldo diario aparte y devuelve su proceso (None si no se pudo lanzar). Lo que dice va a RESPALDO_LOG."""
-    if getattr(sys, "frozen", False):
-        cmd = [sys.executable, "--script", "respaldo.py", "--diario"]
-    else:
-        cmd = [sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), "respaldo.py"), "--diario"]
+    cmd = _orden_respaldo("--diario")
     try:
         os.makedirs(NOVA, exist_ok=True)
         with open(RESPALDO_LOG, "wb") as salida:

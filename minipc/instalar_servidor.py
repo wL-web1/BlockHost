@@ -45,7 +45,7 @@ import perfil  # noqa: E402
 import respaldo_diario  # noqa: E402
 import servidores  # noqa: E402
 import traer  # noqa: E402
-from reemplazo import Reemplazo  # noqa: E402
+from reemplazo import Ocupado, Reemplazo, turno  # noqa: E402
 
 TIPOS = ("vanilla", "paper", "purpur", "fabric", "quilt", "forge", "neoforge")
 NOMBRES = {"vanilla": "Vanilla", "paper": "Paper", "purpur": "Purpur", "fabric": "Fabric", "quilt": "Quilt",
@@ -1124,16 +1124,22 @@ if __name__ == "__main__":
             _s.reconfigure(encoding="utf-8", errors="replace")
     os.makedirs(NOVA, exist_ok=True)
     if OPCIONES == "volver":
-        print("Tu servidor de antes quedó como estaba." if reemplazo().volver() else "No había nada a medias.")
+        try:
+            print("Tu servidor de antes quedó como estaba." if reemplazo().volver() else "No había nada a medias.")
+        except Ocupado as e:
+            sys.exit(str(e))
         sys.exit(0)
     if WINDOWS and OPCIONES == "java":
         estado = lambda _, texto, **extra: log(texto)          # no se esta creando un servidor: el progreso va solo al registro
         preparar_java(int(sys.argv[3]))
         sys.exit(0)
     try:
-        main()
+        with turno(NOVA):
+            main()
     except SystemExit:
         raise
+    except Ocupado as e:          # el que ya esta instalando escribe el progreso: aqui no se toca
+        sys.exit(str(e))
     except Exception as e:
         log(f"{type(e).__name__}: {e}")
         fallar(PASO[0], internet.motivo(e, "Algo salió mal y no se terminó de instalar. Prueba otra vez."))

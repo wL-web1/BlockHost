@@ -4,9 +4,11 @@ import os
 import re
 import shlex
 import subprocess
+import time
 
 import modpacks
 import perfil
+import reemplazo
 import traidos
 from nucleo import anotar, cargar
 from ordenes import _texto
@@ -14,6 +16,7 @@ from sesiones import SESION, _winsrv, script_cmd
 from versiones import LOADER_MC_OK, MODS_FABRIC, TIPOS_SERVIDOR, VERSION_MC_OK
 
 
+ESPERA_INSTALADOR_S = 30
 INSTALADOR = [None]       # en Windows: el proceso del instalador
 
 
@@ -73,6 +76,26 @@ def recuperar_reemplazo():
     anotar(f"servidor nuevo a medias -> {'volvio el de antes' if codigo == 0 else 'error: ' + (err or out).strip()[-200:]}")
     if codigo == 0:                       # solo se da por mirado si salio bien: si no, se intenta en la vuelta siguiente
         _MIRADA[0] = donde
+
+
+_SIN_PAUSA = [None]        # la sesion y el servidor en los que ya se vio que Minecraft guarda solo
+
+
+def mirar_pausa():
+    """Un respaldo (o una copia de un mundo) no termino bien: hay que ver si dejo a Minecraft sin guardar."""
+    _SIN_PAUSA[0] = None
+
+
+def recuperar_guardado():
+    donde = (SESION._actual, SESION.id_servidor)
+    if SESION._pw is None or SESION.modo == "agente" or _SIN_PAUSA[0] == donde:
+        return
+    if SESION.modo == "windows" and not os.path.exists(os.path.join(_winsrv().NOVA, "guardado-en-pausa")):
+        _SIN_PAUSA[0] = donde
+        return
+    codigo, out, _ = SESION.ejecutar("python3 ~/BlockHost/respaldo.py --reanudar")
+    if codigo == 0 and "EN_USO" not in out:
+        _SIN_PAUSA[0] = donde
 
 
 def _instalando_windows():
@@ -163,6 +186,13 @@ def _empezar(op, respaldar):
     return 0, "Empezó la instalación."
 
 
+def _esperar_su_turno(nova, instalador):
+    """Aqui se suelta el turno de los cambios: antes, que el instalador ya tenga el suyo, para que nada se cuele en medio."""
+    limite = time.time() + ESPERA_INSTALADOR_S
+    while instalador.poll() is None and not reemplazo.ocupado(nova) and time.time() < limite:
+        time.sleep(0.05)
+
+
 def _instalar_windows(op):
     w = _winsrv()
     os.makedirs(w.NOVA, exist_ok=True)
@@ -177,5 +207,6 @@ def _instalar_windows(op):
     with open(os.path.join(w.NOVA, "instalacion.log"), "ab") as log:          # se cierra aunque el instalador no arranque
         INSTALADOR[0] = subprocess.Popen(script_cmd("instalar_servidor.py", "--windows", opciones), cwd=w.NOVA, env=w.entorno(),
                                          stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT, creationflags=0x08000000)
+    _esperar_su_turno(w.NOVA, INSTALADOR[0])
     anotar(f"creacion de servidor iniciada en Windows: {op['tipo']} {op['version']} {op['loader']}".strip())
     return 0, "Empezó la instalación."

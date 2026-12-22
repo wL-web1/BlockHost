@@ -35,7 +35,7 @@ BlockHost - mundos y mods del servidor (lo usa el panel; responde en JSON).
 No reinicia el servidor: eso lo hace el panel. Las ordenes que deshacen algo se pueden repetir: si no hay nada que
 deshacer, contestan que todo esta bien (BlockHost las repite si se fue la luz a mitad).
 """
-import gzip, json, os, re, secrets, shutil, socket, struct, sys, urllib.parse, zipfile
+import contextlib, gzip, json, os, re, secrets, shutil, socket, struct, sys, urllib.parse, zipfile
 from datetime import datetime, timedelta
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -675,8 +675,18 @@ def duplicar(origen, destino):
     def copiar(de, a):
         extras.copiar_archivo(de, a)
         medidor.suma(os.path.getsize(a))
-    extras.copiar_carpeta(o, d + ".copiando", copiar, ignore=shutil.ignore_patterns("session.lock"))
-    os.rename(d + ".copiando", d)
+    import respaldo
+    shutil.rmtree(d + ".copiando", ignore_errors=True)          # de una copia que se corto
+    try:
+        with respaldo.mundo_quieto() if origen == mundo_activo() else contextlib.nullcontext():
+            extras.copiar_carpeta(o, d + ".copiando", copiar, ignore=shutil.ignore_patterns("session.lock"))
+        os.rename(d + ".copiando", d)
+    except enlaces.Enlace:
+        raise
+    except (OSError, RuntimeError) as e:
+        error(str(e) if isinstance(e, RuntimeError) else "No se pudo copiar el mundo. " + internet.motivo(e))
+    finally:
+        shutil.rmtree(d + ".copiando", ignore_errors=True)
     salir({"ok": True, "mensaje": f"Copia creada: '{destino}'."})
 
 

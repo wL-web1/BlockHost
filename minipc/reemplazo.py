@@ -5,13 +5,59 @@ volver()    la instalacion fallo o se fue la luz: el de antes queda como estaba,
 terminar()  el nuevo ya prendio
 
 ~/BlockHost/reemplazo.json existe solo entre apartar() y terminar(); si sigue ahi al abrir BlockHost, quedo a medias.
+Mientras alguien trabaja en esto tiene el turno (reemplazo.lock). El sistema lo suelta solo si ese programa muere.
 """
+import contextlib
 import json
 import os
 import shutil
 import time
 
 VERSION = 1
+
+
+_MIOS = {}          # turnos que ya tiene este programa: dentro de uno puede pedirlo otra vez
+
+
+class Ocupado(RuntimeError):
+    pass
+
+
+@contextlib.contextmanager
+def turno(nova):
+    """Uno solo a la vez entre todos los programas: el segundo que quisiera "volver" borraria el servidor que el primero acaba de devolver."""
+    if nova in _MIOS:
+        yield
+        return
+    with open(os.path.join(nova, "reemplazo.lock"), "a+b") as f:
+        try:
+            if os.name == "nt":
+                import msvcrt
+                f.seek(0)
+                msvcrt.locking(f.fileno(), msvcrt.LK_NBLCK, 1)
+            else:
+                import fcntl
+                fcntl.flock(f.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError:
+            raise Ocupado("Ya se está instalando. Espera a que termine.") from None
+        _MIOS[nova] = True
+        try:
+            yield
+        finally:
+            del _MIOS[nova]
+
+
+def ocupado(nova):
+    """True si se esta instalando un servidor ahi (o devolviendo el de antes)."""
+    if nova in _MIOS:
+        return True
+    if not os.path.exists(os.path.join(nova, "reemplazo.lock")):
+        return False
+    try:
+        with turno(nova):
+            return False
+    except Ocupado:
+        return True
 
 
 class Reemplazo:
@@ -89,6 +135,10 @@ class Reemplazo:
         """Deja el servidor de antes como estaba. False si no habia nada a medias. Se puede repetir."""
         if not self.a_medias():
             return False
+        with turno(self.nova):
+            return self.a_medias() and self._volver()          # quien tenia el turno pudo terminar justo ahora
+
+    def _volver(self):
         d = self._leer(self.marca)
         self._apagar()
         anterior = d.get("carpeta") or ""
