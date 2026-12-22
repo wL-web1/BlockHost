@@ -137,6 +137,22 @@ class ModEspia(unittest.TestCase):
         self.addCleanup(subprocess.run, ["icacls", privada, "/reset", "/T", "/Q"], capture_output=True)
         self.assertIn("ARRIBA-BIEN", self.correr(f'dir /b "{privada}" | findstr minecraft-server >nul && echo ARRIBA-BIEN'))
 
+    def test_no_se_queda_con_otras_asas_de_quien_lo_prende(self):
+        """Si Minecraft heredara la salida del instalador, quien espera al instalador esperaria hasta que se apague Minecraft."""
+        import threading
+        leer, escribir_fd = os.pipe()
+        import msvcrt
+        asa = msvcrt.get_osfhandle(escribir_fd)
+        os.set_handle_inheritable(asa, True)          # como la salida de un programa que otro lanzo con su salida en un tubo
+        encierro.preparar(self.srv, CMD, self.temporal, self.sid)
+        with open(os.path.join(self.srv, "salida.txt"), "wb") as f:
+            encierro.lanzar([CMD, "/d", "/c", "ping -n 4 127.0.0.1 >nul"], self.srv, self.sid, self.temporal, f, SIN_VENTANA)
+        os.close(escribir_fd)
+        listo = threading.Event()
+        threading.Thread(target=lambda: (os.read(leer, 1), listo.set()), daemon=True).start()
+        self.assertTrue(listo.wait(1.5), "el programa encerrado se quedo con la salida de quien lo prendio")
+        os.close(leer)
+
     def test_la_persona_sigue_pudiendo_todo(self):
         self.correr("echo suyo> de-minecraft.txt")
         with open(os.path.join(self.srv, "de-minecraft.txt"), encoding="utf-8") as f:
