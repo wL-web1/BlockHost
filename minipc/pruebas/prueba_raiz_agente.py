@@ -59,12 +59,12 @@ class PruebaAyudante(unittest.TestCase):
         self.assertEqual(construir("servicio", "disable", "viaproxy")[-1][1], ["/usr/bin/systemctl", "disable", "--now", "viaproxy"])
 
     def test_version(self):
-        self.assertEqual(R.VERSION_AYUDANTE, 4)
-        self.assertEqual(construir("version"), [("texto", "4")])
-        self.assertEqual(R.ejecutar(construir("version")), (0, "4"))
+        self.assertEqual(R.VERSION_AYUDANTE, 5)
+        self.assertEqual(construir("version"), [("texto", "5")])
+        self.assertEqual(R.ejecutar(construir("version")), (0, "5"))
         with contextlib.redirect_stdout(io.StringIO()) as sal:
             self.assertEqual(R.main(["version"]), 0)
-        self.assertEqual(sal.getvalue(), "4\n")
+        self.assertEqual(sal.getvalue(), "5\n")
         with self.assertRaises(R.Rechazo):
             construir("version", "x")
 
@@ -232,6 +232,44 @@ class PruebaRestaurarComoUsuario(unittest.TestCase):
         self.assertEqual(self.leer("world", "level.dat"), "nuevo")
         self.assertEqual(self.leer("world-antes-de-restaurar-F", "level.dat"), "viejo")
         self.assertEqual([n for n in os.listdir(self.casa) if n.startswith(".restaurar-")], [])
+
+    def tar_varios(self, mundos):
+        import io
+        import tarfile
+        with tarfile.open(self.tar, "w:gz") as t:
+            for mundo, c in mundos.items():
+                d = c.encode()
+                i = tarfile.TarInfo("minecraft-server/%s/level.dat" % mundo)
+                i.size = len(d)
+                t.addfile(i, io.BytesIO(d))
+
+    def test_en_paper_tambien_vuelven_el_nether_y_el_end(self):
+        os.makedirs(os.path.join(self.srv, "world_nether"))
+        with open(os.path.join(self.srv, "world_nether", "level.dat"), "w") as f:
+            f.write("nether viejo")
+        self.tar_varios({"world": "nuevo", "world_nether": "nether nuevo", "world_the_end": "end nuevo"})
+        self.restaurar()
+        self.assertEqual(self.leer("world", "level.dat"), "nuevo")
+        self.assertEqual(self.leer("world_nether", "level.dat"), "nether nuevo")
+        self.assertEqual(self.leer("world_the_end", "level.dat"), "end nuevo")
+        self.assertEqual(self.leer("world_nether-antes-de-restaurar-F", "level.dat"), "nether viejo")
+
+    def test_solo_queda_el_apartado_mas_nuevo(self):
+        os.makedirs(os.path.join(self.srv, "world-antes-de-restaurar-20200101-000000"))
+        os.makedirs(os.path.join(self.srv, "world_nether-antes-de-restaurar-20200101-000000"))
+        R.restaurar_como_usuario(self.tar, self.casa, self.uid, fecha="20991231-000000", salida=lambda t: None)
+        apartados = sorted(n for n in os.listdir(self.srv) if "-antes-de-restaurar-" in n)
+        self.assertEqual(apartados, ["world-antes-de-restaurar-20991231-000000", "world_nether-antes-de-restaurar-20200101-000000"])
+
+    @unittest.skipUnless(hasattr(os, "fork") and os.name == "posix", "el candado de respaldos es de Linux")
+    def test_no_restaura_mientras_se_hace_un_respaldo(self):
+        import fcntl
+        os.makedirs(os.path.join(self.casa, "BlockHost"), exist_ok=True)
+        with open(os.path.join(self.casa, "BlockHost", "respaldo.lock"), "a+b") as f:
+            fcntl.flock(f.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+            with self.assertRaises(R.Rechazo):
+                self.restaurar()
+        self.assertEqual(self.leer("world", "level.dat"), "viejo")
 
     def test_level_name_con_barra_o_puntos_se_rechaza(self):
         for malo in ("../x", "a/b", "..", "/etc", "a;b", "", "x" * 65, "$(id)"):

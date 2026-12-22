@@ -32,7 +32,7 @@ import threading
 
 DIR_LIB = "/usr/local/lib/blockhost"
 PYTHON = "/usr/bin/python3"
-VERSION_AYUDANTE = 4
+VERSION_AYUDANTE = 5
 CARPETA = "minecraft-server"
 ID = r"[a-z0-9](?:[a-z0-9-]{0,22}[a-z0-9])?"
 RE_SERVICIO = re.compile("minecraft(?:-" + ID + ")?")
@@ -253,8 +253,48 @@ class _Leido:
         return getattr(self.f, nombre)
 
 
+APARTADO = "-antes-de-restaurar-"          # como en respaldo.py: el mundo de antes se queda en la PC
+
+
+def _candado_respaldo(casa):
+    """El mismo candado que respaldo.py (~/BlockHost/respaldo.lock): nunca se restaura a mitad de un respaldo.
+    Devuelve el archivo abierto (el candado dura mientras siga abierto), o None donde no hay flock."""
+    try:
+        import fcntl
+    except ImportError:
+        return None
+    carpeta = os.path.join(casa, "BlockHost")
+    os.makedirs(carpeta, exist_ok=True)
+    fd = os.open(os.path.join(carpeta, "respaldo.lock"), os.O_RDWR | os.O_CREAT | getattr(os, "O_NOFOLLOW", 0), 0o600)
+    try:
+        fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError:
+        os.close(fd)
+        raise Rechazo("Ya se está haciendo un respaldo. Espera a que termine.")
+    return fd
+
+
+def _dejar_el_apartado_mas_nuevo(srv, nombres):
+    import shutil
+    for nombre in nombres:
+        viejos = sorted(n for n in os.listdir(srv) if n.startswith(nombre + APARTADO))[:-1]
+        for n in viejos:
+            ruta = os.path.join(srv, n)
+            if not os.path.islink(ruta):
+                shutil.rmtree(ruta, ignore_errors=True)
+
+
 def restaurar_como_usuario(archivo, casa, uid, fecha=None, salida=_decir):
     """Cambia el mundo por el del respaldo. Se llama con los permisos del usuario, nunca como root."""
+    candado = _candado_respaldo(casa)
+    try:
+        _restaurar_como_usuario(archivo, casa, uid, fecha, salida)
+    finally:
+        if candado is not None:
+            os.close(candado)
+
+
+def _restaurar_como_usuario(archivo, casa, uid, fecha, salida):
     import shutil
     import tarfile
     import tempfile
@@ -279,17 +319,17 @@ def restaurar_como_usuario(archivo, casa, uid, fecha=None, salida=_decir):
         raise Rechazo("El nombre del mundo no es válido.")
     if os.path.islink(archivo) or not os.path.isfile(archivo):
         raise Rechazo("Ese respaldo ya no está: " + archivo)
-    destino_mundo = os.path.join(srv, mundo)
-    if os.path.islink(destino_mundo):
+    nombres = [mundo, mundo + "_nether", mundo + "_the_end"]          # en Paper el Nether y el End van aparte
+    if any(os.path.islink(os.path.join(srv, n)) for n in nombres):
         raise Rechazo("La carpeta del mundo es un enlace. No se cambió nada.")
-    prefijo = CARPETA + "/" + mundo
+    prefijos = [CARPETA + "/" + n for n in nombres]
     tmp = tempfile.mkdtemp(prefix=".restaurar-", dir=casa)
     try:
         salida("1/3 Revisando el respaldo...")
         with open(archivo, "rb") as f, tarfile.open(fileobj=_Leido(f, salida), mode="r:gz") as tf:
             for m in tf:                # de una pasada: todo va a la carpeta temporal, que se borra si algo no cuadra
                 n = m.name.rstrip("/")
-                if n != prefijo and not n.startswith(prefijo + "/"):
+                if not any(n == p or n.startswith(p + "/") for p in prefijos):
                     continue
                 if os.path.isabs(n) or ".." in n.split("/") or not (m.isreg() or m.isdir()):
                     raise Rechazo("El respaldo tiene archivos raros. No se cambió nada.")
@@ -298,24 +338,32 @@ def restaurar_como_usuario(archivo, casa, uid, fecha=None, salida=_decir):
                     tf.extract(m, tmp, filter="data")
                 except TypeError:           # Python sin filtros de tar: ya revisamos cada miembro arriba
                     tf.extract(m, tmp)
-        nuevo = os.path.join(tmp, CARPETA, mundo)
-        if not os.path.isfile(os.path.join(nuevo, "level.dat")):
+        if not os.path.isfile(os.path.join(tmp, CARPETA, mundo, "level.dat")):
             raise Rechazo("El respaldo no tiene un mundo. No se cambió nada.")
         fecha = fecha or time.strftime("%Y%m%d-%H%M%S")
-        antes = destino_mundo + "-antes-de-restaurar-" + fecha
         _avance("cambiar", salida=salida)
         salida("2/3 Cambiando el mundo (el actual se guarda como %s-antes-de-restaurar-%s)..." % (mundo, fecha))
-        hubo = os.path.lexists(destino_mundo)
-        if hubo:
-            os.rename(destino_mundo, antes)
+        hechos = []          # (destino, apartado o None): para volver a como estaba si algo falla
         try:
-            os.rename(nuevo, destino_mundo)
+            for n in nombres:
+                nuevo, destino = os.path.join(tmp, CARPETA, n), os.path.join(srv, n)
+                if not os.path.isdir(nuevo):
+                    continue          # ese respaldo no lo trae: se queda el que hay
+                antes = destino + APARTADO + fecha if os.path.lexists(destino) else None
+                if antes:
+                    os.rename(destino, antes)
+                hechos.append((destino, antes))
+                os.rename(nuevo, destino)
         except OSError:
-            if hubo:
-                os.rename(antes, destino_mundo)      # volver a como estaba
+            for destino, antes in reversed(hechos):          # volver a como estaba
+                if antes and os.path.lexists(antes):
+                    if os.path.lexists(destino):
+                        shutil.rmtree(destino, ignore_errors=True)
+                    os.rename(antes, destino)
             raise
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
+    _dejar_el_apartado_mas_nuevo(srv, nombres)
     _avance("prender", salida=salida)          # eso lo hace root en cuanto esto termine
     salida("Mundo restaurado desde %s." % os.path.basename(archivo))
 

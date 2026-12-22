@@ -249,7 +249,7 @@ def accion(d):
               f"systemctl enable --now {unidad}" if acc == "enable" else f"systemctl {acc} {unidad}"
         if acc in ("start", "restart", "enable"):        # quitar el freno de caidas si estaba puesto
             cmd = f"sh -c 'systemctl reset-failed {unidad} 2>/dev/null; {cmd}'"
-        codigo, out, err = SESION.root(cmd, timeout=TIMEOUT_SERVICIO_S) if nombre == "minecraft" else SESION.root(cmd)
+        codigo, out, err = SESION.root(cmd, **({"timeout": TIMEOUT_SERVICIO_S} if nombre == "minecraft" else {}))
         anotar(f"servicio {nombre} {acc} -> {'ok' if codigo == 0 else 'error'}")
         return codigo, (out + err).strip()
     if tipo == "regla":
