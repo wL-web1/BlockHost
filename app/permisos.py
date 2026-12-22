@@ -27,13 +27,13 @@ RUTAS = {
           "/api/mundos/lista", "/api/mundos/detalle", "/api/datapacks", "/api/preparar", "/api/roles", "/api/reglas", "/api/loader", "/api/icono", "/api/memoria", "/api/instalado", "/api/cabeza",
           "/api/iconos_mods", "/api/para_jugar", "/api/paquete", "/api/imagen", "/api/windows", "/api/agente/salir"},
     "contenido": {"/api/mods/buscar", "/api/mods/novedades"},
-    "respaldos": {"/api/agente/bajar"},
     "ajustes": {"/api/texturas/buscar", "/api/texturas/elegir"},
     BOTONES: {"/api/botones"},
     REVISAR: {"/api/procesos", "/api/registro", "/api/seguridad", "/api/tunel/probar"},
     DUENO: {"/api/ajustes_todos", "/api/avisos", "/api/instalar/detalle", "/api/instalar/eula", "/api/instalar/versiones", "/api/modpack/archivo", "/api/modpack/buscar",
             "/api/modpack/versiones", "/api/traer/archivo", "/api/traer/carpeta", "/api/version/revisar",
             "/api/afuera", "/api/datapacks/archivo", "/api/archivos", "/api/archivos/leer",
+            "/api/agente/bajar",          # el respaldo entero lleva la clave de la consola y las de los plugins
             "/api/agente/aceptar", "/api/agente/bitacora", "/api/agente/codigo", "/api/agente/invitacion", "/api/agente/invitar", "/api/agente/pausar", "/api/agente/pcs", "/api/agente/permiso", "/api/agente/privada", "/api/agente/quitar", "/api/agente/red",
             # cada PC las contesta ella misma, sin pasar por el agente: desde otra no hacen falta
             "/api/abrir_descargas", "/api/abrir_guia", "/api/abrir_privada", "/api/actualizacion", "/api/agente/activar", "/api/agente/activar_remoto", "/api/agente/buscar", "/api/agente/emparejar",

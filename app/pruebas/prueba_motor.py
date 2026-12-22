@@ -893,6 +893,19 @@ class ArchivosDeEstado(Base):
         self.assertEqual(self.S.cargar(self.ruta, []), ["antes"])
         self.assertEqual([n for n in os.listdir(self.S.DATOS) if n.startswith("prueba.json")], ["prueba.json"])
 
+    def test_uno_privado_nace_solo_para_este_usuario(self):
+        """El archivo con el token no pasa ni un momento con los permisos de siempre: se crea ya con 600."""
+        modos, abrir = [], os.open
+        def espia(ruta, flags, modo=0o777, *a, **k):
+            modos.append((os.path.basename(ruta).startswith("prueba.json"), modo))
+            return abrir(ruta, flags, modo, *a, **k)
+        with mock.patch("os.open", espia):
+            self.S.guardar(self.ruta, {"token": "x"}, privado=True)
+        self.assertIn((True, 0o600), modos)
+        self.assertEqual(self.S.cargar(self.ruta, {}), {"token": "x"})
+        if os.name != "nt":
+            self.assertEqual(os.stat(self.ruta).st_mode & 0o777, 0o600)
+
 
 class Falso(Base):
     """Se prende a mano, sin el motor: asi tambien se comprueba en Linux."""

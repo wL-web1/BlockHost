@@ -131,11 +131,12 @@ def cargar(ruta, defecto):
     return defecto
 
 
-def guardar(ruta, datos):
-    """Se escribe aparte, se manda al disco y se cambia de una vez: si se va la luz queda entero el de antes o el nuevo."""
+def guardar(ruta, datos, privado=False):
+    """Se escribe aparte, se manda al disco y se cambia de una vez: si se va la luz queda entero el de antes o el nuevo.
+    privado: nace ya solo para este usuario (600), sin pasar un momento con los permisos de siempre."""
     tmp = f"{ruta}.{os.getpid()}-{threading.get_ident()}.tmp"
     try:
-        with open(tmp, "w", encoding="utf-8") as f:
+        with open(tmp, "w", encoding="utf-8", opener=lambda r, fl: os.open(r, fl, 0o600)) if privado else open(tmp, "w", encoding="utf-8") as f:
             json.dump(datos, f, indent=2, ensure_ascii=False)
             f.flush()
             os.fsync(f.fileno())

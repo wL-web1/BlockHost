@@ -77,6 +77,14 @@ class PruebaPermisos(unittest.TestCase):
             self.assertFalse(permisos.puede(permisos.MEDIDA, ruta, medida=todos), ruta)
         self.assertLessEqual({"/api/agente/codigo", "/api/agente/permiso", "/api/agente/quitar", "/api/agente/pausar", "/api/avisos"}, permisos.RUTAS[permisos.DUENO])
 
+    def test_bajar_un_respaldo_es_solo_del_dueno(self):
+        """El respaldo entero lleva server.properties (la clave de la consola) y las claves de los plugins: con el, otra PC tendria consola."""
+        todos = list(permisos.INTERRUPTORES)
+        for permiso, medida in ((permisos.AYUDANTE, None), (permisos.MEDIDA, todos), (permisos.MEDIDA, ["respaldos"]), (permisos.MIRAR, None)):
+            self.assertFalse(permisos.puede(permiso, "/api/agente/bajar", medida=medida), (permiso, medida))
+        self.assertTrue(permisos.puede(permisos.DUENO, "/api/agente/bajar"))
+        self.assertIn("/api/agente/bajar", permisos.RUTAS[permisos.DUENO])
+
     def test_cada_interruptor_da_lo_suyo_y_nada_mas(self):
         for uno in permisos.INTERRUPTORES:
             suyos = {permisos.VER, uno} | ({permisos.BOTONES} if uno == "consola" else set())

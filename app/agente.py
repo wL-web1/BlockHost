@@ -371,14 +371,16 @@ def _clase_manejador(app, estado):
                 shutil.copyfileobj(f, self.wfile, 1 << 20)
 
         # ----- POST -----
+        def _largo_ok(self):
+            """Un Content-Length negativo o que no es un numero no se lee: leer -1 bytes esperaria hasta que la otra punta cierre."""
+            texto = (self.headers.get("Content-Length") or "0").strip()
+            return texto.isascii() and texto.isdecimal()
+
         def _sacar_pw_root(self):
             """Saca "pw_root" del cuerpo (antes de que nadie mas lo lea) y lo deja solo en el hilo de esta peticion."""
             if not (self.headers.get("Content-Type") or "").startswith("application/json"):
                 return
-            try:
-                largo = int(self.headers.get("Content-Length") or 0)
-            except ValueError:
-                return
+            largo = int(self.headers.get("Content-Length") or 0)
             if largo <= 0 or largo > permisos.MAX_ACCION:
                 return
             crudo = self.rfile.read(largo)
@@ -401,6 +403,9 @@ def _clase_manejador(app, estado):
                 if self.path.startswith("/api/"):
                     if self._autenticar() is None:        # sin acceso no se lee ni un byte del cuerpo
                         return self._sin_acceso()
+                    if not self._largo_ok():
+                        self.close_connection = True
+                        return self._enviar({"error": "Faltan datos o están mal escritos. Revísalos y prueba otra vez."}, 400)
                     self._sacar_pw_root()
                 return self._post()
             finally:

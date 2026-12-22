@@ -303,7 +303,7 @@ IDIOMAS.agregar("en", {
   "Con la consola puede hacer cualquier cosa en el juego.": "With the console they can do anything in the game.",
   "Instalar, actualizar y desactivar. No borra.": "Install, update and turn off. No deleting.",
   "Crear, traer, copiar y cambiar de mundo. No borra.": "Create, bring, copy and switch worlds. No deleting.",
-  "Hacer uno y copiarlo a su PC. No restaura.": "Make one and copy it to their PC. No restoring.",
+  "Hacer uno ahora. No los copia ni restaura.": "Make one now. No copying or restoring.",
   "Ajustes del juego": "Game settings",
   "Reglas, dificultad, texturas, mensaje e imagen.": "Rules, difficulty, textures, message and image.",
   "Reiniciar, prender, apagar y dormir solo.": "Restarting, turning on, off and sleeping by itself.",

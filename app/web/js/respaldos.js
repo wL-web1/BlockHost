@@ -69,7 +69,7 @@ definir("copias", {
       el("div", { class: "grupo-btn" },
         boton("Restaurar", "historial", "mini gris solo-dueno", () => this.restaurar(b)),
         this.varios ? botonIco("candado", "mini solo-dueno " + (fijo ? "" : "gris"), fijo ? "Dejar que se borre solo" : "Guardar para siempre", () => this.fijar(b, !fijo)) : null,
-        b.aqui ? botonIco("descarga", "mini gris pide-respaldos", "Copiar a esta PC", () => this.copiar(b)) : null,
+        b.aqui ? botonIco("descarga", "mini gris solo-dueno", "Copiar a esta PC", () => this.copiar(b)) : null,
         b.aqui ? botonIco("basura", "mini rojo solo-dueno", "Borrar respaldo", () => this.borrar(b)) : null));
   },
   async respaldoAhora() {

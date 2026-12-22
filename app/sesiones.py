@@ -427,6 +427,9 @@ NO_AGENTE = "Esto se hace en la PC del servidor."
 CONOCIDOS = pareo.ServidoresConocidos(os.path.join(DATOS, "servidores-agente.json"))
 
 
+MAX_RESPUESTA = 64 << 20          # lo mas que se lee de una respuesta de la PC del servidor
+
+
 class SesionAgente(_Comun):
     """Modo agente: la PC del servidor tiene BlockHost en segundo plano y esta app le reenvia las /api/*
     por TLS (certificado fijado por su huella) con la credencial que dio al emparejar."""
@@ -485,7 +488,10 @@ class SesionAgente(_Comun):
             r = con.getresponse()
             abierto = r.getheader(CABECERA_SERVIDOR) or ""          # una PC con un BlockHost de antes solo tiene uno
             self.servidor = abierto if perfil.ID_OK.fullmatch(abierto) else None
-            return r.status, r.getheader("Content-Type") or "application/json; charset=utf-8", r.read()
+            datos = r.read(MAX_RESPUESTA + 1)
+            if len(datos) > MAX_RESPUESTA:                # una respuesta sin fin no llena la memoria
+                raise ConnectionError("La PC del servidor contestó algo raro. Actualiza BlockHost en las dos PCs.")
+            return r.status, r.getheader("Content-Type") or "application/json; charset=utf-8", datos
         except (OSError, http.client.HTTPException) as e:
             raise ConnectionError("La PC del servidor no contestó. Prueba otra vez.") from e
         finally:
@@ -546,8 +552,11 @@ class SesionAgente(_Comun):
                 except (ValueError, AttributeError):
                     error = None
                 raise RuntimeError(error or f"No se pudo copiar el respaldo (código {r.status}). Prueba otra vez.")
+            largo = (r.getheader("Content-Length") or "").strip()
+            if not (largo.isascii() and largo.isdecimal()):       # sin largo se leeria hasta que la otra PC quiera: se llenaria el disco
+                raise RuntimeError("No se pudo copiar el respaldo. Prueba otra vez.")
             with open(destino_local, "wb") as f:
-                progreso.copiar(r, f, int(r.getheader("Content-Length") or 0))
+                progreso.copiar(r, f, int(largo))
         finally:
             con.close()
 

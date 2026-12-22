@@ -17,6 +17,18 @@ from sesiones import SESION
 IMAGENES = {}
 
 
+class _SoloModrinth(urllib.request.HTTPRedirectHandler):
+    """Un icono solo puede mandar a otro de cdn.modrinth.com por https: nunca a otro sitio ni a la red de casa."""
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        destino = urllib.parse.urlsplit(newurl)
+        if destino.scheme != "https" or destino.hostname != "cdn.modrinth.com":
+            return None
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
+_ABRIR = urllib.request.build_opener(_SoloModrinth()).open
+
+
 def imagen_modrinth(url):
     """Descarga (y guarda en memoria) un icono de cdn.modrinth.com y lo devuelve como data: URL."""
     if not (isinstance(url, str) and len(url) < 300 and re.fullmatch(r"https://cdn\.modrinth\.com/data/[A-Za-z0-9]+/[\w./-]+\.(png|jpg|jpeg|webp|gif)", url)):
@@ -26,7 +38,7 @@ def imagen_modrinth(url):
     tipos = {b"\x89PNG": "image/png", b"\xff\xd8\xff": "image/jpeg", b"RIFF": "image/webp", b"GIF8": "image/gif"}
     try:
         req = urllib.request.Request(url, headers={"User-Agent": "BlockHost/2.0"})
-        with urllib.request.urlopen(req, timeout=15) as r:
+        with _ABRIR(req, timeout=15) as r:
             datos = r.read(400001)
         tipo = next((t for m, t in tipos.items() if datos.startswith(m)), None)
         res = f"data:{tipo};base64," + base64.b64encode(datos).decode() if tipo and len(datos) <= 400000 else ""

@@ -49,6 +49,24 @@ class PruebaDescubrir(unittest.TestCase):
                              destinos=["127.0.0.1", "127.0.0.1"])
         self.assertEqual(len(r), 1)
 
+    def test_contesta_una_vez_por_segundo_a_cada_direccion(self):
+        """Sin tope, una PC de la red (o alguien que se haga pasar por ella) haria que el agente mandara un monton de respuestas."""
+        hora = [100.0]
+        a = descubrir.Anunciador(info, self.p, ahora=lambda: hora[0])
+        enviados = []
+        a._sock = type("Falso", (), {"sendto": lambda s, datos, origen: enviados.append(origen[0])})()
+        pregunta = b'{"blockhost":"buscar","v":1}'
+        for _ in range(50):
+            a._responder(pregunta, ("192.168.1.9", 5000))
+        a._responder(pregunta, ("192.168.1.10", 5000))
+        self.assertEqual(enviados, ["192.168.1.9", "192.168.1.10"])
+        hora[0] += descubrir.ENTRE_RESPUESTAS_S
+        a._responder(pregunta, ("192.168.1.9", 5000))
+        self.assertEqual(enviados.count("192.168.1.9"), 2)
+        for n in range(descubrir.MAX_DIRECCIONES * 2):          # la memoria de quien pregunto tiene tope
+            a._responder(pregunta, (f"10.0.{n // 250}.{n % 250}", 5000))
+        self.assertLessEqual(len(a._ultima), descubrir.MAX_DIRECCIONES)
+
     def test_ignora_id_no_texto(self):
         malo = descubrir.Anunciador(lambda ip: {"id": ["x"], "nombre": "malo"}, self.p)
         self.a.parar()

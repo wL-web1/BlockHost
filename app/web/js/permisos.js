@@ -14,7 +14,7 @@ const INTERRUPTORES = [
   ["consola", "Consola", "Escribir comandos y hacer operadores.", "Con la consola puede hacer cualquier cosa en el juego."],
   ["contenido", "Mods y plugins", "Instalar, actualizar y desactivar. No borra.", "Un mod puede hacer de todo en la PC del servidor: solo para gente de confianza."],
   ["mundos", "Mundos", "Crear, traer, copiar y cambiar de mundo. No borra."],
-  ["respaldos", "Respaldos", "Hacer uno y copiarlo a su PC. No restaura."],
+  ["respaldos", "Respaldos", "Hacer uno ahora. No los copia ni restaura."],
   ["ajustes", "Ajustes del juego", "Reglas, dificultad, texturas, mensaje e imagen."],
   ["horarios", "Horarios y descanso", "Reiniciar, prender, apagar y dormir solo."]];
 const AYUDANTE_PUEDE = ["prender", "jugadores", "contenido", "mundos", "respaldos", "ajustes", "botones", "revisar"];

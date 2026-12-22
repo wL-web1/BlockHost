@@ -49,7 +49,7 @@ class Base(unittest.TestCase):
         self.carpeta = os.path.join(self.tmp, "actualizacion")
 
     def _github(self, firmas=None, datos=DATOS_PAQUETE):
-        def g(url, binario=False, timeout=20):
+        def g(url, binario=False, timeout=20, maximo=None):
             return (firmas or _firmas()) if url.endswith(firma.ARCHIVO) else datos
         return mock.patch.object(servidor, "_github", side_effect=g)
 
@@ -304,7 +304,7 @@ class PruebaAgente(Base):
     def test_descarga_usa_los_assets_de_su_info(self):
         info = {**_info(), "assets": {servidor.ASSET_WINDOWS: REL + "propio.zip", firma.ARCHIVO: REL + firma.ARCHIVO}}
         urls = []
-        def g(url, binario=False, timeout=20):
+        def g(url, binario=False, timeout=20, maximo=None):
             urls.append(url)
             return _firmas() if url.endswith(firma.ARCHIVO) else DATOS_PAQUETE
         with mock.patch.object(servidor, "_github", side_effect=g):
@@ -426,6 +426,51 @@ class PruebaApi(Base):
         with mock.patch.dict(servidor._ACT, {"info": {**_info(), "assets": {"a": "b"}}, "hora": servidor.time.time()}), \
                 mock.patch.object(servidor, "descargar_en_fondo"):
             self.assertNotIn("assets", servidor.info_actualizacion(False))
+
+
+class _Respuesta:
+    """Una respuesta que no se acaba nunca (o tan larga como diga `largo`): leer sin tope llenaria la memoria."""
+    def __init__(self, largo=None, status=200, cabeceras=None):
+        self.largo, self.status, self.cabeceras, self.leido = largo, status, cabeceras or {}, 0
+
+    def read(self, n=-1):
+        if n is None or n < 0:
+            raise AssertionError("leyo sin tope")
+        n = min(n, self.largo - self.leido) if self.largo is not None else n
+        self.leido += n
+        return b"x" * n
+
+    def getheader(self, nombre, defecto=None):
+        return self.cabeceras.get(nombre, defecto)
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *a):
+        return False
+
+
+class PruebaLecturasConTope(unittest.TestCase):
+    def test_github_no_lee_sin_tope(self):
+        import actualizar
+        for binario, maximo in ((False, None), (True, firma.MAX_BYTES)):
+            with self.subTest(binario=binario), mock.patch("urllib.request.urlopen", return_value=_Respuesta()), self.assertRaises(RuntimeError):
+                actualizar._github("https://api.github.com/x", binario=binario, **({"maximo": maximo} if maximo else {}))
+        with mock.patch("urllib.request.urlopen", return_value=_Respuesta(largo=100)):
+            self.assertEqual(actualizar._github("https://x", binario=True, maximo=100), b"x" * 100)
+
+    def test_la_pc_del_servidor_no_manda_sin_fin(self):
+        import sesiones
+        s = sesiones.SesionAgente({"id": "a", "ip": "127.0.0.1", "puerto": 1, "huella": "0" * 64, "credencial": "c"})
+        con = mock.Mock()
+        con.getresponse.return_value = _Respuesta()
+        with mock.patch.object(s, "_conexion", return_value=con), self.assertRaises(ConnectionError):
+            s._pedir("GET", "/api/estado", None, 5)
+        with tempfile.TemporaryDirectory() as t:
+            for cab in ({}, {"Content-Length": "abc"}, {"Content-Length": "-5"}):
+                con.getresponse.return_value = _Respuesta(cabeceras=cab)
+                with self.subTest(cab), mock.patch.object(s, "_conexion", return_value=con), self.assertRaises(RuntimeError):
+                    s.bajar("respaldos/novamc-2026-01-01_0000.tar.gz", os.path.join(t, "r.tar.gz"))
 
 
 if __name__ == "__main__":

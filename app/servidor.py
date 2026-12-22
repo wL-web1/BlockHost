@@ -375,6 +375,15 @@ class Manejador(BaseHTTPRequestHandler):
         except Exception as e:
             return self._json({"error": para_la_persona(e)}, 500)
 
+    def _largo(self):
+        """Content-Length como numero, o None si es negativo o no es un numero: leer -1 bytes esperaria hasta que la otra punta cierre."""
+        texto = (self.headers.get("Content-Length") or "0").strip()
+        return int(texto) if texto.isascii() and texto.isdecimal() else None
+
+    def _largo_malo(self):
+        self.close_connection = True              # el cuerpo no se lee
+        return self._json({"error": "Faltan datos o están mal escritos. Revísalos y prueba otra vez."}, 400)
+
     def _recibir_archivo(self):
         """Un .mrpack o un .zip llega tal cual, sin JSON. A una PC con codigo solo van los pequenos (POR_LA_RED)."""
         if not self._api_ok() or self.headers.get("Content-Type") != "application/octet-stream":
@@ -386,13 +395,18 @@ class Manejador(BaseHTTPRequestHandler):
         if SESION.modo == "agente":
             if self.path not in POR_LA_RED:
                 return self._json({"error": "Para usar un archivo, abre BlockHost en la PC del servidor."}, 400)
-            largo = int(self.headers.get("Content-Length") or 0)
+            largo = self._largo()
+            if largo is None:
+                return self._largo_malo()
             if not 0 < largo <= POR_LA_RED[self.path]:
                 self.close_connection = True
                 return self._json({"error": "Eso es demasiado grande. Prueba con algo más pequeño."}, 413)
             return self._reenviar(self.rfile.read(largo), contenido="application/octet-stream")
+        largo = self._largo()
+        if largo is None:
+            return self._largo_malo()
         try:
-            return self._json(RECIBEN[self.path](self.rfile, int(self.headers.get("Content-Length") or 0)))
+            return self._json(RECIBEN[self.path](self.rfile, largo))
         except ValueError as e:
             self.close_connection = True          # lo que falte por llegar no se lee
             return self._json({"error": str(e)}, 400)
@@ -408,7 +422,9 @@ class Manejador(BaseHTTPRequestHandler):
             return self._recibir_archivo()
         if not self._api_ok() or not (self.headers.get("Content-Type") or "").startswith("application/json"):
             return self._json({"error": "prohibido"}, 403)
-        largo = int(self.headers.get("Content-Length") or 0)
+        largo = self._largo()
+        if largo is None:
+            return self._largo_malo()
         if largo > {"/api/accion": permisos.MAX_ACCION, "/api/gustos/guardar": gustos.MAX_CUERPO}.get(self.path, 20000):
             return self._json({"error": "Eso es demasiado grande. Prueba con algo más pequeño."}, 413)
         try:
@@ -733,8 +749,8 @@ def main():
     _preparar_linux()
     srv = abrir_puerto()
     PUERTO[0] = srv.server_address[1]
-    guardar(LOCK_F, {"puerto": PUERTO[0], "token": TOKEN})
-    try:   # el archivo de bloqueo (tiene el token) solo lo puede leer este usuario
+    guardar(LOCK_F, {"puerto": PUERTO[0], "token": TOKEN}, privado=True)      # tiene el token: nace ya con 600
+    try:   # en Windows, ademas, sin los permisos heredados de la carpeta
         if SISTEMA == "windows":
             subprocess.run(["icacls", LOCK_F, "/inheritance:r", "/grant:r", f"{os.environ.get('USERNAME')}:F"],
                            capture_output=True, creationflags=0x08000000)

@@ -217,6 +217,15 @@ class PruebaFlujos(pi.ConNavegador):
                     self.assertGreater(g.p.locator(selector).count(), 0, selector)
                     self.assertEqual(g.p.locator(selector + ":visible").count(), 0, selector)
 
+    def test_copiar_un_respaldo_es_solo_del_dueno(self):
+        """El respaldo entero lleva la clave de la consola: un Ayudante hace respaldos pero no se los lleva a su PC."""
+        for permiso, ve in (("ayudante", 0), ("dueno", 1)):
+            with self.subTest(permiso), Panel(modo="agente", permiso=permiso) as panel, self.navegador.abrir(panel) as g:
+                g.tocar(pi.menu("deshacer"))
+                copiar = g.p.locator("#pag-deshacer [aria-label='Copiar a esta PC']")
+                self.assertGreater(copiar.count(), 0)
+                self.assertEqual((copiar.first.is_visible(), g.p.locator("#pag-deshacer .btn.pide-respaldos:visible").count() > 0), (bool(ve), True))
+
     def test_como_va_la_pc_a_fondo_segun_el_permiso(self):
         """Solo mirar no lo ve ni lo pide; un Ayudante lo ve, pero prender y apagar es solo Minecraft."""
         for permiso, ve, botones in (("mirar", 0, 0), ("ayudante", 1, 1), ("dueno", 1, 2)):

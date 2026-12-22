@@ -4,6 +4,10 @@
 IDIOMAS.agregar("en", {
   // encabezados de los mensajes largos (se traducen linea por linea)
   "Elige otro de la lista.": "Pick another from the list.",
+  "No se pudo copiar el respaldo. Prueba otra vez.": "Couldn't copy the backup. Try again.",
+  "Eso no es una personalización de BlockHost.": "That isn't a BlockHost saved look.",
+  "Tu personalización es muy grande para guardarla. Quita la imagen de fondo y prueba otra vez.": "Your saved look is too big to save. Remove the background image and try again.",
+  "Ya hay muchos archivos de personalización en tu carpeta de Descargas. Borra los viejos.": "There are already many saved look files in your Downloads folder. Delete the old ones.",
   "abierto no cabe en el disco": "it doesn't fit on the disk once opened",
   "Ese respaldo ya no es el que BlockHost guardó ahí: alguien lo cambió o se dañó. No se usó. Elige otro de la lista.": "That backup is no longer the one BlockHost saved there: someone changed it or it got damaged. It wasn't used. Pick another from the list.",
   "No hay espacio en la PC del servidor para abrir ese respaldo. No se cambió nada.": "There's no space on the server PC to open that backup. Nothing was changed.",

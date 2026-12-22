@@ -179,5 +179,53 @@ class PruebaPin(unittest.TestCase):
         self.assertEqual(self.pedir(Agente, "POST", "/api/pin", {"op": "abrir", "pin": "4821"})[0], 404)
 
 
+class PruebaLargoMalo(unittest.TestCase):
+    """Un Content-Length negativo o que no es un numero se rechaza: con -1, leer el cuerpo esperaria hasta que la otra punta cierre."""
+    def setUp(self):
+        self.srv = S.ServidorLocal(("127.0.0.1", 0), S.Manejador)
+        threading.Thread(target=self.srv.serve_forever, kwargs={"poll_interval": .02}, daemon=True).start()
+        self.addCleanup(self.srv.server_close)
+        self.addCleanup(self.srv.shutdown)
+        for nombre, valor in (("PUERTO", [self.srv.server_address[1]]), ("anotar", lambda *a: None)):
+            p = mock.patch.object(S, nombre, valor)
+            p.start()
+            self.addCleanup(p.stop)
+
+    def _mandar(self, ruta, tipo, largo):
+        import socket
+        with socket.create_connection(("127.0.0.1", self.srv.server_address[1]), timeout=5) as s:
+            s.sendall(f"POST {ruta} HTTP/1.1\r\nHost: 127.0.0.1:{self.srv.server_address[1]}\r\nX-Token: {S.TOKEN}\r\n"
+                      f"Content-Type: {tipo}\r\nContent-Length: {largo}\r\n\r\n{{}}".encode())       # sin cerrar: con -1 se quedaria esperando
+            return s.recv(300).split(b"\r\n", 1)[0]
+
+    def test_negativo_o_sin_numero_es_400(self):
+        sesion = mock.Mock(modo="windows", _pw="")
+        for ruta, tipo in (("/api/accion", "application/json"), ("/api/modpack/archivo", "application/octet-stream")):
+            for modo in ("windows", "agente"):
+                for largo in ("-1", "-99999", "abc", "1e3"):
+                    with self.subTest(ruta=ruta, modo=modo, largo=largo), mock.patch.object(S, "SESION", sesion), \
+                            mock.patch.object(S, "POR_LA_RED", {"/api/modpack/archivo": 100}):
+                        sesion.modo = modo
+                        self.assertIn(b" 400 ", self._mandar(ruta, tipo, largo) + b" ")
+
+
+class PruebaIconosSoloDeModrinth(unittest.TestCase):
+    """Un icono de cdn.modrinth.com no puede mandar a la app a otro sitio (de la red de casa, por ejemplo)."""
+    def test_solo_sigue_redirecciones_dentro_de_modrinth(self):
+        import urllib.request
+        import imagenes
+        req = urllib.request.Request("https://cdn.modrinth.com/data/abc/icon.png")
+        manejador = imagenes._SoloModrinth()
+        for afuera in ("https://192.168.1.1/x.png", "http://cdn.modrinth.com/data/a/x.png", "https://cdn.modrinth.com.evil.io/x.png", "file:///etc/passwd"):
+            with self.subTest(afuera):
+                self.assertIsNone(manejador.redirect_request(req, None, 302, "Found", {}, afuera))
+        self.assertIsNotNone(manejador.redirect_request(req, None, 302, "Found", {}, "https://cdn.modrinth.com/data/abc/otro.png"))
+        imagenes.IMAGENES.clear()
+        with mock.patch("urllib.request.urlopen", side_effect=AssertionError("sigue cualquier redireccion")), \
+                mock.patch.object(imagenes, "_ABRIR", side_effect=OSError("sin red")) as abrir:
+            self.assertEqual(imagenes.imagen_modrinth("https://cdn.modrinth.com/data/abc/icon2.png"), "")
+        abrir.assert_called_once()
+
+
 if __name__ == "__main__":
     unittest.main()

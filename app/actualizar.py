@@ -26,10 +26,18 @@ def _version_tupla(v):
     return tuple(int(x) for x in nums) + (0,) * (3 - len(nums))
 
 
-def _github(url, binario=False, timeout=20):
+MAX_JSON = 2 << 20           # lo que dice GitHub de una version (con sus notas)
+MAX_PAQUETE = 400 << 20      # un paquete de BlockHost pesa unos 40 MB
+
+
+def _github(url, binario=False, timeout=20, maximo=MAX_JSON):
+    """Lo que contesta GitHub, sin leer mas de `maximo` bytes: una respuesta sin fin no llena la memoria."""
     req = urllib.request.Request(url, headers={"User-Agent": "BlockHost/" + VERSION, "Accept": "application/vnd.github+json"})
     with urllib.request.urlopen(req, timeout=timeout) as r:
-        return r.read() if binario else json.loads(r.read().decode("utf-8"))
+        datos = r.read(maximo + 1)
+    if len(datos) > maximo:
+        raise RuntimeError("La descarga llegó dañada y no se usó. Prueba otra vez más tarde.")
+    return datos if binario else json.loads(datos.decode("utf-8"))
 
 
 def _paquete_linux():
@@ -250,7 +258,7 @@ def _paquete_listo():
 
 def huellas_publicadas(version):
     """{paquete: sha256} de una version ya publicada, segun su firma (para instalarla en otra PC)."""
-    datos = _github(f"https://github.com/{REPO}/releases/download/v{version}/{firma.ARCHIVO}", binario=True)
+    datos = _github(f"https://github.com/{REPO}/releases/download/v{version}/{firma.ARCHIVO}", binario=True, maximo=firma.MAX_BYTES)
     return firma.comprobar(datos, version)
 
 
@@ -264,13 +272,13 @@ def _descargar_paquete(info):
     carpeta = _carpeta_act()
     shutil.rmtree(carpeta, ignore_errors=True)
     os.makedirs(carpeta)
-    firmado = _github(url_firma, binario=True)
+    firmado = _github(url_firma, binario=True, maximo=firma.MAX_BYTES)
     esperado = firma.comprobar(firmado, info["nueva"]).get(paquete)      # antes de bajar 40 MB
     if not esperado:
         raise firma.FirmaMala("La versión nueva no tiene la firma de BlockHost. No se instaló.")
     parar = _mantener_cerrojo_act()       # una descarga lenta no debe parecer un cerrojo abandonado
     try:
-        datos = _github(url, binario=True, timeout=300)
+        datos = _github(url, binario=True, timeout=300, maximo=MAX_PAQUETE)
     finally:
         parar.set()
     if hashlib.sha256(datos).hexdigest() != esperado:

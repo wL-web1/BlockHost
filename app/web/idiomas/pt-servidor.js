@@ -1,6 +1,10 @@
 // Mensajes del programa (servidor.py, agente.py, minipc/...) en portugues de Brasil.
 // Las claves y los patrones son los mismos de en-servidor.js. Ver docs/TRADUCIR.md.
 IDIOMAS.agregar("pt", {
+  "No se pudo copiar el respaldo. Prueba otra vez.": "Não foi possível copiar o backup. Tente de novo.",
+  "Eso no es una personalización de BlockHost.": "Isso não é uma personalização do BlockHost.",
+  "Tu personalización es muy grande para guardarla. Quita la imagen de fondo y prueba otra vez.": "Sua personalização é grande demais para salvar. Tire a imagem de fundo e tente de novo.",
+  "Ya hay muchos archivos de personalización en tu carpeta de Descargas. Borra los viejos.": "Já há muitos arquivos de personalização na sua pasta Downloads. Apague os antigos.",
   // encabezados de los mensajes largos (se traducen linea por linea)
   "Elige otro de la lista.": "Escolha outro da lista.",
   "abierto no cabe en el disco": "aberto não cabe no disco",

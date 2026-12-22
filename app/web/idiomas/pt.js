@@ -302,7 +302,7 @@ IDIOMAS.agregar("pt", {
   "Con la consola puede hacer cualquier cosa en el juego.": "Com o console pode fazer qualquer coisa no jogo.",
   "Instalar, actualizar y desactivar. No borra.": "Instalar, atualizar e desativar. Não apaga.",
   "Crear, traer, copiar y cambiar de mundo. No borra.": "Criar, trazer, copiar e trocar de mundo. Não apaga.",
-  "Hacer uno y copiarlo a su PC. No restaura.": "Fazer um e copiar para o PC dele. Não restaura.",
+  "Hacer uno ahora. No los copia ni restaura.": "Fazer um agora. Não copia nem restaura.",
   "Ajustes del juego": "Ajustes do jogo",
   "Reglas, dificultad, texturas, mensaje e imagen.": "Regras, dificuldade, texturas, mensagem e imagem.",
   "Reiniciar, prender, apagar y dormir solo.": "Reiniciar, ligar, desligar e dormir sozinho.",

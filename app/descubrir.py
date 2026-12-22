@@ -11,13 +11,17 @@ PUERTO_TLS = 25590
 PUERTO_UDP = 25591
 MAX_PAQUETE = 512
 _BUFFER = 2048  # mayor que MAX_PAQUETE para detectar paquetes largos sin error
+ENTRE_RESPUESTAS_S = 1.0    # a cada direccion se le contesta como mucho una vez por segundo: una busqueda manda 2 o 3 paquetes juntos
+MAX_DIRECCIONES = 1024      # cuantas direcciones se recuerdan para eso
 
 
 class Anunciador:
     """Responde a las búsquedas de otras PCs con los datos de este agente. info(ip de quien pregunta) -> datos, o None para callar."""
 
-    def __init__(self, info, puerto=PUERTO_UDP):
+    def __init__(self, info, puerto=PUERTO_UDP, ahora=time.monotonic):
         self._info = info
+        self._ahora = ahora
+        self._ultima = {}                 # ip -> cuando se le contesto
         self._puerto = puerto
         self._sock = None
         self._hilo = None
@@ -64,11 +68,26 @@ class Anunciador:
         if not (isinstance(msg, dict) and msg.get("blockhost") == "buscar"
                 and msg.get("v") == 1):
             return
+        if not self._toca(origen[0]):
+            return
         info = self._info(origen[0])
         if info is None:                  # a ese no se le contesta (no es su red de casa): como si no estuviera
             return
         resp = {"blockhost": "agente", "v": 1, **info}
         self._sock.sendto(json.dumps(resp).encode("utf-8"), origen)
+
+
+    def _toca(self, ip):
+        """True si a esa direccion ya se le puede contestar otra vez (sin tope, el agente serviria para inundar la red de casa)."""
+        ahora = self._ahora()
+        if ahora - self._ultima.get(ip, float("-inf")) < ENTRE_RESPUESTAS_S:
+            return False
+        if len(self._ultima) >= MAX_DIRECCIONES:
+            self._ultima = {i: t for i, t in self._ultima.items() if ahora - t < ENTRE_RESPUESTAS_S}
+            if len(self._ultima) >= MAX_DIRECCIONES:
+                return False
+        self._ultima[ip] = ahora
+        return True
 
 
 def _ips_propias():

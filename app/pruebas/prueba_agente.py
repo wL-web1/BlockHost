@@ -213,6 +213,19 @@ class PruebaRootConPw(unittest.TestCase):
     def test_root_fuera_de_peticion_no_pide_pw(self):
         self.assertEqual(self.sesion.root("apt-get update"), (1, "", raiz_cliente.NO_REMOTO))
 
+    def test_largo_negativo_o_sin_numero_no_se_lee(self):
+        """Con -1, leer el cuerpo esperaria hasta que la otra punta cierre: una PC con solo mirar llenaria la memoria."""
+        import socket
+        ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+        ctx.check_hostname, ctx.verify_mode = False, ssl.CERT_NONE
+        for ruta in ("/api/accion", "/api/otra"):
+            for largo in ("-1", "abc"):
+                with self.subTest(ruta=ruta, largo=largo), ctx.wrap_socket(socket.create_connection(("127.0.0.1", self.puerto), timeout=5)) as s:
+                    s.sendall(f"POST {ruta} HTTP/1.1\r\nHost: x\r\nContent-Type: application/json\r\nContent-Length: {largo}\r\n"
+                              f"X-BlockHost-Credencial: {self.cred}\r\n\r\n{{}}".encode())
+                    self.assertIn(b" 400 ", s.recv(200).split(b"\r\n", 1)[0] + b" ")
+        self.assertEqual(self.cajas, [])
+
     def test_pw_invalida_se_ignora(self):
         st, r = self._post({"tipo": "x", "pw_root": "a\nb"})
         self.assertTrue(r["pide_pw_root"])
@@ -426,7 +439,7 @@ class PruebaAgente(unittest.TestCase):
         self.assertEqual(frases[:2], ["Le devolvió el acceso a una PC", "Pausó el acceso de una PC"])
 
     def test_pausar_corta_lo_que_estaba_bajando(self):
-        cred = self._con_permiso("ayudante")
+        cred = self._con_permiso("dueno")
         nombre = "novamc-2026-12-17_0300.tar.gz"
         with open(os.path.join(self.casa, "respaldos", nombre), "wb") as f:
             f.truncate(300 << 20)                            # no cabe en la red de una vez: la bajada se queda a medias
@@ -607,6 +620,8 @@ class PruebaAgente(unittest.TestCase):
             f.write(b"datos" * 1000)
         st, datos, _ = self._llamar("GET", "/api/agente/bajar?archivo=" + nombre, cred=self.local["credencial"], crudo=True)
         self.assertEqual((st, datos), (200, b"datos" * 1000))
+        for cred in (self._con_permiso("ayudante", "pc2"), self.estado["pcs"].agregar("m", "M", "medida", list(permisos.INTERRUPTORES))):
+            self.assertEqual(self._llamar("GET", "/api/agente/bajar?archivo=" + nombre, cred=cred, crudo=True)[0], 403)      # lleva la clave de la consola
 
     def test_confirmar_rechaza_si_el_codigo_cambio(self):
         codigo = self.estado["codigos"].nuevo()
