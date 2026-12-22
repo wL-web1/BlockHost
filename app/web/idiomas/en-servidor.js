@@ -1236,9 +1236,6 @@ IDIOMAS.agregar("en", {
   "Cambió los botones propios": "Changed the custom buttons",
   "Cambió los avisos": "Changed the notices",
   "Probó los avisos": "Tested the notices",
-  "Eso no es una personalización de BlockHost.": "That is not a BlockHost customization.",
-  "Tu personalización es muy grande para guardarla. Quita la imagen de fondo y prueba otra vez.": "Your customization is too big to save. Remove the background image and try again.",
-  "Ya hay muchos archivos de personalización en tu carpeta de Descargas. Borra los viejos.": "There are already many customization files in your Downloads folder. Delete the old ones.",
 }, [
   [/^Ponle un nombre al botón, de hasta (\d+) letras\.$/, "Give the button a name, up to $1 letters."],
   [/^Caben hasta (\d+) botones\. Borra alguno\.$/, "Up to $1 buttons fit. Delete one."],
