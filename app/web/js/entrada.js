@@ -105,8 +105,7 @@ $("#bvInstalado").addEventListener("click", () => pantallaControlar(volverAPaso(
 $("#bvIP").addEventListener("click", () => { loginVuelveA = "otra"; $("#lHost").value = ""; $("#lUser").value = ""; bvIrALogin("remoto"); });
 $("#bvAgregar").addEventListener("click", () => { vaciar($("#bvAviso")); bvPaso("pregunta"); });
 $("#bvDescargas").addEventListener("click", () => api("/api/abrir_descargas", {}).then(() => aviso("Abriendo la página de descargas...")).catch(e => aviso(e.message, "mal")));
-const copiarDe = (sel, listo) => navigator.clipboard.writeText($(sel).textContent.trim())
-  .then(() => aviso(listo)).catch(() => aviso("No se pudo copiar. Selecciónalo y cópialo a mano.", "mal"));
+const copiarDe = (sel, listo) => alPortapapeles($(sel).textContent.trim(), listo);
 $("#bvCopiar").addEventListener("click", () => copiarDe("#bvComando", "Comando copiado"));
 $("#bvCopiarDir").addEventListener("click", () => copiarDe("#bvDireccion", "Dirección copiada"));
 document.querySelectorAll("#pantallaBienvenida [data-volver]").forEach(b => b.addEventListener("click", () => bvPaso(b.dataset.volver)));

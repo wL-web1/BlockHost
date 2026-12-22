@@ -3,7 +3,7 @@
 
 // ============================================================ INICIO
 const histCPU = [], histRAM = [];
-const botonCopiar = t => botonIco("copiar", "mini gris", "Copiar " + t, () => navigator.clipboard.writeText(t).then(() => aviso("Copiado: " + t)));
+const botonCopiar = t => botonIco("copiar", "mini gris", "Copiar " + t, () => alPortapapeles(t, "Copiado: " + t));
 const ESTADOS_SRV = { linea: ["ok", "Prendido"], lento: ["aviso", "Responde lento"], durmiendo: ["dormido", "Durmiendo"],
   despertando: ["aviso", "Despertando"], iniciando: ["aviso", "Prendiendo"], apagado: ["critico", "Apagado"] };
 definir("inicio", {
@@ -160,7 +160,7 @@ definir("inicio", {
       "", "Registro (sin IPs ni contraseñas):", "```", d.registro || "(vacío)", "```"].join("\n");
   },
   copiarAyuda() {
-    navigator.clipboard.writeText(this.textoAyuda()).then(() => aviso("Copiado. Pégalo en Discord o donde pidas ayuda. Ya no tiene IPs ni contraseñas."));
+    return alPortapapeles(this.textoAyuda(), "Copiado. Pégalo en Discord o donde pidas ayuda. Ya no tiene IPs ni contraseñas.");
   },
   verRegistro() {
     const d = this.d || {};
@@ -369,7 +369,6 @@ const Guia = {
     vaciar(ini.pasos, ini.pasosCaja);
   },
   verTarjeta(e) { if (e) { e.scrollIntoView({ behavior: menosMovimiento() ? "auto" : "smooth", block: "start" }); e.classList.remove("resalta"); void e.offsetWidth; e.classList.add("resalta"); } },
-  irAyuda(id) { irA("ayuda"); setTimeout(() => this.verTarjeta(document.getElementById(id)), 60); },
   async prenderPC() {
     const ag = sesionInfo.agente;
     if (!ag || !ag.id || ag.id === "local") return prenderPC();

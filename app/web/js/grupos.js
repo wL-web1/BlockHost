@@ -21,9 +21,12 @@ const PaginaGrupos = {
       this.estado, Object.values(this.cajas), resultado(this.salida));
     this.menuCat = el("div", {}, arriba, this.rejilla);
     vaciar(r, this.menuCat, this.vistaCat);
-    document.addEventListener("keydown", ev => {
-      if (ev.key === "Escape" && actual === this.nombre && this.cat && $("#cubiertaModal").classList.contains("oculto")) { this.abrir(null); ev.preventDefault(); }
-    });
+    if (!this.escuchaEsc) {             // armar otra vez no suma otro: se escucha una sola vez por pagina
+      this.escuchaEsc = true;
+      document.addEventListener("keydown", ev => {
+        if (ev.key === "Escape" && actual === this.nombre && this.cat && $("#cubiertaModal").classList.contains("oculto")) { this.abrir(null); ev.preventDefault(); }
+      });
+    }
     this.repasar();
     this.abrir(sessionStorage.getItem("grupo-" + this.nombre), true);
   },

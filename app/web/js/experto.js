@@ -1,4 +1,5 @@
-/* La pantalla "Todos los ajustes" (en Ajustes > Servidor de Minecraft > Más opciones). Ya no hay modo simple ni experto:
+/* La pantalla "Todos los ajustes" (en Ajustes > Servidor de Minecraft > Más opciones). El nombre del archivo viene del modo experto
+   de antes, que ya no existe: no hay modo simple ni experto,
    lo que se usa poco queda plegado en "Más opciones" (masOpciones, navegacion.js). */
 "use strict";
 

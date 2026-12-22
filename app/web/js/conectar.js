@@ -226,7 +226,6 @@ async function permitirConCodigo() {
 }
 // --- Ayudantes -> "Agregar otra PC": una invitacion. El codigo deja pedir entrar; entra quien el dueño acepte
 const estaPCDaCodigos = () => !!(infoLogin.agente_local && infoLogin.agente_local.activo);
-const puedeDarCodigos = () => !!(infoLogin.puede_windows || infoLogin.puede_local) && ["windows", "linux"].includes(infoLogin.sistema);
 // la primera vez, esta PC se prepara para dar codigos (en Linux pide la contrasena una sola vez)
 async function prepararEstaPC() {
   let r, pw = null;

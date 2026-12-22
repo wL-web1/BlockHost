@@ -1,4 +1,4 @@
-/* Donde va cada cosa. De aqui salen el menu, los grupos de Ajustes y de Servidor, y los atajos a lo que cambio de lugar */
+/* Donde va cada cosa. De aqui salen el menu, los grupos de Ajustes y los atajos a lo que cambio de lugar (ya no hay seccion Servidor) */
 "use strict";
 
 // (id, icono, nombre, clase). Un hueco (null) separa lo del servidor de lo de la app
@@ -14,7 +14,8 @@ const SECCIONES = [
   ["ayuda", "ayuda", "Ayuda"],
   ["ajustes", "engranaje", "Ajustes"]];
 
-// seccion -> (id, icono, nombre, que hay, piezas). Cada pieza la arma su pagina (ajustes.js, servidor.js). Todo lo que se ajusta esta en Ajustes, de 4 a 9 cosas por grupo
+// seccion -> (id, icono, nombre, que hay, piezas). Cada pieza la arma ajustes.js; las del servidor de Minecraft vienen de servidor.js,
+// que ya no es una seccion: solo arma esas piezas. Todo lo que se ajusta esta en Ajustes, de 4 a 9 cosas por grupo
 const GRUPOS = {
   ajustes: [
     ["apariencia", "pincel", "Personalizar", "Colores, fondo, menú, Inicio e idioma", ["apariencia", "fondo", "menu", "tarjetas", "franja", "barra", "copia"]],

@@ -457,6 +457,17 @@ class PruebaFlujos(pi.ConNavegador):
             self.assertIn("Dirección: 192.168.1.50\nPuerto: 19140", g.p.evaluate("window.copiado"))
             self.assertNotIn("joinmc", g.p.evaluate("window.copiado"))
 
+    def test_si_no_se_puede_copiar_lo_dice(self):
+        """El sistema puede negar el portapapeles: entonces se avisa en vez de quedarse callado (o decir Copiado)."""
+        with Panel() as panel, self.navegador.abrir(panel) as g:
+            g.p.evaluate("() => { navigator.clipboard.writeText = () => Promise.reject(new Error('negado')); }")
+            g.tocar(pi.INVITAR)
+            g.tocar("#panelInvitar .btn:has-text('Copiar invitación')")
+            g.p.locator("#avisos .aviso.mal", has_text="No se pudo copiar").wait_for(timeout=3000)
+            self.assertEqual(g.p.locator("#avisos .aviso.bien", has_text="copiada").count(), 0)
+            g.p.evaluate("() => { delete navigator.clipboard; Object.defineProperty(navigator, 'clipboard', { value: undefined, configurable: true }); }")
+            self.assertFalse(g.p.evaluate("alPortapapeles('x', 'Copiado.')"))         # sin portapapeles tampoco revienta
+
     def test_sin_consola_y_celular_no_hay_qr_y_se_activa_desde_ahi(self):
         with Panel() as panel, self.navegador.abrir(panel) as g:
             for paso in pi.CELULAR:

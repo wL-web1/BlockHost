@@ -144,7 +144,7 @@ definir("rendimiento", {
         fila("Proceso padre", padre ? `${padre.nombre} (${padre.pid})` : p.ppid),
         fila("Procesos hijos", hijos.length ? hijos.map(x => `${x.nombre} (${x.pid})`).join(", ") : "ninguno")),
       el("div", { class: "cmdbox" }, p.cmd),
-      el("div", { class: "grupo-btn" }, boton("Copiar comando", "copiar", "gris mini", () => navigator.clipboard.writeText(p.cmd).then(() => aviso("Comando copiado.")))),
+      el("div", { class: "grupo-btn" }, boton("Copiar comando", "copiar", "gris mini", () => alPortapapeles(p.cmd, "Comando copiado."))),
       el("div", { class: "muted peq separado" }, "Acciones" + n),
       el("div", { class: "grupo-btn" },
         boton("Finalizar", "stop", "naranja mini", () => this.matar(15)),

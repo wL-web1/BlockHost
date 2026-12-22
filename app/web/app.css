@@ -142,7 +142,6 @@ img { display: block; }
 .der { margin-left: auto; }
 .separado { margin-top: var(--e-3); }
 .txt-peligro { color: var(--peligro); }
-.txt-ok { color: var(--ok); }
 .columna { display: flex; flex-direction: column; gap: var(--e-3); min-width: 0; }
 .columna.apretada { gap: 2px; }
 .grupo-btn { display: flex; align-items: center; gap: var(--e-2); flex-wrap: wrap; }
@@ -343,8 +342,6 @@ label.ctl:hover, .ctl-boton:hover { border-color: var(--borde-fuerte); }
 .pie-cat { display: flex; align-items: center; gap: 10px; }
 
 /* categorias de Ajustes */
-.modo-ver { display: flex; align-items: center; flex-wrap: wrap; gap: var(--e-2) var(--e-4); margin-bottom: var(--e-4); }
-.modo-ver .segmentos { width: 240px; }
 .todos-ajustes .fila-item > :is(input[type=text], select, .ctl-dato) { width: 45%; }
 .todos-ajustes .ctl-dato { text-align: right; overflow-wrap: anywhere; }
 .todos-ajustes code { overflow-wrap: anywhere; }
@@ -647,7 +644,6 @@ td.cmd { max-width: 300px; overflow: hidden; text-overflow: ellipsis; color: var
 .qr path { fill: var(--qr-tinta); }
 .lista-simple { margin: 0; padding-left: var(--e-5); display: flex; flex-direction: column; gap: var(--e-1); }
 @media (max-width: 760px) { .invitacion { flex-direction: column; align-items: stretch; } .qr-caja { align-self: flex-start; } }
-.cab-invitar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--e-3); }
 .panel-invitar { gap: var(--e-6); }
 .dir-puerto { white-space: nowrap; }
 .dir-puerto b { color: var(--texto); font-variant-numeric: tabular-nums; }
@@ -896,7 +892,6 @@ body:not(.modo-windows) .solo-windows, body.modo-agente .solo-aqui { display: no
 .opcion-pc { display: flex; flex-direction: column; gap: 4px; margin-bottom: 10px; }
 .opcion-pc > p { margin: 0 2px; }
 .medida .opcion-pc { margin-bottom: 0; }
-.fila-diario { margin-bottom: 4px; }
 .banner-act { width: 100%; display: flex; align-items: center; gap: var(--e-3); padding: var(--e-3) var(--e-4); border-radius: var(--r-item); background: var(--sup);
   border: 1px solid var(--borde-fuerte); box-shadow: var(--sombra-3); animation: banner-entra var(--medio) var(--ease); }
 .banner-act .fila-item-txt { display: flex; flex-direction: column; min-width: 0; flex: 1; }
@@ -1268,7 +1263,6 @@ body[data-movimiento=menos] :is(.girando, .btn.ocupado::after) { animation: gira
 .lista-gustos .fila-item-txt { flex: 1 1 auto; }
 .lista-gustos .segmentos { flex: none; }
 .lista-gustos .pill { flex: none; }
-.lista-gustos .mover-hueco { width: calc(2 * var(--h-mini) + var(--e-2)); flex: none; }
 
 /* ================================================================ Tu servidor, tu marca (js/marca.js) */
 :root { --juego-fondo: #202020; --juego-nombre: #ffffff; --juego-borde: rgba(128, 128, 128, .55); }      /* la lista de servidores de Minecraft: igual en los dos temas */

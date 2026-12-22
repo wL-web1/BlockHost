@@ -28,7 +28,7 @@ const Cambio = {
     $("#esquina").append(el("div", { id: "bannerCambio", class: "banner-act quieren", role: "status" }, orbe("red", ""), el("div", { class: "columna apretada" },
       el("div", { class: "fila-item-txt" }, el("b", {}, "Tu dirección de internet cambió"), el("span", { class: "muted peq" }, "Mándales la nueva a tus amigos. La de antes ya no sirve.")),
       dicho.nuevas.map(d => el("div", { class: "quieren-fila" }, el("span", { class: "muted peq", "data-no-tr": "" }, nombreDir(d)), el("code", { class: "dir-valor" }, completa(d)),
-        el("span", { class: "grupo-btn" }, boton("Copiar", "copiar", "mini", () => navigator.clipboard.writeText(completa(d)).then(() => aviso("Copiado: " + completa(d))))))),
+        el("span", { class: "grupo-btn" }, boton("Copiar", "copiar", "mini", () => alPortapapeles(completa(d), "Copiado: " + completa(d)))))),
       dicho.aMano ? el("span", { class: "muted peq" }, "La que escribiste a mano no se tocó. Cámbiala en Inicio.") : null,
       el("div", { class: "grupo-btn" }, soyDueno() ? boton("Usar un nombre fijo gratis", "enlace", "mini", () => Fijo.verPasos()) : null,
         boton("Cerrar", "x", "mini gris", () => this.cerrar())))));

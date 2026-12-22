@@ -119,8 +119,7 @@ definir("invitar", {
     const v = ((ultimoEstado || {}).minecraft || {}).estado || {}, nombre = (PAGINAS.inicio.p || {}).nombre;
     const lineas = [tr(`Entra a mi servidor de Minecraft: ${nombre && nombre !== "Mi servidor" ? nombre : tr("Mi servidor")}`), tr("Dirección:") + " " + dir,
       ...(puerto ? [tr("Puerto:") + " " + puerto, tr("En Minecraft: Jugar, Servidores, Agregar servidor.")] : [v.version ? tr("Versión:") + " " + v.version : "", ...ParaJugar.lineas()])];
-    await navigator.clipboard.writeText(lineas.filter(Boolean).join("\n"));
-    aviso("Invitación copiada. Pégala en el chat con tus amigos.");
+    await alPortapapeles(lineas.filter(Boolean).join("\n"), "Invitación copiada. Pégala en el chat con tus amigos.");
   },
   async porQue() {
     vaciar(this.causas, el("p", { class: "muted" }, el("span", { class: "girando" }), " Buscando la causa..."));

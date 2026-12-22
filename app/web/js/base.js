@@ -159,6 +159,9 @@ function conEspera(b, fn) {
   });
   return b;
 }
+// copia al portapapeles y lo dice; si el sistema no deja, pide copiarlo a mano. La promesa da true si se copio
+const alPortapapeles = (texto, listo) => Promise.resolve().then(() => navigator.clipboard.writeText(texto))
+  .then(() => { if (listo) aviso(listo); return true; }, () => { aviso("No se pudo copiar. Selecciónalo y cópialo a mano.", "mal"); return false; });
 const botonIco = (icono, clase, titulo, onclick) => conEspera(el("button", { class: "btn btn-solo " + (clase || ""), type: "button", title: titulo, "aria-label": titulo }, ico(icono)), onclick);
 const boton = (texto, icono, clase, onclick) => conEspera(el("button", { class: "btn " + (clase || ""), type: "button" }, icono ? ico(icono) : null, texto), onclick);
 // interruptor plano (checkbox con rol de switch)

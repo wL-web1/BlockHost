@@ -15,7 +15,7 @@ definir("ayuda", {
       el("pre", { class: "registro-diag", "data-no-tr": "", tabindex: "0", role: "group", "aria-label": "Reporte" }, r.texto)),
       [{ texto: "Cerrar", clase: "gris", valor: null }, { texto: "Copiar", clase: "gris", icono: "copiar", valor: "copiar" },
         { texto: "Guardar archivo", icono: "descarga", valor: "guardar" }]);
-    if (que === "copiar") return navigator.clipboard.writeText(r.texto).then(() => aviso("Copiado. Pégalo donde pidas ayuda."));
+    if (que === "copiar") return alPortapapeles(r.texto, "Copiado. Pégalo donde pidas ayuda.");
     if (que !== "guardar") return;
     const g = await api("/api/reporte", { guardar: true }).catch(e => ({ error: e.message }));
     if (!g.ok) return aviso(g.error || "No se pudo guardar el reporte.", "mal");
@@ -36,9 +36,12 @@ definir("ayuda", {
     this.cuerpo = el("section", { class: "tarjeta tema-ayuda", id: "temaAyuda" });
     this.vista = el("div", { class: "vista-cat oculto" }, el("div", { class: "sub-cab" }, boton("Volver", "volver", "gris", () => this.abrir(null)), this.titulo), this.cuerpo);
     vaciar(r, this.lista, this.vista);
-    document.addEventListener("keydown", ev => {
-      if (ev.key === "Escape" && actual === "ayuda" && this.tema && $("#cubiertaModal").classList.contains("oculto")) { this.abrir(null); ev.preventDefault(); }
-    });
+    if (!this.escuchaEsc) {             // crear otra vez no suma otro: se escucha una sola vez
+      this.escuchaEsc = true;
+      document.addEventListener("keydown", ev => {
+        if (ev.key === "Escape" && actual === "ayuda" && this.tema && $("#cubiertaModal").classList.contains("oculto")) { this.abrir(null); ev.preventDefault(); }
+      });
+    }
   },
   abrir(id, sinFoco) {
     const antes = this.tema, t = this.filas.find(x => x.id === id);

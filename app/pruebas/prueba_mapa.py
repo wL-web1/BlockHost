@@ -98,6 +98,28 @@ class PruebaMapa(pi.ConNavegador):
                     self.assertTrue(g.p.locator(destino).first.is_visible())
             self.assertEqual(g.problemas(), [])
 
+    def test_cada_seccion_queda_marcada_en_el_menu(self):
+        """Consola es su propia entrada del menu: al abrirla queda marcada (y la lee asi un lector de pantalla)."""
+        with Panel() as panel, self.navegador.abrir(panel) as g:
+            for sec in ("consola", "inicio", "ajustes"):
+                with self.subTest(sec):
+                    self.ir(g, sec)
+                    marcados = g.p.evaluate("() => [...document.querySelectorAll('#menu button[aria-current=page]')].map(b => b.dataset.pag)")
+                    self.assertEqual(marcados, [sec])
+                    self.assertEqual(g.p.locator("#menu button.activo").count(), 1)
+
+    def test_armar_otra_vez_no_suma_otro_esc(self):
+        """Esc = Volver se escucha una sola vez por pagina, aunque la pagina se vuelva a armar."""
+        with Panel() as panel, self.navegador.abrir(panel) as g:
+            nuevos = g.p.evaluate("""() => { let n = 0; const antes = document.addEventListener;
+              document.addEventListener = function (tipo, ...resto) { if (tipo === 'keydown') n++; return antes.call(this, tipo, ...resto); };
+              try { PAGINAS.ajustes.crear(PAGINAS.ajustes.raiz); PAGINAS.ayuda.crear(PAGINAS.ayuda.raiz); } finally { document.addEventListener = antes; }
+              return n; }""")
+            self.assertEqual(nuevos, 0)
+            self.ir(g, "ajustes/chat")
+            g.p.keyboard.press("Escape")
+            self.assertTrue(g.p.locator("#pag-ajustes .categorias").is_visible())
+
     def test_un_atajo_a_algo_que_esta_abajo_lo_deja_a_la_vista(self):
         with Panel() as panel, self.navegador.abrir(panel) as g:
             self.ir(g, "ajustes/chat")

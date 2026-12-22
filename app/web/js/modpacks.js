@@ -92,8 +92,7 @@ const ParaJugar = {
       pie(boton("Copiar pasos", "copiar", "", () => this.copiarPasos()))];
   },
   async copiarPasos() {
-    await navigator.clipboard.writeText(this.PASOS_AMIGO.map((p, i) => `${i + 1}. ${tr(p)}`).join("\n"));
-    aviso("Pasos copiados. Pégalos en el chat con tus amigos.");
+    await alPortapapeles(this.PASOS_AMIGO.map((p, i) => `${i + 1}. ${tr(p)}`).join("\n"), "Pasos copiados. Pégalos en el chat con tus amigos.");
   },
   fila(nombre, detalle, enlace) {
     return el("div", { class: "fila-dir" }, el("div", { class: "dir-txt" }, el("b", { "data-no-tr": "" }, nombre), detalle ? crudo(detalle, "muted peq") : null),

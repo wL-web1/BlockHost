@@ -13,7 +13,7 @@ function irA(nombre) {
   const cambio = sec !== actual;
   actual = sec;
   if (sub && PAGINAS[sec].abrir) PAGINAS[sec].abrir(sub, true);
-  document.querySelectorAll("#menu button[data-pag]").forEach(b => { const si = b.dataset.pag === (sec === "consola" ? "servidor" : sec);      // la consola se abre desde Servidor
+  document.querySelectorAll("#menu button[data-pag]").forEach(b => { const si = b.dataset.pag === sec;
      b.classList.toggle("activo", si); if (si) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current"); });
   titular(TITULOS[sec]);
   document.querySelectorAll(".pagina").forEach(p => p.classList.toggle("visible", p.id === "pag-" + sec));
@@ -62,8 +62,6 @@ function animarEntrada(e, clase) {
 }
 // fila de acciones arriba de una pagina (el titulo grande ya esta en la barra superior)
 const barraPag = (...hijos) => el("div", { class: "barra-pag" }, ...hijos);
-const subEncabezado = (sub, ...extra) => extra.length ? barraPag(el("span", { class: "espacio" }), ...extra) : null;
-const encabezado = (titulo, sub, ...extra) => extra.length ? barraPag(el("span", { class: "espacio" }), ...extra) : null;
 const botonInvitar = () => boton("Invitar amigos", "jugadores", "mini", () => irA("invitar"));
 // agrupa lo secundario en un desplegable para que la pagina no se vea cargada
 const masDetalles = (titulo, ...hijos) => el("details", { class: "mas-detalles" }, el("summary", {}, ico("flecha", "flechita"), titulo), el("div", { class: "mas-cuerpo" }, ...hijos));
