@@ -18,7 +18,7 @@ definir("jugadores", {
     this.paneles = {
       conectados: el("div", { class: "panel", id: "jp-conectados", role: "tabpanel", "aria-labelledby": "tab-conectados" }, this.res,
         el("section", { class: "tarjeta" }, h3(0, 0, "Jugando ahora", el("span", { class: "acciones" },
-          boton("Mensaje a todos", "mensaje", "mini gris pide-jugadores", () => this.mensaje(true)), boton("Comandos", "consola", "mini gris solo-experto pide-consola", () => irA("consola")))), this.conect),
+          boton("Mensaje a todos", "mensaje", "mini gris pide-jugadores", () => this.mensaje(true)), boton("Comandos", "consola", "mini gris pide-consola", () => irA("consola")))), this.conect),
         this.cajaAct = el("section", { class: "tarjeta oculto" }, h3(0, 0, "Entradas y salidas de hoy"), this.act)),
       lista: el("div", { class: "panel", id: "jp-lista", role: "tabpanel", "aria-labelledby": "tab-lista" },
         el("section", { class: "tarjeta" }, h3(0, 0, "Lista blanca", el("span", { class: "acciones" }, ayWl.boton, this.wlBoton, boton("Agregar", "mas", "mini pide-jugadores", () => this.wlAgregar()))),

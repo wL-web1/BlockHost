@@ -67,6 +67,8 @@ const encabezado = (titulo, sub, ...extra) => extra.length ? barraPag(el("span",
 const botonInvitar = () => boton("Invitar amigos", "jugadores", "mini", () => irA("invitar"));
 // agrupa lo secundario en un desplegable para que la pagina no se vea cargada
 const masDetalles = (titulo, ...hijos) => el("details", { class: "mas-detalles" }, el("summary", {}, ico("flecha", "flechita"), titulo), el("div", { class: "mas-cuerpo" }, ...hijos));
+// lo que se usa poco, plegado al final de su grupo: ya no hay modo experto que lo esconda
+const masOpciones = (...hijos) => { const d = masDetalles("Más opciones", ...hijos); d.classList.add("mas-opciones"); return d; };
 async function jugadoresConocidos() {
   if (!ultimosJugadores) ultimosJugadores = await api("/api/jugadores");
   const j = ultimosJugadores;

@@ -4,7 +4,7 @@
 definir("ajustes", {
   ...PaginaGrupos,
   ...PiezasServidor,
-  crear(r) { this.armar(r, Modo.selector()); },
+  crear(r) { this.armar(r); },
   piezas() {
     // apariencia
     this.temaBtns = {};

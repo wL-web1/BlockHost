@@ -11,7 +11,9 @@ const PaginaGrupos = {
     this.estado = el("div"); this.salida = nuevaSalida(); this.leidas = new Set();
     this.lista = this.piezas(); this.grupos = GRUPOS[this.nombre];
     for (const [id, p] of Object.entries(this.lista)) p.nodo = el("section", { class: ("cat-panel pieza " + (p.clase || "")).trim(), "data-cat": id }, p.titulo ? el("h3", { class: "sub-seccion" }, p.titulo) : null, p.nodos);
-    this.cajas = Object.fromEntries(this.grupos.map(([g, , , , suyas]) => [g, el("div", { class: "vista-cat oculto", "data-grupo": g }, suyas.map(p => this.lista[p].nodo))]));
+    const comunes = suyas => suyas.filter(p => !this.lista[p].avanzada), avanzadas = suyas => suyas.filter(p => this.lista[p].avanzada);
+    this.cajas = Object.fromEntries(this.grupos.map(([g, , , , suyas]) => [g, el("div", { class: "vista-cat oculto", "data-grupo": g }, comunes(suyas).map(p => this.lista[p].nodo),
+      avanzadas(suyas).length ? masOpciones(avanzadas(suyas).map(p => this.lista[p].nodo)) : null)]));
     this.rejilla = el("div", { class: "categorias" }, this.grupos.map(([g, icono, titulo, texto]) => el("button", { type: "button", class: "categoria", "data-cat": g, onclick: () => this.abrir(g) },
       el("span", { class: "categoria-ico" }, ico(icono)), el("span", { class: "categoria-txt" }, el("b", {}, titulo), el("span", {}, texto)), ico("flecha", "categoria-flecha"))));
     this.titulo = el("h2", { class: "sub-titulo" });
@@ -29,8 +31,10 @@ const PaginaGrupos = {
   // segun el permiso, la PC y el modo: un grupo sin nada adentro no sale, y con una sola pieza su titulo sobra
   repasar() {
     for (const [g, , , , suyas] of this.grupos) {
-      const vistas = this.visibles(g), quedan = suyas.length ? vistas.length : Modo.experto() && puedo("consola") ? 1 : 0;
+      const vistas = this.visibles(g), quedan = vistas.length;
       for (const p of suyas) this.lista[p].nodo.classList.toggle("primera", p === vistas[0]);
+      const mas = this.cajas[g].querySelector(".mas-opciones");
+      if (mas) mas.classList.toggle("oculto", !vistas.some(p => this.lista[p].avanzada));
       this.rejilla.querySelector(`[data-cat=${g}]`).classList.toggle("oculto", !quedan);
       this.cajas[g].classList.toggle("una-pieza", quedan === 1);
     }
@@ -38,9 +42,9 @@ const PaginaGrupos = {
   alEntrar() { this.leidas.clear(); this.repasar(); if (this.cat && !this.visibles(this.cat).length) this.abrir(null, true); },
   // `v`: un grupo, o una pieza (se abre su grupo y se baja hasta ella)
   abrir(v, sinCargar) {
-    if (v === "consola" && this.cajas.consola) { if (!sinCargar) irA("consola"); return; }
     const pieza = !this.cajas[v] && this.lista[v] ? v : null, g = pieza ? this.grupos.find(x => x[4].includes(pieza))[0] : this.cajas[v] ? v : null;
     const antes = this.cat; this.cat = g; this.leidas.clear();
+    if (pieza && this.lista[pieza].avanzada) this.lista[pieza].nodo.closest("details").open = true;
     for (const p of Object.values(this.lista)) p.nodo.classList.remove("oculto");
     this.repasar();
     if (g) sessionStorage.setItem("grupo-" + this.nombre, g); else sessionStorage.removeItem("grupo-" + this.nombre);

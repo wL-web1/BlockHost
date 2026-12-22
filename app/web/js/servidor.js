@@ -19,10 +19,10 @@ const PiezasServidor = {
           botonGrande("cubo", "Crear uno con un modpack", "Muchos mods ya juntos", "", () => this.crearOtro(3)),
           botonGrande("carpeta", "Traer uno que ya tengo", "Una carpeta de servidor o un mundo en zip", "solo-aqui", () => this.crearOtro(4))),
         nota("Al crear o traer otro, el que ya tienes se guarda aparte. No se borra.")], cargar: () => this.pintarVersion() },
-      loader: { titulo: "Fabric Loader", clase: "solo-dueno solo-experto", nodos: this.loader, cargar: () => this.cargarLoader() },
+      loader: { titulo: "Fabric Loader", clase: "solo-dueno", avanzada: true, nodos: this.loader, cargar: () => this.cargarLoader() },
       ram: { titulo: "Memoria RAM", clase: "solo-dueno", nodos: [alerta("INFO", "Este cambio reinicia el servidor", "Tú eliges: ahora, cuando no haya nadie o más tarde."), this.ram], cargar: () => this.cargarRam() },
-      distancias: { titulo: "Hasta dónde se ve", clase: "solo-experto pide-ajustes", nodos: [this.distancias.caja, nota("Menos distancia es menos trabajo para la PC.")], cargar: () => this.distancias.cargar() },
-      rendimiento: { titulo: "Cómo va la PC, a fondo", clase: "solo-experto pide-revisar", nodos: $("#pag-rendimiento"), cargar: () => PAGINAS.rendimiento.pausado ? null : PAGINAS.rendimiento.cargar(), cada: () => PAGINAS.rendimiento.cada() },
+      distancias: { titulo: "Hasta dónde se ve", clase: "pide-ajustes", avanzada: true, nodos: [this.distancias.caja, nota("Menos distancia es menos trabajo para la PC.")], cargar: () => this.distancias.cargar() },
+      rendimiento: { titulo: "Cómo va la PC, a fondo", clase: "pide-revisar", avanzada: true, nodos: $("#pag-rendimiento"), cargar: () => PAGINAS.rendimiento.pausado ? null : PAGINAS.rendimiento.cargar(), cada: () => PAGINAS.rendimiento.cada() },
       horarios: { titulo: "Horarios", nodos: Horarios.panel(), cargar: () => Horarios.cargar() },
       dormido: { titulo: "Servidor dormido", clase: "pide-horarios", nodos: this.cajaDormido, cargar: () => this.cargarDormido() },
       identidad: { titulo: "En la lista de servidores", clase: "pide-ajustes", nodos: [el("div", { class: "fila-icono" }, el("span", { class: "icono-servidor" }, this.iconoImg),
@@ -35,8 +35,8 @@ const PiezasServidor = {
           botonGrande("reiniciar", "Reiniciar la PC", "Unos 2 minutos sin servidor", "", () => energiaPC("reboot")),
           botonGrande("energia", "Apagar la PC", "El servidor deja de funcionar", "peligro", () => energiaPC("poweroff"))), nota("Antes se avisa en el chat y el mundo se guarda solo.")] },
       password: { titulo: "Contraseña de la PC", clase: "solo-dueno solo-linux", nodos: this.cajaPw() },
-      todos: { clase: "solo-dueno solo-experto", nodos: TodosLosAjustes.panel(this), cargar: () => TodosLosAjustes.cargar() },
-      archivos: { clase: "solo-dueno solo-experto", nodos: Archivos.panel(), cargar: () => Archivos.cargar() }
+      todos: { clase: "solo-dueno", avanzada: true, nodos: TodosLosAjustes.panel(this), cargar: () => TodosLosAjustes.cargar() },
+      archivos: { clase: "solo-dueno", avanzada: true, nodos: Archivos.panel(), cargar: () => Archivos.cargar() }
     };
   },
   // 1: que quieres jugar, 3: elegir el modpack, 4: traer lo que ya tienes (crear.js)

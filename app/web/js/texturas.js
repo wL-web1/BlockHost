@@ -35,7 +35,7 @@ definir("texturas", {
       el("div", { class: "pide-ajustes" }, masDetalles("Usar un enlace propio",
         el("p", { class: "muted peq" }, "El enlace tiene que descargar el .zip directamente. Dropbox funciona cambiando el final a ?dl=1. Google Drive y MediaFire no funcionan."),
         el("label", { class: "campo" }, el("span", {}, "Enlace de descarga directa"), this.url),
-        el("label", { class: "campo solo-experto" }, el("span", {}, "Firma SHA-1 (opcional)"), this.sha),
+        el("label", { class: "campo" }, el("span", {}, "Huella del archivo (opcional)"), this.sha),
         pie(boton("Usar este enlace", "check", "", () => this.usarEnlace())))),
       resultado(this.salida));
   },

@@ -1,5 +1,6 @@
-"""Modo simple y modo experto, y la pantalla "Todos los ajustes". (Que en simple no salga nada tecnico lo revisa prueba_interfaz.py;
-que el archivo no pierda nada, minipc/pruebas/prueba_mundos_mods.py.)
+"""Ya no hay modo simple ni experto: lo que se usa poco va plegado en "Más opciones" al final de su grupo, y la consola
+esta en el menu. Tambien la pantalla "Todos los ajustes". (Que fuera de "Más opciones" no salga nada tecnico lo revisa
+prueba_interfaz.py; que el archivo no pierda nada, minipc/pruebas/prueba_mundos_mods.py.)
 
     cd app && python -m unittest pruebas.prueba_experto
 """
@@ -9,41 +10,55 @@ import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from falso.panel import Panel  # noqa: E402
-from prueba_interfaz import ConNavegador, ajuste, andar, menu  # noqa: E402
+from prueba_interfaz import AVANZADAS, ConNavegador, ajuste, andar, menu  # noqa: E402
 from prueba_textos import palabras_tecnicas  # noqa: E402
 
-CONSOLA = "#pag-servidor .categoria[data-cat=consola]"
-TODOS = ".categoria[data-cat=todos]"
+TODOS = "[data-cat=todos]"
 
 
-class PruebaModo(ConNavegador):
+class PruebaMasOpciones(ConNavegador):
     def ve(self, g, selector):
         return g.p.locator(selector).first.is_visible()
 
-    def test_el_que_llega_empieza_simple_y_puede_pasar_a_experto(self):
-        with Panel() as panel, self.navegador.abrir(panel, experto=None) as g:
-            g.tocar(menu("servidor"))
-            self.assertFalse(self.ve(g, TODOS) or self.ve(g, CONSOLA))
-            andar(g, (menu("ajustes"), ".modo-ver [data-valor=experto]", menu("servidor")))
-            self.assertTrue(self.ve(g, TODOS) and self.ve(g, CONSOLA))
-            g.p.reload()
-            g.quieta()
-            g.tocar(menu("servidor"))
-            self.assertTrue(self.ve(g, CONSOLA), "se le olvido al abrir otra vez")
-            andar(g, (menu("ajustes"), ".modo-ver [data-valor=simple]", menu("servidor")))
-            self.assertFalse(self.ve(g, TODOS) or self.ve(g, CONSOLA))
+    def test_no_queda_selector_de_modo(self):
+        with Panel() as panel, self.navegador.abrir(panel) as g:
+            g.tocar(menu("ajustes"))
+            self.assertEqual(g.p.locator(".modo-ver, [data-valor=experto], [data-valor=simple]").count(), 0)
+            self.assertEqual(g.p.evaluate("document.body.classList.contains('simple')"), False)
 
-    def test_quien_ya_lo_usaba_no_pierde_la_consola(self):
-        with Panel() as panel, self.navegador.abrir(panel, experto=None) as g:
-            g.p.evaluate("localStorage.removeItem('modo'); localStorage.setItem('bienvenidaVista', '1')")
+    def test_lo_poco_usado_esta_plegado_y_se_abre(self):
+        with Panel() as panel, self.navegador.abrir(panel) as g:
+            andar(g, ajuste("todos")[:2])
+            self.assertFalse(self.ve(g, TODOS))
+            g.tocar("#pag-ajustes [data-grupo=version] .mas-opciones > summary")
+            self.assertTrue(self.ve(g, TODOS))
+
+    def test_cada_pieza_avanzada_se_alcanza(self):
+        with Panel(modo="remoto", fabric_viejo=True) as panel, self.navegador.abrir(panel) as g:
+            for pieza in sorted(AVANZADAS):
+                with self.subTest(pieza):
+                    g.p.evaluate("p => irA('ajustes/' + p)", pieza)
+                    g.quieta()
+                    self.assertTrue(self.ve(g, f".cat-panel[data-cat={pieza}]"), pieza)
+
+    def test_quien_tenia_guardado_el_modo_no_ve_nada_raro(self):
+        with Panel() as panel, self.navegador.abrir(panel) as g:
+            g.p.evaluate("localStorage.setItem('modo', 'simple')")
             g.p.reload()
             g.quieta()
-            g.tocar(menu("servidor"))
-            self.assertTrue(self.ve(g, CONSOLA))
+            self.assertIsNone(g.p.evaluate("localStorage.getItem('modo')"))
+            self.assertTrue(self.ve(g, menu("consola")))
+
+    def test_la_consola_esta_en_el_menu_si_puede_usarla(self):
+        with Panel() as panel, self.navegador.abrir(panel) as g:
+            g.tocar(menu("consola"))
+            g.p.locator(".consola").first.wait_for()
+        with Panel(modo="agente", permiso="mirar") as panel, self.navegador.abrir(panel) as g:
+            self.assertFalse(self.ve(g, menu("consola")))
 
     def test_un_ayudante_no_ve_todos_los_ajustes(self):
         with Panel(modo="agente", permiso="ayudante") as panel, self.navegador.abrir(panel) as g:
-            g.tocar(menu("servidor"))
+            g.tocar(menu("ajustes"))
             self.assertFalse(self.ve(g, TODOS))
 
     def test_palabras_tecnicas(self):

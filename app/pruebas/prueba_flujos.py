@@ -220,7 +220,7 @@ class PruebaFlujos(pi.ConNavegador):
     def test_como_va_la_pc_a_fondo_segun_el_permiso(self):
         """Solo mirar no lo ve ni lo pide; un Ayudante lo ve, pero prender y apagar es solo Minecraft."""
         for permiso, ve, botones in (("mirar", 0, 0), ("ayudante", 1, 1), ("dueno", 1, 2)):
-            with self.subTest(permiso), Panel(modo="agente", permiso=permiso) as panel, self.navegador.abrir(panel, experto=True) as g:
+            with self.subTest(permiso), Panel(modo="agente", permiso=permiso) as panel, self.navegador.abrir(panel) as g:
                 g.p.evaluate("() => irA('ajustes/ram')")
                 g.quieta()
                 g.p.evaluate("() => PAGINAS.rendimiento.pintarEstado({ servicios: { minecraft: { activo: true }, playit: { activo: true } } })")
@@ -250,7 +250,7 @@ class PruebaFlujos(pi.ConNavegador):
     def test_cada_interruptor_ensena_lo_suyo_y_nada_mas(self):
         """La PC falsa contesta 403 como la de verdad (permisos.py): ninguna pantalla pide ni ofrece lo que esa persona no puede."""
         for uno in permisos.INTERRUPTORES:
-            with self.subTest(uno), Panel(modo="agente", permiso="medida", medida=[uno]) as panel, self.navegador.abrir(panel, experto=True) as g:
+            with self.subTest(uno), Panel(modo="agente", permiso="medida", medida=[uno]) as panel, self.navegador.abrir(panel) as g:
                 visto = set()
                 for pagina in ("inicio", "jugadores/conectados", "jugadores/lista", "jugadores/roles", "jugadores/invitar", "mundo/mundos", "mundo/reglas", "contenido/mods",
                                "contenido/texturas", "deshacer", "ajustes/horarios", "ajustes/identidad"):
@@ -262,7 +262,7 @@ class PruebaFlujos(pi.ConNavegador):
                 self.assertEqual(g.problemas(), [])
 
     def test_elegir_como_se_hacen_los_respaldos(self):
-        with Panel() as panel, self.navegador.abrir(panel, experto=False) as g:
+        with Panel() as panel, self.navegador.abrir(panel) as g:
             pedidos = lambda: [{k: v for k, v in c.items() if k != "tipo"} for c in panel.enviadas("/api/accion")]
             g.tocar(pi.menu("deshacer"))
             g.tocar("#pag-copias .alerta .btn")                       # el aviso lleva a Lugares
@@ -293,9 +293,9 @@ class PruebaFlujos(pi.ConNavegador):
             self.assertEqual(pedidos()[-1], {"cambios": {"respaldo_diario": True, "hora_respaldo": "21:30"}})
             self.assertEqual(g.problemas(), [])
 
-    def test_agregar_un_servidor_propio_en_experto(self):
-        with Panel() as panel, self.navegador.abrir(panel, experto=True) as g:
-            pi.andar(g, (pi.menu("deshacer"), "#tab-lugares", "#pag-lugares .barra-pag .btn.solo-dueno", "#modal .ctl-boton.solo-experto"))
+    def test_agregar_un_servidor_propio(self):
+        with Panel() as panel, self.navegador.abrir(panel) as g:
+            pi.andar(g, (pi.menu("deshacer"), "#tab-lugares", "#pag-lugares .barra-pag .btn.solo-dueno", "#modal .ctl-boton[data-que=remoto]"))
             campo = lambda n: g.p.locator("#modal input:visible").nth(n)
             campo(0).fill("https://nube.ejemplo.com")
             campo(1).fill("ana")
@@ -333,7 +333,7 @@ class PruebaFlujos(pi.ConNavegador):
         with Panel(tipo="paper", novedades=pi.NUEVAS) as panel, self.navegador.abrir(panel) as g:
             g.tocar(pi.menu("contenido"))
             self.assertEqual(g.p.locator("#tab-mods").inner_text(), "Plugins")
-            self.assertEqual(g.p.locator("#pag-mods .btn", has_text="Fabric Loader").and_(g.p.locator(":visible")).count(), 0)
+            self.assertEqual(g.p.locator("#pag-mods .btn", has_text="Cargador de mods").and_(g.p.locator(":visible")).count(), 0)
             g.tocar("#pag-mods .btn:has-text('Actualizar todo')")
             g.tocar(CONFIRMAR)
             g.p.locator("#pag-mods h3", has_text="actualizaciones").wait_for(state="detached")

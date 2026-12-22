@@ -3,6 +3,9 @@
 "use strict";
 // selector de idioma (Ajustes > Apariencia y pantallas de entrada)
 IDIOMAS.agregar("pt", {
+  "tema oscuro, claro, colores, inglés, portugués, tamaño de letra": "tema escuro, claro, cores, inglês, português, tamanho da letra",
+  "Cargador de mods": "Carregador de mods",
+  "Huella del archivo (opcional)": "Impressão do arquivo (opcional)",
   "Personalizar": "Personalizar",
   "Servidor de Minecraft": "Servidor de Minecraft",
   "Versión, nombre e imagen, y todos sus ajustes": "Versão, nome e imagem, e todos os seus ajustes",
@@ -336,7 +339,6 @@ IDIOMAS.agregar("pt", {
   "energía": "energia",
   "apagar solo, ahorrar luz, sin jugadores": "desligar sozinho, economizar luz, sem jogadores",
   "reiniciar solo, prender solo, programar": "reiniciar sozinho, ligar sozinho, programar",
-  "tema oscuro, claro, colores, inglés, portugués, tamaño de letra, modo experto": "tema escuro, claro, cores, inglês, espanhol, português, tamanho da letra, modo avançado",
   "discord, notificaciones": "discord, notificações",
   "pin, bloquear, contraseña, revisar": "pin, bloquear, senha, verificar",
   "cambiar de servidor, salir, actualizar blockhost, versión de blockhost": "trocar de servidor, sair, atualizar blockhost, versão do blockhost",
@@ -1319,7 +1321,6 @@ IDIOMAS.agregar("pt", {
   "Usar un enlace propio": "Usar um link próprio",
   "El enlace tiene que descargar el .zip directamente. Dropbox funciona cambiando el final a ?dl=1. Google Drive y MediaFire no funcionan.": "O link tem que baixar o .zip direto. O Dropbox funciona trocando o final por ?dl=1. Google Drive e MediaFire não funcionam.",
   "Enlace de descarga directa": "Link de download direto",
-  "Firma SHA-1 (opcional)": "Assinatura SHA-1 (opcional)",
   "Usar este enlace": "Usar este link",
   "Enlace propio": "Link próprio",
   "Se pondrá este paquete.": "Este pacote será usado.",

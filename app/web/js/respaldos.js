@@ -1,6 +1,9 @@
 /* Respaldos: los que hay (Respaldos), donde se copian (Lugares) y cuando se hacen solos (Horario) */
 "use strict";
 
+// para encontrar un boton sin depender de su texto ni de su idioma
+const conQue = (e, que) => { e.dataset.que = que; return e; };
+
 const NOMBRES_LUGAR = { usb: n => `USB ${n}`, disco: n => `Disco ${n}`, red: n => `Disco de red ${n}` };
 const Respaldos = {
   ICONO: { usb: "usb", nube: "nube", red: "red", disco: "disco", carpeta: "carpeta", remoto: "servidor" },
@@ -142,7 +145,7 @@ definir("lugares", {
       el("div", { class: "grupo-btn solo-dueno" },
         boton("Copiar ahora", null, "mini gris", () => this.copiar(l)),
         boton("Cuántos guardar", null, "mini gris", () => this.elegirCuantos(l)),
-        ["nube", "remoto"].includes(l.tipo) && !l.candado ? botonIco("candado", "mini gris solo-experto", "Ponerle contraseña", () => this.candado(l)) : null,
+        ["nube", "remoto"].includes(l.tipo) && !l.candado ? conQue(botonIco("candado", "mini gris", "Ponerle contraseña", () => this.candado(l)), "candado") : null,
         botonIco("basura", "mini rojo", "Quitar lugar", () => this.quitar(l))));
   },
   async pedir(datos, exito) { const r = await hacer({ tipo: "lugares_respaldos", ...datos }, exito); if (r.ok) await this.cargar(); return r.ok; },
@@ -160,7 +163,7 @@ definir("lugares", {
         hay.length ? el("p", {}, "Esto encontré en la PC del servidor:") : el("p", {}, "No encontré una USB, otro disco ni una nube. Conéctalo y abre esto otra vez, o escribe la carpeta."),
         hay.map(l => botonGrande(Respaldos.ICONO[l.tipo], crudo(tr(Respaldos.nombre(l))), crudo(l.ruta), "", elige(l.ruta))),
         botonGrande("carpeta", "Otra carpeta o disco de red", "Escribes dónde está", "", elige("otra")),
-        botonGrande("servidor", "Nextcloud, SFTP o S3", "Un servidor tuyo o uno que rentas", "solo-experto", elige("remoto")),
+        conQue(botonGrande("servidor", "Nextcloud, SFTP o S3", "Un servidor tuyo o uno que rentas", "", elige("remoto")), "remoto"),
         el("p", { class: "muted peq" }, "¿Usas Google Drive, OneDrive o Dropbox? Instala su programa en la PC del servidor y su carpeta sale aquí sola.")),
       [{ texto: "Cancelar", clase: "gris", valor: null }]);
     if (v === "remoto") return this.agregarRemoto();

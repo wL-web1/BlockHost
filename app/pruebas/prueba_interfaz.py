@@ -21,12 +21,12 @@ MAS_IDIOMAS = [i for i in extraer_textos.lista() if i not in CON_DOS_TEMAS]
 # ---------------------------------------------------------------- las pantallas
 class Pantalla:
     """`panel`: con que se arma el backend falso. `pasos`: selector que se toca, (selector, texto) que se escribe, o funcion(pagina).
-    `experto`: solo se llega en modo experto; las demas se abren en simple, y ahi no puede salir ninguna palabra tecnica.
+    `avanzado`: se llega abriendo "Más opciones" o es de los que pocos usan; en las demas no puede salir ninguna palabra tecnica.
     `ver`: algo que tiene que estar a la vista al final (si no, la prueba no llego a donde creia)."""
 
-    def __init__(self, zona, nombre, ver, *pasos, angosta=False, esperados=(), experto=False, **panel):
+    def __init__(self, zona, nombre, ver, *pasos, angosta=False, esperados=(), avanzado=False, **panel):
         self.zona, self.nombre, self.ver, self.pasos = zona, nombre, ver, pasos
-        self.angosta, self.esperados, self.panel, self.experto = angosta, esperados, panel, experto
+        self.angosta, self.esperados, self.panel, self.avanzado = angosta, esperados, panel, avanzado
 
     def llegar(self, g):
         g.esperados.update(self.esperados)
@@ -58,11 +58,16 @@ SUELTAS = {"mundo": (menu("ajustes"), "#pag-ajustes .categoria[data-cat=juego]")
            "recorrido": (menu("ayuda"), ".buscar-ayuda .btn")}
 
 
+# las que van plegadas en "Más opciones" al final de su grupo
+AVANZADAS = {"loader", "distancias", "rendimiento", "todos", "archivos"}
+
+
 def ajuste(pieza):
     if pieza in SUELTAS:
         return SUELTAS[pieza]
     seccion, grupo = next((s, g) for s, grupos in GRUPOS.items() for g, piezas in grupos.items() if pieza in piezas)
-    return (menu(seccion), f"#pag-{seccion} .categoria[data-cat={grupo}]")
+    mas = (f"#pag-{seccion} [data-grupo={grupo}] .mas-opciones > summary",) if pieza in AVANZADAS else ()
+    return (menu(seccion), f"#pag-{seccion} .categoria[data-cat={grupo}]", *mas)
 
 
 def codigo(numeros):
@@ -152,7 +157,7 @@ PANTALLAS = (
     Pantalla("inicio", "confirmar", VENTANA, ".hero [data-foco=prender-apagar]", angosta=True),
     Pantalla("inicio", "servidores", VENTANA, "#infoConexion", modo="agente", guardados=("a1b2", "dormida")),
     Pantalla("inicio", "servidores-varios", VENTANA, "#infoConexion", modo="windows", varios=True, guardados=("a1b2",)),
-    Pantalla("inicio", "consola", ".consola", menu("consola"), angosta=True, experto=True),
+    Pantalla("inicio", "consola", ".consola", menu("consola"), angosta=True, avanzado=True),
     Pantalla("inicio", "ayuda-reporte", VENTANA, menu("ayuda"), *REPORTAR),
     Pantalla("inicio", "ayuda", "#temasAyuda", menu("ayuda"), angosta=True),
     Pantalla("inicio", "ayuda-tema", "#temaAyuda", menu("ayuda"), "[data-tema=amigo]", angosta=True),
@@ -196,8 +201,8 @@ PANTALLAS = (
     Pantalla("contenido", "respaldos-lugares", "#pag-lugares .fila-item", *LUGARES_RESPALDO, angosta=True),
     Pantalla("contenido", "respaldos-lugares-vacio", "#pag-lugares .vacio", *LUGARES_RESPALDO, vacio=True),
     Pantalla("contenido", "respaldos-agregar-lugar", VENTANA, *LUGARES_RESPALDO, "#pag-lugares .barra-pag .btn.solo-dueno"),
-    Pantalla("contenido", "respaldos-otro-servidor", VENTANA, *LUGARES_RESPALDO, "#pag-lugares .barra-pag .btn.solo-dueno", "#modal .ctl-boton.solo-experto", experto=True),
-    Pantalla("contenido", "respaldos-contrasena", VENTANA, *LUGARES_RESPALDO, "[data-lugar] .btn.solo-experto", experto=True),
+    Pantalla("contenido", "respaldos-otro-servidor", VENTANA, *LUGARES_RESPALDO, "#pag-lugares .barra-pag .btn.solo-dueno", "#modal .ctl-boton[data-que=remoto]", avanzado=True),
+    Pantalla("contenido", "respaldos-contrasena", VENTANA, *LUGARES_RESPALDO, "[data-lugar] .btn[data-que=candado]", avanzado=True),
     Pantalla("contenido", "respaldos-cuantos", VENTANA, *LUGARES_RESPALDO, "#pag-lugares .fila-item .btn"),
     Pantalla("contenido", "respaldos-horario", "#pag-diario .ctl", menu("deshacer"), "#tab-diario"),
     Pantalla("contenido", "respaldos-de-otro-lugar", VENTANA, menu("deshacer"), "#pag-copias .fila-item:last-child .btn"),
@@ -206,9 +211,9 @@ PANTALLAS = (
     # ---- Ajustes (Windows y Linux no muestran las mismas categorias)
     Pantalla("ajustes", "ajustes", "#pag-ajustes .categorias", menu("ajustes"), angosta=True),
     Pantalla("ajustes", "servidor-version", "[data-cat=version] .ctl-boton", *ajuste("version")),
-    Pantalla("ajustes", "servidor-memoria-experto", "[data-cat=distancias] input", *ajuste("ram"), experto=True),
-    Pantalla("ajustes", "servidor-archivos", "[data-cat=archivos] .fila-item", *ajuste("archivos"), experto=True, angosta=True),
-    Pantalla("ajustes", "servidor-archivo-abierto", ".editor-archivo", *ajuste("archivos"), "[data-cat=archivos] .fila-item .btn", experto=True, angosta=True),
+    Pantalla("ajustes", "servidor-memoria-avanzado", "[data-cat=distancias] input", *ajuste("distancias"), avanzado=True),
+    Pantalla("ajustes", "servidor-archivos", "[data-cat=archivos] .fila-item", *ajuste("archivos"), avanzado=True, angosta=True),
+    Pantalla("ajustes", "servidor-archivo-abierto", ".editor-archivo", *ajuste("archivos"), "[data-cat=archivos] .fila-item .btn", avanzado=True, angosta=True),
     Pantalla("ajustes", "servidor-identidad", ".juego-mensaje", *ajuste("identidad"), angosta=True),
     Pantalla("ajustes", "servidor-linux-pc", "[data-cat=password] input", *ajuste("energia"), modo="remoto", angosta=True),
     Pantalla("contenido", "contenido-modpacks", "#pag-modpacks .btn", menu("contenido"), "#tab-modpacks"),
@@ -235,25 +240,25 @@ PANTALLAS = (
     Pantalla("ajustes", "ajustes-mundo", "#pag-reglas .ajustes-rejilla select", menu("ajustes"), "#pag-ajustes .categoria[data-cat=juego]", angosta=True),
     Pantalla("ajustes", "ajustes-mundo-malo", ".error-campo", menu("ajustes"), "#pag-ajustes .categoria[data-cat=juego]", ("[data-ajuste=max-players]", "0"), "#pag-reglas .pie-cat .btn:last-child", angosta=True),
     Pantalla("ajustes", "ajustes-mundo-imagen", VENTANA, *ajuste("identidad"), "[data-cat=identidad] .fila-icono .btn:has(.icono)"),
-    Pantalla("ajustes", "ajustes-experto", "[data-cat=todos]", *ajuste("todos"), experto=True, angosta=True),
-    Pantalla("ajustes", "ajustes-todos", ".todos-ajustes .fila-item", *ajuste("todos"), experto=True, angosta=True),
-    Pantalla("ajustes", "ajustes-loader", "[data-cat=loader] .ajustes-rejilla", *ajuste("loader"), modo="remoto", experto=True, fabric_viejo=True),
-    Pantalla("ajustes", "ajustes-rendimiento", "#pag-rendimiento .detalle .cmdbox", *ajuste("rendimiento"), "#pag-rendimiento tbody tr", modo="remoto", angosta=True, experto=True),
+    Pantalla("ajustes", "ajustes-experto", "[data-cat=todos]", *ajuste("todos"), avanzado=True, angosta=True),
+    Pantalla("ajustes", "ajustes-todos", ".todos-ajustes .fila-item", *ajuste("todos"), avanzado=True, angosta=True),
+    Pantalla("ajustes", "ajustes-loader", "[data-cat=loader] .ajustes-rejilla", *ajuste("loader"), modo="remoto", avanzado=True, fabric_viejo=True),
+    Pantalla("ajustes", "ajustes-rendimiento", "#pag-rendimiento .detalle .cmdbox", *ajuste("rendimiento"), "#pag-rendimiento tbody tr", modo="remoto", angosta=True, avanzado=True),
     Pantalla("ajustes", "ajustes-seguridad", "#pag-seguridad .alerta", *ajuste("seguridad"), "#pag-seguridad summary", modo="remoto"),
     Pantalla("ajustes", "ajustes-seguridad-windows", "#pag-seguridad .alerta.AVISO .btn", *ajuste("seguridad"), angosta=True),
     Pantalla("ajustes", "ajustes-pin", VENTANA, *ajuste("seguridad"), "#cajaPin .btn"),
     Pantalla("entrada", "pin", "#formPin", pin="4821", angosta=True),
     Pantalla("ajustes", "ajustes-pc", ".opcion-pc", *ajuste("pc")),
     Pantalla("ajustes", "ajustes-dormido-windows", ".fila-dormido", *ajuste("dormido")),
-    Pantalla("ajustes", "ajustes-loader-windows", "[data-cat=loader] .ajustes-rejilla", *ajuste("loader"), experto=True),
-    Pantalla("ajustes", "ajustes-rendimiento-windows", "#pag-rendimiento .detalle .cmdbox", *ajuste("rendimiento"), "#pag-rendimiento tbody tr", experto=True),
+    Pantalla("ajustes", "ajustes-loader-windows", "[data-cat=loader] .ajustes-rejilla", *ajuste("loader"), avanzado=True),
+    Pantalla("ajustes", "ajustes-rendimiento-windows", "#pag-rendimiento .detalle .cmdbox", *ajuste("rendimiento"), "#pag-rendimiento tbody tr", avanzado=True),
     Pantalla("ajustes", "ajustes-otras", "[data-cat=otras] .fila-item", menu("ayudantes"), modo="agente"),
     Pantalla("ajustes", "ajustes-otras-quien", "#bitacora .fila-item", menu("ayudantes"), modo="agente", angosta=True),
     Pantalla("ajustes", "ayudantes-pausa", "[data-cat=otras] .pill.aviso", menu("ayudantes"), "[data-pc=b2] .btn.gris", modo="agente", angosta=True),
     Pantalla("ajustes", "ayudantes-dejar", "#miAcceso .btn", *ajuste("sesion"), modo="agente", permiso="ayudante", angosta=True),
     Pantalla("ajustes", "ajustes-ayudante", "#pag-ajustes .categorias", menu("ajustes"), modo="agente", permiso="ayudante"),
     Pantalla("inicio", "inicio-lento", "#pag-inicio .alerta.AVISO .btn", fluidez="lento", angosta=True),
-    Pantalla("ajustes", "ajustes-rendimiento-justo", "#pag-rendimiento .alerta.AVISO .btn", *ajuste("rendimiento"), modo="remoto", fluidez="justo", experto=True),
+    Pantalla("ajustes", "ajustes-rendimiento-justo", "#pag-rendimiento .alerta.AVISO .btn", *ajuste("rendimiento"), modo="remoto", fluidez="justo", avanzado=True),
     Pantalla("invitar", "invitar-cerrada", "#otraCasa .pie-cat .btn", INVITAR, vacio=True, angosta=True),
     Pantalla("invitar", "invitar-abierta", "#pag-invitar .alerta.OK", INVITAR, paso="abierto"),
     Pantalla("invitar", "invitar-por-que", "#pag-invitar .alerta.AVISO .btn", INVITAR, ("#porQue input", "Beto_99"), "#porQue .btn", paso="abierto", angosta=True),
@@ -317,13 +322,13 @@ class ConNavegador(unittest.TestCase):
         self.assertTrue(pantallas)
         for x in pantallas:
             with self.subTest(pantalla=x.nombre, tema=tema, idioma=idioma), Panel(**x.panel) as panel, \
-                    self.navegador.abrir(panel, tema, idioma, experto=x.experto, **abrir) as g:
+                    self.navegador.abrir(panel, tema, idioma, **abrir) as g:
                 try:
                     x.llegar(g)
                 finally:
                     g.capturar(os.path.join(CAPTURAS, carpeta, x.nombre))      # tambien si fallo: ayuda a ver por que
                 self.assertEqual(g.problemas(), [])
-                if idioma == "es" and not x.experto:
+                if idioma == "es" and not x.avanzado:
                     self.assertEqual(palabras_tecnicas(g.texto()), [], "en modo simple no se habla asi: docs/TEXTOS.md")
 
 

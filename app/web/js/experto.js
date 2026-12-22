@@ -1,29 +1,8 @@
-/* Modo simple y modo experto, y la pantalla "Todos los ajustes" (solo experto).
-   Lo que es solo para expertos lleva la clase solo-experto o su categoria esta en app.css; en simple no se ve. */
+/* La pantalla "Todos los ajustes" (en Ajustes > Servidor de Minecraft > Más opciones). Ya no hay modo simple ni experto:
+   lo que se usa poco queda plegado en "Más opciones" (masOpciones, navegacion.js). */
 "use strict";
 
-const Modo = {
-  experto: () => localStorage.getItem("modo") === "experto",
-  // quien ya usaba BlockHost antes de que hubiera modos no pierde nada de vista; quien llega nuevo empieza simple
-  alAbrir() {
-    if (!localStorage.getItem("modo")) localStorage.setItem("modo", localStorage.getItem("bienvenidaVista") ? "experto" : "simple");
-    this.aplicar();
-  },
-  aplicar() { document.body.classList.toggle("simple", !this.experto()); },
-  poner(modo) { localStorage.setItem("modo", modo); this.aplicar(); repasarGrupos(); },
-  selector() {
-    const texto = el("span", { class: "muted peq" });
-    const caja = el("div", { class: "segmentos", role: "group", "aria-label": "Cuánto se ve" }, [["simple", "Simple"], ["experto", "Experto"]].map(([v, t]) =>
-      el("button", { type: "button", class: "segmento", "data-valor": v, onclick: () => { this.poner(v); marcar(); } }, t)));
-    const marcar = () => {
-      marcarUno(caja, [...caja.children].find(b => b.dataset.valor === (this.experto() ? "experto" : "simple")));
-      texto.textContent = this.experto() ? "Se ve todo: la consola, el rendimiento y cada ajuste." : "Solo lo que se usa casi siempre.";
-    };
-    marcar();
-    return el("div", { class: "modo-ver" }, caja, texto);
-  }
-};
-Modo.alAbrir();
+localStorage.removeItem("modo");          // lo guardaba el selector de antes
 
 const NOTAS_AJUSTE = { "online-mode": "Si lo apagas, cualquiera puede entrar con el nombre de otro." };
 const TodosLosAjustes = {

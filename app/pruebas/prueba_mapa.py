@@ -71,22 +71,18 @@ class PruebaMapa(pi.ConNavegador):
             self.assertEqual({k: v for k, v in veces.items() if len(v) > 1}, {})
 
     def grupos_llenos(self, **conf):
-        experto = conf.pop("experto")
-        with Panel(**conf) as panel, self.navegador.abrir(panel, experto=experto) as g:
+        with Panel(**conf) as panel, self.navegador.abrir(panel) as g:
             for seccion in ("ajustes",):
                 g.tocar(menu(seccion))
                 for grupo in g.p.evaluate("s => [...document.querySelectorAll(`#pag-${s} .categoria`)].filter(e => e.checkVisibility()).map(e => e.dataset.cat)", seccion):
-                    if grupo == "consola":
-                        continue
                     g.tocar(f"#pag-{seccion} .categoria[data-cat={grupo}]")
                     self.assertGreaterEqual(g.p.evaluate(CUENTA, f"#pag-{seccion}"), 4, f"{seccion} > {grupo}")
                     g.tocar(f"#pag-{seccion} .sub-cab .btn")
 
     def test_ningun_grupo_con_una_o_dos_cosas(self):
         for conf in (dict(modo="windows"), dict(modo="remoto"), dict(modo="agente")):
-            for experto in (False, True):
-                with self.subTest(**conf, experto=experto):
-                    self.grupos_llenos(**conf, experto=experto)
+            with self.subTest(**conf):
+                self.grupos_llenos(**conf)
 
     def test_los_atajos_de_antes_llegan(self):
         casos = {"ajustes/ram": ".cat-panel[data-cat=ram]", "ajustes/mundo": "#pag-reglas", "ajustes/bedrock": ".cat-panel[data-cat=bedrock]", "ajustes/otras": ".cat-panel[data-cat=otras]", "ajustes/rendimiento": "#pag-rendimiento",

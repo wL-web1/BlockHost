@@ -66,7 +66,7 @@ class PruebaFabric(pi.ConNavegador):
         return [d for _, ruta, d in panel.llamadas if ruta == "/api/accion" and d.get("tipo") == "loader_actualizar"]
 
     def test_inicio_avisa_y_se_actualiza_en_modo_simple(self):
-        with Panel(fabric_viejo=True, servidor="apagado") as panel, self.navegador.abrir(panel, experto=False) as g:
+        with Panel(fabric_viejo=True, servidor="apagado") as panel, self.navegador.abrir(panel) as g:
             aviso = g.p.locator(self.AVISO, has_text="Fabric")
             aviso.wait_for()
             self.assertIn("simple", g.p.evaluate("document.body.className"))

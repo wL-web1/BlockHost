@@ -26,7 +26,7 @@ const LUGARES_BUSCADOR = {
   "ajustes/dormido": ["luna", "Servidor dormido", "apagar solo, ahorrar luz, sin jugadores"],
   "ajustes/horarios": ["reloj", "Horarios", "reiniciar solo, prender solo, programar"],
   "ayudantes": ["llave", "Ayudar desde otra casa", "red privada, tailscale, otra ciudad, lejos, vpn"],
-  "ajustes/apariencia": ["sol", "Apariencia e idioma", "tema oscuro, claro, colores, inglés, portugués, tamaño de letra, modo experto"],
+  "ajustes/apariencia": ["sol", "Apariencia e idioma", "tema oscuro, claro, colores, inglés, portugués, tamaño de letra"],
   "ajustes/avisos": ["campana", "Avisos", "discord, notificaciones"],
   "ajustes/seguridad": ["seguridad", "Seguridad", "pin, bloquear, contraseña, revisar"],
   "ajustes/sesion": ["enlace", "Conexión", "cambiar de servidor, salir, actualizar blockhost, versión de blockhost"],
@@ -49,7 +49,7 @@ const Buscador = {
   seVe(ruta, nodo) {
     const [sec, sub] = ruta.split("/"), menu = $(`#menu [data-pag=${sec}]`);
     if (menu && getComputedStyle(menu).display === "none") return false;
-    if (sec === "consola") return Modo.experto() && puedo("consola");
+    if (sec === "consola") return puedo("consola");
     const p = PAGINAS[sec];
     if (GRUPOS[sec] && sub) {
       const pieza = p.lista[sub];
@@ -81,7 +81,6 @@ const Buscador = {
     }
     const reglas = `${seccion("mundo")} › ${tr("Reglas de juego")}`;
     for (const [clave, nombre] of AJUSTES_INFO) {
-      if (!Modo.experto() && AJUSTES_EXPERTOS.includes(clave)) continue;
       if (clave === "motd") poner("ajustes/identidad", "varita", nombre, seccion("ajustes"));
       else if (DISTANCIAS.includes(clave)) poner("ajustes/distancias", "ram", nombre, seccion("ajustes"));
       else if (puedo("ajustes")) poner("ajustes/reglas", "tareas", nombre, reglas);

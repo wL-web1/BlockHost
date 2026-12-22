@@ -4,6 +4,9 @@
 "use strict";
 // selector de idioma (Ajustes > Apariencia y pantallas de entrada)
 IDIOMAS.agregar("en", {
+  "tema oscuro, claro, colores, inglés, portugués, tamaño de letra": "dark theme, light, colors, english, spanish, portuguese, text size",
+  "Cargador de mods": "Mod loader",
+  "Huella del archivo (opcional)": "File fingerprint (optional)",
   "Personalizar": "Customize",
   "Servidor de Minecraft": "Minecraft server",
   "Versión, nombre e imagen, y todos sus ajustes": "Version, name and picture, and all its settings",
@@ -337,7 +340,6 @@ IDIOMAS.agregar("en", {
   "energía": "power",
   "apagar solo, ahorrar luz, sin jugadores": "turn off by itself, save power, no players",
   "reiniciar solo, prender solo, programar": "restart by itself, turn on by itself, schedule",
-  "tema oscuro, claro, colores, inglés, portugués, tamaño de letra, modo experto": "dark theme, light, colors, english, spanish, portuguese, text size, expert mode",
   "discord, notificaciones": "discord, notifications",
   "pin, bloquear, contraseña, revisar": "pin, lock, password, check",
   "cambiar de servidor, salir, actualizar blockhost, versión de blockhost": "switch server, sign out, update blockhost, blockhost version",
@@ -1321,7 +1323,6 @@ IDIOMAS.agregar("en", {
   "Usar un enlace propio": "Use your own link",
   "El enlace tiene que descargar el .zip directamente. Dropbox funciona cambiando el final a ?dl=1. Google Drive y MediaFire no funcionan.": "The link must download the .zip directly. Dropbox works if you change the end to ?dl=1. Google Drive and MediaFire don't work.",
   "Enlace de descarga directa": "Direct download link",
-  "Firma SHA-1 (opcional)": "SHA-1 signature (optional)",
   "Usar este enlace": "Use this link",
   "Enlace propio": "Own link",
   "Se pondrá este paquete.": "This pack will be set.",

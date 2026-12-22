@@ -50,15 +50,15 @@ definir("mundos", {
     const reglas = Object.entries(d.reglas || {});
     await modal([orbe("red", "verde"), `Mundo "${m.nombre}"`], el("div", { class: "columna detalle-mundo" },
       d.error ? alerta("AVISO", d.error) : null,
-      el("div", { class: "detalle-grid" }, tabla([["Versión de Minecraft", d.version + (d.version_snapshot ? " (de prueba)" : "")], Modo.experto() && ["Versión de datos", d.version_datos],
+      el("div", { class: "detalle-grid" }, tabla([["Versión de Minecraft", d.version + (d.version_snapshot ? " (de prueba)" : "")], ["Versión de datos", d.version_datos],
         ["Semilla", d.semilla], ["Tipo de mundo", delJuego(d.tipo)], ["Modo de juego", delJuego(d.modo)], ["Dificultad", delJuego(d.dificultad) + (d.dificultad_bloqueada ? " (bloqueada)" : "")],
         ["Hardcore", sino(d.hardcore)], ["Trucos (comandos)", sino(d.trucos)], ["Estructuras (aldeas, templos)", sino(d.estructuras)],
         ["Punto donde aparecen", d.spawn], ["Día del juego", d.dia], ["Clima", d.tormenta ? "tormenta" : d.lluvia ? "lluvia" : "despejado"],
         ["Nether / End explorados", `${sino(d.dimensiones?.nether)} / ${sino(d.dimensiones?.end)}`],
         ["Jugadores que han entrado", d.jugadores_guardados], ["Tamaño", mbTxt(d.mb)], ["Última vez jugado", fechaCorta(d.ultima_vez)],
         ["Cargado con", (d.mods_detectados || []).join(", ")], ["Nombre interno", d.nombre_interno]])),
-      reglas.length && Modo.experto() ? [el("h3", {}, orbe("cubo", "aqua"), `Reglas guardadas (${reglas.length})`),
-        el("div", { class: "lista reglas-lista", tabindex: "0", role: "group", "aria-label": "Reglas guardadas" }, reglas.map(([k, v]) => fila(k, sino(v))))] : null),
+      reglas.length ? masDetalles(`Reglas guardadas (${reglas.length})`,
+        el("div", { class: "lista reglas-lista", tabindex: "0", role: "group", "aria-label": "Reglas guardadas" }, reglas.map(([k, v]) => fila(k, sino(v))))) : null),
       [{ texto: "Cerrar", valor: true }]);
   },
   async listaBlanca(m) {

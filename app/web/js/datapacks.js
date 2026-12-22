@@ -36,7 +36,7 @@ definir("datapacks", {
     if (d.prendiendo) return vaciar(this.lista, alerta("INFO", "El servidor todavía no contesta", "Si se está prendiendo, espera un momento.", boton("Reintentar", "reiniciar", "mini gris", () => programar())));
     vaciar(this.lista, cartas(d.datapacks.map(x => this.carta(x)),
       ["paquete", "Este mundo no tiene datapacks", "Descarga uno en .zip y agrégalo aquí.", boton("Agregar el primero", "mas", "mini solo-dueno", () => this.archivo.click())], "c-mod"),
-      d.de_fabrica.length ? el("div", { class: "solo-experto" }, masDetalles("Los que trae el servidor", el("p", { class: "muted peq" }, "Son parte del juego o de tus mods. No se pueden quitar."),
+      d.de_fabrica.length ? el("div", {}, masDetalles("Los que trae el servidor", el("p", { class: "muted peq" }, "Son parte del juego o de tus mods. No se pueden quitar."),
         el("div", { class: "grupo-chips" }, d.de_fabrica.map(n => el("span", { class: "chip", "data-no-tr": "" }, n))))) : null);
   },
   carta(x) {

@@ -27,7 +27,7 @@ INTENTOS = 3
 class PruebaRapidez(pi.ConNavegador):
     def test_pocos_toques(self):
         for que, (como, toques, pide) in TAREAS.items():
-            with self.subTest(que), Panel(**como) as panel, self.navegador.abrir(panel, experto=False) as g:
+            with self.subTest(que), Panel(**como) as panel, self.navegador.abrir(panel) as g:
                 g.p.evaluate("() => { window.clics = 0; addEventListener('click', e => { if (e.isTrusted && e.detail) window.clics++; }, true); }")
                 pi.andar(g, toques)
                 self.assertIn(pide, [d["tipo"] for d in panel.enviadas("/api/accion")])
@@ -36,7 +36,7 @@ class PruebaRapidez(pi.ConNavegador):
                 self.assertEqual(g.problemas(), [])
 
     def test_invitar_en_dos_toques(self):
-        with Panel() as panel, self.navegador.abrir(panel, experto=False) as g:
+        with Panel() as panel, self.navegador.abrir(panel) as g:
             g.p.context.grant_permissions(["clipboard-read", "clipboard-write"])
             pi.andar(g, ("#btnInvitar", "#panelInvitar .btn:has-text('Copiar') >> nth=0"))
             self.assertGreater(len(g.p.evaluate("navigator.clipboard.readText()")), 20)

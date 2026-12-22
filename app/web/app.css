@@ -128,7 +128,7 @@ img { display: block; }
 /* utilidades */
 .oculto { display: none !important; }
 /* lo que esta PC no puede hacer (js/permisos.js) */
-.no-dueno .solo-dueno, .solo-mirar .no-mirar, .simple .solo-experto,
+.no-dueno .solo-dueno, .solo-mirar .no-mirar,
 .sin-prender .pide-prender, .sin-jugadores .pide-jugadores, .sin-consola .pide-consola, .sin-contenido .pide-contenido, .sin-mundos .pide-mundos,
 .sin-respaldos .pide-respaldos, .sin-ajustes .pide-ajustes, .sin-horarios .pide-horarios, .sin-revisar .pide-revisar { display: none !important; }
 .muted { color: var(--suave); }

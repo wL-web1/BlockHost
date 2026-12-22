@@ -33,11 +33,12 @@ class EditorAjustes {
       ctl.addEventListener(ctl.tagName === "SELECT" || ctl.type === "checkbox" ? "change" : "input", () => this.poner(k, valor(), aj[k] ?? ""));
       const fila = control(t, unidad ? [ctl, el("span", { class: "ctl-unidad" }, unidad)] : ctl);
       fila.dataset.clave = k;
-      if (AJUSTES_EXPERTOS.includes(k)) fila.classList.add("solo-experto");
       return fila;
     });
     this.marcar();
-    vaciar(this.rejilla, filas.length ? filas : el("p", { class: "muted" }, "No se encontraron ajustes."));
+    const raras = filas.filter(f => AJUSTES_EXPERTOS.includes(f.dataset.clave)), pocoUso = raras.length < filas.length ? raras : [];          // si todas lo son, ya estan en "Más opciones"
+    vaciar(this.rejilla, filas.length ? filas.filter(f => !pocoUso.includes(f)) : el("p", { class: "muted" }, "No se encontraron ajustes."),
+      pocoUso.length ? masOpciones(el("div", { class: "ajustes-rejilla" }, pocoUso)) : null);
   }
   async guardar() {
     const c = this.cambios;

@@ -20,7 +20,7 @@ TODAS = """() => { const ind = Buscador.indice(), mal = [];
 class PruebaBuscador(pi.ConNavegador):
     def test_todo_el_mapa_se_encuentra_en_los_tres_idiomas(self):
         for idioma in ("es", "en", "pt"):
-            with self.subTest(idioma), Panel(modo="remoto") as p, self.navegador.abrir(p, "claro", idioma, experto=True) as g:
+            with self.subTest(idioma), Panel(modo="remoto") as p, self.navegador.abrir(p, "claro", idioma) as g:
                 cuantas, mal = g.p.evaluate(TODAS)
                 self.assertGreater(cuantas, 40)
                 self.assertEqual(mal, [])
@@ -29,7 +29,7 @@ class PruebaBuscador(pi.ConNavegador):
                     self.assertEqual(perdidas, [])
 
     def test_cada_lugar_abre_su_pantalla(self):
-        with Panel(modo="remoto") as p, self.navegador.abrir(p, experto=True) as g:
+        with Panel(modo="remoto") as p, self.navegador.abrir(p) as g:
             for ruta in g.p.evaluate("[...new Set(Buscador.indice().map(x => x.ruta))]"):
                 with self.subTest(ruta):
                     g.p.evaluate("r => irA(r)", ruta)
@@ -69,11 +69,11 @@ class PruebaBuscador(pi.ConNavegador):
             suyas = g.p.evaluate(rutas)
             for prohibida in ("ayudantes", "ajustes/ram", "consola", "ajustes/todos", "ajustes/seguridad"):
                 self.assertNotIn(prohibida, suyas)
-        with Panel() as p, self.navegador.abrir(p, experto=False) as g:
+        with Panel() as p, self.navegador.abrir(p) as g:
             suyas = g.p.evaluate(rutas)
-            for prohibida in ("consola", "ajustes/distancias", "ajustes/password"):
-                self.assertNotIn(prohibida, suyas)
-            self.assertIn("ajustes/ram", suyas)
+            self.assertNotIn("ajustes/password", suyas)          # es solo de Linux
+            for ruta in ("ajustes/ram", "consola", "ajustes/distancias"):          # ya no hay modo simple que las esconda
+                self.assertIn(ruta, suyas)
 
 
 if __name__ == "__main__":
