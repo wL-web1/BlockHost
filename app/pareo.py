@@ -55,6 +55,21 @@ def _escribir_secreto(ruta, datos: bytes) -> bool:
     return ok
 
 
+def _guardar_json_privado(ruta, obj) -> bool:
+    """Como _guardar_json, pero si no quedan los permisos de solo-usuario no cambia nada: el archivo de antes sigue entero."""
+    tmp = ruta + ".tmp"
+    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "wb") as f:
+        f.write(json.dumps(obj, ensure_ascii=False, indent=1).encode("utf-8"))
+        f.flush()
+        os.fsync(f.fileno())
+    if not _solo_usuario(tmp):
+        os.remove(tmp)
+        return False
+    os.replace(tmp, ruta)
+    return True
+
+
 def _leer_json(ruta, defecto):
     try:
         with open(ruta, "r", encoding="utf-8") as f:

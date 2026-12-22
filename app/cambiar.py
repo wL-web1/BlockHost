@@ -1,6 +1,6 @@
 """Cambiar la version de Minecraft o el tipo del servidor que ya se tiene."""
 import crear
-import diario
+from cambios import turno
 from nucleo import anotar
 from ordenes import _avisar, _json_de
 from sesiones import SESION
@@ -33,7 +33,7 @@ def cambiar_version(d):
         raise ValueError("Ya se está instalando. Espera a que termine.")
     _json_de("cambio_version.py", "revisar", tipo, version, timeout=300)          # bajar de version se rechaza antes del respaldo
     op = {"tipo": tipo, "version": version, "loader": loader, "cambiar": True, "reemplazar": True, "mods": []}
-    with diario.operacion():
+    with turno():                         # antes, se arregla un cambio que haya quedado cortado
         _avisar("El servidor se apaga en 10 segundos para cambiar de versión.")
         r = crear._empezar(op, True)
     anotar(f"cambio de version: {tipo} {version} en {SESION.id_servidor}")

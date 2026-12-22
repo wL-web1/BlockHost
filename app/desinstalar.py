@@ -73,7 +73,7 @@ def otras_copias():
 
 def quedo_a_medias():
     """Un cambio que se corto: BlockHost lo arregla al abrirse, asi que antes de quitarlo hay que abrirlo."""
-    marcas = [os.path.join(nucleo.DATOS, "cambio_en_curso.json")]
+    marcas = glob.glob(os.path.join(glob.escape(nucleo.DATOS), "cambio_en_curso*.json"))          # uno por servidor (diario.marca)
     marcas += [os.path.join(p.datos, "reemplazo.json") for p in _perfiles()]
     return any(os.path.exists(m) for m in marcas)
 

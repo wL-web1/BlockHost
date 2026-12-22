@@ -14,7 +14,7 @@ import descubrir
 import pareo
 import privada
 from actualizar import huellas_publicadas
-from nucleo import CONFIG, CONFIG_F, DATOS, HOST_OK, MAC_OK, RAIZ, REPO, SISTEMA, VERSION, anotar, cargar, guardar
+from nucleo import CONFIG, DATOS, HOST_OK, MAC_OK, RAIZ, REPO, SISTEMA, VERSION, anotar, cargar, poner_config
 from red import _wol
 from sesiones import (
     AGENTE_LOCAL_F, CABECERA_AGENTE, CONOCIDOS, SESION, _agente_local, _huella_normal, _misma_huella, _tls_agente, _winsrv,
@@ -138,8 +138,7 @@ def buscar_agentes():
 def _id_pc():
     """Id fijo de esta PC para que el agente la reconozca (no es secreto)."""
     if not (isinstance(CONFIG.get("id_pc"), str) and re.fullmatch(r"[0-9a-f]{32}", CONFIG["id_pc"])):
-        CONFIG["id_pc"] = secrets.token_hex(16)
-        guardar(CONFIG_F, CONFIG)
+        poner_config(id_pc=secrets.token_hex(16))
     return CONFIG["id_pc"]
 
 
@@ -232,8 +231,7 @@ def emparejar_agente(d):
 def _olvidar_ultimo(id_ag=None):
     """La proxima vez no se entra sola a esa PC (salio a proposito, la olvido o le quitaron el acceso)."""
     if CONFIG.get("ultimo_agente") and (id_ag is None or CONFIG["ultimo_agente"] == id_ag):
-        CONFIG.pop("ultimo_agente", None)
-        guardar(CONFIG_F, CONFIG)
+        poner_config(quitar=("ultimo_agente",))
 
 
 def _sin_acceso(id_ag, motivo):
@@ -289,8 +287,7 @@ def entrar_agente(id_ag):
             CONOCIDOS.actualizar_ip(s.id, s.ip, s.puerto)
             anotar(f"la PC {s.nombre} cambio de IP: ahora {s.ip}")
         if CONFIG.get("ultimo_agente") != s.id:          # la proxima vez entra sola a esta PC
-            CONFIG["ultimo_agente"] = s.id
-            guardar(CONFIG_F, CONFIG)
+            poner_config(ultimo_agente=s.id)
     SESION.usar(s)
     anotar(f"sesion iniciada en la PC {s.nombre} ({s.ip}) por codigo")
     return 200, None
@@ -318,8 +315,7 @@ def _preparar_linux():
         import linux_agente
         ya = CONFIG.get("acceso_menu") and os.path.exists(linux_agente.exe_fijo())          # solo le falta el de desinstalar
         linux_agente.crear_acceso_menu(linux_agente.exe_fijo() if ya else linux_agente.copiar_a_fijo(RAIZ))
-        CONFIG["acceso_menu"] = ACCESOS_MENU
-        guardar(CONFIG_F, CONFIG)
+        poner_config(acceso_menu=ACCESOS_MENU)
     except Exception as e:
         anotar(f"acceso en el menu: {type(e).__name__}")
 

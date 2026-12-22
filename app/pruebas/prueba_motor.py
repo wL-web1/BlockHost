@@ -682,7 +682,7 @@ class Reglas(ConPcLinux):
         self.pc.nunca_prende = True
         codigo, msg = self.S.ejecutar_cambios([self.cambio("ajustes_servidor", cambios={"pvp": "false"})])
         self.assertEqual(codigo, 1)
-        self.assertIn("sigue sin prender", msg)
+        self.assertIn("Todo quedó como estaba.", msg)          # estaba apagado: deshecho, no se vuelve a prender
         self.assertEqual(foto(casa.srv), antes)
         self.assertIsNone(self.S.ESTADO_CAMBIOS["aplicando"])
 
@@ -892,6 +892,25 @@ class ArchivosDeEstado(Base):
             self.S.guardar(self.ruta, ["despues"])
         self.assertEqual(self.S.cargar(self.ruta, []), ["antes"])
         self.assertEqual([n for n in os.listdir(self.S.DATOS) if n.startswith("prueba.json")], ["prueba.json"])
+
+    def test_si_otro_programa_no_deja_leerlo_no_se_pisa(self):
+        """El antivirus tapando config.json no es "no hay nada guardado": devolver el defecto haria que el siguiente guardar lo pisara."""
+        self.S.guardar(self.ruta, {"host": "mio"})
+        abrir = open
+        def tapado(ruta, *a, **k):
+            if str(ruta) == self.ruta:
+                raise PermissionError(13, "lo usa otro programa")
+            return abrir(ruta, *a, **k)
+        with mock.patch("builtins.open", tapado), mock.patch("time.sleep"), self.assertRaises(PermissionError) as e:
+            self.S.cargar(self.ruta, {})
+        self.assertEqual(self.S.para_la_persona(e.exception), self.S.NO_SE_PUEDE_LEER)
+        self.assertEqual(self.S.cargar(self.ruta, {}), {"host": "mio"})
+        self.assertEqual(self.S.cargar(self.ruta + ".no-existe", {"x": 1}), {"x": 1})        # no estar si es el defecto
+
+    def test_un_registro_que_no_se_puede_escribir_no_rompe_nada(self):
+        """Disco lleno: lo que ya se hizo no responde error, y deshacer un cambio no se corta por no poder anotarlo."""
+        with mock.patch("builtins.open", side_effect=OSError(28, "No queda espacio")):
+            self.S.anotar("algo")
 
     def test_uno_privado_nace_solo_para_este_usuario(self):
         """El archivo con el token no pasa ni un momento con los permisos de siempre: se crea ya con 600."""

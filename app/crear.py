@@ -5,7 +5,6 @@ import re
 import shlex
 import subprocess
 
-import diario
 import modpacks
 import perfil
 import traidos
@@ -56,20 +55,24 @@ _MIRADA = [None]           # la sesion y el servidor en los que ya se miro si qu
 
 def recuperar_reemplazo():
     """Si se fue la luz mientras se cambiaba el servidor por otro, el de antes vuelve a quedar como estaba."""
-    if SESION._pw is None or SESION.modo == "agente" or _MIRADA[0] == (SESION._actual, SESION.id_servidor):
+    donde = (SESION._actual, SESION.id_servidor)
+    if SESION._pw is None or SESION.modo == "agente" or _MIRADA[0] == donde:
         return
-    _MIRADA[0] = (SESION._actual, SESION.id_servidor)
     if SESION.modo == "windows":
         if not os.path.isfile(os.path.join(_winsrv().NOVA, "reemplazo.json")) or _instalando_windows():
+            _MIRADA[0] = donde
             return
         codigo, out, err = SESION.ejecutar("python3 ~/BlockHost/instalar_servidor.py --windows volver", timeout=300)
     else:
         _, out, _ = SESION.ejecutar(f"test -f {SESION.sh(SESION.en_casa(perfil.DATOS))}/reemplazo.json && ! pgrep -f '[i]nstalar_servidor[.]py' >/dev/null && echo A_MEDIAS")
         if "A_MEDIAS" not in out:
+            _MIRADA[0] = donde
             return
         u = SESION.usuario
         codigo, out, err = SESION.root(f"env {perfil.VARIABLE}={SESION.id_servidor} python3 /home/{u}/BlockHost/instalar_servidor.py {u} volver", timeout=300)
     anotar(f"servidor nuevo a medias -> {'volvio el de antes' if codigo == 0 else 'error: ' + (err or out).strip()[-200:]}")
+    if codigo == 0:                       # solo se da por mirado si salio bien: si no, se intenta en la vuelta siguiente
+        _MIRADA[0] = donde
 
 
 def _instalando_windows():
@@ -125,7 +128,8 @@ def instalar_servidor(d):
     if t:
         ruta = traidos.mandar()
         op["traer"] = {**t, "ruta": ruta, "borrar": ruta in ("", traidos.SUBIDO)}
-    with diario.operacion():          # ni un cambio ni el guardian a la vez
+    from cambios import turno             # cambios importa crear: aqui, cuando ya cargaron los dos
+    with turno():                         # ni un cambio ni el guardian a la vez, y antes se arregla uno que haya quedado cortado
         return _empezar(op, est["carpeta"] and op["reemplazar"])
 
 
@@ -170,9 +174,8 @@ def _instalar_windows(op):
     opciones = os.path.join(w.NOVA, "opciones-instalacion.json")
     with open(opciones, "w", encoding="utf-8") as f:
         json.dump(op, f)
-    log = open(os.path.join(w.NOVA, "instalacion.log"), "ab")
-    INSTALADOR[0] = subprocess.Popen(script_cmd("instalar_servidor.py", "--windows", opciones), cwd=w.NOVA, env=w.entorno(),
-                                     stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT, creationflags=0x08000000)
-    log.close()
+    with open(os.path.join(w.NOVA, "instalacion.log"), "ab") as log:          # se cierra aunque el instalador no arranque
+        INSTALADOR[0] = subprocess.Popen(script_cmd("instalar_servidor.py", "--windows", opciones), cwd=w.NOVA, env=w.entorno(),
+                                         stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT, creationflags=0x08000000)
     anotar(f"creacion de servidor iniciada en Windows: {op['tipo']} {op['version']} {op['loader']}".strip())
     return 0, "Empezó la instalación."

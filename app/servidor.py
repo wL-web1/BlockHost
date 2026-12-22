@@ -57,8 +57,8 @@ import paquete
 from para_jugar import para_jugar
 from lugar import EN_USO
 from nucleo import (
-    CATEGORIAS_MODS, CONFIG, CONFIG_F, HOST_OK, LOCK_F, LOG_F, MINIPC, MUNDO_OK, OPCION_RARA, OPERACION, PROTOCOLO, PUEDE_LOCAL, PUEDE_WINDOWS,
-    SISTEMA, TAREAS_F, TOKEN, USER_OK, USUARIO_LOCAL, WEB, anotar, cargar, guardar, para_la_persona,
+    CATEGORIAS_MODS, CONFIG, HOST_OK, LOCK_F, LOG_F, MINIPC, MUNDO_OK, OPCION_RARA, OPERACION, PROTOCOLO, PUEDE_LOCAL, PUEDE_WINDOWS,
+    SISTEMA, TAREAS_F, TOKEN, USER_OK, USUARIO_LOCAL, WEB, anotar, cargar, guardar, para_la_persona, poner_config,
 )
 from ordenes import _gm
 from preparar_mundo import ver_preparar
@@ -251,8 +251,7 @@ class Manejador(BaseHTTPRequestHandler):
             anotar(f"entrada local: {type(e).__name__}: {str(e)[:200]}")
             return self._json({"error": "No se pudo comprobar la contraseña. Prueba otra vez."}, 502)
         SESION.usar(nueva)
-        CONFIG["modo"] = "local"
-        guardar(CONFIG_F, CONFIG)
+        poner_config(modo="local")
         anotar(f"sesion local iniciada como {USUARIO_LOCAL}")
         return self._json(self._despues_de_entrar())
 
@@ -534,8 +533,7 @@ class Manejador(BaseHTTPRequestHandler):
                     s = elegir_sesion_inicial()          # un solo cerebro: si el agente de esta PC vive, se usa el
                     if s:
                         SESION.usar(s)
-                        CONFIG["modo"] = modo
-                        guardar(CONFIG_F, CONFIG)
+                        poner_config(modo=modo)
                         anotar("sesion en esta PC (a traves del agente)")
                         return self._json(self._despues_de_entrar())
                 if modo == "local":
@@ -544,8 +542,7 @@ class Manejador(BaseHTTPRequestHandler):
                     if not PUEDE_WINDOWS:
                         return self._json({"error": "Esto solo funciona en Windows."}, 400)
                     SESION.usar(SesionWindows())
-                    CONFIG["modo"] = "windows"
-                    guardar(CONFIG_F, CONFIG)
+                    poner_config(modo="windows")
                     anotar("sesion en esta PC (Windows)")
                     return self._json(self._despues_de_entrar())
                 if modo != "remoto":
@@ -569,8 +566,7 @@ class Manejador(BaseHTTPRequestHandler):
                     anotar(f"no se pudo conectar con {host}: {type(e).__name__}: {str(e)[:200]}")
                     return self._json({"error": f"No se pudo conectar con {host}. Revisa que esté prendida y en tu misma red."}, 502)
                 SESION.usar(REMOTA)
-                CONFIG.update(host=host, usuario=usuario, modo="remoto")
-                guardar(CONFIG_F, CONFIG)
+                poner_config(host=host, usuario=usuario, modo="remoto")
                 anotar(f"sesion iniciada en {usuario}@{host}")
                 return self._json(self._despues_de_entrar())
             if ruta == "/api/buscar":
@@ -580,8 +576,7 @@ class Manejador(BaseHTTPRequestHandler):
                 return self._json({"ok": ok, "mensaje": msg})
             if ruta == "/api/logout":
                 if (SESION.modo == "windows" or getattr(SESION, "id", None) == "local") and not d.get("inactividad"):
-                    CONFIG["modo"] = "remoto"          # salio a proposito: la proxima vez no entra solo a esta PC
-                    guardar(CONFIG_F, CONFIG)
+                    poner_config(modo="remoto")          # salio a proposito: la proxima vez no entra solo a esta PC
                 if SESION.modo == "agente" and not d.get("inactividad"):
                     _olvidar_ultimo()
                 SESION.cerrar()

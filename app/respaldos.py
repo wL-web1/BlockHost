@@ -71,11 +71,17 @@ def traer_de(lugar, archivo):
 
 
 def _programar(cambios):
-    activo, hora = cambios.get("respaldo_diario", True), cambios.get("hora_respaldo", "04:00")
-    if not isinstance(activo, bool) or not isinstance(hora, str):
+    """Lo que no viene se queda como estaba: cambiar solo la hora no vuelve a prender un respaldo diario apagado."""
+    activo, hora = cambios.get("respaldo_diario"), cambios.get("hora_respaldo")
+    if activo is not None and not isinstance(activo, bool) or hora is not None and not isinstance(hora, str):
         raise ValueError(OPCION_RARA)
-    if not HORA_OK.fullmatch(hora):
+    if hora is not None and not HORA_OK.fullmatch(hora):
         raise ValueError("Esa hora no es válida. Escríbela así: 04:00.")
+    if activo is None or activo and hora is None:          # falta algo que hace falta: lo que ya tenia
+        guardado = ver_respaldos().get("diario") or {}
+        activo = guardado.get("respaldo_diario") is not False if activo is None else activo
+        if hora is None:
+            hora = guardado.get("hora_respaldo") if HORA_OK.fullmatch(str(guardado.get("hora_respaldo"))) else "04:00"
     if SESION.modo == "windows":
         _winsrv().guardar_opciones(cambios)
         return 0, ""

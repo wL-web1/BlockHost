@@ -221,9 +221,13 @@ class PruebaDiscord(ConCopia):
         ruta = os.path.join(self.S.DATOS, "avisos.json")
         if os.name != "nt":
             self.assertEqual(os.stat(ruta).st_mode & 0o777, 0o600)
+        with open(ruta, "rb") as f:
+            antes = f.read()
         with mock.patch.object(self.A.pareo, "_solo_usuario", return_value=False), self.assertRaisesRegex(RuntimeError, "no se guardó"):
-            self.S.accion({"tipo": "avisos_guardar", "discord": ENLACE})          # si no se puede cerrar el archivo, no se queda
-        self.assertFalse(os.path.exists(ruta))
+            self.S.accion({"tipo": "avisos_guardar", "discord": ENLACE, "cuando": ["prendio"]})          # si no se puede cerrar el archivo, no se queda
+        with open(ruta, "rb") as f:
+            self.assertEqual(f.read(), antes)                  # lo de antes sigue entero, sin el cambio
+        self.assertEqual([n for n in os.listdir(self.S.DATOS) if n.startswith("avisos.json.")], [])
 
     def test_quitar_discord_conserva_lo_elegido(self):
         self.conectar()

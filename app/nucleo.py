@@ -110,8 +110,12 @@ def _con_paciencia(hacer):
     return hacer()
 
 
+NO_SE_PUEDE_LEER = "Otro programa no deja leer los datos de BlockHost. Espera un momento y prueba otra vez."
+
+
 def cargar(ruta, defecto):
-    """Lo guardado, o `defecto`. Un archivo dañado se aparta (ruta.danado) para no escribir encima de el."""
+    """Lo guardado, o `defecto` si no hay nada. Un archivo dañado se aparta (ruta.danado) para no escribir encima de el.
+    Si existe pero no se deja leer (el antivirus, otro programa) es un error: con el defecto, el siguiente guardar lo pisaria."""
     def leer():
         with open(ruta, encoding="utf-8") as f:
             return json.load(f)
@@ -119,8 +123,11 @@ def cargar(ruta, defecto):
         datos = _con_paciencia(leer)
         if defecto is None or isinstance(datos, type(defecto)):
             return datos
-    except OSError:
+    except (FileNotFoundError, NotADirectoryError):
         return defecto
+    except PermissionError as e:
+        anotar(f"{os.path.basename(ruta)} no se pudo leer: {e}")
+        raise PermissionError(NO_SE_PUEDE_LEER) from e
     except ValueError:
         pass
     try:
@@ -171,8 +178,21 @@ def para_la_persona(e):
 def anotar(texto):
     """Registro de acciones (nunca incluye contrasenas)."""
     rotar(LOG_F)
-    with open(LOG_F, "a", encoding="utf-8") as f:
-        f.write(f"{datetime.now():%Y-%m-%d %H:%M:%S}  {texto}\n")
+    try:
+        with open(LOG_F, "a", encoding="utf-8") as f:
+            f.write(f"{datetime.now():%Y-%m-%d %H:%M:%S}  {texto}\n")
+    except OSError:                       # disco lleno o registro tapado: lo que se hizo ya esta hecho, no se corta por no poder anotarlo
+        pass
 
 
 CONFIG = {**DEFAULT, **cargar(CONFIG_F, {})}
+CONFIG_LOCK = threading.Lock()
+
+
+def poner_config(quitar=(), **cambios):
+    """Cambia CONFIG y lo guarda con el candado, y guarda una copia: otro hilo que lo cambie a la vez no deja un archivo a medias."""
+    with CONFIG_LOCK:
+        CONFIG.update(cambios)
+        for clave in quitar:
+            CONFIG.pop(clave, None)
+        guardar(CONFIG_F, dict(CONFIG))

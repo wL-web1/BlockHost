@@ -1,4 +1,5 @@
 """POST /api/accion: valida y ejecuta cada accion de la interfaz."""
+import decimal
 import json
 import os
 import re
@@ -20,8 +21,8 @@ from datapacks import accion_datapack
 from preparar_mundo import accion_preparar
 from editor import deshacer_archivo, guardar_archivo
 from nucleo import (
-    CONFIG, CONFIG_F, COPIAS_PC, DIMENSIONES, MODOS_JUEGO, NOMBRE_OK, OPCION_RARA, OPERACION, REGLAS_OK, RESPALDO_OK, SERVICIOS,
-    anotar, guardar,
+    CONFIG, COPIAS_PC, DIMENSIONES, MODOS_JUEGO, NOMBRE_OK, OPCION_RARA, OPERACION, REGLAS_OK, RESPALDO_OK, SERVICIOS,
+    anotar, poner_config,
 )
 import nombre_fijo
 from ordenes import TIMEOUT_SERVICIO_S, _gm, _ints, _jugador, _lista_agregar, _lista_blanca_activa, _lista_quitar, _mc, _mc_windows, _num, _rcon, _texto
@@ -54,6 +55,12 @@ def _restaurar(archivo):
 
 PROPIAS = {"boton": tocar_boton, "botones_guardar": guardar_botones, "avisos_guardar": guardar_avisos, "avisos_probar": probar_discord, "afuera_permiso": poner_permiso, "nombre_fijo": cambiar_nombre,
            "archivo_guardar": guardar_archivo, "archivo_deshacer": deshacer_archivo, "preparar_mundo": accion_preparar}
+
+
+def _coord(v):
+    """Una coordenada como la escribe una persona: sin notacion cientifica (Minecraft no la entiende) y sin redondear."""
+    texto = format(decimal.Decimal(repr(v)), "f")
+    return texto.rstrip("0").rstrip(".") if "." in texto else texto
 
 
 def accion(d):
@@ -94,9 +101,9 @@ def accion(d):
         cambios = d.get("cambios")
         if not isinstance(cambios, dict) or not cambios:
             raise ValueError("No hay nada que cambiar.")
-        o = _winsrv().guardar_opciones(cambios)
+        _winsrv().guardar_opciones(cambios)
         anotar(f"opciones de esta computadora: {cambios}")
-        return 0, "Guardado." if o else "Guardado."
+        return 0, "Guardado."
     if tipo == "firewall_windows":
         if SESION.modo != "windows":
             raise ValueError("Esto solo se puede cuando el servidor está en esta PC.")
@@ -108,7 +115,7 @@ def accion(d):
     if tipo == "mundo_traer":
         return traer_mundo(d)
     if tipo.startswith(("mundo_", "mod_", "mods_", "ajustes_", "pendientes_", "lista_mundo", "loader_", "icono_", "memoria_", "bedrock")) if isinstance(tipo, str) else False:
-        if tipo in ("mundo_borrar", "mundo_duplicar", "mod_borrar") and OPERACION.locked():
+        if tipo in ("mundo_borrar", "mundo_duplicar", "mod_borrar", "mundo_renombrar", "lista_mundo") and OPERACION.locked():      # el cambio en curso puede estar cambiando de mundo
             raise ValueError("Se están aplicando cambios al servidor. Espera a que terminen.")
         r = accion_mundos_mods(tipo, d)
         if r is None:
@@ -138,7 +145,7 @@ def accion(d):
             x = _num(destino.get("x"), -30000000, 30000000)
             y = _num(destino.get("y"), -64, 320)
             z = _num(destino.get("z"), -30000000, 30000000)
-            cmd = f"execute in {dim} run tp {j} {x:g} {y:g} {z:g}"
+            cmd = f"execute in {dim} run tp {j} {_coord(x)} {_coord(y)} {_coord(z)}"
         else:
             raise ValueError("Elige a dónde llevar al jugador.")
         anotar(f"teletransporte: {cmd}")
@@ -345,8 +352,7 @@ def accion(d):
         anotar(f"contrasena de {SESION.usuario} cambiada -> {'ok' if codigo == 0 else 'error'}")
         return codigo, "Contraseña cambiada." if codigo == 0 else (out + err).strip()
     if tipo == "nombre_mensajes":
-        CONFIG["nombre_mensajes"] = _texto(d.get("valor"), 24)
-        guardar(CONFIG_F, CONFIG)
+        poner_config(nombre_mensajes=_texto(d.get("valor"), 24))
         cambio_el_nombre()
         return 0, "Guardado."
     raise ValueError(OPCION_RARA)

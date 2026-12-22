@@ -306,22 +306,25 @@ def _apagar_para_cambiar(d):
 
 
 def _no_prende_ni_sin_cambios(d, e):
-    """`start` ni siquiera se pudo pedir: no es por los cambios. Se deshacen y se intenta dejar prendido."""
+    """`start` ni siquiera se pudo pedir: no es por los cambios. Se deshacen y, si estaba prendido, se intenta dejar prendido."""
     if _deshacer(d):
         d.cerrar()
         try:
-            _mc("start")
+            if d.datos["prendido"]:
+                _mc("start")
         except RuntimeError as otro:
             anotar(f"el servidor sigue sin prender: {str(otro)[:200]}")
     return NoSePudo(f"{e} Los cambios se deshicieron.")
 
 
 def _dejar_como_estaba(d):
-    """Ya sin los cambios, prende otra vez y dice como quedo."""
+    """Ya sin los cambios, prende otra vez (si estaba prendido) y dice como quedo."""
     if not d.pasos:
         d.cerrar()
     else:
         return "No se pudo deshacer todo. BlockHost lo intenta otra vez solo."
+    if not d.datos["prendido"]:
+        return "Todo quedó como estaba."
     _mc("start")
     return "Todo quedó como estaba y el servidor volvió a prender." if servidor_arranca() else \
         "Todo quedó como estaba, pero el servidor sigue sin prender. Mira por qué en Inicio."
@@ -381,8 +384,9 @@ def recuperar_cambio():
     try:
         with diario.operacion():
             _recuperar()
-    except ValueError:           # otro BlockHost de esta PC lo esta haciendo
-        pass
+    except ValueError as e:
+        if str(e) != diario.YA_HAY:          # que otro BlockHost de esta PC lo este haciendo es lo unico esperado
+            anotar(f"recuperar un cambio a medias: {str(e)[:200]}")
 
 
 @contextlib.contextmanager
@@ -437,10 +441,17 @@ def aplicar_si_vacio():
     """Una vuelta de vigilar_pendientes: aplica los cambios de 'cuando no haya nadie' si no hay nadie."""
     if SESION._pw is None or SESION.modo == "agente" or OPERACION.locked() or not any(p.get("cuando") == "vacio" for p in _pendientes()):
         return
-    # si la consola no responde (servidor apagado o dormido por el auto-apagado) no se aplica todavia
-    m = re.search(r"There are (\d+)", _rcon("list"))
+    try:
+        lista = _rcon("list")
+    except RuntimeError:                  # la consola no responde (apagado o dormido por el auto-apagado): todavia no
+        return
+    m = re.search(r"There are (\d+)", lista)
     if m and int(m.group(1)) == 0:
-        aplicar_pendientes(lambda p: p.get("cuando") == "vacio")
+        try:
+            aplicar_pendientes(lambda p: p.get("cuando") == "vacio")
+        except ValueError as e:
+            if str(e) != diario.YA_HAY:       # otro cambio le gano el turno: a la vuelta siguiente
+                raise
 
 
 def vigilar_pendientes():
@@ -452,8 +463,7 @@ def vigilar_pendientes():
                 with EN_USO.usando():
                     paso()
             except Exception as e:
-                if paso is not aplicar_si_vacio:          # con el servidor apagado, la consola no contesta cada vez
-                    anotar(f"{paso.__name__}: {str(e)[:200]}")
+                anotar(f"{paso.__name__}: {str(e)[:200]}")
         REVISAR_YA.wait(30)
         REVISAR_YA.clear()
 
@@ -462,7 +472,7 @@ def vigilar_pendientes():
 EN_VIVO = {
     "difficulty": (lambda v: v in ("peaceful", "easy", "normal", "hard"), "difficulty {}"),
     "gamemode": (lambda v: v in MODOS_JUEGO, "defaultgamemode {}"),
-    "player-idle-timeout": (lambda v: v.isdigit() and int(v) <= 1440, "setidletimeout {}"),
+    "player-idle-timeout": (lambda v: v.isascii() and v.isdecimal() and int(v) <= 1440, "setidletimeout {}"),
 }
 
 

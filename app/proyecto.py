@@ -175,7 +175,7 @@ def _guardar_proyecto(d):
             raise ValueError("Cada dirección necesita un nombre corto (hasta 40 letras).")
         if not DIR_OK.match(direccion):
             raise ValueError(f"Esa dirección no es válida: {direccion[:40]}" if direccion else "Falta escribir una dirección.")
-        if puerto and not (puerto.isdigit() and 1 <= int(puerto) <= 65535):
+        if puerto and not (puerto.isascii() and puerto.isdecimal() and 1 <= int(puerto) <= 65535):
             raise ValueError(f"El puerto {puerto[:10]} no es válido. Usa un número del 1 al 65535.")
         if len(nota) > 80 or "\n" in nota:
             raise ValueError("La nota puede tener hasta 80 letras.")

@@ -2,6 +2,8 @@
 // Las claves y los patrones son los mismos de en-servidor.js. Ver docs/TRADUCIR.md.
 IDIOMAS.agregar("pt", {
   "No se pudo copiar el respaldo. Prueba otra vez.": "Não foi possível copiar o backup. Tente de novo.",
+  "Todo quedó como estaba.": "Tudo ficou como estava.",
+  "Otro programa no deja leer los datos de BlockHost. Espera un momento y prueba otra vez.": "Outro programa não deixa o BlockHost ler os dados dele. Espere um momento e tente de novo.",
   "Eso no es una personalización de BlockHost.": "Isso não é uma personalização do BlockHost.",
   "Tu personalización es muy grande para guardarla. Quita la imagen de fondo y prueba otra vez.": "Sua personalização é grande demais para salvar. Tire a imagem de fundo e tente de novo.",
   "Ya hay muchos archivos de personalización en tu carpeta de Descargas. Borra los viejos.": "Já há muitos arquivos de personalização na sua pasta Downloads. Apague os antigos.",
@@ -902,7 +904,7 @@ IDIOMAS.agregar("pt", {
   [/^(.+) Los cambios se deshicieron\.$/, "$t1 As mudanças foram desfeitas."],
   [/^(.+) No se cambió nada\.$/, "$t1 Nada mudou."],
   [/^Los mods ya estaban como en la copia (\S+)\.$/, "Os mods já estavam como na cópia $1."],
-  [/^El servidor no prendió con los cambios\. (No se pudo deshacer todo\. BlockHost lo intenta otra vez solo\.|Todo quedó como estaba y el servidor volvió a prender\.|Todo quedó como estaba, pero el servidor sigue sin prender\. Mira por qué en Inicio\.) ?(.*)$/, "O servidor não ligou com as mudanças. $t1 $t2"],
+  [/^El servidor no prendió con los cambios\. (No se pudo deshacer todo\. BlockHost lo intenta otra vez solo\.|Todo quedó como estaba y el servidor volvió a prender\.|Todo quedó como estaba, pero el servidor sigue sin prender\. Mira por qué en Inicio\.|Todo quedó como estaba\.) ?(.*)$/, "O servidor não ligou com as mudanças. $t1 $t2"],
   [/^Tu PC tiene permiso de (.+)\. Pídele esto al dueño del servidor\.$/, "Seu PC tem permissão de $t1. Peça isto ao dono do servidor."],
   [/^(.+) no contesta\. Prueba otra vez en unos minutos\.$/, "$t1 não responde. Tente de novo em alguns minutos."],
   [/^(.+) no tiene Minecraft (.+)\. Elige otra versión\.$/, "$1 não tem o Minecraft $2. Escolha outra versão."],

@@ -28,7 +28,7 @@ import progreso
 from hijos import entorno_hijo
 from lugar import EN_USO, Lugar
 from nucleo import (
-    ARCHIVOS_REMOTOS, CONFIG, CONFIG_F, DATOS, KNOWN_HOSTS, MAC_OK, MINIPC, NO_WIN, REMOTO, USUARIO_LOCAL, anotar, guardar,
+    ARCHIVOS_REMOTOS, CONFIG, DATOS, KNOWN_HOSTS, MAC_OK, MINIPC, NO_WIN, REMOTO, USUARIO_LOCAL, anotar, poner_config,
 )
 
 
@@ -97,9 +97,7 @@ class _Comun(Lugar):
                 macs.append({"interfaz": p[0], "mac": p[1], "activa": p[2] == "up",
                              "wifi": p[0].startswith(("wl", "wlan"))})
         if macs:
-            CONFIG["macs"] = macs
-            CONFIG["macs_de"] = CONFIG.get("host")      # de que servidor son (para "Como entrar")
-            guardar(CONFIG_F, CONFIG)
+            poner_config(macs=macs, macs_de=CONFIG.get("host"))      # de que servidor son (para "Como entrar")
 
     def cambiar_pw(self, nueva):
         self._pw = nueva
@@ -262,6 +260,8 @@ class SesionLocal(_Comun):
         os.makedirs(os.path.dirname(destino), exist_ok=True)
         with open(destino + ".nuevo", "wb") as f:
             f.write(datos)
+            f.flush()
+            os.fsync(f.fileno())              # si se va la luz justo despues, no queda vacio
         if modo is not None:
             os.chmod(destino + ".nuevo", modo)
         os.replace(destino + ".nuevo", destino)
@@ -410,6 +410,8 @@ class SesionWindows(_Comun):
         os.makedirs(os.path.dirname(destino), exist_ok=True)
         with open(destino + ".nuevo", "wb") as f:
             f.write(datos)
+            f.flush()
+            os.fsync(f.fileno())
         os.replace(destino + ".nuevo", destino)
 
 

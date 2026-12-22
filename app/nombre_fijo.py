@@ -56,8 +56,9 @@ def _guardar(conf):
     todo = {k: v for k, v in _leer().items() if k != _pc()}
     if conf:
         todo[_pc()] = conf
-    if not pareo._guardar_json(ARCHIVO, todo) and todo:
-        os.remove(ARCHIVO)
+    if not todo:
+        pareo._guardar_json(ARCHIVO, todo)
+    elif not pareo._guardar_json_privado(ARCHIVO, todo):          # lo de antes (y lo de otras PCs) sigue entero
         raise RuntimeError("No se pudo guardar el código solo para tu usuario, así que no se guardó.")
 
 

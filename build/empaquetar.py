@@ -140,7 +140,7 @@ def main():
     app = os.path.join(CARPETA, "app")
     shutil.copytree(os.path.join(B, "dist", "BlockHost"), app)
     copiar_web(app)
-    for f in ("icono.ico", "icono.png", "proyecto.json"):
+    for f in ("icono.ico", "icono.png"):
         if os.path.exists(os.path.join(RAIZ, "app", f)):
             shutil.copy2(os.path.join(RAIZ, "app", f), app)
     shutil.copytree(os.path.join(RAIZ, "minipc"), os.path.join(CARPETA, "minipc"), ignore=shutil.ignore_patterns("__pycache__", "*.pyc", "pruebas"))

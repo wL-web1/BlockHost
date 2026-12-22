@@ -192,8 +192,9 @@ def guardar_avisos(d):
 
 
 def _guardar_secreto(c):
-    if not pareo._guardar_json(AVISOS_F, c) and c["discord"]:
-        os.remove(AVISOS_F)
+    if not c["discord"]:
+        pareo._guardar_json(AVISOS_F, c)
+    elif not pareo._guardar_json_privado(AVISOS_F, c):          # lo de antes sigue entero
         raise RuntimeError("No se pudo guardar el enlace solo para tu usuario, así que no se guardó.")
 
 

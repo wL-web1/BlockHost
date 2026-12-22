@@ -79,6 +79,8 @@ def _lista_blanca_activa(activa):
         temporal = ruta + ".blockhost-tmp"
         with open(temporal, "w", encoding="utf-8", errors="surrogateescape", newline="") as f:
             f.write(nuevo)
+            f.flush()
+            os.fsync(f.fileno())              # si se va la luz justo despues, no queda vacio
         os.replace(temporal, ruta)
     else:
         codigo, out, err = SESION.ejecutar(

@@ -9,7 +9,7 @@ import shlex
 
 import diario
 import perfil
-from cambios import ESTADO_CAMBIOS, REVISAR_YA, _pendientes, pendientes_de, turno
+from cambios import ESTADO_CAMBIOS, REVISAR_YA, _pendientes, _servidor_prendido, pendientes_de, turno
 from crear import estado_instalacion
 from lugar import ESPERA_CAMBIO_S, EN_USO
 from nucleo import CONFIG, DATOS, OPCION_RARA, OPERACION, anotar, cargar, guardar
@@ -136,11 +136,22 @@ def borrar(ident):
         est = estado_instalacion()
         if est["instalando"]:
             raise ValueError("Se está instalando un servidor. Espera a que termine.")
+        prendido = est["servicio"] and _servidor_prendido()
         if est["servicio"]:
             _mc("stop")
-        r = _orden("quitar", ident, timeout=BORRAR_S)
+        try:
+            r = _orden("quitar", ident, timeout=BORRAR_S)
+        except Exception:                 # no se borro nada: queda como estaba, prendido si lo estaba
+            if prendido:
+                try:
+                    _mc("start")
+                except Exception as e:
+                    anotar(f"no se pudo volver a prender {ident} tras no poder borrarlo: {str(e)[:200]}")
+            raise
         if not windows:
-            SESION.root(f"python3 /home/{SESION.usuario}/BlockHost/servidores.py servicio {ident}", timeout=300)
+            codigo, out, err = SESION.root(f"python3 /home/{SESION.usuario}/BlockHost/servidores.py servicio {ident}", timeout=300)
+            if codigo:                    # el servidor ya se borro: su servicio sin carpeta no prende, pero queda anotado
+                anotar(f"no se pudo quitar el servicio de {ident}: {(err or out).strip()[-200:]}")
         otro = next((x for x in _lista() if x["id"] != ident), {"id": perfil.PRINCIPAL})
         try:
             _abrir(otro, 60)

@@ -5,6 +5,8 @@ IDIOMAS.agregar("en", {
   // encabezados de los mensajes largos (se traducen linea por linea)
   "Elige otro de la lista.": "Pick another from the list.",
   "No se pudo copiar el respaldo. Prueba otra vez.": "Couldn't copy the backup. Try again.",
+  "Todo quedó como estaba.": "Everything is back as it was.",
+  "Otro programa no deja leer los datos de BlockHost. Espera un momento y prueba otra vez.": "Another program won't let BlockHost read its data. Wait a moment and try again.",
   "Eso no es una personalización de BlockHost.": "That isn't a BlockHost saved look.",
   "Tu personalización es muy grande para guardarla. Quita la imagen de fondo y prueba otra vez.": "Your saved look is too big to save. Remove the background image and try again.",
   "Ya hay muchos archivos de personalización en tu carpeta de Descargas. Borra los viejos.": "There are already many saved look files in your Downloads folder. Delete the old ones.",
@@ -903,7 +905,7 @@ IDIOMAS.agregar("en", {
   [/^(.+) Los cambios se deshicieron\.$/, "$t1 The changes were undone."],
   [/^(.+) No se cambió nada\.$/, "$t1 Nothing was changed."],
   [/^Los mods ya estaban como en la copia (\S+)\.$/, "The mods were already like the copy $1."],
-  [/^El servidor no prendió con los cambios\. (No se pudo deshacer todo\. BlockHost lo intenta otra vez solo\.|Todo quedó como estaba y el servidor volvió a prender\.|Todo quedó como estaba, pero el servidor sigue sin prender\. Mira por qué en Inicio\.) ?(.*)$/, "The server didn't turn on with the changes. $t1 $t2"],
+  [/^El servidor no prendió con los cambios\. (No se pudo deshacer todo\. BlockHost lo intenta otra vez solo\.|Todo quedó como estaba y el servidor volvió a prender\.|Todo quedó como estaba, pero el servidor sigue sin prender\. Mira por qué en Inicio\.|Todo quedó como estaba\.) ?(.*)$/, "The server didn't turn on with the changes. $t1 $t2"],
   [/^Tu PC tiene permiso de (.+)\. Pídele esto al dueño del servidor\.$/, "Your PC has $t1 permission. Ask the server's owner for this."],
   [/^(.+) no contesta\. Prueba otra vez en unos minutos\.$/, "$t1 isn't answering. Try again in a few minutes."],
   [/^(.+) no tiene Minecraft (.+)\. Elige otra versión\.$/, "$1 doesn't have Minecraft $2. Choose another version."],

@@ -130,6 +130,14 @@ class PruebaGuardar(ConServicio):
             N.guardar(DUCK, IP)
         self.assertFalse(os.path.exists(self.archivo))
 
+    def test_si_no_se_puede_guardar_no_se_borra_lo_de_otras_pcs(self):
+        with open(self.archivo, "w", encoding="utf-8") as f:
+            json.dump({"remoto:otra": {"servicio": "duckdns", "nombre": "vecinos"}}, f)
+        with mock.patch.object(N.pareo, "_solo_usuario", return_value=False), self.assertRaises(RuntimeError):
+            N.guardar(DUCK, IP)
+        with open(self.archivo, encoding="utf-8") as f:
+            self.assertEqual(json.load(f), {"remoto:otra": {"servicio": "duckdns", "nombre": "vecinos"}})
+
 
 class PruebaAlDia(ConServicio):
     def setUp(self):
