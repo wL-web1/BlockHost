@@ -43,6 +43,9 @@ class PruebaEmpaquetar(unittest.TestCase):
         self.assertNotIn("gh release upload", flujo.split("gh release create")[0])
         crear = [l for l in flujo.splitlines() if "gh release create" in l][0]
         self.assertIn("paquetes/*", crear)                            # se crea ya con los archivos
+        self.assertNotIn("--clobber", flujo)                          # un Release que ya existe (quiza firmado) no se pisa
+        self.assertIn("concurrency:", flujo)
+        self.assertNotRegex(flujo, r"run:.*\$\{\{ *github\.ref_name")          # la etiqueta pasa por env, nunca dentro del comando
 
     def test_instalador_de_windows(self):
         """Aqui no hay Inno Setup: lo arma y lo prueba publicar.yml. Esto cuida lo que no se puede romper sin darse cuenta."""

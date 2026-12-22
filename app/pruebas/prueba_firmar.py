@@ -70,6 +70,14 @@ class PruebaFirmar(unittest.TestCase):
         self.assertEqual(set(firmar.PAQUETES), {nucleo.ASSET_WINDOWS, actualizar_linux.nombre_paquete("x86_64"), actualizar_linux.nombre_paquete("arm64")})
         self.assertEqual(firmar.REPO, nucleo.REPO)
 
+    def test_el_permiso_de_github_no_sale_a_otro_sitio(self):
+        import urllib.request
+        req = urllib.request.Request("https://api.github.com/repos/x/releases/assets/1", headers={"Authorization": "Bearer t"})
+        afuera = firmar._SinPermisoAfuera().redirect_request(req, None, 302, "", {}, "https://objects.githubusercontent.com/archivo")
+        self.assertNotIn("Authorization", afuera.headers)
+        adentro = firmar._SinPermisoAfuera().redirect_request(req, None, 302, "", {}, "https://api.github.com/otra")
+        self.assertIn("Authorization", adentro.headers)
+
     def test_pide_la_version(self):
         with mock.patch.object(sys, "argv", ["firmar.py", "1.4"]), contextlib.redirect_stderr(io.StringIO()):
             self._sale(firmar.main)

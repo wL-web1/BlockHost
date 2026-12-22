@@ -17,6 +17,7 @@ import re
 import subprocess
 import sys
 import tempfile
+import urllib.parse
 import urllib.request
 
 RAIZ = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
@@ -88,11 +89,25 @@ def _token():
     return clave.group(1)
 
 
+class _SinPermisoAfuera(urllib.request.HTTPRedirectHandler):
+    """Un archivo del Release redirige a otro dominio: el permiso de GitHub no viaja con la redireccion."""
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        nueva = super().redirect_request(req, fp, code, msg, headers, newurl)
+        if nueva is not None and urllib.parse.urlsplit(newurl).hostname != urllib.parse.urlsplit(req.full_url).hostname:
+            for k in [k for k in nueva.headers if k.lower() == "authorization"]:
+                del nueva.headers[k]
+            nueva.unredirected_hdrs.pop("Authorization", None)
+        return nueva
+
+
+_ABRIR = urllib.request.build_opener(_SinPermisoAfuera)
+
+
 def _pedir(url, token, datos=None, tipo="application/json", crudo=False):
     cab = {"Authorization": f"Bearer {token}", "User-Agent": "BlockHost", "Accept": "application/octet-stream" if crudo else "application/vnd.github+json"}
     if datos is not None:
         cab["Content-Type"] = tipo
-    with urllib.request.urlopen(urllib.request.Request(url, data=datos, headers=cab), timeout=300) as r:
+    with _ABRIR.open(urllib.request.Request(url, data=datos, headers=cab), timeout=300) as r:
         cuerpo = r.read()
     return cuerpo if crudo else json.loads(cuerpo or b"{}")
 

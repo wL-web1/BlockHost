@@ -8,6 +8,11 @@ on:
 permissions:
   contents: read
 
+# dos publicaciones de la misma etiqueta nunca corren a la vez
+concurrency:
+  group: publicar-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
   paquete:
     strategy:
@@ -22,7 +27,9 @@ jobs:
           python-version: '3.12'
       - name: La etiqueta coincide con VERSION
         if: startsWith(github.ref, 'refs/tags/v')
-        run: python build/empaquetar.py --revisar-etiqueta "${{ github.ref_name }}"
+        env:
+          ETIQUETA: ${{ github.ref_name }}          # por env: el nombre de la etiqueta nunca se lee como comando
+        run: python build/empaquetar.py --revisar-etiqueta "$ETIQUETA"
       - name: Dependencias
         run: pip install --require-hashes -r build/piezas.txt
       - name: Navegador para las pruebas de pantallas (en ARM no viene Edge ni Chrome)
@@ -77,9 +84,10 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GH_REPO: ${{ github.repository }}
         run: |
-          # se crea ya con los archivos: nunca hay un Release sin paquetes
-          if ! gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
-            gh release create "$GITHUB_REF_NAME" paquetes/* --title "BlockHost ${GITHUB_REF_NAME#v}" --generate-notes
-          else
-            gh release upload "$GITHUB_REF_NAME" paquetes/* --clobber
+          # se crea ya con los archivos: nunca hay un Release sin paquetes. Uno que ya existe no se pisa:
+          # puede estar firmado, y cambiarle los paquetes dejaria esa version sin poder instalarse
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            echo "::error::El Release $GITHUB_REF_NAME ya existe. Para publicar otra vez, sube VERSION y usa una etiqueta nueva."
+            exit 1
           fi
+          gh release create "$GITHUB_REF_NAME" paquetes/* --title "BlockHost ${GITHUB_REF_NAME#v}" --generate-notes --verify-tag
