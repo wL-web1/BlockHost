@@ -16,6 +16,7 @@ Programa en español para crear y manejar un servidor de Minecraft en tu casa, s
 - "¿Qué pasó?": explica en español por qué se cayó el servidor y ofrece un botón para arreglarlo
 - Vigilante: si el servidor se cae, lo vuelve a prender, con un freno para no quedar en bucle
 - Windows: prender el servidor al iniciar la PC, evitar que la PC se duerma mientras hay jugadores y abrir el puerto en el Firewall
+- A tu gusto: elige qué sale en el menú, en Inicio, abajo y arriba; colores, fondo (también una imagen tuya) y letra. Se guarda en un archivo para llevarlo a otra PC
 - Se actualiza solo cuando sale una versión nueva
 
 ## Guía para empezar
