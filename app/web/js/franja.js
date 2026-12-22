@@ -44,15 +44,19 @@ const Franja = {
     if (!e) return this.poner("leyendo", el("span", { class: "franja-dato" }, el("span", { class: "girando" }), "Leyendo la PC del servidor..."));
     const est = (e.minecraft || {}).estado || {}, rp = e.respaldos || {}, calor = (e.temperatura || {}).max_c;
     const dias = rp.dias_desde_ultimo;
+    // lo que la persona eligio, en su orden (Ajustes > Personalizar > Franja de abajo); los avisos salen siempre
+    const datos = {
+      jugadores: est.en_linea ? el("span", { class: "franja-dato", title: "Jugadores" }, ico("jugadores"), el("span", { class: "franja-nombre" }, "Jugadores"), el("b", {}, `${est.jugadores ?? 0} / ${est.max_jugadores ?? "?"}`)) : null,
+      estado: est.en_linea && Fluidez.hay() ? Fluidez.pastilla() : null,
+      procesador: this.medida("cpu", "Procesador", (e.cpu || {}).uso_pct), memoria: this.medida("ram", "Memoria", (e.memoria || {}).usada_pct), disco: this.medida("disco", "Disco", (e.disco || {}).usado_pct),
+      respaldo: el("span", { class: "franja-dato", title: "Último respaldo" }, ico("guardar"), el("span", { class: "franja-nombre" }, "Último respaldo"),
+        el("b", {}, typeof dias === "number" ? haceTxt(Date.now() / 1000 - dias * 86400) : "ninguno")) };
+    const orden = Gustos.franja(), alFinal = orden[orden.length - 1] === "respaldo";      // el respaldo, a la derecha, como siempre
     this.poner("",
-      est.en_linea ? el("span", { class: "franja-dato", title: "Jugadores" }, ico("jugadores"), el("span", { class: "franja-nombre" }, "Jugadores"), el("b", {}, `${est.jugadores ?? 0} / ${est.max_jugadores ?? "?"}`)) : null,
-      est.en_linea && Fluidez.hay() ? Fluidez.pastilla() : null,
-      this.medida("cpu", "Procesador", (e.cpu || {}).uso_pct), this.medida("ram", "Memoria", (e.memoria || {}).usada_pct), this.medida("disco", "Disco", (e.disco || {}).usado_pct),
+      orden.filter(i => !(alFinal && i === "respaldo")).map(i => datos[i]),
       calor >= FRANJA_CALIENTE ? el("span", { class: "franja-dato aviso", title: "Temperatura" }, ico("temp"), el("b", {}, Math.round(calor) + " °C"), "Caliente") : null,
       this.dormir(),
-      el("span", { class: "espacio" }),
-      el("span", { class: "franja-dato", title: "Último respaldo" }, ico("guardar"), el("span", { class: "franja-nombre" }, "Último respaldo"),
-        el("b", {}, typeof dias === "number" ? haceTxt(Date.now() / 1000 - dias * 86400) : "ninguno")));
+      alFinal ? [el("span", { class: "espacio" }), datos.respaldo] : null);
   },
   // solo se repinta si algo cambio: asi no se pierde el foco del boton ni el lector de pantalla lo repite
   poner(clase, ...hijos) {

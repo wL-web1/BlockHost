@@ -27,6 +27,12 @@ const LUGARES_BUSCADOR = {
   "ajustes/horarios": ["reloj", "Horarios", "reiniciar solo, prender solo, programar"],
   "ayudantes": ["llave", "Ayudar desde otra casa", "red privada, tailscale, otra ciudad, lejos, vpn"],
   "ajustes/apariencia": ["sol", "Apariencia e idioma", "tema oscuro, claro, colores, inglés, portugués, tamaño de letra"],
+  "ajustes/fondo": ["pincel", "Fondo y movimiento", "imagen de fondo, foto, fondo de pantalla, animaciones, menos movimiento, ancho, pantalla ancha"],
+  "ajustes/menu": ["lista", "Menú", "ocultar secciones, ordenar el menú, mover, quitar del menú, nombres de los iconos, barra de la izquierda"],
+  "ajustes/tarjetas": ["inicio", "Tarjetas de Inicio", "ordenar inicio, quitar tarjetas, agregar tarjetas, ancho de las tarjetas, último respaldo, mundo, ayudantes conectados"],
+  "ajustes/franja": ["grafica", "Franja de abajo", "barra de abajo, procesador, memoria, disco, jugadores, datos de abajo"],
+  "ajustes/barra": ["capas", "Barra de arriba", "botón buscar, hora, prender y apagar arriba, quitar botones"],
+  "ajustes/copia": ["descarga", "Guardar y traer", "exportar, importar, copiar mi personalización a otra pc, volver a como venía, restablecer"],
   "ajustes/avisos": ["campana", "Avisos", "discord, notificaciones"],
   "ajustes/seguridad": ["seguridad", "Seguridad", "pin, bloquear, contraseña, revisar"],
   "ajustes/sesion": ["enlace", "Conexión", "cambiar de servidor, salir, actualizar blockhost, versión de blockhost"],
@@ -48,7 +54,7 @@ const Buscador = {
   // lo que esta persona no puede ver tampoco se ofrece: mismas clases y mismo CSS que la pantalla
   seVe(ruta, nodo) {
     const [sec, sub] = ruta.split("/"), menu = $(`#menu [data-pag=${sec}]`);
-    if (menu && getComputedStyle(menu).display === "none") return false;
+    if (menu && Buscador.sinPermiso(menu)) return false;
     if (sec === "consola") return puedo("consola");
     const p = PAGINAS[sec];
     if (GRUPOS[sec] && sub) {
@@ -58,6 +64,14 @@ const Buscador = {
     for (let e = nodo; e && !e.classList.contains("pagina"); e = e.parentElement)
       if (/(^|\s)(solo-|no-mirar|pide-)/.test(e.className) && getComputedStyle(e).display === "none") return false;
     return true;
+  },
+  // lo que se quito del menu a gusto si se encuentra; lo que esta PC no puede ver, no
+  sinPermiso(menu) {
+    const aGusto = menu.classList.contains("por-gusto");
+    menu.classList.remove("por-gusto");
+    const no = getComputedStyle(menu).display === "none";
+    menu.classList.toggle("por-gusto", aGusto);
+    return no;
   },
   // { ruta, icono, nombre, donde, claves, nodo }
   indice() {

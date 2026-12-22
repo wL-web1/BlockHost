@@ -29,7 +29,7 @@ definir("inicio", {
     this.sinServidor = el("section", { class: "tarjeta sin-servidor" }, vacioBonito("terreno", "Todavía no hay servidor", "Elige qué quieres jugar y BlockHost lo prepara.",
       boton("Crear servidor", "mas", "", () => irA("instalar"))));
     this.pasos = el("div"); this.alFinal = el("div", { class: "inicio-pie" });
-    this.tecnico = el("section", { class: "como-va" }, el("div", { class: "seccion-cab" }, el("h2", {}, "Cómo va la PC")), this.stats);
+    this.tecnico = el("section", { class: "como-va" }, el("div", { class: "seccion-cab" }, el("h2", {}, "Cómo va la PC"), el("span", { class: "espacio" }), Tarjetas.quitar("pc")), this.stats);
     this.hero = el("section", { class: "tarjeta hero" },
       el("div", { class: "hero-fila" }, this.iconoSrv, el("div", { class: "hero-txt" }, this.cajaNombre, this.datosSrv), el("span", { class: "espacio" }), el("div", { class: "hero-acciones" }, this.accionesSrv)),
       this.notaSrv);
@@ -44,7 +44,7 @@ definir("inicio", {
       this.fabric,
       this.alertas,
       resultado(this.salida),
-      Tarjetas.crear({ entrar: this.tarjetaDirs, pasos: this.pasos, pc: this.tecnico, botones: Botones.crear(),
+      Tarjetas.crear({ entrar: this.tarjetaDirs, pasos: this.pasos, pc: this.tecnico, botones: Botones.crear(), ...TarjetasNuevas.nodos(),
         jugando: el("section", { class: "tarjeta", id: "jugandoAhora" }, h3(0, 0, "Jugando ahora", el("span", { class: "acciones" }, boton("Ver jugadores", null, "gris mini", () => irA("jugadores")), Tarjetas.quitar("jugando"))), this.jug) }),
       vaciar(this.alFinal, Tarjetas.agregarBtn, boton("Ordenar Inicio", "lista", "gris mini", () => Tarjetas.cambiar()),
         boton("Crear un botón", "mas", "gris mini solo-dueno", () => Botones.editar())));
@@ -65,6 +65,7 @@ definir("inicio", {
       Marca.traerImagen().then(url => { if (url) this.iconoSrv.src = url; }).catch(() => {});
     }
     this.datosGuia();
+    TarjetasNuevas.cargar();
     let e;
     try { e = await api("/api/estado"); vaciar(this.noResponde); }
     catch (err) { if (err.message !== "Sin sesion") { this.pintarNoResponde(); Franja.fallo(); err.yaSeVe = actual === "inicio"; } throw err; }
@@ -100,7 +101,7 @@ definir("inicio", {
     verFabric();
     if (viejo("botHora", 60000)) Botones.cargar();
     if (viejo("jugHora", 30000)) api("/api/jugadores").then(j => { ultimosJugadores = j; luego(); }).catch(() => {});
-    if (viejo("respHora", 300000)) api("/api/respaldos").then(rs => { guardarInfoRespaldos(rs); luego(); }).catch(() => {});
+    if (viejo("respHora", 300000)) api("/api/respaldos").then(rs => { guardarInfoRespaldos(rs); luego(); TarjetasNuevas.pintar(); }).catch(() => {});
   },
   async revisar(manual) {
     if (this.diagCargando) return;
@@ -367,7 +368,7 @@ const Guia = {
       p.hecho || !p.ir ? null : boton(p.ir[0], null, "mini gris", p.ir[1]))));
     vaciar(ini.pasos, ini.pasosCaja);
   },
-  verTarjeta(e) { if (e) { e.scrollIntoView({ behavior: "smooth", block: "start" }); e.classList.remove("resalta"); void e.offsetWidth; e.classList.add("resalta"); } },
+  verTarjeta(e) { if (e) { e.scrollIntoView({ behavior: menosMovimiento() ? "auto" : "smooth", block: "start" }); e.classList.remove("resalta"); void e.offsetWidth; e.classList.add("resalta"); } },
   irAyuda(id) { irA("ayuda"); setTimeout(() => this.verTarjeta(document.getElementById(id)), 60); },
   async prenderPC() {
     const ag = sesionInfo.agente;

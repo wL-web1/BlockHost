@@ -28,6 +28,7 @@ IGNORAR = {
     "time set day", "time set night", "time set noon", "weather clear", "weather rain", "weather thunder",
     "whitelist list", "tick query", "time set", "effect give", "effect clear", "xp add", "whitelist add",
     "whitelist remove", "worldborder set", "locate structure", "NetworkManager", "ViaProxy", "Playit",
+    "QuotaExceededError", "image/png,image/jpeg,image/webp,image/gif,image/bmp", "button[data-pag=7]",
 }
 SELECTOR = r"""(?:button|input|select|textarea|summary|a\[href\]|\[[a-z-]+(?:=['"\w]+)?\])"""
 IGNORAR_RE = [
@@ -38,7 +39,7 @@ IGNORAR_RE = [
     re.compile(r"^[\W\d_]*$"),                   # sin letras
     re.compile(r"^[a-z][a-zA-Z0-9_]*$"),         # identificadores, clases, iconos
     re.compile(r"^[A-Z0-9_]+$"),                 # CONSTANTES
-    re.compile(r"^(--[a-z-]+|-?7(px)?( 0px)*)$"),  # variables de CSS y medidas
+    re.compile(r"^(--[a-z0-9-]+|-?7(px)?( 0px)*)$"),  # variables de CSS y medidas
     re.compile(r"^-?[a-z0-9]+(-[a-z0-9]*)+$"),   # atributos aria-*, data-*, claves de server.properties
     re.compile(r"^[a-z]+ 7( 7)*$"),              # clases con variables
     re.compile(r"^[a-z0-9_-]+(=|:)"),            # atributos / estilos

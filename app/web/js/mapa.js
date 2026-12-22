@@ -17,7 +17,7 @@ const SECCIONES = [
 // seccion -> (id, icono, nombre, que hay, piezas). Cada pieza la arma su pagina (ajustes.js, servidor.js). Todo lo que se ajusta esta en Ajustes, de 4 a 9 cosas por grupo
 const GRUPOS = {
   ajustes: [
-    ["apariencia", "pincel", "Personalizar", "Colores, letra, tarjetas e idioma", ["apariencia"]],
+    ["apariencia", "pincel", "Personalizar", "Colores, fondo, menú, Inicio e idioma", ["apariencia", "fondo", "menu", "tarjetas", "franja", "barra", "copia"]],
     ["version", "servidor", "Servidor de Minecraft", "Versión, nombre e imagen, y todos sus ajustes", ["version", "loader", "identidad", "chat", "todos", "archivos"]],
     ["juego", "juego", "Juego y mundo", "Dificultad, modo de juego y reglas", ["reglas"]],
     ["memoria", "ram", "Rendimiento y horarios", "Memoria, distancia y cuándo se reinicia o duerme", ["ram", "distancias", "horarios", "dormido", "rendimiento"]],
@@ -40,3 +40,7 @@ const TITULOS = { ...Object.fromEntries(SECCIONES.filter(Boolean).map(([id, , no
 
 $("#menu").append(...SECCIONES.map(s => s ? el("button", { type: "button", "data-pag": s[0], "data-ico": s[1], class: s[3] || "", "aria-label": s[2] },
   el("span", { class: "tip", "aria-hidden": "true" }, s[2])) : el("span", { class: "espacio" })));
+// el orden y lo oculto de cada PC (js/personalizar.js)
+Gustos.aplicarCuerpo();
+Gustos.aplicarBarra();
+Gustos.aplicarMenu();

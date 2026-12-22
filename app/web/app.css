@@ -69,6 +69,8 @@
   --ease: cubic-bezier(.2, .8, .2, 1); --ease-sale: cubic-bezier(.4, 0, 1, 1);
   /* iconos */
   --trazo: 2;
+  /* Ajustes > Personalizar (js/personalizar.js): ancho del contenido y fondo. La imagen la pone personalizar.js; el velo la deja leer */
+  --ancho-pag: 1100px; --fondo-imagen: none;
 }
 body.oscuro {
   --fondo: #11151b; --riel: #0d1116; --sup: #191f27; --sup2: #212833; --sup3: #2b3440; --sup-alta: #36404d;
@@ -163,19 +165,26 @@ img { display: block; }
 .riel .tip { position: absolute; left: 54px; top: 50%; transform: translateY(-50%); white-space: nowrap; background: var(--sup3); color: var(--texto); font-size: var(--t-12); font-weight: var(--p-semi);
   padding: 5px 10px; border-radius: var(--r-chico); box-shadow: var(--sombra-2); opacity: 0; pointer-events: none; transition: opacity var(--rapido); z-index: 30; }
 .riel button:hover .tip, .riel button:focus-visible .tip { opacity: 1; }
-/* con lugar de sobra, cada seccion lleva su nombre al lado */
+/* con lugar de sobra, cada seccion lleva su nombre al lado; en Ajustes > Personalizar > Menu: siempre o nunca. Crece con la letra */
 @media (min-width: 1200px) {
-  .riel { width: 168px; align-items: stretch; padding-inline: var(--e-3); }
-  .riel-logo { margin-left: 4px; }
-  .riel button { width: 100%; grid-template-columns: 22px 1fr; justify-items: start; gap: var(--e-3); padding: 0 var(--e-3) 0 11px; }
-  .riel button.activo::before { left: calc(-1 * var(--e-3)); }
-  .riel .tip { position: static; transform: none; padding: 0; background: none; box-shadow: none; color: inherit; font-size: var(--t-14); opacity: 1; }
+  body:not([data-nombres=nunca]) .riel { width: auto; min-width: 168px; align-items: stretch; padding-inline: var(--e-3); }
+  body:not([data-nombres=nunca]) .riel-logo { margin-left: 4px; }
+  body:not([data-nombres=nunca]) .riel button { width: 100%; grid-template-columns: 22px 1fr; justify-items: start; gap: var(--e-3); padding: 0 var(--e-3) 0 11px; }
+  body:not([data-nombres=nunca]) .riel button.activo::before { left: calc(-1 * var(--e-3)); }
+  body:not([data-nombres=nunca]) .riel .tip { position: static; transform: none; padding: 0; background: none; box-shadow: none; color: inherit; font-size: var(--t-14); opacity: 1; }
 }
+body[data-nombres=siempre] .riel { width: auto; min-width: 168px; align-items: stretch; padding-inline: var(--e-3); }
+body[data-nombres=siempre] .riel-logo { margin-left: 4px; }
+body[data-nombres=siempre] .riel button { width: 100%; grid-template-columns: 22px 1fr; justify-items: start; gap: var(--e-3); padding: 0 var(--e-3) 0 11px; }
+body[data-nombres=siempre] .riel button.activo::before { left: calc(-1 * var(--e-3)); }
+body[data-nombres=siempre] .riel .tip { position: static; transform: none; padding: 0; background: none; box-shadow: none; color: inherit; font-size: var(--t-14); opacity: 1; }
+/* lo que la persona quito del menu o de la barra de arriba (js/personalizar.js): no se ve, pero el buscador llega */
+.por-gusto { display: none !important; }
 @media (max-height: 640px) { .riel { gap: 2px; padding-block: var(--e-2); } .riel button { height: 40px; } .riel-logo { margin-bottom: var(--e-1); } }
 
 .principal { --barra: 68px; flex: 1; min-width: 0; display: flex; flex-direction: column; position: relative; }
 /* encima del contenido, que pasa por debajo: siempre un vidrio suave con una linea fina; al bajar, casi opaco y con la linea del borde (js/barra.js) */
-.barra-sup { --lado: max(28px, calc((100% - 1110px) / 2)); position: absolute; inset: 0 0 auto; z-index: 20; height: var(--barra); display: flex; align-items: center; gap: var(--e-3); padding: 0 calc(var(--lado) + 10px) 0 var(--lado); }
+.barra-sup { --lado: max(28px, calc((100% - var(--ancho-pag) - 10px) / 2)); position: absolute; inset: 0 0 auto; z-index: 20; height: var(--barra); display: flex; align-items: center; gap: var(--e-3); padding: 0 calc(var(--lado) + 10px) 0 var(--lado); }
 .barra-sup::before { content: ""; position: absolute; inset: 0 var(--ancho-scroll, 0px) 0 0; z-index: -1; pointer-events: none; background: var(--vidrio-barra);
   border-bottom: 1px solid var(--linea-barra); backdrop-filter: blur(22px) saturate(1.2); -webkit-backdrop-filter: blur(22px) saturate(1.2);
   transition: background-color var(--rapido) var(--ease), border-color var(--rapido) var(--ease); }
@@ -186,13 +195,13 @@ img { display: block; }
 .barra-sup .info:empty, #estadoSrv:empty, #accionSrv:empty, .principal.con-hero :is(#estadoSrv, #accionSrv) { display: none; }
 
 .contenido { flex: 1; overflow-y: auto; padding: calc(var(--barra) + var(--e-2)) 28px var(--e-10); scroll-padding-top: calc(var(--barra) + var(--e-2)); scrollbar-gutter: stable; }
-.pagina { display: none; max-width: 1100px; margin: 0 auto; flex-direction: column; gap: var(--e-6); }
+.pagina { display: none; max-width: var(--ancho-pag); margin: 0 auto; flex-direction: column; gap: var(--e-6); }
 .pagina.visible { display: flex; animation: entra-pag var(--medio) var(--ease); }
 .subpagina { display: none; flex-direction: column; gap: var(--e-6); }
 .subpagina.visible { display: flex; }
 .panel, .cat-panel, .vista-cat, #pag-rendimiento, #pag-seguridad { display: flex; flex-direction: column; gap: var(--e-6); }
 .pagina.ocupado, .subpagina.ocupado { pointer-events: none; opacity: .65; }
-.pendientes { max-width: 1100px; margin: 0 auto; }
+.pendientes { max-width: var(--ancho-pag); margin: 0 auto; }
 .pendientes:not(:empty) { margin-bottom: var(--e-6); display: flex; flex-direction: column; gap: var(--e-3); }
 /* los contenedores vacios no ocupan espacio */
 .pagina > div:empty, .subpagina > div:empty, .panel > div:empty, .cat-panel > div:empty, .vista-cat > div:empty, .columna > div:empty, .hero > div:empty, .tarjeta > div:empty:not(.salida) { display: none; }
@@ -449,7 +458,7 @@ body.oscuro .pestana.activo { background: var(--sup3); box-shadow: var(--sombra-
 
 /* la franja de abajo: como va la PC, en todas las pantallas. Fina y callada; solo toma color cuando algo se llena */
 .franja { flex: none; min-height: 34px; padding: var(--e-1) 28px; border-top: 1px solid var(--borde); background: var(--sup); font-size: var(--t-12); color: var(--suave); }
-.franja-datos { max-width: 1100px; min-height: 26px; margin: 0 auto; display: flex; align-items: center; flex-wrap: wrap; gap: var(--e-1) var(--e-4); }
+.franja-datos { max-width: var(--ancho-pag); min-height: 26px; margin: 0 auto; display: flex; align-items: center; flex-wrap: wrap; gap: var(--e-1) var(--e-4); }
 .franja-dato { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
 .franja-dato .icono { width: 14px; height: 14px; }
 .franja-dato b { color: var(--texto); font-weight: var(--p-semi); font-variant-numeric: tabular-nums; }
@@ -665,6 +674,7 @@ td.cmd { max-width: 300px; overflow: hidden; text-overflow: ellipsis; color: var
 .modal > h2 { font-size: var(--t-20); font-weight: var(--p-negrita); letter-spacing: -.01em; display: flex; align-items: center; gap: var(--e-3); }
 .modal p { line-height: var(--i-texto); }
 .modal .botones { display: flex; justify-content: flex-end; gap: var(--e-2); margin-top: var(--e-1); }
+.modal .botones .a-la-izq { margin-right: auto; }          /* "Como venía" y parecidos: lejos de lo principal */
 .modal .mono { background: var(--sup2); padding: 10px var(--e-3); border-radius: var(--r-ctl); overflow-wrap: anywhere; }
 
 /* avisos: abajo a la derecha; el icono dice si salio bien o mal. La esquina los apila con .banner-act para que ninguno tape a otro */
@@ -769,7 +779,7 @@ input, select, textarea { transition: border-color var(--rapido) var(--ease), bo
 }
 
 /* ================================================================ asistente "Crear servidor" (pagina instalar) */
-.inst { display: flex; flex-direction: column; gap: var(--e-6); max-width: 1100px; }
+.inst { display: flex; flex-direction: column; gap: var(--e-6); max-width: var(--ancho-pag); }
 .inst-cab p { margin: 0; }
 .inst-contenido { display: flex; flex-direction: column; gap: var(--e-4); min-width: 0; }
 .inst-titulo { font-size: var(--t-20); font-weight: var(--p-negrita); line-height: var(--i-titulo); letter-spacing: -.01em; margin: 0; }
@@ -1167,12 +1177,20 @@ body:not(.modo-windows) .solo-windows, body.modo-agente .solo-aqui { display: no
 [data-acento=morado] { --acento: #7b3ec6; --acento-hover: #6a35aa; --acento-presionado: #5a2d91; --sobre-acento: #ffffff; --acento-tenue: #efe8f8; --acento-linea: rgba(123, 62, 198, .34); }
 [data-acento=rosa] { --acento: #b0256e; --acento-hover: #97205f; --acento-presionado: #801b50; --sobre-acento: #ffffff; --acento-tenue: #f6e5ee; --acento-linea: rgba(176, 37, 110, .34); }
 [data-acento=naranja] { --acento: #a04708; --acento-hover: #8a3d07; --acento-presionado: #753406; --sobre-acento: #ffffff; --acento-tenue: #f4e9e1; --acento-linea: rgba(160, 71, 8, .34); }
+[data-acento=azul] { --acento: #4859c1; --acento-hover: #3f4ea8; --acento-presionado: #364390; --sobre-acento: #ffffff; --acento-tenue: #e9ebf8; --acento-linea: rgba(72, 89, 193, .34); }
+[data-acento=rojo] { --acento: #b3362e; --acento-hover: #9c2f28; --acento-presionado: #862923; --sobre-acento: #ffffff; --acento-tenue: #f6e7e6; --acento-linea: rgba(179, 54, 46, .34); }
+[data-acento=oro] { --acento: #7b5d13; --acento-hover: #6b5110; --acento-presionado: #5c460e; --sobre-acento: #ffffff; --acento-tenue: #efece3; --acento-linea: rgba(123, 93, 19, .34); }
+
 .oscuro[data-acento=celeste], .oscuro [data-acento=celeste] { --acento: #4cb4f5; --acento-hover: #72c5f8; --acento-presionado: #2f9fe4; --sobre-acento: #05192a; --acento-tenue: rgba(76, 180, 245, .14); --acento-linea: rgba(76, 180, 245, .40); }
 .oscuro[data-acento=turquesa], .oscuro [data-acento=turquesa] { --acento: #3ec8c4; --acento-hover: #68d4d1; --acento-presionado: #35aca9; --sobre-acento: #061414; --acento-tenue: rgba(62, 200, 196, .14); --acento-linea: rgba(62, 200, 196, .40); }
 .oscuro[data-acento=verde], .oscuro [data-acento=verde] { --acento: #62cf7e; --acento-hover: #85da9a; --acento-presionado: #54b26c; --sobre-acento: #0a150d; --acento-tenue: rgba(98, 207, 126, .14); --acento-linea: rgba(98, 207, 126, .40); }
 .oscuro[data-acento=morado], .oscuro [data-acento=morado] { --acento: #c293f7; --acento-hover: #cfabf9; --acento-presionado: #a77ed4; --sobre-acento: #130f19; --acento-tenue: rgba(194, 147, 247, .14); --acento-linea: rgba(194, 147, 247, .40); }
 .oscuro[data-acento=rosa], .oscuro [data-acento=rosa] { --acento: #f590c4; --acento-hover: #f7a8d1; --acento-presionado: #d37ca9; --sobre-acento: #180e14; --acento-tenue: rgba(245, 144, 196, .14); --acento-linea: rgba(245, 144, 196, .40); }
 .oscuro[data-acento=naranja], .oscuro [data-acento=naranja] { --acento: #f79d55; --acento-hover: #f9b37a; --acento-presionado: #d48749; --sobre-acento: #191008; --acento-tenue: rgba(247, 157, 85, .14); --acento-linea: rgba(247, 157, 85, .40); }
+.oscuro[data-acento=azul], .oscuro [data-acento=azul] { --acento: #95a1ec; --acento-hover: #aab4f0; --acento-presionado: #838ecf; --sobre-acento: #0b0f1f; --acento-tenue: rgba(149, 161, 236, .14); --acento-linea: rgba(149, 161, 236, .40); }
+.oscuro[data-acento=rojo], .oscuro [data-acento=rojo] { --acento: #eb8781; --acento-hover: #ef9f9a; --acento-presionado: #cf7771; --sobre-acento: #1a0b0a; --acento-tenue: rgba(235, 135, 129, .14); --acento-linea: rgba(235, 135, 129, .40); }
+.oscuro[data-acento=oro], .oscuro [data-acento=oro] { --acento: #d5a327; --acento-hover: #deb552; --acento-presionado: #bc8f22; --sobre-acento: #1a1306; --acento-tenue: rgba(213, 163, 39, .14); --acento-linea: rgba(213, 163, 39, .40); }
+
 /* el foco y el riel se calculan con el acento: hay que repetirlos donde cambia. --info no cambia: un aviso
    en naranja o verde pareceria una advertencia o un "todo bien". */
 [data-acento] { --foco: 0 0 0 3px var(--acento-linea);
@@ -1217,6 +1235,40 @@ body:not(.modo-windows) .solo-windows, body.modo-agente .solo-aqui { display: no
 .muestra:hover { background: var(--acento-hover); }
 .muestra.activo { box-shadow: 0 0 0 2px var(--sup), 0 0 0 4px var(--acento); }
 .muestra.activo .icono { visibility: visible; }
+/* tu color (js/personalizar.js pone sus tokens en <body>): un circulo mas, con el selector de color del sistema encima */
+.muestra-propia { position: relative; background: var(--ctl); color: var(--suave); box-shadow: inset 0 0 0 1px var(--borde-fuerte); }
+.muestra-propia:hover { background: var(--ctl-hover); }
+.muestra-propia .icono { visibility: visible; }
+.muestra-propia.activo { background: var(--acento); color: var(--sobre-acento); }
+.muestra-propia input { position: absolute; inset: 0; width: 100%; height: 100%; padding: 0; border: 0; opacity: 0; cursor: pointer; }
+.muestra-propia:focus-within { outline: 2px solid var(--acento); outline-offset: 2px; }
+.nota-color { color: var(--suave); font-size: var(--t-12); }
+
+/* ================================================================ Ajustes > Personalizar (js/personalizar.js, js/personalizar-panel.js)
+   Igual que la apariencia: un data-... en <body> que cambia tokens; lo de fabrica no pone ninguno */
+body[data-fondo=liso] { background: var(--fondo); }
+/* los colores salen de <body>, que es donde cambia el tema: definidos en :root quedarian con los del tema claro */
+body[data-fondo=degradado] { background: linear-gradient(165deg, color-mix(in srgb, var(--acento) 7%, var(--fondo)) 0%, var(--fondo) 48%, color-mix(in srgb, var(--acento) 4%, var(--fondo)) 100%);
+  background-attachment: fixed; }
+body[data-fondo=imagen] { background: linear-gradient(color-mix(in srgb, var(--fondo) 88%, transparent), color-mix(in srgb, var(--fondo) 88%, transparent)),
+  var(--fondo-imagen) center / cover no-repeat, var(--fondo); background-attachment: fixed; }
+/* sobre un degradado o una imagen el texto apagado sube un paso: asi se lee sobre cualquier foto */
+body[data-fondo=degradado] { --tenue: var(--suave); }
+/* sobre una foto cualquiera (blanca, negra, de colores) lo suave se acerca al texto para que siempre se lea */
+body[data-fondo=imagen] { --suave: color-mix(in srgb, var(--texto) 85%, var(--fondo)); --tenue: var(--suave); }
+[data-esquinas=rectas] { --r-pixel: 1px; --r-chico: 2px; --r-ctl: 3px; --r-item: 4px; --r-tarjeta: 5px; --r-modal: 6px; --r-pildora: 6px; }
+[data-ancho=amplio] { --ancho-pag: 1440px; }
+/* menos movimiento: lo mismo que pide el sistema con "reducir movimiento" */
+body[data-movimiento=menos] *, body[data-movimiento=menos] *::before, body[data-movimiento=menos] *::after { animation: none !important; transition: none !important; }
+body[data-movimiento=menos] :is(.categoria, .ctl-boton):hover, body[data-movimiento=menos] :is(.btn, .segmento, .pestana, .chip.filtro, .riel button, .categoria):active { transform: none !important; }
+body[data-movimiento=menos] .cubierta.cerrando { opacity: 1; }
+body[data-movimiento=menos] :is(.girando, .btn.ocupado::after) { animation: girar var(--giro-lento) linear infinite !important; }
+/* las listas que se ordenan: una fila por cosa, con su interruptor y sus flechas */
+.lista-gustos .fila-item { gap: var(--e-3); }
+.lista-gustos .fila-item-txt { flex: 1 1 auto; }
+.lista-gustos .segmentos { flex: none; }
+.lista-gustos .pill { flex: none; }
+.lista-gustos .mover-hueco { width: calc(2 * var(--h-mini) + var(--e-2)); flex: none; }
 
 /* ================================================================ Tu servidor, tu marca (js/marca.js) */
 :root { --juego-fondo: #202020; --juego-nombre: #ffffff; --juego-borde: rgba(128, 128, 128, .55); }      /* la lista de servidores de Minecraft: igual en los dos temas */
@@ -1280,6 +1332,7 @@ body:not(.modo-windows) .solo-windows, body.modo-agente .solo-aqui { display: no
 .inicio-tarjetas > :empty { display: none; }
 .como-va { display: flex; flex-direction: column; gap: var(--e-4); }
 .como-va .seccion-cab { margin: 0; }
+.dato-grande { font-size: var(--t-20); font-weight: var(--p-negrita); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .inicio-pie { display: flex; flex-wrap: wrap; gap: var(--e-2); }
 .lista-orden { margin: 0; list-style: none; }
 .lista-orden code { overflow-wrap: anywhere; font-family: var(--mono); }

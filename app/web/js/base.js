@@ -494,7 +494,7 @@ function modal(titulo, cuerpo, botones) {
     const ocultar = () => { if (caja.turno === turno) { cub.classList.add("oculto"); cub.classList.remove("cerrando"); seguirGiros(); } };
     const cerrar = v => {
       document.removeEventListener("keydown", tecla); volverDeVentana(caja.vuelve); res(v);
-      if (matchMedia("(prefers-reduced-motion: reduce)").matches) return ocultar();
+      if (menosMovimiento()) return ocultar();
       cub.classList.add("cerrando");
       setTimeout(ocultar, 130);
     };

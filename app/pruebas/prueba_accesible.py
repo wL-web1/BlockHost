@@ -59,7 +59,7 @@ def con_axe():
     return datos.decode("utf-8")
 
 
-CONSOLA = (menu("consola"))
+CONSOLA = (menu("consola"),)
 
 
 class PruebaAxe(ConNavegador):
