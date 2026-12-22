@@ -32,16 +32,16 @@ REGLAS_DIAG = [
                  "confirmar": "Al aceptar, confirmas que leíste y aceptas la licencia de Minecraft (EULA) de Mojang: https://aka.ms/MinecraftEULA . El servidor se prende después."})),
     ("puerto", "mal", re.compile(r"(FAILED TO BIND TO PORT|Address already in use|java\.net\.BindException)"),
      lambda m: ("El puerto del servidor ya está ocupado", "Otro programa está usando el puerto de Minecraft (normalmente 25565). Casi siempre es una copia del servidor que se quedó abierta. "
-                "Reiniciar la PC del servidor lo arregla.", {"ir": "servidor/energia", "texto": "Ir a Energía"})),
+                "Reiniciar la PC del servidor lo arregla.", {"ir": "ajustes/energia", "texto": "Ir a Energía"})),
     ("ram_config", "mal", re.compile(r"(Could not reserve enough space for object heap|Invalid (?:maximum|initial) heap size|Initial heap size set to a larger value than the maximum)"),
      lambda m: ("La memoria RAM está mal configurada", "Le diste al servidor más RAM de la que la PC puede darle, o un número no válido. Bájala un poco en Servidor, Memoria RAM.",
-                {"ir": "servidor/ram", "texto": "Cambiar la RAM"})),
+                {"ir": "ajustes/ram", "texto": "Cambiar la RAM"})),
     ("sin_ram", "mal", re.compile(r"java\.lang\.OutOfMemoryError"),
      lambda m: ("El servidor se quedó sin memoria", "Minecraft usó toda la RAM que tenía. Dale un poco más en Servidor, Memoria RAM, baja la distancia de visión o quita mods pesados.",
-                {"ir": "servidor/ram", "texto": "Cambiar la RAM"})),
+                {"ir": "ajustes/ram", "texto": "Cambiar la RAM"})),
     ("oom_linux", "mal", re.compile(r"(oom-kill|Out of memory: Killed process|status=9/KILL|code=killed, signal=KILL)"),
      lambda m: ("Linux cerró el servidor por falta de memoria", "La PC entera se quedó sin RAM y Linux cerró Minecraft a la fuerza. Dale menos RAM al servidor "
-                "(deja 1 GB libre para la PC) o cierra otros programas.", {"ir": "servidor/ram", "texto": "Cambiar la RAM"})),
+                "(deja 1 GB libre para la PC) o cierra otros programas.", {"ir": "ajustes/ram", "texto": "Cambiar la RAM"})),
     ("mod_falta", "mal", re.compile(r"Mod '([^']+)' \(([\w\-.]+)\)[^\n]*? requires [^\n]*?of '?([^',\n]+?)'? ?(?:\(([\w\-.]+)\))?, which is missing"),
      lambda m: ("Falta un mod que otro necesita", f"El mod {m.group(1)} necesita {m.group(3).strip()} para funcionar y no está instalado. "
                 f"Búscalo en Contenido e instálalo, o desactiva {m.group(1)}.", {"ir": "contenido/mods", "texto": "Ir a Mods"})),

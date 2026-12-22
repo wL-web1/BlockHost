@@ -45,12 +45,12 @@ class PruebaBuscador(pi.ConNavegador):
             self.assertTrue(g.p.locator(RES).first.evaluate("e => e === document.activeElement"))
             g.p.keyboard.press("ArrowUp")
             g.p.keyboard.press("Enter")
-            g.p.locator("#pag-servidor .vista-cat[data-grupo=memoria]").wait_for()
+            g.p.locator("#pag-ajustes .vista-cat[data-grupo=memoria]").wait_for()
             self.assertEqual(g.problemas(), [])
 
     def test_sin_acentos_y_por_otras_palabras(self):
-        casos = {"expulsar": "jugadores/conectados", "oscuro": "ajustes/apariencia", "xbox": "jugadores/invitar/celular", "keep": None, "dificultad": "mundo/reglas",
-                 "copia de seguridad": "deshacer", "TUNEL": "jugadores/invitar/pc", "conservar el inventario": "mundo/reglas"}
+        casos = {"expulsar": "jugadores/conectados", "oscuro": "ajustes/apariencia", "xbox": "jugadores/invitar/celular", "keep": None, "dificultad": "ajustes/reglas",
+                 "copia de seguridad": "deshacer", "TUNEL": "jugadores/invitar/pc", "conservar el inventario": "ajustes/reglas"}
         with Panel() as p, self.navegador.abrir(p) as g:
             for texto, ruta in casos.items():
                 hay = g.p.evaluate("t => Buscador.buscar(t, Buscador.indice()).map(x => x.ruta)", texto)
@@ -67,13 +67,13 @@ class PruebaBuscador(pi.ConNavegador):
         rutas = "[...new Set(Buscador.indice().map(x => x.ruta))]"
         with Panel(modo="agente", permiso="mirar") as p, self.navegador.abrir(p) as g:
             suyas = g.p.evaluate(rutas)
-            for prohibida in ("ayudantes", "servidor/ram", "consola", "servidor/todos", "ajustes/seguridad"):
+            for prohibida in ("ayudantes", "ajustes/ram", "consola", "ajustes/todos", "ajustes/seguridad"):
                 self.assertNotIn(prohibida, suyas)
         with Panel() as p, self.navegador.abrir(p, experto=False) as g:
             suyas = g.p.evaluate(rutas)
-            for prohibida in ("consola", "servidor/distancias", "servidor/password"):
+            for prohibida in ("consola", "ajustes/distancias", "ajustes/password"):
                 self.assertNotIn(prohibida, suyas)
-            self.assertIn("servidor/ram", suyas)
+            self.assertIn("ajustes/ram", suyas)
 
 
 if __name__ == "__main__":

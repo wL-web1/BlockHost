@@ -1,8 +1,9 @@
-/* Ajustes: solo lo de la app en esta PC. Lo del servidor esta en servidor.js, y las reglas del juego en mundo.js */
+/* Ajustes: todo lo que se ajusta, en grupos parejos (mapa.js). Lo del servidor lo arma servidor.js, y las reglas del juego mundo.js */
 "use strict";
 
 definir("ajustes", {
   ...PaginaGrupos,
+  ...PiezasServidor,
   crear(r) { this.armar(r, Modo.selector()); },
   piezas() {
     // apariencia
@@ -16,7 +17,9 @@ definir("ajustes", {
       apariencia: { nodos: panelApariencia(tema) },
       avisos: { nodos: PanelAvisos.crear(), cargar: () => PanelAvisos.cargar() },
       seguridad: { clase: "pide-revisar", nodos: $("#pag-seguridad"), cargar: () => PAGINAS.seguridad.cargar() },
-      sesion: { nodos: this.sesion, cargar: () => this.pintarSesion() }
+      sesion: { nodos: this.sesion, cargar: () => this.pintarSesion() },
+      reglas: { clase: "pide-ver", nodos: $("#pag-reglas"), cargar: () => PAGINAS.reglas.cargar() },
+      ...this.piezasServidor()
     };
   },
   pintarSesion() {

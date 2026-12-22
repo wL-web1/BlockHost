@@ -221,7 +221,7 @@ class PruebaFlujos(pi.ConNavegador):
         """Solo mirar no lo ve ni lo pide; un Ayudante lo ve, pero prender y apagar es solo Minecraft."""
         for permiso, ve, botones in (("mirar", 0, 0), ("ayudante", 1, 1), ("dueno", 1, 2)):
             with self.subTest(permiso), Panel(modo="agente", permiso=permiso) as panel, self.navegador.abrir(panel, experto=True) as g:
-                g.p.evaluate("() => irA('servidor/ram')")
+                g.p.evaluate("() => irA('ajustes/ram')")
                 g.quieta()
                 g.p.evaluate("() => PAGINAS.rendimiento.pintarEstado({ servicios: { minecraft: { activo: true }, playit: { activo: true } } })")
                 self.assertEqual(g.p.locator("[data-cat=rendimiento]:visible").count(), ve)
@@ -253,7 +253,7 @@ class PruebaFlujos(pi.ConNavegador):
             with self.subTest(uno), Panel(modo="agente", permiso="medida", medida=[uno]) as panel, self.navegador.abrir(panel, experto=True) as g:
                 visto = set()
                 for pagina in ("inicio", "jugadores/conectados", "jugadores/lista", "jugadores/roles", "jugadores/invitar", "mundo/mundos", "mundo/reglas", "contenido/mods",
-                               "contenido/texturas", "deshacer", "servidor/horarios", "servidor/identidad"):
+                               "contenido/texturas", "deshacer", "ajustes/horarios", "ajustes/identidad"):
                     g.p.evaluate("p => irA(p)", pagina)
                     g.quieta()
                     visto |= set(g.p.evaluate("""() => [...document.querySelectorAll('[class*=pide-]')].filter(e => e.checkVisibility())

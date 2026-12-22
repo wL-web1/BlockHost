@@ -24,10 +24,10 @@ CUENTA = """raiz => { const ok = e => e.checkVisibility({ visibilityProperty: tr
  for (const e of document.querySelectorAll(['button', 'input', 'select', 'summary'].map(t => raiz + ' ' + t).join())) { if (!ok(e)) continue;
    const g = e.closest('.segmentos, .muestras, .fila-icono'); if (g) { if (juntos.has(g)) continue; juntos.add(g); } n++; }
  return n; }"""
-LUGARES = ["inicio", *(f"jugadores/{t}" for t in ("conectados", "lista", "roles", "estadisticas", "invitar/pc", "invitar/celular")), "mundo/mundos", "mundo/reglas",
+LUGARES = ["inicio", *(f"jugadores/{t}" for t in ("conectados", "lista", "roles", "estadisticas", "invitar/pc", "invitar/celular")), "mundo/mundos", "mundo/datapacks",
            "contenido/mods", "contenido/modpacks", "contenido/texturas", "deshacer", "deshacer/lugares", "deshacer/diario", "ayudantes", "consola", "ayuda", "ajustes"]
 # lo que cambio de nombre a proposito (antes -> ahora)
-CAMBIO = {"Ajustes del servidor": "Volver a leer las reglas", "Activar consola y celular": "Entrar desde consola y celular",
+CAMBIO = {"Ajustes del servidor": "Volver a leer las reglas", "Reglas de juego": "Volver a leer las reglas", "Activar consola y celular": "Entrar desde consola y celular",
           "Carpeta de la segunda copia": "Agregar lugar", "Cuántos respaldos guardar": "Cuántos guardar"}
 
 
@@ -61,7 +61,7 @@ class PruebaMapa(pi.ConNavegador):
         with Panel() as panel, self.navegador.abrir(panel) as g:
             veces = {}
             for lugar in lugares(g):
-                if lugar == "servidor/todos":                 # esa es la lista completa, a proposito
+                if lugar in ("ajustes/todos", "ajustes"):                 # la lista completa, a proposito; y "ajustes" abre el ultimo grupo visto
                     continue
                 self.ir(g, lugar)
                 for clave in g.p.evaluate("""() => [...document.querySelectorAll('.pagina.visible [data-clave], .pagina.visible [data-regla]')].filter(e => e.checkVisibility())
@@ -73,13 +73,13 @@ class PruebaMapa(pi.ConNavegador):
     def grupos_llenos(self, **conf):
         experto = conf.pop("experto")
         with Panel(**conf) as panel, self.navegador.abrir(panel, experto=experto) as g:
-            for seccion in ("servidor", "ajustes"):
+            for seccion in ("ajustes",):
                 g.tocar(menu(seccion))
                 for grupo in g.p.evaluate("s => [...document.querySelectorAll(`#pag-${s} .categoria`)].filter(e => e.checkVisibility()).map(e => e.dataset.cat)", seccion):
                     if grupo == "consola":
                         continue
                     g.tocar(f"#pag-{seccion} .categoria[data-cat={grupo}]")
-                    self.assertGreaterEqual(g.p.evaluate(CUENTA, f"#pag-{seccion}"), 3, f"{seccion} > {grupo}")
+                    self.assertGreaterEqual(g.p.evaluate(CUENTA, f"#pag-{seccion}"), 4, f"{seccion} > {grupo}")
                     g.tocar(f"#pag-{seccion} .sub-cab .btn")
 
     def test_ningun_grupo_con_una_o_dos_cosas(self):
@@ -103,7 +103,7 @@ class PruebaMapa(pi.ConNavegador):
 
     def test_un_atajo_a_algo_que_esta_abajo_lo_deja_a_la_vista(self):
         with Panel() as panel, self.navegador.abrir(panel) as g:
-            self.ir(g, "servidor/chat")
+            self.ir(g, "ajustes/chat")
             g.p.wait_for_timeout(200)
             y = g.p.locator("[data-cat=chat] .sub-seccion").bounding_box()["y"]
             self.assertTrue(60 <= y < 760, y)

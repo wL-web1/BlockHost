@@ -1,13 +1,11 @@
-/* Servidor: su version, su memoria, sus horarios, como se ve y su PC. En que grupo va cada cosa: mapa.js */
+/* Lo del servidor dentro de Ajustes: su version, su memoria, sus horarios, como se ve y su PC. En que grupo va cada cosa: mapa.js */
 "use strict";
 
 const MINUTOS_DORMIR = [5, 10, 15, 30, 60];
 const ESTADOS_DORMIDO = { despierto: ["ok", "Despierto"], durmiendo: ["dormido", "Durmiendo"],
   despertando: ["aviso", "Despertando..."], apagado: ["gris", "Apagado"], desconocido: ["gris", "No se sabe"] };
-definir("servidor", {
-  ...PaginaGrupos,
-  crear(r) { this.armar(r); },
-  piezas() {
+const PiezasServidor = {
+  piezasServidor() {
     const caja = () => el("div", { class: "columna" }, el("p", { class: "muted" }, "Revisando...")), nota = t => el("p", { class: "muted peq" }, t);
     this.ram = caja(); this.loader = caja(); this.cajaPc = caja(); this.cajaDormido = caja();
     this.nombreMsg = el("input", { type: "text", maxlength: "24", "aria-label": "Nombre en los mensajes del chat" });
@@ -254,7 +252,7 @@ definir("servidor", {
     const r = await hacer({ tipo: "password", nueva: this.pw1.value }, "Contraseña cambiada. Guárdala en un lugar seguro.");
     if (r.ok) { this.pw1.value = this.pw2.value = ""; }
   }
-});
+};
 
 // ------------------------------------------------------------ energia de la PC del servidor
 const NOTA_PRENDER = "A distancia solo prende si está conectada por cable y tiene \"Wake on LAN\" activado en la BIOS. Por WiFi casi nunca funciona.";

@@ -13,18 +13,18 @@ const LUGARES_BUSCADOR = {
   "jugadores/invitar/celular": ["enlace", "Invitar a celular o consola", "bedrock, xbox, playstation, switch, teléfono, código qr"],
   "mundo/mundos": ["red", "Mundos", "crear mundo, traer mundo, cambiar de mundo, semilla, copiar mapa"],
   "mundo/mundos/preparar": ["varita", "Preparar el mundo", "chunky, pregenerar, generar terreno, chunks, tirones, lag al explorar"],
-  "mundo/reglas": ["tareas", "Reglas de juego", "dificultad, modo de juego, creativo, supervivencia, pvp"],
+  "ajustes/reglas": ["tareas", "Reglas de juego", "dificultad, modo de juego, creativo, supervivencia, pvp"],
   "mundo/datapacks": ["cubo", "Datapacks", "data pack, recetas, misiones, estructuras, cambiar el juego, zip"],
   "contenido/mods": ["cubo", "Mods y plugins", "instalar, agregar, complementos"],
   "contenido/modpacks": ["cubo", "Modpacks", "muchos mods juntos, paquete"],
   "contenido/texturas": ["pincel", "Texturas", "paquete de recursos, apariencia de los bloques"],
   "deshacer/lugares": ["disco", "Lugares de los respaldos", "nube, google drive, onedrive, dropbox, usb, otro disco, copiar respaldos, disco de red"],
   "deshacer/diario": ["reloj", "Hora del respaldo diario", "cada cuándo, automático"],
-  "servidor/ram": ["ram", "Memoria RAM", "gigas, lento, va mal, tirones, lag"],
-  "servidor/version": ["reiniciar", "Cambiar la versión", "actualizar minecraft, paper, fabric, otro servidor"],
-  "servidor/energia": ["energia", "Reiniciar o apagar la PC", "energía"],
-  "servidor/dormido": ["luna", "Servidor dormido", "apagar solo, ahorrar luz, sin jugadores"],
-  "servidor/horarios": ["reloj", "Horarios", "reiniciar solo, prender solo, programar"],
+  "ajustes/ram": ["ram", "Memoria RAM", "gigas, lento, va mal, tirones, lag"],
+  "ajustes/version": ["reiniciar", "Cambiar la versión", "actualizar minecraft, paper, fabric, otro servidor"],
+  "ajustes/energia": ["energia", "Reiniciar o apagar la PC", "energía"],
+  "ajustes/dormido": ["luna", "Servidor dormido", "apagar solo, ahorrar luz, sin jugadores"],
+  "ajustes/horarios": ["reloj", "Horarios", "reiniciar solo, prender solo, programar"],
   "ayudantes": ["llave", "Ayudar desde otra casa", "red privada, tailscale, otra ciudad, lejos, vpn"],
   "ajustes/apariencia": ["sol", "Apariencia e idioma", "tema oscuro, claro, colores, inglés, portugués, tamaño de letra, modo experto"],
   "ajustes/avisos": ["campana", "Avisos", "discord, notificaciones"],
@@ -82,11 +82,11 @@ const Buscador = {
     const reglas = `${seccion("mundo")} › ${tr("Reglas de juego")}`;
     for (const [clave, nombre] of AJUSTES_INFO) {
       if (!Modo.experto() && AJUSTES_EXPERTOS.includes(clave)) continue;
-      if (clave === "motd") poner("servidor/identidad", "varita", nombre, seccion("servidor"));
-      else if (DISTANCIAS.includes(clave)) poner("servidor/distancias", "ram", nombre, seccion("servidor"));
-      else if (puedo("ajustes")) poner("mundo/reglas", "tareas", nombre, reglas);
+      if (clave === "motd") poner("ajustes/identidad", "varita", nombre, seccion("ajustes"));
+      else if (DISTANCIAS.includes(clave)) poner("ajustes/distancias", "ram", nombre, seccion("ajustes"));
+      else if (puedo("ajustes")) poner("ajustes/reglas", "tareas", nombre, reglas);
     }
-    for (const nombre of Object.values(REGLAS_INFO)) poner("mundo/reglas", "tareas", nombre, reglas);
+    for (const nombre of Object.values(REGLAS_INFO)) poner("ajustes/reglas", "tareas", nombre, reglas);
     // la misma opcion por dos caminos sale una vez
     const vistas = new Set();
     return lista.filter(x => { const k = x.ruta.split("/")[0] + "|" + enPlano(x.nombre); return !vistas.has(k) && vistas.add(k); });

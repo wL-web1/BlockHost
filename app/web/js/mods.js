@@ -58,7 +58,7 @@ definir("mods", {
       this.cajaRes,
       this.estado, this.nuevas,
       el("div", { class: "seccion-cab" }, el("h2", {}, "Instalados"), this.cuenta, el("span", { class: "espacio" }),
-        this.btnLoader = boton("Fabric Loader", "engranaje", "mini gris solo-experto", () => irA("servidor/loader")),
+        this.btnLoader = boton("Fabric Loader", "engranaje", "mini gris solo-experto", () => irA("ajustes/loader")),
         botonIco("reiniciar", "mini gris", "Actualizar", () => programar())),
       this.instalados,
       masDetalles(this.t.copias, ayCopias.texto, this.copias),

@@ -49,13 +49,12 @@ def menu(pagina):
 
 
 # en que seccion y en que grupo esta cada pieza (js/mapa.js)
-GRUPOS = {"servidor": {"version": ("version", "loader"), "memoria": ("ram", "distancias", "rendimiento"), "horarios": ("horarios", "dormido"),
-                       "identidad": ("identidad", "chat"), "pc": ("pc", "energia", "password"), "todos": ("todos",), "archivos": ("archivos",)},
-          "ajustes": {"apariencia": ("apariencia",), "avisos": ("avisos",), "seguridad": ("seguridad",), "sesion": ("sesion",)}}
+GRUPOS = {"ajustes": {"apariencia": ("apariencia",), "version": ("version", "loader", "identidad", "chat", "todos", "archivos"), "juego": ("reglas",),
+                      "memoria": ("ram", "distancias", "horarios", "dormido", "rendimiento"), "pc": ("pc", "energia", "password", "sesion"), "avisos": ("avisos", "seguridad")}}
 
 
 # lo que no va en grupos: con que se llega
-SUELTAS = {"mundo": (menu("mundo"), "#tab-reglas"), "bedrock": (menu("jugadores"), "#tab-invitar", "#tab-celular"), "otras": (menu("ayudantes"),),
+SUELTAS = {"mundo": (menu("ajustes"), "#pag-ajustes .categoria[data-cat=juego]"), "bedrock": (menu("jugadores"), "#tab-invitar", "#tab-celular"), "otras": (menu("ayudantes"),),
            "recorrido": (menu("ayuda"), ".buscar-ayuda .btn")}
 
 
@@ -153,7 +152,7 @@ PANTALLAS = (
     Pantalla("inicio", "confirmar", VENTANA, ".hero [data-foco=prender-apagar]", angosta=True),
     Pantalla("inicio", "servidores", VENTANA, "#infoConexion", modo="agente", guardados=("a1b2", "dormida")),
     Pantalla("inicio", "servidores-varios", VENTANA, "#infoConexion", modo="windows", varios=True, guardados=("a1b2",)),
-    Pantalla("inicio", "consola", ".consola", menu("servidor"), "#pag-servidor .categoria[data-cat=consola]", angosta=True, experto=True),
+    Pantalla("inicio", "consola", ".consola", menu("consola"), angosta=True, experto=True),
     Pantalla("inicio", "ayuda-reporte", VENTANA, menu("ayuda"), *REPORTAR),
     Pantalla("inicio", "ayuda", "#temasAyuda", menu("ayuda"), angosta=True),
     Pantalla("inicio", "ayuda-tema", "#temaAyuda", menu("ayuda"), "[data-tema=amigo]", angosta=True),
@@ -206,7 +205,6 @@ PANTALLAS = (
     Pantalla("contenido", "respaldos-restaurar", VENTANA, menu("deshacer"), "#pag-deshacer .fila-item .btn"),
     # ---- Ajustes (Windows y Linux no muestran las mismas categorias)
     Pantalla("ajustes", "ajustes", "#pag-ajustes .categorias", menu("ajustes"), angosta=True),
-    Pantalla("ajustes", "servidor", "#pag-servidor .categorias", menu("servidor"), angosta=True),
     Pantalla("ajustes", "servidor-version", "[data-cat=version] .ctl-boton", *ajuste("version")),
     Pantalla("ajustes", "servidor-memoria-experto", "[data-cat=distancias] input", *ajuste("ram"), experto=True),
     Pantalla("ajustes", "servidor-archivos", "[data-cat=archivos] .fila-item", *ajuste("archivos"), experto=True, angosta=True),
@@ -215,7 +213,7 @@ PANTALLAS = (
     Pantalla("ajustes", "servidor-linux-pc", "[data-cat=password] input", *ajuste("energia"), modo="remoto", angosta=True),
     Pantalla("contenido", "contenido-modpacks", "#pag-modpacks .btn", menu("contenido"), "#tab-modpacks"),
     Pantalla("ajustes", "ayudantes", "#pag-ayudantes .btn", menu("ayudantes"), angosta=True),
-    Pantalla("ajustes", "ajustes-linux", "#pag-servidor .categorias", menu("servidor"), modo="remoto"),
+    Pantalla("ajustes", "ajustes-linux", "#pag-ajustes .categorias", menu("ajustes"), modo="remoto"),
     Pantalla("ajustes", "ajustes-apariencia", "[data-cat=apariencia] .segmentos", *ajuste("apariencia")),
     Pantalla("ajustes", "ajustes-chat", "[data-cat=chat] input", *ajuste("chat")),
     Pantalla("ajustes", "ajustes-avisos", ".avisos-tabla", *ajuste("avisos"), discord=True, angosta=True),
@@ -234,10 +232,10 @@ PANTALLAS = (
     Pantalla("ajustes", "ajustes-bedrock-avisos", "[data-cat=bedrock] .alerta.INFO", *CELULAR, modo="remoto", bedrock={**BEDROCK, "abierto": False, "novedad": True}),
     Pantalla("ajustes", "ajustes-bedrock-no", "[data-cat=bedrock] .alerta.AVISO", *CELULAR, tipo="vanilla"),
     Pantalla("ajustes", "ajustes-ram", ".ram-consejo", *ajuste("ram"), angosta=True),
-    Pantalla("ajustes", "ajustes-mundo", "#pag-reglas .ajustes-rejilla select", menu("mundo"), "#tab-reglas", angosta=True),
-    Pantalla("ajustes", "ajustes-mundo-malo", ".error-campo", menu("mundo"), "#tab-reglas", ("[data-ajuste=max-players]", "0"), "#pag-reglas .pie-cat .btn:last-child", angosta=True),
+    Pantalla("ajustes", "ajustes-mundo", "#pag-reglas .ajustes-rejilla select", menu("ajustes"), "#pag-ajustes .categoria[data-cat=juego]", angosta=True),
+    Pantalla("ajustes", "ajustes-mundo-malo", ".error-campo", menu("ajustes"), "#pag-ajustes .categoria[data-cat=juego]", ("[data-ajuste=max-players]", "0"), "#pag-reglas .pie-cat .btn:last-child", angosta=True),
     Pantalla("ajustes", "ajustes-mundo-imagen", VENTANA, *ajuste("identidad"), "[data-cat=identidad] .fila-icono .btn:has(.icono)"),
-    Pantalla("ajustes", "ajustes-experto", "[data-cat=todos]", menu("servidor"), experto=True, angosta=True),
+    Pantalla("ajustes", "ajustes-experto", "[data-cat=todos]", *ajuste("todos"), experto=True, angosta=True),
     Pantalla("ajustes", "ajustes-todos", ".todos-ajustes .fila-item", *ajuste("todos"), experto=True, angosta=True),
     Pantalla("ajustes", "ajustes-loader", "[data-cat=loader] .ajustes-rejilla", *ajuste("loader"), modo="remoto", experto=True, fabric_viejo=True),
     Pantalla("ajustes", "ajustes-rendimiento", "#pag-rendimiento .detalle .cmdbox", *ajuste("rendimiento"), "#pag-rendimiento tbody tr", modo="remoto", angosta=True, experto=True),
@@ -253,7 +251,7 @@ PANTALLAS = (
     Pantalla("ajustes", "ajustes-otras-quien", "#bitacora .fila-item", menu("ayudantes"), modo="agente", angosta=True),
     Pantalla("ajustes", "ayudantes-pausa", "[data-cat=otras] .pill.aviso", menu("ayudantes"), "[data-pc=b2] .btn.gris", modo="agente", angosta=True),
     Pantalla("ajustes", "ayudantes-dejar", "#miAcceso .btn", *ajuste("sesion"), modo="agente", permiso="ayudante", angosta=True),
-    Pantalla("ajustes", "ajustes-ayudante", "#pag-servidor .categorias", menu("servidor"), modo="agente", permiso="ayudante"),
+    Pantalla("ajustes", "ajustes-ayudante", "#pag-ajustes .categorias", menu("ajustes"), modo="agente", permiso="ayudante"),
     Pantalla("inicio", "inicio-lento", "#pag-inicio .alerta.AVISO .btn", fluidez="lento", angosta=True),
     Pantalla("ajustes", "ajustes-rendimiento-justo", "#pag-rendimiento .alerta.AVISO .btn", *ajuste("rendimiento"), modo="remoto", fluidez="justo", experto=True),
     Pantalla("invitar", "invitar-cerrada", "#otraCasa .pie-cat .btn", INVITAR, vacio=True, angosta=True),
@@ -282,7 +280,7 @@ PANTALLAS = (
     Pantalla("ajustes", "ayudantes-otra-casa", "#desdeOtraCasa .alerta.AVISO", menu("ayudantes"), modo="agente", privada=True, angosta=True),
     Pantalla("ajustes", "ayudantes-otra-casa-pasos", VENTANA + " .paso-tunel.hecho", menu("ayudantes"), "#desdeOtraCasa .btn", modo="agente", privada=True, angosta=True),
     Pantalla("ajustes", "ayudantes-vencida", "[data-cat=otras] .pill.aviso", menu("ayudantes"), modo="agente", vencida=True),
-    Pantalla("ajustes", "ayudantes-medida", "#miPermiso", menu("servidor"), modo="agente", permiso="medida", medida=("horarios", "consola")),
+    Pantalla("ajustes", "ayudantes-medida", "#miPermiso", menu("ajustes"), modo="agente", permiso="medida", medida=("horarios", "consola")),
     # ---- el asistente Crear servidor
     Pantalla("crear", "crear-tipo", ".inst-jugar", servidor="sin crear", vacio=True, angosta=True),
     Pantalla("crear", "crear-modpack", ".c-tienda", CON_MODPACK, servidor="sin crear", vacio=True, angosta=True),

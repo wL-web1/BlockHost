@@ -13,7 +13,7 @@ definir("modpacks", {
     this.puesto = el("div", { class: "columna" });
     vaciar(r, el("section", { class: "tarjeta" }, h3(0, 0, "En este servidor"), this.puesto),
       el("section", { class: "tarjeta" }, h3(0, 0, "Jugar un modpack"), el("p", { class: "muted" }, "Un modpack trae muchos mods ya juntos, con su versión de Minecraft. Se juega en un servidor nuevo: el que ya tienes se guarda aparte."),
-        pie(boton("Elegir un modpack", "buscar", "solo-dueno", () => PAGINAS.servidor.crearOtro(3)))));
+        pie(boton("Elegir un modpack", "buscar", "solo-dueno", () => PAGINAS.ajustes.crearOtro(3)))));
   },
   async cargar() {
     let d;

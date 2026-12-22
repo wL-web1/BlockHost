@@ -68,7 +68,7 @@ const PaginaGrupos = {
 };
 
 // al cambiar de modo, de permiso o de servidor cambia lo que se ve
-const repasarGrupos = () => { for (const p of [PAGINAS.ajustes, PAGINAS.servidor]) p.alEntrar(); };
+const repasarGrupos = () => { PAGINAS.ajustes.alEntrar(); };
 
 // `defs`: (id de la subpagina, nombre). Cada subpagina es una pagina de definir() dentro de #pag-<id>
 const paginaPestanas = (defs, etiqueta) => ({

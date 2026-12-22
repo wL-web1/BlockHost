@@ -3,6 +3,17 @@
 "use strict";
 // selector de idioma (Ajustes > Apariencia y pantallas de entrada)
 IDIOMAS.agregar("pt", {
+  "Personalizar": "Personalizar",
+  "Servidor de Minecraft": "Servidor de Minecraft",
+  "Versión, nombre e imagen, y todos sus ajustes": "Versão, nome e imagem, e todos os seus ajustes",
+  "Juego y mundo": "Jogo e mundo",
+  "Dificultad, modo de juego y reglas": "Dificuldade, modo de jogo e regras",
+  "Rendimiento y horarios": "Desempenho e horários",
+  "Memoria, distancia y cuándo se reinicia o duerme": "Memória, distância e quando reinicia ou dorme",
+  "La PC y la conexión": "O PC e a conexão",
+  "Cuándo prende, energía y a qué servidor entras": "Quando liga, energia e em qual servidor você entra",
+  "Avisos y seguridad": "Avisos e segurança",
+  "En Discord o en esta PC, revisión y PIN": "No Discord ou neste PC, verificação e PIN",
   "Cada respaldo se copia a todos estos lugares y se comprueba. Si uno falla, los demás siguen. A la nube va sin las contraseñas y llaves que BlockHost reconoce.": "Cada backup é copiado para todos estes lugares e verificado. Se um falhar, os outros continuam. Para a nuvem vai sem as senhas e chaves que o BlockHost reconhece.",
   "Con contraseña": "Com senha",
   "Ponerle contraseña": "Colocar senha",
