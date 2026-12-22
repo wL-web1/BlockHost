@@ -5,6 +5,7 @@ Al traerlo en otra PC, la ventana lo revisa clave por clave antes de cambiar nad
 """
 import json
 import os
+import re
 from datetime import datetime
 
 from nucleo import anotar
@@ -13,11 +14,14 @@ from reporte import carpeta_descargas
 MAX_BYTES = 4 * 1024 * 1024          # con la imagen de fondo ya reducida cabe de sobra
 MAX_CUERPO = MAX_BYTES + 200_000     # lo que puede medir la llamada entera (servidor.py)
 CLAVES = {"blockhost", "version", "apariencia", "inicio", "gustos", "imagen"}
+IMAGEN_OK = re.compile(r"data:image/(webp|jpeg|png);base64,[A-Za-z0-9+/]+=*\Z")          # la misma que IMAGEN_FONDO en js/personalizar.js
 
 
 def guardar(datos, carpeta=None):
     """Escribe `datos` en BlockHost-personalizacion-<fecha>.json. Devuelve {"ruta", "archivo"}; ValueError si no es una personalizacion."""
     if not isinstance(datos, dict) or datos.get("blockhost") != "personalizacion" or datos.get("version") != 1 or not set(datos) <= CLAVES:
+        raise ValueError("Eso no es una personalización de BlockHost.")
+    if "imagen" in datos and not (isinstance(datos["imagen"], str) and IMAGEN_OK.match(datos["imagen"])):
         raise ValueError("Eso no es una personalización de BlockHost.")
     texto = json.dumps(datos, ensure_ascii=False, indent=1)
     if len(texto.encode("utf-8")) > MAX_BYTES:

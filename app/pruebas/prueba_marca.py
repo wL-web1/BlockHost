@@ -78,7 +78,7 @@ class PruebaMensaje(ConNavegador):
             for codigo, color in DEL_JUEGO.items():
                 self.pintar(g, codigo)
                 self.assertEqual(self.trozos(g), [(AJUSTES["motd"], color)], codigo)
-                self.assertEqual(g.p.evaluate("PAGINAS.servidor.mensaje.cambios.motd"), f"§{codigo}{AJUSTES['motd']}")
+                self.assertEqual(g.p.evaluate("PAGINAS.ajustes.mensaje.cambios.motd"), f"§{codigo}{AJUSTES['motd']}")
 
     def test_pintar_una_palabra_y_guardar(self):
         with Panel() as panel, self.navegador.abrir(panel) as g:
@@ -109,9 +109,9 @@ class PruebaMensaje(ConNavegador):
             self.assertEqual(g.p.locator(CAMPO).input_value(), "Hola todos raro")
             self.assertEqual(self.trozos(g)[:2], [("Hola ", DEL_JUEGO["6"]), ("todos ", DEL_JUEGO["7"])])
             self.assertIn("700", g.p.locator(VISTA + " > span").first.evaluate("s => getComputedStyle(s).fontWeight"))
-            self.assertEqual(g.p.evaluate("PAGINAS.servidor.mensaje.cambios"), {})
+            self.assertEqual(g.p.evaluate("PAGINAS.ajustes.mensaje.cambios"), {})
             g.tocar(MUNDO + " .mensaje .btn:has-text('Quitar colores')")
-            self.assertEqual(g.p.evaluate("PAGINAS.servidor.mensaje.cambios.motd"), "Hola todos raro")
+            self.assertEqual(g.p.evaluate("PAGINAS.ajustes.mensaje.cambios.motd"), "Hola todos raro")
 
 
     def test_el_mensaje_se_puede_vaciar_y_quedar_igual_no_cuenta(self):
@@ -119,11 +119,11 @@ class PruebaMensaje(ConNavegador):
             andar(g, ajuste("identidad"))
             for texto, esperado in (("Otro", {"motd": "Otro"}), ("", {"motd": ""}), (AJUSTES["motd"], {})):
                 g.escribir(CAMPO, texto)
-                self.assertEqual(g.p.evaluate("PAGINAS.servidor.mensaje.cambios"), esperado)
+                self.assertEqual(g.p.evaluate("PAGINAS.ajustes.mensaje.cambios"), esperado)
             g.tocar(MUNDO + " .mensaje .btn:has-text('Negrita')")
-            self.assertEqual(g.p.evaluate("PAGINAS.servidor.mensaje.cambios.motd"), "§l" + AJUSTES["motd"])
+            self.assertEqual(g.p.evaluate("PAGINAS.ajustes.mensaje.cambios.motd"), "§l" + AJUSTES["motd"])
             g.tocar(MUNDO + " .mensaje .btn:has-text('Negrita')")
-            self.assertEqual(g.p.evaluate("PAGINAS.servidor.mensaje.cambios"), {})
+            self.assertEqual(g.p.evaluate("PAGINAS.ajustes.mensaje.cambios"), {})
 
 
 class PruebaLimites(unittest.TestCase):

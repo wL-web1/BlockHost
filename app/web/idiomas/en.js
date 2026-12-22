@@ -4,6 +4,9 @@
 "use strict";
 // selector de idioma (Ajustes > Apariencia y pantallas de entrada)
 IDIOMAS.agregar("en", {
+  "Tus mundos, cuál se juega y sus datapacks.": "Your worlds, which one is played and its datapacks.",
+  "Escribe comandos y mira lo que pasa en el servidor, en vivo.": "Type commands and watch what happens on the server, live.",
+  "La versión, la memoria, las reglas del juego y los avisos. Y casi todo se puede poner a tu gusto.": "The version, memory, game rules and notifications. And almost everything can be set the way you like.",
   "tema oscuro, claro, colores, inglés, portugués, tamaño de letra": "dark theme, light, colors, english, spanish, portuguese, text size",
   "Cargador de mods": "Mod loader",
   "Huella del archivo (opcional)": "File fingerprint (optional)",
@@ -393,12 +396,9 @@ IDIOMAS.agregar("en", {
   "Qué ver del mundo": "What to see about the world",
   "Cómo se juega": "How it's played",
   "Quién puede entrar, qué rol tiene y cómo invitar a alguien.": "Who can join, their role, and how to invite someone.",
-  "Tus mundos y las reglas del juego: dificultad, modo, PvP.": "Your worlds and the game rules: difficulty, mode, PvP.",
   "Aquí pones mods, plugins, modpacks y texturas.": "Add mods, plugins, modpacks and textures here.",
-  "La versión, la RAM, los horarios y cómo se ve en Minecraft.": "The version, RAM, schedules and how it looks in Minecraft.",
   "Dale permiso a otra persona para que te ayude a manejarlo.": "Let someone else help you manage it.",
   "Qué hacer cuando algo no funciona, y repetir este recorrido.": "What to do when something isn't working, and take this tour again.",
-  "Los colores, los avisos, el PIN y el idioma.": "Colors, notifications, PIN and language.",
   "Crear uno con un modpack": "Create one with a modpack",
   "Muchos mods ya juntos": "Many mods already together",
   "Traer uno que ya tengo": "Bring one I already have",

@@ -346,6 +346,8 @@ class PruebaArchivo(ConPersonalizar):
             "franja vacia": bueno(gustos={"franjaOcultas": TODOS_FRANJA}),
             "imagen que no es imagen": bueno(imagen="data:image/svg+xml;base64,PHN2Zz48L3N2Zz4="),
             "imagen con algo mas": bueno(imagen='data:image/png;base64,AAAA") url(http://x'),
+            "imagen que lo parece pero esta rota": bueno(imagen="data:image/png;base64,AAAAAAAA"),
+            "clave enorme": bueno(**{"x" * 5000: 1}),
             "tarjeta que no existe": bueno(inicio={"orden": ["pc", "virus"]}),
             "ancho raro": bueno(inicio={"anchos": {"pc": "gigante"}}),
             "lista con numeros": bueno(gustos={"menuOrden": [1, 2]}),
@@ -362,6 +364,7 @@ class PruebaArchivo(ConPersonalizar):
                     self.traer(g, datos)
                     g.p.locator("[data-cat=copia] .error-campo").wait_for()
                     self.assertEqual(g.p.evaluate(GUARDADO), antes)
+                    self.assertLess(len(g.p.locator("[data-cat=copia] .error-campo").inner_text()), 400)
                     self.assertEqual(g.p.evaluate(FIJO), {"logo": True, "inicio": True, "ajustes": True, "titulo": True, "avisos": True})
             g.p.locator("[data-cat=copia] input[type=file]").set_input_files({"name": "g.json", "mimeType": "application/json", "buffer": b" " * (4 * 1024 * 1024 + 1)})
             g.p.locator("[data-cat=copia] .error-campo", has_text="muy grande").wait_for()
@@ -402,7 +405,8 @@ class PruebaGuardarArchivo(unittest.TestCase):
             self.assertEqual(json.load(f), bueno())
 
     def test_lo_que_no_es_una_personalizacion_no_se_guarda(self):
-        for malo in (None, [], "hola", {"blockhost": "otra"}, bueno(version=2), bueno(extra=1), bueno(imagen="x" * (4 * 1024 * 1024 + 1))):
+        for malo in (None, [], "hola", {"blockhost": "otra"}, bueno(version=2), bueno(extra=1), bueno(imagen="x" * (4 * 1024 * 1024 + 1)),
+                     bueno(imagen="data:image/svg+xml;base64,PHN2Zz48L3N2Zz4="), bueno(imagen=["no"])):
             with self.subTest(str(malo)[:40]), self.assertRaises(ValueError):
                 self.gustos.guardar(malo, self.carpeta)
         self.assertEqual(os.listdir(self.carpeta), [])

@@ -73,7 +73,7 @@ def mirar(navegador, nombre, idioma, tema="claro", foto=False):
     """(palabras que se leen en el recorte, PNG o None)"""
     cual, tamano, recorte = RECORTES[nombre]
     pantalla = next(x for x in PANTALLAS if x.nombre == cual)
-    with Panel(**pantalla.panel) as panel, navegador.abrir(panel, tema, idioma, tamano=tamano, escala=ESCALA, experto=pantalla.experto) as g:
+    with Panel(**pantalla.panel) as panel, navegador.abrir(panel, tema, idioma, tamano=tamano, escala=ESCALA) as g:
         pantalla.llegar(g)
         g.p.mouse.move(0, 0)
         g.quieta()

@@ -19,7 +19,7 @@ definir("ajustes", {
       avisos: { nodos: PanelAvisos.crear(), cargar: () => PanelAvisos.cargar() },
       seguridad: { clase: "pide-revisar", nodos: $("#pag-seguridad"), cargar: () => PAGINAS.seguridad.cargar() },
       sesion: { nodos: this.sesion, cargar: () => this.pintarSesion() },
-      reglas: { clase: "pide-ver", nodos: $("#pag-reglas"), cargar: () => PAGINAS.reglas.cargar() },
+      reglas: { nodos: $("#pag-reglas"), cargar: () => PAGINAS.reglas.cargar() },
       ...this.piezasServidor()
     };
   },

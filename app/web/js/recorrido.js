@@ -8,13 +8,13 @@ const PARADAS = [
   ["#pag-inicio .lista-dirs, #pag-inicio .tarjeta:has(#btnInvitar) .vacio", "Cómo entrar", "Aquí está la dirección que tus amigos escriben en Minecraft."],
   ["#btnInvitar", "Invitar", "Copia la invitación y mándala. Si alguien no puede entrar, aquí ves por qué."],
   ["#menu [data-pag=jugadores]", "Jugadores", "Quién puede entrar, qué rol tiene y cómo invitar a alguien."],
-  ["#menu [data-pag=mundo]", "Mundo", "Tus mundos y las reglas del juego: dificultad, modo, PvP."],
+  ["#menu [data-pag=mundo]", "Mundo", "Tus mundos, cuál se juega y sus datapacks."],
   ["#menu [data-pag=contenido]", "Contenido", "Aquí pones mods, plugins, modpacks y texturas."],
   ["#menu [data-pag=deshacer]", "Respaldos", "Si algo sale mal, vuelve a como estaba otro día."],
-  ["#menu [data-pag=servidor]", "Servidor", "La versión, la RAM, los horarios y cómo se ve en Minecraft."],
+  ["#menu [data-pag=consola]", "Consola", "Escribe comandos y mira lo que pasa en el servidor, en vivo."],
   ["#menu [data-pag=ayudantes]", "Ayudantes", "Dale permiso a otra persona para que te ayude a manejarlo."],
   ["#menu [data-pag=ayuda]", "Ayuda", "Qué hacer cuando algo no funciona, y repetir este recorrido."],
-  ["#menu [data-pag=ajustes]", "Ajustes", "Los colores, los avisos, el PIN y el idioma."],
+  ["#menu [data-pag=ajustes]", "Ajustes", "La versión, la memoria, las reglas del juego y los avisos. Y casi todo se puede poner a tu gusto."],
 ];
 const REC_VISTO = "recorridoVisto", REC_AIRE = 6, REC_MARGEN = 16;
 const visible = selector => [...document.querySelectorAll(selector)].find(e => e.checkVisibility() && e.offsetWidth);

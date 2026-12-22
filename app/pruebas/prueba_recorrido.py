@@ -50,7 +50,7 @@ class PruebaRecorrido(pi.ConNavegador):
                         g.p.keyboard.press("Shift+Tab")
                         self.assertTrue(g.p.evaluate(MEDIR)["foco"])
                         g.p.keyboard.press("Enter")
-                    self.assertEqual(vistos, ["Tu servidor", "Prender y apagar", "Cómo entrar", "Invitar", "Jugadores", "Mundo", "Contenido", "Respaldos", "Servidor", "Ayudantes", "Ayuda", "Ajustes"])
+                    self.assertEqual(vistos, ["Tu servidor", "Prender y apagar", "Cómo entrar", "Invitar", "Jugadores", "Mundo", "Contenido", "Respaldos", "Consola", "Ayudantes", "Ayuda", "Ajustes"])
                     self.assertEqual(g.p.evaluate("document.activeElement.dataset.pag"), "inicio")
                     self.assertEqual(g.problemas(), [])
 

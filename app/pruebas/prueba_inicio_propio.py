@@ -117,7 +117,7 @@ class PruebaAvisos(pi.ConNavegador):
             g.tocar("[data-aviso=discord-apago]")
             g.tocar("[data-aviso=pc-entro]")
             self.assertEqual(panel.enviadas("/api/accion")[-1], {"tipo": "avisos_guardar", "cuando": ["prendio", "cayo", "entro", "apago"], "idioma": "es"})
-            g.tocar(".cat-panel[data-cat=avisos] .tarjeta-cab .btn:first-child")
+            g.tocar(".cat-panel[data-cat=avisos] .tarjeta-cab .btn:last-child")
             self.assertEqual(panel.enviadas("/api/accion")[-1], {"tipo": "avisos_probar"})
             g.tocar(".cat-panel[data-cat=avisos] .pie-cat .btn")
             self.assertEqual([d for d in panel.enviadas("/api/avisos/pc") if d], [{"cuando": ["entro"], "idioma": "es"}, {"probar": True, "idioma": "es"}])

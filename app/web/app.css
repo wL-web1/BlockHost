@@ -292,7 +292,7 @@ input[type=text], input[type=password], input[type=search], input[type=number], 
   height: var(--h-ctl); padding: 0 var(--e-3); border-radius: var(--r-ctl); border: 1px solid var(--ctl-borde); background-color: var(--ctl); outline: none; min-width: 0; width: 100%; }
 body:not(.oscuro) .pagina > .barra-pag input, body:not(.oscuro) .login input { border-color: var(--borde); }
 input:hover, select:hover { border-color: var(--borde-fuerte); }
-input:focus, select:focus, textarea:focus { border-color: var(--acento); box-shadow: var(--foco); }
+input:focus, input:focus-within, select:focus, textarea:focus {          /* focus-within: en una hora, los minutos son otra parte por dentro */ border-color: var(--acento); box-shadow: var(--foco); }
 input:disabled, select:disabled { opacity: .55; }
 input::placeholder { color: var(--tenue); }
 select { cursor: pointer; padding-right: 30px; appearance: none;

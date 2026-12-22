@@ -3,6 +3,9 @@
 "use strict";
 // selector de idioma (Ajustes > Apariencia y pantallas de entrada)
 IDIOMAS.agregar("pt", {
+  "Tus mundos, cuál se juega y sus datapacks.": "Seus mundos, qual está em jogo e seus datapacks.",
+  "Escribe comandos y mira lo que pasa en el servidor, en vivo.": "Digite comandos e veja o que acontece no servidor, ao vivo.",
+  "La versión, la memoria, las reglas del juego y los avisos. Y casi todo se puede poner a tu gusto.": "A versão, a memória, as regras do jogo e os avisos. E quase tudo pode ficar do seu jeito.",
   "tema oscuro, claro, colores, inglés, portugués, tamaño de letra": "tema escuro, claro, cores, inglês, português, tamanho da letra",
   "Cargador de mods": "Carregador de mods",
   "Huella del archivo (opcional)": "Impressão do arquivo (opcional)",
@@ -392,12 +395,9 @@ IDIOMAS.agregar("pt", {
   "Qué ver del mundo": "O que ver do mundo",
   "Cómo se juega": "Como se joga",
   "Quién puede entrar, qué rol tiene y cómo invitar a alguien.": "Quem pode entrar, qual o papel e como convidar alguém.",
-  "Tus mundos y las reglas del juego: dificultad, modo, PvP.": "Seus mundos e as regras do jogo: dificuldade, modo, PvP.",
   "Aquí pones mods, plugins, modpacks y texturas.": "Aqui você coloca mods, plugins, modpacks e texturas.",
-  "La versión, la RAM, los horarios y cómo se ve en Minecraft.": "A versão, a RAM, os horários e como aparece no Minecraft.",
   "Dale permiso a otra persona para que te ayude a manejarlo.": "Dê permissão a outra pessoa para ajudar você a cuidar dele.",
   "Qué hacer cuando algo no funciona, y repetir este recorrido.": "O que fazer quando algo não funciona, e repetir este passeio.",
-  "Los colores, los avisos, el PIN y el idioma.": "As cores, os avisos, o PIN e o idioma.",
   "Crear uno con un modpack": "Criar um com um modpack",
   "Muchos mods ya juntos": "Muitos mods já juntos",
   "Traer uno que ya tengo": "Trazer um que já tenho",

@@ -161,6 +161,7 @@ const PiezasPersonalizar = {
       try { d = JSON.parse(await f.text()); } catch { throw new Error(tr("Ese archivo no es una personalización de BlockHost.")); }
       const mal = problemasArchivoGustos(d);
       if (mal.length) throw new Error(`${tr("No cambié nada")}: ${mal.slice(0, 3).map(tr).join(" ")}`);
+      if (Object.hasOwn(d, "imagen") && !await imagenSeAbre(d.imagen)) throw new Error(`${tr("No cambié nada")}: ${tr("La imagen de fondo no es una imagen.")}`);
       const idioma = ponerArchivoGustos(d);
       quitarError(campo);
       if (idioma !== IDIOMAS.preferido) { sessionStorage.setItem("avisoGustos", "1"); return IDIOMAS.cambiar(idioma); }
@@ -186,15 +187,25 @@ async function leerImagenFondo(f) {
   throw new Error(tr("La imagen quedó muy grande. Prueba con una más chica."));
 }
 
+// que una imagen traida en un archivo se abra de verdad (no basta con que lo parezca)
+async function imagenSeAbre(url) {
+  try {
+    const bytes = Uint8Array.from(atob(url.slice(url.indexOf(",") + 1)), c => c.charCodeAt(0));
+    const bmp = await createImageBitmap(new Blob([bytes], { type: url.slice(5, url.indexOf(";")) }));
+    bmp.close();
+    return true;
+  } catch { return false; }
+}
+
 // lo que esta mal en un archivo traido de afuera. Todo o nada: si algo esta mal no se cambia nada
 function problemasArchivoGustos(d) {
   if (!d || typeof d !== "object" || Array.isArray(d) || d.blockhost !== "personalizacion") return ["Ese archivo no es una personalización de BlockHost."];
   if (d.version !== 1) return ["Ese archivo es de otra versión de BlockHost."];
-  const mal = Object.keys(d).filter(k => !["blockhost", "version", "apariencia", "inicio", "gustos", "imagen"].includes(k)).map(k => `Trae algo que BlockHost no conoce: ${k}.`);
+  const mal = Object.keys(d).filter(k => !["blockhost", "version", "apariencia", "inicio", "gustos", "imagen"].includes(k)).map(k => `Trae algo que BlockHost no conoce: ${k.slice(0, 40)}.`);
   const a = Object.hasOwn(d, "apariencia") ? d.apariencia : {};
   if (!a || typeof a !== "object" || Array.isArray(a)) mal.push("Lo de los colores y la letra no se puede leer.");
   else {
-    mal.push(...Object.keys(a).filter(k => !CLAVES_APARIENCIA_ARCHIVO.includes(k)).map(k => `Trae algo que BlockHost no conoce: ${k}.`));
+    mal.push(...Object.keys(a).filter(k => !CLAVES_APARIENCIA_ARCHIVO.includes(k)).map(k => `Trae algo que BlockHost no conoce: ${k.slice(0, 40)}.`));
     if (Object.hasOwn(a, "tema") && !["oscuro", "claro"].includes(a.tema)) mal.push("El tema no es Oscuro ni Claro.");
     if (Object.hasOwn(a, "idioma") && !["auto", ...Object.keys(IDIOMAS.nombres)].includes(a.idioma)) mal.push("El idioma no es ninguno de los que hay.");
     for (const c of Object.keys(OPCIONES_APARIENCIA)) if (Object.hasOwn(a, c) && !OPCIONES_APARIENCIA[c].some(([v]) => v === a[c])) mal.push("Un color, la letra, el espacio o el brillo no es ninguno de los que hay.");
