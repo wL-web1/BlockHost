@@ -14,6 +14,7 @@ import shutil
 import sys
 import tarfile
 import tempfile
+import time
 import types
 import unittest
 from unittest import mock
@@ -180,6 +181,19 @@ class PruebaRespaldo(ConCasa):
         self.assertTrue(self.lista()["ultimo"]["bien"])
         self.assertEqual(len(self.nombres()), 1)
 
+    def test_sin_level_dat_no_hay_respaldo_que_desplace_a_los_buenos(self):
+        self.poner_viejos()
+        self.opciones(conservar=1)
+        os.remove(os.path.join(self.srv, "Mi mundo", "level.dat"))
+        self.assertIn("Falta el mundo Mi mundo", self.respaldar(bien=False))
+        self.assertEqual(self.nombres(), VIEJOS)
+        shutil.rmtree(os.path.join(self.srv, "Mi mundo"))          # la carpeta entera tampoco
+        self.respaldar(bien=False)
+        self.assertEqual(self.nombres(), VIEJOS)
+        for n in VIEJOS:
+            os.remove(os.path.join(self.respaldos, n))
+        self.respaldar()          # un servidor que todavia no se prende no tiene mundo: se respalda igual
+
     @unittest.skipUnless(os.name == "nt", "en Linux lo hace tar")
     def test_un_archivo_que_no_se_puede_leer(self):
         original = self.R._abrir
@@ -212,6 +226,54 @@ class PruebaRespaldo(ConCasa):
                 self.assertEqual(foto(os.path.join(self.srv, "Mi mundo")), antes)
         apartado = next(n for n in os.listdir(self.srv) if "-antes-de-restaurar-" in n)
         self.assertIn(os.path.join("region", "nuevo.mca"), foto(os.path.join(self.srv, apartado)))
+
+    def restaurar_win(self, nombre, estaba=False):
+        falso = types.SimpleNamespace(_props=lambda: {"level-name": "Mi mundo"}, proceso=lambda: estaba, detener=lambda: True, prender=lambda: None)
+        with mock.patch.dict(sys.modules, winsrv=falso):
+            return self.correr(self.R.restaurar_windows, nombre)
+
+    def test_restaurar_con_un_respaldo_en_curso_no_toca_nada(self):
+        self.respaldar()
+        self.escribir("Mi mundo/level.dat", b"de ahora")
+        with self.R._uno_a_la_vez():
+            codigo, salida = self.restaurar_win(self.nombres()[0])
+        self.assertEqual(codigo, 1)
+        self.assertIn("Ya se está haciendo un respaldo", salida)
+        with open(os.path.join(self.srv, "Mi mundo", "level.dat"), "rb") as f:
+            self.assertEqual(f.read(), b"de ahora")
+
+    def test_restaurar_sin_espacio_no_toca_nada(self):
+        self.respaldar()
+        self.escribir("Mi mundo/level.dat", b"de ahora")
+        libre = types.SimpleNamespace(free=self.R.MARGEN_DISCO + 1000, total=1, used=1)
+        with mock.patch.object(self.R.shutil, "disk_usage", return_value=libre):
+            codigo, salida = self.restaurar_win(self.nombres()[0])
+        self.assertEqual(codigo, 1)
+        self.assertIn("No hay espacio en la PC del servidor para abrir ese respaldo. No se cambió nada.", salida)
+        with open(os.path.join(self.srv, "Mi mundo", "level.dat"), "rb") as f:
+            self.assertEqual(f.read(), b"de ahora")
+        self.assertEqual([n for n in os.listdir(self.casa) if "restaurando" in n], [])
+
+    def test_las_copias_de_antes_de_restaurar_no_van_en_el_respaldo_y_queda_solo_la_mas_nueva(self):
+        self.escribir("Mi mundo_nether/level.dat", b"nether del respaldo")
+        self.escribir("Mi mundo-antes-de-restaurar-20200101-000000/level.dat", b"vieja")
+        self.respaldar()
+        nombre = self.nombres()[0]
+        with tarfile.open(os.path.join(self.respaldos, nombre)) as t:
+            nombres = t.getnames()
+        self.assertIn("minecraft-server/Mi mundo_nether/level.dat", nombres)
+        self.assertFalse([n for n in nombres if "-antes-de-restaurar-" in n], nombres)
+        self.assertIn("--exclude=minecraft-server/Mi mundo-antes-de-restaurar-20200101-000000", self.R._orden_tar("x"))
+        self.escribir("Mi mundo_nether/level.dat", b"nether de ahora")
+        self.escribir("Mi mundo/level.dat", b"de ahora")
+        self.assertEqual(self.restaurar_win(nombre)[0], 0)
+        with open(os.path.join(self.srv, "Mi mundo_nether", "level.dat"), "rb") as f:          # en Paper el Nether va aparte
+            self.assertEqual(f.read(), b"nether del respaldo")
+        apartados = sorted(n for n in os.listdir(self.srv) if "-antes-de-restaurar-" in n)
+        self.assertEqual([a.split("-antes-")[0] for a in apartados], ["Mi mundo", "Mi mundo_nether"])
+        self.assertNotIn("20200101", " ".join(apartados))
+        self.escribir("server.properties", f"level-name={apartados[0]}\n".encode())          # si se usa uno de esos, si va
+        self.assertNotIn(f"--exclude=minecraft-server/{apartados[0]}", self.R._orden_tar("x"))
 
     def cuenta(self, salida):
         """[(paso, pct)] de las lineas de avance, en orden."""
@@ -301,6 +363,47 @@ class PruebaRespaldo(ConCasa):
             self.assertIn("No hay espacio para otro respaldo", self.respaldar(bien=False))
         self.assertEqual(self.nombres(), VIEJOS[:1])
 
+    def test_si_no_se_lee_cuales_estan_fijados_no_se_borra_ninguno(self):
+        self.poner_viejos()
+        self.opciones(conservar=1)
+        self.correr(self.R._fijar, VIEJOS[0], True)
+        estado = os.path.join(self.casa, "BlockHost", "respaldos.json")
+        abrir = open
+
+        def bloqueado(ruta, *a, **k):
+            if os.path.abspath(str(ruta)) == estado:
+                raise PermissionError(13, "lo tiene un antivirus")
+            return abrir(ruta, *a, **k)
+        for caso in ("dañado", "bloqueado"):
+            with self.subTest(caso=caso):
+                if caso == "dañado":
+                    with open(estado, "rb") as f:
+                        bien = f.read()
+                    with open(estado, "wb") as f:
+                        f.write(bien[:len(bien) // 2])
+                with open(estado, "rb") as f:
+                    antes = f.read()
+                with mock.patch("builtins.open", bloqueado) if caso == "bloqueado" else contextlib.nullcontext():
+                    salida = self.respaldar()
+                    self.assertEqual(self.correr(self.R._fijar, VIEJOS[1], True)[0], 1)
+                self.assertIn("No borré respaldos viejos", salida)
+                self.assertEqual([n for n in VIEJOS if n in self.nombres()], VIEJOS)
+                with open(estado, "rb") as f:
+                    self.assertEqual(f.read(), antes)          # no se escribe encima lo que no se pudo leer
+                for n in self.nombres():
+                    if n not in VIEJOS:
+                        os.remove(os.path.join(self.respaldos, n))
+                if caso == "dañado":
+                    with open(estado, "wb") as f:
+                        f.write(bien)
+
+    def test_el_respaldo_diario_vacia_la_papelera_de_mundos(self):
+        vieja, nueva = (os.path.join(self.casa, "BlockHost", "papelera", n) for n in ("1000000000-viejo", f"{int(time.time())}-nuevo"))
+        for c in (vieja, nueva):
+            os.makedirs(c)
+        self.respaldar()
+        self.assertEqual((os.path.exists(vieja), os.path.exists(nueva)), (False, True))
+
     def test_dos_a_la_vez_no(self):
         with self.R._uno_a_la_vez():
             self.assertIn("Ya se está haciendo un respaldo", self.respaldar(bien=False))
@@ -375,6 +478,23 @@ class PruebaSegundaCarpeta(ConCasa):
             d = json.load(f)
         self.assertEqual((d["dormir"], [x["ruta"] for x in d["respaldos"]["lugares"]]), (1, [self.usb]))
         self.assertEqual({k: self.lista()["opciones"][k] for k in ("conservar", "carpeta")}, {"conservar": 10, "carpeta": self.usb})
+
+    def test_cambiar_a_una_carpeta_que_no_sirve_deja_la_de_antes(self):
+        self.assertEqual(self.opciones(carpeta=self.usb)[0], 0)
+        self.assertEqual(self.opciones(carpeta=os.path.join(self.casa, "no-esta"))[0], 1)
+        self.assertEqual([x["ruta"] for x in self.lista()["lugares"]], [self.usb])
+
+    def test_config_se_escribe_en_su_turno(self):
+        turnos, original = [], self.R.lugares.turno
+
+        @contextlib.contextmanager
+        def anotado(ruta, espera=10):
+            turnos.append(os.path.basename(ruta))
+            with original(ruta, espera):
+                yield
+        with mock.patch.object(self.R.lugares, "turno", anotado):
+            self.opciones(conservar=4)
+        self.assertIn("config.json", turnos)
 
     def test_ofrece_las_carpetas_de_la_nube(self):
         os.makedirs(os.path.join(self.casa, "Dropbox"))

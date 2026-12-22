@@ -47,6 +47,10 @@ class Distinta(OSError):
     """La copia no quedo como el original."""
 
 
+class Ilegible(OSError):
+    """El archivo esta, pero no se pudo leer (lo tiene un antivirus, o se dano)."""
+
+
 def motivo(e):
     """En palabras simples por que no se pudo; el detalle tecnico va aparte (stderr), para quien lo busque."""
     print(f"{type(e).__name__}: {e}", file=sys.stderr, flush=True)
@@ -62,13 +66,21 @@ def motivo(e):
 
 
 # ---------------------------------------------------------------- archivos
-def leer_json(ruta):
+def leer_json(ruta, estricto=False):
+    """{} si no esta. `estricto`: si esta pero no se pudo leer, Ilegible: no es lo mismo que vacio."""
     try:
         with open(ruta, encoding="utf-8") as f:
             d = json.load(f)
-        return d if isinstance(d, dict) else {}
-    except (OSError, ValueError):
+        if isinstance(d, dict):
+            return d
+        e = TypeError(type(d).__name__)
+    except FileNotFoundError:
         return {}
+    except (OSError, ValueError) as x:
+        e = x
+    if estricto:
+        raise Ilegible(f"{os.path.basename(ruta)}: {type(e).__name__}: {e}")
+    return {}
 
 
 def guardar_json(ruta, datos):
@@ -168,8 +180,16 @@ def que_se_queda(todos, guardar, nuevo=None, fijados=(), danados=()):
     return quedan | fijos | ({nuevo} if nuevo else set())
 
 
+def fijados_de(estado):
+    """Los fijados, o None si no se sabe cuales son (ver Lugares.estado)."""
+    return None if estado.get("ilegible") else estado["fijados"]
+
+
 def rotar(donde, nuevo, guardar, fijados=(), danados=(), log=print):
-    """`donde`: una carpeta, o lo que da Lugares.abrir()."""
+    """`donde`: una carpeta, o lo que da Lugares.abrir(). `fijados` None: no se sabe cuales son, y no se borra nada."""
+    if fijados is None:
+        log("No borré respaldos viejos: no se pudo leer cuáles están guardados para siempre.")
+        return
     donde = EnCarpeta(donde) if isinstance(donde, str) else donde
     todos = donde.nombres()
     for n in sorted(set(todos) - que_se_queda(todos, guardar, nuevo, fijados, danados)):
@@ -293,9 +313,10 @@ class Lugares:
         return o if isinstance(o, dict) else {}
 
     def escribir(self, cambios):
-        if os.path.exists(self.config_f) and not leer_json(self.config_f):
-            shutil.copyfile(self.config_f, self.config_f + ".danado")
-        guardar_json(self.config_f, {**leer_json(self.config_f), "respaldos": {**self._config(), **cambios}})
+        with turno(self.config_f):          # la app y el respaldo diario pueden escribir a la vez
+            if os.path.exists(self.config_f) and not leer_json(self.config_f):
+                shutil.copyfile(self.config_f, self.config_f + ".danado")
+            guardar_json(self.config_f, {**leer_json(self.config_f), "respaldos": {**self._config(), **cambios}})
 
     def guardar(self):
         """Cuantos se quedan en esta PC."""
@@ -326,16 +347,26 @@ class Lugares:
 
     # --- como van
     def estado(self):
-        e = leer_json(self.estado_f)
+        """Con "ilegible": True si respaldos.json esta pero no se pudo leer: entonces no se sabe cuales estan fijados."""
+        try:
+            e, ilegible = leer_json(self.estado_f, estricto=True), {}
+        except Ilegible as x:
+            print(x, file=sys.stderr, flush=True)
+            e, ilegible = {}, {"ilegible": True}
         bien = lambda k, clase: e.get(k) if isinstance(e.get(k), clase) else clase()
         return {**e, "version": 2, "revisados": bien("revisados", dict), "lugares": bien("lugares", dict),
-                "fijados": [n for n in bien("fijados", list) if isinstance(n, str) and NOMBRE_OK.match(n)]}
+                "fijados": [n for n in bien("fijados", list) if isinstance(n, str) and NOMBRE_OK.match(n)], **ilegible}
 
     def anotar(self, cambiar):
-        """`cambiar(estado)` da lo que cambia. Se lee y se guarda en un solo turno: la app y el respaldo diario escriben aqui a la vez."""
+        """`cambiar(estado)` da lo que cambia. Se lee y se guarda en un solo turno: la app y el respaldo diario escriben aqui a la vez.
+        -> False si no se anoto: lo que hay no se pudo leer, y escribir encima borraria la lista de fijados."""
         with turno(self.estado_f):
             e = self.estado()
+            if e.get("ilegible"):
+                self.log("No se pudo leer respaldos.json, así que no se anotó nada en él.")
+                return False
             guardar_json(self.estado_f, {**e, **cambiar(e)})
+        return True
 
     def _anotar_lugar(self, ident, **cambios):
         self.anotar(lambda e: {"lugares": {**e["lugares"], ident: {**(e["lugares"].get(ident) or {}), **cambios}}})
@@ -500,7 +531,7 @@ class Lugares:
                 donde.subir(listo, archivo)
                 self._anotar_lugar(lugar["id"], huellas=dict([*list((antes.get("huellas") or {}).items())[-MAX_CONSERVAR:], (archivo, huella(listo))]))
                 self.log(f"También lo copié en {como_se_llama(lugar)}")
-            rotar(donde, archivo, lugar["guardar"], self.estado()["fijados"], log=self.log)
+            rotar(donde, archivo, lugar["guardar"], fijados_de(self.estado()), log=self.log)
             if isinstance(donde, nube.EnNube):
                 self._anotar_lugar(lugar["id"], **self._visto({"copias": donde.copias(), "libre_gb": donde.libre_gb()}))
         except RAROS as e:          # cada lugar va por su lado: con lo que sea que falle uno, los demas siguen

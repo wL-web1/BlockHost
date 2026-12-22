@@ -25,7 +25,7 @@ ARCHIVOS = {
     "plugins/Votos/credentials.json": (f'{{"a": "{SECRETO}"}}', None),
     "plugins/Tienda/datos.json": (f'{{"apiKey": "{SECRETO}", "nombre": "Tienda", "token": "a\\"b{SECRETO}", "n": 3}}', '{"apiKey": "", "nombre": "Tienda", "token": "", "n": 3}'),
     "plugins/Essentials/userdata/u.yml": (f"last-account-name: Ana\nip-address: 187.190.1.2\nmysql:\n  password: {SECRETO}   # la de la base\n",
-                                          "last-account-name: Ana\nip-address: \nmysql:\n  password:    # la de la base\n"),
+                                          "last-account-name: Ana\nip-address: \nmysql:\n  password: \n"),
 }
 
 
@@ -65,6 +65,20 @@ class PruebaSinSecretos(unittest.TestCase):
     def test_no_toca_lo_que_solo_se_parece(self):
         for texto in ("password-reset-message: Escribe tu correo\n", "tokens-per-day: 5\n", "secret:\n  a: 1\n", "token: {}\n", "# password: ejemplo\n", "passwords: [a, b]\n", "motd=el secreto = 5\n"):
             self.assertEqual(S.limpiar(texto.encode(), "a.yml").decode(), texto)
+
+    def test_lo_que_va_sin_comillas_sale_entero(self):
+        for texto, queda in (("rcon.password=ab,cd#ef\n", "rcon.password=\n"), ("password: abc#def\n", "password: \n"), ("token: a b, c # d\r\n", "token: \r\n"), ('secret="ab"cd\n', 'secret=""\n'),
+                             ("<config>\n  <password>x&amp;y</password>\n  <Api-Key a=\"1\">k</Api-Key>\n</config>\n", "<config>\n  <password></password>\n  <Api-Key a=\"1\"></Api-Key>\n</config>\n")):
+            with self.subTest(texto=texto):
+                self.assertEqual(S.limpiar(texto.encode(), "a.yml").decode(), queda)
+        self.assertEqual(S.limpiar(b'<db user="ana" password="x1"/>\n', "a.xml").decode(), '<db user="ana" password=""/>\n')
+        self.assertEqual(S.limpiar(b'{"Password": 123, "token": -4.5e3, "n": 3}', "a.json").decode(), '{"Password": null, "token": null, "n": 3}')
+
+    def test_un_texto_demasiado_grande_no_va(self):
+        grande = ("x: 1\n" * (S.MAX_TEXTO // 5 + 10) + f"password: {SECRETO}\n").encode()
+        hay, _ = self.pasar({"plugins/Enorme/config.yml": grande, "world/region/r.0.0.mca": grande})
+        self.assertFalse("plugins/Enorme/config.yml" in hay)
+        self.assertTrue(hay["world/region/r.0.0.mca"] == grande)          # lo que no es texto va igual
 
     def test_un_archivo_que_no_es_texto_queda_igual(self):
         malo = b"token: \xff\xfe\x00"

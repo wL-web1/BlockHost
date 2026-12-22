@@ -100,5 +100,18 @@ class PruebaDescargas(unittest.TestCase):
                 self.assertEqual(self.ordenes, [])
 
 
+
+class PruebaTope(unittest.TestCase):
+    def test_un_mod_no_se_baja_sin_limite(self):
+        import extras
+        import modpack
+        datos = b"PK mod"
+        h = hashlib.sha512(datos).hexdigest()
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(extras.internet, "leer", return_value=datos) as leer:
+            extras.bajar({"files": [{"primary": True, "url": "https://cdn.modrinth.com/a.jar", "filename": "a.jar", "hashes": {"sha512": h}}]}, d)
+            modpack._bajar({"url": "https://cdn.modrinth.com/b.zip", "ruta": "config/b.zip", "sha512": h}, d)
+        self.assertEqual([c.kwargs.get("maximo") for c in leer.call_args_list], [extras.MAX_ARCHIVO] * 2)
+
+
 if __name__ == "__main__":
     unittest.main()

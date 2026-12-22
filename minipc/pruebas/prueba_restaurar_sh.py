@@ -16,9 +16,9 @@ NOMBRE = "novamc-2026-01-02_0304.tar.gz"
 MENTIRA = {
     "systemctl": 'echo "$1" >>"$CASA/ordenes"\ncase "$1" in is-active) [ "$(cat "$CASA/estado")" = on ];;\n'
                  'stop) echo off >"$CASA/estado"; [ -z "$FALLA_STOP" ];; start) echo on >"$CASA/estado";; esac\n',
-    "sudo": 'shift 2\nexec "$@"\n', "chown": "exit 0\n", "id": "exit 0\n", "sync": "exit 0\n",
+    "sudo": 'shift 2\nexec "$@"\n', "chown": "exit 0\n", "id": "exit 0\n", "sync": "exit 0\n", "flock": '[ -z "$OCUPADO" ]\n',
     "python3": 'case "$1" in */avance.py) exec "$PYTHON" "$RAIZ/avance.py" "$2" "$(cygpath -w "$3" 2>/dev/null || echo "$3")";; esac\nexit 1\n',
-    "mv": 'case "$1" in *.restaurar-*) if [ -n "$FALLA_MV" ]; then mkdir -p "$2"; exit 1; fi;; esac\nexec /usr/bin/mv "$@"\n',
+    "mv": 'a=("$@")\n[ "$1" != -T ] || shift\ncase "$1" in *.restaurar-*) if [ -n "$FALLA_MV" ]; then mkdir -p "$2"; exit 1; fi;; esac\nexec /usr/bin/mv "${a[@]}"\n',
 }
 
 
@@ -100,6 +100,45 @@ class PruebaRestaurarSh(unittest.TestCase):
         self.assertNotEqual(self.restaurar()[0], 0)
         self.assertFalse(os.path.exists(os.path.join(self.casa, "ordenes")))
         self.assertEqual(self.leer("minecraft-server", "Mi mundo", "level.dat"), "de ahora")
+
+    def test_paper_el_nether_y_el_end_tambien_vuelven_y_queda_una_sola_copia_de_antes(self):
+        for dim in ("Mi mundo_nether", "Mi mundo_the_end"):
+            self.escribir(os.path.join(self.srv, dim, "level.dat"), "de ahora")
+        with tarfile.open(os.path.join(self.casa, "respaldos", NOMBRE), "w:gz") as t:
+            self.escribir(os.path.join(self.raiz, "r", "Mi mundo", "level.dat"), "del respaldo")
+            self.escribir(os.path.join(self.raiz, "r", "Mi mundo_nether", "level.dat"), "nether del respaldo")
+            self.escribir(os.path.join(self.raiz, "r", "Mi mundo2", "level.dat"), "otro mundo")
+            t.add(os.path.join(self.raiz, "r"), "minecraft-server")
+        self.escribir(os.path.join(self.srv, "Mi mundo-antes-de-restaurar-20200101-000000", "level.dat"), "vieja")
+        codigo, salida = self.restaurar()
+        self.assertEqual(codigo, 0, salida)
+        self.assertEqual((self.leer("minecraft-server", "Mi mundo", "level.dat"), self.leer("minecraft-server", "Mi mundo_nether", "level.dat")),
+                         ("del respaldo", "nether del respaldo"))
+        self.assertEqual(self.leer("minecraft-server", "Mi mundo_the_end", "level.dat"), "de ahora")          # no venia en el respaldo
+        self.assertFalse(os.path.exists(os.path.join(self.srv, "Mi mundo2")))
+        apartados = sorted(self.apartados())
+        self.assertEqual([a.split("-antes-")[0] for a in apartados], ["Mi mundo", "Mi mundo_nether"])
+        self.assertNotIn("20200101", " ".join(apartados))
+
+    def test_con_un_respaldo_en_curso_no_toca_nada(self):
+        codigo, salida = self.restaurar(OCUPADO="1")
+        self.assertNotEqual(codigo, 0)
+        self.assertIn("Ya se está haciendo un respaldo", salida)
+        self.assertFalse(os.path.exists(os.path.join(self.casa, "ordenes")))
+        self.assertEqual(self.leer("minecraft-server", "Mi mundo", "level.dat"), "de ahora")
+
+    def test_un_enlace_en_la_casa_no_se_sigue(self):
+        fuera = os.path.join(self.raiz, "etc")
+        shutil.move(self.srv, fuera)
+        try:
+            os.symlink(fuera, self.srv, target_is_directory=True)
+        except OSError:
+            self.skipTest("esta PC no deja crear enlaces")
+        codigo, salida = self.restaurar()
+        self.assertNotEqual(codigo, 0)
+        self.assertIn("No se cambió nada", salida)
+        self.assertFalse(os.path.exists(os.path.join(self.casa, "ordenes")))
+        self.assertEqual((sorted(os.listdir(fuera)), self.leer("..", "etc", "Mi mundo", "level.dat")), (["Mi mundo", "server.properties"], "de ahora"))
 
 
 if __name__ == "__main__":

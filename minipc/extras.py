@@ -19,6 +19,7 @@ import perfil  # noqa: E402
 API = "https://api.modrinth.com/v2"
 SLUG_OK = re.compile(r"[A-Za-z0-9\-_]{2,64}")
 ARCHIVO_OK = re.compile(r"[\w.+\-]{1,120}\.jar")
+MAX_ARCHIVO = 256 << 20          # un mod, plugin o paquete mas grande que esto no existe: no se baja entero a la memoria
 NOMBRES = {"vanilla": "Vanilla", "paper": "Paper", "purpur": "Purpur", "fabric": "Fabric", "quilt": "Quilt", "forge": "Forge", "neoforge": "NeoForge"}
 # de lo mas propio a lo que tambien le sirve
 LOADERS = {"paper": ("paper", "spigot", "bukkit"), "purpur": ("purpur", "paper", "spigot", "bukkit"), "fabric": ("fabric",),
@@ -265,7 +266,7 @@ def novedades(carpeta, tipo, version):
 def bajar(v, carpeta):
     """Baja ese archivo a `carpeta` comprobando su huella. Devuelve (nombre, KB)."""
     f = archivo_de(v)
-    datos = internet.leer(f["url"], timeout=60)
+    datos = internet.leer(f["url"], timeout=60, maximo=MAX_ARCHIVO)          # si se corta, la huella no coincide
     if hashlib.sha512(datos).hexdigest() != f["sha512"]:
         raise ValueError(f"{f['archivo']} llegó dañado y no se instaló. Prueba otra vez.")
     destino = os.path.join(carpeta, f["archivo"])

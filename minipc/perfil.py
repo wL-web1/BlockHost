@@ -21,6 +21,9 @@ VARIABLE = "BLOCKHOST_SERVIDOR"
 ID_OK = re.compile(r"[a-z0-9](?:[a-z0-9-]{0,22}[a-z0-9])?")
 SERVICIO_OK = re.compile(r"minecraft(?:-[a-z0-9](?:[a-z0-9-]{0,22}[a-z0-9])?)?")
 VERSION = 1
+PAPELERA, PAPELERA_EN_SERVIDOR = "papelera", ".papelera-blockhost"          # mundos borrados; la segunda si los datos estan en otro disco
+DIAS_PAPELERA = 7
+EN_PAPELERA = re.compile(r"(\d{10})-")
 
 
 class Perfil(NamedTuple):
@@ -40,6 +43,42 @@ class Perfil(NamedTuple):
     @property
     def respaldos(self):
         return os.path.join(self.casa, RESPALDOS)
+
+    @property
+    def papeleras(self):
+        """Donde quedan los mundos borrados una semana. La segunda, dentro del servidor, si sus datos estan en otro disco
+        (mover ahi es solo cambiar un nombre); los respaldos no la copian."""
+        return os.path.join(self.datos, PAPELERA), os.path.join(self.carpeta, PAPELERA_EN_SERVIDOR)
+
+
+def a_la_papelera(p, ruta):
+    """Mueve esa carpeta a la papelera del servidor y vacia lo que lleva ahi mas de una semana."""
+    import errno
+    import time
+    vaciar_papelera(p)
+    nombre = f"{int(time.time())}-{os.path.basename(ruta)}"
+    for papelera in p.papeleras:
+        os.makedirs(papelera, exist_ok=True)
+        try:
+            return os.rename(ruta, os.path.join(papelera, nombre))
+        except OSError as e:
+            if e.errno != errno.EXDEV and getattr(e, "winerror", None) != 17 or papelera == p.papeleras[-1]:          # 17: otro disco
+                raise
+
+
+def vaciar_papelera(p, ahora=None):
+    import shutil
+    import time
+    limite = (ahora or time.time()) - DIAS_PAPELERA * 86400
+    for papelera in p.papeleras:
+        try:
+            hay = os.listdir(papelera)
+        except OSError:
+            continue
+        for n in hay:
+            m = EN_PAPELERA.match(n)
+            if m and int(m.group(1)) < limite:
+                shutil.rmtree(os.path.join(papelera, n), ignore_errors=True)
 
 
 def comun(hogar=None):

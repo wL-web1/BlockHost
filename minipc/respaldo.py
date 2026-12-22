@@ -31,7 +31,8 @@ HOME = os.path.expanduser("~")
 PERFIL = perfil.actual()
 NOVA, SERVER, DESTINO = PERFIL.datos, PERFIL.carpeta, PERFIL.respaldos
 WINDOWS = os.name == "nt"
-EXCLUIR = ["logs", "crash-reports", "debug", ".fabric", "libraries", "versions", "cache", ".paper-remapped"]
+EXCLUIR = ["logs", "crash-reports", "debug", ".fabric", "libraries", "versions", "cache", ".paper-remapped", perfil.PAPELERA_EN_SERVIDOR]
+APARTADO = "-antes-de-restaurar-"          # el mundo que habia antes de restaurar: se queda en la PC, no va en los respaldos
 # lo que Minecraft y los plugins vuelven a escribir aunque no haya nadie
 SE_REESCRIBE = re.compile(r"^(?!plugins/|config/|mods/)(?!.*/datapacks/).*(^|/)(region|entities|poi|data|dimensions|logs?|cache|tmp|session\.lock|level\.dat(_old)?)(/|$)|\.(db|db-\w+|sqlite\d?|log|lock|tmp)$")
 INTENTOS_MOVER, PAUSA_MOVER_S = 10, 0.5
@@ -83,6 +84,10 @@ def guardar_opciones(texto):
             return _no(f"Escribe cuántos respaldos guardar: de 1 a {MAX_CONSERVAR}.")
         LUGARES.escribir({"guardar": g})
     if "carpeta" in cambios:
+        nueva = cambios["carpeta"] and not any(x["ruta"] == cambios["carpeta"] for x in LUGARES.todos())
+        problema = nueva and LUGARES.preparar(cambios["carpeta"])          # primero se ve que la nueva sirve; despues se quita la de antes
+        if problema:
+            return _no(problema)
         for viejo in LUGARES.todos()[:1]:
             if viejo["ruta"] != cambios["carpeta"] and viejo["tipo"] != "remoto" and not viejo.get("candado"):          # sin su contrasena nadie abre lo que ya hay ahi
                 LUGARES.quitar(viejo["id"])
@@ -134,7 +139,8 @@ def _copiar_ahora(ident):
 def _fijar(nombre, si):
     if not (isinstance(nombre, str) and NOMBRE_OK.match(nombre)) or not isinstance(si, bool):
         _no("Ese respaldo no es válido. Elige otro de la lista.")
-    LUGARES.anotar(lambda e: {"fijados": [n for n in e["fijados"] if n != nombre] + ([nombre] if si else [])})
+    if not LUGARES.anotar(lambda e: {"fijados": [n for n in e["fijados"] if n != nombre] + ([nombre] if si else [])}):
+        _no("No se pudo guardar. Prueba otra vez.")
     print("Listo: ese respaldo no se borra solo." if si else "Listo: ese respaldo se borra cuando le toque.")
 
 
@@ -173,15 +179,28 @@ def _anotar_revision(nombre, bien):
 
 # ---------------------------------------------------------------- comprobar
 def _mundo_activo():
-    """La carpeta del mundo en uso, o "" si todavia no se crea."""
+    """-> (la carpeta del mundo en uso, True), o ("", True) si no hay mundo: el servidor nunca se ha prendido (no hay ni respaldos)
+    o server.properties no dice cual es. (mundo, False): falta su level.dat, y un respaldo sin el desplazaria a los buenos."""
     try:
         with open(os.path.join(SERVER, "server.properties"), encoding="utf-8", errors="replace") as f:
             m = re.search(r"^level-name=(.*)$", f.read(), re.M)
     except OSError:
-        return ""
+        m = None
     mundo = re.sub(r"\\(.)", r"\1", m.group(1).strip()) if m else ""
     mundo = mundo or "world"
-    return mundo if os.path.isfile(os.path.join(SERVER, mundo, "level.dat")) else ""
+    if os.path.isfile(os.path.join(SERVER, mundo, "level.dat")):
+        return mundo, True
+    return (mundo, False) if m and (os.path.isdir(os.path.join(SERVER, mundo)) or _nombres(DESTINO)) else ("", True)
+
+
+def _excluidos():
+    """Lo que no va en el respaldo: EXCLUIR y los mundos de antes de restaurar, salvo si es el que se usa."""
+    try:
+        hay = os.listdir(SERVER)
+    except OSError:
+        hay = []
+    activo = _mundo_activo()[0]
+    return set(EXCLUIR) | {n for n in hay if APARTADO in n and n != activo}
 
 
 @contextlib.contextmanager
@@ -315,9 +334,9 @@ BLOQUE_TAR, REGISTRO_TAR, AVISA_CADA = 512, 10240, 100          # tar escribe re
 
 def _pesa(en_tar=False):
     """Bytes de lo que se va a copiar. `en_tar`: como los cuenta tar, con la cabecera de cada archivo y en bloques."""
-    total = 0
+    total, fuera = 0, _excluidos()
     for nombre in os.listdir(SERVER):
-        if nombre in EXCLUIR:
+        if nombre in fuera:
             continue
         ruta = os.path.join(SERVER, nombre)
         for r in [ruta, *(os.path.join(c, n) for c, subcarpetas, archivos in os.walk(ruta) for n in subcarpetas + archivos)]:
@@ -328,7 +347,7 @@ def _pesa(en_tar=False):
 
 
 def _orden_tar(archivo):
-    excl = [f"--exclude={os.path.basename(SERVER)}/{e}" for e in EXCLUIR]
+    excl = [f"--exclude={os.path.basename(SERVER)}/{e}" for e in sorted(_excluidos())]
     # nice/ionice: baja prioridad para no causar lag
     return ["nice", "-n", "19", "ionice", "-c3", "tar", "-czf", archivo, f"--checkpoint={AVISA_CADA}", "--checkpoint-action=echo=%u", *excl,
             "-C", os.path.dirname(SERVER), os.path.basename(SERVER)]
@@ -351,11 +370,11 @@ def _comprimir_linux(archivo):
 
 def _comprimir_windows(archivo):
     """Como tar czf, pero con Python (Windows no siempre trae tar con gzip)."""
-    raiz, medidor = os.path.basename(SERVER), avance.Medidor("copiar", _pesa())
+    raiz, medidor, fuera = os.path.basename(SERVER), avance.Medidor("copiar", _pesa()), _excluidos()
     with tarfile.open(archivo, "w:gz", compresslevel=6) as t:
         t.add(SERVER, arcname=raiz, recursive=False)
         for nombre in sorted(os.listdir(SERVER)):
-            if nombre in EXCLUIR:
+            if nombre in fuera:
                 continue
             ruta = os.path.join(SERVER, nombre)
             es_mundo = os.path.isfile(os.path.join(ruta, "level.dat"))
@@ -459,7 +478,7 @@ def main(diario=False):
     os.makedirs(DESTINO, exist_ok=True)
     with _uno_a_la_vez():
         _sin_prisa()
-        for viejo in glob.glob(os.path.join(DESTINO, "novamc-*.parcial")):          # de uno que se corto
+        for viejo in glob.glob(os.path.join(glob.escape(DESTINO), "novamc-*.parcial")):          # de uno que se corto
             os.remove(viejo)
         repetido = nombre = _repetido() if diario else ""
         if repetido:
@@ -469,6 +488,7 @@ def main(diario=False):
         _anotar(ultimo={"hora": int(time.time()), "bien": True, "error": ""})
         _copiar_a_otras(nombre, nuevo=not repetido)
         LUGARES.probar_si_toca(revisar)
+    perfil.vaciar_papelera(PERFIL)          # los mundos borrados hace mas de una semana
 
 
 def _uno_nuevo():
@@ -480,14 +500,17 @@ def _uno_nuevo():
     nombre = _crear()
     _anotar(quieto={"archivo": nombre, "huella": antes})
     e = _estado()
-    lugares.rotar(DESTINO, nombre, LUGARES.guardar(), e["fijados"], {n for n, r in e["revisados"].items() if isinstance(r, dict) and r.get("bien") is False}, log)
+    lugares.rotar(DESTINO, nombre, LUGARES.guardar(), lugares.fijados_de(e), {n for n, r in e["revisados"].items() if isinstance(r, dict) and r.get("bien") is False}, log)
     return nombre
 
 
 def _crear():
     nombre = f"novamc-{datetime.now():%Y-%m-%d_%H%M}.tar.gz"
     archivo = os.path.join(DESTINO, nombre)
-    parcial, mundo, t0 = archivo + ".parcial", _mundo_activo(), time.time()
+    parcial, t0 = archivo + ".parcial", time.time()
+    mundo, esta = _mundo_activo()
+    if not esta:
+        _fallo(f"Falta el mundo {mundo} (no tiene level.dat). No se hizo el respaldo, y los de antes siguen ahí.")
     try:
         for _ in range(2):          # si el servidor se prendio o se apago a la mitad, el mundo pudo cambiar: otra vez
             horarios.esperar_turno(NOVA)
@@ -545,7 +568,7 @@ def _copiar_a_otras(nombre, nuevo=True):
         if os.path.realpath(usb) not in propias and (nuevo or not os.path.isfile(os.path.join(usb, nombre))):
             try:
                 lugares.copiar_a(os.path.join(DESTINO, nombre), usb, nombre)
-                lugares.rotar(usb, nombre, LUGARES.guardar(), _estado()["fijados"], log=log)
+                lugares.rotar(usb, nombre, LUGARES.guardar(), lugares.fijados_de(_estado()), log=log)
             except OSError as e:
                 log(f"No se pudo copiar a {usb}. {_motivo(e)}")
 
@@ -566,9 +589,9 @@ def _quieto():
 
 
 def _huella_de_uso():
-    h = hashlib.sha256()
+    h, fuera = hashlib.sha256(), _excluidos()
     for nombre in sorted(os.listdir(SERVER)):
-        if nombre in EXCLUIR or nombre in ("usercache.json", ".console_history"):
+        if nombre in fuera or nombre in ("usercache.json", ".console_history"):
             continue
         for ruta in _todo(os.path.join(SERVER, nombre)):
             rel = os.path.relpath(ruta, SERVER).replace(os.sep, "/")
@@ -688,49 +711,89 @@ def _mover(origen, destino):
             time.sleep(PAUSA_MOVER_S)
 
 
-def _cambiar_mundo(nuevo, actual, antes):
-    """`nuevo` queda en lugar de `actual`, que se guarda en `antes`. Si falla, `actual` sigue en su sitio."""
-    hubo = os.path.isdir(actual)
-    if hubo:
-        _mover(actual, antes)
+def _cambiar_mundos(tmp, nombres, fecha):
+    """Cada carpeta de `nombres` que trae el respaldo (ya en `tmp`) queda en lugar de la actual, que se guarda como
+    NOMBRE-antes-de-restaurar-FECHA. Si algo falla, todo vuelve a como estaba."""
+    hechos = []
     try:
-        _mover(nuevo, actual)
+        for n in nombres:
+            nuevo, actual = os.path.join(tmp, n), os.path.join(SERVER, n)
+            if not os.path.isdir(nuevo):
+                continue
+            antes, hubo = f"{actual}{APARTADO}{fecha}", os.path.lexists(actual)
+            if hubo:
+                _mover(actual, antes)
+            hechos.append((nuevo, actual, antes, hubo))
+            _mover(nuevo, actual)
     except OSError:
-        if hubo:
-            _mover(antes, actual)
+        for nuevo, actual, antes, hubo in reversed(hechos):
+            if os.path.lexists(actual):
+                _mover(actual, nuevo)
+            if hubo:
+                _mover(antes, actual)
         raise
 
 
+def _dejar_la_mas_nueva(nombres):
+    """De las copias de antes de restaurar de cada carpeta queda solo la mas nueva (la fecha va en el nombre)."""
+    for n in nombres:
+        copias = sorted(x for x in os.listdir(SERVER) if x.startswith(n + APARTADO))
+        for vieja in copias[:-1]:
+            shutil.rmtree(os.path.join(SERVER, vieja), ignore_errors=True)
+
+
+class _SinEspacio(Exception):
+    pass
+
+
 def restaurar_windows(nombre):
-    """Igual que restaurar.sh: solo cambia la carpeta del mundo; el mundo actual se guarda aparte."""
+    """Igual que restaurar.sh: solo cambia la carpeta del mundo (y en Paper la del Nether y el End); el mundo actual se guarda aparte."""
     ruta = _ruta_valida(nombre)
     import winsrv
     props = winsrv._props()
     mundo = (props.get("level-name") or "world").strip() or "world"
     if not re.fullmatch(r"[A-Za-z0-9_\- ]{1,60}", mundo):
         print("El nombre del mundo en server.properties es raro. No se cambió nada."); sys.exit(1)
-    tmp = SERVER + "-restaurando"          # en el mismo disco: cambiar el mundo es solo cambiar nombres
-    shutil.rmtree(tmp, ignore_errors=True)
-    os.makedirs(tmp)
-    try:
-        _restaurar_desde(ruta, mundo, tmp, winsrv)
-    finally:
+    with _uno_a_la_vez():          # que el respaldo diario no copie un mundo a medio cambiar
+        tmp = SERVER + "-restaurando"          # en el mismo disco: cambiar el mundo es solo cambiar nombres
         shutil.rmtree(tmp, ignore_errors=True)
+        os.makedirs(tmp)
+        try:
+            _restaurar_desde(ruta, mundo, tmp, winsrv)
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
     print(f"Mundo restaurado desde {nombre}.")
+
+
+def _sacar(ruta, nombres, tmp):
+    """Saca del respaldo esas carpetas. _SinEspacio antes de escribir lo que ya no cabe en el disco."""
+    raiz, cabe = os.path.basename(SERVER), shutil.disk_usage(tmp).free - MARGEN_DISCO
+    prefijos = tuple(f"{raiz}/{n}" for n in nombres)
+
+    def suyos(t):
+        nonlocal cabe
+        for m in t:
+            if m.name in prefijos or m.name.startswith(tuple(p + "/" for p in prefijos)):
+                cabe -= m.size
+                if cabe < 0:
+                    raise _SinEspacio()
+                yield m
+    with _abrir_respaldo(ruta, "sacar") as g, tarfile.open(fileobj=g, mode="r:") as t:
+        t.extractall(tmp, members=suyos(t), filter="data")
 
 
 def _restaurar_desde(ruta, mundo, tmp, winsrv):
     raiz = os.path.basename(SERVER)
+    nombres = [mundo, f"{mundo}_nether", f"{mundo}_the_end"]          # en Paper el Nether y el End van aparte
     print("1/4 Revisando el respaldo...", flush=True)
-    prefijo = f"{raiz}/{mundo}/"
     try:
-        with _abrir_respaldo(ruta, "sacar") as g, tarfile.open(fileobj=g, mode="r:") as t:
-            t.extractall(tmp, members=(m for m in t if m.name == prefijo[:-1] or m.name.startswith(prefijo)), filter="data")
+        _sacar(ruta, nombres, tmp)
+    except _SinEspacio:
+        _no("No hay espacio en la PC del servidor para abrir ese respaldo. No se cambió nada.")
     except DANADO as e:
         _motivo(e)
         _no("No se pudo sacar el mundo del respaldo. No se cambió nada.")
-    nuevo = os.path.join(tmp, raiz, mundo)
-    if not os.path.isfile(os.path.join(nuevo, "level.dat")):
+    if not os.path.isfile(os.path.join(tmp, raiz, mundo, "level.dat")):
         print("El respaldo no tiene un mundo. No se cambió nada."); sys.exit(1)
     estaba = bool(winsrv.proceso())
     avance.decir("apagar")
@@ -738,11 +801,10 @@ def _restaurar_desde(ruta, mundo, tmp, winsrv):
     if not winsrv.detener():
         print("No se pudo apagar el servidor. No se cambió nada."); sys.exit(1)
     fecha = datetime.now().strftime("%Y%m%d-%H%M%S")
-    actual = os.path.join(SERVER, mundo)
     avance.decir("cambiar")
     print(f"3/4 Cambiando el mundo (el actual se guarda como {mundo}-antes-de-restaurar-{fecha})...", flush=True)
     try:
-        _cambiar_mundo(nuevo, actual, f"{actual}-antes-de-restaurar-{fecha}")
+        _cambiar_mundos(os.path.join(tmp, raiz), nombres, fecha)
     except OSError as e:
         _motivo(e)
         _no("No se pudo cambiar el mundo. Quedó el de antes.")
@@ -751,6 +813,7 @@ def _restaurar_desde(ruta, mundo, tmp, winsrv):
             avance.decir("prender")
             print("4/4 Prendiendo el servidor...", flush=True)
             winsrv.prender()
+    _dejar_la_mas_nueva(nombres)
 
 
 if __name__ == "__main__":

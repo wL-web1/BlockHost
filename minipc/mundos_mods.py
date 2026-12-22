@@ -6,7 +6,7 @@ BlockHost - mundos y mods del servidor (lo usa el panel; responde en JSON).
   props CLAVE=VALOR ...         cambia server.properties (solo level-name, level-seed, level-type)
   props-ver CLAVE ...           valor tal como esta en el archivo (lo que despues recibe props-volver)
   props-volver JSON             pone los valores de antes tal como estaban (null = esa linea no existia)
-  borrar-mundo NOMBRE           borra un mundo que NO es el activo
+  borrar-mundo NOMBRE           borra un mundo que NO es el activo (queda una semana en la papelera, ver perfil.py)
   quitar-mundo-nuevo NOMBRE     deshace la creacion de un mundo: lo borra solo si nadie ha jugado en el
   duplicar ORIGEN DESTINO       copia un mundo (con --avance cuenta por donde va, ver avance.py)
   renombrar ANTES DESPUES       cambia el nombre de la carpeta de un mundo (el panel apaga el servidor si es el activo)
@@ -645,7 +645,7 @@ def borrar_mundo(nombre):
     # un mundo que no se termino de crear solo tiene session.lock
     if not any(os.path.isfile(os.path.join(r, a)) for a in ("level.dat", "session.lock")):
         error("Esa carpeta no es un mundo.")
-    shutil.rmtree(r)
+    perfil.a_la_papelera(perfil.actual(), r)
     salir({"ok": True, "mensaje": f"Mundo '{nombre}' borrado."})
 
 

@@ -6,8 +6,10 @@ import json
 import os
 import subprocess
 import sys
+import errno
 import tempfile
 import unittest
+from unittest import mock
 
 SCRIPT = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "mundos_mods.py")
 PROPS = "motd=\\u00a1Hola\\: ñandú\\!\nlevel-name=world\nresource-pack=https\\://ejemplo.com/a.zip\nview-distance=32\nrcon.password=secreta\n"
@@ -52,6 +54,35 @@ class PruebaMundosMods(unittest.TestCase):
         self.assertTrue(self.correr("props", "motd=" + "§6" + "x" * 59)["ok"])
         for malo in ("§6" + "x" * 60, "§zHola", "Hola§", "§6" * 400 + "a"):
             self.assertFalse(self.correr("props", "motd=" + malo)["ok"], malo[:10])
+
+    def test_borrar_un_mundo_lo_deja_una_semana_en_la_papelera(self):
+        self.escribir("viejo/level.dat", "del viejo")
+        papelera = os.path.join(self.casa, "BlockHost", "papelera")
+        os.makedirs(os.path.join(papelera, "1000000000-otro"))          # de hace años: ya se vacia
+        os.makedirs(os.path.join(papelera, "no-es-de-blockhost"))
+        self.assertTrue(self.correr("borrar-mundo", "viejo")["ok"])
+        self.assertFalse(os.path.exists(os.path.join(self.srv, "viejo")))
+        hay = sorted(os.listdir(papelera))
+        self.assertEqual(len(hay), 2, hay)
+        self.assertRegex(hay[0], r"^\d{10}-viejo$")
+        with open(os.path.join(papelera, hay[0], "level.dat"), encoding="utf-8") as f:
+            self.assertEqual(f.read(), "del viejo")
+        self.assertEqual(hay[1], "no-es-de-blockhost")
+
+    def test_si_los_datos_estan_en_otro_disco_la_papelera_va_dentro_del_servidor(self):
+        sys.path.insert(0, os.path.dirname(SCRIPT))
+        import perfil
+        p = perfil.Perfil("principal", "", self.casa, "minecraft")
+        self.escribir("viejo/level.dat", "")
+        rename = os.rename
+
+        def otro_disco(de, a):
+            if a.startswith(p.papeleras[0]):
+                raise OSError(errno.EXDEV, "otro disco")
+            return rename(de, a)
+        with mock.patch.dict(os.environ, NOVAMC_DIR=""), mock.patch.object(perfil.os, "rename", otro_disco):
+            perfil.a_la_papelera(p, os.path.join(self.srv, "viejo"))
+        self.assertRegex(os.listdir(os.path.join(self.srv, ".papelera-blockhost"))[0], r"^\d{10}-viejo$")
 
     def test_props_volver_deja_el_archivo_igual(self):
         antes = self.correr("props", "motd=Otro", "resource-pack=", "view-distance=5", "pvp=false")["antes"]

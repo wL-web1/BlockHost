@@ -45,6 +45,28 @@ class PruebaDatos(unittest.TestCase):
         self.assertFalse(os.path.exists(os.path.join(AQUI, "no-existe")))
 
 
+    def test_el_programa_queda_en_el_disco_antes_de_ponerle_su_nombre(self):
+        import hashlib
+        import io
+        import tempfile
+        import zipfile
+        sistema, exe = N._sistema(), "rclone" + (".exe" if N.WINDOWS else "")
+        b = io.BytesIO()
+        with zipfile.ZipFile(b, "w") as z:
+            z.writestr(f"rclone-{N.VERSION}-{sistema}/{exe}", b"programa")
+        zip_ = b.getvalue()
+        orden, fsync, replace = [], os.fsync, os.replace
+        with tempfile.TemporaryDirectory() as d, mock.patch.dict(N.HUELLAS, {sistema: hashlib.sha256(zip_).hexdigest()}), \
+                mock.patch.object(N.internet, "leer", return_value=zip_) as leer, mock.patch.object(N, "_donde", lambda: os.path.join(d, exe)), \
+                mock.patch.object(N.os, "fsync", lambda f: (orden.append("fsync"), fsync(f))), mock.patch.object(N.os, "replace", lambda a, c: (orden.append("replace"), replace(a, c))):
+            self.assertEqual(N.programa(), [os.path.join(d, exe)])
+            with open(os.path.join(d, exe), "rb") as f:
+                self.assertEqual(f.read(), b"programa")
+            self.assertEqual(os.listdir(d), [exe])
+        self.assertEqual(orden, ["fsync", "replace"])
+        self.assertTrue(leer.call_args.kwargs.get("maximo"))
+
+
 class PruebaRemoto(ConLugares):
     def setUp(self):
         super().setUp()
