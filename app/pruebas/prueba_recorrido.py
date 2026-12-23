@@ -1,3 +1,4 @@
+# revisar: 240 s por prueba
 # revisar: 1 por proceso
 """El recorrido de primera vez: sale solo una vez, se salta, se repite desde Ayuda y sirve con teclado y en ventana angosta."""
 import os, sys, unittest

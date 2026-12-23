@@ -1,3 +1,4 @@
+# revisar: 240 s por prueba
 """La barra de arriba: siempre un vidrio suave con una linea fina; al bajar se marca mas y se sigue leyendo. Y en Inicio, un solo Prender o Apagar."""
 import os, sys, unittest
 

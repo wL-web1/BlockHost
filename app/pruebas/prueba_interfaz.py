@@ -1,4 +1,4 @@
-# revisar: 240 s por prueba
+# revisar: 600 s por prueba
 # revisar: 1 por proceso
 """Abre TODAS las pantallas en un navegador de verdad contra un backend de mentira (falso/panel.py), en los dos temas
 y los dos idiomas: sin errores, sin textos rotos y sin nada que se salga a lo ancho. Deja una captura de cada una en

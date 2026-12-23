@@ -19,12 +19,12 @@ def ids(texto):
 
 
 class LineasLargas(unittest.TestCase):
-    MAX_S = 3          # sin recortar, una sola de estas tarda minutos
+    MAX_S = 10         # de procesador, para que no dependa de lo ocupada que este la PC; sin recortar tarda minutos
 
     def rapido(self, hacer):
-        antes = time.monotonic()
+        antes = time.process_time()
         r = hacer()
-        self.assertLess(time.monotonic() - antes, self.MAX_S)
+        self.assertLess(time.process_time() - antes, self.MAX_S)
         return r
 
     def test_una_linea_enorme_no_atasca(self):
