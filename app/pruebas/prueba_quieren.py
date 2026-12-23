@@ -1,3 +1,4 @@
+# revisar: 240 s por prueba
 # revisar: 1 por proceso
 """Alguien que no esta en la lista blanca quiere entrar: el aviso sale en cualquier pantalla y un toque lo deja entrar."""
 import os

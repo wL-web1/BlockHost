@@ -1,3 +1,4 @@
+# revisar: 240 s por prueba
 """Fase 10 del plan 2: Ayuda es una lista corta, todas las filas miden igual, y cada tema se abre y se cierra con el teclado."""
 import os
 import sys

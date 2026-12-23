@@ -1,3 +1,4 @@
+# revisar: 240 s por prueba
 """Fases 13, 14 y 15 del plan 2: cada tipo con su dibujo, las versiones como botones, y Fabric se actualiza sin ser experto."""
 import io
 import json

@@ -1,3 +1,4 @@
+# revisar: 240 s por prueba
 # revisar: 1 por proceso
 """Consola y celular desde la app: instalarlo como un cambio que se puede deshacer, abrir su puerto, el punto en el nombre y la pantalla.
 Que pieza va en cada servidor lo prueba minipc/pruebas/prueba_bedrock.py.

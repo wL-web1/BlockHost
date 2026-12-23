@@ -1,3 +1,4 @@
+# revisar: 240 s por prueba
 # revisar: 1 por proceso
 """Las ocho tareas de todos los dias, de principio a fin, solo con teclas: sin raton y sin poner el foco desde la prueba.
 

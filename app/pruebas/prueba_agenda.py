@@ -1,3 +1,4 @@
+# revisar: 240 s por prueba
 # revisar: 1 por proceso
 """Los horarios desde la app: guardarlos, dejarlos corriendo en Windows y en Linux, no chocar con un cambio y la pantalla.
 Cuando corre cada uno lo prueba minipc/pruebas/prueba_horarios.py.

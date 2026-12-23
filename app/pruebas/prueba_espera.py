@@ -1,3 +1,4 @@
+# revisar: 240 s por prueba
 # revisar: 1 por proceso
 """La PC del servidor tarda: la pantalla no se queda esperando para siempre ni junta preguntas, y lo que cambia algo no se corta."""
 import os

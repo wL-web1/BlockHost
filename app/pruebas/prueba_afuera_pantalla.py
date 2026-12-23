@@ -1,3 +1,4 @@
+# revisar: 240 s por prueba
 # revisar: 1 por proceso
 """La tarjeta "¿Se puede entrar desde afuera?": pregunta una vez, guarda el si, se puede quitar y solo sale con una direccion de internet."""
 import os

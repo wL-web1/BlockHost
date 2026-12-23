@@ -1,3 +1,4 @@
+# revisar: 240 s por prueba
 """Ya no hay modo simple ni experto: lo que se usa poco va plegado en "Más opciones" al final de su grupo, y la consola
 esta en el menu. Tambien la pantalla "Todos los ajustes". (Que fuera de "Más opciones" no salga nada tecnico lo revisa
 prueba_interfaz.py; que el archivo no pierda nada, minipc/pruebas/prueba_mundos_mods.py.)

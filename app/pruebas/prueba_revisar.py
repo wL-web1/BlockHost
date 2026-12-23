@@ -98,6 +98,16 @@ class PruebaRevisar(unittest.TestCase):
         self.assertEqual((revisar.limite_por_prueba(lenta), revisar.partes_de(lenta)), (240, 8))
         self.assertEqual(revisar.limite_por_prueba(self.escribir("prueba_rapida.py", BUENA)), 30)
 
+    def test_las_que_abren_el_navegador_piden_mas_tiempo(self):
+        """Con la PC ocupada pasan de 30 s sin estar colgadas."""
+        carpeta = os.path.join(RAIZ, "app", "pruebas")
+        for n in sorted(os.listdir(carpeta)):
+            ruta = os.path.join(carpeta, n)
+            if n.startswith("prueba_") and n != os.path.basename(__file__):
+                with open(ruta, encoding="utf-8") as f:
+                    if "self.navegador.abrir(" in f.read():
+                        self.assertGreater(revisar.limite_por_prueba(ruta), 30, n)
+
     def test_con_pytest_vale_el_mismo_limite(self):
         for cabecera, espera in (("", 1), ("# revisar: 240 s por prueba\n", 0)):
             with self.subTest(cabecera):

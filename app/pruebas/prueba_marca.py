@@ -1,3 +1,4 @@
+# revisar: 240 s por prueba
 # revisar: 1 por proceso
 """Tu servidor, tu marca: mensaje con colores, color e imagen de cada servidor y plantillas."""
 import base64, json, os, subprocess, sys, tempfile, unittest

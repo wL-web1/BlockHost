@@ -1,3 +1,4 @@
+# revisar: 240 s por prueba
 # revisar: 1 por proceso
 """Plan 4, fases 7 a 12: Ajustes > Personalizar. El menu, Inicio, la franja, la barra, los colores y el fondo a tu gusto; guardarlo en un
 archivo y traerlo en otra PC. Lo que no se puede quitar (logo y nombre, Inicio y Ajustes, los avisos) no se pierde nunca."""

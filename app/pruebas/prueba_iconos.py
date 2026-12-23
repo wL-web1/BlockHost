@@ -1,3 +1,4 @@
+# revisar: 240 s por prueba
 """Los iconos (ICONOS en js/base.js, de Lucide): estan todos los de siempre, cada uno que se usa existe, su dibujo es valido
 y cabe en la rejilla de 24, el trazo es el de Lucide y su licencia viaja en el paquete."""
 import glob, importlib.util, os, re, sys, tempfile, unittest

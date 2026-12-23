@@ -1,3 +1,4 @@
+# revisar: 240 s por prueba
 # revisar: 1 por proceso
 """Fase 11: si nadie juega el cambio se aplica sin preguntar, con gente se pregunta una vez, y los trabajos largos dicen por donde van."""
 import os, sys, threading, unittest

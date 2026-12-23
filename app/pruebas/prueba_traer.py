@@ -1,3 +1,4 @@
+# revisar: 240 s por prueba
 # revisar: 1 por proceso
 """Traer un servidor o un mundo que ya existe: se copia solo lo que hace falta, el original no cambia y un mundo nunca baja de version."""
 import io

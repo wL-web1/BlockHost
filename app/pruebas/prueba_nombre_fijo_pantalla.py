@@ -1,3 +1,4 @@
+# revisar: 240 s por prueba
 # revisar: 1 por proceso
 """La direccion de internet de la casa cambio: el aviso trae la nueva, y con un nombre fijo no vuelve a pasar."""
 import os

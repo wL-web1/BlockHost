@@ -1,3 +1,4 @@
+# revisar: 240 s por prueba
 # revisar: 1 por proceso
 """Cambiar de version o de tipo: nunca hacia atras, cada mod revisado y, si no prende, todo vuelve a como estaba."""
 import json

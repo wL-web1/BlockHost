@@ -1,3 +1,4 @@
+# revisar: 240 s por prueba
 # revisar: 1 por proceso
 """El buscador de toda la app: cada opcion se encuentra por su nombre, en los tres idiomas, y se llega a ella."""
 import os

@@ -1,3 +1,4 @@
+# revisar: 240 s por prueba
 # revisar: 1 por proceso
 """Fase 37 en la pantalla: el orden de Inicio se guarda, tu boton manda lo que dice y los avisos se eligen y se prueban."""
 import os, sys, unittest

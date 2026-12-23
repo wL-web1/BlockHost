@@ -1,3 +1,4 @@
+# revisar: 240 s por prueba
 # revisar: 1 por proceso
 """Crear un servidor por lo que quieres jugar: pocos clics, nada elegido en silencio y solo lo que existe de verdad."""
 import os, sys, unittest

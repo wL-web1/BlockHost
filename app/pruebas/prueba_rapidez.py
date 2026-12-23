@@ -1,3 +1,4 @@
+# revisar: 240 s por prueba
 # revisar: 1 por proceso
 """Lo de todos los dias en pocos toques, y ninguna pantalla se hace esperar. Los topes son los de hoy: si algo pide mas, falla."""
 import os, sys, unittest
