@@ -541,12 +541,12 @@ class PcLinux(_S.Lugar):
         return respuesta
 
     def ejecutar(self, comando, entrada=None, timeout=60):
-        return self._contar(self._ejecutar(comando, timeout))
+        return self._contar(self._ejecutar(comando, timeout, entrada))
 
     def root(self, comando, extra="", timeout=60):
         return self._contar(self._root(comando))
 
-    def _ejecutar(self, comando, timeout):
+    def _ejecutar(self, comando, timeout, entrada=None):
         if comando.startswith(f"systemctl show {self.servicio} "):
             si = int(self.estado == "active")
             return 0, f"{self.estado}\n{'running' if si else 'dead'}\n{si}\n{si}\n", ""
@@ -559,7 +559,7 @@ class PcLinux(_S.Lugar):
         script = os.path.join(os.path.dirname(APP), "minipc", os.path.basename(partes[1]))
         if partes[1].endswith("mundos_mods.py"):
             return self._aqui_mismo(script, partes[2:])
-        r = subprocess.run([sys.executable, script, *partes[2:]],
+        r = subprocess.run([sys.executable, script, *partes[2:]], input=(entrada or "").encode("utf-8"),
                            capture_output=True, timeout=timeout, env={**os.environ, "PYTHONIOENCODING": "utf-8"})
         return r.returncode, r.stdout.decode("utf-8"), r.stderr.decode("utf-8", "replace")
 

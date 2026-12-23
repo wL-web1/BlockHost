@@ -1,6 +1,8 @@
 """Pruebas de build/revisar.py: que un fallo de verdad se note."""
 import importlib.util
 import os
+import subprocess
+import sys
 import tempfile
 import unittest
 
@@ -54,6 +56,14 @@ class PruebaRevisar(unittest.TestCase):
     def test_un_archivo_que_no_carga_falla(self):
         r, = revisar.correr_pruebas([self.escribir("prueba_no_carga.py", "import no_existe_esto\n")])
         self.assertFalse(r.bien)
+
+    def test_ninguna_prueba_hereda_una_entrada_abierta(self):
+        """Una que lee la entrada no se queda esperando (en Windows ademas no dejaba arrancar a las demas)."""
+        codigo = ("import runpy, sys; r = runpy.run_path(sys.argv[1]); "
+                  "print(r['_correr']([sys.executable, '-c', 'import sys; sys.stdin.read()'], limite=15)[0])")
+        with subprocess.Popen([sys.executable, "-B", "-c", codigo, os.path.join(RAIZ, "build", "revisar.py")],
+                              stdin=subprocess.PIPE, stdout=subprocess.PIPE) as p:
+            self.assertEqual(p.stdout.read().strip(), b"0")          # la entrada sigue abierta mientras tanto
 
     def test_un_archivo_sin_pruebas_falla(self):
         r, = revisar.correr_pruebas([self.escribir("prueba_vacia.py", "import unittest\n")])

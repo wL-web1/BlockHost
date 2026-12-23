@@ -30,8 +30,8 @@ class Resultado:
 
 
 def _correr(orden, cwd=RAIZ, limite=LIMITE_S):
-    try:
-        r = subprocess.run(orden, cwd=cwd, capture_output=True, timeout=limite)
+    try:          # sin entrada: en Windows, un Python que hereda una que otro esta leyendo no llega a arrancar
+        r = subprocess.run(orden, cwd=cwd, stdin=subprocess.DEVNULL, capture_output=True, timeout=limite)
     except subprocess.TimeoutExpired:
         return 1, f"tardo mas de {limite} s"
     return r.returncode, (r.stdout + r.stderr).decode("utf-8", "replace").strip()
