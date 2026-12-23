@@ -3,6 +3,14 @@
 "use strict";
 // selector de idioma (Ajustes > Apariencia y pantallas de entrada)
 IDIOMAS.agregar("pt", {
+  "Se cayó": "Caiu",
+  "Sin conexión": "Sem conexão",
+  "Sin respuesta": "Sem resposta",
+  "Prender de todos modos": "Ligar mesmo assim",
+  "Se cerró solo. BlockHost lo está prendiendo otra vez.": "Ele fechou sozinho. O BlockHost está ligando de novo.",
+  "Se cerró solo y no está prendido.": "Ele fechou sozinho e não está ligado.",
+  "No se sabe quién juega": "Não dá para saber quem joga",
+  "Sale aquí cuando la PC del servidor conteste.": "Aparece aqui quando o PC do servidor responder.",
   "Es gratis. Windows lo baja y pide permiso en esa PC. Al instalarlo aceptas las condiciones de playit.gg.": "É grátis. O Windows baixa e pede permissão nesse PC. Ao instalar, você aceita os termos do playit.gg.",
   "Descargarlo yo": "Baixar eu mesmo",
   "Instalar playit.gg": "Instalar o playit.gg",

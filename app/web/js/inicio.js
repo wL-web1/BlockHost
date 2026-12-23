@@ -5,7 +5,8 @@
 const histCPU = [], histRAM = [];
 const botonCopiar = t => botonIco("copiar", "mini gris", "Copiar " + t, () => alPortapapeles(t, "Copiado: " + t));
 const ESTADOS_SRV = { linea: ["ok", "Prendido"], lento: ["aviso", "Responde lento"], durmiendo: ["dormido", "Durmiendo"],
-  despertando: ["aviso", "Despertando"], iniciando: ["aviso", "Prendiendo"], apagado: ["critico", "Apagado"] };
+  despertando: ["aviso", "Despertando"], iniciando: ["aviso", "Prendiendo"], apagado: ["gris", "Apagado"], caido: ["critico", "Se cayó"] };
+const CAIDO_RE = /^failed|auto-restart/;          // lo que dice systemd; winsrv contesta igual
 definir("inicio", {
   cada: () => 8000,
   crear(r) {
@@ -68,8 +69,8 @@ definir("inicio", {
     TarjetasNuevas.cargar();
     let e;
     try { e = await api("/api/estado"); vaciar(this.noResponde); }
-    catch (err) { if (err.message !== "Sin sesion") { this.pintarNoResponde(); Franja.fallo(); err.yaSeVe = actual === "inicio"; } throw err; }
-    ultimoEstado = e; Franja.leido(); Quieren.mirar(e);
+    catch (err) { if (err.message !== "Sin sesion") { this.pintarNoResponde(); this.pintarSinConexion(); Franja.fallo(); err.yaSeVe = actual === "inicio"; } throw err; }
+    this.sinConexion = false; ultimoEstado = e; Franja.leido(); Quieren.mirar(e);
     vaciar($("#infoHora"), new Date().toLocaleTimeString(IDIOMAS.local, { hour: "2-digit", minute: "2-digit" }));
     const mem = e.memoria, cpu = e.cpu.uso_pct ?? 0, temp = e.temperatura.max_c, disco = e.disco.usado_pct ?? 0;
     histCPU.push(cpu); histRAM.push(mem.usada_pct); if (histCPU.length > 60) { histCPU.shift(); histRAM.shift(); }
@@ -87,6 +88,22 @@ definir("inicio", {
     vaciar(this.noResponde, sesionInfo.modo === "local"
       ? alerta("CRITICO", "No se pudo leer el servidor", "Prueba otra vez en unos segundos.", boton("Reintentar", "reiniciar", "mini", () => programar()))
       : alerta("CRITICO", "La PC del servidor no responde", "Puede estar apagada o sin internet.", boton("Prender la PC", "energia", "mini", () => Guia.prenderPC())));
+  },
+  // cada cifra pasa a "—". Las direcciones se quedan: no dependen de esa PC
+  pintarSinConexion() {
+    if (this.sinConexion) return;
+    this.sinConexion = true; this.st = "sinconexion";
+    const txt = sesionInfo.modo === "local" ? "Sin respuesta" : "Sin conexión", pill = () => el("span", { class: "pill gris" }, txt);
+    this.decirEstado(txt);
+    vaciar($("#estadoSrv"), pill()); vaciar($("#accionSrv"));
+    vaciar(this.datosSrv, pill()); vaciar(this.accionesSrv); vaciar(this.notaSrv); vaciar(this.lento); vaciar(this.alertas); vaciar(this.diag);
+    vaciar(this.stats, [["cpu", "Procesador"], ["ram", "Memoria"], ["temp", "Temperatura"], ["disco", "Disco"]].map(([i, n]) => dato(i, n, "—")));
+    vaciar(this.jug, vacioBonito("fogata-apagada", "No se sabe quién juega", "Sale aquí cuando la PC del servidor conteste."));
+    this.hero.dataset.cielo = "gris"; this.diagFirma = null;
+  },
+  decirEstado(txt) {
+    if (this.estadoDicho && this.estadoDicho !== txt) decir(`${tr("Servidor")}: ${tr(txt)}`);      // solo al cambiar, no en cada lectura
+    this.estadoDicho = txt;
   },
   // lo que usa la guia ("Primeros pasos") ademas del estado: se pide de vez en cuando y sin esperar
   datosGuia() {
@@ -116,7 +133,7 @@ definir("inicio", {
     return ((this.d || {}).problemas || []).filter(p => !ocultos.includes(p.id + "|" + p.titulo) && !(p.id === "no_lista" && Quieren.sabe(ultimoEstado)));
   },
   pintarDiag() {
-    if (Problemas.ocupado) return;          // no quitar el avance de lo que se esta arreglando
+    if (Problemas.ocupado || this.sinConexion) return;          // no quitar el avance de lo que se esta arreglando
     const lista = this.visibles();
     Guia.pintar(this);
     if (!lista.length) return vaciar(this.diag);
@@ -165,14 +182,14 @@ definir("inicio", {
   },
   dormido() { const d = this.desp || {}; return d.estado === "durmiendo" || d.estado === "despertando"; },
   pintarMc(e) {
+    if (this.sinConexion) return;          // algo que llego tarde: esos numeros ya no valen
     const mc = e.minecraft || {}, est = mc.estado || {}, sv = (e.servicios || {}).minecraft || {};
     const desp = (this.desp || {}).estado;
-    const st = est.en_linea ? "linea" : est.lento ? "lento" : desp === "durmiendo" ? "durmiendo" : desp === "despertando" ? "despertando" : sv.activo ? "iniciando" : "apagado";
+    const st = est.en_linea ? "linea" : est.lento ? "lento" : desp === "durmiendo" ? "durmiendo" : desp === "despertando" ? "despertando" : sv.activo ? "iniciando" : CAIDO_RE.test(sv.estado || "") ? "caido" : "apagado";
     const sinServidor = this.instalado === false && !sv.activo;     // null = no se pudo saber: se trata como que si hay
     const [cls, txt] = sinServidor ? ["gris", "Sin servidor"] : ESTADOS_SRV[st];
     this.st = st;
-    if (this.estadoDicho && this.estadoDicho !== txt) decir(`${tr("Servidor")}: ${tr(txt)}`);      // solo al cambiar, no en cada lectura
-    this.estadoDicho = txt;
+    this.decirEstado(txt);
     $("#pag-inicio").classList.toggle("nada-creado", sinServidor);
     if (["linea", "lento", "durmiendo"].includes(st)) Guia.marcarPrendido();
     const pill = () => el("span", { class: "pill " + cls, title: st === "durmiendo" ? "Se prende solo cuando alguien intenta entrar" : null }, txt);
@@ -181,8 +198,9 @@ definir("inicio", {
     vaciar($("#estadoSrv"), pill());
     const deEncender = b => { b.dataset.foco = "prender-apagar"; return b; };      // el mismo boton aunque cambie de nombre: no pierde el foco
     const sinBotones = sinServidor || this.instalado === undefined && !prendido;     // no se ofrece prender lo que no existe
-    vaciar($("#accionSrv"), sinBotones ? null : deEncender(prendido ? boton("Apagar", "stop", "gris", () => servicio("minecraft", "stop"))
-      : boton("Prender", "play", "verde", () => servicio("minecraft", "start"))));
+    // si se cayo, lo principal es arreglarlo: prenderlo asi casi siempre lo vuelve a tirar
+    const prender = () => deEncender(boton(st === "caido" ? "Prender de todos modos" : "Prender", "play", st === "caido" ? "gris" : "verde", () => servicio("minecraft", "start")));
+    vaciar($("#accionSrv"), sinBotones ? null : prendido ? deEncender(boton("Apagar", "stop", "gris", () => servicio("minecraft", "stop"))) : prender());
     // tarjeta del servidor
     const partes = [est.version ? `Minecraft ${est.version}` : null,
       est.en_linea ? `${est.jugadores} / ${est.max_jugadores} jugadores` : null,
@@ -194,13 +212,14 @@ definir("inicio", {
     const revisarBtn = botonIco("seguridad", "gris", "Buscar problemas", () => this.revisar(true));
     vaciar(this.accionesSrv, sinBotones ? null : prendido
       ? [revisarBtn, boton("Reiniciar", "reiniciar", "gris", () => servicio("minecraft", "restart")), deEncender(boton("Apagar", "stop", "rojo", () => servicio("minecraft", "stop")))]
-      : [revisarBtn, deEncender(boton("Prender", "play", "verde", () => servicio("minecraft", "start")))]);
+      : [revisarBtn, prender()]);
     // diagnostico: al entrar, cuando cambia el estado y cada 2 min (si hay problema, cada 30 s)
     const firma = st + "|" + (sv.estado || "") + "|" + (sv.reinicios || 0);
     const problema = /failed/.test(sv.estado || "") || st === "lento";
     if (firma !== this.diagFirma || Date.now() - (this.diagHora || 0) > (problema ? 30000 : 120000)) { this.diagFirma = firma; this.revisar(false); }
     vaciar(this.notaSrv, st === "durmiendo" ? el("p", { class: "muted peq nota-dormido" }, ico("luna"), "Se apagó porque nadie jugaba. Se prende solo cuando alguien intenta entrar.")
-      : st === "iniciando" || st === "despertando" ? el("p", { class: "muted peq" }, el("span", { class: "girando" }), " Espera 1 o 2 minutos.") : null);
+      : st === "iniciando" || st === "despertando" ? el("p", { class: "muted peq" }, el("span", { class: "girando" }), " Espera 1 o 2 minutos.")
+      : st === "caido" ? el("p", { class: "muted peq" }, /auto-restart/.test(sv.estado) ? "Se cerró solo. BlockHost lo está prendiendo otra vez." : "Se cerró solo y no está prendido.") : null);
     this.hero.dataset.cielo = prendido && st !== "durmiendo" ? "dia" : st === "durmiendo" ? "noche" : "gris";
     const nombres = est.nombres || [];
     vaciar(this.jug, nombres.length

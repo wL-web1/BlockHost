@@ -176,6 +176,7 @@ PANTALLAS = (
     Pantalla("inicio", "inicio-crear-boton", VENTANA, ".inicio-pie .btn:last-child"),
     Pantalla("inicio", "inicio-cambiar-botones", "#modal .lista-orden", "#pag-inicio .tarjeta:has(.botones-propios) .acciones .btn", botones=BOTONES, angosta=True),
     Pantalla("inicio", "inicio-registro", ".registro-diag", "#pag-inicio .diag .acciones .btn:last-child"),
+    Pantalla("inicio", "inicio-cayo", "#pag-inicio .hero .pill.critico", servidor="caido", angosta=True),
     Pantalla("inicio", "inicio-problema-java", ".diag.grave .problema-pie .btn:not(.gris)", servidor="apagado", registro=JAVA_VIEJA, angosta=True),
     Pantalla("inicio", "inicio-problema-varios", ".diag details .alerta", "#pag-inicio .diag details summary", servidor="apagado", registro=DOS_FALTAN, angosta=True),
     Pantalla("inicio", "inicio-problema-desconocido", ".diag.dudoso .problema-pie", servidor="apagado", problemas=[NADIE_SABE], angosta=True),

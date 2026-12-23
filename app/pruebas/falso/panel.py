@@ -43,7 +43,7 @@ S = _importar_programa()
 AHORA = 1768523400          # jueves 15 de enero de 2026, 18:30 en Mexico: el "hoy" de todas las pruebas
 MIN, HORA, DIA = 60, 3600, 86400
 MODOS = ("windows", "local", "remoto", "agente", "entrada")      # entrada = todavia no se abrio ningun servidor
-SERVIDOR = ("prendido", "apagado", "durmiendo", "sin crear", "creando")
+SERVIDOR = ("prendido", "apagado", "caido", "durmiendo", "sin crear", "creando")
 MC = "1.21.4"
 # no todos los programas tienen todas las versiones: la primera es la recomendada
 _TODAS = [MC, "1.21.3", "1.21.1", "1.20.6", "1.20.4", "1.20.1", "1.19.4", "1.18.2", "1.16.5", "1.12.2", "1.8.9"]
@@ -281,6 +281,7 @@ class Panel:
         if vencida:
             self.pcs[1].update(vence=AHORA - DIA, vencida=True)
         self.codigo, self.fin, self.oferta = None, "", {"permiso": "ayudante", "puede": [], "dura": 604800}
+        self.volviendo = False          # se cayo y el sistema lo esta prendiendo otra vez
         self.privada = {"activa": privada, "instalado": privada, "conectado": False, "otras": 0}
         self.piden, self.espera = [{"id": "p1", "nombre": "PC-DE-ANA", "ya": False, "desde": "192.168.1.77", **self.oferta}] if pide else [], False
         self.http = _Servidor(("127.0.0.1", puerto), _Manejador)
@@ -445,12 +446,13 @@ class Panel:
         def servicio(activo, **extra):
             return {"activo": activo, "estado": "active (running)" if activo else "inactive (dead)", "arranque_auto": True, "reinicios": 0,
                     "memoria_mb": 2610.0 if activo else 0, "activo_s": 26 * HORA + 12 * MIN if activo else None, "pid": 1201 if activo else None, **extra}
+        caido = {"estado": "activating (auto-restart)" if self.volviendo else "failed (failed)", "reinicios": 4} if self.servidor == "caido" else {}
         r = {"fecha": "2026-01-15T18:30:00", "salud": "OK", "alertas": [],
              "sistema": {"hostname": "PC-SALA", "os": "Windows", "nucleos": 8, "carga": [0, 0, 0], "modo_arranque": ""}, "cpu": {"uso_pct": 23.0},
              "memoria": {"total_mb": 16021.0, "disponible_mb": 9310.0, "usada_mb": 6711.0, "usada_pct": 41.9, "cache_mb": 2100.0,
                          "swap_total_mb": 2048.0, "swap_usada_mb": 120.0, "swap_pct": 5.9},
              "temperatura": {"sensores": {}, "max_c": None}, "disco": {"total_gb": 511.0, "libre_gb": 187.3, "usado_pct": 63.3},
-             "servicios": {"minecraft": servicio(on)}, "minecraft": {"carpeta": "C:/Users/walter/minecraft-server", "existe": True, "estado": mc, **self._quieren()},
+             "servicios": {"minecraft": servicio(on, **caido)}, "minecraft": {"carpeta": "C:/Users/walter/minecraft-server", "existe": True, "estado": mc, **self._quieren()},
              "respaldos": {"cantidad": len(self.respaldos), "ultimo": None, "dias_desde_ultimo": .6}}
         java = [{"pid": 1201, "es": "minecraft", "rss_mb": 2610.0, "xmx": "3072M", "xms": "1024M", "hilos": 61}] if on else []
         r["procesos"] = {"java": java, "sistema_rss_mb": 1420.0, "java_rss_mb": 2610.0, "top": [], "cantidad": 212}
@@ -507,7 +509,7 @@ class Panel:
         if self.registro is not None or self.problemas:
             return {"servicio": {"activo": "failed", "sub": "failed", "resultado": "exit-code", "reinicios": 4}, "crash": "", "registro": self.registro or "",
                     "problemas": self.problemas or S.explicar_errores(self.registro)}
-        registro = "" if self.vacio else {"prendido": REGISTRO_BIEN, "apagado": REGISTRO_MAL}.get(self.servidor, "")
+        registro = "" if self.vacio else {"prendido": REGISTRO_BIEN, "caido": REGISTRO_MAL, "apagado": REGISTRO_MAL}.get(self.servidor, "")
         on = self.servidor == "prendido"
         return {"servicio": {"activo": "active" if on else "inactive", "sub": "running" if on else "dead", "resultado": "success", "reinicios": 0},
                 "problemas": S.explicar_errores(registro), "crash": "", "registro": registro}      # los textos son los de verdad

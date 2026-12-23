@@ -69,6 +69,13 @@ definir("rendimiento", {
       fila("Prendida hace", s.uptime ? sesionInfo.windows ? s.uptime : `${s.uptime} · ${s.modo_arranque === "multi-user.target" ? "sin escritorio" : "con escritorio"}` : null),
       mc.carpeta ? fila("Carpeta del servidor", mc.carpeta) : null);
   },
+  // esa PC no contesta: los numeros de antes ya no valen
+  pintarSinDatos() {
+    this.estHora = 0; this.pintado = true; this.datos = { procesos: [] };
+    vaciar(this.resumen, [["cpu", "Procesador"], ["ram", "Memoria"], ["reiniciar", "Swap"], ["cubo", "Procesos"]].map(([i, n]) => dato(i, n, "—")));
+    for (const caja of [this.srv, this.pc, this.mem, this.red]) vaciar(caja, el("p", { class: "muted peq" }, "—"));
+    vaciar(this.fluidez); this.pintar(); this.pintarDetalle();
+  },
   async cargar() {
     if (this.leyendo) return; this.leyendo = true;
     if (!this.estHora || Date.now() - this.estHora > 10000) {
@@ -77,7 +84,9 @@ definir("rendimiento", {
       Fluidez.medir(60, () => this.pintarFluidez()); this.pintarFluidez();
       api("/api/estado").then(e => { ultimoEstado = e; this.pintarEstado(e); }).catch(() => {});
     }
-    try { this.datos = await api("/api/procesos"); } finally { this.leyendo = false; }
+    try { this.datos = await api("/api/procesos"); }
+    catch (e) { this.pintarSinDatos(); throw e; }
+    finally { this.leyendo = false; }
     const d = this.datos, mem = d.memoria;
     for (const p of d.procesos) { const h = this.hist[p.pid] ||= { cpu: [], ram: [] }; h.cpu.push(p.cpu_pct); h.ram.push(p.ram_mb); if (h.cpu.length > 40) { h.cpu.shift(); h.ram.shift(); } }
     const vivos = new Set(d.procesos.map(p => p.pid)); for (const k of Object.keys(this.hist)) if (!vivos.has(Number(k))) delete this.hist[k];
