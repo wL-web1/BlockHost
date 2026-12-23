@@ -16,6 +16,7 @@ import sys
 NOMBRE = "BlockHost"
 RE_GEYSER = re.compile(r"19(?:13[2-9]|1[4-9]\d)")
 RE_JAVA = re.compile(r"255(?:6[5-9]|7[0-4])")          # 25575 en adelante son consolas internas
+CUANTOS_JAVA = 10
 
 
 def _correr(*orden):

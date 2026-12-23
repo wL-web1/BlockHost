@@ -315,7 +315,7 @@ PANTALLAS = (
     *(Pantalla("invitar", "invitar-red-" + estado.replace("_", "-"), "#otraCasa .parada.no", INVITAR, paso=estado, vacio=True, angosta=True)
       for estado in ("cerrado", "proveedor", "dos_routers", "sin_internet", "ocupado", "sin_router")),
     Pantalla("invitar", "invitar-red-otra", "#otraCasa .parada.no", INVITAR, paso="ocupado", libre="25566", vacio=True, angosta=True),
-    Pantalla("invitar", "invitar-tunel-instalar", ".pasos-tunel .btn:has-text('Instalar playit.gg')", INVITAR, USAR_TUNEL, paso="proveedor", instalable=True, vacio=True, angosta=True),
+    Pantalla("invitar", "invitar-tunel-instalar", ".pasos-tunel .btn.solo-dueno", INVITAR, USAR_TUNEL, paso="proveedor", instalable=True, vacio=True, angosta=True),
     Pantalla("invitar", "invitar-tunel-malo", ".error-campo", INVITAR, USAR_TUNEL, (".fila-tunel input", "hola"), ".fila-tunel .btn", paso="sin_router", vacio=True, angosta=True),
     Pantalla("invitar", "invitar-tunel", ".pasos-tunel", INVITAR, USAR_TUNEL, paso="sin_router", vacio=True, angosta=True),
     Pantalla("invitar", "invitar-celular", "#panelInvitar .qr", *CELULAR, bedrock=BEDROCK, angosta=True),

@@ -110,7 +110,7 @@ def quitar(hogar, borrar, raiz="", correr=_correr):
         _quitar_reloj(p.servicio, raiz, correr)
     _quitar_vigilantes(perfiles, borrar, raiz, correr)
     if borrar:
-        for puerto in range(25565, 25575):          # los que abrio BlockHost llevan su nombre; los demas no se tocan
+        for puerto in range(perfil.PUERTO, perfil.PUERTO + bedrock_puertos.CUANTOS_JAVA):          # los que abrio BlockHost llevan su nombre; los demas no se tocan
             bedrock_puertos.cambiar("cerrar", str(puerto), lambda *o: (lambda c, t: (c, t.lower()))(*correr(*o)))
         for carpeta in glob.glob(raiz + JAVA):
             shutil.rmtree(carpeta, ignore_errors=True)
