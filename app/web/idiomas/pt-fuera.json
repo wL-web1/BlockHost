@@ -23,6 +23,7 @@
     "quedan": "Seus mundos e backups continuam aqui:\n\n{lista}\n\nSe você instalar o BlockHost de novo, ele encontra tudo sozinho.",
     "aparte": "Estas cópias ficam onde você salvou:\n\n{lista}",
     "no_borro": "Isto não pôde ser excluído. Reinicie o PC e exclua à mão:\n\n{lista}",
+    "router": "Seu roteador não respondeu, então a entrada para seus amigos pode continuar aberta. Reinicie o roteador para fechar essa entrada.",
     "carpeta": "Você já pode excluir a pasta do programa:\n\n{lista}",
     "instalado": "Pronto: o BlockHost já está no seu menu de aplicativos. Você pode excluir a pasta que baixou.",
     "no_instalo": "Não foi possível instalar o BlockHost. Veja se há espaço no disco e tente de novo.",

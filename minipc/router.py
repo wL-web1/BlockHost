@@ -4,6 +4,7 @@
   router.py ver         como esta la entrada (no cambia nada)
   router.py abrir       la abre y lo recuerda (con la lista blanca apagada no, salvo `abrir sin-lista`)
   router.py cerrar      la cierra y lo olvida
+  router.py olvidar     cierra lo que BlockHost dejo abierto, aunque el servidor ya no este (al borrarlo o desinstalar)
   router.py mantener    si estaba abierta y el router la olvido (se reinicio), la vuelve a abrir
   router.py mantener-todos   lo mismo, con cada servidor de esta PC
 
@@ -272,12 +273,36 @@ def hacer(que, puerto=None, sin_lista=False):
     return {"ok": ok, **e, "ip_antes": guardado.get("ip")}
 
 
-def mantener_todos():
+def olvidar():
+    """Cierra solo el puerto guardado: sin server.properties, el de siempre podria ser el de otro servidor de esta PC."""
+    guardado = _leer()
+    if not guardado.get("abierto") or not guardado.get("puerto"):
+        return {"ok": True, "estado": "cerrado"}
+    return hacer("cerrar", puerto=guardado["puerto"])
+
+
+def _de_otro(p, orden):
+    """Corre este archivo para ese servidor (ver perfil.py) y devuelve lo que contesto."""
     yo = [sys.executable, "--script", "router.py"] if getattr(sys, "frozen", False) else [sys.executable, os.path.abspath(__file__)]
+    return subprocess.run([*yo, orden], env={**os.environ, perfil.VARIABLE: p.id}, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                          timeout=60, creationflags=0x08000000 if os.name == "nt" else 0).stdout
+
+
+def olvidar_de(p):
+    """Antes de perder router.json: la entrada no caduca sola. -> False si puede seguir abierta (el router no contesto)."""
+    if not os.path.isfile(os.path.join(p.datos, "router.json")):
+        return True
+    try:
+        return json.loads(_de_otro(p, "olvidar"))["ok"] is True
+    except (OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError) as e:
+        print(f"router: {type(e).__name__}: {e}", file=sys.stderr)
+        return False
+
+
+def mantener_todos():
     for p in perfil.todos():
         if os.path.isfile(os.path.join(p.datos, "router.json")):
-            subprocess.run([*yo, "mantener"], env={**os.environ, perfil.VARIABLE: p.id}, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
-                           timeout=60, creationflags=0x08000000 if os.name == "nt" else 0)
+            _de_otro(p, "mantener")
 
 
 if __name__ == "__main__":
@@ -286,11 +311,11 @@ if __name__ == "__main__":
             _s.reconfigure(encoding="utf-8", errors="replace")
     _args = sys.argv[1:]
     _sin_lista = _args == ["abrir", "sin-lista"]
-    if not _sin_lista and _args not in (["ver"], ["abrir"], ["cerrar"], ["mantener"], ["mantener-todos"]):
-        print("Uso: router.py ver|abrir [sin-lista]|cerrar|mantener|mantener-todos", file=sys.stderr)
+    if not _sin_lista and _args not in (["ver"], ["abrir"], ["cerrar"], ["olvidar"], ["mantener"], ["mantener-todos"]):
+        print("Uso: router.py ver|abrir [sin-lista]|cerrar|olvidar|mantener|mantener-todos", file=sys.stderr)
         sys.exit(2)
     if _args == ["mantener-todos"]:
         mantener_todos()
         print(json.dumps({"ok": True}))
         sys.exit(0)
-    print(json.dumps(hacer(_args[0], sin_lista=_sin_lista)))
+    print(json.dumps(olvidar() if _args == ["olvidar"] else hacer(_args[0], sin_lista=_sin_lista)))

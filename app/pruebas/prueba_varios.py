@@ -18,6 +18,7 @@ from pruebas.programa import S  # noqa: E402
 from prueba_interfaz import ConNavegador, andar  # noqa: E402
 import despertador  # noqa: E402
 import perfil  # noqa: E402
+import router  # noqa: E402
 import servidores  # noqa: E402
 
 CONFIRMAR = "#modal .botones .btn:last-child"
@@ -99,6 +100,13 @@ class DosALaVez(unittest.TestCase):
         self.assertTrue(os.path.isfile(os.path.join(self.casa.raiz, "minecraft-server", "server.properties")))
         self.hacer("servidor_crear", nombre="Mis amigos")           # el mismo nombre no cae en la carpeta del borrado
         self.assertEqual(self.S.SESION.id_servidor, "mis-amigos-2")
+
+    def test_borrar_dice_si_la_entrada_del_router_siguio_abierta(self):
+        orden = self.S.modulos["varios"]._orden
+        with mock.patch.object(self.S.modulos["varios"], "_orden", lambda que, *a, **k: {**orden(que, *a, **k), **({"router": False} if que == "quitar" else {})}):
+            codigo, msg = self.hacer("servidor_borrar", servidor="mis-amigos")
+        self.assertEqual(codigo, 0)
+        self.assertRegex(msg, r"^Servidor borrado\. Tu router no contestó.*\. Sus respaldos siguen en ")
 
     def test_si_el_respaldo_falla_no_se_borra_nada(self):
         with open(self.dos.respaldos, "w"):         # donde iria la carpeta hay un archivo
@@ -184,6 +192,38 @@ class LaLista(unittest.TestCase):
         self.assertEqual(self.ids(), ["uno"])
         self.assertEqual(sorted(n for n in os.listdir(perfil.comun()) if "." in n and n != "servidores.json"), ["respaldo.py", "servidores.json.bak"])      # los programas siguen
         self.assertEqual(servidores.crear("Otra vez")["id"], "principal")
+
+    def _borrar_con_router(self, cerro, carpeta_ocupada=False):
+        """-> (lo que contesta quitar, lo que habia en el momento de cerrar la entrada)"""
+        servidores.crear("Uno")
+        p, visto = perfil.actual(ident="uno"), []
+        os.makedirs(p.carpeta)
+        with open(os.path.join(p.datos, "router.json"), "w") as f:
+            json.dump({"version": 1, "abierto": True, "puerto": 25570}, f)
+
+        def olvidar_de(cual):
+            visto.append((cual.id, os.path.exists(os.path.join(cual.datos, "router.json")), os.path.exists(cual.carpeta)))
+            return cerro
+        ocupada = mock.patch.object(servidores, "_borrar_carpeta", side_effect=servidores.NoSePuede("ocupada")) if carpeta_ocupada else mock.MagicMock()
+        with mock.patch.object(router, "olvidar_de", olvidar_de), mock.patch.object(servidores, "_respaldar"), mock.patch.object(servidores, "_soltar_windows"), \
+                mock.patch.object(servidores, "_prendidos", lambda p: set()), ocupada:
+            try:
+                return servidores.quitar("uno"), visto
+            except servidores.NoSePuede:
+                return None, visto
+
+    def test_al_borrar_se_cierra_antes_la_entrada_del_router(self):
+        r, visto = self._borrar_con_router(True)
+        self.assertEqual((r["router"], visto), (True, [("uno", True, False)]))
+        self.assertEqual(self.ids(), ["principal"])
+
+    def test_si_el_router_no_contesta_se_borra_igual_y_se_dice(self):
+        r, _ = self._borrar_con_router(False)
+        self.assertFalse(r["router"])
+        self.assertEqual(self.ids(), ["principal"])
+
+    def test_si_no_se_pudo_borrar_la_entrada_sigue_abierta(self):
+        self.assertEqual(self._borrar_con_router(True, carpeta_ocupada=True), (None, []))
 
     def test_la_ram_de_los_demas_cuenta(self):
         with mock.patch.object(servidores, "WINDOWS", True):

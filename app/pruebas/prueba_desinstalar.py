@@ -70,6 +70,10 @@ class Base(unittest.TestCase):
             p = mock.patch.object(modulo, nombre, return_value=valor)
             self.sistema[nombre] = p.start()
             self.addCleanup(p.stop)
+        import router
+        p = mock.patch.object(router, "olvidar_de", return_value=True)          # nunca el router de esta casa
+        self.olvidar = p.start()
+        self.addCleanup(p.stop)
         for modulo, nombre, valor in ((S.modulos["nucleo"], "SISTEMA", "windows"), (D, "PAUSA_S", 0.01), (W, "PASO_APAGADO_S", 0.05),
                                       (D, "_borrar_de_verdad", borrar_solo_en_la_casa)):
             p = mock.patch.object(modulo, nombre, valor)
@@ -220,6 +224,39 @@ class ConCuidado(Base):
         lista = [falso(-1, "BlockHost.exe", CASA.raiz), falso(-2, "BlockHost.exe", "C:\\Users\\otra"), falso(-3, "BlockHost-instalar.exe", CASA.raiz)]
         with mock.patch("psutil.process_iter", return_value=lista):
             self.assertEqual([p.pid for p in PROCESOS()], [-1])
+
+
+class EntradaDelRouter(Base):
+    """La entrada que se abrio en el router no caduca sola: hay que cerrarla antes de perder router.json."""
+    def test_se_cierra_la_de_cada_servidor_antes_de_borrar(self):
+        self.lista({"id": "principal"}, {"id": "dos"})
+        os.makedirs(os.path.join(CASA.nova, "servidores", "dos", "BlockHost"))
+        poner(CASA.nova, "router.json", texto="{}")
+        habia = []
+        self.olvidar.side_effect = lambda p: habia.append((p.id, os.path.exists(os.path.join(CASA.nova, "router.json")))) or True
+        self.quitar(conservar=False)
+        self.assertEqual(habia, [("principal", True), ("dos", True)])
+
+    def test_tambien_si_los_mundos_se_quedan(self):
+        self.quitar(conservar=True)
+        self.olvidar.assert_called_once()
+
+    def test_si_no_se_apago_no_se_cierra(self):
+        with mock.patch.object(W, "detener", return_value=False), self.assertRaises(D.NoSePudo):
+            D.quitar(True)
+        self.olvidar.assert_not_called()
+
+    def test_si_el_router_no_contesta_se_desinstala_y_se_avisa(self):
+        self.olvidar.return_value = False
+        habla = Habla(True)
+        self.assertEqual(I.quitar_blockhost(habla), I.BIEN)
+        self.assertFalse(os.path.exists(self.datos))
+        self.assertIn(I.TEXTOS["es"]["router"], habla.leyo[-1])
+
+    def test_si_se_cerro_no_se_dice_nada(self):
+        habla = Habla(True)
+        I.quitar_blockhost(habla)
+        self.assertNotIn(I.TEXTOS["es"]["router"], habla.leyo[-1])
 
 
 class Conversacion(Base):

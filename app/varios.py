@@ -165,7 +165,10 @@ def borrar(ident):
             pass
     olvidar_proyecto(ident)
     anotar(f"SERVIDOR BORRADO: {ident} (respaldos: {r.get('respaldos') or 'no habia'})")
-    return 0, "Servidor borrado." + (f" Sus respaldos siguen en {r['respaldos']}" if r.get("respaldos") else "")
+    if r.get("router") is False:
+        anotar(f"la entrada del router de {ident} puede seguir abierta: no contesto")
+    return 0, "Servidor borrado." + (" Tu router no contestó, así que la entrada para tus amigos puede seguir abierta. Reinícialo para cerrarla."
+                                    if r.get("router") is False else "") + (f" Sus respaldos siguen en {r['respaldos']}" if r.get("respaldos") else "")
 
 
 def accion_varios(d):

@@ -270,8 +270,16 @@ def _quitar_de_linux(conservar, correr=subprocess.run):
         raise NoSePudo("no_apago")
 
 
-def quitar(conservar):
-    """Apaga, quita lo que se prende solo y borra. -> lo que no se pudo borrar. NoSePudo: no se borro nada."""
+def _cerrar_entradas(perfiles):
+    """La entrada que se abrio en el router no caduca sola. -> False si alguna puede seguir abierta."""
+    import router
+    return all([router.olvidar_de(p) for p in perfiles])
+
+
+def quitar(conservar, avisar=lambda clave: None):
+    """Apaga, quita lo que se prende solo y borra. -> lo que no se pudo borrar. NoSePudo: no se borro nada.
+
+    avisar("router"): el router no contesto y la entrada puede seguir abierta; se sigue igual."""
     if instalando() or (conservar and quedo_a_medias()):
         raise NoSePudo("cambio" if instalando() else "a_medias")
     try:
@@ -286,6 +294,8 @@ def quitar(conservar):
     except ValueError:
         raise NoSePudo("cambio") from None
     perfiles = _perfiles()
+    if not _cerrar_entradas(perfiles):
+        avisar("router")
     en_orden = sorted(que_borrar(conservar), key=lambda r: _contiene(r, nucleo.BASE))      # el programa que esta corriendo, al final
     mal = [r for r in en_orden if not borrar_ruta(r)]
     _quitar_vacias(perfiles)

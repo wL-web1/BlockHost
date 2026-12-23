@@ -23,6 +23,7 @@
     "quedan": "Your worlds and backups are still here:\n\n{lista}\n\nIf you install BlockHost again, it finds them by itself.",
     "aparte": "These copies stay where you saved them:\n\n{lista}",
     "no_borro": "This couldn't be deleted. Restart the PC and delete it by hand:\n\n{lista}",
+    "router": "Your router didn't answer, so the way in for your friends may still be open. Restart the router to close it.",
     "carpeta": "You can now delete the program's folder:\n\n{lista}",
     "instalado": "Done: BlockHost is now in your applications menu. You can delete the folder you downloaded.",
     "no_instalo": "Couldn't install BlockHost. Check that there's space on the drive and try again.",

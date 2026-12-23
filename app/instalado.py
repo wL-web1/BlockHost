@@ -97,10 +97,11 @@ def _conservar(habla, rutas):
     return True
 
 
-def _resumen(habla, mundos, conservar, copias, mal):
+def _resumen(habla, mundos, conservar, copias, mal, avisos=()):
     partes = [] if desinstalar.instalado_en_windows() else [habla.texto("listo")]          # ahi lo dice el desinstalador
     if mal:
         partes.append(habla.texto("no_borro", mal))
+    partes += [habla.texto(clave) for clave in avisos]
     if conservar and mundos:
         partes.append(habla.texto("quedan", mundos))
     if copias:
@@ -120,12 +121,13 @@ def quitar_blockhost(habla, borrar_mundos=False):
     pide = desinstalar.va_a_pedir_permiso()
     if pide:
         habla.avisar(habla.texto(pide))
+    avisos = []
     try:
-        mal = desinstalar.quitar(conservar)
+        mal = desinstalar.quitar(conservar, avisos.append)
     except NoSePudo as e:
         habla.avisar(habla.texto(str(e)))
         return MAL
-    resumen = _resumen(habla, mundos, conservar, copias, mal)
+    resumen = _resumen(habla, mundos, conservar, copias, mal, avisos)
     if resumen:
         habla.avisar(resumen)
     return BIEN

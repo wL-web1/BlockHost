@@ -208,6 +208,8 @@ def quitar(ident):
         if os.path.isfile(arranque + ".borrando"):
             os.replace(arranque + ".borrando", arranque)
         raise
+    import router
+    cerrada = router.olvidar_de(p)             # ahora si: el servidor ya no esta, y router.json todavia dice que puerto era
     if p.id == perfil.PRINCIPAL:
         for n in os.listdir(p.datos) if os.path.isdir(p.datos) else []:
             if DEL_SERVIDOR.fullmatch(n):
@@ -226,7 +228,7 @@ def quitar(ident):
         os.rmdir(p.casa) if p.id != perfil.PRINCIPAL else None
     except OSError:
         pass                                   # ahi siguen sus respaldos
-    return {"respaldos": p.respaldos if _hay_algo(p.respaldos) else None}
+    return {"respaldos": p.respaldos if _hay_algo(p.respaldos) else None, "router": cerrada}
 
 
 def quitar_servicio(ident):

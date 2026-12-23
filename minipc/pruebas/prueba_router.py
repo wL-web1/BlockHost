@@ -179,6 +179,52 @@ class PruebaRouter(unittest.TestCase):
         R.hacer("cerrar")
         self.assertEqual(r.entradas, {25570: "192.168.1.77"})
 
+    def test_olvidar_cierra_lo_que_quedo_abierto_aunque_el_servidor_ya_no_este(self):
+        r = self.con()
+        R.hacer("abrir")
+        r.entradas[25565] = "127.0.0.1"          # el puerto de siempre es de otro servidor de esta PC
+        os.remove(os.path.join(self.tmp, "server.properties"))
+        self.assertTrue(R.olvidar()["ok"])
+        self.assertEqual(r.entradas, {25565: "127.0.0.1"})
+        self.assertFalse(R._leer()["abierto"])
+
+    def test_olvidar_no_toca_la_de_otra_pc(self):
+        r = self.con()
+        R.hacer("abrir")
+        r.entradas[25570] = "192.168.1.77"
+        self.assertTrue(R.olvidar()["ok"])
+        self.assertEqual(r.entradas, {25570: "192.168.1.77"})
+
+    def test_olvidar_sin_nada_abierto_ni_busca_el_router(self):
+        with mock.patch.object(R, "buscar", side_effect=AssertionError("no hacia falta")):
+            self.assertTrue(R.olvidar()["ok"])
+            R._guardar({"version": 1, "abierto": False})
+            self.assertTrue(R.olvidar()["ok"])
+
+    def test_olvidar_sin_router_que_conteste_lo_dice(self):
+        self.con()
+        R.hacer("abrir")
+        with mock.patch.object(R, "BUSCAR", ("127.0.0.1", 9)):
+            self.assertFalse(R.olvidar()["ok"])
+        self.assertTrue(R._leer()["abierto"])
+
+    def _de(self, contesta=None, falla=None):
+        """olvidar_de con el proceso de mentira: el de verdad buscaria el router de esta casa."""
+        p = mock.Mock(id="amigos", datos=os.path.join(self.tmp, "b"))
+        with mock.patch.object(R.subprocess, "run", return_value=mock.Mock(stdout=contesta), side_effect=falla) as correr:
+            return R.olvidar_de(p), correr
+
+    def test_olvidar_de_otro_servidor(self):
+        self.assertEqual(self._de()[1].call_count, 0)          # nunca se abrio: ni un proceso
+        self.assertTrue(self._de()[0])
+        R._guardar({"version": 1, "abierto": True, "puerto": 25570})
+        bien, correr = self._de(b'{"ok": true, "estado": "cerrado"}')
+        self.assertTrue(bien)
+        self.assertEqual((correr.call_args.args[0][-1], correr.call_args.kwargs["env"]["BLOCKHOST_SERVIDOR"]), ("olvidar", "amigos"))
+        for k in ({"contesta": b'{"ok": false, "estado": "sin_router"}'}, {"contesta": b""}, {"falla": R.subprocess.TimeoutExpired("x", 1)}, {"falla": OSError()}):
+            with self.subTest(k):
+                self.assertFalse(self._de(**k)[0])
+
     def test_si_no_se_puede_dice_por_que(self):
         r = self.con(ip="100.72.1.4")
         self.assertEqual(R.hacer("abrir")["estado"], "proveedor")
