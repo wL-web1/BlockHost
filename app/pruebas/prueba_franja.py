@@ -85,25 +85,27 @@ class PruebaFranja(pi.ConNavegador):
 class PruebaTarjetas(pi.ConNavegador):
     def test_todas_se_ocultan_y_vuelven_y_las_nuevas_vienen_guardadas(self):
         with Panel(botones=BOTONES) as p, self.navegador.abrir(p) as g:
-            agregar = ".inicio-pie .btn:has-text('Agregar tarjeta')"
+            ver = "[aria-label='Mostrar en Inicio: {}']"
             self.assertEqual(g.p.locator("#pag-inicio .como-va .stat:visible").count(), 4)
             self.assertEqual(g.p.evaluate("Tarjetas.leer().ocultas"), ["mundo", "ayudantes"])   # las nuevas, hasta que las pongas
-            self.assertTrue(g.p.locator(agregar).is_visible())
+            g.p.evaluate("irA('ajustes/tarjetas')")
+            self.assertFalse(g.p.locator(ver.format("Ayudantes conectados")).is_visible())     # esta PC no da codigos: no se ofrece
             for nombre in ("Cómo va la PC", "Cómo entrar", "Jugando ahora", "Tus botones"):
-                g.tocar(f"[aria-label='Ocultar: {nombre}']")
+                g.tocar(ver.format(nombre))
             self.assertEqual(g.p.evaluate("Tarjetas.leer().ocultas"), ["pc", "entrar", "jugando", "botones", "mundo", "ayudantes"])
+            g.p.evaluate("irA('inicio')")
             with g.p.expect_navigation():
                 g.p.reload()
-            g.p.locator(agregar).wait_for()
+            g.p.locator(".hero").wait_for()
             self.assertEqual(g.p.locator(".lista-dirs:visible, #pag-inicio .como-va:visible").count(), 0)          # siguen ocultas
-            for i in ("pc", "entrar", "jugando", "botones", "mundo"):
-                g.tocar(agregar)
-                g.tocar(f"#modal [data-id={i}]")
+            g.p.evaluate("irA('ajustes/tarjetas')")
+            for nombre in ("Cómo va la PC", "Cómo entrar", "Jugando ahora", "Mundo"):
+                g.tocar(ver.format(nombre))
+            g.p.evaluate("irA('inicio')")
             self.assertTrue(g.p.locator(".lista-dirs").is_visible())
             self.assertEqual(g.p.locator("#pag-inicio .como-va .stat:visible").count(), 4)
             g.p.evaluate("TarjetasNuevas.leidas = {}; TarjetasNuevas.cargar()")
             g.p.locator(".inicio-tarjetas .tarjeta:has(h2:text-is('Mundo')) .dato-grande").wait_for()
-            self.assertFalse(g.p.locator(agregar).is_visible())     # ayudantes no se ofrece: esta PC no da codigos
             self.assertEqual(g.problemas(), [])
 
     def test_lo_guardado_roto_queda_como_venia(self):

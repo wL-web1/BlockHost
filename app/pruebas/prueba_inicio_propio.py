@@ -8,35 +8,85 @@ from falso.panel import Panel  # noqa: E402
 import prueba_interfaz as pi  # noqa: E402
 from prueba_interfaz import BOTONES, ajuste  # noqa: E402
 
-ORDENAR, CREAR = ".inicio-pie .btn:nth-child(2)", ".inicio-pie .btn:last-child"
+CREAR = "[data-cat=botones] .btn:has-text('Crear un botón')"
+FILA = "[data-cat=tarjetas] [data-id=%s]"
 GUARDAR = "#modal .botones .btn:last-child"
 
 
 class PruebaOrden(pi.ConNavegador):
+    PUESTAS = "[...Tarjetas.caja.children].map(e => Object.entries(Tarjetas.nodos).find(x => x[1] === e)[0])"
+
     def test_el_orden_y_lo_escondido_se_guardan(self):
         with Panel(botones=BOTONES) as panel, self.navegador.abrir(panel) as g:
-            ids = lambda: g.p.evaluate("Tarjetas.leer().orden.filter(i => !Tarjetas.leer().ocultas.includes(i))")
-            puestas = lambda: g.p.evaluate("[...Tarjetas.caja.children].map(e => Object.entries(Tarjetas.nodos).find(x => x[1] === e)[0])")
+            puestas = lambda: g.p.evaluate(self.PUESTAS)
             self.assertEqual(puestas(), ["pc", "entrar", "jugando", "respaldo", "botones", "pasos"])
-            g.tocar(ORDENAR)
+            g.p.evaluate("irA('ajustes/tarjetas')")
             for _ in range(4):
-                g.tocar("#modal [data-id=botones] .arriba")
-            self.assertTrue(g.p.locator("#modal [data-id=botones] .arriba").is_disabled())
+                g.tocar(FILA % "botones" + " .arriba")
+            self.assertTrue(g.p.locator(FILA % "botones" + " .arriba").is_disabled())
             self.assertEqual(g.p.evaluate("document.activeElement.closest('li').dataset.id"), "botones")          # el foco no se pierde
-            self.assertEqual(puestas()[0], "pc")          # hasta guardar no cambia nada
-            g.tocar(GUARDAR)
-            self.assertEqual(puestas(), ["botones", "pc", "entrar", "jugando", "respaldo", "pasos"])
-            g.tocar("[aria-label='Ocultar: Jugando ahora']")
+            g.tocar("[aria-label='Mostrar en Inicio: Jugando ahora']")
             self.assertEqual(puestas(), ["botones", "pc", "entrar", "respaldo", "pasos"])
+            g.tocar("[data-cat=tarjetas] .btn:has-text('Ver Inicio')")
+            self.assertEqual(g.p.evaluate("actual"), "inicio")
             with g.p.expect_navigation():
                 g.p.reload()
             g.p.locator(".botones-propios").wait_for()
-            self.assertEqual((puestas(), ids()), (["botones", "pc", "entrar", "respaldo", "pasos"],) * 2)
+            self.assertEqual(puestas(), ["botones", "pc", "entrar", "respaldo", "pasos"])
             alto = [g.p.locator(s).bounding_box()["y"] for s in (".hero", ".botones-propios", ".lista-dirs")]
             self.assertEqual(alto, sorted(alto))
-            g.tocar(ORDENAR)
-            g.tocar("#modal .botones .btn:first-child")
+            g.p.evaluate("irA('ajustes/tarjetas')")
+            g.tocar("[data-cat=tarjetas] .pie-cat .btn:first-child")
             self.assertEqual(puestas(), ["pc", "entrar", "jugando", "respaldo", "botones", "pasos"])
+            self.assertEqual(g.problemas(), [])
+
+    def test_inicio_solo_tiene_lo_que_se_usa(self):
+        """Editar Inicio va en Ajustes: aqui no queda ni un boton para ordenar, agregar, ocultar o crear."""
+        with Panel(botones=BOTONES) as panel, self.navegador.abrir(panel) as g:
+            g.quieta()
+            dentro = g.p.locator("#pag-inicio")
+            for texto in ("Agregar tarjeta", "Ordenar Inicio", "Crear un botón", "Cambiar"):
+                self.assertEqual(dentro.locator(f".btn:text-is('{texto}')").count(), 0, texto)
+            self.assertEqual(dentro.locator("[data-ocultar]").count(), 0)
+            self.assertTrue(g.p.locator("#btnInvitar").is_visible())
+            self.assertTrue(dentro.locator(".tarjeta-entrar .btn:has-text('Editar')").is_visible())
+
+    def test_sin_tarjetas_se_dice_donde_elegirlas(self):
+        with Panel() as panel, self.navegador.abrir(panel) as g:
+            self.assertFalse(g.p.locator(".inicio-solo").is_visible())
+            g.p.evaluate("Tarjetas.guardar({ orden: [], ocultas: idsTarjetas(), anchos: {} })")
+            g.tocar(".inicio-solo .btn")
+            self.assertTrue(g.p.locator("[data-cat=tarjetas]").is_visible())
+            self.assertEqual(g.problemas(), [])
+
+    def test_primeros_pasos_ocultos_se_vuelven_a_poner(self):
+        with Panel(vacio=True) as panel, self.navegador.abrir(panel) as g:
+            g.tocar(".pasos-pie .btn")
+            g.p.evaluate("irA('ajustes/tarjetas')")
+            ver = g.p.locator("[aria-label='Mostrar en Inicio: Primeros pasos']")
+            self.assertFalse(ver.is_checked())
+            ver.click()
+            self.assertTrue(ver.is_checked())
+            g.p.evaluate("irA('inicio')")
+            g.p.locator(".pasos").wait_for()
+
+    def test_la_vista_previa_ensena_lo_que_va_quedando(self):
+        with Panel(botones=BOTONES) as panel, self.navegador.abrir(panel) as g:
+            g.p.evaluate("irA('ajustes/tarjetas')")
+            previa = g.p.frame_locator("[data-cat=tarjetas] iframe")
+            previa.locator(".hero").wait_for()
+            self.assertEqual(previa.locator("#jugandoAhora").count(), 1)
+            self.assertEqual(previa.locator("script").count(), 0)
+            g.tocar("[aria-label='Mostrar en Inicio: Jugando ahora']")
+            g.quieta()
+            self.assertEqual(previa.locator("#jugandoAhora").count(), 0)
+            antes = previa.locator("body").evaluate("b => getComputedStyle(b).backgroundColor")
+            g.p.evaluate("aplicarTema('claro')")
+            g.quieta()
+            self.assertNotEqual(previa.locator("body").evaluate("b => getComputedStyle(b).backgroundColor"), antes)
+            g.tocar("#tab-gusto-barras")
+            self.assertTrue(g.p.locator("[data-cat=menu]").is_visible())
+            self.assertFalse(g.p.locator("[data-cat=tarjetas]").is_visible())
             self.assertEqual(g.problemas(), [])
 
     def test_un_orden_danado_no_deja_inicio_vacio(self):
@@ -58,29 +108,30 @@ class PruebaBotones(pi.ConNavegador):
     def test_crear_tocar_cambiar_y_borrar(self):
         with Panel() as panel, self.navegador.abrir(panel) as g:
             self.assertEqual(g.p.locator(".botones-propios").count(), 0)
+            g.p.evaluate("irA('ajustes/botones')")
             g.tocar(CREAR)
             g.escribir("#modal .campo:nth-child(1) input", "Hacer de día")
             g.escribir("#modal .campo:nth-child(2) input", "time set day")
             g.tocar(GUARDAR)
+            g.p.evaluate("irA('inicio')")
             g.tocar(".botones-propios .btn")
             self.assertEqual(panel.enviadas("/api/accion"), [
                 {"tipo": "botones_guardar", "botones": [{"nombre": "Hacer de día", "comando": "time set day", "confirmar": False, "ayudante": False}]},
                 {"tipo": "boton", "id": "00000010"}])
             g.p.locator(".aviso.bien", has_text="[time set day]").wait_for()          # lo que contesto el servidor
-            cambiar = "#pag-inicio .tarjeta:has(.botones-propios) .acciones .btn"
-            g.tocar(cambiar)
-            g.tocar("#modal [aria-label='Cambiar el botón']")
+            g.p.evaluate("irA('ajustes/botones')")
+            g.tocar("[data-cat=botones] [aria-label='Cambiar el botón']")
             g.escribir("#modal .campo:nth-child(2) input", "time set noon")
             g.tocar("#modal .interruptor >> nth=0")
             g.tocar(GUARDAR)
-            g.tocar(GUARDAR)          # Cerrar la lista
             self.assertEqual((panel.botones[0]["comando"], panel.botones[0]["confirmar"]), ("time set noon", True))
+            g.p.evaluate("irA('inicio')")
             g.tocar(".botones-propios .btn")
             self.assertIn("time set noon", g.p.locator("#modal").inner_text())
             g.tocar("#modal .botones .btn:first-child")
             self.assertEqual(sum(d["tipo"] == "boton" for d in panel.enviadas("/api/accion")), 1)          # Cancelar no manda nada
-            g.tocar(cambiar)
-            g.tocar("#modal [aria-label='Borrar el botón']")
+            g.p.evaluate("irA('ajustes/botones')")
+            g.tocar("[data-cat=botones] [aria-label='Borrar el botón']")
             g.tocar(GUARDAR)
             self.assertEqual((panel.botones, g.p.locator(".botones-propios").count()), ([], 0))
             self.assertEqual(g.problemas(), [])
@@ -89,6 +140,7 @@ class PruebaBotones(pi.ConNavegador):
         with Panel() as panel, self.navegador.abrir(panel) as g:
             g.esperados.add("/api/accion")
             panel.fallar("/api/accion", 400, "Escribe el comando en una sola línea.")
+            g.p.evaluate("irA('ajustes/botones')")
             g.tocar(CREAR)
             g.escribir("#modal .campo:nth-child(1) input", "Mi botón")
             g.tocar(GUARDAR)
@@ -98,7 +150,10 @@ class PruebaBotones(pi.ConNavegador):
         for permiso, botones, crear in (("dueno", 3, True), ("ayudante", 3, False), ("mirar", 0, False)):
             with self.subTest(permiso), Panel(modo="agente", permiso=permiso, botones=BOTONES) as panel, self.navegador.abrir(panel) as g:
                 g.quieta()
-                self.assertEqual((g.p.locator(".botones-propios .btn:visible").count(), g.p.locator(CREAR).is_visible()), (botones, crear))
+                self.assertEqual(g.p.locator(".botones-propios .btn:visible").count(), botones)
+                g.p.evaluate("irA('ajustes/tarjetas')")
+                g.quieta()
+                self.assertEqual(g.p.locator(CREAR).is_visible(), crear)
                 self.assertEqual(bool(panel.enviadas("/api/botones")), permiso != "mirar")
                 self.assertEqual(g.problemas(), [])
 

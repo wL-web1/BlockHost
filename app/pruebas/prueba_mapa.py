@@ -30,13 +30,14 @@ LUGARES = ["inicio", *(f"jugadores/{t}" for t in ("conectados", "lista", "roles"
            "contenido/mods", "contenido/modpacks", "contenido/texturas", "deshacer", "deshacer/lugares", "deshacer/diario", "ayudantes", "consola", "ayuda", "ajustes"]
 # lo que cambio de nombre a proposito (antes -> ahora)
 CAMBIO = {"Ajustes del servidor": "Volver a leer las reglas", "Reglas de juego": "Volver a leer las reglas", "Activar consola y celular": "Entrar desde consola y celular",
-          "Carpeta de la segunda copia": "Agregar lugar", "Cuántos respaldos guardar": "Cuántos guardar",
+          "Carpeta de la segunda copia": "Agregar lugar", "Cuántos respaldos guardar": "Cuántos guardar", "Ordenar Inicio": "Ver Inicio",
           "Volver a lo normal": "Volver a como venía", "Fabric Loader": "Cargador de mods", "Firma SHA-1 (opcional)": "Huella del archivo (opcional)"}
 
 
 def lugares(g):
     grupos = g.p.evaluate("Object.entries(GRUPOS).flatMap(([s, gs]) => gs.filter(x => x[4].length).map(x => s + '/' + x[0]))")
-    return LUGARES + grupos
+    pestanas = g.p.evaluate("Object.values(PESTANAS_GRUPO).flatMap(ps => ps.slice(1).map(p => 'ajustes/' + p[2][0]))")          # la primera se abre con su grupo
+    return LUGARES + grupos + pestanas
 
 
 class PruebaMapa(pi.ConNavegador):

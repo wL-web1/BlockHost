@@ -1,4 +1,4 @@
-/* Tus botones: comandos con nombre en Inicio. Los crea el dueño; un Ayudante toca los que le dejaron (app/botones.py) */
+/* Tus botones: comandos con nombre en Inicio. Los crea el dueño en Ajustes > Personalizar > Inicio; un Ayudante toca los que le dejaron (app/botones.py) */
 "use strict";
 
 const Botones = {
@@ -15,12 +15,13 @@ const Botones = {
     if (firma === this.firma) return;
     this.firma = firma;
     vaciar(this.caja, this.lista.length ? el("section", { class: "tarjeta" },
-      h3(0, 0, "Tus botones", el("span", { class: "acciones solo-dueno" }, boton("Cambiar", "lapiz", "gris mini", () => this.cambiar())), Tarjetas.quitar("botones")),
+      h3(0, 0, "Tus botones"),
       el("div", { class: "grupo-btn botones-propios" }, this.lista.map(b => {
         const n = boton(b.nombre, null, "gris", () => this.tocar(b));
         n.dataset.noTr = "";
         return n;
       }))) : null);
+    if (this.filas) this.pintarPanel();
     Tarjetas.repasar();
   },
   async tocar(b) {
@@ -49,25 +50,27 @@ const Botones = {
       b = { ...b, nombre: nombre.value, comando: comando.value, confirmar: pregunta.checked, ayudante: ayudante.checked };
     } while (!await this.guardar(this.lista[i] ? this.lista.map((x, k) => k === i ? b : x) : [...this.lista, b]));
   },
-  async cambiar() {
-    for (;;) {
-      const filas = el("ul", { class: "lista-filas lista-orden" });
-      const antes = JSON.stringify(this.lista);
-      let lista = this.lista;
-      const cerrar = v => $("#modal").cerrar(v);
-      const pintar = () => vaciar(filas, lista.map((b, i) => el("li", { class: "fila-item" },
-        el("div", { class: "fila-item-txt" }, el("span", { "data-no-tr": "" }, b.nombre), el("code", { class: "muted peq", "data-no-tr": "" }, b.comando)),
-        moverFila(lista, i, b.nombre, nueva => { lista = nueva; pintar(); }),
-        botonIco("lapiz", "mini gris", "Cambiar el botón", () => cerrar({ editar: b.id })),
-        botonIco("basura", "mini rojo", "Borrar el botón", () => cerrar({ borrar: b })))));
-      pintar();
-      const r = await modal("Tus botones", filas, [{ texto: "Agregar otro", clase: "gris", icono: "mas", valor: "nuevo" }, { texto: "Cerrar", valor: null }]);
-      if (JSON.stringify(lista) !== antes && !await this.guardar(lista)) return;
-      if (!r) return;
-      if (r === "nuevo") await this.editar();
-      else if (r.editar) await this.editar(this.lista.findIndex(b => b.id === r.editar));
-      else if (await confirmar("Borrar el botón", `Se borra "${r.borrar.nombre}".`, true)) await this.guardar(this.lista.filter(b => b.id !== r.borrar.id));
-      if (!this.lista.length) return;
-    }
+  // ---------------------------------------------------------- en Ajustes: verlos todos, ordenarlos, cambiarlos y crear otros
+  panel() {
+    this.filas = el("ul", { class: "lista-filas lista-orden lista-gustos" });
+    this.pintarPanel();
+    return [el("p", { class: "muted" }, "Mandan un comando a tu servidor con un toque. Salen juntos en la tarjeta Tus botones de Inicio."), this.filas,
+      pie(boton("Crear un botón", "mas", "", () => this.editar()))];
+  },
+  pintarPanel() {
+    vaciar(this.filas, this.lista.length ? this.lista.map((b, i) => el("li", { class: "fila-item", "data-id": b.id },
+      el("div", { class: "fila-item-txt" }, el("span", { "data-no-tr": "" }, b.nombre), el("code", { class: "muted peq", "data-no-tr": "" }, b.comando)),
+      b.confirmar ? el("span", { class: "pill" }, "Pregunta antes") : null, b.ayudante ? el("span", { class: "pill" }, "También Ayudantes") : null,
+      moverFila(this.lista, i, b.nombre, nueva => this.ordenar(nueva)),
+      botonIco("lapiz", "mini gris", "Cambiar el botón", () => this.editar(i)),
+      botonIco("basura", "mini rojo", "Borrar el botón", () => this.borrar(b)))) : el("li", { class: "muted" }, "Todavía no hay botones."));
+  },
+  // se ve movido enseguida; si no se guarda, vuelve a como estaba
+  ordenar(nueva) {
+    this.lista = nueva; this.pintarPanel();
+    hacer({ tipo: "botones_guardar", botones: nueva }).then(() => this.cargar());
+  },
+  async borrar(b) {
+    if (await confirmar("Borrar el botón", `Se borra "${b.nombre}".`, true)) await this.guardar(this.lista.filter(x => x.id !== b.id));
   }
 };

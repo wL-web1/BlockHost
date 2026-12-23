@@ -77,8 +77,8 @@ def pixeles(pagina, png):
     return [(tuple(p), tuple(c)) for p, c in pagina.evaluate(PIXELES, base64.b64encode(png).decode())]
 
 class ConPersonalizar(pi.ConNavegador):
-    def abrir_personalizar(self, g):
-        g.p.evaluate("r => irA(r)", PERSONALIZAR)
+    def abrir_personalizar(self, g, pieza="apariencia"):
+        g.p.evaluate("r => irA(r)", "ajustes/" + pieza)
         g.quieta()
 
     def traer(self, g, datos):
@@ -90,7 +90,7 @@ class ConPersonalizar(pi.ConNavegador):
 class PruebaMenu(ConPersonalizar):
     def test_orden_y_ocultas_siguen_al_recargar_y_el_buscador_llega(self):
         with Panel() as p, self.navegador.abrir(p) as g:
-            self.abrir_personalizar(g)
+            self.abrir_personalizar(g, "menu")
             g.tocar("[aria-label='Mostrar en el menú: Mundo']")
             for _ in range(4):
                 g.tocar("[data-cat=menu] [aria-label='Subir: Consola']")
@@ -194,7 +194,7 @@ class PruebaFranjaYBarra(ConPersonalizar):
         with Panel() as p, self.navegador.abrir(p) as g:
             g.p.evaluate("localStorage.setItem('gustos', JSON.stringify({ franjaOcultas: ['jugadores', 'estado', 'procesador', 'memoria', 'disco', 'respaldo'] })); Gustos.aplicar()")
             self.assertEqual(g.p.evaluate("Gustos.franja().length"), 6)       # dato imposible: queda como venia
-            self.abrir_personalizar(g)
+            self.abrir_personalizar(g, "franja")
             for nombre in ("Jugadores", "Cómo va el juego", "Procesador", "Memoria", "Disco"):
                 g.tocar(f"[aria-label='Mostrar abajo: {nombre}']")
             self.assertTrue(g.p.locator("[aria-label='Mostrar abajo: Último respaldo']").is_disabled())
@@ -312,6 +312,7 @@ class PruebaColores(ConPersonalizar):
             self.abrir_personalizar(g)
             for parte in ("fondo", "menu", "franja", "barra", "apariencia"):
                 with self.subTest(parte):
+                    self.abrir_personalizar(g, parte)
                     b = g.p.locator(f"[data-cat={parte}] .pie-cat .btn").first
                     self.assertIn("como venía", b.text_content())
                     b.click()
@@ -326,7 +327,7 @@ class PruebaArchivo(ConPersonalizar):
         with Panel() as p, self.navegador.abrir(p) as g:
             g.p.evaluate("d => { Gustos.poner(d); Apariencia.poner('acento', 'rosa'); Tarjetas.guardar({ orden: ['mundo'], ocultas: ['entrar'], anchos: { pc: 'media' } }); }",
                          {"menuOcultas": ["consola"], "fondo": "liso", "color": "#336699"})
-            self.abrir_personalizar(g)
+            self.abrir_personalizar(g, "copia")
             g.tocar("[data-cat=copia] .btn:has-text('Guardar en un archivo')")
             g.p.locator("#avisos", has_text="Descargas").wait_for()
             datos = p.gustos_guardados
@@ -334,7 +335,7 @@ class PruebaArchivo(ConPersonalizar):
             self.assertEqual(datos["gustos"]["menuOcultas"], ["consola"])
             esta = g.p.evaluate(GUARDADO)
         with Panel() as p, self.navegador.abrir(p) as g:          # "otra PC": sin nada guardado
-            self.abrir_personalizar(g)
+            self.abrir_personalizar(g, "copia")
             self.traer(g, datos)
             g.p.locator("#avisos", has_text="trajiste").wait_for()
             ahora = g.p.evaluate(GUARDADO)
@@ -367,7 +368,7 @@ class PruebaArchivo(ConPersonalizar):
         }
         with Panel() as p, self.navegador.abrir(p) as g:
             g.p.evaluate("Gustos.poner({ fondo: 'degradado', menuOcultas: ['consola'] }); Apariencia.poner('acento', 'morado')")
-            self.abrir_personalizar(g)
+            self.abrir_personalizar(g, "copia")
             antes = g.p.evaluate(GUARDADO)
             for nombre, datos in malos.items():
                 with self.subTest(nombre):
@@ -385,7 +386,7 @@ class PruebaArchivo(ConPersonalizar):
     def test_volver_todo_pregunta_y_deja_tema_e_idioma(self):
         with Panel() as p, self.navegador.abrir(p, "claro") as g:
             g.p.evaluate("Gustos.poner({ fondo: 'liso', barraOcultas: ['hora'] }); Apariencia.poner('acento', 'rosa'); Tarjetas.guardar({ orden: ['mundo'], ocultas: [], anchos: {} })")
-            self.abrir_personalizar(g)
+            self.abrir_personalizar(g, "copia")
             g.tocar("[data-cat=copia] .btn:has-text('Volver todo a como venía')")
             g.p.locator("#modal").wait_for()
             g.tocar("#modal .btn:has-text('Cancelar')")

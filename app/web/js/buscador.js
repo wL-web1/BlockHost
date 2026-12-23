@@ -30,6 +30,7 @@ const LUGARES_BUSCADOR = {
   "ajustes/fondo": ["pincel", "Fondo y movimiento", "imagen de fondo, foto, fondo de pantalla, animaciones, menos movimiento, ancho, pantalla ancha"],
   "ajustes/menu": ["lista", "Menú", "ocultar secciones, ordenar el menú, mover, quitar del menú, nombres de los iconos, barra de la izquierda"],
   "ajustes/tarjetas": ["inicio", "Tarjetas de Inicio", "ordenar inicio, quitar tarjetas, agregar tarjetas, ancho de las tarjetas, último respaldo, mundo, ayudantes conectados"],
+  "ajustes/botones": ["enviar", "Tus botones", "crear un botón, comandos rápidos, atajos, macros"],
   "ajustes/franja": ["grafica", "Franja de abajo", "barra de abajo, procesador, memoria, disco, jugadores, datos de abajo"],
   "ajustes/barra": ["capas", "Barra de arriba", "botón buscar, hora, prender y apagar arriba, quitar botones"],
   "ajustes/copia": ["descarga", "Guardar y traer", "exportar, importar, copiar mi personalización a otra pc, volver a como venía, restablecer"],
@@ -59,7 +60,7 @@ const Buscador = {
     const p = PAGINAS[sec];
     if (GRUPOS[sec] && sub) {
       const pieza = p.lista[sub];
-      if (p.cajas[sub] ? !p.visibles(sub).length : getComputedStyle(pieza.nodo).display === "none") return false;
+      if (p.cajas[sub] ? !p.todasVisibles(sub).length : !p.seVe(sub)) return false;
     }
     for (let e = nodo; e && !e.classList.contains("pagina"); e = e.parentElement)
       if (/(^|\s)(solo-|no-mirar|pide-)/.test(e.className) && getComputedStyle(e).display === "none") return false;

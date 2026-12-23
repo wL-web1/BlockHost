@@ -32,15 +32,16 @@ const Tarjetas = {
     return mal;
   },
   esNormal() { return !localStorage.getItem("inicioTarjetas"); },
-  guardar(d) { localStorage.setItem("inicioTarjetas", JSON.stringify(d)); this.acomodar(); Gustos.alCambiar.forEach(f => f()); },
-  volver() { localStorage.removeItem("inicioTarjetas"); this.acomodar(); Gustos.alCambiar.forEach(f => f()); },
+  guardar(d) { localStorage.setItem("inicioTarjetas", JSON.stringify(d)); this.acomodar(); this.avisar(); },
+  avisar() { Gustos.alCambiar.forEach(f => f()); },
+  volver() { localStorage.removeItem("inicioTarjetas"); this.acomodar(); this.avisar(); },
   // `nodos`: { id: elemento }
   crear(nodos) {
     this.nodos = nodos;
     this.caja = el("div", { class: "inicio-tarjetas" });
-    this.agregarBtn = boton("Agregar tarjeta", "mas", "gris mini", () => this.agregar());
+    this.vacio = el("div", { class: "inicio-solo oculto" }, el("span", { class: "muted" }, "Aquí van las tarjetas que elijas."), boton("Elegir tarjetas", null, "gris mini", () => irA("ajustes/tarjetas")));
     this.acomodar();
-    return this.caja;
+    return [this.caja, this.vacio];
   },
   acomodar() {
     if (!this.caja) return;
@@ -55,48 +56,26 @@ const Tarjetas = {
     const ini = PAGINAS.inicio || {};
     return { botones: Botones.lista.length > 0, pasos: !ini.pasosHechos, ayudantes: TarjetasNuevas.hayAyudantes() }[i] !== false;
   },
-  // las que se pueden volver a poner
-  guardadas() { return idsTarjetas().filter(i => (this.leer().ocultas.includes(i) || (i === "pasos" && Guia.pasosOcultos())) && this.hayAlgo(i)); },
-  repasar() { if (this.agregarBtn) this.agregarBtn.classList.toggle("oculto", !this.guardadas().length); },
-  // el boton de la esquina de cada tarjeta
-  quitar(id) {
-    const b = botonIco("x", "mini gris", `${tr("Ocultar")}: ${tr(nombreTarjeta(id))}`, () => this.ocultar(id));
-    b.dataset.ocultar = id;
-    return b;
-  },
-  ocultar(id) {
-    const d = this.leer();
-    this.guardar({ ...d, ocultas: [...d.ocultas, id] });
-    aviso("Tarjeta oculta. Vuelve con Agregar tarjeta, abajo.");
-    this.agregarBtn.focus({ preventScroll: true });
-  },
+  // las que estan puestas y tienen algo que mostrar. Primeros pasos se ocultan aparte, en cada servidor
+  vistas() { const d = this.leer(); return d.orden.filter(i => !d.ocultas.includes(i) && this.hayAlgo(i) && !(i === "pasos" && Guia.pasosOcultos())); },
+  repasar() { if (this.vacio) this.vacio.classList.toggle("oculto", this.vistas().length > 0); Previas.pedir(); },
   mostrar(id) {
     const d = this.leer();
     if (d.ocultas.includes(id)) this.guardar({ ...d, ocultas: d.ocultas.filter(i => i !== id) });
-    if (id === "pasos") { localStorage.removeItem(Guia.clave("guiaPasosOcultos")); Guia.firma = null; if (PAGINAS.inicio) Guia.pintar(PAGINAS.inicio); }
   },
-  async agregar() {
-    const id = await modal("Agregar tarjeta", el("div", { class: "columna" }, this.guardadas().map(i => {
-      const b = boton(nombreTarjeta(i), "mas", "gris", () => $("#modal").cerrar(i));
-      b.dataset.id = i;
-      return b;
-    })), [{ texto: "Cancelar", clase: "gris", valor: null }]);
-    if (!id) return;
-    if (id === "pasos") Guia.mostrarPasos(); else this.mostrar(id);
-    this.repasar();
-    Guia.verTarjeta(this.nodos[id]);
+  // como lo ensena el editor: Primeros pasos ocultos en este servidor tambien salen apagados, y al prenderlos vuelven
+  paraEditar() {
+    const d = this.leer();
+    return Guia.pasosOcultos() && !d.ocultas.includes("pasos") ? { ...d, ocultas: [...d.ocultas, "pasos"] } : d;
   },
-  async cambiar() {
-    let d = this.leer();
-    const filas = editorTarjetas(() => d, nuevo => { d = nuevo; });
-    const r = await modal("Ordenar Inicio", el("div", { class: "columna" }, el("p", { class: "muted" }, "Tu servidor va siempre arriba."), filas),
-      [{ texto: "Volver a como venía", clase: "gris a-la-izq", valor: "fabrica" }, { texto: "Cancelar", clase: "gris", valor: null }, { texto: "Guardar", icono: "check", valor: "guardar" }]);
-    if (r === "guardar") { this.guardar(d); if (!d.ocultas.includes("pasos") && Guia.pasosOcultos()) this.mostrar("pasos"); }
-    else if (r === "fabrica") this.volver();
+  editado(d) {
+    const soloAqui = Guia.pasosOcultos() && !this.leer().ocultas.includes("pasos");
+    if (!d.ocultas.includes("pasos")) Guia.volverPasos();
+    this.guardar(soloAqui ? { ...d, ocultas: d.ocultas.filter(i => i !== "pasos") } : d);
   }
 };
 
-// Una fila por tarjeta: si se ve, su ancho y sus flechas. `leer()` da como esta; `poner(nuevo)` lo cambia. Sirve en la ventana y en Ajustes
+// Una fila por tarjeta: si se ve, su ancho y sus flechas. `leer()` da como esta; `poner(nuevo)` lo cambia
 function editorTarjetas(leer, poner) {
   const filas = el("ul", { class: "lista-filas lista-orden lista-gustos" });
   const pintar = () => {
@@ -146,10 +125,10 @@ const TarjetasNuevas = {
     this.mundo = el("div", { class: "columna" }); this.ayud = el("div", { class: "columna" });
     return {
       respaldo: el("section", { class: "tarjeta tira-respaldo" }, el("h2", { class: "visualmente-oculto" }, "Último respaldo"),
-        el("div", { class: "tira-fila" }, ico("guardar"), this.resp, el("div", { class: "grupo-btn" }, boton("Ver respaldos", null, "gris mini", () => irA("deshacer")), this.respBtn, Tarjetas.quitar("respaldo"))), this.respEstado),
-      mundo: el("section", { class: "tarjeta" }, h3(0, 0, "Mundo", el("span", { class: "acciones" }, Tarjetas.quitar("mundo"))), this.mundo,
+        el("div", { class: "tira-fila" }, ico("guardar"), this.resp, el("div", { class: "grupo-btn" }, boton("Ver respaldos", null, "gris mini", () => irA("deshacer")), this.respBtn)), this.respEstado),
+      mundo: el("section", { class: "tarjeta" }, h3(0, 0, "Mundo"), this.mundo,
         pie(boton("Ver mundos", "red", "gris mini", () => irA("mundo")))),
-      ayudantes: el("section", { class: "tarjeta solo-dueno" }, h3(0, 0, "Ayudantes conectados", el("span", { class: "acciones" }, Tarjetas.quitar("ayudantes"))), this.ayud,
+      ayudantes: el("section", { class: "tarjeta solo-dueno" }, h3(0, 0, "Ayudantes conectados"), this.ayud,
         pie(boton("Ver ayudantes", "llave", "gris mini", () => irA("ayudantes"))))
     };
   },

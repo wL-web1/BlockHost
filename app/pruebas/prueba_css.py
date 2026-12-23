@@ -109,7 +109,7 @@ class PruebaEscala(unittest.TestCase):
             if p.startswith("--") and selector in BLOQUES_DE_TOKENS:
                 vistos[(selector, p)] = vistos.get((selector, p), 0) + 1
         self.assertEqual([k for k, n in vistos.items() if n > 1], [])
-        puestos_a_mano = {"--p", "--av", "--ancho-scroll"}        # los ponen base.js en cada barra y cada cara, y barra.js
+        puestos_a_mano = {"--p", "--av", "--ancho-scroll", "--escala"}        # los ponen base.js en cada barra y cada cara, barra.js y previa.js
         definidos = {p for _, p, _ in declaraciones(css) if p.startswith("--")} | puestos_a_mano
         self.assertEqual(set(re.findall(r"var\((--[\w-]+)", css)) - definidos, set())
 

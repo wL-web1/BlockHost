@@ -1432,10 +1432,6 @@ body[data-movimiento=menos] :is(.girando, .btn.ocupado::after) { animation: gira
 .barritas { display: block; width: 100%; height: 30px; margin-top: var(--e-2); fill: var(--pista-grafica); shape-rendering: crispEdges; }
 .barritas .ya { fill: var(--acento); } .stat.aviso .barritas .ya { fill: var(--aviso); } .stat.critico .barritas .ya { fill: var(--peligro); }
 @media (max-width: 1000px) { #pag-inicio .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } #pag-inicio .stat:nth-child(n + 3) { border-top: 1px solid var(--borde); } }
-/* ocultar una tarjeta: siempre a la vista, pero callado */
-#pag-inicio [data-ocultar] { width: 28px; height: 28px; padding: 0; background: none; border-color: transparent; box-shadow: none; color: var(--suave); }
-#pag-inicio [data-ocultar]:hover { color: var(--texto); background: var(--ctl); }
-.como-va > [data-ocultar] { position: absolute; top: 6px; right: 6px; }
 .nota-caida { color: var(--suave); }
 /* sin nadie jugando: chico, para que el respaldo no se vaya de la vista */
 #jugandoAhora .vacio { padding: 0; }
@@ -1450,7 +1446,17 @@ body:not([data-estilo=cielo]) .hero .nota-dormido { padding: 0; background: none
 .tira-txt { flex: 1 1 260px; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--e-3); }
 .tira-dato { font-family: var(--mono); font-size: var(--t-13); }
 .dato-grande { font-size: var(--t-20); font-weight: var(--p-negrita); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
-.inicio-pie { display: flex; flex-wrap: wrap; gap: var(--e-2); }
+.inicio-solo { display: flex; flex-wrap: wrap; align-items: center; gap: var(--e-3); }
+.otra-pestana { display: none !important; }
+/* editor de Personalizar: el dibujo a la izquierda y la lista a la derecha (previa.js). El marco mide lo mismo que la ventana de verdad y se achica entero */
+.editor { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 510px); gap: var(--e-6); align-items: start; }
+.editor > .previa { position: sticky; top: 0; }
+.previa { display: flex; flex-direction: column; gap: var(--e-2); min-width: 0; }
+.previa-marco { position: relative; width: 100%; aspect-ratio: 1280 / 800; overflow: hidden; border: 1px solid var(--borde-fuerte); border-radius: var(--r-tarjeta); background: var(--fondo); }
+.previa-marco iframe { position: absolute; inset: 0 auto auto 0; width: 1280px; height: 800px; border: 0; transform-origin: 0 0; transform: scale(var(--escala, 1)); pointer-events: none; }
+.en-previa .contenido { overflow: hidden; }
+.en-previa *, .en-previa *::before { animation: none !important; transition: none !important; }
+@media (max-width: 1100px) { .editor { grid-template-columns: minmax(0, 1fr); } .editor > .previa { position: static; max-width: 640px; } }
 .lista-orden { margin: 0; list-style: none; }
 .lista-orden code { overflow-wrap: anywhere; font-family: var(--mono); }
 .botones-propios { flex-wrap: wrap; }

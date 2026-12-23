@@ -47,7 +47,8 @@ const PiezasPersonalizar = {
     return {
       fondo: { titulo: "Fondo y movimiento", nodos: this.fondo() },
       menu: { titulo: "Menú", nodos: this.menu() },
-      tarjetas: { titulo: "Tarjetas de Inicio", nodos: this.tarjetas() },
+      tarjetas: { titulo: "Tarjetas", nodos: this.tarjetas(), cargar: async () => Previas.pedir() },
+      botones: { titulo: "Tus botones", clase: "solo-dueno", nodos: Botones.panel(), cargar: () => Botones.cargar() },
       franja: { titulo: "Franja de abajo", nodos: this.franja() },
       barra: { titulo: "Barra de arriba", nodos: this.barra() },
       copia: { titulo: "Guardar y traer", nodos: this.copia() }
@@ -91,10 +92,10 @@ const PiezasPersonalizar = {
   },
   // ---------------------------------------------------------- tarjetas de Inicio
   tarjetas() {
-    const filas = editorTarjetas(() => Tarjetas.leer(), d => Tarjetas.guardar(d));
+    const filas = editorTarjetas(() => Tarjetas.paraEditar(), d => Tarjetas.editado(d));
     Gustos.alCambiar.push(() => filas.pintar());
-    return [el("p", { class: "muted" }, "Tu servidor va siempre arriba. Debajo, las que elijas, en tu orden."), filas,
-      pieGustos(volverGustos(() => Tarjetas.esNormal(), () => Tarjetas.volver()), boton("Ver Inicio", "inicio", "gris", () => irA("inicio")))];
+    return el("div", { class: "editor" }, Previas.crear("Así queda Inicio. Tu servidor va siempre arriba. Los avisos salen solos cuando hacen falta."), el("div", { class: "columna" }, filas,
+      pieGustos(volverGustos(() => Tarjetas.esNormal(), () => Tarjetas.volver()), boton("Ver Inicio", "inicio", "gris", () => irA("inicio")))));
   },
   // ---------------------------------------------------------- franja de abajo
   franja() {

@@ -30,11 +30,11 @@ definir("inicio", {
     this.diag = el("div");
     this.sinServidor = el("section", { class: "tarjeta sin-servidor" }, vacioBonito("terreno", "Todavía no hay servidor", "Elige qué quieres jugar y BlockHost lo prepara.",
       boton("Crear servidor", "mas", "", () => irA("instalar"))));
-    this.pasos = el("div"); this.alFinal = el("div", { class: "inicio-pie" });
-    this.tecnico = el("section", { class: "como-va" }, el("h2", { class: "visualmente-oculto" }, "Cómo va la PC"), this.stats, Tarjetas.quitar("pc"));
+    this.pasos = el("div"); this.alFinal = el("div");
+    this.tecnico = el("section", { class: "como-va" }, el("h2", { class: "visualmente-oculto" }, "Cómo va la PC"), this.stats);
     this.hero = el("section", { class: "tarjeta hero" },
       el("div", { class: "hero-fila" }, this.mineral, el("div", { class: "hero-txt" }, this.cajaNombre, this.estadoSrv, this.datosSrv, this.notaSrv), el("span", { class: "espacio" }), el("div", { class: "hero-acciones" }, this.accionesSrv)));
-    this.tarjetaDirs = el("section", { class: "tarjeta tarjeta-entrar" }, h3(0, 0, "Cómo entrar", el("span", { class: "acciones" }, this.btnEditar, invitar, Tarjetas.quitar("entrar"))), this.dirs);
+    this.tarjetaDirs = el("section", { class: "tarjeta tarjeta-entrar" }, h3(0, 0, "Cómo entrar", el("span", { class: "acciones" }, this.btnEditar, invitar)), this.dirs);
     vaciar(r,
       this.sinServidor,
       this.hero,
@@ -45,9 +45,8 @@ definir("inicio", {
       this.alertas,
       resultado(this.salida),
       Tarjetas.crear({ entrar: this.tarjetaDirs, pasos: this.pasos, pc: this.tecnico, botones: Botones.crear(), ...TarjetasNuevas.nodos(),
-        jugando: el("section", { class: "tarjeta", id: "jugandoAhora" }, h3(0, 0, "Jugando ahora", el("span", { class: "acciones" }, boton("Ver jugadores", null, "gris mini", () => irA("jugadores")), Tarjetas.quitar("jugando"))), this.jug) }),
-      vaciar(this.alFinal, Tarjetas.agregarBtn, boton("Ordenar Inicio", "lista", "gris mini", () => Tarjetas.cambiar()),
-        boton("Crear un botón", "mas", "gris mini solo-dueno", () => Botones.editar())));
+        jugando: el("section", { class: "tarjeta", id: "jugandoAhora" }, h3(0, 0, "Jugando ahora", el("span", { class: "acciones" }, boton("Ver jugadores", null, "gris mini", () => irA("jugadores")))), this.jug) }),
+      this.alFinal);
   },
   async cargar() {
     // servidor dormido: se pregunta cada ~30 s, sin esperar; si falla (version vieja) se ignora
@@ -334,7 +333,8 @@ const irASub = (seccion, sub) => irA(seccion + "/" + sub);
 const Guia = {
   clave: base => base + ":" + (claveAbierta || "?"),
   pasosOcultos() { return localStorage.getItem(this.clave("guiaPasosOcultos")) === "1"; },
-  mostrarPasos() { Tarjetas.mostrar("pasos"); localStorage.removeItem(this.clave("guiaPasosOcultos")); this.firma = null; irA("inicio"); if (PAGINAS.inicio) this.pintar(PAGINAS.inicio); },
+  volverPasos() { localStorage.removeItem(this.clave("guiaPasosOcultos")); this.firma = null; if (PAGINAS.inicio) this.pintar(PAGINAS.inicio); },
+  mostrarPasos() { this.volverPasos(); Tarjetas.mostrar("pasos"); Tarjetas.avisar(); irA("inicio"); if (PAGINAS.inicio) this.pintar(PAGINAS.inicio); },
   marcarPrendido() { localStorage.setItem(this.clave("guiaPrendido"), "1"); },
   // lo que se sabe del servidor; null = todavia no se sabe (no se marca ni se sugiere)
   datos(ini) {
@@ -376,7 +376,7 @@ const Guia = {
         el("summary", {}, ico("flecha", "flechita"), "Primeros pasos", ini.pasosCuenta, ini.pasosBarra),
         el("div", { class: "mas-cuerpo" }, ini.pasosLista,
           el("div", { class: "pasos-pie" }, el("span", { class: "muted peq" }, "Se marcan solos. Vuelve a verlos en Ayuda."),
-            boton("Ocultar", "x", "mini gris", () => { localStorage.setItem(this.clave("guiaPasosOcultos"), "1"); this.firma = null; this.pintar(ini); }))));
+            boton("Ocultar", "x", "mini gris", () => { localStorage.setItem(this.clave("guiaPasosOcultos"), "1"); this.firma = null; this.pintar(ini); Tarjetas.avisar(); }))));
     }
     ini.pasosCuenta.textContent = `${hechos}/${pasos.length}`;
     ini.pasosBarra.style.setProperty("--p", Math.round(hechos / pasos.length * 100));
