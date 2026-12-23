@@ -44,6 +44,7 @@ CHAT = re.compile(r"(?:\[[^\]]*\] ?)*\[Async Chat Thread|(?:\[[^\]]*\] ?)+: (?:\
 MODS = ("fabric", "quilt", "forge", "neoforge")
 FORGE = ("forge", "neoforge")
 PLUGINS = ("paper", "purpur")
+REPARAR_JAVA = {"accion": {"tipo": "reparar_java"}, "texto": "Reparar Java"}
 IR_MODS = {"ir": "contenido/mods", "texto": "Ir a Mods"}
 # clases del propio servidor; las demas son de un mod o de un plugin
 DEL_SERVIDOR = trozo(r"(?:net/minecraft|com/mojang|org/bukkit|io/papermc|org/purpurmc|net/fabricmc|org/quiltmc|cpw/mods|net/neoforged)")
@@ -69,13 +70,12 @@ def _de(id_, nombre=None):
 
 
 def _java_vieja(pide, hay):
-    return ("Java es muy viejo para este servidor", f"El servidor necesita Java {pide} y la PC tiene Java {hay}. "
-            f"Instala el nuevo: en la PC del servidor escribe  sudo apt install openjdk-{pide}-jre-headless", None)
+    return ("Java es muy viejo para este servidor", f"El servidor necesita Java {pide} y usa Java {hay}. BlockHost baja el que hace falta. El Java de tus otros programas no se toca.", REPARAR_JAVA)
 
 
 def _falta(id_, nombre, quien):
     return (f"Falta el mod {nombre}", f"{quien['nombre']} lo necesita para funcionar y no está instalado. Búscalo en Contenido e instálalo, o desactiva {quien['nombre']}.",
-            IR_MODS, {"falta": id_, "culpable": quien, "segura": True})
+            IR_MODS, {"falta": id_, "falta_nombre": nombre, "culpable": quien, "segura": True})
 
 
 def _otra_version(quien, otro, hay):
@@ -118,8 +118,7 @@ def _ajeno(archivos):
 REGLAS = [
     Regla("sin_java", SISTEMA, "mal", anclas("not found", "203/EXEC", "Failed to locate executable"),
           re.compile(r"(java: (?:command )?not found|status=203/EXEC|Failed to locate executable \S*java)"),
-          lambda m: ("No se encuentra Java", "La PC del servidor no tiene Java instalado (o se movió). Sin Java, Minecraft no puede prender. "
-                "Instálalo con  sudo apt install openjdk-21-jre-headless  (o la versión que pida tu Minecraft).", None)),
+          lambda m: ("No se encuentra Java", "La PC del servidor no tiene el Java que usaba, y sin él Minecraft no puede prender. BlockHost baja uno para este servidor.", REPARAR_JAVA)),
     Regla("eula", SISTEMA, "mal", anclas("agree to the EULA"),
           re.compile(r"You need to agree to the EULA"),
           lambda m: ("Falta aceptar la licencia de Minecraft (EULA)", "Mojang pide aceptar su licencia antes de prender un servidor. Léela y, si estás de acuerdo, acéptala.",
@@ -189,10 +188,10 @@ REGLAS = [
           lambda m: _java_vieja(m.group(2), m.group(1)), cargadores=FORGE),
     # Java 8 no entiende @archivo y cree que es una clase; lo dice en el idioma de la PC
     Regla("java_vieja", SISTEMA, "mal", anclas("@libraries.net."), re.compile(r"@libraries\.net\.\S+_args\.txt"),
-          lambda m: ("Java es muy viejo para este servidor", "La PC tiene Java 8 y este servidor necesita uno más nuevo.", None), cargadores=FORGE),
+          lambda m: ("Java es muy viejo para este servidor", "La PC tiene Java 8 y este servidor necesita uno más nuevo.", REPARAR_JAVA), cargadores=FORGE),
     Regla("java_nueva", SISTEMA, "mal", anclas("java.net.URLClassLoader", "ManifestEntryVerifier", "Unsupported Java detected"),
           re.compile(r"AppClassLoader cannot be cast to class java\.net\.URLClassLoader|cpw\.mods\.modlauncher\.SecureJarHandler[^\n]*cannot access class|Unsupported Java detected \([\d.]+\)\. Only up to Java \d+"),
-          lambda m: ("Java es demasiado nuevo para este servidor", "Esta versión de Minecraft es de antes y necesita un Java más viejo que el que tiene.", None)),
+          lambda m: ("Java es demasiado nuevo para este servidor", "Esta versión de Minecraft es de antes y necesita un Java más viejo que el que tiene.", REPARAR_JAVA)),
     Regla("mod_java", DEPENDENCIAS, "mal", anclas("class file version"), re.compile(r"(?<!\S)(?:§.)?(?:java\.lang\.UnsupportedClassVersionError: )(?!" + DEL_SERVIDOR + r")\S+" + CLASE),
           lambda m: ("Un mod necesita un Java más nuevo", f"Hay un mod que pide Java {_java_de_clase(m.group(1))} y tu servidor usa Java {_java_de_clase(m.group(2))}. "
                      "Busca una versión de ese mod para tu Minecraft, o desactívalo.", IR_MODS), cargadores=MODS),

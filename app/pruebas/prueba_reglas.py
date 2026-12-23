@@ -28,8 +28,8 @@ class Base(unittest.TestCase):
 
 class Java(Base):
     def test_el_servidor_pide_uno_mas_nuevo(self):
-        self.dice(self.ve("java.lang.UnsupportedClassVersionError: net/minecraft/bundler/Main " + CLASE.format(65, 61), None, "java_vieja"), "necesita Java 21", "tiene Java 17")
-        self.dice(self.ve('Exception in thread "main" java.lang.IllegalStateException: Current Java is 17 but we require at least 21', "forge", "java_vieja"), "necesita Java 21", "tiene Java 17")
+        self.dice(self.ve("java.lang.UnsupportedClassVersionError: net/minecraft/bundler/Main " + CLASE.format(65, 61), None, "java_vieja"), "necesita Java 21", "usa Java 17")
+        self.dice(self.ve('Exception in thread "main" java.lang.IllegalStateException: Current Java is 17 but we require at least 21', "forge", "java_vieja"), "necesita Java 21", "usa Java 17")
 
     def test_un_java_8_no_entiende_como_se_prende_forge(self):
         for dicho in ("Error: Could not find or load main class @libraries.net.minecraftforge.forge.1.20.1-47.4.29.unix_args.txt",

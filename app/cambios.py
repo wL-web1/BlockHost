@@ -32,9 +32,9 @@ from sesiones import SESION, _winsrv
 PENDIENTES_F = os.path.join(DATOS, "pendientes.json")
 PEND_LOCK = threading.Lock()
 CON_REINICIO = ("mundo_crear", "mundo_cambiar", "mundo_renombrar_activo", "ajustes_servidor", "ajustes_todos",
-                "mod_estado", "mod_instalar", "mods_actualizar", "mods_restaurar", "loader_actualizar", "icono_servidor", "memoria_servidor", "bedrock")
+                "mod_estado", "mods_apagar", "mod_instalar", "mods_actualizar", "mods_restaurar", "loader_actualizar", "icono_servidor", "memoria_servidor", "bedrock")
 # cambios que pueden impedir que el servidor prenda: si falla el arranque, se prueba sin ellos
-RIESGOSOS = ("ajustes_todos", "mod_estado", "mod_instalar", "mods_actualizar", "mods_restaurar", "loader_actualizar", "memoria_servidor", "bedrock")
+RIESGOSOS = ("ajustes_todos", "mod_estado", "mods_apagar", "mod_instalar", "mods_actualizar", "mods_restaurar", "loader_actualizar", "memoria_servidor", "bedrock")
 MAX_POR_SEPARADO = 4             # cuantos se prueban a quitar de uno en uno: cada intento es prender el servidor
 LIMITE_PROBANDO_S = 900
 MAX_RECUPERAR = 3                # veces que se intenta deshacer un cambio cortado antes de darlo por perdido
@@ -96,6 +96,11 @@ def validar_cambio(tipo, d):
         if not (isinstance(archivo, str) and JAR_OK.match(archivo)) or acc not in ("activar", "desactivar"):
             raise ValueError("Ese archivo no es válido. Elige otro de la lista.")
         return {"archivo": archivo, "accion": acc}, f"{acc.capitalize()} el {_clase(d)} {archivo}"
+    if tipo == "mods_apagar":          # los que no dejan prender, todos en un solo cambio
+        archivos = d.get("archivos")
+        if not isinstance(archivos, list) or not 0 < len(archivos) <= 200 or not all(isinstance(a, str) and JAR_OK.match(a) for a in archivos):
+            raise ValueError("Ese archivo no es válido. Elige otro de la lista.")
+        return {"archivos": archivos}, f"Desactivar el mod {archivos[0]}" if len(archivos) == 1 else f"Desactivar {len(archivos)} mods"
     if tipo == "mod_instalar":
         slug = d.get("slug")
         if not (isinstance(slug, str) and SLUG_OK.match(slug)):

@@ -83,6 +83,11 @@ def _mod_estado(d, apuntar):
     _gm("mod", d["archivo"], d["accion"])
 
 
+def _mods_apagar(d, apuntar):
+    for archivo in d["archivos"]:
+        _mod_estado({"archivo": archivo, "accion": "desactivar"}, apuntar)
+
+
 def _nombre_libre(prefijo, carpetas):
     """prefijo-AAAAMMDD-HHMMSS que todavia no existe: se elige aqui para poder anotarlo antes de usarlo."""
     cuando = time.time()
@@ -147,7 +152,7 @@ def _bedrock(d, apuntar):
 
 
 HACER = {"bedrock": _bedrock, "mundo_crear": _mundo_crear, "mundo_cambiar": _mundo_cambiar, "mundo_renombrar_activo": _mundo_renombrar,
-         "ajustes_servidor": lambda d, apuntar: _poner_props(d["cambios"], apuntar), "mod_estado": _mod_estado,
+         "ajustes_servidor": lambda d, apuntar: _poner_props(d["cambios"], apuntar), "mod_estado": _mod_estado, "mods_apagar": _mods_apagar,
          "ajustes_todos": lambda d, apuntar: _poner_libres(d["cambios"], apuntar),
          "mod_instalar": _mod_instalar, "mods_actualizar": _mods_actualizar, "mods_restaurar": _mods_restaurar, "loader_actualizar": _loader_actualizar,
          "memoria_servidor": _memoria_servidor, "icono_servidor": _icono_servidor}

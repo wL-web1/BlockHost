@@ -3,6 +3,8 @@
 // Patrones: el primero que coincide gana; $1 copia el grupo, $t1 lo traduce tambien.
 IDIOMAS.agregar("en", {
   // encabezados de los mensajes largos (se traducen linea por linea)
+  "Reparar Java": "Repair Java",
+  "La PC del servidor no tiene el Java que usaba, y sin él Minecraft no puede prender. BlockHost baja uno para este servidor.": "The server PC doesn't have the Java it used, and without it Minecraft can't start. BlockHost downloads one for this server.",
   "Elige otro de la lista.": "Pick another from the list.",
   "No se pudo copiar el respaldo. Prueba otra vez.": "Couldn't copy the backup. Try again.",
   "Todo quedó como estaba.": "Everything is back as it was.",
@@ -837,6 +839,7 @@ IDIOMAS.agregar("en", {
   "Un archivo de la carpeta de mods llegó incompleto y el registro no dice cuál. Instala otra vez el último que agregaste.": "A file in the mods folder is incomplete and the log doesn't say which. Install the last one you added again.",
   "No deja prender el servidor. Desactívalo, o busca la versión correcta en Contenido.": "It keeps the server from turning on. Turn it off, or look for the right version in Content.",
   "El servidor prende sin él. Quítalo, o instálalo otra vez desde Contenido.": "The server turns on without it. Remove it, or install it again from Content.",
+  "Desactivó mods que fallaban": "Turned off mods that were failing",
   "Minecraft se cerró y no reconocemos la causa": "Minecraft closed and we don't recognize the cause",
   "El registro no coincide con ningún problema que BlockHost conozca, así que no vamos a adivinar. Copia el informe y pégalo donde pidas ayuda: ya no lleva IPs ni contraseñas.": "The log doesn't match any problem BlockHost knows, so we won't guess. Copy the report and paste it where you ask for help: it no longer has IPs or passwords.",
   "Minecraft se cerró de golpe": "Minecraft closed suddenly",
@@ -909,6 +912,8 @@ IDIOMAS.agregar("en", {
   "Listo. Se aplica la próxima vez que prendas el servidor.": "Done. It applies the next time you turn on the server.",
 }, [
   // ---------------------------------------------------------------- cambios con reinicio (mensajes armados por partes)
+  [/^Desactivar (.+) mods$/, "Turn off $1 mods"],
+  [/^El servidor necesita Java (.+) y usa Java (.+)\. BlockHost baja el que hace falta\. El Java de tus otros programas no se toca\.$/, "The server needs Java $1 and uses Java $2. BlockHost downloads the one it needs. Your other programs' Java isn't touched."],
   [/^la USB (.+)$/, "the USB drive $1"],
   [/^el disco de red (.+)$/, "the network drive $1"],
   [/^el disco (.+)$/, "the disk $1"],

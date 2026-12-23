@@ -116,21 +116,14 @@ definir("inicio", {
     return ((this.d || {}).problemas || []).filter(p => !ocultos.includes(p.id + "|" + p.titulo) && !(p.id === "no_lista" && Quieren.sabe(ultimoEstado)));
   },
   pintarDiag() {
+    if (Problemas.ocupado) return;          // no quitar el avance de lo que se esta arreglando
     const lista = this.visibles();
     Guia.pintar(this);
     if (!lista.length) return vaciar(this.diag);
-    const NIVEL = { mal: "CRITICO", aviso: "AVISO", info: "INFO" };
-    const grave = lista.some(p => p.nivel === "mal");
     // lo que hay que arreglar va antes que nada; un dato suelto no le quita el lugar a tu servidor
     const sitio = lista.every(p => p.nivel === "info") ? this.alFinal : this.estado;
     if (this.diag.nextSibling !== sitio) sitio.before(this.diag);
-    vaciar(this.diag, el("section", { class: "tarjeta diag" + (grave ? " grave" : "") },
-      h3(0, 0, grave ? "Qué pasó" : "Para que sepas", el("span", { class: "acciones" },
-        boton("Copiar para pedir ayuda", "copiar", "gris mini", () => this.copiarAyuda()),
-        boton("Ver registro", "registro", "gris mini", () => this.verRegistro()))),
-      el("div", { class: "columna" }, lista.map(p => alerta(NIVEL[p.nivel] || "INFO", p.titulo, p.texto,
-        p.arreglo && (p.arreglo.ir || puedoHacer(p.arreglo.accion)) ? boton(p.arreglo.texto || "Arreglar", p.arreglo.accion ? "varita" : "flecha", "mini", () => this.arreglar(p)) : null,
-        p.nivel !== "mal" ? botonIco("x", "mini gris", "Ocultar", () => this.ocultar(p)) : null)))));
+    vaciar(this.diag, Problemas.tarjeta(this, lista));
   },
   ocultar(p) {
     const o = JSON.parse(sessionStorage.getItem("diagOcultos") || "[]"); o.push(p.id + "|" + p.titulo);
@@ -148,6 +141,7 @@ definir("inicio", {
       return hacer({ ...a.accion, acepto: true }).then(() => this.revisar(false));
     }
     if (a.confirmar && !await confirmar(p.titulo, a.confirmar, false, a.texto || "Arreglar")) return;
+    if (a.accion.tipo === "reparar_java") return Problemas.trabajar(() => Problemas.paso("Reparando Java...", a.accion));
     const r = await hacer(a.accion);
     if (r.ok) setTimeout(() => this.revisar(false), 1500);
   },

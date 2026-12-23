@@ -167,13 +167,21 @@ class Motor(Base):
         self.assertEqual(d["servicio"]["activo"], "failed")
         self.assertNotIn(casa.raiz, d["registro"])
 
+    def test_apagar_juntos_los_mods_que_no_dejan_prender(self):
+        malos = [casa.poner_mod(m, pide=["libreria-x"], carpeta="mods") for m in ("minimapa", "mochilas")]
+        codigo, msg = self.cambiar("mods_apagar", archivos=malos[:1])          # con el otro roto no prende: se deshace
+        self.assertEqual((codigo, sorted(casa.mods())), (1, sorted(malos)), msg)
+        codigo, msg = self.cambiar("mods_apagar", archivos=malos)
+        self.assertEqual((codigo, casa.mods(), sorted(casa.mods("mods-desactivados"))), (0, [], sorted(malos)), msg)
+        self.assertTrue(self.en_linea())
+
     def test_diagnostico_nombra_al_mod_sospechoso(self):
         casa.poner_mod("rompe", carpeta="mods", nombre="Rompe Todo")
         self.cambiar("servicio", nombre="minecraft", accion="start")
         self.assertFalse(self.S.servidor_arranca(20))
         p = self.S.diagnostico()["problemas"][0]
         self.assertEqual(p["id"], "crash")
-        self.assertIn("Puede ser culpa de: Rompe Todo", p["texto"])
+        self.assertIn("puede ser culpa de: Rompe Todo", p["texto"])
 
     def test_varios_cambios_quedan_los_buenos_y_se_quita_el_malo(self):
         self.prender()
@@ -614,7 +622,7 @@ class Reglas(ConPcLinux):
                  ("ajustes_servidor", {"cambios": {}}), ("ajustes_servidor", {"cambios": {"rcon.password": "x"}}),
                  ("ajustes_servidor", {"cambios": {"motd": "a\nrcon.password=x"}}), ("ajustes_servidor", {"cambios": {"max-players": 5}}),
                  ("ajustes_todos", {"cambios": {}}), ("ajustes_todos", {"cambios": {"a b": "x"}}), ("ajustes_todos", {"cambios": {"motd": "a\nb"}}), ("ajustes_todos", {"cambios": {"max-players": 5}}),
-                 ("mod_estado", {"archivo": "../x.jar", "accion": "activar"}), ("mod_estado", {"archivo": "x.jar", "accion": "borrar"}),
+                 ("mod_estado", {"archivo": "../x.jar", "accion": "activar"}), ("mod_estado", {"archivo": "x.jar", "accion": "borrar"}), ("mods_apagar", {"archivos": ["../x.jar"]}), ("mods_apagar", {"archivos": []}),
                  ("mod_instalar", {"slug": "a; rm"}), ("mods_restaurar", {"carpeta": "mods"}), ("loader_actualizar", {"version": "1"}),
                  ("memoria_servidor", {"xmx": True}), ("memoria_servidor", {"xmx": 100}), ("icono_servidor", {"png": "aG9sYQ=="}),
                  ("inventado", {})]

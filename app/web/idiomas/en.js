@@ -4,6 +4,14 @@
 "use strict";
 // selector de idioma (Ajustes > Apariencia y pantallas de entrada)
 IDIOMAS.agregar("en", {
+  "Desactivar y prender": "Turn off and start",
+  "Desactivando y prendiendo...": "Turning off and starting...",
+  "Los que estén jugando salen mientras se reinicia.": "Anyone playing leaves while it restarts.",
+  "Antes se hace un respaldo del mundo, por si el mod agregó algo en él.": "A backup of the world is made first, in case the mod added something to it.",
+  "Se guarda apagado en tu servidor: no se borra y lo puedes activar otra vez en Contenido.": "It's kept turned off on your server: it isn't deleted and you can turn it on again in Content.",
+  "Se guardan apagados en tu servidor: no se borran y los puedes activar otra vez en Contenido.": "They're kept turned off on your server: they aren't deleted and you can turn them on again in Content.",
+  "No encontré ese mod en tu lista. Puede venir dentro de otro: míralos en Contenido.": "I couldn't find that mod in your list. It may come inside another one: look at them in Content.",
+  "Reparando Java...": "Repairing Java...",
   "Tus mundos, cuál se juega y sus datapacks.": "Your worlds, which one is played and its datapacks.",
   "Escribe comandos y mira lo que pasa en el servidor, en vivo.": "Type commands and watch what happens on the server, live.",
   "La versión, la memoria, las reglas del juego y los avisos. Y casi todo se puede poner a tu gusto.": "The version, memory, game rules and notifications. And almost everything can be set the way you like.",
@@ -520,6 +528,11 @@ IDIOMAS.agregar("en", {
   "Español": "Español",
   "English": "English"
 }, [
+  [/^Desactivar los (.+) mods$/, "Turn off the $1 mods"],
+  [/^¿Desactivar (.+)\?$/, "Turn off $1?"],
+  [/^¿Desactivar (.+) mods\?$/, "Turn off $1 mods?"],
+  [/^Buscar (.+)$/, "Find $1"],
+  [/^También pasó \((.+)\)$/, "This also happened ($1)"],
   [/^Automático usa el idioma de esta PC \((.+)\)\.$/, "Automatic uses this PC's language ($1)."],
   [/^(\d+) mundos$/, "$1 worlds"],
   [/^(\d+) plugins$/, "$1 plugins"],

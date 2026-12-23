@@ -10,6 +10,7 @@ import os, sys, tempfile, unittest
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import extraer_textos  # noqa: E402
+from programa import S  # noqa: E402
 from falso.navegador import CAPTURAS, Navegador, SinNavegador, comparar  # noqa: E402
 from falso.panel import Panel  # noqa: E402
 from prueba_textos import palabras_tecnicas  # noqa: E402
@@ -126,6 +127,12 @@ CELULAR = (INVITAR, "#tab-celular")
 BOTONES = ({"nombre": "Hacer de día", "comando": "time set day", "ayudante": True}, {"nombre": "Quitar la lluvia", "comando": "weather clear"},
            {"nombre": "A dormir", "comando": "say A dormir, ya es tarde", "confirmar": True})
 FIJO_MALO = {"servicio": "duckdns", "nombre": "primos.duckdns.org", "problema": "El nombre o el código no son correctos. Cópialos otra vez.", "listo": False}
+# lo que dice el servidor cuando no prende, para la tarjeta de problemas
+FALTA = "[18:20:11] [main/ERROR]: Incompatible mods found!\nMod '{}' ({}) 1.4.23 requires any version of 'Cardinal Components' (cardinal-components), which is missing!\n"
+DOS_FALTAN = FALTA.format("Chunky", "chunky") + "Mod 'Lithium' (lithium) 0.14.3 requires any version of 'Otra Pieza' (otra-pieza), which is missing!\n"
+JAVA_VIEJA = ("java.lang.UnsupportedClassVersionError: net/minecraft/bundler/Main has been compiled by a more recent version of the Java Runtime (class file version 65.0), "
+              "this version of the Java Runtime only recognizes class file versions up to 61.0")
+NADIE_SABE = {**S.sin_causa("Description: Exception in server tick loop")}
 PANTALLAS = (
     # ---- la entrada
     Pantalla("entrada", "entrada-pregunta", "#bvPregunta", modo="entrada", angosta=True),
@@ -168,6 +175,10 @@ PANTALLAS = (
     Pantalla("inicio", "inicio-crear-boton", VENTANA, ".inicio-pie .btn:last-child"),
     Pantalla("inicio", "inicio-cambiar-botones", "#modal .lista-orden", "#pag-inicio .tarjeta:has(.botones-propios) .acciones .btn", botones=BOTONES, angosta=True),
     Pantalla("inicio", "inicio-registro", ".registro-diag", "#pag-inicio .diag .acciones .btn:last-child"),
+    Pantalla("inicio", "inicio-problema-java", ".diag.grave .problema-pie .btn:not(.gris)", servidor="apagado", registro=JAVA_VIEJA, angosta=True),
+    Pantalla("inicio", "inicio-problema-varios", ".diag details .alerta", "#pag-inicio .diag details summary", servidor="apagado", registro=DOS_FALTAN, angosta=True),
+    Pantalla("inicio", "inicio-problema-desconocido", ".diag.dudoso .problema-pie", servidor="apagado", problemas=[NADIE_SABE], angosta=True),
+    Pantalla("inicio", "inicio-problema-confirmar", VENTANA, "#pag-inicio .diag .problema-pie .btn:nth-last-child(2)", servidor="apagado", registro=DOS_FALTAN),
     Pantalla("inicio", "inicio-sin-servidor", ".sin-servidor svg", menu("inicio"), servidor="sin crear", vacio=True, angosta=True),
     Pantalla("inicio", "recorrido", "#recorrido", *ajuste("recorrido"), angosta=True),
     Pantalla("inicio", "confirmar", VENTANA, ".hero [data-foco=prender-apagar]", angosta=True),

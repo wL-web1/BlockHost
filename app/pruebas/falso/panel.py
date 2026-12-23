@@ -56,7 +56,7 @@ SIN_SESION = ("/api/ping", "/api/sesion", "/api/actualizacion", "/api/proyecto",
 ACCIONES = {*S.ACCIONES_VARIOS, "servicio", "whitelist", "rol", "modo_jugador", "rcon", "mensaje", "expulsar", "teleport", "respaldo_ahora", "borrar_respaldo",
             "copiar_respaldo", "restaurar", "opciones_respaldos", "lugares_respaldos", "opciones_windows", "firewall_windows", "despertador", "seguir_despierto", "horarios", "puerto_bedrock", "abrir_guia_consolas", "aceptar_eula", "energia", "matar", "prioridad",
             "regla", "arreglar", "password", "nombre_mensajes", "ajustes_vivo", "lista_mundo", "mundo_renombrar", "mundo_borrar", "mundo_duplicar", "mundo_traer", "datapack_agregar", "datapack_estado", "datapack_quitar", "preparar_mundo", "archivo_guardar", "archivo_deshacer",
-            "mod_borrar", "mods_actualizar", "pendientes_aplicar", "pendientes_quitar", "instalar_servidor", "cambiar_version", "abrir_pagina_blockhost", "reiniciar_actualizacion", "actualizar_solo", "descargar_actualizacion", "paso", "abrir_tunel",
+            "mod_borrar", "mods_actualizar", "reparar_java", "pendientes_aplicar", "pendientes_quitar", "instalar_servidor", "cambiar_version", "abrir_pagina_blockhost", "reiniciar_actualizacion", "actualizar_solo", "descargar_actualizacion", "paso", "abrir_tunel",
             "afuera_permiso", "nombre_fijo", "abrir_nombre_fijo", "boton", "botones_guardar", "avisos_guardar", "avisos_probar",
             *S.CON_REINICIO}
 
@@ -213,7 +213,7 @@ class Panel:
     """Un BlockHost de mentira con su estado en memoria. Se usa con `with` o con cerrar()."""
     ahora = AHORA
 
-    def __init__(self, modo="windows", servidor="prendido", vacio=False, guardados=(), linux=None, actualizacion=None, pendientes=(), puerto=0, otra_red=False, permiso="dueno", pide=False, vencida=False, privada=False, fluidez="bien", sin_internet=False, paso="cerrado", pin=None, quieren=(), afuera="si", fijo=None, casa_antes="", tipo="fabric", novedades=(), con_modpack=False, varios=False, trabajo=None, bedrock=None, botones=(), discord=False, guia=False, preparar=None, fabric_viejo=False, dormir_en=None, medida=()):
+    def __init__(self, modo="windows", servidor="prendido", registro=None, problemas=None, vacio=False, guardados=(), linux=None, actualizacion=None, pendientes=(), puerto=0, otra_red=False, permiso="dueno", pide=False, vencida=False, privada=False, fluidez="bien", sin_internet=False, paso="cerrado", pin=None, quieren=(), afuera="si", fijo=None, casa_antes="", tipo="fabric", novedades=(), con_modpack=False, varios=False, trabajo=None, bedrock=None, botones=(), discord=False, guia=False, preparar=None, fabric_viejo=False, dormir_en=None, medida=()):
         self.fabric_viejo = fabric_viejo
         self.preparar = {"tamano": "mediano", "mundo": "world", "pedido": "correr", "estado": "avanza", "pct": 34.6, "falta_s": 2160, "motivo": "", **preparar} if preparar else None
         if modo not in MODOS or servidor not in SERVIDOR:
@@ -247,6 +247,7 @@ class Panel:
         self.casa, self.fijo = "203.0.113.9", fijo          # la direccion de internet de la casa, y el nombre fijo
         self.afuera_si, self.afuera = False, afuera          # el permiso, y lo que diria el servicio: "si", "no" o "duda"
         self.quieren = list(quieren)            # nombres que quisieron entrar sin estar en la lista blanca
+        self.registro, self.problemas = registro, problemas          # para que el diagnostico diga otra cosa
         self.mods, self.apagados = ([], []) if vacio or tipo == "vanilla" else _plugins() if tipo == "paper" else _mods()
         self.mundos = [] if vacio else _mundos()
         self.archivos, self.copias = dict(ARCHIVOS), {}
@@ -503,6 +504,9 @@ class Panel:
                 "opciones": self.opciones_respaldos, "ultimo": {"hora": AHORA, "bien": True, "error": ""}, "lugares": self.lugares, "avisos": self.avisos_respaldos, "fijados": self.fijados}
 
     def diagnostico(self, d):
+        if self.registro is not None or self.problemas:
+            return {"servicio": {"activo": "failed", "sub": "failed", "resultado": "exit-code", "reinicios": 4}, "crash": "", "registro": self.registro or "",
+                    "problemas": self.problemas or S.explicar_errores(self.registro)}
         registro = "" if self.vacio else {"prendido": REGISTRO_BIEN, "apagado": REGISTRO_MAL}.get(self.servidor, "")
         on = self.servidor == "prendido"
         return {"servicio": {"activo": "active" if on else "inactive", "sub": "running" if on else "dead", "resultado": "success", "reinicios": 0},
@@ -690,6 +694,10 @@ class Panel:
         cambio = getattr(self, "_a_" + tipo, None)
         dice = cambio(d) if cambio else None
         return {"ok": False, "mensaje": dice[1]} if isinstance(dice, tuple) else {"ok": True, "mensaje": dice or "Hecho."}
+
+    def _a_mods_apagar(self, d):
+        self.apagados += [m for m in self.mods if m["archivo"] in d["archivos"]]
+        self.mods = [m for m in self.mods if m["archivo"] not in d["archivos"]]
 
     def _a_mods_actualizar(self, d):
         self.novedades = [n for n in self.novedades if n["archivo"] not in d["archivos"]]

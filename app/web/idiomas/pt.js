@@ -3,6 +3,14 @@
 "use strict";
 // selector de idioma (Ajustes > Apariencia y pantallas de entrada)
 IDIOMAS.agregar("pt", {
+  "Desactivar y prender": "Desativar e ligar",
+  "Desactivando y prendiendo...": "Desativando e ligando...",
+  "Los que estén jugando salen mientras se reinicia.": "Quem estiver jogando sai enquanto reinicia.",
+  "Antes se hace un respaldo del mundo, por si el mod agregó algo en él.": "Antes é feito um backup do mundo, caso o mod tenha adicionado algo nele.",
+  "Se guarda apagado en tu servidor: no se borra y lo puedes activar otra vez en Contenido.": "Fica no seu servidor, desativado: não é excluído e você pode ativar de novo em Conteúdo.",
+  "Se guardan apagados en tu servidor: no se borran y los puedes activar otra vez en Contenido.": "Ficam guardados desativados no seu servidor: não são apagados e você pode ativar de novo em Conteúdo.",
+  "No encontré ese mod en tu lista. Puede venir dentro de otro: míralos en Contenido.": "Não encontrei esse mod na sua lista. Pode vir dentro de outro: veja em Conteúdo.",
+  "Reparando Java...": "Reparando o Java...",
   "Tus mundos, cuál se juega y sus datapacks.": "Seus mundos, qual está em jogo e seus datapacks.",
   "Escribe comandos y mira lo que pasa en el servidor, en vivo.": "Digite comandos e veja o que acontece no servidor, ao vivo.",
   "La versión, la memoria, las reglas del juego y los avisos. Y casi todo se puede poner a tu gusto.": "A versão, a memória, as regras do jogo e os avisos. E quase tudo pode ficar do seu jeito.",
@@ -519,6 +527,11 @@ IDIOMAS.agregar("pt", {
   "Español": "Español",
   "English": "English"
 }, [
+  [/^Desactivar los (.+) mods$/, "Desativar os $1 mods"],
+  [/^¿Desactivar (.+)\?$/, "Desativar $1?"],
+  [/^¿Desactivar (.+) mods\?$/, "Desativar $1 mods?"],
+  [/^Buscar (.+)$/, "Buscar $1"],
+  [/^También pasó \((.+)\)$/, "Também aconteceu ($1)"],
   [/^Automático usa el idioma de esta PC \((.+)\)\.$/, "Automático usa o idioma deste PC ($1)."],
   [/^(\d+) mundos$/, "$1 mundos"],
   [/^(\d+) plugins$/, "$1 plugins"],

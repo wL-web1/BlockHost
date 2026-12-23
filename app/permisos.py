@@ -44,7 +44,7 @@ ACCIONES = {
     "prender": {"servicio", "seguir_despierto", "servidor_abrir", "pendientes_aplicar", "pendientes_quitar"},
     "jugadores": {"mensaje", "expulsar", "teleport", "modo_jugador", "whitelist", "lista_mundo"},
     "consola": {"rcon", "rol"},                                  # un operador usa los mismos comandos
-    "contenido": {"mod_instalar", "mods_actualizar", "mod_estado"},
+    "contenido": {"mod_instalar", "mods_actualizar", "mod_estado", "mods_apagar"},
     "mundos": {"mundo_crear", "mundo_traer", "mundo_cambiar", "mundo_duplicar", "mundo_renombrar", "mundo_renombrar_activo"},
     "respaldos": {"respaldo_ahora"},
     "ajustes": {"ajustes_vivo", "ajustes_servidor", "regla", "icono_servidor"},
@@ -73,7 +73,7 @@ FRASES = {
     "rcon": ("Usó la consola", "comando"), "respaldo_ahora": ("Hizo un respaldo", None), "restaurar": ("Restauró un respaldo", "archivo"),
     "borrar_respaldo": ("Borró un respaldo", "archivo"), "opciones_respaldos": ("Cambió las opciones de los respaldos", None), "lugares_respaldos": ("Cambió dónde se guardan los respaldos", None), "ajustes_vivo": ("Cambió los ajustes del servidor", None), "ajustes_servidor": ("Cambió los ajustes del servidor", None),
     "ajustes_todos": ("Cambió los ajustes del servidor", None),
-    "mod_instalar": ("Instaló un mod o plugin", "slug"), "mods_actualizar": ("Actualizó mods o plugins", None), "mod_estado": ("Activó o desactivó un mod o plugin", "archivo"), "mod_borrar": ("Borró un mod o plugin", "archivo"),
+    "mod_instalar": ("Instaló un mod o plugin", "slug"), "mods_actualizar": ("Actualizó mods o plugins", None), "mod_estado": ("Activó o desactivó un mod o plugin", "archivo"), "mods_apagar": ("Desactivó mods que fallaban", None), "mod_borrar": ("Borró un mod o plugin", "archivo"),
     "mods_restaurar": ("Restauró los mods o plugins de antes", None), "loader_actualizar": ("Actualizó Fabric Loader", "version"), "memoria_servidor": ("Cambió la memoria del servidor", None),
     "mundo_crear": ("Creó un mundo", "nombre"), "mundo_traer": ("Trajo un mundo", "nombre"), "mundo_cambiar": ("Cambió de mundo", "nombre"), "mundo_duplicar": ("Duplicó un mundo", "origen"),
     "mundo_renombrar": ("Cambió el nombre de un mundo", "nombre"), "mundo_renombrar_activo": ("Cambió el nombre de un mundo", "nombre"), "mundo_borrar": ("Borró un mundo", "nombre"),

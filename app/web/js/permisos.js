@@ -19,7 +19,7 @@ const INTERRUPTORES = [
   ["horarios", "Horarios y descanso", "Reiniciar, prender, apagar y dormir solo."]];
 const AYUDANTE_PUEDE = ["prender", "jugadores", "contenido", "mundos", "respaldos", "ajustes", "botones", "revisar"];
 // lo que hacen los botones "Arreglar", y a quien se le muestran. Lo que no esta es solo del dueño
-const PIDE = { servicio: "prender", whitelist: "jugadores", rol: "consola", respaldo_ahora: "respaldos", ajustes_servidor: "ajustes" };
+const PIDE = { servicio: "prender", whitelist: "jugadores", rol: "consola", respaldo_ahora: "respaldos", mods_apagar: "contenido", ajustes_servidor: "ajustes" };
 
 const dePermiso = v => PERMISOS.find(p => p[0] === v) || PERMISOS[2];
 const nombrePermiso = v => dePermiso(v)[1];

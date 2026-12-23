@@ -854,7 +854,16 @@ input, select, textarea { transition: border-color var(--rapido) var(--ease), bo
 
 /* ================================================================ diagnostico en Inicio */
 .tarjeta.diag.grave { border-color: color-mix(in srgb, var(--peligro) 45%, var(--borde)); }
+.tarjeta.diag.dudoso { border-color: color-mix(in srgb, var(--aviso) 45%, var(--borde)); }
 .tarjeta.diag .alerta .btn { flex: none; }
+.problema { display: flex; gap: var(--e-3); align-items: flex-start; }
+.problema > .icono { flex: none; color: var(--peligro); }
+.diag.dudoso .problema > .icono { color: var(--aviso); }
+.problema > .columna { min-width: 0; }
+.problema-titulo { font-size: var(--t-16); font-weight: var(--p-semi); }
+.problema-linea { font-family: var(--mono); font-size: var(--t-12); color: var(--suave); overflow-wrap: anywhere; user-select: text; }
+.problema-pie { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--e-2); margin: var(--e-4) 0; }
+.problema-pie:last-child { margin-bottom: 0; }
 .codigo-ruta { font-family: var(--mono); font-size: var(--t-13); overflow-wrap: anywhere; user-select: all; }
 .registro-diag { max-height: 52vh; overflow: auto; margin: 0; padding: var(--e-3); background: var(--fondo); border: 1px solid var(--borde);
   border-radius: var(--r-ctl); font-family: var(--mono); font-size: var(--t-12); white-space: pre-wrap; word-break: break-word; }

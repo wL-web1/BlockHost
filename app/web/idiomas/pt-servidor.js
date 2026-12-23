@@ -1,6 +1,8 @@
 // Mensajes del programa (servidor.py, agente.py, minipc/...) en portugues de Brasil.
 // Las claves y los patrones son los mismos de en-servidor.js. Ver docs/TRADUCIR.md.
 IDIOMAS.agregar("pt", {
+  "Reparar Java": "Reparar o Java",
+  "La PC del servidor no tiene el Java que usaba, y sin él Minecraft no puede prender. BlockHost baja uno para este servidor.": "O PC do servidor não tem o Java que usava, e sem ele o Minecraft não pode ligar. O BlockHost baixa um para este servidor.",
   "No se pudo copiar el respaldo. Prueba otra vez.": "Não foi possível copiar o backup. Tente de novo.",
   "Todo quedó como estaba.": "Tudo ficou como estava.",
   "Otro programa no deja leer los datos de BlockHost. Espera un momento y prueba otra vez.": "Outro programa não deixa o BlockHost ler os dados dele. Espere um momento e tente de novo.",
@@ -836,6 +838,7 @@ IDIOMAS.agregar("pt", {
   "Un archivo de la carpeta de mods llegó incompleto y el registro no dice cuál. Instala otra vez el último que agregaste.": "Um arquivo da pasta de mods chegou incompleto e o registro não diz qual. Instale de novo o último que você adicionou.",
   "No deja prender el servidor. Desactívalo, o busca la versión correcta en Contenido.": "Não deixa ligar o servidor. Desative, ou procure a versão certa em Conteúdo.",
   "El servidor prende sin él. Quítalo, o instálalo otra vez desde Contenido.": "O servidor liga sem ele. Remova, ou instale de novo em Conteúdo.",
+  "Desactivó mods que fallaban": "Desativou mods que falhavam",
   "Minecraft se cerró y no reconocemos la causa": "O Minecraft fechou e não reconhecemos a causa",
   "El registro no coincide con ningún problema que BlockHost conozca, así que no vamos a adivinar. Copia el informe y pégalo donde pidas ayuda: ya no lleva IPs ni contraseñas.": "O registro não bate com nenhum problema que o BlockHost conheça, então não vamos adivinhar. Copie o relatório e cole onde pedir ajuda: ele já não tem IPs nem senhas.",
   "Minecraft se cerró de golpe": "O Minecraft fechou de repente",
@@ -908,6 +911,8 @@ IDIOMAS.agregar("pt", {
   "Listo. Se aplica la próxima vez que prendas el servidor.": "Pronto. É aplicado na próxima vez que você ligar o servidor.",
 }, [
   // ---------------------------------------------------------------- cambios con reinicio (mensajes armados por partes)
+  [/^Desactivar (.+) mods$/, "Desativar $1 mods"],
+  [/^El servidor necesita Java (.+) y usa Java (.+)\. BlockHost baja el que hace falta\. El Java de tus otros programas no se toca\.$/, "O servidor precisa do Java $1 e usa o Java $2. O BlockHost baixa o que falta. O Java dos seus outros programas não é tocado."],
   [/^la USB (.+)$/, "o pendrive $1"],
   [/^el disco de red (.+)$/, "o disco de rede $1"],
   [/^el disco (.+)$/, "o disco $1"],
