@@ -1,0 +1,77 @@
+"""El diagnostico no se atasca con lineas larguisimas ni se cree lo que escriben los jugadores en el chat.
+
+    cd app && python -m unittest pruebas.prueba_diagnostico
+"""
+import os
+import sys
+import time
+import unittest
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+from pruebas.programa import S  # noqa: E402
+
+HORA = "[12:00:00] [Server thread/INFO]: "
+OCUPADO = "[12:00:00] [Server thread/WARN]: **** FAILED TO BIND TO PORT!\n[12:00:00] [Server thread/WARN]: The exception was: java.net.BindException: "
+
+
+def ids(texto):
+    return [p["id"] for p in S.explicar_errores(texto)]
+
+
+class LineasLargas(unittest.TestCase):
+    MAX_S = 3          # sin recortar, una sola de estas tarda minutos
+
+    def rapido(self, hacer):
+        antes = time.monotonic()
+        r = hacer()
+        self.assertLess(time.monotonic() - antes, self.MAX_S)
+        return r
+
+    def test_una_linea_enorme_no_atasca(self):
+        """La regla del mod que falta busca tres pedazos en la misma linea: con el doble de letras tarda 8 veces mas."""
+        self.rapido(lambda: S.explicar_errores("Mod 'a' (a)" + " requires of a" * 800))
+
+    def test_el_informe_entero_tampoco(self):
+        crash = "crash-1.txt\nDescription: " + "x" * 12000 + "\nSuspected Mods: " + "a" * 12000 + "\n"
+        r = self.rapido(lambda: S._armar_diagnostico("failed", "dead", "", "0", HORA + "b" * 12000, crash, "Mod 'a' (a)" + " requires of a" * 800))
+        self.assertEqual(r["problemas"][0]["id"], "crash")
+
+    def test_lo_que_va_al_principio_de_una_linea_larga_se_sigue_viendo(self):
+        self.assertEqual(ids("You need to agree to the EULA " + "x" * 9000 + "\n" + OCUPADO + "Address already in use: bind"), ["eula", "puerto"])
+
+
+class ElChatNoCuenta(unittest.TestCase):
+    MIENTE = "java.net.BindException: Address already in use"
+
+    def test_lo_que_escribe_un_jugador_no_es_un_error(self):
+        for linea in (HORA + "<Ana> ", HORA + "[Not Secure] <Ana> ", HORA + "<[Admin] Ana> ", HORA + "<.Ana de Xbox> ", HORA + "* Ana ", HORA + "[Not Secure] * Ana ", HORA + "[Server] ", HORA + "[Not Secure] [Ana] ",
+                      HORA + "Ana issued server command: /say ", "[12:00:00 INFO]: <Ana> ", "[12:00:00] [Async Chat Thread - #0/INFO]: [VIP] Ana: ",
+                      "[22Dec2026 12:00:00.123] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: <Ana> "):
+            with self.subTest(linea):
+                self.assertEqual(ids(linea + self.MIENTE), [])
+
+    def test_ni_cuenta_como_ir_lento(self):
+        self.assertEqual(ids((HORA + "<Ana> Can't keep up!\n") * 9), [])
+
+    def test_los_errores_de_verdad_siguen_saliendo(self):
+        for linea in (HORA, "[12:00:00 WARN]: ", "[12:00:00] [Server thread/WARN] [minecraft/DedicatedServer]: ", HORA + "[Geyser-Fabric] ", ""):
+            with self.subTest(linea):
+                self.assertEqual(ids(linea + self.MIENTE), ["puerto"])
+        self.assertEqual(ids(OCUPADO + "Address already in use: bind\n" + HORA + "<Ana> hola"), ["puerto"])
+
+
+class PuertoODireccion(unittest.TestCase):
+    def test_una_direccion_que_no_es_de_esta_pc_no_es_un_puerto_ocupado(self):
+        for dice in ("Cannot assign requested address: bind", "Cannot assign requested address"):
+            self.assertEqual(ids(OCUPADO + dice), ["direccion_mala"])
+
+    def test_un_puerto_ocupado_no_es_una_direccion(self):
+        self.assertEqual(ids(OCUPADO + "Address already in use: bind"), ["puerto"])
+        self.assertEqual(ids(OCUPADO.splitlines()[0]), ["puerto"])          # sin mas datos, lo mas comun
+
+    def test_si_pasaron_las_dos_salen_las_dos(self):
+        self.assertEqual(set(ids(OCUPADO + "Cannot assign requested address: bind\n" + OCUPADO + "Address already in use: bind")), {"direccion_mala", "puerto"})
+
+
+if __name__ == "__main__":
+    unittest.main()

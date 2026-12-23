@@ -116,6 +116,7 @@ PERMITIDOS = {
     "salio": "es un dato que manda novamc.py; la pantalla muestra \"salió\"",
     "detenido": "es el estado de un proceso, en Rendimiento",
     "Escribe RESTAURAR para confirmar": "es la palabra que hay que escribir, en mayusculas",
+    "Casi siempre es porque cambió la IP de la PC. En Archivos abre server.properties y deja vacío server-ip. Después prende el servidor.": "asi se llama esa linea en el archivo",
     "La consola (RCON) está apagada. Pon enable-rcon=true en server.properties y reinicia.": "hay que escribir esa linea tal cual",
 }
 

@@ -17,6 +17,9 @@ def _java_de_clase(n):
 
 # el jugador de una linea del registro: "]: Ana (/1.2.3.4:5) ..." o "...[id=..., name=Ana, ...] ..."; nunca "Server" de "[Server thread/INFO]"
 QUIEN = re.compile(r"(?:name=|\]: (?:Disconnecting )?)(?!Disconnecting\b)(\w{3,16})(?![\w.@])[^\n]*?").pattern
+MAX_LINEA = 2000          # una linea larguisima traba las reglas que buscan varios pedazos en ella; lo que importa va al principio
+# lo que escribe un jugador, despues de "[hora] [hilo]: ": <Ana> hola, * Ana saluda, /say, y los plugins de chat de Paper (con su propio hilo)
+CHAT = re.compile(r"(?:\[[^\]]*\] ?)*\[Async Chat Thread|(?:\[[^\]]*\] ?)+: (?:\[Not Secure\] |<[^>]{1,80}> |\* \.?\w{3,16} |\[Server\] |\.?\w{3,16} issued server command: )")
 REGLAS_DIAG = [
     ("java_vieja", "mal", re.compile(r"class file version (\d+(?:\.\d+)?)\)?, this version of the Java Runtime only recognizes class file versions up to (\d+(?:\.\d+)?)"),
      lambda m: ("Java es muy viejo para este servidor",
@@ -32,6 +35,9 @@ REGLAS_DIAG = [
     ("puerto", "mal", re.compile(r"(FAILED TO BIND TO PORT|Address already in use|java\.net\.BindException)"),
      lambda m: ("El puerto del servidor ya está ocupado", "Otro programa está usando el puerto de Minecraft (normalmente 25565). Casi siempre es una copia del servidor que se quedó abierta. "
                 "Reiniciar la PC del servidor lo arregla.", {"ir": "ajustes/energia", "texto": "Ir a Energía"})),
+    ("direccion_mala", "mal", re.compile(r"Cannot assign requested address"),
+     lambda m: ("El servidor pide una dirección que su PC no tiene", "Casi siempre es porque cambió la IP de la PC. En Archivos abre server.properties y deja vacío server-ip. "
+                "Después prende el servidor.", {"ir": "ajustes/archivos", "texto": "Ir a Archivos"})),
     ("ram_config", "mal", re.compile(r"(Could not reserve enough space for object heap|Invalid (?:maximum|initial) heap size|Initial heap size set to a larger value than the maximum)"),
      lambda m: ("La memoria RAM está mal configurada", "Le diste al servidor más RAM de la que la PC puede darle, o un número no válido. Bájala un poco en Servidor, Memoria RAM.",
                 {"ir": "ajustes/ram", "texto": "Cambiar la RAM"})),
@@ -80,8 +86,13 @@ REGLAS_DIAG = [
 ]
 
 
+def _recortar(texto):
+    return "\n".join(linea[:MAX_LINEA] for linea in texto.split("\n"))
+
+
 def explicar_errores(texto, resultado=""):
-    """Busca problemas conocidos en el texto del registro y los explica en espanol."""
+    """Busca problemas conocidos en el texto del registro y los explica en espanol. El chat no cuenta."""
+    texto = "\n".join(linea for linea in _recortar(texto).split("\n") if not CHAT.match(linea))
     problemas, vistos = [], set()
     if resultado == "start-limit-hit":
         problemas.append({"id": "freno", "nivel": "mal", "titulo": "El servidor se cayó varias veces seguidas y se quedó apagado",
@@ -102,6 +113,8 @@ def explicar_errores(texto, resultado=""):
                 break      # una vez basta para los errores del servidor
     if any(p["id"] in ("mod_falta", "mod_version", "mod_conflicto", "mod_cliente") for p in problemas):
         problemas = [p for p in problemas if p["id"] != "mods_incompatibles"]      # ya hay una explicacion mas concreta
+    if any(p["id"] == "direccion_mala" for p in problemas) and "Address already in use" not in texto:
+        problemas = [p for p in problemas if p["id"] != "puerto"]      # Minecraft dice "FAILED TO BIND TO PORT" en los dos casos
     lag = len(re.findall(r"Can't keep up!", texto))
     if lag >= 5:
         problemas.append({"id": "lag", "nivel": "aviso", "titulo": "El servidor va lento",
@@ -134,6 +147,7 @@ def diagnostico():
 
 
 def _armar_diagnostico(activo, sub, resultado, reinicios, log, crash, journal):
+    log, crash, journal = map(_recortar, (log, crash, journal))
     crash_nombre = crash.splitlines()[0] if crash else ""
     texto = "\n".join((crash, log, journal))
     problemas = explicar_errores(texto, resultado)
