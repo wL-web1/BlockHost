@@ -181,7 +181,7 @@ const PiezasServidor = {
       opcion("inicio", "Prender junto con Windows", "Cuando prendes la PC y entras a tu usuario, el servidor se prende solo, sin abrir BlockHost."),
       opcion("sin_sesion", "Prender sin entrar a tu usuario", "El servidor se prende al prender la PC, antes de poner tu contraseña. Sirve si se va la luz y no estás. Windows pide permiso una vez.",
         !!sesionInfo.agente && sesionInfo.agente.id !== "local"),
-      opcion("encerrado", "Encerrar Minecraft", "Minecraft y sus mods no pueden leer tus archivos. Se aplica al reiniciar el servidor."),
+      opcion("encerrado", "Encerrar Minecraft", o.encerrado && d.encierro && !d.encierro.ok ? d.encierro.detalle : "Minecraft y sus mods no pueden leer tus archivos. Se aplica al reiniciar el servidor."),
       opcion("no_dormir", "No dormir con jugadores", "Mientras alguien juega, Windows no duerme la PC. Cuando no hay nadie, vuelve a lo normal."),
       opcion("nunca_dormir", "No dormir nunca", "La PC nunca se duerme sola. Sirve si la manejas desde otra."),
       el("div", { class: "opcion-pc" },

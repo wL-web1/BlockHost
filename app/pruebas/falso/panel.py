@@ -237,6 +237,7 @@ class Panel:
             {"hora": AHORA - 300, "id": "b2", "pc": "PC-DE-JUAN", "tipo": "whitelist", "bien": True, "dato": "Beto_99", "frase": "Cambió la lista blanca"},
             {"hora": AHORA - 7200, "id": "local", "pc": "PC-SALA", "tipo": "respaldo_ahora", "bien": True, "dato": "", "frase": "Hizo un respaldo"},
             {"hora": AHORA - 9000, "id": "b2", "pc": "PC-DE-JUAN", "tipo": "pc_nueva", "bien": True, "dato": "Ayudante", "frase": "Entró una PC nueva"}]
+        self.encierro = "si"          # como quedo Minecraft (S.ENCIERRO)
         self.arreglados, self.el_pin, self.bloqueada = set(), pin, pin is not None
         self.agente = "a1b2" if modo == "agente" else None
         self.servidor, self.vacio, self.actualizacion, self.guia = servidor, vacio, actualizacion, guia
@@ -244,6 +245,7 @@ class Panel:
         self.errores, self.llamadas, self._cerrojo = {}, [], threading.Lock()
         self.jugadores = {k: [] for k in _jugadores()} if vacio else _jugadores()
         self.lista_activa = not vacio
+        self.router_mudo = self.por_cerrar = False          # el router no contesta al cerrar la entrada
         self.casa, self.fijo = "203.0.113.9", fijo          # la direccion de internet de la casa, y el nombre fijo
         self.afuera_si, self.afuera = False, afuera          # el permiso, y lo que diria el servicio: "si", "no" o "duda"
         self.quieren = list(quieren)            # nombres que quisieron entrar sin estar en la lista blanca
@@ -521,7 +523,8 @@ class Panel:
     def ver_windows(self, d):
         if not self.en_windows:
             return 400, {"error": "Solo en modo Windows"}
-        return {"opciones": self.opciones, "firewall": {"abierto": not self.vacio, "puertos": [25565], "faltan": []}, "vigilante": True}
+        return {"opciones": self.opciones, "firewall": {"abierto": not self.vacio, "puertos": [25565], "faltan": []}, "vigilante": True,
+                "encierro": {"id": "encierro", "ok": S.ENCIERRO[self.encierro][0], "detalle": S.ENCIERRO[self.encierro][1]}}
 
     def instalado(self, d):
         hay = self.servidor not in ("sin crear", "creando")
@@ -726,7 +729,7 @@ class Panel:
     def ver_paso(self, d):
         abierto = self.paso == "abierto"
         return {"estado": self.paso, "texto": S.PASO_MENSAJES[self.paso] if self.paso in S.PASO_NO_DEJA else "",
-                "casa": self.casa if self.paso in ("abierto", "cerrado") else "", "fijo": self.fijo, "ip": self.casa if abierto else "", "puerto": self.entrada if abierto else "", "libre": self.libre if self.paso == "ocupado" else ""}
+                "casa": self.casa if self.paso in ("abierto", "cerrado") else "", "fijo": self.fijo, "ip": self.casa if abierto else "", "puerto": self.entrada if abierto else "", "libre": self.libre if self.paso == "ocupado" else "", "por_cerrar": self.por_cerrar}
 
     def _a_nombre_fijo(self, d):
         if d.get("quitar"):
@@ -755,6 +758,10 @@ class Panel:
         self.tunel = {**self.tunel, "puesto": True, "instalable": False}
 
     def _a_paso(self, d):
+        if self.router_mudo and not d["abrir"]:
+            self.por_cerrar = True
+            return 1, S.PASO_SIN_CERRAR
+        self.por_cerrar = False
         self.paso, self.entrada = "abierto" if d["abrir"] else "cerrado", self.libre if d.get("otra") else "25565"
 
     def ver_fluidez(self, d):

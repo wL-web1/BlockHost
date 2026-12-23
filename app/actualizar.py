@@ -202,7 +202,7 @@ def _mantener_cerrojo_act(cada_s=60):
     return parar
 
 
-def _fallo_antes(version):
+def fallo_antes(version):
     """True si ya se intento pasar de esta version a `version` y se volvio a abrir la misma: ese paquete no se reusa."""
     intento = cargar(os.path.join(_carpeta_act(), "intento.json"), None)
     return isinstance(intento, dict) and intento.get("desde") == VERSION and intento.get("hacia") == version
@@ -325,7 +325,7 @@ def descargar_en_fondo(info, iniciar=None, pedida=False):
             return
         try:
             listo = _paquete_listo()
-            if not (listo and listo["version"] == nueva) or _fallo_antes(nueva):
+            if not (listo and listo["version"] == nueva) or fallo_antes(nueva):
                 _descargar_paquete(info)
             lista = True
             anotar(f"actualizacion {nueva} descargada")
@@ -376,7 +376,7 @@ def instalar_actualizacion(relanzar=None):
         raise RuntimeError("Ya se está preparando una actualización. Prueba otra vez en unos minutos.")
     try:
         listo = _paquete_listo()
-        if not (listo and listo["version"] == info["nueva"]) or _fallo_antes(info["nueva"]):
+        if not (listo and listo["version"] == info["nueva"]) or fallo_antes(info["nueva"]):
             listo = _descargar_paquete(info)
         return _aplicar_paquete(listo, relanzar)
     except Exception:
@@ -410,11 +410,11 @@ def aplicar_al_abrir():
             shutil.rmtree(carpeta, ignore_errors=True)
             _soltar_cerrojo_act()
         return False
-    if not actualiza_sola() and _version_tupla(listo["version"]) > _version_tupla(VERSION) and not _fallo_antes(listo["version"]):
+    if not actualiza_sola() and _version_tupla(listo["version"]) > _version_tupla(VERSION) and not fallo_antes(listo["version"]):
         with _DESC_LOCK:                  # se queda bajada: se instala con "Reiniciar para actualizar"
             _DESC.update(lista=True, intentado=listo["version"])
         return False
-    ya_fallo = _fallo_antes(listo["version"])
+    ya_fallo = fallo_antes(listo["version"])
     if ya_fallo:                          # aviso y sin reintento sola, aunque el cerrojo siga tomado
         anotar(f"la actualizacion a {listo['version']} no se aplico; sigue la {VERSION}")
         with _DESC_LOCK:

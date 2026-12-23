@@ -602,7 +602,9 @@ IDIOMAS.agregar("en", {
   "Automático": "Automatic",
   "Tema, color, letra e idioma": "Theme, color, text and language",
   "Español": "Español",
-  "English": "English"
+  "English": "English",
+  "La entrada puede seguir abierta": "The entrance may still be open",
+  "Pediste cerrarla, pero tu router no contestó. BlockHost lo sigue intentando.": "You asked to close it, but your router didn't answer. BlockHost keeps trying.",
 }, [
   [/^La PC del servidor no contesta desde las (.+)\. Puede estar apagada o sin internet\.$/, "The server's PC hasn't answered since $1. It may be off or without internet."],
   [/^(\d+) respuestas nuevas$/, "$1 new replies"],

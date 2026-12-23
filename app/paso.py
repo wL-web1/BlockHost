@@ -37,6 +37,7 @@ PASO_MENSAJES = {
     "sin_cuentas": "Tu servidor no revisa las cuentas de Minecraft, así que no es seguro abrirlo a internet.",
 }
 PASO_SIN_PUERTO = "Listo, la entrada quedó abierta. Si no pueden entrar, abre el puerto de Minecraft en la PC del servidor."
+PASO_SIN_CERRAR = "Tu router no contestó y la entrada puede seguir abierta. BlockHost lo sigue intentando; tú también puedes probar otra vez."
 PASO_NO_DEJA = ("sin_router", "proveedor", "dos_routers", "sin_internet", "ocupado")
 SIN_ENTRADA = ("proveedor", "dos_routers")          # aunque el router quiera, de afuera no se llega: un nombre fijo no sirve
 ROUTER_YA = threading.Event()       # cambio un puerto del servidor: mantener_paso no espera a su media hora
@@ -60,7 +61,7 @@ def ver_paso():
     e, casa = r["estado"], r.get("ip") or ""
     return {"estado": e, "casa": casa, "fijo": nombre_fijo.al_dia(casa) if e not in SIN_ENTRADA else nombre_fijo.ver(), "texto": PASO_MENSAJES[e] if e in PASO_NO_DEJA else "",
             "ip": r["ip"] if e == "abierto" else "", "puerto": str(r["puerto"]) if e == "abierto" else "", "bedrock": str(r.get("bedrock") or ""),
-            "libre": str(r.get("libre") or "")}
+            "libre": str(r.get("libre") or ""), "por_cerrar": r.get("por_cerrar") is True}
 
 
 def cambiar_paso(d):
@@ -75,6 +76,8 @@ def cambiar_paso(d):
         _reloj(abrir)
         if not permitido:
             return 0, PASO_SIN_PUERTO
+    elif not abrir:
+        return 1, PASO_SIN_CERRAR
     return 0 if r["ok"] else 1, PASO_MENSAJES[r["estado"]]
 
 

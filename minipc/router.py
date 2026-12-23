@@ -372,6 +372,8 @@ def _hacer(que, puerto, sin_lista, otra):
         return {"ok": False, "estado": riesgo}
     if que in ("mantener", "renovar") and not guardado.get("abierto"):
         return {"ok": True, "estado": "cerrado"}
+    if que in ("mantener", "renovar") and guardado.get("por_cerrar"):          # la persona pidio cerrarla y el router no contesto
+        que = "cerrar"
     dentro, consolas = puerto or novamc.puerto_mc(), bedrock.puerto_puesto(novamc.CONFIG["server_dir"])
     # la que se abrio con otro numero lo conserva: es el que tienen los amigos
     afuera = guardado["puerto"] if guardado.get("abierto") and guardado.get("puerto") != guardado.get("dentro", guardado.get("puerto")) else dentro
@@ -394,7 +396,10 @@ def _hacer(que, puerto, sin_lista, otra):
         print(f"router: {type(x).__name__}: {x}", file=sys.stderr)
         e = {"estado": "sin_router"}
     ok = que in ("ver", "mantener", "renovar") or e["estado"] == ("abierto" if que == "abrir" else "cerrado")
-    return {"ok": ok, **e, "ip_antes": guardado.get("ip")}
+    if que == "cerrar" and not ok and guardado.get("abierto"):
+        _guardar({**_leer(), "por_cerrar": True})
+    pendiente = {"por_cerrar": True} if que == "ver" and guardado.get("por_cerrar") else {}
+    return {"ok": ok, **e, **pendiente, "ip_antes": guardado.get("ip")}
 
 
 def olvidar():

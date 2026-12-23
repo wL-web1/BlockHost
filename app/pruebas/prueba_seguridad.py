@@ -112,6 +112,16 @@ class PruebaClavesLinux(unittest.TestCase):
             self.assertEqual("arreglo" in p, ok is False)
         self.assertEqual(self.ver("FragmentPath=\nPrivateUsers=no\n"), [])          # sin servidor no hay nada que decir
 
+    def test_una_caida_con_codigo_1_no_puede_contar_como_apagado(self):
+        def ver(codigos):
+            dice = f"Restart=on-failure\nStartLimitBurst=4\nStartLimitIntervalUSec=5min\nSuccessExitStatus={codigos}\n"
+            sesion = mock.Mock(modo="remoto", usuario="ana", servicio="minecraft", root=lambda orden: (1, "", ""), sh=str, en_servidor=str,
+                               ejecutar=lambda orden: (0, dice if "-p Restart" in orden else "", ""))
+            with mock.patch.object(S, "SESION", sesion), mock.patch.object(S, "estado_instalacion", lambda: {"servidor": None}):
+                return next(p for p in S._puntos_linux() if p["id"] == "caidas")["ok"]
+        self.assertEqual([ver("143"), ver(""), ver("0 1 143")], [True, True, False])
+        self.assertIn("SuccessExitStatus=\\nSuccessExitStatus=143", S.ARREGLOS["caidas"][1])
+
     def test_el_boton_lo_arregla(self):
         ordenes = []
         sesion = mock.Mock(modo="remoto", usuario="ana", servicio="minecraft", en_servidor=lambda: "mi casa/minecraft-server",

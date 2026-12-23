@@ -70,7 +70,7 @@ from red import buscar_pcs
 from reporte import armar, guardar_reporte
 import gustos
 from respaldos import ver_respaldos
-from seguridad import seguridad_completa
+from seguridad import _encierro, seguridad_completa
 from sesiones import (
     CABECERA_SERVIDOR, CONOCIDOS, REMOTA, SESION, _agente_local, _winsrv, HuellaCambiada, HuellaNueva, SesionAgente, SesionLocal, SesionWindows,
     vigilar_windows,
@@ -368,7 +368,7 @@ class Manejador(BaseHTTPRequestHandler):
                 if SESION.modo != "windows":
                     return self._json({"error": "Esto solo se puede cuando el servidor está en esta PC."}, 400)
                 w = _winsrv()
-                return self._json({"opciones": w.opciones(), "firewall": w.estado_firewall(), "vigilante": bool(w.guardian_vivo())})
+                return self._json({"opciones": w.opciones(), "firewall": w.estado_firewall(), "vigilante": bool(w.guardian_vivo()), "encierro": _encierro(w)})
             return self._json({"error": "BlockHost no encontró eso. Actualízalo en todas tus PCs."}, 404)
         except Exception as e:
             return self._json({"error": para_la_persona(e)}, 500)

@@ -33,18 +33,23 @@ class PruebaPrivado(unittest.TestCase):
         with open(self.ruta, "w") as f:
             f.write("viejo")
         os.chmod(self.ruta, 0o644)
-        modos, abrir = [], os.fdopen
+        modos, crear = [], I.enlaces.crear
 
-        def fdopen(fd, *a, **k):
-            f = abrir(fd, *a, **k)
-            escribir = f.write
-            f.write = lambda texto: (modos.append(stat.S_IMODE(os.fstat(f.fileno()).st_mode)), escribir(texto))[1]
-            return f
-        with mock.patch.object(os, "fdopen", fdopen):
+        def mirando(ruta, base, escribir, modo=None):
+            def con_mirada(f):          # el archivo de aparte, antes y despues de escribir en el
+                modos.append(stat.S_IMODE(os.fstat(f.fileno()).st_mode))
+                escribir(f)
+                modos.append(stat.S_IMODE(os.fstat(f.fileno()).st_mode))
+            return crear(ruta, base, con_mirada, modo)
+        with mock.patch.object(I.enlaces, "crear", mirando):
             I.escribir_privado(self.ruta, "rcon.password=abc\n")
         self.assertTrue(modos)
         self.assertEqual(set(modos), {0o600})
         self.assertEqual(stat.S_IMODE(os.stat(self.ruta).st_mode), 0o600)
+
+    def test_una_caida_con_codigo_1_no_cuenta_como_apagado(self):
+        with open(I.__file__, encoding="utf-8") as f:
+            self.assertIn("\nSuccessExitStatus=143\n", f.read())
 
     @unittest.skipUnless(POSIX, "los permisos de Linux")
     def test_nace_privado(self):

@@ -601,7 +601,9 @@ IDIOMAS.agregar("pt", {
   "Automático": "Automático",
   "Tema, color, letra e idioma": "Tema, cor, letra e idioma",
   "Español": "Español",
-  "English": "English"
+  "English": "English",
+  "La entrada puede seguir abierta": "A entrada pode continuar aberta",
+  "Pediste cerrarla, pero tu router no contestó. BlockHost lo sigue intentando.": "Você pediu para fechar, mas seu roteador não respondeu. O BlockHost continua tentando.",
 }, [
   [/^La PC del servidor no contesta desde las (.+)\. Puede estar apagada o sin internet\.$/, "O PC do servidor não responde desde as $1. Pode estar desligado ou sem internet."],
   [/^(\d+) respuestas nuevas$/, "$1 respostas novas"],

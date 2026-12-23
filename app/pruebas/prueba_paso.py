@@ -57,6 +57,14 @@ class PruebaPaso(unittest.TestCase):
                 S.accion({"tipo": "paso", "abrir": False})
                 self.assertEqual(pc.de_root[2:], [GUION + "quitar minecraft-amigos"])          # el puerto sigue: en casa tambien se entra por ahi
 
+    def test_si_no_se_pudo_cerrar_se_dice_que_puede_seguir_abierta(self):
+        pc = self.con(contesta={"ok": False, "estado": "sin_router"})
+        codigo, mensaje = S.accion({"tipo": "paso", "abrir": False})
+        self.assertEqual((codigo, mensaje), (1, S.PASO_SIN_CERRAR))
+        self.assertEqual(pc.de_root, [])          # el reloj sigue: es quien lo vuelve a intentar
+        pc.contesta = {"ok": True, "estado": "sin_router", "por_cerrar": True}
+        self.assertIs(S.ver_paso()["por_cerrar"], True)
+
     def test_en_windows_lo_hace_el_vigilante(self):
         pc = self.con("windows")
         S.accion({"tipo": "paso", "abrir": True})

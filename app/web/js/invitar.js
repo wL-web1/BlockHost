@@ -149,6 +149,8 @@ definir("invitar", {
     if (!sigue()) return;
     this.pintarDirs(); Afuera.mostrar(this.direcciones()[0], this.enCelular());
     const cel = this.enCelular();
+    if (r.por_cerrar) return vaciar(this.fuera, alerta("CRITICO", "La entrada puede seguir abierta", "Pediste cerrarla, pero tu router no contestó. BlockHost lo sigue intentando.",
+      boton("Cerrar la entrada", "candado", "mini solo-dueno", () => this.cambiar(false, false, true))));
     if (r.estado === "abierto") return vaciar(this.fuera, Camino.cabeza("abierto"), Fijo.pintar(r, this.p),
       pie(boton("Cerrar la entrada", "candado", "gris solo-dueno", () => this.cambiar(false))));
     const tunel = await Tunel.pintar(cel, this.p);
@@ -160,8 +162,8 @@ definir("invitar", {
     vaciar(this.fuera, tunel, r.estado === "cerrado" ? masDetalles("Usar la entrada de tu router", el("p", {}, CASOS_RED.cerrado.texto),
       pie(boton("Abrir la entrada", "enlace", "solo-dueno", () => this.cambiar(true)))) : null, Fijo.pintar(r, this.p));
   },
-  async cambiar(abrir, otra) {
-    if (!abrir && !await confirmar("Cerrar la entrada", "Tus amigos de otras casas ya no podrán entrar.", true)) return;
+  async cambiar(abrir, otra, yaDijo) {
+    if (!abrir && !yaDijo && !await confirmar("Cerrar la entrada", "Tus amigos de otras casas ya no podrán entrar.", true)) return;
     const r = await hacer({ tipo: "paso", abrir, ...(otra ? { otra } : {}) });
     if (!r.ok && /lista blanca/.test(r.mensaje || "")) return vaciar(this.fuera, alerta("AVISO", "Primero activa la lista blanca", "Así solo entran tus amigos.",
       boton("Ver la lista blanca", "candado", "mini", () => irA("jugadores"))));

@@ -66,6 +66,17 @@ class PruebaCamino(pi.ConNavegador):
             self.assertEqual(p.enviadas("/api/accion"), [{"tipo": "paso", "abrir": True, "otra": True}])
             g.p.locator("#panelInvitar .dir-valor", has_text=p.casa + ":25566").wait_for()
 
+    def test_si_el_router_no_contesta_al_cerrar_queda_el_boton_para_reintentar(self):
+        with self.abrir("abierto") as (p, g):
+            p.router_mudo = True
+            g.p.locator(CAJA + " .btn", has_text="Cerrar la entrada").click()
+            g.p.locator("#modal .btn", has_text="Cerrar la entrada").click()
+            g.p.locator(CAJA + " .alerta.CRITICO", has_text="La entrada puede seguir abierta").wait_for()
+            self.assertEqual(g.problemas(), [])
+            p.router_mudo = False
+            g.p.locator(CAJA + " .alerta .btn", has_text="Cerrar la entrada").click()
+            g.p.locator(CAJA + " b", has_text="La entrada está cerrada").wait_for()
+
     def test_playit_se_instala_con_un_boton_y_el_paso_se_marca(self):
         with self.abrir("proveedor") as (p, g):
             p.tunel = {**p.tunel, "instalable": True}

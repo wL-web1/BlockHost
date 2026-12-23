@@ -328,6 +328,19 @@ class PruebaRouter(unittest.TestCase):
         self.assertTrue(R.hacer("cerrar")["ok"])          # cuando contesta, se cierra de verdad
         self.assertEqual((r.entradas, R._leer()["abierto"]), ({}, False))
 
+    def test_si_no_se_pudo_cerrar_no_se_vuelve_a_abrir_sola_y_se_sigue_intentando(self):
+        r = self.con()
+        R.hacer("abrir")
+        with mock.patch.object(R, "BUSCAR", ("127.0.0.1", 9)):
+            R.hacer("cerrar")
+            self.assertIs(R.hacer("ver")["por_cerrar"], True)
+        self.assertIs(R.hacer("ver")["por_cerrar"], True)
+        R.hacer("mantener")
+        self.assertEqual((r.entradas, R._leer()["abierto"]), ({}, False))
+        self.assertNotIn("por_cerrar", R.hacer("ver"))
+        R.hacer("abrir")
+        self.assertNotIn("por_cerrar", R.hacer("ver"))
+
     def test_si_el_router_dice_que_si_pero_no_la_cierra(self):
         r = self.con()
         R.hacer("abrir")

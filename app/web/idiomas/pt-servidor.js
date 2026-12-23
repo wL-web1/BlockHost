@@ -918,6 +918,7 @@ IDIOMAS.agregar("pt", {
   "No se pudo encerrar Minecraft y no se prendió. Prueba otra vez. Si sigue igual, apaga Encerrar Minecraft en Ajustes.": "Não foi possível isolar o Minecraft e ele não ligou. Tente de novo. Se continuar, desligue Isolar o Minecraft em Ajustes.",
   "Tu servidor no prendió encerrado, y ahora un mod malo podría leer tus archivos.": "Seu servidor não ligou isolado, e agora um mod ruim poderia ler seus arquivos.",
   "Listo. Se aplica la próxima vez que prendas el servidor.": "Pronto. É aplicado na próxima vez que você ligar o servidor.",
+  "Tu router no contestó y la entrada puede seguir abierta. BlockHost lo sigue intentando; tú también puedes probar otra vez.": "Seu roteador não respondeu e a entrada pode continuar aberta. O BlockHost continua tentando; você também pode tentar de novo.",
 }, [
   // ---------------------------------------------------------------- cambios con reinicio (mensajes armados por partes)
   [/^Desactivar (.+) mods$/, "Desativar $1 mods"],

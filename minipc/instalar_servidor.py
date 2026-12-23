@@ -992,7 +992,7 @@ WorkingDirectory={DIR}
 ExecStart={java} -Xms{xms}M -Xmx{xmx}M {" ".join(arranque)}
 Restart=on-failure
 RestartSec=20
-SuccessExitStatus=0 1 143
+SuccessExitStatus=143
 TimeoutStopSec=90
 Nice=-2
 # encerrado: aunque un mod fuera malicioso no puede usar sudo ni tocar nada fuera de la carpeta del servidor

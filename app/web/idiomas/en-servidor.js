@@ -919,6 +919,7 @@ IDIOMAS.agregar("en", {
   "No se pudo encerrar Minecraft y no se prendió. Prueba otra vez. Si sigue igual, apaga Encerrar Minecraft en Ajustes.": "Couldn't lock Minecraft in, so it didn't start. Try again. If it keeps happening, turn off \"Lock Minecraft in\" in Settings.",
   "Tu servidor no prendió encerrado, y ahora un mod malo podría leer tus archivos.": "Your server didn't start locked in, so a bad mod could read your files.",
   "Listo. Se aplica la próxima vez que prendas el servidor.": "Done. It applies the next time you turn on the server.",
+  "Tu router no contestó y la entrada puede seguir abierta. BlockHost lo sigue intentando; tú también puedes probar otra vez.": "Your router didn't answer and the entrance may still be open. BlockHost keeps trying; you can try again too.",
 }, [
   // ---------------------------------------------------------------- cambios con reinicio (mensajes armados por partes)
   [/^Desactivar (.+) mods$/, "Turn off $1 mods"],

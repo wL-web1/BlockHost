@@ -880,7 +880,8 @@ def _actualizar_solo(app, primera_s=PRIMERA_REVISION_S, cada_s=ACTUALIZAR_CADA_S
     while True:
         try:
             info = app.buscar_actualizacion(forzar=True) if app.actualiza_sola() else {}
-            if info.get("hay") and info.get("puede_instalar") and not _hay_jugadores(app):
+            # la que ya se intento y volvio a abrir la version de antes no se repite sola: cerraria BlockHost una y otra vez
+            if info.get("hay") and info.get("puede_instalar") and not app.fallo_antes(info["nueva"]) and not _hay_jugadores(app):
                 if getattr(app, "ventana_abierta", lambda: False)():
                     # la ventana tiene BlockHost.exe abierto: se actualiza cuando la cierren
                     app.anotar("agente: hay una ventana abierta; la actualizacion espera")

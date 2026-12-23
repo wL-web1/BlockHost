@@ -426,7 +426,7 @@ def como_fue(w):
 
 def prender(w, cmd, salida):
     """Lanza Minecraft encerrado. -> pid, o None si esta vez no toca o no se pudo."""
-    if os.name != "nt" or os.environ.get(PRUEBA) or not w.opciones()["encerrado"] or leer(w).get("fallo"):
+    if os.name != "nt" or os.environ.get(PRUEBA) or not w.opciones()["encerrado"]:
         _apuntar(w, encerrado=False)
         return None
     temporal, sid = _temporal(w), sid_de(w.PERFIL.id)
@@ -439,7 +439,7 @@ def prender(w, cmd, salida):
             raise RuntimeError("No se pudo encerrar Minecraft y no se prendió. Prueba otra vez. Si sigue igual, apaga Encerrar Minecraft en Ajustes.") from e
         _apuntar(w, encerrado=False, fallo=str(e)[:200])
         return None
-    _apuntar(w, encerrado=True)
+    _apuntar(w, encerrado=True, fallo=None)          # si la vez pasada no se pudo, se intenta cada vez que prende
     return pid
 
 

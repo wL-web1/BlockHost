@@ -22,7 +22,7 @@ ARREGLOS = {
                      " \\\"1\\\";\\nAPT::Periodic::AutocleanInterval \\\"7\\\";\\n\" > /etc/apt/apt.conf.d/20auto-upgrades'", True),
     "caidas": ("Reinicio automático con freno",
                "sh -c 'mkdir -p /etc/systemd/system/{SERVICIO}.service.d && printf \"[Unit]\\nStartLimitIntervalSec=300\\nStartLimitBurst=4\\n"
-               "\\n[Service]\\nRestart=on-failure\\nRestartSec=15\\n\" > /etc/systemd/system/{SERVICIO}.service.d/blockhost-caidas.conf"
+               "\\n[Service]\\nRestart=on-failure\\nRestartSec=15\\nSuccessExitStatus=\\nSuccessExitStatus=143\\n\" > /etc/systemd/system/{SERVICIO}.service.d/blockhost-caidas.conf"
                " && systemctl daemon-reload'", True),
     "rcon_local": ("Consola interna solo desde la PC del servidor",
                    "python3 {CASA}/BlockHost/rcon_local.py --proteger {CASA}/{SRV} {SERVICIO}", True),
@@ -127,13 +127,14 @@ def _puntos_linux():
         lista.append({"id": "ssh_lan", "ok": not abierto, "titulo": "Entrada a distancia solo desde tu casa",
                          "detalle": "Solo se puede entrar desde tu red." if not abierto
                          else "Alguien de fuera podría intentar entrar a la PC del servidor.", "arreglo": "ssh_lan"})
-    _, out, _ = SESION.ejecutar(f"systemctl show {SESION.servicio} -p Restart -p StartLimitBurst -p StartLimitIntervalUSec 2>/dev/null")
+    _, out, _ = SESION.ejecutar(f"systemctl show {SESION.servicio} -p Restart -p StartLimitBurst -p StartLimitIntervalUSec -p SuccessExitStatus 2>/dev/null")
     p = dict(l.split("=", 1) for l in out.splitlines() if "=" in l)
     if p.get("Restart"):
         m = re.match(r"(?:(\d+)min)?\s*(?:(\d+)s)?", p.get("StartLimitIntervalUSec", ""))
         intervalo = (int(m.group(1) or 0) * 60 + int(m.group(2) or 0)) if m else 0
         burst = int(p.get("StartLimitBurst") or 0)
-        ok = p["Restart"] in ("on-failure", "always", "on-abnormal") and 0 < burst <= 5 and intervalo >= 120
+        ok = p["Restart"] in ("on-failure", "always", "on-abnormal") and 0 < burst <= 5 and intervalo >= 120 \
+            and "1" not in p.get("SuccessExitStatus", "").split()          # hasta la 1.6.0, una caida con codigo 1 contaba como apagado normal
         lista.append({"id": "caidas", "ok": ok, "titulo": "Reinicio automático con freno",
                       "detalle": "Si el servidor se cae, vuelve a prender solo. Si se cae muchas veces seguidas, se queda apagado y te avisa." if ok
                       else "Si el servidor se cae, podría quedarse apagado, o caerse una y otra vez.", "arreglo": "caidas"})

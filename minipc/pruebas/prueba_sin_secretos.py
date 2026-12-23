@@ -80,9 +80,16 @@ class PruebaSinSecretos(unittest.TestCase):
         self.assertFalse("plugins/Enorme/config.yml" in hay)
         self.assertTrue(hay["world/region/r.0.0.mca"] == grande)          # lo que no es texto va igual
 
-    def test_un_archivo_que_no_es_texto_queda_igual(self):
+    def test_tambien_se_limpia_lo_que_no_esta_en_utf8(self):
+        texto = f"password: {SECRETO}\nmotd: Año nuevo\ntoken: {SECRETO}\n"
+        for codigo in ("cp1252", "utf-16", "utf-8-sig", "utf-16-le", "utf-16-be"):
+            with self.subTest(codigo):
+                self.assertEqual(S.limpiar(texto.encode(codigo), "a.yml"), "password: \nmotd: Año nuevo\ntoken: \n".encode(codigo))
+
+    def test_lo_que_no_se_puede_leer_no_sale(self):
         malo = b"token: \xff\xfe\x00"
-        self.assertEqual(S.limpiar(malo, "a.yml"), malo)
+        self.assertIsNone(S.limpiar(malo, "a.yml"))
+        self.assertNotIn("plugins/a/config.yml", self.pasar({"plugins/a/config.yml": malo})[0])
 
 
 if __name__ == "__main__":

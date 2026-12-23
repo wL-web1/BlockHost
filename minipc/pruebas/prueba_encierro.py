@@ -273,6 +273,11 @@ class ComoQuedo(unittest.TestCase):
         self.assertEqual(encierro.estado(self.w), "fallo")
         self.assertTrue(self.dijo)
 
+    def test_un_fallo_de_una_vez_no_lo_deja_suelto_para_siempre(self):
+        self.assertIsNone(self.prender(side_effect=encierro.NoSePudo("no")))
+        self.assertEqual(self.prender(), 77)
+        self.assertEqual(encierro.estado(self.w), "si")
+
     def test_un_permiso_raro_de_windows_tampoco_deja_sin_servidor(self):
         for error in (encierro.struct.error("corto"), ValueError("raro")):
             with self.subTest(error):
