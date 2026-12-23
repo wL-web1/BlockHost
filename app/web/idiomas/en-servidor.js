@@ -3,6 +3,9 @@
 // Patrones: el primero que coincide gana; $1 copia el grupo, $t1 lo traduce tambien.
 IDIOMAS.agregar("en", {
   // encabezados de los mensajes largos (se traducen linea por linea)
+  "Tienes dos routers, uno detrás del otro, y BlockHost solo puede abrir uno. Usa un túnel.": "You have two routers, one behind the other, and BlockHost can only open one. Use a tunnel.",
+  "Tu router no tiene internet. Prueba otra vez cuando vuelva.": "Your router has no internet. Try again when it's back.",
+  "Tienes dos routers, uno detrás del otro, así que un nombre fijo no sirve. Usa un túnel.": "You have two routers, one behind the other, so a fixed name doesn't work. Use a tunnel.",
   "Reparar Java": "Repair Java",
   "La PC del servidor no tiene el Java que usaba, y sin él Minecraft no puede prender. BlockHost baja uno para este servidor.": "The server PC doesn't have the Java it used, and without it Minecraft can't start. BlockHost downloads one for this server.",
   "Elige otro de la lista.": "Pick another from the list.",

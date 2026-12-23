@@ -29,10 +29,14 @@ PASO_MENSAJES = {
     "cerrado": "Listo, la entrada quedó cerrada.",
     "sin_router": "Tu router no deja abrir la entrada solo. Usa un túnel.",
     "proveedor": "Tu compañía de internet no deja abrir la entrada. Usa un túnel.",
+    "dos_routers": "Tienes dos routers, uno detrás del otro, y BlockHost solo puede abrir uno. Usa un túnel.",
+    "sin_internet": "Tu router no tiene internet. Prueba otra vez cuando vuelva.",
     "ocupado": "Otra PC de tu casa ya usa esa entrada. Usa un túnel.",
     "sin_lista": "Primero activa la lista blanca. Así solo entran tus amigos.",
     "sin_cuentas": "Tu servidor no revisa las cuentas de Minecraft, así que no es seguro abrirlo a internet.",
 }
+PASO_NO_DEJA = ("sin_router", "proveedor", "dos_routers", "sin_internet", "ocupado")
+SIN_ENTRADA = ("proveedor", "dos_routers")          # aunque el router quiera, de afuera no se llega: un nombre fijo no sirve
 ROUTER_YA = threading.Event()       # cambio un puerto del servidor: mantener_paso no espera a su media hora
 _CERROJO = threading.Lock()          # dos ordenes a la vez al router se pisan
 
@@ -52,7 +56,7 @@ def _router(*orden):
 def ver_paso():
     r = _router("ver")
     e, casa = r["estado"], r.get("ip") or ""
-    return {"estado": e, "casa": casa, "fijo": nombre_fijo.al_dia(casa) if e != "proveedor" else nombre_fijo.ver(), "texto": PASO_MENSAJES[e] if e in ("sin_router", "proveedor", "ocupado") else "",
+    return {"estado": e, "casa": casa, "fijo": nombre_fijo.al_dia(casa) if e not in SIN_ENTRADA else nombre_fijo.ver(), "texto": PASO_MENSAJES[e] if e in PASO_NO_DEJA else "",
             "ip": r["ip"] if e == "abierto" else "", "puerto": str(r["puerto"]) if e == "abierto" else "", "bedrock": str(r.get("bedrock") or "")}
 
 
@@ -73,6 +77,8 @@ def cambiar_nombre(d):
     r = _router("ver")
     if r["estado"] == "proveedor":
         raise ValueError("Tu compañía de internet no deja entrar directo a tu casa, así que un nombre fijo no sirve. Usa un túnel.")
+    if r["estado"] in SIN_ENTRADA:
+        raise ValueError("Tienes dos routers, uno detrás del otro, así que un nombre fijo no sirve. Usa un túnel.")
     return nombre_fijo.guardar(d, r.get("ip") or "")
 
 

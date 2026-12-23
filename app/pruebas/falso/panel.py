@@ -723,7 +723,7 @@ class Panel:
 
     def ver_paso(self, d):
         abierto = self.paso == "abierto"
-        return {"estado": self.paso, "texto": S.PASO_MENSAJES.get(self.paso, "") if self.paso in ("sin_router", "proveedor", "ocupado") else "",
+        return {"estado": self.paso, "texto": S.PASO_MENSAJES[self.paso] if self.paso in S.PASO_NO_DEJA else "",
                 "casa": self.casa if self.paso in ("abierto", "cerrado") else "", "fijo": self.fijo, "ip": self.casa if abierto else "", "puerto": "25565" if abierto else ""}
 
     def _a_nombre_fijo(self, d):

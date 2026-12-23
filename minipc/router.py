@@ -37,6 +37,7 @@ NOMBRE = "BlockHost"
 MAX_RESPUESTA = 200_000
 GUARDADO = os.path.join(novamc.PERFIL.datos, "router.json")
 NO_EXISTE, OCUPADO = 714, 718
+DE_CASA = tuple(map(ipaddress.ip_network, ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16")))          # las que reparte un router
 SOBRE = (b'<?xml version="1.0"?><s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/" s:encodingStyle="http://schemas.xmlsoap.org/soap/encoding/">'
          b'<s:Body><u:%s xmlns:u="%s">%s</u:%s></s:Body></s:Envelope>')
 
@@ -184,14 +185,25 @@ def _publica(ip):
         return False
 
 
+def donde_se_corta(ip):
+    """La direccion que da el router no es de internet: por que no se llega desde afuera."""
+    try:
+        d = ipaddress.ip_address(ip)
+    except ValueError:
+        return "sin_internet"
+    if d.is_unspecified or d.is_link_local or d.is_loopback:
+        return "sin_internet"
+    return "dos_routers" if any(d in r for r in DE_CASA) else "proveedor"
+
+
 def como_esta(router, puerto):
-    """estado: sin_router (no deja o no contesta) | proveedor (la compania de internet no da una direccion propia) |
-    ocupado (otra PC de la casa usa esa entrada) | abierto | cerrado"""
+    """estado: sin_router (no deja o no contesta) | proveedor (la compania de internet comparte su direccion entre varias casas) |
+    dos_routers (la direccion se la dio otro router) | sin_internet | ocupado (otra PC de la casa usa esa entrada) | abierto | cerrado"""
     if router is None:
         return {"estado": "sin_router"}
     ip = router.ip_publica()
     if not _publica(ip):
-        return {"estado": "proveedor"}
+        return {"estado": donde_se_corta(ip)}
     duenno = router.duenno(puerto)
     if duenno and duenno != router.mi_ip:
         return {"estado": "ocupado"}

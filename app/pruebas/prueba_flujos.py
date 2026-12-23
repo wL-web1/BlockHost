@@ -370,15 +370,15 @@ class PruebaFlujos(pi.ConNavegador):
 
     def test_abrir_la_entrada_y_que_quede_la_direccion(self):
         with Panel(vacio=True) as panel, self.navegador.abrir(panel) as g:
-            for paso in (pi.INVITAR, "#otraCasa .pie-cat .btn"):
+            for paso in (pi.INVITAR, "#otraCasa .btn:has-text('Abrir la entrada')"):
                 g.tocar(paso)
-            g.p.locator("#otraCasa .alerta.OK").wait_for()
+            g.p.locator("#otraCasa .camino.entera").wait_for()
             self.assertEqual(panel.enviadas("/api/accion"), [{"tipo": "paso", "abrir": True}])
             self.assertIn("203.0.113.9", g.p.locator("#pag-invitar .dir-valor").all_inner_texts())
             self.assertIn("203.0.113.9", [d["direccion"] for d in panel.proyecto["direcciones"]])
-            g.tocar("#otraCasa .pie-cat .btn")
+            g.tocar("#otraCasa .btn:has-text('Cerrar la entrada')")
             g.tocar(CONFIRMAR)
-            g.p.locator("#otraCasa .alerta.OK").wait_for(state="detached")
+            g.p.locator("#otraCasa .camino.entera").wait_for(state="detached")
             self.assertNotIn("203.0.113.9", [d["direccion"] for d in panel.proyecto["direcciones"]])      # la que no sirve no se queda
             self.assertEqual(g.problemas(), [])
 
@@ -395,6 +395,7 @@ class PruebaFlujos(pi.ConNavegador):
     def test_guardar_la_direccion_del_tunel(self):
         with Panel(paso="proveedor", vacio=True) as panel, self.navegador.abrir(panel) as g:
             g.tocar(pi.INVITAR)
+            g.tocar(pi.USAR_TUNEL)
             for texto, guardadas in (("192.168.1.50", []), ("mis primos", []), (" Primos.gl.joinmc.link:4021 ", [("primos.gl.joinmc.link", "4021")])):
                 g.p.locator(".pasos-tunel input").fill(texto)
                 g.tocar(".pasos-tunel .fila-tunel .btn")
@@ -413,9 +414,11 @@ class PruebaFlujos(pi.ConNavegador):
             def a_la_vista():
                 return g.p.locator("#panelInvitar .dir-valor").all_inner_texts()
             g.tocar(pi.INVITAR)
+            g.tocar(pi.USAR_TUNEL)
             guardar("primos.joinmc.link")
             g.tocar("#tab-celular")
             self.assertEqual(a_la_vista(), ["192.168.1.50"])               # la de Java no sale aqui
+            g.tocar(pi.USAR_TUNEL)
             guardar("primos.tun.ply.gg")
             de_pc, de_celular = ("Java (por internet)", "primos.joinmc.link", ""), ("Bedrock (por internet)", "primos.tun.ply.gg", "19132")
             self.assertEqual(guardadas(), {de_pc, de_celular})
@@ -442,6 +445,7 @@ class PruebaFlujos(pi.ConNavegador):
             with self.subTest(tunel), Panel(paso="sin_router", vacio=True) as panel, self.navegador.abrir(panel) as g:
                 panel.tunel = {"puesto": False, "prendido": False, "unido": False, **tunel}
                 g.tocar(pi.INVITAR)
+                g.tocar(pi.USAR_TUNEL)
                 g.p.locator(".pasos-tunel").wait_for()
                 self.assertEqual(g.p.locator(".paso-tunel.hecho").count(), hechos)
 

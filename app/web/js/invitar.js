@@ -6,7 +6,7 @@ const Paso = {
   nota: "Entrada abierta en tu router",
   async revisar() { const r = await api("/api/paso"); await this.anotar(r); return r; },
   async anotar(r) {
-    if (!["abierto", "cerrado", "proveedor"].includes(r.estado)) return;       // no contesto: no se sabe, no se toca nada
+    if (!["abierto", "cerrado", "proveedor", "dos_routers"].includes(r.estado)) return;       // no contesto: no se sabe, no se toca nada
     const p = await api("/api/proyecto"), antes = p.direcciones || [], casa = r.fijo && r.fijo.listo ? r.fijo.nombre : r.ip;
     const nuevas = antes.filter(d => d.nota !== this.nota);
     Cambio.mirar(r, antes, nuevas);
@@ -149,15 +149,15 @@ definir("invitar", {
     if (!sigue()) return;
     this.pintarDirs(); Afuera.mostrar(this.direcciones()[0], this.enCelular());
     const cel = this.enCelular();
-    if (r.estado === "abierto") return vaciar(this.fuera,
-      alerta("OK", "La entrada está abierta", "Tus amigos entran con la dirección de arriba. Si tu compañía de internet la cambia, aquí sale la nueva."), Fijo.pintar(r, this.p),
+    if (r.estado === "abierto") return vaciar(this.fuera, Camino.cabeza("abierto"), Fijo.pintar(r, this.p),
       pie(boton("Cerrar la entrada", "candado", "gris solo-dueno", () => this.cambiar(false))));
-    const tunel = await Tunel.pintar(cel, this.p, r.texto, r.estado === "cerrado");
+    const tunel = await Tunel.pintar(cel, this.p);
     if (!sigue()) return;
-    const router = r.estado !== "cerrado" ? [] : [el("p", {}, "BlockHost puede abrir la entrada en tu router. Solo se abre Minecraft, nada más de tu PC."),
-      pie(boton("Abrir la entrada", "enlace", "solo-dueno", () => this.cambiar(true)))];
-    if (!Tunel.hay(this.p, cel)) return vaciar(this.fuera, router, tunel, Fijo.pintar(r, this.p));
-    vaciar(this.fuera, tunel, router.length ? masDetalles("Usar la entrada de tu router", ...router) : null, Fijo.pintar(r, this.p));
+    const router = Camino.pintar(r.estado, tunel, () => this.revisar(), r.estado === "cerrado" ? boton("Abrir la entrada", "enlace", "solo-dueno", () => this.cambiar(true)) : null);
+    if (!Tunel.hay(this.p, cel)) return vaciar(this.fuera, router, Fijo.pintar(r, this.p));
+    // ya hay un tunel: es lo primero, y lo del router queda por si se quiere cambiar
+    vaciar(this.fuera, tunel, r.estado === "cerrado" ? masDetalles("Usar la entrada de tu router", el("p", {}, CASOS_RED.cerrado.texto),
+      pie(boton("Abrir la entrada", "enlace", "solo-dueno", () => this.cambiar(true)))) : null, Fijo.pintar(r, this.p));
   },
   async cambiar(abrir) {
     if (!abrir && !await confirmar("Cerrar la entrada", "Tus amigos de otras casas ya no podrán entrar.", true)) return;

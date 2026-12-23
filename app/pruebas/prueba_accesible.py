@@ -205,7 +205,7 @@ class PruebaLector(ConNavegador):
         ({}, ENLACE, "#pag-texturas input[placeholder*='mi-paquete']", "hola", "#pag-texturas .mas-cuerpo .btn", "https://"),
         ({}, (menu("deshacer"), "#pag-deshacer .fila-item .btn"), "#modal input", "restaurar", VENTANA + " .botones .btn:last-child", "Escribe RESTAURAR"),
         ({}, (menu("jugadores"), "#tab-lista", "#jp-lista .acciones .btn:last-child"), "#modal input[type=text]", "a b", VENTANA + " .botones .btn:last-child", "Ese nombre no es válido"),
-        ({"paso": "sin_router", "vacio": True}, ("#btnInvitar",), ".fila-tunel input", "hola", ".fila-tunel .btn", "Copia la dirección completa"),
+        ({"paso": "sin_router", "vacio": True}, ("#btnInvitar", "[aria-controls=guiaTunel]"), ".fila-tunel input", "hola", ".fila-tunel .btn", "Copia la dirección completa"),
         ({"modo": "remoto"}, ajuste("password"), "[data-cat=password] input", "corta", "[data-cat=password] .btn", "10 caracteres"),
         ({"servidor": "sin crear", "vacio": True}, CREAR, ".inst-ficha input", "", None, "Escribe un nombre"))
 

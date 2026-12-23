@@ -64,7 +64,7 @@ class PruebaCambio(pi.ConNavegador):
             g.p.locator(BANNER).wait_for()
             self.assertEqual(g.p.locator(BANNER + " .btn:has-text('nombre fijo')").count(), 0)
             g.tocar(pi.INVITAR)
-            g.p.locator("#otraCasa .alerta.OK").wait_for()
+            g.p.locator("#otraCasa .camino.entera").wait_for()
             self.assertEqual(g.p.locator("#otraCasa .mas-detalles").count(), 0)
 
     def test_poner_el_nombre_fijo_desde_el_aviso_y_quitarlo(self):

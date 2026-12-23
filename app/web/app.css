@@ -650,6 +650,20 @@ td.cmd { max-width: 300px; overflow: hidden; text-overflow: ellipsis; color: var
 .qr-caja { max-width: 148px; }
 .paso-tunel.hecho { color: var(--suave); }
 .paso-tunel.hecho .paso-num { background: var(--ok-tenue); color: var(--ok); }
+.caso-titulo { font-size: var(--t-16); font-weight: var(--p-semi); }
+.camino { display: grid; grid-template-columns: repeat(5, 1fr); margin: var(--e-2) 0; padding: 0; list-style: none; }
+.parada { position: relative; display: flex; flex-direction: column; align-items: center; gap: 2px; text-align: center; font-size: var(--t-13); min-width: 0; }
+.parada b { font-weight: var(--p-medio); }
+.parada small { font-size: var(--t-12); }
+.parada-caja { position: relative; z-index: 1; display: grid; place-items: center; width: 48px; height: 48px; margin-bottom: var(--e-1); background: var(--sup2); border: 1px solid var(--borde-fuerte); border-radius: var(--r-ctl); }
+.parada:not(:first-child)::before { content: ""; position: absolute; top: 23px; right: calc(50% + 24px); width: calc(100% - 48px); border-top: 2px dotted var(--borde-fuerte); }
+.parada.pasa:not(:first-child)::before { border-top: 2px solid var(--ok); }
+.parada.no .parada-caja { border-color: var(--peligro); color: var(--peligro); }
+.parada.no small { color: var(--peligro); }
+.opciones-red { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr)); gap: var(--e-5); }
+.opcion-red { display: flex; flex-direction: column; gap: var(--e-2); padding: var(--e-4); background: var(--sup2); border-radius: var(--r-ctl); }
+.opcion-red .lista-simple { margin: 0; }
+.opcion-red .pie-cat { margin-top: auto; }
 .pasos-tunel { display: flex; flex-direction: column; gap: var(--e-4); margin: 0; padding: 0; list-style: none; }
 .paso-tunel { display: flex; gap: var(--e-3); }
 .paso-tunel > .columna { flex: 1; min-width: 0; }

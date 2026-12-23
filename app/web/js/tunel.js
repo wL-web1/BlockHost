@@ -8,14 +8,13 @@ const Tunel = {
   hay: (p, cel) => (p.direcciones || []).find(d => esDirInternet(d) && d.nota !== Paso.nota && esBedrock(d) === cel),
   abrir: pagina => hacer({ tipo: "abrir_tunel", pagina }),
 
-  async pintar(cel, p, motivo, tambienRouter) {
+  async pintar(cel, p) {
     const ya = this.hay(p, cel);
     let e = {};
     if (!ya) e = await api("/api/tunel").catch(() => ({}));          // sin saberlo, los pasos salen sin marcar
     const guia = () => [el("ol", { class: "pasos-tunel" }, this.pasos(cel, e))];
     if (ya) return [this.probado = el("div", { class: "columna" }, this.listo(ya, cel)), masDetalles("Usar otro túnel", ...guia())];
-    if (tambienRouter) return masDetalles("Prefiero un túnel de playit.gg", ...guia());
-    return el("div", { class: "columna" }, motivo ? el("p", {}, motivo) : null, ...guia());
+    return guia();
   },
   listo(d, cel, r) {
     const b = boton("Probar", "red", "mini pide-revisar", () => this.probar(d, cel));

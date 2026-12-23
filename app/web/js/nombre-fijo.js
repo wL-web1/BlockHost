@@ -40,7 +40,7 @@ const IP_SUELTA = /^\d{1,3}(\.\d{1,3}){3}$/;
 const Fijo = {
   nota: "Tu nombre fijo", servicio: "duckdns",
   // sirve si se entra directo a la casa. Con un tunel o un nombre propio no hace falta
-  sirve: (r, p) => "fijo" in r && soyDueno() && (!!r.fijo || r.estado === "abierto" || r.estado !== "proveedor" && (p.direcciones || []).some(d => IP_SUELTA.test(d.direccion) && esDirInternet(d))),
+  sirve: (r, p) => "fijo" in r && soyDueno() && (!!r.fijo || r.estado === "abierto" || !["proveedor", "dos_routers"].includes(r.estado) && (p.direcciones || []).some(d => IP_SUELTA.test(d.direccion) && esDirInternet(d))),
   pintar(r, p) {
     if (!this.sirve(r, p)) return null;
     if (!r.fijo) return this.detalles = masDetalles("Usar un nombre fijo gratis", this.guia());

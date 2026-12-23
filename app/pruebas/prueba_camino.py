@@ -1,0 +1,70 @@
+# revisar: 120 s por prueba
+"""Invitar amigos: por donde pasan tus amigos, en que parte se corta y que se puede hacer en cada caso."""
+import contextlib, os, sys, unittest
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from falso.panel import Panel  # noqa: E402
+import prueba_interfaz as pi  # noqa: E402
+
+# estado -> (titulo, parada donde se corta, su letrero, botones de izquierda a derecha)
+CASOS = {
+    "cerrado": ("La entrada está cerrada", "Tu router", "Cerrado", ["Prefiero un túnel", "Abrir la entrada"]),
+    "abierto": ("La entrada está abierta", None, None, ["Cerrar la entrada"]),
+    "proveedor": ("Tu compañía de internet no deja entrar directo", "Tu compañía", "Aquí se corta", ["Copiar qué decirles", "Usar un túnel"]),
+    "dos_routers": ("Tienes dos routers, uno detrás del otro", "Tu router", "Uno sigue cerrado", ["Ya lo hice, revisar", "Usar un túnel"]),
+    "sin_internet": ("Tu router no tiene internet", "Tu compañía", "Sin señal", ["Revisar otra vez"]),
+    "ocupado": ("Otra PC de tu casa ya usa esa entrada", "Tu router", "Ocupado", ["Usar un túnel"]),
+    "sin_router": ("Tu router no deja que BlockHost abra la entrada", "Tu router", "No contesta", ["Ya la prendí, revisar", "Usar un túnel"]),
+}
+CAJA = "#otraCasa"
+
+
+class PruebaCamino(pi.ConNavegador):
+    @contextlib.contextmanager
+    def abrir(self, estado, **panel):
+        with Panel(**{"paso": estado, "vacio": True, **panel}) as p, self.navegador.abrir(p) as g:
+            pi.andar(g, [pi.INVITAR])
+            g.p.locator(CAJA + " .camino").wait_for()
+            g.quieta()
+            yield p, g
+
+    def test_cada_caso_dice_donde_se_corta_y_que_hacer(self):
+        for estado, (titulo, donde, letrero, botones) in CASOS.items():
+            with self.subTest(estado), self.abrir(estado) as (_, g):
+                caja = g.p.locator(CAJA)
+                self.assertEqual(caja.locator(".caso-titulo").inner_text(), titulo)
+                self.assertEqual(caja.locator(".parada").count(), 5)
+                cortes = caja.locator(".parada.no")
+                self.assertEqual(cortes.count(), 1 if donde else 0)
+                if donde:
+                    self.assertEqual(cortes.locator("b").inner_text(), donde)
+                    self.assertEqual(cortes.locator("small").inner_text(), letrero)
+                self.assertEqual([t.strip() for t in caja.locator(".btn:visible:not(.solo-icono)").all_inner_texts() if t.strip()], botones)
+                self.assertEqual(g.problemas(), [])
+
+    def test_revisar_vuelve_a_preguntar_al_router(self):
+        with self.abrir("dos_routers") as (p, g):
+            p.paso = "cerrado"
+            g.p.locator(CAJA + " .btn", has_text="Ya lo hice, revisar").click()
+            g.p.locator(CAJA + " .btn", has_text="Abrir la entrada").wait_for()
+
+    def test_usar_un_tunel_ensena_los_pasos(self):
+        with self.abrir("proveedor") as (_, g):
+            self.assertEqual(g.p.locator(CAJA + " .pasos-tunel:visible").count(), 0)
+            g.p.locator(CAJA + " .btn", has_text="Usar un túnel").click()
+            g.p.locator(CAJA + " .pasos-tunel").wait_for()
+            self.assertEqual(g.problemas(), [])
+
+    def test_sin_internet_no_se_borra_la_direccion_de_los_amigos(self):
+        for estado, queda in (("sin_internet", True), ("sin_router", True), ("dos_routers", False), ("proveedor", False)):
+            with self.subTest(estado), self.abrir("abierto") as (p, g):
+                g.p.locator("#panelInvitar .dir-valor", has_text=p.casa).wait_for()
+                p.paso = estado
+                g.p.evaluate("PAGINAS.invitar.revisar()")
+                g.p.locator(CAJA + " .parada.no").wait_for()
+                g.quieta()
+                self.assertEqual(any(d["direccion"] == p.casa for d in p.proyecto["direcciones"]), queda)
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -234,6 +234,28 @@ class PruebaRouter(unittest.TestCase):
             self.assertEqual(R.hacer("ver")["estado"], "sin_router")
         self.assertFalse(R._leer().get("abierto"))
 
+    def test_segun_la_direccion_que_da_el_router_se_sabe_donde_se_corta(self):
+        r = self.con()
+        router = R.buscar()
+        for ip, estado in (("100.64.0.1", "proveedor"), ("100.127.255.254", "proveedor"), ("192.0.0.4", "proveedor"),          # compartida por la compania
+                           ("192.168.100.2", "dos_routers"), ("10.0.0.7", "dos_routers"), ("172.16.5.1", "dos_routers"),       # la dio otro router
+                           ("", "sin_internet"), ("0.0.0.0", "sin_internet"), ("169.254.3.4", "sin_internet"), ("(null)", "sin_internet")):
+            with self.subTest(ip):
+                r.ip = ip
+                self.assertEqual(R.como_esta(router, 25565), {"estado": estado})
+        for r.ip, estado in (("192.168.100.2", "dos_routers"), ("", "sin_internet")):
+            d = R.hacer("abrir")
+            self.assertEqual((d["ok"], d["estado"], r.entradas), (False, estado, {}), "por ahi no se llega: no se abre nada")
+
+    def test_un_corte_de_internet_no_olvida_la_entrada(self):
+        r = self.con()
+        R.hacer("abrir")
+        r.ip = ""
+        r.entradas.clear()
+        self.assertEqual(R.hacer("mantener")["estado"], "sin_internet")
+        r.ip = "203.0.113.9"
+        self.assertEqual(R.hacer("mantener")["estado"], "abierto")
+
     def test_sin_lista_blanca_o_sin_cuentas_no_se_abre(self):
         r = self.con()
         self.props(lista="false")

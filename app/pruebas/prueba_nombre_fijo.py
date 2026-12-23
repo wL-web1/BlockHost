@@ -222,8 +222,9 @@ class PruebaPaso(unittest.TestCase):
     def test_si_la_compania_no_da_direccion_propia_el_nombre_no_sirve(self):
         _, al_dia = self.ver({"estado": "proveedor"})
         al_dia.assert_not_called()
-        with mock.patch.object(paso, "_router", return_value={"estado": "proveedor"}), self.assertRaisesRegex(ValueError, "túnel"):
-            paso.cambiar_nombre(DUCK)
+        for estado in ("proveedor", "dos_routers"):
+            with mock.patch.object(paso, "_router", return_value={"estado": estado}), self.assertRaisesRegex(ValueError, "túnel"):
+                paso.cambiar_nombre(DUCK)
 
     def test_lo_mal_escrito_no_llega_al_router(self):
         with mock.patch.object(paso, "_router") as router, self.assertRaises(ValueError):

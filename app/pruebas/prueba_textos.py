@@ -117,6 +117,9 @@ PERMITIDOS = {
     "detenido": "es el estado de un proceso, en Rendimiento",
     "Escribe RESTAURAR para confirmar": "es la palabra que hay que escribir, en mayusculas",
     "Casi siempre es porque cambió la IP de la PC. En Archivos abre server.properties y deja vacío server-ip. Después prende el servidor.": "asi se llama esa linea en el archivo",
+    "Llama a tu compañía y pide una \"IP pública\". Algunas la dan gratis y otras la cobran.": "asi lo tiene que pedir para que le entiendan",
+    "Hola. Quiero abrir un servidor de juegos en mi casa, pero mi conexión comparte la dirección con otras casas (CGNAT). ¿Me pueden dar una dirección IP pública? ¿Cuánto cuesta?":
+        "se lo manda a su compania de internet, que lo llama asi",
     "La consola (RCON) está apagada. Pon enable-rcon=true en server.properties y reinicia.": "hay que escribir esa linea tal cual",
 }
 
