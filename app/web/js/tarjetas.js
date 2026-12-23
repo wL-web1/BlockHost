@@ -1,41 +1,8 @@
-/* Inicio a tu gusto: que tarjetas salen, en que orden y de que ancho. Se guarda en esta PC, como la apariencia */
+/* Inicio a tu gusto: dibuja las piezas que elegiste (piezas.js), en su orden y con su tamaño */
 "use strict";
 
-// (id, nombre, de fabrica a media fila, de fabrica guardada hasta que la pongas). Tu servidor va siempre arriba
-const TARJETAS = [["pc", "Cómo va la PC"], ["entrar", "Cómo entrar", true], ["jugando", "Jugando ahora", true], ["respaldo", "Último respaldo"], ["botones", "Tus botones"],
-  ["pasos", "Primeros pasos"], ["mundo", "Mundo", true, true], ["ayudantes", "Ayudantes conectados", true, true]];
-const ANCHOS_TARJETA = [["entera", "Entera"], ["media", "Mitad"]];
-const nombreTarjeta = id => TARJETAS.find(t => t[0] === id)[1];
-const idsTarjetas = () => TARJETAS.map(t => t[0]);
-const listaTarjetas = v => Array.isArray(v) && v.every(i => typeof i === "string" && idsTarjetas().includes(i)) && new Set(v).size === v.length;
-
 const Tarjetas = {
-  // lo guardado, revisado: lo que falte o este mal queda como venia
-  leer(d) {
-    if (d === undefined) { try { d = JSON.parse(localStorage.getItem("inicioTarjetas")) || {}; } catch { d = {}; } }
-    if (!d || typeof d !== "object") d = {};
-    const ids = idsTarjetas(), guardado = Array.isArray(d.orden) ? [...new Set(d.orden)].filter(i => ids.includes(i)) : [];
-    const anchos = d.anchos && typeof d.anchos === "object" ? d.anchos : {};
-    return { orden: [...guardado, ...ids.filter(i => !guardado.includes(i))],
-      // una tarjeta nueva (de una version nueva) que no estaba guardada sale escondida si asi viene de fabrica
-      ocultas: ids.filter(i => Array.isArray(d.ocultas) && d.ocultas.includes(i) || TARJETAS.find(t => t[0] === i)[3] && !guardado.includes(i)),
-      anchos: Object.fromEntries(TARJETAS.map(([i, , media]) => [i, ANCHOS_TARJETA.some(([a]) => a === anchos[i]) ? anchos[i] : media ? "media" : "entera"])) };
-  },
-  // de un archivo (personalizar-panel.js): que esta mal. Todo o nada
-  problemas(d) {
-    if (!d || typeof d !== "object" || Array.isArray(d)) return ["Lo de las tarjetas de Inicio no se puede leer."];
-    const mal = Object.keys(d).filter(k => !["orden", "ocultas", "anchos"].includes(k)).map(k => `Trae algo que BlockHost no conoce: ${k}.`);
-    if (Object.hasOwn(d, "orden") && !listaTarjetas(d.orden)) mal.push("El orden de Inicio trae tarjetas que no existen.");
-    if (Object.hasOwn(d, "ocultas") && !listaTarjetas(d.ocultas)) mal.push("Las tarjetas ocultas de Inicio no existen.");
-    if (Object.hasOwn(d, "anchos") && (!d.anchos || typeof d.anchos !== "object" || Array.isArray(d.anchos)
-      || !Object.entries(d.anchos).every(([k, v]) => idsTarjetas().includes(k) && ANCHOS_TARJETA.some(([a]) => a === v)))) mal.push("El ancho de una tarjeta de Inicio no es Entera ni Mitad.");
-    return mal;
-  },
-  esNormal() { return !localStorage.getItem("inicioTarjetas"); },
-  guardar(d) { localStorage.setItem("inicioTarjetas", JSON.stringify(d)); this.acomodar(); this.avisar(); },
-  avisar() { Gustos.alCambiar.forEach(f => f()); },
-  volver() { localStorage.removeItem("inicioTarjetas"); this.acomodar(); this.avisar(); },
-  // `nodos`: { id: elemento }
+  // `nodos`: { pieza: elemento }. Los accesos rapidos ("ir-...") se crean al ponerlos
   crear(nodos) {
     this.nodos = nodos;
     this.caja = el("div", { class: "inicio-tarjetas" });
@@ -43,11 +10,14 @@ const Tarjetas = {
     this.acomodar();
     return [this.caja, this.vacio];
   },
+  nodo(id, tam) {
+    const n = this.nodos[id] ??= Piezas.acceso("inicio", id);
+    n.dataset.tam = tam; n.dataset.pieza = "inicio/" + id;
+    return n;
+  },
   acomodar() {
     if (!this.caja) return;
-    const d = this.leer();
-    for (const [id, ancho] of Object.entries(d.anchos)) this.nodos[id].classList.toggle("media", ancho === "media");
-    vaciar(this.caja, d.orden.filter(i => !d.ocultas.includes(i)).map(i => this.nodos[i]));
+    vaciar(this.caja, Piezas.leer().inicio.map(([id, tam]) => this.nodo(id, tam)));
     this.repasar();
     TarjetasNuevas.pintar();
   },
@@ -56,46 +26,14 @@ const Tarjetas = {
     const ini = PAGINAS.inicio || {};
     return { botones: Botones.lista.length > 0, pasos: !ini.pasosHechos, ayudantes: TarjetasNuevas.hayAyudantes() }[i] !== false;
   },
-  // las que estan puestas y tienen algo que mostrar. Primeros pasos se ocultan aparte, en cada servidor
-  vistas() { const d = this.leer(); return d.orden.filter(i => !d.ocultas.includes(i) && this.hayAlgo(i) && !(i === "pasos" && Guia.pasosOcultos())); },
+  // en la lista: las puestas, menos Primeros pasos cuando ya se hicieron o se ocultaron en este servidor
+  seEdita(i) { return i !== "pasos" || this.hayAlgo(i) && !Guia.pasosOcultos(); },
+  // las que estan puestas y tienen algo que mostrar
+  vistas() { return Piezas.ids("inicio").filter(i => this.hayAlgo(i) && this.seEdita(i)); },
   repasar() { if (this.vacio) this.vacio.classList.toggle("oculto", this.vistas().length > 0); Previas.pedir(); },
-  mostrar(id) {
-    const d = this.leer();
-    if (d.ocultas.includes(id)) this.guardar({ ...d, ocultas: d.ocultas.filter(i => i !== id) });
-  },
-  // como lo ensena el editor: Primeros pasos ocultos en este servidor tambien salen apagados, y al prenderlos vuelven
-  paraEditar() {
-    const d = this.leer();
-    return Guia.pasosOcultos() && !d.ocultas.includes("pasos") ? { ...d, ocultas: [...d.ocultas, "pasos"] } : d;
-  },
-  editado(d) {
-    const soloAqui = Guia.pasosOcultos() && !this.leer().ocultas.includes("pasos");
-    if (!d.ocultas.includes("pasos")) Guia.volverPasos();
-    this.guardar(soloAqui ? { ...d, ocultas: d.ocultas.filter(i => i !== "pasos") } : d);
-  }
+  avisar() { Gustos.alCambiar.forEach(f => f()); },
+  mostrar(id) { Piezas.agregar("inicio", id); }
 };
-
-// Una fila por tarjeta: si se ve, su ancho y sus flechas. `leer()` da como esta; `poner(nuevo)` lo cambia
-function editorTarjetas(leer, poner) {
-  const filas = el("ul", { class: "lista-filas lista-orden lista-gustos" });
-  const pintar = () => {
-    const d = leer(), lista = d.orden.filter(i => Tarjetas.hayAlgo(i) || !d.ocultas.includes(i));
-    const cambiar = n => { poner(n); pintar(); };
-    vaciar(filas, lista.map((id, i) => {
-      const nombre = nombreTarjeta(id), si = !d.ocultas.includes(id);
-      const ver = interruptor(si, { "aria-label": `${tr("Mostrar en Inicio")}: ${tr(nombre)}` });
-      ver.addEventListener("change", () => cambiar({ ...d, ocultas: ver.checked ? d.ocultas.filter(x => x !== id) : [...d.ocultas, id] }));
-      const anchos = el("div", { class: "segmentos", role: "group", "aria-label": `${tr("Ancho")}: ${tr(nombre)}` }, ANCHOS_TARJETA.map(([v, t]) =>
-        el("button", { type: "button", class: "segmento", "data-valor": v, onclick: () => cambiar({ ...d, anchos: { ...d.anchos, [id]: v } }) }, t)));
-      marcarUno(anchos, anchos.querySelector(`[data-valor=${d.anchos[id]}]`));
-      return el("li", { class: "fila-item", "data-id": id }, ver, el("div", { class: "fila-item-txt" }, el("span", {}, nombre)), anchos,
-        moverFila(lista, i, nombre, orden => cambiar({ ...d, orden: [...orden, ...d.orden.filter(x => !orden.includes(x))] })));
-    }));
-  };
-  pintar();
-  filas.pintar = pintar;
-  return filas;
-}
 
 // Subir y bajar una fila. `poner` recibe la lista ya cambiada y vuelve a pintar; el foco sigue en la misma fila
 function moverFila(lista, i, nombre, poner) {
@@ -132,7 +70,7 @@ const TarjetasNuevas = {
         pie(boton("Ver ayudantes", "llave", "gris mini", () => irA("ayudantes"))))
     };
   },
-  visible: id => !Tarjetas.leer().ocultas.includes(id),
+  visible: id => Piezas.ids("inicio").includes(id),
   // las otras PCs con acceso: solo el dueño las ve, y solo si esta PC da codigos o entro por uno
   puedeAyudantes: () => soyDueno() && !porSSH() && (!!sesionInfo.agente || estaPCDaCodigos()),
   hayAyudantes() { return this.puedeAyudantes() && !!this.pcs && this.pcs.length > 0; },

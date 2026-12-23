@@ -26,7 +26,7 @@ var Actualizacion = {     // var: pintarSesion la puede leer aunque se llame ant
     const i = this.info, barra = $(".barra-sup");
     if (!barra) return;
     let caja = $("#actBarra");
-    if (!caja) { caja = el("span", { id: "actBarra", class: "act-barra", role: "status", "aria-live": "polite" }); barra.insertBefore(caja, $("#infoConexion")); }
+    if (!caja) { caja = el("span", { id: "actBarra", class: "act-barra", role: "status", "aria-live": "polite" }); $(".espacio", barra).after(caja); }
     if (i.descargando) vaciar(caja, el("span", { class: "act-bajando" }, el("span", { class: "girando", "aria-hidden": "true" }), "Descargando actualización…"));
     else if (i.lista) vaciar(caja, boton("Reiniciar para actualizar", "reiniciar", "mini act-reiniciar", () => this.reiniciar()));
     else if (i.error) {

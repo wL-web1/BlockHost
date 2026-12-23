@@ -4,7 +4,7 @@
 
 const FONDO_MAX_PX = 1920, FONDO_MAX_BYTES = 2 * 1024 * 1024, ARCHIVO_GUSTOS_MAX = 4 * 1024 * 1024;
 const CLAVES_APARIENCIA_ARCHIVO = ["tema", "idioma", "acento", "letra", "espacio", "aero", "estilo"];
-const GUARDADO_GUSTOS = ["tema", "idioma", "acento", "letra", "espacio", "aero", "estilo", "inicioTarjetas", "gustos", "fondoImagen"];
+const GUARDADO_GUSTOS = ["tema", "idioma", "acento", "letra", "espacio", "aero", "estilo", "piezas", "gustos", "fondoImagen"];
 
 // un grupo de botones que elige UNA opcion de los gustos
 function segGustos(clave, etiqueta) {
@@ -33,9 +33,6 @@ function campoArchivo(accept, texto, icono, alElegir) {
   b.entrada = entrada;
   return [b, entrada];
 }
-// una fila de una lista que se ordena: interruptor, icono, nombre y (si se mueve) sus flechas
-const filaGusto = (id, icono, nombre, ver, flechas, clase) => el("li", { class: ("fila-item " + (clase || "")).trim(), "data-id": id }, ver,
-  icono ? orbe(icono, "gris") : null, el("div", { class: "fila-item-txt" }, el("span", {}, nombre)), flechas);
 function interruptorGusto(si, etiqueta, alCambiar) {
   const i = interruptor(si, { "aria-label": etiqueta });
   i.addEventListener("change", () => alCambiar(i.checked));
@@ -48,11 +45,9 @@ const PiezasPersonalizar = {
       colores: { titulo: "Colores", nodos: panelColores(), cargar: async () => Previas.pedir() },
       formas: { titulo: "Botones, tarjetas y letra", nodos: panelFormas() },
       fondo: { titulo: "Fondo y movimiento", nodos: this.fondo() },
-      menu: { titulo: "Menú", nodos: this.menu() },
-      tarjetas: { titulo: "Tarjetas", nodos: this.tarjetas(), cargar: async () => Previas.pedir() },
+      tarjetas: { nodos: this.tarjetas(), cargar: async () => Previas.pedir() },
       botones: { titulo: "Tus botones", clase: "solo-dueno", nodos: Botones.panel(), cargar: () => Botones.cargar() },
-      franja: { titulo: "Franja de abajo", nodos: this.franja() },
-      barra: { titulo: "Barra de arriba", nodos: this.barra() },
+      barras: { nodos: this.barras(), cargar: async () => Previas.pedir() },
       copia: { titulo: "Guardar y traer", nodos: this.copia() }
     };
   },
@@ -73,65 +68,25 @@ const PiezasPersonalizar = {
     try { Gustos.ponerImagen(await leerImagenFondo(f)); quitarError(campo); aviso("Imagen de fondo puesta."); }
     catch (e) { errorCampo(campo, e.name === "QuotaExceededError" ? tr("No queda lugar en esta PC para esa imagen. Prueba con una más chica.") : e.message); }
   },
-  // ---------------------------------------------------------- menu
-  menu() {
-    const ayuda = interruptorGusto(true, "Ayuda en el menú", si => Gustos.poner({ menuOcultas: si ? Gustos.de("menuOcultas").filter(i => i !== "ayuda") : [...Gustos.de("menuOcultas"), "ayuda"] }));
-    const filas = el("ul", { class: "lista-filas lista-orden lista-gustos" });
-    const pintar = () => {
-      const orden = Gustos.menuOrden(), ocultas = Gustos.de("menuOcultas");
-      ayuda.checked = !ocultas.includes("ayuda");
-      vaciar(filas, orden.map((id, i) => {
-        const [, icono, nombre, clase] = SECCIONES.find(s => s && s[0] === id);
-        const ver = interruptorGusto(!ocultas.includes(id), `${tr("Mostrar en el menú")}: ${tr(nombre)}`,
-          si => Gustos.poner({ menuOcultas: si ? ocultas.filter(x => x !== id) : [...ocultas, id] }));
-        return filaGusto(id, icono, nombre, ver, moverFila(orden, i, nombre, nueva => Gustos.poner({ menuOrden: nueva })), clase);
-      }));
-    };
-    Gustos.alCambiar.push(pintar); pintar();
-    return [el("div", { class: "ajustes-rejilla" }, segGustos("menuNombres", "Nombre al lado del icono"), control("Ayuda en el menú", ayuda)), filas,
-      el("p", { class: "muted peq" }, "Inicio va siempre arriba, y Ayuda y Ajustes abajo. Lo que ocultes se sigue encontrando con Buscar."),
-      pieGustos(volverGustos(() => Gustos.esNormal("menu"), () => Gustos.volver("menu")))];
-  },
-  // ---------------------------------------------------------- tarjetas de Inicio
+  // ---------------------------------------------------------- Inicio
   tarjetas() {
-    const filas = editorTarjetas(() => Tarjetas.paraEditar(), d => Tarjetas.editado(d));
-    Gustos.alCambiar.push(() => filas.pintar());
-    return el("div", { class: "editor" }, Previas.crear("Así queda Inicio. Tu servidor va siempre arriba. Los avisos salen solos cuando hacen falta."), el("div", { class: "columna" }, filas,
-      pieGustos(volverGustos(() => Tarjetas.esNormal(), () => Tarjetas.volver()), boton("Ver Inicio", "inicio", "gris", () => irA("inicio")))));
+    return el("div", { class: "editor" }, Previas.crear("Toca una pieza en el dibujo o en la lista para cambiarla. Tu servidor va siempre arriba.", null, ["inicio"]),
+      el("div", { class: "columna" }, h3(0, 0, "Piezas de Inicio", el("span", { class: "acciones" }, EditorPiezas.botonAgregar("inicio"))), EditorPiezas.lista("inicio"),
+        pieGustos(volverGustos(() => Piezas.esNormal("inicio"), () => Piezas.volver("inicio")), boton("Ver Inicio", "inicio", "gris", () => irA("inicio")))));
   },
-  // ---------------------------------------------------------- franja de abajo
-  franja() {
-    const filas = el("ul", { class: "lista-filas lista-orden lista-gustos" });
-    const pintar = () => {
-      const orden = Gustos.franjaOrden(), ocultas = Gustos.de("franjaOcultas"), solo = orden.filter(i => !ocultas.includes(i));
-      vaciar(filas, orden.map((id, i) => {
-        const [, icono, nombre] = FRANJA_PIEZAS.find(p => p[0] === id);
-        const ver = interruptorGusto(!ocultas.includes(id), `${tr("Mostrar abajo")}: ${tr(nombre)}`,
-          si => Gustos.poner({ franjaOcultas: si ? ocultas.filter(x => x !== id) : [...ocultas, id] }));
-        if (solo.length === 1 && solo[0] === id) { ver.disabled = true; ver.title = tr("Siempre queda al menos uno."); }
-        return filaGusto(id, icono, nombre, ver, moverFila(orden, i, nombre, nueva => Gustos.poner({ franjaOrden: nueva })));
-      }));
-    };
-    Gustos.alCambiar.push(pintar); pintar();
-    return [filas, el("p", { class: "muted peq" }, "Siempre queda al menos uno. Los avisos (calor, se duerme, sin conexión) salen siempre."),
-      pieGustos(volverGustos(() => Gustos.esNormal("franja"), () => Gustos.volver("franja")))];
-  },
-  // ---------------------------------------------------------- barra de arriba
-  barra() {
-    const filas = el("ul", { class: "lista-filas lista-gustos" });
-    const pintar = () => {
-      const ocultos = Gustos.de("barraOcultas");
-      vaciar(filas, BARRA_PIEZAS.map(([id, , nombre]) => filaGusto(id, null, nombre, interruptorGusto(!ocultos.includes(id), `${tr("Mostrar arriba")}: ${tr(nombre)}`,
-        si => Gustos.poner({ barraOcultas: si ? ocultos.filter(x => x !== id) : [...ocultos, id] })))));
-    };
-    Gustos.alCambiar.push(pintar); pintar();
-    return [filas, el("p", { class: "muted peq" }, "El título siempre se ve. Sin Buscar, se abre igual con Ctrl+K."),
-      pieGustos(volverGustos(() => Gustos.esNormal("barra"), () => Gustos.volver("barra")))];
+  // ---------------------------------------------------------- menu, barra de arriba y franja de abajo
+  barras() {
+    const parte = (zona, titulo, ...extra) => el("section", { class: "tarjeta" }, h3(0, 0, titulo, zona === "menu" ? null : el("span", { class: "acciones" }, EditorPiezas.botonAgregar(zona))), ...extra, EditorPiezas.lista(zona));
+    return el("div", { class: "editor" }, Previas.crear("Inicio y Ajustes siempre están en el menú. Lo que ocultes se sigue encontrando con Ctrl+K. Los avisos de calor y sin conexión salen aunque quites la franja.", null, ["menu", "arriba", "abajo"]),
+      el("div", { class: "columna" },
+        parte("menu", "Menú", segGustos("menuLugar", "Dónde va"), segGustos("menuNombres", "Nombre junto al icono")),
+        parte("arriba", "Barra de arriba", el("p", { class: "muted peq" }, "Si no cabe todo, se esconde lo último.")), parte("abajo", "Franja de abajo"),
+        pieGustos(volverGustos(() => Gustos.esNormal("menu") && Piezas.esNormal("arriba", "abajo"), () => { Gustos.volver("menu"); Piezas.volver("arriba", "abajo"); }))));
   },
   // ---------------------------------------------------------- guardar, traer y volver todo
   copia() {
     const archivo = campoArchivo(".json,application/json", "Elegir archivo", "carpeta", (f, b) => this.traer(f, b));
-    const todo = volverGustos(() => Apariencia.esNormal() && Tarjetas.esNormal() && Object.keys(PARTES_GUSTOS).every(p => Gustos.esNormal(p)), () => this.volverTodo(), "Volver todo a como venía");
+    const todo = volverGustos(() => Apariencia.esNormal() && Piezas.esNormal("inicio", "arriba", "abajo") && Object.keys(PARTES_GUSTOS).every(p => Gustos.esNormal(p)), () => this.volverTodo(), "Volver todo a como venía");
     return [el("p", { class: "muted" }, "Guarda tus gustos en un archivo y tráelos en otra PC. El archivo queda en tu carpeta de Descargas."),
       el("div", { class: "ajustes-rejilla" }, el("div", { class: "ctl ancho" }, el("span", { class: "ctl-etq" }, el("span", {}, el("b", {}, "Traer de otra PC"),
         el("span", { class: "muted peq" }, "Elige el archivo que guardaste. Si algo no está bien, no cambio nada."))), el("span", { class: "ctl-valor" }, ...archivo))),
@@ -139,16 +94,16 @@ const PiezasPersonalizar = {
   },
   async volverTodo() {
     if (!await confirmar("Volver todo a como venía", "Los colores, el fondo, el menú, Inicio y las barras vuelven a como venían. El tema y el idioma se quedan.", false, "Volver a como venía")) return false;
-    Tarjetas.volver();
+    Piezas.volver("inicio", "arriba", "abajo");
     for (const p of Object.keys(PARTES_GUSTOS)) Gustos.volver(p);
     Apariencia.volver();
     aviso("Listo: todo está como venía.");
   },
   datos() {
     const img = Gustos.imagen();
-    return { blockhost: "personalizacion", version: 1,
+    return { blockhost: "personalizacion", version: 2,
       apariencia: { tema: document.body.classList.contains("oscuro") ? "oscuro" : "claro", idioma: IDIOMAS.preferido, ...Object.fromEntries(Object.keys(Apariencia.normal).map(c => [c, Apariencia.de(c)])) },
-      inicio: Tarjetas.leer(), gustos: Gustos.distintos(Gustos.todos()), ...(img ? { imagen: img } : {}) };
+      piezas: Piezas.leer(), gustos: Gustos.distintos(Gustos.todos()), ...(img ? { imagen: img } : {}) };
   },
   async guardar() {
     try {
@@ -200,11 +155,21 @@ async function imagenSeAbre(url) {
   } catch { return false; }
 }
 
+// las tarjetas de Inicio de un archivo de la 1.6 o anterior (hoy son piezas)
+function problemasTarjetasDeAntes(d) {
+  const ids = ["pc", "entrar", "jugando", "respaldo", "botones", "pasos", "mundo", "ayudantes"];
+  if (!esObjeto(d)) return ["Lo de las tarjetas de Inicio no se puede leer."];
+  const mal = Object.keys(d).filter(k => !["orden", "ocultas", "anchos"].includes(k)).map(k => `Trae algo que BlockHost no conoce: ${k.slice(0, 40)}.`);
+  if (Object.hasOwn(d, "orden") && !listaDe(d.orden, ids)) mal.push("El orden de Inicio trae tarjetas que no existen.");
+  if (Object.hasOwn(d, "ocultas") && !listaDe(d.ocultas, ids)) mal.push("Las tarjetas ocultas de Inicio no existen.");
+  if (Object.hasOwn(d, "anchos") && !(esObjeto(d.anchos) && Object.entries(d.anchos).every(([k, v]) => ids.includes(k) && ["entera", "media"].includes(v)))) mal.push("El ancho de una tarjeta de Inicio no es Entera ni Mitad.");
+  return mal;
+}
 // lo que esta mal en un archivo traido de afuera. Todo o nada: si algo esta mal no se cambia nada
 function problemasArchivoGustos(d) {
   if (!d || typeof d !== "object" || Array.isArray(d) || d.blockhost !== "personalizacion") return ["Ese archivo no es una personalización de BlockHost."];
-  if (d.version !== 1) return ["Ese archivo es de otra versión de BlockHost."];
-  const mal = Object.keys(d).filter(k => !["blockhost", "version", "apariencia", "inicio", "gustos", "imagen"].includes(k)).map(k => `Trae algo que BlockHost no conoce: ${k.slice(0, 40)}.`);
+  if (![1, 2].includes(d.version)) return ["Ese archivo es de otra versión de BlockHost."];
+  const mal = Object.keys(d).filter(k => !["blockhost", "version", "apariencia", d.version === 1 ? "inicio" : "piezas", "gustos", "imagen"].includes(k)).map(k => `Trae algo que BlockHost no conoce: ${k.slice(0, 40)}.`);
   const a = Object.hasOwn(d, "apariencia") ? d.apariencia : {};
   if (!a || typeof a !== "object" || Array.isArray(a)) mal.push("Lo de los colores y la letra no se puede leer.");
   else {
@@ -213,8 +178,9 @@ function problemasArchivoGustos(d) {
     if (Object.hasOwn(a, "idioma") && !["auto", ...Object.keys(IDIOMAS.nombres)].includes(a.idioma)) mal.push("El idioma no es ninguno de los que hay.");
     for (const c of Object.keys(OPCIONES_APARIENCIA)) if (Object.hasOwn(a, c) && !OPCIONES_APARIENCIA[c].some(([v]) => v === a[c])) mal.push("Un color, la letra, el espacio o el brillo no es ninguno de los que hay.");
   }
-  if (Object.hasOwn(d, "inicio")) mal.push(...Tarjetas.problemas(d.inicio));
-  if (Object.hasOwn(d, "gustos")) mal.push(...Gustos.problemas(d.gustos));
+  if (Object.hasOwn(d, "inicio")) mal.push(...problemasTarjetasDeAntes(d.inicio));
+  if (Object.hasOwn(d, "piezas")) mal.push(...Piezas.problemas(d.piezas));
+  if (Object.hasOwn(d, "gustos")) mal.push(...Gustos.problemas(d.gustos, d.version === 1 ? { ...REGLAS_GUSTOS, ...REGLAS_DE_ANTES } : REGLAS_GUSTOS));
   if (Object.hasOwn(d, "imagen") && !(typeof d.imagen === "string" && d.imagen.length <= IMAGEN_MAX && IMAGEN_FONDO.test(d.imagen))) mal.push("La imagen de fondo no es una imagen.");
   if (d.gustos && d.gustos.fondo === "imagen" && !Object.hasOwn(d, "imagen")) mal.push("Pide una imagen de fondo, pero no la trae.");
   return [...new Set(mal)];
@@ -226,8 +192,8 @@ function ponerArchivoGustos(d) {
   try {
     poner("tema", a.tema || "oscuro");
     for (const c of Object.keys(Apariencia.normal)) poner(c, a[c], Apariencia.normal[c]);
-    poner("inicioTarjetas", d.inicio ? JSON.stringify(d.inicio) : undefined);
-    const gustos = d.gustos && Gustos.distintos(d.gustos);
+    Piezas.escribir(d.version === 1 ? Piezas.deAntes(d.inicio, d.gustos) : Piezas.leer(d.piezas || {}));
+    const gustos = d.gustos && Gustos.distintos(Object.fromEntries(Object.entries(d.gustos).filter(([k]) => Object.hasOwn(REGLAS_GUSTOS, k))));
     poner("gustos", gustos && Object.keys(gustos).length ? JSON.stringify(gustos) : undefined);
     poner("fondoImagen", d.imagen);
   } catch (e) {
@@ -235,7 +201,7 @@ function ponerArchivoGustos(d) {
     throw e;
   }
   aplicarTema(localStorage.getItem("tema"));
-  Apariencia.aplicar(); Tarjetas.acomodar(); Gustos.aplicar();
+  Apariencia.aplicar(); Piezas.aplicar(); Gustos.aplicar();
   return a.idioma || "auto";
 }
 // el aviso de un archivo que cambio el idioma: se dice al volver a abrir

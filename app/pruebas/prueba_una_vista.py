@@ -28,7 +28,7 @@ class PruebaUnaVista(pi.ConNavegador):
 
     def test_el_orden_es_el_de_la_maqueta(self):
         with Panel() as p, self.navegador.abrir(p) as g:
-            y = [g.p.locator(INICIO + " " + s).first.bounding_box()["y"] for s in (".srv-estado", ".stats", ".lista-dirs", ".tira-respaldo")]
+            y = [g.p.locator(INICIO + " " + s).first.bounding_box()["y"] for s in (".srv-estado", ".stat", ".lista-dirs", ".tira-respaldo")]
             self.assertEqual(y, sorted(y))
             self.assertAlmostEqual(g.p.locator("#jugandoAhora").bounding_box()["y"], g.p.locator(".tarjeta:has(.lista-dirs)").bounding_box()["y"], delta=1)
 
@@ -55,7 +55,7 @@ class PruebaUnaVista(pi.ConNavegador):
         with Panel(servidor="caido") as p, self.navegador.abrir(p) as g:
             g.p.locator(INICIO + " .diag.grave").wait_for()
             self.assertEqual(g.p.locator(".lista-dirs:visible, #jugandoAhora:visible").count(), 0)
-            self.assertLess(g.p.locator(INICIO + " .diag").bounding_box()["y"], g.p.locator(INICIO + " .stats").bounding_box()["y"])
+            self.assertLess(g.p.locator(INICIO + " .diag").bounding_box()["y"], g.p.locator(INICIO + " .stat").first.bounding_box()["y"])
 
     def test_sin_conexion_ofrece_reintentar_y_prender_la_pc(self):
         with Panel(modo="remoto") as p, self.navegador.abrir(p) as g:

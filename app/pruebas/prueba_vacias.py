@@ -67,7 +67,7 @@ class PruebaInicio(pi.ConNavegador):
     def test_primero_tu_servidor_y_luego_como_va_la_pc(self):
         with Panel() as p, self.navegador.abrir(p) as g:
             alto = {k: g.p.locator(s).first.bounding_box()["y"] for k, s in (("servidor", ".hero"), ("entrar", ".lista-dirs"), ("juegan", "#jugandoAhora .chip-jug"),
-                                                                      ("tecnico", "#pag-inicio .como-va"))}
+                                                                      ("tecnico", "#pag-inicio .stat"))}
             self.assertLess(alto["servidor"], alto["tecnico"])
             self.assertLess(alto["tecnico"], min(alto["entrar"], alto["juegan"]))
             self.assertEqual(g.p.locator("#pag-inicio .stat:visible").count(), 4)

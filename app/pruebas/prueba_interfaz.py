@@ -51,7 +51,7 @@ def menu(pagina):
 
 
 # en que seccion y en que grupo esta cada pieza (js/mapa.js)
-GRUPOS = {"ajustes": {"apariencia": ("apariencia", "colores", "formas", "fondo", "tarjetas", "botones", "menu", "barra", "franja", "copia"), "version": ("version", "loader", "identidad", "chat", "todos", "archivos"), "juego": ("reglas",),
+GRUPOS = {"ajustes": {"apariencia": ("apariencia", "colores", "formas", "fondo", "tarjetas", "botones", "barras", "copia"), "version": ("version", "loader", "identidad", "chat", "todos", "archivos"), "juego": ("reglas",),
                       "memoria": ("ram", "distancias", "horarios", "dormido", "rendimiento"), "pc": ("pc", "energia", "password", "sesion"), "avisos": ("avisos", "seguridad")}}
 
 
@@ -65,7 +65,7 @@ AVANZADAS = {"loader", "distancias", "rendimiento", "todos", "archivos"}
 
 
 # Personalizar va en pestañas (js/mapa.js)
-PESTANAS = {"tarjetas": "inicio", "botones": "inicio", "menu": "barras", "barra": "barras", "franja": "barras", "copia": "temas"}
+PESTANAS = {"tarjetas": "inicio", "botones": "inicio", "barras": "barras", "copia": "temas"}
 
 
 def ajuste(pieza):
@@ -82,8 +82,8 @@ def gustos(d):
     return lambda g: (g.p.evaluate("d => Gustos.poner(d)", d), g.quieta())
 
 
-def tarjetas(d):
-    return lambda g: (g.p.evaluate("d => { Tarjetas.guardar(d); TarjetasNuevas.leidas = {}; TarjetasNuevas.cargar(); }", d), g.quieta())
+def piezas(**zonas):
+    return lambda g: (g.p.evaluate("d => { for (const [z, l] of Object.entries(d)) Piezas.poner(z, l); TarjetasNuevas.leidas = {}; TarjetasNuevas.cargar(); }", zonas), g.quieta())
 
 
 def subir(parte, nombre, tipo, datos):
@@ -163,8 +163,8 @@ PANTALLAS = (
     Pantalla("inicio", "inicio-apagado", ".diag.grave", servidor="apagado"),
     Pantalla("inicio", "inicio-vacio", ".pasos", vacio=True, angosta=True),
     Pantalla("inicio", "inicio-linux", ".lista-dirs", modo="remoto"),
-    Pantalla("inicio", "inicio-tarjetas-nuevas", ".inicio-tarjetas .dato-grande", tarjetas({"orden": ["respaldo", "mundo", "ayudantes"], "ocultas": [], "anchos": {"pc": "media"}}), modo="agente"),
-    Pantalla("inicio", "inicio-sin-tarjetas", ".inicio-solo .btn", tarjetas({"orden": [], "ocultas": ["pc", "entrar", "jugando", "botones", "pasos", "respaldo", "mundo", "ayudantes"], "anchos": {}}), angosta=True),
+    Pantalla("inicio", "inicio-tarjetas-nuevas", ".inicio-tarjetas .dato-grande", piezas(inicio=[["respaldo", 2], ["mundo", 2], ["ayudantes", 2], ["ir-consola", 1], ["cpu", 2], ["ir-mundo", 2]]), modo="agente"),
+    Pantalla("inicio", "inicio-sin-tarjetas", ".inicio-solo .btn", piezas(inicio=[]), angosta=True),
     Pantalla("inicio", "inicio-por-dormirse", "#franja .btn", modo="local", dormir_en=350),
     Pantalla("inicio", "buscador", ".buscador-res", "#buscarTodo", ("#modal .buscador input", "mod"), angosta=True),
     Pantalla("inicio", "buscador-nada", ".buscador-lista .btn", "#buscarTodo", ("#modal .buscador input", "zzqq")),
@@ -259,15 +259,18 @@ PANTALLAS = (
     Pantalla("ajustes", "ajustes-fondo", "[data-cat=fondo] .segmentos", *ajuste("fondo"), angosta=True),
     Pantalla("ajustes", "ajustes-fondo-imagen-mala", "[data-cat=fondo] .error-campo", *ajuste("fondo"), subir("fondo", "notas.txt", "text/plain", b"hola")),
     Pantalla("ajustes", "ajustes-fondo-liso-rectas", "[data-cat=fondo] .segmentos", gustos({"fondo": "liso", "esquinas": "rectas", "ancho": "amplio"}), *ajuste("fondo")),
-    Pantalla("ajustes", "ajustes-menu", "[data-cat=menu] .lista-gustos", *ajuste("menu"), angosta=True),
-    Pantalla("ajustes", "ajustes-menu-con-nombres", "[data-cat=menu] .lista-gustos", gustos({"menuNombres": "siempre", "menuOcultas": ["consola", "ayuda"], "menuOrden": ["ayudantes"]}), *ajuste("menu")),
-    Pantalla("ajustes", "ajustes-tarjetas", "[data-cat=tarjetas] .lista-gustos", *ajuste("tarjetas"), angosta=True),
+    Pantalla("ajustes", "ajustes-barras", "[data-cat=barras] .piezas", *ajuste("barras"), angosta=True),
+    Pantalla("ajustes", "ajustes-menu-con-nombres", "[data-cat=barras] .piezas", gustos({"menuNombres": "siempre", "menuOcultas": ["consola", "ayuda"], "menuOrden": ["ayudantes"]}), *ajuste("barras")),
+    Pantalla("ajustes", "ajustes-menu-abajo", "[data-cat=barras] .elegida", gustos({"menuLugar": "abajo"}), *ajuste("barras"), "[data-zona=abajo] [data-id=cpu] .nombre", angosta=True),
+    Pantalla("ajustes", "ajustes-menu-arriba", "[data-cat=barras] .piezas", gustos({"menuLugar": "arriba", "menuNombres": "siempre"}), *ajuste("barras"), angosta=True),
+    Pantalla("ajustes", "ajustes-tarjetas", "[data-cat=tarjetas] .piezas", *ajuste("tarjetas"), angosta=True),
+    Pantalla("ajustes", "ajustes-pieza-abierta", "[data-cat=tarjetas] .elegida", *ajuste("tarjetas"), "[data-zona=inicio] [data-id=cpu] .nombre", angosta=True),
+    Pantalla("ajustes", "ajustes-agregar-pieza", "#modal .catalogo", *ajuste("tarjetas"), "[data-agregar=inicio]", angosta=True),
+    Pantalla("ajustes", "ajustes-agregar-arriba", "#modal .catalogo", *ajuste("barras"), "[data-agregar=arriba]"),
     Pantalla("ajustes", "ajustes-botones", "[data-cat=botones] .fila-item", *ajuste("botones"), botones=BOTONES, angosta=True),
     Pantalla("ajustes", "ajustes-crear-boton", VENTANA, *ajuste("botones"), "[data-cat=botones] .pie-cat .btn"),
-    Pantalla("ajustes", "ajustes-franja", "[data-cat=franja] .lista-gustos", *ajuste("franja")),
-    Pantalla("ajustes", "ajustes-franja-un-dato", "#franja .franja-datos", gustos({"franjaOcultas": ["jugadores", "estado", "procesador", "memoria", "disco"]}), *ajuste("franja")),
-    Pantalla("ajustes", "ajustes-barra", "[data-cat=barra] .lista-gustos", *ajuste("barra")),
-    Pantalla("ajustes", "ajustes-barra-vacia", "#tituloPag", gustos({"barraOcultas": ["buscar", "conexion", "hora", "estado", "prender"]}), *ajuste("barra"), angosta=True),
+    Pantalla("ajustes", "ajustes-franja-un-dato", "#franja .franja-datos", piezas(abajo=["hace"]), *ajuste("barras")),
+    Pantalla("ajustes", "ajustes-barra-vacia", "#tituloPag", piezas(arriba=[], abajo=[]), *ajuste("barras"), angosta=True),
     Pantalla("ajustes", "ajustes-copia", "[data-cat=copia] .pie-cat", *ajuste("copia"), angosta=True),
     Pantalla("ajustes", "ajustes-copia-mala", "[data-cat=copia] .error-campo", *ajuste("copia"), subir("copia", "gustos.json", "application/json", b'{"blockhost": "personalizacion", "version": 1, "gustos": {"fondo": "rayas"}}')),
     Pantalla("ajustes", "ajustes-chat", "[data-cat=chat] input", *ajuste("chat")),

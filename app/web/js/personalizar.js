@@ -6,12 +6,8 @@
 
 const MENU_FIJAS = ["inicio", "ajustes"];          // ni se ocultan ni se mueven
 const MENU_ABAJO = ["ayuda", "ajustes"];           // siempre al final; Ayuda si se puede ocultar
-// (id, donde esta, nombre)
-const BARRA_PIEZAS = [["buscar", "#buscarTodo", "Buscar"], ["conexion", "#infoConexion", "Servidor abierto"], ["hora", "#infoHora", "Hora"],
-  ["estado", "#estadoSrv", "Estado del servidor"], ["prender", "#accionSrv", "Prender y apagar"]];
-const FRANJA_PIEZAS = [["jugadores", "jugadores", "Jugadores"], ["estado", "grafica", "Cómo va el juego"], ["procesador", "cpu", "Procesador"],
-  ["memoria", "ram", "Memoria"], ["disco", "disco", "Disco"], ["respaldo", "guardar", "Último respaldo"]];
 const OPCIONES_GUSTOS = {
+  menuLugar: [["izquierda", "A la izquierda"], ["arriba", "Arriba"], ["abajo", "Abajo"]],
   menuNombres: [["auto", "Automático"], ["siempre", "Siempre"], ["nunca", "Nunca"]],
   fondo: [["cielo", "Normal"], ["liso", "Liso"], ["degradado", "Degradado"], ["cuadricula", "Cuadrícula"], ["puntos", "Puntos"], ["imagen", "Tu imagen"]],
   botonForma: [["solido", "Sólidos"], ["contorno", "Solo el borde"], ["relieve", "Con relieve"]],
@@ -43,9 +39,7 @@ const REGLAS_GUSTOS = {
   menuOrden: [[], v => listaDe(v, menuMovibles()), "El orden del menú trae secciones que no existen."],
   menuOcultas: [[], v => listaDe(v, menuOcultables()), "Inicio y Ajustes siempre están en el menú."],
   menuNombres: ["auto", deOpciones("menuNombres"), "La forma del menú no es ninguna de las que hay."],
-  barraOcultas: [[], v => listaDe(v, BARRA_PIEZAS.map(p => p[0])), "La barra de arriba trae algo que no existe."],
-  franjaOrden: [[], v => listaDe(v, FRANJA_PIEZAS.map(p => p[0])), "El orden de la franja de abajo trae datos que no existen."],
-  franjaOcultas: [[], v => listaDe(v, FRANJA_PIEZAS.map(p => p[0])) && v.length < FRANJA_PIEZAS.length, "La franja de abajo necesita al menos un dato."],
+  menuLugar: ["izquierda", deOpciones("menuLugar"), "El lugar del menú no es ninguno de los que hay."],
   fondo: ["cielo", deOpciones("fondo"), "El fondo no es ninguno de los que hay."],
   esquinas: ["redondas", deOpciones("esquinas"), "Las esquinas no son ninguna de las que hay."],
   movimiento: ["normal", deOpciones("movimiento"), "El movimiento no es ninguno de los que hay."],
@@ -58,9 +52,15 @@ const REGLAS_GUSTOS = {
   iconos: ["tecnico", deOpciones("iconos"), "Los iconos no son ninguno de los que hay."],
   tipo: ["onest", deOpciones("tipo"), "La letra no es ninguna de las que hay."]
 };
+// lo que se guardaba hasta la 1.6 (hoy son piezas, piezas.js). Se sigue leyendo de los archivos de esas versiones
+const BARRA_DE_ANTES = ["buscar", "conexion", "hora", "estado", "prender"], FRANJA_DE_ANTES = ["jugadores", "estado", "procesador", "memoria", "disco", "respaldo"];
+const REGLAS_DE_ANTES = {
+  barraOcultas: [[], v => listaDe(v, BARRA_DE_ANTES), "La barra de arriba trae algo que no existe."],
+  franjaOrden: [[], v => listaDe(v, FRANJA_DE_ANTES), "El orden de la franja de abajo trae datos que no existen."],
+  franjaOcultas: [[], v => listaDe(v, FRANJA_DE_ANTES) && v.length < FRANJA_DE_ANTES.length, "La franja de abajo necesita al menos un dato."]
+};
 // lo de cada parte de la pantalla, para su boton "Volver a como venía"
-const PARTES_GUSTOS = { apariencia: ["color", "esquinas"], colores: ["colores"], formas: ["botonForma", "botonEsquinas", "tarjeta", "iconos", "tipo"], fondo: ["fondo", "movimiento", "ancho"], menu: ["menuOrden", "menuOcultas", "menuNombres"],
-  franja: ["franjaOrden", "franjaOcultas"], barra: ["barraOcultas"] };
+const PARTES_GUSTOS = { apariencia: ["color", "esquinas"], colores: ["colores"], formas: ["botonForma", "botonEsquinas", "tarjeta", "iconos", "tipo"], fondo: ["fondo", "movimiento", "ancho"], menu: ["menuLugar", "menuOrden", "menuOcultas", "menuNombres"] };
 
 const Gustos = {
   alCambiar: [],
@@ -73,10 +73,10 @@ const Gustos = {
   },
   de(clave) { return this.todos()[clave]; },
   // que esta mal en `d` (de un archivo): todo o nada, asi que se dice todo
-  problemas(d) {
+  problemas(d, reglas = REGLAS_GUSTOS) {
     if (!d || typeof d !== "object" || Array.isArray(d)) return ["Lo de la personalización no se puede leer."];
-    const mal = Object.keys(d).filter(k => !Object.hasOwn(REGLAS_GUSTOS, k)).map(k => `Trae algo que BlockHost no conoce: ${k}.`);
-    for (const [k, [, sirve, texto]] of Object.entries(REGLAS_GUSTOS)) if (Object.hasOwn(d, k) && !sirve(d[k])) mal.push(texto);
+    const mal = Object.keys(d).filter(k => !Object.hasOwn(reglas, k)).map(k => `Trae algo que BlockHost no conoce: ${k.slice(0, 40)}.`);
+    for (const [k, [, sirve, texto]] of Object.entries(reglas)) if (Object.hasOwn(d, k) && !sirve(d[k])) mal.push(texto);
     return mal;
   },
   // `cambios`: { clave: valor }. Lo que queda igual que de fabrica no se guarda
@@ -90,8 +90,6 @@ const Gustos = {
   volver(parte) { this.poner(Object.fromEntries(PARTES_GUSTOS[parte].map(k => [k, REGLAS_GUSTOS[k][0]]))); if (parte === "fondo") this.quitarImagen(); },
   esNormal(parte) { const d = this.todos(); return PARTES_GUSTOS[parte].every(k => JSON.stringify(d[k]) === JSON.stringify(REGLAS_GUSTOS[k][0])) && (parte !== "fondo" || !this.imagen()); },
   menuOrden() { const o = this.de("menuOrden"); return [...o, ...menuMovibles().filter(i => !o.includes(i))]; },
-  franja() { const d = this.todos(), o = [...d.franjaOrden, ...FRANJA_PIEZAS.map(p => p[0]).filter(i => !d.franjaOrden.includes(i))]; return o.filter(i => !d.franjaOcultas.includes(i)); },
-  franjaOrden() { const o = this.de("franjaOrden"); return [...o, ...FRANJA_PIEZAS.map(p => p[0]).filter(i => !o.includes(i))]; },
   imagen() { const v = localStorage.getItem("fondoImagen"); return v && v.length <= IMAGEN_MAX && IMAGEN_FONDO.test(v) ? v : ""; },
   ponerImagen(v) {
     if (!IMAGEN_FONDO.test(v) || v.length > IMAGEN_MAX) throw new Error("mala");
@@ -106,27 +104,22 @@ const Gustos = {
   aplicar() {
     this.aplicarCuerpo();
     if ($("#menu [data-pag=inicio]")) this.aplicarMenu();
-    this.aplicarBarra();
-    if (typeof Franja !== "undefined") Franja.pintar();
     this.alCambiar.forEach(f => f());
   },
   // un data-... en <body> que solo cambia tokens de app.css; lo de fabrica no pone nada
   aplicarCuerpo() {
     const d = this.todos(), b = document.body, imagen = d.fondo === "imagen" ? this.imagen() : "";
-    const datos = { fondo: imagen || d.fondo !== "imagen" ? d.fondo : "cielo", nombres: d.menuNombres,
+    const datos = { fondo: imagen || d.fondo !== "imagen" ? d.fondo : "cielo", nombres: d.menuNombres, menu: d.menuLugar,
       ...Object.fromEntries(["esquinas", "movimiento", "ancho", "botonForma", "botonEsquinas", "tarjeta", "iconos", "tipo"].map(k => [k, d[k]])) };
-    for (const [k, v] of Object.entries(datos)) if (v === REGLAS_GUSTOS[k === "nombres" ? "menuNombres" : k][0]) delete b.dataset[k]; else b.dataset[k] = v;
+    for (const [k, v] of Object.entries(datos)) if (v === REGLAS_GUSTOS[{ nombres: "menuNombres", menu: "menuLugar" }[k] || k][0]) delete b.dataset[k]; else b.dataset[k] = v;
     if (imagen) b.style.setProperty("--fondo-imagen", `url("${imagen}")`); else b.style.removeProperty("--fondo-imagen");
     this.aplicarColor();
   },
   aplicarMenu() {
     const menu = $("#menu"), boton = id => menu.querySelector(`button[data-pag=${id}]`), ocultas = this.de("menuOcultas");
     menu.append(boton("inicio"), ...this.menuOrden().map(boton), menu.querySelector(".espacio"), ...MENU_ABAJO.map(boton));
+    for (const id of [...MENU_FIJAS, ...menuOcultables()]) boton(id).dataset.pieza = "menu/" + id;
     for (const id of menuOcultables()) boton(id).classList.toggle("por-gusto", ocultas.includes(id));
-  },
-  aplicarBarra() {
-    const ocultos = this.de("barraOcultas");
-    for (const [id, donde] of BARRA_PIEZAS) { const e = $(donde); if (e) e.classList.toggle("por-gusto", ocultos.includes(id)); }
   },
   // ---------------------------------------------------------- color propio
   // el color elegido, ajustado a este tema hasta que todo se lea (WCAG 4.5:1). `ajustado`: si hubo que cambiarlo

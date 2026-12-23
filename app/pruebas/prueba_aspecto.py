@@ -99,6 +99,7 @@ class PruebaFormas(pi.ConNavegador):
                     g.p.evaluate("irA('inicio')")
                     vistas.add(g.p.evaluate(ver, MIRA[clave]))
                 self.assertEqual(len(vistas), len(opciones), clave)
+            g.quieta()
             self.assertEqual(g.problemas(), [])
 
     def test_letra_y_forma_no_cortan_nada_en_la_ventana_mas_chica(self):

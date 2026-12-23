@@ -5,10 +5,11 @@
 const PREVIA_ANCHO = 1280;          // como en .previa-marco iframe (app.css)
 const Previas = {
   vivas: new Set(),
+  // `zonas`: las partes cuyas piezas se eligen tocandolas en el dibujo (piezas-editor.js)
   // `nota`: lo que se dice debajo. `poner(cuerpo)`: cambios solo de esta vista (un tema que todavia no se acepto)
-  crear(nota, poner) {
-    const marco = el("iframe", { title: "Así queda Inicio", tabindex: "-1", "aria-hidden": "true" }), caja = el("div", { class: "previa-marco" }, marco);
-    const previa = { marco, caja, poner, nodo: el("div", { class: "previa" }, caja, nota ? el("p", { class: "muted peq" }, nota) : null) };
+  crear(nota, poner, zonas) {
+    const marco = el("iframe", { title: "Así queda Inicio", tabindex: "-1", "aria-hidden": "true" }), caja = el("div", { class: "previa-marco" + (zonas ? " se-elige" : "") }, marco);
+    const previa = { marco, caja, poner, zonas, nodo: el("div", { class: "previa" }, caja, nota ? el("p", { class: "muted peq" }, nota) : null) };
     previa.mide = new ResizeObserver(() => this.escalar(previa));
     previa.mide.observe(caja);
     this.vivas.add(previa);
@@ -37,7 +38,11 @@ const Previas = {
       const hoja = doc.createElement("link");
       hoja.rel = "stylesheet"; hoja.href = "/app.css";
       doc.head.append(hoja);
-      doc.addEventListener("click", ev => ev.preventDefault(), true);
+      doc.addEventListener("click", ev => {
+        ev.preventDefault(); ev.stopPropagation();
+        const pieza = previa.zonas && ev.target.closest("[data-pieza]");
+        if (pieza) EditorPiezas.elegirDelDibujo(pieza.dataset.pieza, previa.zonas);
+      }, true);
     }
     doc.documentElement.lang = document.documentElement.lang;
     const cuerpo = doc.body, de = document.body;
@@ -47,6 +52,11 @@ const Previas = {
     cuerpo.style.cssText = de.style.cssText;
     cuerpo.classList.add("en-previa");
     cuerpo.replaceChildren(this.copia());
+    if (previa.zonas) {
+      cuerpo.classList.add("se-elige");
+      const elegida = EditorPiezas.elegida && previa.zonas.includes(EditorPiezas.elegida.split("/")[0]) && cuerpo.querySelector(`[data-pieza="${EditorPiezas.elegida}"]`);
+      if (elegida) elegida.classList.add("elegida");
+    }
     if (previa.poner) previa.poner(cuerpo);
     this.escalar(previa);
   }

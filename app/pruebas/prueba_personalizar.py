@@ -26,7 +26,7 @@ MENU_VISIBLE = "() => [...document.querySelectorAll('#menu button[data-pag]')].f
 FIJO = """() => ({ logo: document.querySelector('.riel-logo[alt=BlockHost]').checkVisibility(),
   inicio: document.querySelector('#menu [data-pag=inicio]').checkVisibility(), ajustes: document.querySelector('#menu [data-pag=ajustes]').checkVisibility(),
   titulo: document.querySelector('#tituloPag').checkVisibility(), avisos: !!document.querySelector('#avisos') })"""
-GUARDADO = "() => Object.fromEntries(['tema', 'idioma', 'acento', 'letra', 'espacio', 'aero', 'estilo', 'inicioTarjetas', 'gustos', 'fondoImagen'].map(k => [k, localStorage.getItem(k)]))"
+GUARDADO = "() => Object.fromEntries(['tema', 'idioma', 'acento', 'letra', 'espacio', 'aero', 'estilo', 'piezas', 'gustos', 'fondoImagen'].map(k => [k, localStorage.getItem(k)]))"
 # las tarjetas de Inicio llenan cada renglon: ninguna queda a medias junto a un hueco, ninguna se sale
 HUECOS_INICIO = """() => { const g = document.querySelector('.inicio-tarjetas'), borde = g.getBoundingClientRect(), filas = {};
   for (const c of g.children) if (c.checkVisibility()) { const r = c.getBoundingClientRect(); (filas[Math.round(r.top)] ??= []).push(r); }
@@ -42,7 +42,7 @@ TITULO_CORTADO = "() => { const t = document.querySelector('#tituloPag'); return
 # el color ya calculado de cada letra (color-mix incluido): se pinta en un elemento y se lee como rgb
 LETRAS = """() => ['--texto', '--suave', '--tenue'].map(t => { const e = document.createElement('span'); e.style.color = `var(${t})`; document.body.append(e);
   const c = getComputedStyle(e).color; e.remove(); return c; })"""
-TODOS_FRANJA = ["jugadores", "estado", "procesador", "memoria", "disco", "respaldo"]
+TODOS_FRANJA = ["gente", "ritmo", "cpu", "ram", "temp", "disco", "hace", "hora"]
 
 
 def color_css(texto):
@@ -63,6 +63,10 @@ def bueno(**cambios):
          "gustos": {"menuOrden": ["consola"], "menuOcultas": ["mundo"], "fondo": "degradado", "esquinas": "rectas", "franjaOcultas": ["disco"], "barraOcultas": ["hora"]}}
     return {**d, **cambios}
 
+
+
+def nuevo(**cambios):
+    return {"blockhost": "personalizacion", "version": 2, "apariencia": {"tema": "claro"}, "piezas": {"inicio": [["mundo", 4]], "abajo": []}, "gustos": {"menuLugar": "abajo"}, **cambios}
 
 
 PIXELES = """async b => { const d = Uint8Array.from(atob(b), c => c.charCodeAt(0)); const f = await createImageBitmap(new Blob([d], { type: 'image/png' }));
@@ -92,10 +96,11 @@ class PruebaMenu(ConPersonalizar):
         with Panel() as p, self.navegador.abrir(p) as g:
             self.abrir_personalizar(g, "menu")
             g.tocar("[aria-label='Mostrar en el menú: Mundo']")
+            g.tocar("[data-zona=menu] [data-id=consola] .nombre")
             for _ in range(4):
-                g.tocar("[data-cat=menu] [aria-label='Subir: Consola']")
-            self.assertTrue(g.p.locator("[data-cat=menu] [aria-label='Subir: Consola']").is_disabled())
-            g.tocar("[aria-label='Ayuda en el menú']")
+                g.tocar("[data-zona=menu] [aria-label='Subir: Consola']")
+            self.assertTrue(g.p.locator("[data-zona=menu] [aria-label='Subir: Consola']").is_disabled())
+            g.tocar("[aria-label='Mostrar en el menú: Ayuda']")
             esperado = ["inicio", "consola", "jugadores", "contenido", "deshacer", "ayudantes", "ajustes"]
             self.assertEqual(g.p.evaluate(MENU_VISIBLE), esperado)
             with g.p.expect_navigation():
@@ -132,26 +137,9 @@ class PruebaMenu(ConPersonalizar):
 
 # ---------------------------------------------------------------- 8: tarjetas de Inicio
 class PruebaInicio(ConPersonalizar):
-    def test_cualquier_orden_y_ancho_sin_huecos(self):
-        azar = random.Random(4)
-        ids = ["pc", "entrar", "jugando", "botones", "respaldo", "mundo"]          # Primeros pasos ya hechos: esa no tiene nada que mostrar
-        for tamano in (MINIMA, pi.ANGOSTA):
-            with Panel(botones=pi.BOTONES) as p, self.navegador.abrir(p, tamano=tamano) as g:
-                for vuelta in range(8):
-                    orden = azar.sample(ids, len(ids))
-                    anchos = {i: azar.choice(["entera", "media"]) for i in ids}
-                    ocultas = azar.sample(ids, azar.randint(0, 3))
-                    with self.subTest(tamano=tamano, vuelta=vuelta, orden=orden, anchos=anchos, ocultas=ocultas):
-                        g.p.evaluate("d => Tarjetas.guardar(d)", {"orden": orden, "ocultas": ocultas, "anchos": anchos})
-                        g.quieta()
-                        vistas = g.p.evaluate("() => [...document.querySelector('.inicio-tarjetas').children].filter(c => c.checkVisibility()).length")
-                        self.assertEqual(vistas, len(ids) - len(ocultas))
-                        self.assertEqual(g.p.evaluate(HUECOS_INICIO), [])
-                        self.assertEqual(g.problemas(), [])
-
     def test_las_nuevas_muestran_lo_suyo_y_el_respaldo_se_hace(self):
         with Panel() as p, self.navegador.abrir(p) as g:
-            g.p.evaluate("Tarjetas.guardar({ orden: ['respaldo', 'mundo'], ocultas: [], anchos: {} })")
+            g.p.evaluate("Piezas.poner('inicio', [['respaldo', 4], ['mundo', 2]])")
             g.p.evaluate("TarjetasNuevas.leidas = {}; TarjetasNuevas.cargar()")
             mundo = g.p.locator(".inicio-tarjetas .tarjeta:has(h2:text-is('Mundo')) .dato-grande")
             mundo.wait_for()
@@ -164,11 +152,11 @@ class PruebaInicio(ConPersonalizar):
 
     def test_quien_solo_mira_no_hace_respaldos_y_ayudantes_solo_el_dueno(self):
         with Panel(modo="agente", permiso="mirar") as p, self.navegador.abrir(p) as g:
-            g.p.evaluate("Tarjetas.guardar({ orden: ['respaldo', 'ayudantes'], ocultas: [], anchos: {} })")
+            g.p.evaluate("Piezas.poner('inicio', [['respaldo', 4], ['ayudantes', 2]])")
             self.assertFalse(g.p.locator(".inicio-tarjetas .btn:has-text('Respaldar ahora')").is_visible())
             self.assertFalse(g.p.locator(".inicio-tarjetas .tarjeta:has(h2:text-is('Ayudantes conectados'))").is_visible())
         with Panel(modo="agente") as p, self.navegador.abrir(p) as g:
-            g.p.evaluate("Tarjetas.guardar({ orden: ['ayudantes'], ocultas: [], anchos: {} }); TarjetasNuevas.leidas = {}; TarjetasNuevas.cargar()")
+            g.p.evaluate("Piezas.poner('inicio', [['ayudantes', 2]]); TarjetasNuevas.leidas = {}; TarjetasNuevas.cargar()")
             tarjeta = g.p.locator(".inicio-tarjetas .tarjeta:has(h2:text-is('Ayudantes conectados'))")
             tarjeta.locator(".fila-item").first.wait_for()
             self.assertEqual(tarjeta.locator(".fila-item").count(), len([x for x in p.pcs if x["id"] != "local"]))
@@ -185,26 +173,16 @@ class PruebaFranjaYBarra(ConPersonalizar):
                     g.p.locator("#franja .franja-datos").wait_for()
                     for n in range(1, len(TODOS_FRANJA) + 1):
                         for si in itertools.combinations(TODOS_FRANJA, n):
-                            g.p.evaluate("o => Gustos.poner({ franjaOcultas: o })", [x for x in TODOS_FRANJA if x not in si])
+                            g.p.evaluate("o => Piezas.poner('abajo', o)", list(si))
                             self.assertEqual(g.p.evaluate(FRANJA_CORTA), [], si)
-                            self.assertEqual(g.p.evaluate("document.querySelectorAll('#franja .franja-datos > :not(.espacio)').length") >= 1, True)
+                            self.assertEqual(g.p.locator("#franja").is_visible(), si != ("temp",))          # esta PC no dice la temperatura: sola no hay nada que mostrar
                     self.assertEqual(g.problemas(), [])
-
-    def test_la_franja_nunca_queda_vacia(self):
-        with Panel() as p, self.navegador.abrir(p) as g:
-            g.p.evaluate("localStorage.setItem('gustos', JSON.stringify({ franjaOcultas: ['jugadores', 'estado', 'procesador', 'memoria', 'disco', 'respaldo'] })); Gustos.aplicar()")
-            self.assertEqual(g.p.evaluate("Gustos.franja().length"), 6)       # dato imposible: queda como venia
-            self.abrir_personalizar(g, "franja")
-            for nombre in ("Jugadores", "Cómo va el juego", "Procesador", "Memoria", "Disco"):
-                g.tocar(f"[aria-label='Mostrar abajo: {nombre}']")
-            self.assertTrue(g.p.locator("[aria-label='Mostrar abajo: Último respaldo']").is_disabled())
-            self.assertEqual(g.p.evaluate("Gustos.franja()"), ["respaldo"])
 
     def test_la_barra_con_todo_o_nada_no_corta_el_titulo(self):
         for idioma in ("es", "en", "pt"):
             for ocultos in ([], ["buscar", "conexion", "hora", "estado", "prender"]):
                 with self.subTest(idioma=idioma, ocultos=ocultos), Panel() as p, self.navegador.abrir(p, idioma=idioma, tamano=MINIMA) as g:
-                    g.p.evaluate("o => { Apariencia.poner('letra', 'enorme'); Gustos.poner({ barraOcultas: o }); }", ocultos)
+                    g.p.evaluate("o => { Apariencia.poner('letra', 'enorme'); Piezas.poner('arriba', PIEZAS_NORMAL.arriba.filter(i => !o.includes(i))); }", ocultos)
                     for lugar in ("inicio", "jugadores/estadisticas", PERSONALIZAR):
                         g.p.evaluate("r => irA(r)", lugar)
                         g.quieta()
@@ -308,9 +286,9 @@ class PruebaColores(ConPersonalizar):
 
     def test_volver_a_como_venia_en_cada_parte(self):
         with Panel() as p, self.navegador.abrir(p) as g:
-            g.p.evaluate("Gustos.poner({ fondo: 'liso', ancho: 'amplio', menuNombres: 'nunca', menuOcultas: ['consola'], franjaOcultas: ['disco'], barraOcultas: ['hora'], esquinas: 'rectas', color: '#ff0000' })")
+            g.p.evaluate("Gustos.poner({ fondo: 'liso', ancho: 'amplio', menuNombres: 'nunca', menuOcultas: ['consola'], esquinas: 'rectas', color: '#ff0000' })")
             self.abrir_personalizar(g)
-            for parte in ("fondo", "menu", "franja", "barra", "apariencia"):
+            for parte in ("fondo", "barras", "apariencia"):
                 with self.subTest(parte):
                     self.abrir_personalizar(g, parte)
                     b = g.p.locator(f"[data-cat={parte}] .pie-cat .btn").first
@@ -325,7 +303,7 @@ class PruebaColores(ConPersonalizar):
 class PruebaArchivo(ConPersonalizar):
     def test_guardar_y_traer_en_otra_pc(self):
         with Panel() as p, self.navegador.abrir(p) as g:
-            g.p.evaluate("d => { Gustos.poner(d); Apariencia.poner('acento', 'rosa'); Tarjetas.guardar({ orden: ['mundo'], ocultas: ['entrar'], anchos: { pc: 'media' } }); }",
+            g.p.evaluate("d => { Gustos.poner(d); Apariencia.poner('acento', 'rosa'); Piezas.poner('inicio', [['mundo', 4], ['cpu', 2]]); Piezas.poner('abajo', []); }",
                          {"menuOcultas": ["consola"], "fondo": "liso", "color": "#336699"})
             self.abrir_personalizar(g, "copia")
             g.tocar("[data-cat=copia] .btn:has-text('Guardar en un archivo')")
@@ -339,11 +317,23 @@ class PruebaArchivo(ConPersonalizar):
             self.traer(g, datos)
             g.p.locator("#avisos", has_text="trajiste").wait_for()
             ahora = g.p.evaluate(GUARDADO)
-            quitar = lambda d: {k: v for k, v in d.items() if k not in ("idioma", "inicioTarjetas")}
+            quitar = lambda d: {k: v for k, v in d.items() if k != "idioma"}
             self.assertEqual(quitar(ahora), quitar(esta))
-            self.assertEqual(g.p.evaluate("Tarjetas.leer()"), datos["inicio"])
+            self.assertEqual(g.p.evaluate("Piezas.leer()"), datos["piezas"])
             self.assertNotIn("consola", g.p.evaluate(MENU_VISIBLE))
             self.assertEqual(g.p.evaluate("[document.body.dataset.fondo, document.body.dataset.acento]"), ["liso", "propio"])
+            self.assertEqual(g.problemas(), [])
+
+    def test_un_archivo_de_la_1_6_sigue_valiendo(self):
+        with Panel() as p, self.navegador.abrir(p) as g:
+            self.abrir_personalizar(g, "copia")
+            self.traer(g, bueno())
+            g.p.locator("#avisos", has_text="trajiste").wait_for()
+            d = g.p.evaluate("Piezas.leer()")
+            self.assertEqual(d["inicio"][:5], [["mundo", 2], ["cpu", 1], ["ram", 1], ["temp", 1], ["disco", 1]])
+            self.assertNotIn("pasos", [i for i, _ in d["inicio"]])
+            self.assertEqual((d["arriba"], "disco" in d["abajo"]), (["buscar", "conexion", "estado", "prender"], False))
+            self.assertEqual(g.p.evaluate("Object.keys(JSON.parse(localStorage.getItem('gustos'))).sort()"), ["esquinas", "fondo", "menuOcultas", "menuOrden"])
             self.assertEqual(g.problemas(), [])
 
     def test_un_archivo_malo_no_cambia_nada(self):
@@ -361,6 +351,10 @@ class PruebaArchivo(ConPersonalizar):
             "clave enorme": bueno(**{"x" * 5000: 1}),
             "tarjeta que no existe": bueno(inicio={"orden": ["pc", "virus"]}),
             "ancho raro": bueno(inicio={"anchos": {"pc": "gigante"}}),
+            "piezas que no son lista": {**nuevo(), "piezas": {"abajo": "cpu"}},
+            "tamaño raro": {**nuevo(), "piezas": {"inicio": [["cpu", 3]]}},
+            "zona rara": {**nuevo(), "piezas": {"techo": []}},
+            "lo de antes en uno nuevo": {**nuevo(), "gustos": {"barraOcultas": ["hora"]}},
             "lista con numeros": bueno(gustos={"menuOrden": [1, 2]}),
             "tema raro": bueno(apariencia={"tema": "rojo"}),
             "otra version": bueno(version=99),
@@ -385,7 +379,7 @@ class PruebaArchivo(ConPersonalizar):
 
     def test_volver_todo_pregunta_y_deja_tema_e_idioma(self):
         with Panel() as p, self.navegador.abrir(p, "claro") as g:
-            g.p.evaluate("Gustos.poner({ fondo: 'liso', barraOcultas: ['hora'] }); Apariencia.poner('acento', 'rosa'); Tarjetas.guardar({ orden: ['mundo'], ocultas: [], anchos: {} })")
+            g.p.evaluate("Gustos.poner({ fondo: 'liso' }); Apariencia.poner('acento', 'rosa'); Piezas.poner('inicio', [['mundo', 2]]); Piezas.poner('arriba', [])")
             self.abrir_personalizar(g, "copia")
             g.tocar("[data-cat=copia] .btn:has-text('Volver todo a como venía')")
             g.p.locator("#modal").wait_for()
@@ -393,7 +387,7 @@ class PruebaArchivo(ConPersonalizar):
             self.assertEqual(g.p.evaluate("localStorage.getItem('acento')"), "rosa")
             g.tocar("[data-cat=copia] .btn:has-text('Volver todo a como venía')")
             g.tocar("#modal .botones .btn:has-text('Volver a como venía')")
-            self.assertEqual(g.p.evaluate("[localStorage.getItem('gustos'), localStorage.getItem('acento'), localStorage.getItem('inicioTarjetas'), localStorage.getItem('tema')]"),
+            self.assertEqual(g.p.evaluate("[localStorage.getItem('gustos'), localStorage.getItem('acento'), localStorage.getItem('piezas'), localStorage.getItem('tema')]"),
                              [None, None, None, "claro"])
             self.assertEqual(g.problemas(), [])
 
@@ -416,7 +410,7 @@ class PruebaGuardarArchivo(unittest.TestCase):
             self.assertEqual(json.load(f), bueno())
 
     def test_lo_que_no_es_una_personalizacion_no_se_guarda(self):
-        for malo in (None, [], "hola", {"blockhost": "otra"}, bueno(version=2), bueno(extra=1), bueno(imagen="x" * (4 * 1024 * 1024 + 1)),
+        for malo in (None, [], "hola", {"blockhost": "otra"}, bueno(version=3), bueno(extra=1), bueno(imagen="x" * (4 * 1024 * 1024 + 1)),
                      bueno(imagen="data:image/svg+xml;base64,PHN2Zz48L3N2Zz4="), bueno(imagen=["no"])):
             with self.subTest(str(malo)[:40]), self.assertRaises(ValueError):
                 self.gustos.guardar(malo, self.carpeta)

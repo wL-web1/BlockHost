@@ -316,9 +316,14 @@ Asi no hacen falta reglas especiales por tema para cada caso.
   preguntar; con gente, una sola pregunta. Lo que borra o pierde datos pregunta siempre. Un trabajo largo
   sale en `conAvance()`: titulo, pasos y barra. La barra solo sale con un porcentaje medido de verdad
   (`/api/avance`); si no se puede medir, van solo los pasos.
-- **Inicio a tu gusto** (`js/tarjetas.js`): tu servidor y los problemas van siempre arriba; debajo,
-  `.inicio-tarjetas` con lo que la persona eligio y en su orden (`localStorage`, en esta PC). `.media` = cabe otra
-  al lado; sola, ocupa el renglon. Una tarjeta nueva se agrega a `TARJETAS` y a `Tarjetas.crear()`.
+- **Piezas** (`js/piezas.js`): todo lo que se pone, se quita o se mueve en Inicio, en la barra de arriba y en la franja de abajo sale de
+  una sola lista, `PIEZAS`: nombre, icono, donde cabe y sus tamaños (chica, mitad, entera). En Inicio, tu servidor y los problemas van
+  siempre arriba; debajo, `.inicio-tarjetas`: cada pieza crece hasta llenar su renglon, asi que nunca queda un hueco. Una pieza nueva se
+  agrega a `PIEZAS` y a `Tarjetas.crear()` (o a `Franja.dato()` si es un dato). Los avisos (calor, se duerme, sin conexion) no son piezas:
+  salen siempre. La lista para ordenarlas es `EditorPiezas.lista(zona)`: raton, flechas y botones.
+- **Menu a la izquierda, arriba o abajo** (`body[data-menu]`): acostado mide `--riel-alto`; lo que use `100vh` tiene que restarlo.
+- **Botones, tarjetas, iconos y letra** (`js/aspecto.js`): cada opcion es un `data-...` en `<body>` que solo cambia reglas de `app.css`. Los
+  colores propios pasan por `js/paleta.js`, que los corrige hasta que todo se lea.
   Las filas que se ordenan llevan flechas (`moverFila()`), no se arrastran: asi sirven con teclado.
 - **Tus botones** (`js/botones.js`): todos iguales y grises, con el nombre que les puso la persona (no se traduce).
 - **Avisos** (`js/panel-avisos.js`): una tabla de interruptores, que pasa contra donde se avisa.

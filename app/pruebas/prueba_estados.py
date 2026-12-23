@@ -43,8 +43,8 @@ class PruebaEstados(pi.ConNavegador):
                 g.p.evaluate(LEER)
                 g.p.locator(HERO + " .srv-estado", has_text="Sin conexión").wait_for()
                 self.assertEqual(self.pastillas(g), ["Sin conexión", "Sin conexión"])
-                self.assertEqual(g.p.locator("#pag-inicio .stats .stat-valor").all_inner_texts(), ["—"] * 4)
-                self.assertNotIn("%", g.p.locator("#pag-inicio .stats").inner_text())
+                self.assertEqual(g.p.locator("#pag-inicio .stat-valor").all_inner_texts(), ["—"] * 4)
+                self.assertNotIn("%", g.p.locator("#pag-inicio .inicio-tarjetas").inner_text())
                 self.assertEqual(g.p.locator("#jugandoAhora .chip-jug").count(), 0)
                 self.assertNotIn("/ 10", g.p.locator(HERO).inner_text())
                 self.assertEqual(g.p.locator(HERO + " [data-foco=prender-apagar], #accionSrv .btn").count(), 0)
@@ -57,7 +57,7 @@ class PruebaEstados(pi.ConNavegador):
                 p.sanar("/api/estado")
                 g.p.evaluate(LEER)
                 g.p.locator(HERO + " .srv-estado", has_text="Prendido").wait_for()
-                self.assertIn("23%", g.p.locator("#pag-inicio .stats").inner_text())
+                self.assertIn("23%", g.p.locator("#pag-inicio .inicio-tarjetas").inner_text())
 
     def test_en_memoria_y_rendimiento_tampoco(self):
         with Panel(modo="remoto") as p, self.navegador.abrir(p) as g:

@@ -19,7 +19,7 @@ definir("inicio", {
     this.datosSrv = el("div", { class: "srv-datos" });
     this.accionesSrv = el("div", { class: "grupo-btn pide-prender" });
     this.notaSrv = el("div");
-    this.stats = el("div", { class: "stats" });
+    this.medidas = Object.fromEntries(["cpu", "ram", "temp", "disco"].map(i => [i, el("div", { class: "pieza-medida" })]));
     this.dirs = el("div");
     this.btnEditar = boton("Editar", "lapiz", "gris mini", () => this.editarDirs());
     const invitar = boton("Invitar", "jugadores", "mini", () => irA("invitar")); invitar.id = "btnInvitar";
@@ -31,7 +31,6 @@ definir("inicio", {
     this.sinServidor = el("section", { class: "tarjeta sin-servidor" }, vacioBonito("terreno", "Todavía no hay servidor", "Elige qué quieres jugar y BlockHost lo prepara.",
       boton("Crear servidor", "mas", "", () => irA("instalar"))));
     this.pasos = el("div"); this.alFinal = el("div");
-    this.tecnico = el("section", { class: "como-va" }, el("h2", { class: "visualmente-oculto" }, "Cómo va la PC"), this.stats);
     this.hero = el("section", { class: "tarjeta hero" },
       el("div", { class: "hero-fila" }, this.mineral, el("div", { class: "hero-txt" }, this.cajaNombre, this.estadoSrv, this.datosSrv, this.notaSrv), el("span", { class: "espacio" }), el("div", { class: "hero-acciones" }, this.accionesSrv)));
     this.tarjetaDirs = el("section", { class: "tarjeta tarjeta-entrar" }, h3(0, 0, "Cómo entrar", el("span", { class: "acciones" }, this.btnEditar, invitar)), this.dirs);
@@ -44,7 +43,7 @@ definir("inicio", {
       this.fabric,
       this.alertas,
       resultado(this.salida),
-      Tarjetas.crear({ entrar: this.tarjetaDirs, pasos: this.pasos, pc: this.tecnico, botones: Botones.crear(), ...TarjetasNuevas.nodos(),
+      Tarjetas.crear({ entrar: this.tarjetaDirs, pasos: this.pasos, ...this.medidas, botones: Botones.crear(), ...TarjetasNuevas.nodos(),
         jugando: el("section", { class: "tarjeta", id: "jugandoAhora" }, h3(0, 0, "Jugando ahora", el("span", { class: "acciones" }, boton("Ver jugadores", null, "gris mini", () => irA("jugadores")))), this.jug) }),
       this.alFinal);
   },
@@ -73,14 +72,15 @@ definir("inicio", {
     vaciar($("#infoHora"), new Date().toLocaleTimeString(IDIOMAS.local, { hour: "2-digit", minute: "2-digit" }));
     const mem = e.memoria, cpu = e.cpu.uso_pct ?? 0, temp = e.temperatura.max_c, disco = e.disco.usado_pct ?? 0;
     recordar(histCPU, cpu); recordar(histRAM, mem.usada_pct); if (temp) recordar(histTemp, temp);
-    vaciar(this.stats,
-      medida("Procesador", num(cpu, 0), "%", `${e.sistema.nucleos} núcleos`, barritas(histCPU), Franja.color(cpu)),
-      medida("Memoria", num(mem.usada_pct, 0), "%", `${mbTxt(mem.usada_mb)} de ${mbTxt(mem.total_mb)}`, barritas(histRAM), Franja.color(mem.usada_pct)),
-      medida("Temperatura", temp ? num(temp, 0) : "—", temp ? " °C" : "", !temp ? "Esta PC no la dice" : temp >= FRANJA_CALIENTE ? "Caliente" : "Normal", temp ? barritas(histTemp) : null, temp >= FRANJA_CALIENTE ? "aviso" : ""),
-      medida("Disco", num(disco, 0), "%", `${num(e.disco.libre_gb)} GB libres`, barra(disco, undefined, "inicio-disco"), Franja.color(disco)));
+    this.pintarMedidas({
+      cpu: medida("Procesador", num(cpu, 0), "%", `${e.sistema.nucleos} núcleos`, barritas(histCPU), Franja.color(cpu)),
+      ram: medida("Memoria", num(mem.usada_pct, 0), "%", `${mbTxt(mem.usada_mb)} de ${mbTxt(mem.total_mb)}`, barritas(histRAM), Franja.color(mem.usada_pct)),
+      temp: medida("Temperatura", temp ? num(temp, 0) : "—", temp ? " °C" : "", !temp ? "Esta PC no la dice" : temp >= FRANJA_CALIENTE ? "Caliente" : "Normal", temp ? barritas(histTemp) : null, temp >= FRANJA_CALIENTE ? "aviso" : ""),
+      disco: medida("Disco", num(disco, 0), "%", `${num(e.disco.libre_gb)} GB libres`, barra(disco, undefined, "inicio-disco"), Franja.color(disco)) });
     vaciar(this.alertas, (e.alertas || []).filter(a => a.nivel !== "OK").map(a => alerta(a.nivel, a.mensaje)));
     this.pintarMc(e);
   },
+  pintarMedidas(m) { for (const [id, n] of Object.entries(m)) vaciar(this.medidas[id], n); },
   // cada cifra pasa a "—". Las direcciones se quedan: no dependen de esa PC
   pintarSinConexion() {
     if (this.sinConexion) return;
@@ -94,7 +94,7 @@ definir("inicio", {
     vaciar(this.notaSrv, el("p", { class: "nota-caida" }, local ? "No se pudo leer el servidor. Prueba otra vez en unos segundos."
       : hora ? `La PC del servidor no contesta desde las ${hora}. Puede estar apagada o sin internet.` : "La PC del servidor no contesta. Puede estar apagada o sin internet."));
     vaciar(this.accionesSrv, boton("Reintentar", "reiniciar", local ? "" : "gris", () => programar()), local ? null : boton("Prender la PC", "energia", "", () => Guia.prenderPC())); vaciar(this.lento); vaciar(this.alertas); vaciar(this.diag);
-    vaciar(this.stats, ["Procesador", "Memoria", "Temperatura", "Disco"].map(n => medida(n, "—", "", "Sin lectura")));
+    this.pintarMedidas(Object.fromEntries(Object.keys(this.medidas).map(id => [id, medida(PIEZAS[id][0], "—", "", "Sin lectura")])));
     vaciar(this.jug, vacioBonito("fogata-apagada", "No se sabe quién juega", "Sale aquí cuando la PC del servidor conteste."));
     this.hero.dataset.cielo = "gris"; this.diagFirma = null; this.arreglarPrimero(); TarjetasNuevas.pintar();
   },

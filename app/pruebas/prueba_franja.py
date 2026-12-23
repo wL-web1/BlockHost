@@ -83,37 +83,31 @@ class PruebaFranja(pi.ConNavegador):
 
 
 class PruebaTarjetas(pi.ConNavegador):
-    def test_todas_se_ocultan_y_vuelven_y_las_nuevas_vienen_guardadas(self):
+    def test_se_quitan_y_vuelven_y_siguen_asi_al_recargar(self):
         with Panel(botones=BOTONES) as p, self.navegador.abrir(p) as g:
-            ver = "[aria-label='Mostrar en Inicio: {}']"
-            self.assertEqual(g.p.locator("#pag-inicio .como-va .stat:visible").count(), 4)
-            self.assertEqual(g.p.evaluate("Tarjetas.leer().ocultas"), ["mundo", "ayudantes"])   # las nuevas, hasta que las pongas
+            medidas = g.p.locator("#pag-inicio .stat:visible")
+            self.assertEqual(medidas.count(), 4)
             g.p.evaluate("irA('ajustes/tarjetas')")
-            self.assertFalse(g.p.locator(ver.format("Ayudantes conectados")).is_visible())     # esta PC no da codigos: no se ofrece
-            for nombre in ("Cómo va la PC", "Cómo entrar", "Jugando ahora", "Tus botones"):
-                g.tocar(ver.format(nombre))
-            self.assertEqual(g.p.evaluate("Tarjetas.leer().ocultas"), ["pc", "entrar", "jugando", "botones", "mundo", "ayudantes"])
-            g.p.evaluate("irA('inicio')")
+            for pieza in ("cpu", "ram", "temp", "disco", "entrar", "jugando", "botones"):
+                g.tocar(f"[data-zona=inicio] [data-id={pieza}] .nombre")
+                g.tocar(f"[data-zona=inicio] [data-id={pieza}] .btn:has-text('Quitar')")
             with g.p.expect_navigation():
                 g.p.reload()
+            g.p.evaluate("irA('inicio')")
             g.p.locator(".hero").wait_for()
-            self.assertEqual(g.p.locator(".lista-dirs:visible, #pag-inicio .como-va:visible").count(), 0)          # siguen ocultas
+            self.assertEqual(g.p.locator(".lista-dirs:visible, #pag-inicio .stat:visible").count(), 0)          # siguen quitadas
             g.p.evaluate("irA('ajustes/tarjetas')")
-            for nombre in ("Cómo va la PC", "Cómo entrar", "Jugando ahora", "Mundo"):
-                g.tocar(ver.format(nombre))
+            g.tocar("[data-agregar=inicio]")
+            self.assertEqual(g.p.locator("[data-pieza-nueva=ayudantes]:visible").count(), 0)     # esta PC no da codigos: no se ofrece
+            for pieza in ("cpu", "ram", "temp", "disco", "entrar", "mundo"):
+                g.tocar(f"[data-pieza-nueva={pieza}]")
+            g.tocar("#modal .botones .btn")
             g.p.evaluate("irA('inicio')")
             self.assertTrue(g.p.locator(".lista-dirs").is_visible())
-            self.assertEqual(g.p.locator("#pag-inicio .como-va .stat:visible").count(), 4)
+            self.assertEqual(medidas.count(), 4)
             g.p.evaluate("TarjetasNuevas.leidas = {}; TarjetasNuevas.cargar()")
             g.p.locator(".inicio-tarjetas .tarjeta:has(h2:text-is('Mundo')) .dato-grande").wait_for()
             self.assertEqual(g.problemas(), [])
-
-    def test_lo_guardado_roto_queda_como_venia(self):
-        with Panel() as p, self.navegador.abrir(p) as g:
-            g.p.evaluate("localStorage.setItem('inicioTarjetas', '{roto'); Tarjetas.acomodar()")
-            self.assertEqual(g.p.locator("#pag-inicio .como-va .stat:visible").count(), 4)
-            g.p.evaluate("Tarjetas.guardar({ orden: ['nada', 7], ocultas: 'x', anchos: { pc: 'gigante' } })")
-            self.assertEqual(g.p.evaluate("Tarjetas.leer()"), g.p.evaluate("Tarjetas.leer({})"))
 
 
 if __name__ == "__main__":
