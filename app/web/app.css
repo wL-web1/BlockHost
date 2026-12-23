@@ -67,7 +67,9 @@
   /* Ajustes > Personalizar (js/personalizar.js): ancho del contenido y fondo. La imagen la pone personalizar.js; el velo la deja leer */
   --muestra-pizarra: linear-gradient(#076bab, #076bab) 44px 16px / 30% 14px no-repeat, linear-gradient(#ffffff, #ffffff) 44px 42px / 70% 60px no-repeat, linear-gradient(90deg, #ffffff 26px, #d3d8de 26px 27px, #f6f7f8 27px);
   --muestra-cielo: linear-gradient(rgba(255, 255, 255, .6), rgba(255, 255, 255, .6)) 0 0 / 26px 100% no-repeat, linear-gradient(#ffffff, #ffffff) 44px 16px / 70% 50px no-repeat, linear-gradient(#8fd0f7, #dff2fd 66%, #8fce63 66%, #4d9130);
-  --ancho-pag: 1100px; --fondo-imagen: none;
+  --ancho-pag: 1100px; --fondo-imagen: none; --trama: 28px;
+  /* formas de los botones y sombra del relieve */
+  --r-suave: 10px; --r-redondo: 999px; --sombra-relieve: rgba(0, 0, 0, .26);
 }
 body.oscuro {
   --fondo: #0b0d10; --riel: #12161b; --sup: #12161b; --sup2: #1a1f26; --sup3: #262d36; --sup-alta: #303944;
@@ -95,6 +97,7 @@ body.oscuro {
   --suelo-pasto: #528a35; --suelo-hoja: #41702a; --suelo-tierra: #6e4d32;
   --vidrio: var(--riel); --vidrio-fuerte: var(--riel); --vidrio-barra: var(--riel); --linea-barra: var(--borde); --filo: 0 0 transparent;
   --anillo-logo-suave: 0 0 transparent;
+  --sombra-relieve: rgba(0, 0, 0, .34);
   color-scheme: dark;
   --muestra-pizarra: linear-gradient(#4cb4f5, #4cb4f5) 44px 16px / 30% 14px no-repeat, linear-gradient(#262d36, #262d36) 44px 42px / 70% 60px no-repeat, linear-gradient(90deg, #12161b 26px, #262d36 26px 27px, #0b0d10 27px);
   --muestra-cielo: linear-gradient(rgba(22, 30, 40, .6), rgba(22, 30, 40, .6)) 0 0 / 26px 100% no-repeat, linear-gradient(#212833, #212833) 44px 16px / 70% 50px no-repeat, linear-gradient(#17456a, #14202b 66%, #528a35 66%, #35581f);
@@ -1281,7 +1284,7 @@ body:not(.modo-windows) .solo-windows, body.modo-agente .solo-aqui { display: no
 [data-letra=enorme] { --t-12: 17px; --t-13: 18px; --t-14: 19px; --t-16: 21px; --t-20: 25px; --t-24: 30px; --t-30: 36px; --t-38: 44px;
   --h-mini: 38px; --h-ctl: 46px; --h-grande: 52px; }
 /* con la letra grande los nombres largos bajan a otra linea en vez de cortarse */
-[data-letra] :is(.carta-titulo, .stat-det, .dir-valor, .act-error, td.cmd, .bv-entrar .bv-txt b) { white-space: normal; overflow-wrap: anywhere; overflow: visible; }
+body[data-tipo] :is(.carta-titulo, .stat-det), [data-letra] :is(.carta-titulo, .stat-det, .dir-valor, .act-error, td.cmd, .bv-entrar .bv-txt b) { white-space: normal; overflow-wrap: anywhere; overflow: visible; }
 [data-letra] .recorte { -webkit-line-clamp: none; overflow: visible; }
 [data-letra] .tema-ayuda .btn { height: auto; min-height: var(--h-ctl); white-space: normal; }
 /* espacio entre cosas */
@@ -1338,6 +1341,9 @@ body[data-fondo=liso] { background: var(--fondo); }
 /* los colores salen de <body>, que es donde cambia el tema: definidos en :root quedarian con los del tema claro */
 body[data-fondo=degradado] { background: linear-gradient(165deg, color-mix(in srgb, var(--acento) 7%, var(--fondo)) 0%, var(--fondo) 48%, color-mix(in srgb, var(--acento) 4%, var(--fondo)) 100%);
   background-attachment: fixed; }
+body[data-fondo=cuadricula] { background: linear-gradient(color-mix(in srgb, var(--texto) 5%, transparent) 1px, transparent 1px) 0 0 / var(--trama) var(--trama),
+  linear-gradient(90deg, color-mix(in srgb, var(--texto) 5%, transparent) 1px, transparent 1px) 0 0 / var(--trama) var(--trama), var(--fondo); }
+body[data-fondo=puntos] { background: radial-gradient(circle, color-mix(in srgb, var(--texto) 13%, transparent) 1px, transparent 1.5px) 0 0 / var(--trama) var(--trama), var(--fondo); }
 body[data-fondo=imagen] { background: linear-gradient(color-mix(in srgb, var(--fondo) 88%, transparent), color-mix(in srgb, var(--fondo) 88%, transparent)),
   var(--fondo-imagen) center / cover no-repeat, var(--fondo); background-attachment: fixed; }
 /* sobre un degradado o una imagen el texto apagado sube un paso: asi se lee sobre cualquier foto */
@@ -1345,7 +1351,45 @@ body[data-fondo=degradado] { --tenue: var(--suave); }
 /* sobre una foto cualquiera (blanca, negra, de colores) lo suave se acerca al texto para que siempre se lea */
 body[data-fondo=imagen] { --suave: color-mix(in srgb, var(--texto) 85%, var(--fondo)); --tenue: var(--suave); }
 [data-esquinas=rectas] { --r-pixel: 1px; --r-chico: 2px; --r-ctl: 3px; --r-item: 4px; --r-tarjeta: 5px; --r-modal: 6px; --r-pildora: 6px; }
+/* forma de los botones: el principal lleva el color; los demas, su borde */
+[data-boton-esquinas=rectas] .btn { border-radius: 0; }
+[data-boton-esquinas=suaves] .btn { border-radius: var(--r-suave); }
+[data-boton-esquinas=pildora] .btn { border-radius: var(--r-redondo); }
+[data-boton-forma=contorno] .btn, [data-boton-forma=contorno] .btn:is(:hover, :disabled, .gris, .naranja, .rojo) { background: transparent; }
+[data-boton-forma=contorno] .btn:not(.gris, .naranja, .rojo) { color: var(--acento); box-shadow: inset 0 0 0 2px var(--acento); }
+[data-boton-forma=contorno] .btn.verde { color: var(--ok); box-shadow: inset 0 0 0 2px var(--ok); }
+[data-boton-forma=contorno] .btn:not(:disabled):is(:hover, :active) { background: var(--acento-tenue); }
+[data-boton-forma=contorno] .btn:is(.gris, .naranja):not(:disabled):is(:hover, :active) { background: var(--ctl-hover); }
+[data-boton-forma=contorno] .modal .botones .btn.rojo { background: transparent; color: var(--peligro); box-shadow: inset 0 0 0 2px var(--peligro); }
+[data-boton-forma=contorno] .btn.rojo:not(:disabled):is(:hover, :active) { background: var(--peligro-tenue); }
+[data-boton-forma=contorno] .btn.ocupado::after { border-color: var(--acento); border-right-color: transparent; }
+[data-boton-forma=relieve] .btn { box-shadow: inset 0 -4px 0 var(--sombra-relieve); }
+[data-boton-forma=relieve] .btn:is(.gris, .naranja, .rojo) { box-shadow: inset 0 0 0 1px var(--ctl-borde), inset 0 -4px 0 var(--sombra-relieve); }
+[data-boton-forma=relieve] .btn:not(:disabled):active { box-shadow: inset 0 0 0 1px var(--ctl-borde), inset 0 3px 0 var(--sombra-relieve); }
+/* tarjetas */
+[data-tarjeta=elevada] :is(.tarjeta:not(.hero), #pag-inicio .stats) { border-color: transparent; box-shadow: var(--sombra-2); }
+[data-tarjeta=cristal] :is(.tarjeta:not(.hero), #pag-inicio .stats) { background: color-mix(in srgb, var(--sup) 72%, transparent); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); }
+[data-tarjeta=compacta] .tarjeta:not(.sin-relleno) { padding: var(--e-3) var(--e-4); gap: var(--e-2); }
+[data-tarjeta=compacta] :is(.inicio-tarjetas, #pag-inicio) { gap: var(--e-2); }
+/* iconos: cada uno trae los dos dibujos (js/iconos-bloques.js) */
+.ico-bloque { display: none; fill: currentColor; stroke: none; shape-rendering: crispEdges; }
+.ico-bloque.medio { opacity: .4; }
+[data-iconos=bloques] .con-bloques > path { display: none; }
+[data-iconos=bloques] .con-bloques > .ico-bloque { display: inline; }
+[data-iconos=clasico] .icono:not(.sin-relleno-ico) { fill: color-mix(in srgb, currentColor 26%, transparent); }
+/* letra */
+body[data-tipo=consola] { --fuente: var(--mono); letter-spacing: -.03em; }
+body[data-tipo=pc] { --fuente: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, "Ubuntu", "Cantarell", sans-serif; }
 [data-ancho=amplio] { --ancho-pag: 1440px; }
+/* colores por funcion (js/aspecto.js) */
+.colores { display: flex; flex-direction: column; }
+.color-fila { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; gap: var(--e-3); align-items: center; min-height: 52px; padding: var(--e-1) 0; border-bottom: 1px solid var(--borde); }
+.color-fila:last-child { border-bottom: 0; }
+.color-fila label { display: flex; flex-direction: column; cursor: pointer; }
+.color-fila input { width: 40px; height: 32px; padding: 0; border: 1px solid var(--borde-fuerte); border-radius: var(--r-ctl); background: none; cursor: pointer; }
+.color-fila input::-webkit-color-swatch-wrapper { padding: 3px; }
+.color-fila input::-webkit-color-swatch { border: 0; border-radius: var(--r-pixel); }
+.color-nota { color: var(--aviso); }
 /* menos movimiento: lo mismo que pide el sistema con "reducir movimiento" */
 body[data-movimiento=menos] *, body[data-movimiento=menos] *::before, body[data-movimiento=menos] *::after { animation: none !important; transition: none !important; }
 body[data-movimiento=menos] :is(.categoria, .ctl-boton):hover, body[data-movimiento=menos] :is(.btn, .segmento, .pestana, .chip.filtro, .riel button, .categoria):active { transform: none !important; }

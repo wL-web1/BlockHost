@@ -27,6 +27,8 @@ const LUGARES_BUSCADOR = {
   "ajustes/horarios": ["reloj", "Horarios", "reiniciar solo, prender solo, programar"],
   "ayudantes": ["llave", "Ayudar desde otra casa", "red privada, tailscale, otra ciudad, lejos, vpn"],
   "ajustes/apariencia": ["sol", "Apariencia e idioma", "tema oscuro, claro, colores, inglés, portugués, tamaño de letra"],
+  "ajustes/colores": ["pincel", "Colores", "color de fondo, color de las tarjetas, color del texto, color principal, paleta"],
+  "ajustes/formas": ["varita", "Botones, tarjetas y letra", "forma de los botones, esquinas, píldora, relieve, sombra, cristal, iconos, bloques, fuente, tipografía"],
   "ajustes/fondo": ["pincel", "Fondo y movimiento", "imagen de fondo, foto, fondo de pantalla, animaciones, menos movimiento, ancho, pantalla ancha"],
   "ajustes/menu": ["lista", "Menú", "ocultar secciones, ordenar el menú, mover, quitar del menú, nombres de los iconos, barra de la izquierda"],
   "ajustes/tarjetas": ["inicio", "Tarjetas de Inicio", "ordenar inicio, quitar tarjetas, agregar tarjetas, ancho de las tarjetas, último respaldo, mundo, ayudantes conectados"],

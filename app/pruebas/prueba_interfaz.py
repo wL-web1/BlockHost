@@ -51,7 +51,7 @@ def menu(pagina):
 
 
 # en que seccion y en que grupo esta cada pieza (js/mapa.js)
-GRUPOS = {"ajustes": {"apariencia": ("apariencia", "fondo", "tarjetas", "botones", "menu", "barra", "franja", "copia"), "version": ("version", "loader", "identidad", "chat", "todos", "archivos"), "juego": ("reglas",),
+GRUPOS = {"ajustes": {"apariencia": ("apariencia", "colores", "formas", "fondo", "tarjetas", "botones", "menu", "barra", "franja", "copia"), "version": ("version", "loader", "identidad", "chat", "todos", "archivos"), "juego": ("reglas",),
                       "memoria": ("ram", "distancias", "horarios", "dormido", "rendimiento"), "pc": ("pc", "energia", "password", "sesion"), "avisos": ("avisos", "seguridad")}}
 
 
@@ -251,6 +251,11 @@ PANTALLAS = (
     Pantalla("ajustes", "ajustes-linux", "#pag-ajustes .categorias", menu("ajustes"), modo="remoto"),
     Pantalla("ajustes", "ajustes-apariencia", "[data-cat=apariencia] .segmentos", *ajuste("apariencia")),
     Pantalla("ajustes", "ajustes-color-propio", ".nota-color:not(:empty)", gustos({"color": "#777777"}), *ajuste("apariencia")),
+    Pantalla("ajustes", "ajustes-colores", "[data-cat=colores] .color-fila", *ajuste("colores"), angosta=True),
+    Pantalla("ajustes", "ajustes-colores-ajustados", "[data-cat=colores] .color-nota:not(:empty)", gustos({"colores": {"oscuro": {"fondo": "#8a5a2b", "texto": "#333333"}, "claro": {"fondo": "#333333", "texto": "#dddddd"}}}), *ajuste("colores")),
+    Pantalla("ajustes", "ajustes-formas", "[data-cat=formas] .segmentos", *ajuste("formas"), angosta=True),
+    Pantalla("ajustes", "ajustes-formas-relieve", "[data-cat=formas] .segmentos", gustos({"botonForma": "relieve", "botonEsquinas": "pildora", "tarjeta": "elevada", "iconos": "bloques", "tipo": "consola", "fondo": "cuadricula"}), *ajuste("formas")),
+    Pantalla("ajustes", "ajustes-formas-contorno", "[data-cat=formas] .segmentos", gustos({"botonForma": "contorno", "botonEsquinas": "rectas", "tarjeta": "cristal", "iconos": "clasico", "tipo": "pc", "fondo": "puntos"}), *ajuste("formas")),
     Pantalla("ajustes", "ajustes-fondo", "[data-cat=fondo] .segmentos", *ajuste("fondo"), angosta=True),
     Pantalla("ajustes", "ajustes-fondo-imagen-mala", "[data-cat=fondo] .error-campo", *ajuste("fondo"), subir("fondo", "notas.txt", "text/plain", b"hola")),
     Pantalla("ajustes", "ajustes-fondo-liso-rectas", "[data-cat=fondo] .segmentos", gustos({"fondo": "liso", "esquinas": "rectas", "ancho": "amplio"}), *ajuste("fondo")),

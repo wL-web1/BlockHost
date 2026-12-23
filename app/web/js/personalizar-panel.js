@@ -8,7 +8,7 @@ const GUARDADO_GUSTOS = ["tema", "idioma", "acento", "letra", "espacio", "aero",
 
 // un grupo de botones que elige UNA opcion de los gustos
 function segGustos(clave, etiqueta) {
-  const caja = el("div", { class: "segmentos", role: "group", "aria-label": etiqueta, "data-clave": clave },
+  const caja = el("div", { class: "segmentos" + (OPCIONES_GUSTOS[clave].length > 2 ? " varios" : ""), role: "group", "aria-label": etiqueta, "data-clave": clave },
     OPCIONES_GUSTOS[clave].map(([v, t]) => el("button", { type: "button", class: "segmento", "data-valor": v, onclick: () => Gustos.poner({ [clave]: v }) }, t)));
   const marcar = () => {
     marcarUno(caja, caja.querySelector(`[data-valor=${Gustos.de(clave) === "imagen" && !Gustos.imagen() ? "cielo" : Gustos.de(clave)}]`));
@@ -45,6 +45,8 @@ function interruptorGusto(si, etiqueta, alCambiar) {
 const PiezasPersonalizar = {
   piezas() {
     return {
+      colores: { titulo: "Colores", nodos: panelColores(), cargar: async () => Previas.pedir() },
+      formas: { titulo: "Botones, tarjetas y letra", nodos: panelFormas() },
       fondo: { titulo: "Fondo y movimiento", nodos: this.fondo() },
       menu: { titulo: "Menú", nodos: this.menu() },
       tarjetas: { titulo: "Tarjetas", nodos: this.tarjetas(), cargar: async () => Previas.pedir() },

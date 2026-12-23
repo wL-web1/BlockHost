@@ -121,12 +121,18 @@ const ICONOS = {
   pcs: ["M4 4h9a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z", "M8.5 14v4", "M5.5 18h6", "M18 4h3a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1h-3a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1z", "M19.5 16h.01", "M19 8h1"],
   ayuda: ["M2 12a10 10 0 1 0 20 0a10 10 0 1 0 -20 0", "M9 9.5a3 2.5 0 0 1 6 0c0 2-2 2-3 3.5", "M12 17h.01"],
 };
+// en "Clásicos" van rellenos; estos son solo lineas y el relleno les quedaria mal
+const ICONOS_ABIERTOS = new Set(["check", "flecha", "abajo", "arriba", "volver", "x", "mas", "lista", "deshacer", "rehacer", "reiniciar", "historial", "tareas", "grafica", "energia", "salir", "descarga", "enlace", "usb"]);
 function ico(nombre, clase) {
   const svg = document.createElementNS(NS, "svg");
   svg.setAttribute("viewBox", "0 0 24 24"); svg.setAttribute("class", "icono " + (clase || ""));
   svg.setAttribute("aria-hidden", "true");
   if (!ICONOS[nombre]) svg.setAttribute("data-falta", String(nombre));        // sale el de info; las pruebas lo notan (falso/navegador.py)
-  for (const d of ICONOS[nombre] || ICONOS.info) { const p = document.createElementNS(NS, "path"); p.setAttribute("d", d); svg.append(p); }
+  if (ICONOS_ABIERTOS.has(nombre)) svg.classList.add("sin-relleno-ico");
+  const trazo = (d, clase) => { const p = document.createElementNS(NS, "path"); p.setAttribute("d", d); if (clase) p.setAttribute("class", clase); svg.append(p); };
+  for (const d of ICONOS[nombre] || ICONOS.info) trazo(d);
+  const bloques = Object.hasOwn(ICONOS_BLOQUES, nombre) && ICONOS_BLOQUES[nombre];          // app.css ensena unos u otros
+  if (bloques) { svg.classList.add("con-bloques"); trazo(trazoBloques(bloques, "#"), "ico-bloque"); trazo(trazoBloques(bloques, "+"), "ico-bloque medio"); }
   return svg;
 }
 // insignia de icono (cuadrado redondeado con fondo tenue)

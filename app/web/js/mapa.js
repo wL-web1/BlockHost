@@ -18,7 +18,7 @@ const SECCIONES = [
 // que ya no es una seccion: solo arma esas piezas. Todo lo que se ajusta esta en Ajustes, de 4 a 9 cosas por grupo
 const GRUPOS = {
   ajustes: [
-    ["apariencia", "pincel", "Personalizar", "Colores, fondo, menú, Inicio e idioma", ["apariencia", "fondo", "tarjetas", "botones", "menu", "barra", "franja", "copia"]],
+    ["apariencia", "pincel", "Personalizar", "Colores, fondo, menú, Inicio e idioma", ["apariencia", "colores", "formas", "fondo", "tarjetas", "botones", "menu", "barra", "franja", "copia"]],
     ["version", "servidor", "Servidor de Minecraft", "Versión, nombre e imagen, y todos sus ajustes", ["version", "loader", "identidad", "chat", "todos", "archivos"]],
     ["juego", "juego", "Juego y mundo", "Dificultad, modo de juego y reglas", ["reglas"]],
     ["memoria", "ram", "Rendimiento y horarios", "Memoria, distancia y cuándo se reinicia o duerme", ["ram", "distancias", "horarios", "dormido", "rendimiento"]],
@@ -28,7 +28,7 @@ const GRUPOS = {
 
 // un grupo con mucho dentro se parte en pestanas: grupo -> (id, nombre, piezas)
 const PESTANAS_GRUPO = {
-  apariencia: [["gusto-colores", "Colores y letra", ["apariencia", "fondo"]], ["gusto-inicio", "Inicio", ["tarjetas", "botones"]],
+  apariencia: [["gusto-colores", "Colores y letra", ["apariencia", "colores", "formas", "fondo"]], ["gusto-inicio", "Inicio", ["tarjetas", "botones"]],
     ["gusto-barras", "Menú y barras", ["menu", "barra", "franja"]], ["gusto-temas", "Guardar y traer", ["copia"]]]
 };
 

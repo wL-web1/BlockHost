@@ -6,7 +6,7 @@ const OPCIONES_APARIENCIA = {
   estilo: [["pizarra", "Panel de pizarra"], ["cielo", "Cielo y pasto"]],
   acento: [["celeste", "Celeste"], ["turquesa", "Turquesa"], ["verde", "Verde"], ["morado", "Morado"], ["rosa", "Rosa"], ["naranja", "Naranja"], ["azul", "Azul"], ["rojo", "Rojo"], ["oro", "Oro"]],
   letra: [["normal", "Normal"], ["grande", "Grande"], ["enorme", "Muy grande"]],
-  espacio: [["junto", "Poco"], ["normal", "Normal"], ["amplio", "Mucho"]],
+  espacio: [["junto", "Compacta"], ["normal", "Equilibrada"], ["amplio", "Espaciosa"]],
   aero: [["nada", "Nada"], ["suave", "Suave"], ["mas", "Más"]]
 };
 const Apariencia = {
@@ -69,15 +69,15 @@ function avisarEstilo() {
 setTimeout(avisarEstilo, 0);
 // los colores de siempre y uno propio. Si el propio no se lee bien, se ajusta (personalizar.js) y aqui se dice
 function grupoColor(etiqueta) {
-  const lista = OPCIONES_APARIENCIA.acento, tocar = v => () => { Gustos.poner({ color: "" }); Apariencia.poner("acento", v); };
+  const lista = OPCIONES_APARIENCIA.acento, tocar = v => () => { Gustos.poner({ color: "", colores: Gustos.sinPrincipal() }); Apariencia.poner("acento", v); };
   const elegir = el("input", { type: "color", "aria-label": "Tu color", value: Gustos.de("color") || "#4cb4f5" });
-  elegir.addEventListener("change", () => { Gustos.poner({ color: elegir.value.toLowerCase() }); decir(nota.textContent || tr("Color puesto.")); });
+  elegir.addEventListener("change", () => { Gustos.poner({ color: elegir.value.toLowerCase(), colores: Gustos.sinPrincipal() }); decir(nota.textContent || tr("Color puesto.")); });
   const propia = el("label", { class: "muestra muestra-propia", title: "Tu color" }, ico("pincel"), elegir);
   const caja = el("div", { class: "muestras", role: "group", "aria-label": etiqueta, "data-clave": "acento" }, lista.map(([v, t]) => muestraColor(v, t, tocar(v))), propia);
   const nota = el("span", { class: "nota-color", "aria-live": "polite" });
   const marcar = () => {
-    const propio = Gustos.de("color");
-    marcarUno(caja, propio ? null : [...caja.querySelectorAll("button")].find(b => b.dataset.valor === Apariencia.de("acento")));
+    const deEsteTema = !!Gustos.misColores().acento, propio = deEsteTema ? "" : Gustos.de("color");
+    marcarUno(caja, propio || deEsteTema ? null : [...caja.querySelectorAll("button")].find(b => b.dataset.valor === Apariencia.de("acento")));
     propia.classList.toggle("activo", !!propio);
     if (propio) elegir.value = propio;
     nota.textContent = propio && Gustos.colorAjustado ? tr(document.body.classList.contains("oscuro") ? "Lo aclaré un poco para que el texto se lea." : "Lo oscurecí un poco para que el texto se lea.") : "";
@@ -97,7 +97,7 @@ function panelApariencia(tema) {
   Apariencia.alCambiar.push(marcar); Gustos.alCambiar.push(marcar); marcar();
   const soloCielo = c => { c.classList.add("solo-cielo"); return c; };          // en el nuevo no hay brillo, y sus esquinas ya son rectas
   return [grupoApariencia("estilo", "Estilo"), el("div", { class: "ajustes-rejilla" }, control("Tema", tema, "div"), control("Idioma / Language", selectorIdioma(), "div"),
-      grupoApariencia("letra", "Tamaño de letra"), grupoApariencia("espacio", "Espacio entre cosas"),
+      grupoApariencia("letra", "Tamaño de letra"), grupoApariencia("espacio", "Densidad"),
       soloCielo(grupoApariencia("aero", "Brillo y cielo")), soloCielo(segGustos("esquinas", "Esquinas")), grupoApariencia("acento", "Color")),
     muestraApariencia(),
     el("p", { class: "muted peq" }, `Automático usa el idioma de esta PC (${IDIOMAS.nombres[IDIOMAS.delDispositivo()]}).`),

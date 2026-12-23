@@ -30,7 +30,7 @@ LUGARES = ["inicio", *(f"jugadores/{t}" for t in ("conectados", "lista", "roles"
            "contenido/mods", "contenido/modpacks", "contenido/texturas", "deshacer", "deshacer/lugares", "deshacer/diario", "ayudantes", "consola", "ayuda", "ajustes"]
 # lo que cambio de nombre a proposito (antes -> ahora)
 CAMBIO = {"Ajustes del servidor": "Volver a leer las reglas", "Reglas de juego": "Volver a leer las reglas", "Activar consola y celular": "Entrar desde consola y celular",
-          "Carpeta de la segunda copia": "Agregar lugar", "Cuántos respaldos guardar": "Cuántos guardar", "Ordenar Inicio": "Ver Inicio",
+          "Carpeta de la segunda copia": "Agregar lugar", "Cuántos respaldos guardar": "Cuántos guardar", "Ordenar Inicio": "Ver Inicio", "Poco": "Compacta", "Mucho": "Espaciosa",
           "Volver a lo normal": "Volver a como venía", "Fabric Loader": "Cargador de mods", "Firma SHA-1 (opcional)": "Huella del archivo (opcional)"}
 
 

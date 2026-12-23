@@ -13,7 +13,12 @@ const FRANJA_PIEZAS = [["jugadores", "jugadores", "Jugadores"], ["estado", "graf
   ["memoria", "ram", "Memoria"], ["disco", "disco", "Disco"], ["respaldo", "guardar", "Último respaldo"]];
 const OPCIONES_GUSTOS = {
   menuNombres: [["auto", "Automático"], ["siempre", "Siempre"], ["nunca", "Nunca"]],
-  fondo: [["cielo", "Normal"], ["liso", "Liso"], ["degradado", "Degradado"], ["imagen", "Tu imagen"]],
+  fondo: [["cielo", "Normal"], ["liso", "Liso"], ["degradado", "Degradado"], ["cuadricula", "Cuadrícula"], ["puntos", "Puntos"], ["imagen", "Tu imagen"]],
+  botonForma: [["solido", "Sólidos"], ["contorno", "Solo el borde"], ["relieve", "Con relieve"]],
+  botonEsquinas: [["normal", "Normales"], ["rectas", "Rectas"], ["suaves", "Suaves"], ["pildora", "Redondas"]],
+  tarjeta: [["plana", "Con borde"], ["elevada", "Con sombra"], ["cristal", "Cristal"], ["compacta", "Compactas"]],
+  iconos: [["tecnico", "De línea"], ["bloques", "De bloques"], ["clasico", "Rellenos"]],
+  tipo: [["onest", "Normal"], ["consola", "De consola"], ["pc", "La de tu PC"]],
   esquinas: [["redondas", "Redondas"], ["rectas", "Rectas"]],
   movimiento: [["normal", "Normal"], ["menos", "Menos"]],
   ancho: [["normal", "Normal"], ["amplio", "Amplio"]]
@@ -27,6 +32,10 @@ const menuMovibles = () => SECCIONES.filter(Boolean).map(s => s[0]).filter(i => 
 const menuOcultables = () => [...menuMovibles(), "ayuda"];
 const sinRepetir = l => new Set(l).size === l.length;
 const listaDe = (v, validos) => Array.isArray(v) && v.length <= 40 && v.every(x => typeof x === "string" && validos.includes(x)) && sinRepetir(v);
+const esObjeto = v => !!v && typeof v === "object" && !Array.isArray(v);
+// { tema: { rol: "#rrggbb" } }, solo temas y roles que existen
+const sonColores = v => esObjeto(v) && Object.entries(v).every(([tema, c]) => ["oscuro", "claro"].includes(tema) && esObjeto(c)
+  && Object.entries(c).every(([rol, x]) => ROLES_COLOR.some(r => r[0] === rol) && typeof x === "string" && COLOR_PROPIO.test(x)));
 const deOpciones = clave => v => OPCIONES_GUSTOS[clave].some(([x]) => x === v);
 
 // clave -> [lo de fabrica, si un valor sirve, que decir si no]
@@ -41,10 +50,16 @@ const REGLAS_GUSTOS = {
   esquinas: ["redondas", deOpciones("esquinas"), "Las esquinas no son ninguna de las que hay."],
   movimiento: ["normal", deOpciones("movimiento"), "El movimiento no es ninguno de los que hay."],
   ancho: ["normal", deOpciones("ancho"), "El ancho no es ninguno de los que hay."],
-  color: ["", v => v === "" || typeof v === "string" && COLOR_PROPIO.test(v), "El color propio no es un color."]
+  color: ["", v => v === "" || typeof v === "string" && COLOR_PROPIO.test(v), "El color propio no es un color."],
+  colores: [{}, sonColores, "Los colores traen algo que no es un color."],
+  botonForma: ["solido", deOpciones("botonForma"), "La forma de los botones no es ninguna de las que hay."],
+  botonEsquinas: ["normal", deOpciones("botonEsquinas"), "Las esquinas de los botones no son ninguna de las que hay."],
+  tarjeta: ["plana", deOpciones("tarjeta"), "El estilo de las tarjetas no es ninguno de los que hay."],
+  iconos: ["tecnico", deOpciones("iconos"), "Los iconos no son ninguno de los que hay."],
+  tipo: ["onest", deOpciones("tipo"), "La letra no es ninguna de las que hay."]
 };
 // lo de cada parte de la pantalla, para su boton "Volver a como venía"
-const PARTES_GUSTOS = { apariencia: ["color", "esquinas"], fondo: ["fondo", "movimiento", "ancho"], menu: ["menuOrden", "menuOcultas", "menuNombres"],
+const PARTES_GUSTOS = { apariencia: ["color", "esquinas"], colores: ["colores"], formas: ["botonForma", "botonEsquinas", "tarjeta", "iconos", "tipo"], fondo: ["fondo", "movimiento", "ancho"], menu: ["menuOrden", "menuOcultas", "menuNombres"],
   franja: ["franjaOrden", "franjaOcultas"], barra: ["barraOcultas"] };
 
 const Gustos = {
@@ -98,7 +113,8 @@ const Gustos = {
   // un data-... en <body> que solo cambia tokens de app.css; lo de fabrica no pone nada
   aplicarCuerpo() {
     const d = this.todos(), b = document.body, imagen = d.fondo === "imagen" ? this.imagen() : "";
-    const datos = { fondo: imagen || d.fondo !== "imagen" ? d.fondo : "cielo", esquinas: d.esquinas, movimiento: d.movimiento, ancho: d.ancho, nombres: d.menuNombres };
+    const datos = { fondo: imagen || d.fondo !== "imagen" ? d.fondo : "cielo", nombres: d.menuNombres,
+      ...Object.fromEntries(["esquinas", "movimiento", "ancho", "botonForma", "botonEsquinas", "tarjeta", "iconos", "tipo"].map(k => [k, d[k]])) };
     for (const [k, v] of Object.entries(datos)) if (v === REGLAS_GUSTOS[k === "nombres" ? "menuNombres" : k][0]) delete b.dataset[k]; else b.dataset[k] = v;
     if (imagen) b.style.setProperty("--fondo-imagen", `url("${imagen}")`); else b.style.removeProperty("--fondo-imagen");
     this.aplicarColor();
@@ -135,35 +151,36 @@ const Gustos = {
     }
     return { ...variantes(hacia), sobre, ajustado: true };        // blanco o negro siempre se leen
   },
+  // los de cada tema (`colores`) mandan sobre el color propio (`color`), y ese sobre los de siempre (`acento`)
+  temaDeAhora: () => document.body.classList.contains("oscuro") ? "oscuro" : "claro",
+  misColores() { return this.de("colores")[this.temaDeAhora()] || {}; },
+  ponerColor(rol, hex) { const t = this.temaDeAhora(), c = this.de("colores"); this.poner({ colores: { ...c, [t]: { ...c[t], [rol]: hex } } }); },
+  // al elegir un color principal de la lista, el de cada tema sobra
+  sinPrincipal() {
+    const c = Object.entries(this.de("colores")).map(([t, { acento: _, ...demas }]) => [t, demas]).filter(([, demas]) => Object.keys(demas).length);
+    return Object.fromEntries(c);
+  },
   aplicarColor() {
-    const hex = this.de("color"), b = document.body, tokens = ["--acento", "--acento-hover", "--acento-presionado", "--sobre-acento", "--acento-tenue", "--acento-linea"];
-    for (const t of tokens) b.style.removeProperty(t);
-    this.colorAjustado = false;
-    if (!hex) { if (b.dataset.acento === "propio") delete b.dataset.acento; return; }
+    const b = document.body, hex = this.de("color"), mios = this.misColores(), oscuro = b.classList.contains("oscuro"), deSiempre = Apariencia.de("acento");
+    for (const t of TOKENS_PALETA) b.style.removeProperty(t);
+    if (deSiempre === Apariencia.normal.acento) delete b.dataset.acento; else b.dataset.acento = deSiempre;
+    this.ajustados = {}; this.colorAjustado = false;
+    const cs = getComputedStyle(b), tok = t => cs.getPropertyValue(t);
+    this.coloresBase = { ...Object.fromEntries(ROLES_COLOR.map(([rol, , , t]) => [rol, hexDe(colorDe(tok(t)))])), ...(hex ? { acento: hex } : {}) };
+    let tokens = {};
+    if (Object.keys(mios).length) {
+      const p = paletaDe({ ...this.coloresBase, ...Object.fromEntries(["--sup2", "--sup3", "--sup-alta"].map(t => [t, tok(t)])), info: tok("--info"), dormido: tok("--dormido") }, mios, oscuro);
+      tokens = p.tokens; this.ajustados = p.ajustados;
+    } else if (hex) {
+      const v = this.ajustarColor(hex, oscuro), sup = colorDe(tok("--sup"));
+      tokens = { "--acento": hexDe(v.c), "--acento-hover": hexDe(v.hover), "--acento-presionado": hexDe(v.presionado), "--sobre-acento": hexDe(v.sobre),
+        "--acento-tenue": oscuro ? rgbaDe(v.c, .14) : hexDe(v.tinte(sup)), "--acento-linea": rgbaDe(v.c, oscuro ? .4 : .34) };
+      this.colorAjustado = v.ajustado;
+    } else return;
     b.dataset.acento = "propio";
-    const oscuro = b.classList.contains("oscuro"), v = this.ajustarColor(hex, oscuro), sup = colorDe(getComputedStyle(b).getPropertyValue("--sup"));
-    const tenue = oscuro ? `rgba(${v.c.map(Math.round).join(", ")}, .14)` : hexDe(v.tinte(sup));
-    const valores = [hexDe(v.c), hexDe(v.hover), hexDe(v.presionado), hexDe(v.sobre), tenue, `rgba(${v.c.map(Math.round).join(", ")}, ${oscuro ? .4 : .34})`];
-    tokens.forEach((t, i) => b.style.setProperty(t, valores[i]));
-    this.colorAjustado = v.ajustado;
+    for (const [t, v] of Object.entries(tokens)) b.style.setProperty(t, v);
   }
 };
-const COLOR_MINIMO = 4.5, COLOR_ICONO = 3, COLOR_PASO = .02, COLOR_LETRA_ARRIBA = .35, COLOR_SOBRE_OSCURO = "#0b1016";
-// "#rrggbb" o "rgb(a)(...)" -> [r, g, b]
-function colorDe(t) {
-  const s = String(t).trim();
-  if (/^#[0-9a-f]{6}$/i.test(s)) return [1, 3, 5].map(i => parseInt(s.slice(i, i + 2), 16));
-  const n = (s.match(/[\d.]+/g) || []).map(Number);
-  return n.length >= 3 ? n.slice(0, 3) : [0, 0, 0];
-}
-const hexDe = c => "#" + c.map(x => Math.round(Math.max(0, Math.min(255, x))).toString(16).padStart(2, "0")).join("");
-const mezclarColor = (a, b, t) => a.map((x, i) => x + (b[i] - x) * t);
-function luzColor(c) {
-  const [r, g, b] = c.map(x => (x /= 255) <= .03928 ? x / 12.92 : ((x + .055) / 1.055) ** 2.4);
-  return .2126 * r + .7152 * g + .0722 * b;
-}
-const contrasteColor = (a, b) => { const [x, y] = [luzColor(a), luzColor(b)].sort((p, q) => q - p); return (x + .05) / (y + .05); };
-
 // lo guardado se pone al final de mapa.js: el orden del menu necesita SECCIONES
 alCambiarTema.push(() => Gustos.aplicarColor());
 Apariencia.alCambiar.push(() => Gustos.aplicarColor());
