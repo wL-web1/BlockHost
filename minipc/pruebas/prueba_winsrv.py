@@ -15,6 +15,7 @@ from unittest import mock
 AQUI = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(AQUI))
 import perfil  # noqa: E402
+import encierro  # noqa: E402
 import winsrv as W  # noqa: E402
 
 
@@ -38,7 +39,7 @@ class PruebaJavaAlPrender(ConCasa):
         os.makedirs(os.path.dirname(java), exist_ok=True)
         W._guardar_json(W.ARRANQUE, {"java": java, "args": []})
         with mock.patch.object(W.java_propio, "asegurar", side_effect=asegurar) as f, mock.patch.object(W.java_propio, "de_blockhost", lambda r: 21 if "java" in r.split(os.sep)[-4:-3] else None), \
-                mock.patch.object(W, "_soltar_puerto"), mock.patch.dict(sys.modules, {"encierro": mock.Mock(prender=mock.Mock(return_value=77))}):
+                mock.patch.object(W, "_soltar_puerto"), mock.patch.object(encierro, "prender", return_value=77, create=True), mock.patch.object(encierro, "como_fue"):
             W.prender()
         return f.call_args_list
 

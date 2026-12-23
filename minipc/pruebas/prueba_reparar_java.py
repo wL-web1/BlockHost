@@ -21,7 +21,7 @@ class Base(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, self.tmp, True)
-        self.poner(LOG=os.path.join(self.tmp, "i.log"), NOVA=self.tmp, SYSTEMD=self.tmp, java_necesario=lambda tipo, version: (21, {}))
+        self.poner(LOG=os.path.join(self.tmp, "i.log"), NOVA=self.tmp, SYSTEMD=self.tmp)          # el registro tambien: no se escribe en la casa de verdad
         self.config({"tipo": "paper", "version": "1.21.11"})
 
     def poner(self, **cambios):
@@ -38,7 +38,7 @@ class Base(unittest.TestCase):
 class EnWindows(Base):
     def setUp(self):
         super().setUp()
-        self.poner(WINDOWS=True)
+        self.poner(WINDOWS=True, java_necesario=lambda tipo, version: (21, {}))
         self.arranque = os.path.join(self.tmp, "arranque.json")
         with open(self.arranque, "w") as f:
             json.dump({"java": "C:/java/17/bin/java.exe", "xmx": 2048, "args": ["-jar", "x"]}, f)
@@ -75,7 +75,7 @@ class EnLinux(Base):
     def setUp(self):
         super().setUp()
         self.ordenes = []
-        self.poner(WINDOWS=False, correr=lambda cmd, **k: self.ordenes.append(cmd) or (0, ""), PERFIL=mock.Mock(servicio="minecraft"))
+        self.poner(WINDOWS=False, java_necesario=lambda tipo, version: (21, {}), correr=lambda cmd, **k: self.ordenes.append(cmd) or (0, ""), PERFIL=mock.Mock(servicio="minecraft"))
         self.unidad = os.path.join(self.tmp, "minecraft.service")
         with open(self.unidad, "w") as f:
             f.write(UNIDAD)
@@ -105,7 +105,7 @@ class EnLinux(Base):
         self.assertEqual(self.leer(), UNIDAD)
 
 
-class QueJavaPide(unittest.TestCase):
+class QueJavaPide(Base):
     def test_segun_mojang_y_paper(self):
         with mock.patch.object(I, "java_de_mojang", return_value=(17, {"url": "u"})), \
                 mock.patch.object(I, "leer_json", return_value={"version": {"java": {"version": {"minimum": 21}}}}):

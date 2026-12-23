@@ -48,8 +48,13 @@ def regla(**k):
 
 class CadaRegla(unittest.TestCase):
     def test_todas_tienen_un_ejemplo_y_lo_reconocen(self):
-        self.assertEqual({r.id for r in A.REGLAS}, set(EJEMPLOS))
+        with open(os.path.join(APP, "pruebas", "prueba_reglas.py"), encoding="utf-8") as f:
+            alla = f.read()
+        otras = {r.id for r in A.REGLAS if f'"{r.id}"' in alla}          # esas tienen su ejemplo en prueba_reglas.py
+        self.assertEqual({r.id for r in A.REGLAS}, otras | set(EJEMPLOS))
         for r in A.REGLAS:
+            if r.id in otras:
+                continue
             with self.subTest(r.id):
                 self.assertIn(r.id, [p["id"] for p in A.analizar({"log": EJEMPLOS[r.id]})])
                 self.assertTrue(any(a in EJEMPLOS[r.id] for a in r.ancla), "su texto ancla no esta en el ejemplo")
@@ -98,10 +103,13 @@ class DondeSeBusca(unittest.TestCase):
 
 class SinEfectos(unittest.TestCase):
     def test_no_puede_hacer_nada_solo_leer_texto(self):
-        with open(os.path.join(APP, "analizador.py"), encoding="utf-8") as f:
-            arbol = ast.parse(f.read())
+        for archivo in ("analizador.py", "reglas.py"):
+            with open(os.path.join(APP, archivo), encoding="utf-8") as f:
+                self.solo_texto(ast.parse(f.read()))
+
+    def solo_texto(self, arbol):
         usa = {a.name for n in ast.walk(arbol) if isinstance(n, ast.Import) for a in n.names} | {n.module for n in ast.walk(arbol) if isinstance(n, ast.ImportFrom)}
-        self.assertLessEqual(usa, {"re", "typing", "privacidad"})
+        self.assertLessEqual(usa, {"re", "typing", "privacidad", "reglas"})
 
 
 class NoReconocido(unittest.TestCase):

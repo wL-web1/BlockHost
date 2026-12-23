@@ -162,8 +162,8 @@ class Motor(Base):
         self.cambiar("servicio", nombre="minecraft", accion="start")
         self.assertFalse(self.S.servidor_arranca(20))
         d = self.S.diagnostico()
-        self.assertEqual(d["problemas"][0]["titulo"], "Falta un mod que otro necesita")
-        self.assertIn("El mod Minimapa necesita libreria-x para funcionar y no está instalado.", d["problemas"][0]["texto"])
+        self.assertEqual(d["problemas"][0]["titulo"], "Falta el mod libreria-x")
+        self.assertIn("Minimapa lo necesita para funcionar y no está instalado.", d["problemas"][0]["texto"])
         self.assertEqual(d["servicio"]["activo"], "failed")
         self.assertNotIn(casa.raiz, d["registro"])
 
