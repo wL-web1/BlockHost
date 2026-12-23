@@ -32,6 +32,33 @@ class ConCasa(unittest.TestCase):
         self.addCleanup(p.stop)
 
 
+class PruebaJavaAlPrender(ConCasa):
+    """El Java que bajo BlockHost se revisa cada vez; si esta danado se cambia solo, y sin internet se intenta con lo que hay."""
+    def prender(self, java, asegurar):
+        os.makedirs(os.path.dirname(java), exist_ok=True)
+        W._guardar_json(W.ARRANQUE, {"java": java, "args": []})
+        with mock.patch.object(W.java_propio, "asegurar", side_effect=asegurar) as f, mock.patch.object(W.java_propio, "de_blockhost", lambda r: 21 if "java" in r.split(os.sep)[-4:-3] else None), \
+                mock.patch.object(W, "_soltar_puerto"), mock.patch.dict(sys.modules, {"encierro": mock.Mock(prender=mock.Mock(return_value=77))}):
+            W.prender()
+        return f.call_args_list
+
+    def test_se_revisa_el_de_blockhost_y_no_el_de_la_persona(self):
+        propio, ajeno = os.path.join(self.casa, "java", "21", "bin", "java.exe"), os.path.join(self.casa, "otro", "java.exe")
+        self.assertEqual(self.prender(propio, lambda n: open(propio, "w").close()), [mock.call(21)])
+        os.makedirs(os.path.dirname(ajeno))
+        open(ajeno, "w").close()
+        self.assertEqual(self.prender(ajeno, None), [])
+
+    def test_si_no_se_pudo_arreglar(self):
+        propio = os.path.join(self.casa, "java", "21", "bin", "java.exe")
+        falla = W.java_propio.NoSePudo("No hay internet. Revísalo y prueba otra vez.")
+        with self.assertRaisesRegex(RuntimeError, "No hay internet"):
+            self.prender(propio, falla)
+        open(propio, "w").close()
+        self.prender(propio, falla)          # esta, aunque algo no cuadre: mejor intentarlo que no prender
+        self.assertIn("No hay internet", " ".join(self.log))
+
+
 class PruebaUnSoloJava(ConCasa):
     def _arranque(self):
         java = os.path.join(self.casa, "java.exe")

@@ -31,6 +31,7 @@ import time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import arranques  # noqa: E402
 import enlaces  # noqa: E402
+import java_propio  # noqa: E402
 import perfil  # noqa: E402
 
 HOME = os.path.expanduser("~")
@@ -288,17 +289,17 @@ def _soltar_puerto():
     dormir_windows.soltar_puerto(sys.modules[__name__])
 
 
-def _volver_a_bajar_java(ruta):
-    """Al desinstalar BlockHost se quita Java y se queda el servidor: si se instala otra vez, se baja el mismo Java."""
-    import re
-    m = re.search(r"[\\/]java[\\/](\d+)[\\/]bin[\\/]java\.exe$", ruta)
-    if not m or not os.path.normcase(os.path.normpath(ruta)).startswith(os.path.normcase(perfil.comun()) + os.sep):
+def _revisar_java(ruta):
+    """El Java que bajo BlockHost: si falta (al desinstalar se quita y el servidor se queda) o esta danado, se baja otra vez."""
+    n = java_propio.de_blockhost(ruta)
+    if n is None:
         return
-    cmd = [sys.executable, "--script", "instalar_servidor.py"] if getattr(sys, "frozen", False) else \
-          [sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), "instalar_servidor.py")]
-    subprocess.run([*cmd, "--windows", "java", m.group(1)], capture_output=True, creationflags=0x08000000, cwd=HOME, env=entorno())
-    if not os.path.isfile(ruta):
-        raise RuntimeError("No se pudo bajar Java. Revisa tu internet y prueba otra vez.")
+    try:
+        java_propio.asegurar(n)
+    except java_propio.NoSePudo as e:
+        if not os.path.isfile(ruta):
+            raise RuntimeError(str(e)) from e
+        _anotar(f"Java {n} parece dañado y no se pudo cambiar ({e}); se prueba con el que hay")
 
 
 def prender():
@@ -316,8 +317,7 @@ def _prender():
     if not a:
         raise RuntimeError("No hay un servidor creado en esta PC.")
     _anotar_final()
-    if not os.path.isfile(a["java"]):
-        _volver_a_bajar_java(a["java"])
+    _revisar_java(a["java"])
     if not os.path.isfile(a["java"]):
         raise RuntimeError("No se encontró Java (" + a["java"] + "). Crea el servidor otra vez para descargarlo.")
     try:

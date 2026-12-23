@@ -12,6 +12,7 @@ import reemplazo
 import traidos
 from nucleo import anotar, cargar
 from ordenes import _texto
+from raiz_cliente import NO_REMOTO
 from sesiones import SESION, _winsrv, script_cmd
 from versiones import LOADER_MC_OK, MODS_FABRIC, TIPOS_SERVIDOR, VERSION_MC_OK
 
@@ -191,6 +192,27 @@ def _esperar_su_turno(nova, instalador):
     limite = time.time() + ESPERA_INSTALADOR_S
     while instalador.poll() is None and not reemplazo.ocupado(nova) and time.time() < limite:
         time.sleep(0.05)
+
+
+def reparar_java():
+    """El servidor queda con un Java entero y de la version que pide su Minecraft. No se apaga ni se prende nada."""
+    from cambios import turno
+    with turno():
+        if SESION.modo == "windows":
+            codigo, out, err = SESION.ejecutar("python3 ~/BlockHost/instalar_servidor.py --windows java", timeout=1800)
+        else:
+            u = SESION.usuario
+            codigo, out, err = SESION.root(f"env {perfil.VARIABLE}={SESION.id_servidor} python3 /home/{u}/BlockHost/instalar_servidor.py {u} java", timeout=1800)
+    try:
+        r = json.loads(out.strip().splitlines()[-1])
+        n = int(r["java"]) if r["ok"] else 0
+    except (ValueError, IndexError, KeyError, TypeError):
+        anotar(f"reparar Java -> {codigo}: {(err or out).strip()[-300:]}")
+        raise RuntimeError(err.strip() if err.strip() == NO_REMOTO else "No se pudo reparar Java. Prueba otra vez.") from None
+    if not n:
+        raise ValueError(r["error"])
+    anotar(f"reparar Java {n} -> {'cambiado' if r['cambio'] else 'estaba bien'}")
+    return 0, f"Java {n} quedó reparado. Prende el servidor." if r["cambio"] else f"Java {n} está bien. No hacía falta repararlo."
 
 
 def _instalar_windows(op):

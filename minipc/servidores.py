@@ -228,6 +228,9 @@ def quitar(ident):
         os.rmdir(p.casa) if p.id != perfil.PRINCIPAL else None
     except OSError:
         pass                                   # ahi siguen sus respaldos
+    if WINDOWS:
+        import java_propio
+        java_propio.limpiar()
     return {"respaldos": p.respaldos if _hay_algo(p.respaldos) else None, "router": cerrada}
 
 

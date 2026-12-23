@@ -11,12 +11,12 @@ Prueba en seco (sin root, sin apt ni systemctl; descarga a CARPETA y revisa las 
 
 En Windows (la app corre el servidor en esta misma PC, sin Linux):
   instalar_servidor.py --windows /ruta/opciones.json
-  Java se descarga de Adoptium a ~/BlockHost/java, el servidor queda en su carpeta (ver perfil.py)
+  Java se descarga a ~/BlockHost/java (java_propio.py), el servidor queda en su carpeta (ver perfil.py)
   y en vez de un servicio se escribe ~/BlockHost/arranque.json (lo prende winsrv.py).
 
 Con "reemplazar", el servidor de antes se aparta cuando ya se sabe que el nuevo se puede instalar; si algo falla despues,
 vuelve a quedar como estaba (reemplazo.py). Si se fue la luz a mitad:  instalar_servidor.py USUARIO|--windows volver
-Solo Java, para un servidor que se quedo sin el:  instalar_servidor.py --windows java 21
+Reparar el Java del servidor que ya esta creado:  instalar_servidor.py --windows java   (en Linux, USUARIO java, como root)
 
 opciones.json: {"tipo": "paper", "version": "1.21.11", "loader": "", "motd": "...", "jugador": "Steve",
                 "dificultad": "easy", "modo": "survival", "max_jugadores": 10, "ram_mb": 4096,
@@ -41,6 +41,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import cambio_version  # noqa: E402
 import enlaces  # noqa: E402
 import internet  # noqa: E402
+import java_propio  # noqa: E402
 import modpack  # noqa: E402
 import perfil  # noqa: E402
 import privado  # noqa: E402
@@ -217,16 +218,7 @@ def tupla(v):
 
 
 # ---------------------------------------------------------------- Java
-def java_mayor(ruta):
-    try:
-        p = subprocess.run([ruta, "-version"], capture_output=True, text=True, timeout=30)
-    except (OSError, subprocess.TimeoutExpired):
-        return 0
-    m = re.search(r'version "(\d+)(?:\.(\d+))?', p.stdout + p.stderr)
-    if not m:
-        return 0
-    n = int(m.group(1))
-    return int(m.group(2) or 0) if n == 1 else n      # "1.8.0_402" -> 8
+java_mayor = java_propio.version_de
 
 
 def buscar_java(n):
@@ -237,7 +229,7 @@ def buscar_java(n):
     return None
 
 
-def adoptium(n):
+def adoptium(n):          # solo Linux; en Windows, java_propio.py
     import platform
     import tarfile
     arq = {"x86_64": "x64", "amd64": "x64", "aarch64": "aarch64", "arm64": "aarch64"}.get(platform.machine().lower())
@@ -245,7 +237,7 @@ def adoptium(n):
         fallar(2, f"No hay Java {n} para este procesador ({platform.machine()}).")
     try:
         a = leer_json(f"https://api.adoptium.net/v3/assets/latest/{n}/hotspot?architecture={arq}&image_type=jre"
-                      f"&os={'windows' if WINDOWS else 'linux'}&vendor=eclipse")
+                      f"&os=linux&vendor=eclipse")
         paquete = a[0]["binary"]["package"]
     except Exception as e:
         log(f"Adoptium: {type(e).__name__}: {e}")
@@ -253,8 +245,6 @@ def adoptium(n):
     if SIMULAR:
         log(f"(simulado) se descargaria Java {n} de Adoptium: {paquete['link']} sha256 {paquete['checksum']}")
         return f"/opt/novamc-java-{n}/bin/java"
-    if WINDOWS:
-        return _java_windows(n, paquete)
     tmp = f"/tmp/novamc-java-{n}.tar.gz"
     bajar(paquete["link"], tmp, sha256=paquete["checksum"], paso=2)
     destino = f"/opt/novamc-java-{n}"
@@ -277,95 +267,6 @@ def adoptium(n):
     return os.path.join(destino, "bin", "java")
 
 
-JAVA_MOJANG = "https://launchermeta.mojang.com/v1/products/java-runtime/2ec0cc96c44e5a76b9c8b7c39df7210883d12871/all.json"
-
-
-def _java_mojang(n):
-    """Java oficial que usa el launcher de Minecraft (servidores de Mojang: rapidos y con firma sha1 por archivo)."""
-    from concurrent.futures import ThreadPoolExecutor
-    import platform
-    plat = "windows-arm64" if platform.machine().lower() in ("arm64", "aarch64") else "windows-x64"
-    todos = leer_json(JAVA_MOJANG).get(plat, {})
-    elegido = None
-    for comp, entradas in todos.items():
-        for e in entradas or []:
-            nombre = str(e.get("version", {}).get("name", ""))
-            mayor = 8 if nombre.startswith("8u") else int(re.match(r"\d+", nombre).group()) if re.match(r"\d+", nombre) else 0
-            if mayor == n and comp.startswith(("java-runtime", "jre-")):
-                elegido = e
-                break
-        if elegido:
-            break
-    if not elegido:
-        raise RuntimeError(f"Mojang no publica Java {n} para {plat}")
-    m = elegido["manifest"]
-    raw = leer(m["url"])
-    if hashlib.sha1(raw).hexdigest() != m["sha1"]:
-        fallar(2, "La lista de Java de Mojang llegó dañada. Prueba otra vez.")
-    archivos = json.loads(raw)["files"]
-    destino = os.path.join(COMUN, "java", str(n))
-    tmp = destino + ".parcial"
-    shutil.rmtree(tmp, ignore_errors=True)
-    raiz = os.path.realpath(tmp)
-    trabajo = []
-    for ruta, info in archivos.items():
-        final = os.path.realpath(os.path.join(tmp, ruta))
-        if not final.startswith(raiz + os.sep):
-            fallar(2, "La lista de Java tiene archivos raros. No se instaló nada.")
-        if info.get("type") == "directory":
-            os.makedirs(final, exist_ok=True)
-        elif info.get("type") == "file":
-            trabajo.append((final, info["downloads"]["raw"]))
-    hechos = [0]
-
-    def uno(t):
-        final, d = t
-        os.makedirs(os.path.dirname(final), exist_ok=True)
-        datos = leer(d["url"], 120)
-        if hashlib.sha1(datos).hexdigest() != d["sha1"]:
-            raise RuntimeError("firma incorrecta en " + os.path.basename(final))
-        with open(final, "wb") as f:
-            f.write(datos)
-        hechos[0] += 1
-        if hechos[0] % 40 == 0:
-            estado(2, f"Descargando Java {n} ({hechos[0]} de {len(trabajo)} archivos)...")
-
-    with ThreadPoolExecutor(12) as ex:
-        list(ex.map(uno, trabajo))
-    java = os.path.join(tmp, "bin", "java.exe")
-    if not os.path.isfile(java):
-        raise RuntimeError("Java se descargó incompleto. Prueba otra vez.")
-    shutil.rmtree(destino, ignore_errors=True)
-    os.replace(tmp, destino)
-    log(f"Java {n} de Mojang ({elegido['version']['name']}): {len(trabajo)} archivos, firmas sha1 correctas")
-    return os.path.join(destino, "bin", "java.exe")
-
-
-def _java_windows(n, paquete):
-    """Descarga el .zip de Java para Windows y lo deja en ~/BlockHost/java/N."""
-    import zipfile
-    destino = os.path.join(COMUN, "java", str(n))
-    tmp = os.path.join(COMUN, f"java-{n}.zip")
-    bajar(paquete["link"], tmp, sha256=paquete["checksum"], paso=2)
-    shutil.rmtree(destino, ignore_errors=True)
-    os.makedirs(destino)
-    raiz = os.path.realpath(destino)
-    with zipfile.ZipFile(tmp) as z:
-        for m in z.infolist():                       # que nada se salga de la carpeta
-            final = os.path.realpath(os.path.join(destino, m.filename))
-            if not (final == raiz or final.startswith(raiz + os.sep)):
-                fallar(2, "El Java descargado tiene archivos raros. No se instaló nada.")
-        z.extractall(destino)
-    os.remove(tmp)
-    sub = next((os.path.join(destino, d) for d in os.listdir(destino) if os.path.isfile(os.path.join(destino, d, "bin", "java.exe"))), None)
-    if not sub:
-        fallar(2, "Java se descargó incompleto. Prueba otra vez.")
-    for d in os.listdir(sub):
-        shutil.move(os.path.join(sub, d), destino)
-    os.rmdir(sub)
-    return os.path.join(destino, "bin", "java.exe")
-
-
 def _java_del_sistema(n):
     """En Debian y parecidos el sistema lo trae y lo mantiene al dia. En los demas Linux se baja aparte."""
     if not shutil.which("apt-get"):
@@ -381,19 +282,10 @@ def preparar_java(n):
     if n == 16:          # Java 16 ya no se publica; Minecraft 1.17 funciona con 17
         n = 17
     if WINDOWS:
-        propio = os.path.join(COMUN, "java", str(n), "bin", "java.exe")
-        if os.path.isfile(propio):
-            log(f"Java {n} ya estaba descargado: {propio}")
-            return propio, n
-        estado(2, f"Descargando Java {n}...")
         try:
-            return _java_mojang(n), n
-        except SystemExit:
-            raise
-        except Exception as e:          # si Mojang no lo tiene o falla, se prueba Adoptium
-            log(f"Java de Mojang no disponible ({e}); se usa Adoptium")
-            estado(2, f"Descargando Java {n} (Eclipse Temurin)...")
-            return adoptium(n), n
+            return java_propio.asegurar(n, lambda texto: estado(2, texto)), n
+        except java_propio.NoSePudo as e:
+            fallar(2, str(e))
     ya = None if SIMULAR else buscar_java(n)
     if ya:
         log(f"Java {n} ya esta instalado: {ya}")
@@ -432,6 +324,83 @@ def java_por_numero(version):
     if t >= (1, 17):
         return 16
     return 8
+
+
+def java_necesario(tipo, version):
+    """(que Java pide, info de Mojang). La info es None si Mojang no conoce esa version (p. ej. un build de Paper)."""
+    n, info = java_de_mojang(version)
+    n = n or java_por_numero(version)
+    if tipo == "paper":
+        try:
+            n = max(n, int(leer_json(f"https://fill.papermc.io/v3/projects/paper/versions/{version}")["version"]["java"]["version"]["minimum"]))
+        except Exception:
+            pass
+    return n, info
+
+
+# ---------------------------------------------------------------- reparar el Java del servidor que ya esta creado
+def _java_para_reparar(tipo, version):
+    try:
+        return java_necesario(tipo, version)[0]
+    except Exception as e:          # sin internet: el Java que ya esta puede servir igual
+        log(f"Mojang: {type(e).__name__}: {e}")
+        return java_por_numero(version)
+
+
+def _reparar_en_windows(n):
+    import winsrv
+    a = winsrv._leer_json(os.path.join(NOVA, "arranque.json"))
+    if not isinstance(a, dict):
+        raise java_propio.NoSePudo("No hay un servidor creado en esta PC.")
+    cambio = java_propio.reparar(n, log)
+    if a.get("java") != java_propio.ruta(n):
+        cambio = True
+        perfil.escribir_json(os.path.join(NOVA, "arranque.json"), {**a, "java": java_propio.ruta(n)})
+    return cambio
+
+
+def _reparar_en_linux(n):
+    unidad = os.path.join(SYSTEMD, PERFIL.servicio + ".service")
+    try:
+        with open(unidad, encoding="utf-8") as f:
+            texto = f.read()
+    except FileNotFoundError:
+        texto = ""
+    m = re.search(r"^ExecStart=(\S*java)(?= )", texto, re.M)
+    if not m:
+        raise java_propio.NoSePudo("No hay un servidor creado en esta PC.")
+    if java_mayor(m.group(1)) == n:
+        return False
+    java, _ = preparar_java(n)
+    if java != m.group(1):
+        perfil.escribir_texto(unidad, texto[:m.start(1)] + java + texto[m.end(1):])
+        correr(["systemctl", "daemon-reload"])
+    return True
+
+
+def reparar_java():
+    """Deja al servidor con un Java que sirve, el que pide su version de Minecraft. No lo prende ni lo apaga."""
+    global fallar, estado
+    antes = fallar, estado
+
+    def fallar(_, texto):          # no se esta creando un servidor: lo que falle se dice al terminar
+        raise java_propio.NoSePudo(texto)
+
+    def estado(_, texto, **extra):
+        log(texto)
+    try:
+        try:
+            with open(os.path.join(NOVA, "config.json"), encoding="utf-8") as f:
+                s = json.load(f)["servidor"]
+            tipo, version = s["tipo"], str(s["version"])
+        except (OSError, ValueError, KeyError, TypeError):
+            raise java_propio.NoSePudo("No hay un servidor creado en esta PC.") from None
+        n = java_propio.numero(_java_para_reparar(tipo, version))
+        return {"ok": True, "cambio": (_reparar_en_windows if WINDOWS else _reparar_en_linux)(n), "java": n}
+    except java_propio.NoSePudo as e:
+        return {"ok": False, "error": str(e)}
+    finally:
+        fallar, estado = antes
 
 
 # ---------------------------------------------------------------- descargar cada tipo
@@ -934,20 +903,12 @@ def main():
     # 2. java (la version la dice Mojang: javaVersion.majorVersion)
     estado(2, f"Viendo qué Java necesita Minecraft {version}...")
     try:
-        java_n, info = java_de_mojang(version)
+        java_n, info = java_necesario(tipo, version)
     except Exception as e:
         log(f"Mojang: {type(e).__name__}: {e}")
         fallar(2, internet.motivo(e))
-    if java_n is None:
-        if tipo == "vanilla" or tipo == "fabric":
-            fallar(2, f"Minecraft {version} no existe.")
-        java_n = java_por_numero(version)
-    if tipo == "paper":
-        try:
-            minimo = leer_json(f"https://fill.papermc.io/v3/projects/paper/versions/{version}")["version"]["java"]["version"]["minimum"]
-            java_n = max(java_n, int(minimo))
-        except Exception:
-            pass
+    if info is None and tipo in ("vanilla", "fabric"):
+        fallar(2, f"Minecraft {version} no existe.")
     log(f"Java necesario: {java_n}")
     java, java_n = preparar_java(java_n)
 
@@ -1013,6 +974,7 @@ def main():
         _esperar_windows()
         reemplazo().terminar()
         _borrar_traido(op)
+        java_propio.limpiar()          # el del servidor de antes, si ya no lo usa nadie
         return _terminar(tipo, version, loader, java_n, xmx, instalados, fallidos, anterior, jugador)
     estado(6, "Haciendo que el servidor se prenda solo...")
     os.makedirs(SYSTEMD, exist_ok=True)
@@ -1125,9 +1087,8 @@ if __name__ == "__main__":
         except Ocupado as e:
             sys.exit(str(e))
         sys.exit(0)
-    if WINDOWS and OPCIONES == "java":
-        estado = lambda _, texto, **extra: log(texto)          # no se esta creando un servidor: el progreso va solo al registro
-        preparar_java(int(sys.argv[3]))
+    if OPCIONES == "java":
+        print(json.dumps(reparar_java()))
         sys.exit(0)
     try:
         with turno(NOVA):

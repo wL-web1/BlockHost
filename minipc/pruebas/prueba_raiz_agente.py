@@ -381,7 +381,7 @@ LLAMADAS_SERVIDOR = [
 NO_REMOTO = [
     "python3 /home/walid/BlockHost/despertador.py --instalar walid 15", "python3 /home/walid/BlockHost/despertador.py --desinstalar",
     "setsid sh -c 'python3 /home/walid/BlockHost/instalar_servidor.py walid x </dev/null >>y 2>&1 &'",
-    "python3 /home/walid/BlockHost/instalar_servidor.py walid volver", "chpasswd", "ufw status", "sshd -T",
+    "python3 /home/walid/BlockHost/instalar_servidor.py walid volver", "env BLOCKHOST_SERVIDOR=amigos python3 /home/walid/BlockHost/instalar_servidor.py walid java", "chpasswd", "ufw status", "sshd -T",
     "sh -c 'ufw allow from 192.168.1.0/24 to any port 22 proto tcp comment \"SSH LAN\" >/dev/null && (ufw delete allow 22/tcp >/dev/null 2>&1; true)'",
     "sh -c 'printf \"PermitRootLogin no\\n\" > /etc/ssh/sshd_config.d/10-novamc.conf && sshd -t && systemctl reload ssh'",
     "sh -c 'DEBIAN_FRONTEND=noninteractive apt-get install -y -qq unattended-upgrades'",
@@ -414,7 +414,7 @@ class PruebaTraduccion(unittest.TestCase):
         for ruta in glob.glob(os.path.join(os.path.dirname(MINIPC), "app", "*.py")):
             with open(ruta, encoding="utf-8") as f:
                 n += f.read().count("SESION.root(")
-        self.assertEqual(n, 21)           # las dos de borrar un servidor (varios.py) piden la contrasena
+        self.assertEqual(n, 22)           # las dos de borrar un servidor (varios.py) piden la contrasena; reparar Java (crear.py) esta en NO_REMOTO
 
 
 if __name__ == "__main__":

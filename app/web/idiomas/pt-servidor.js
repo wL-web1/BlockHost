@@ -621,7 +621,9 @@ IDIOMAS.agregar("pt", {
   "Minecraft está creando el mundo. En PCs lentas tarda hasta 10 minutos...": "O Minecraft está criando o mundo. Em PCs lentos leva até 10 minutos...",
   "Esa descarga no es segura. No se instaló nada.": "Esse download não é seguro. Nada foi instalado.",
   "Java se descargó incompleto. Prueba otra vez.": "O Java não foi baixado completo. Tente de novo.",
-  "No se pudo bajar Java. Revisa tu internet y prueba otra vez.": "Não foi possível baixar o Java. Confira sua internet e tente de novo.",
+  "Reparó Java": "Reparou o Java",
+  "No se pudo reparar Java. Prueba otra vez.": "Não foi possível reparar o Java. Tente de novo.",
+  "Ya se está descargando Java. Espera a que termine.": "O Java já está sendo baixado. Espere terminar.",
   "La lista de Java de Mojang llegó dañada. Prueba otra vez.": "A lista de Java da Mojang chegou danificada. Tente de novo.",
   "La lista de Java tiene archivos raros. No se instaló nada.": "A lista de Java tem arquivos estranhos. Nada foi instalado.",
   "El Java descargado tiene archivos raros. No se instaló nada.": "O Java baixado tem arquivos estranhos. Nada foi instalado.",
@@ -1035,6 +1037,10 @@ IDIOMAS.agregar("pt", {
   [/^Descargando (\S+) para Minecraft (\S+)\.\.\.$/, "Baixando $1 para o Minecraft $2..."],
   [/^Instalando mods \((\d+) de (\d+)\): (.+)\.\.\.$/, "Instalando mods ($1 de $2): $3..."],
   // instalar_mod.py
+  [/^Java (\d+) quedó reparado\. Prende el servidor\.$/, "O Java $1 foi reparado. Ligue o servidor."],
+  [/^Java (\d+) está bien\. No hacía falta repararlo\.$/, "O Java $1 está bem. Não precisava reparar."],
+  [/^Apaga los servidores que usan Java (\d+) y prueba otra vez\.$/, "Desligue os servidores que usam o Java $1 e tente de novo."],
+  [/^No se pudo bajar Java (\d+)\. Prueba otra vez\.$/, "Não foi possível baixar o Java $1. Tente de novo."],
   [/^(.+) necesita Java (\d+) y el servidor tiene Java (\d+)\. No se instaló nada\.$/, "$1 precisa do Java $2 e o servidor tem o Java $3. Nada foi instalado."],
   // alerta_discord.py
   [/^No existe ~\/BlockHost\/alertas\.json de (.+)$/, "Não existe ~/BlockHost/alertas.json de $1"],

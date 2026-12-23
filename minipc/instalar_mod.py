@@ -14,10 +14,13 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import enlaces  # noqa: E402
 import extras  # noqa: E402
 import internet  # noqa: E402
+import java_propio  # noqa: E402
 import perfil  # noqa: E402
 from datetime import datetime, timedelta
 
-SRV = perfil.actual().carpeta
+WINDOWS = os.name == "nt"
+PERFIL = perfil.actual()
+SRV = PERFIL.carpeta
 TIPO = extras.tipo_servidor(SRV)
 MODS = extras.carpetas(SRV, TIPO)[0]
 USO = "Uso: instalar_mod.py <proyecto-modrinth> | --actualizar [archivo.jar ...] [--revisar] [--copia mods-respaldo-AAAAMMDD-HHMMSS]"
@@ -47,6 +50,18 @@ def detectar_version(srv):
 VERSION_MC = detectar_version(SRV)
 
 
+def version_java():
+    """El Java con el que corre el servidor; 0 si no se sabe. En Windows, el que dice su arranque.json."""
+    java = "java"
+    if WINDOWS:
+        try:
+            with open(os.path.join(PERFIL.datos, "arranque.json"), encoding="utf-8") as f:
+                java = json.load(f)["java"]
+        except (OSError, ValueError, KeyError, TypeError):
+            return 0
+    return java_propio.version_de(java)
+
+
 def revisar_requisitos(proyecto, datos):
     """No instala un mod que pide un Fabric Loader o un Java mas nuevo que el del servidor."""
     import io
@@ -65,14 +80,9 @@ def revisar_requisitos(proyecto, datos):
                          "No se instaló nada. Actualiza Fabric Loader en Servidor y prueba otra vez.")
     java = dep.get("java")
     if java:
-        try:
-            import subprocess
-            v = subprocess.run(["java", "-version"], capture_output=True, text=True).stderr
-            m = re.search(r'version "(\d+)', v)
-            if m and not cumple(m.group(1), java):
-                raise SystemExit(f"{proyecto} necesita Java {java} y el servidor tiene Java {m.group(1)}. No se instaló nada.")
-        except OSError:
-            pass
+        n = version_java()
+        if n and not cumple(str(n), java):
+            raise SystemExit(f"{proyecto} necesita Java {java} y el servidor tiene Java {n}. No se instaló nada.")
 
 
 def _titulo(proyecto):

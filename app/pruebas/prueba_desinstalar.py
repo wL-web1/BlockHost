@@ -334,11 +334,12 @@ class JavaOtraVez(Base):
         self.java = os.path.join(CASA.nova, "java", "17", "bin", "java.exe")
         poner(CASA.nova, "arranque.json", texto=json.dumps({"java": self.java, "args": []}))
 
-        def correr(cmd, **_):
-            self.assertEqual(cmd[-3:], ["--windows", "java", "17"])
-            if baja:
-                poner(self.java)
-        with mock.patch.object(W.subprocess, "run", correr), mock.patch.object(W, "CONSOLA", os.path.join(CASA.srv, "eula.txt", "no se puede")):
+        def instalar(n, decir):
+            self.assertEqual(n, 17)
+            if not baja:
+                raise W.java_propio.NoSePudo("No hay internet.")
+            poner(self.java)
+        with mock.patch.object(W.java_propio, "instalar", instalar), mock.patch.object(W, "CONSOLA", os.path.join(CASA.srv, "eula.txt", "no se puede")):
             W.prender()          # con Java ya puesto sigue adelante, y se para al ir a escribir en la consola
 
     def test_lo_baja(self):
@@ -347,7 +348,7 @@ class JavaOtraVez(Base):
         self.assertTrue(os.path.exists(self.java))
 
     def test_sin_internet_lo_dice(self):
-        with self.assertRaisesRegex(RuntimeError, "No se pudo bajar Java"):
+        with self.assertRaisesRegex(RuntimeError, "No hay internet"):
             self.prender(False)
 
 

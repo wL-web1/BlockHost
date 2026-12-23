@@ -622,7 +622,9 @@ IDIOMAS.agregar("en", {
   "Minecraft está creando el mundo. En PCs lentas tarda hasta 10 minutos...": "Minecraft is creating the world. On slow PCs it takes up to 10 minutes...",
   "Esa descarga no es segura. No se instaló nada.": "That download isn't safe. Nothing was installed.",
   "Java se descargó incompleto. Prueba otra vez.": "Java didn't download completely. Try again.",
-  "No se pudo bajar Java. Revisa tu internet y prueba otra vez.": "Couldn't download Java. Check your internet and try again.",
+  "Reparó Java": "Repaired Java",
+  "No se pudo reparar Java. Prueba otra vez.": "Couldn't repair Java. Try again.",
+  "Ya se está descargando Java. Espera a que termine.": "Java is already downloading. Wait for it to finish.",
   "La lista de Java de Mojang llegó dañada. Prueba otra vez.": "Mojang's Java list arrived damaged. Try again.",
   "La lista de Java tiene archivos raros. No se instaló nada.": "The Java list has strange files. Nothing was installed.",
   "El Java descargado tiene archivos raros. No se instaló nada.": "The downloaded Java has strange files. Nothing was installed.",
@@ -1036,6 +1038,10 @@ IDIOMAS.agregar("en", {
   [/^Descargando (\S+) para Minecraft (\S+)\.\.\.$/, "Downloading $1 for Minecraft $2..."],
   [/^Instalando mods \((\d+) de (\d+)\): (.+)\.\.\.$/, "Installing mods ($1 of $2): $3..."],
   // instalar_mod.py
+  [/^Java (\d+) quedó reparado\. Prende el servidor\.$/, "Java $1 is repaired. Turn on the server."],
+  [/^Java (\d+) está bien\. No hacía falta repararlo\.$/, "Java $1 is fine. It didn't need repairing."],
+  [/^Apaga los servidores que usan Java (\d+) y prueba otra vez\.$/, "Turn off the servers that use Java $1 and try again."],
+  [/^No se pudo bajar Java (\d+)\. Prueba otra vez\.$/, "Couldn't download Java $1. Try again."],
   [/^(.+) necesita Java (\d+) y el servidor tiene Java (\d+)\. No se instaló nada\.$/, "$1 needs Java $2 and the server has Java $3. Nothing was installed."],
   // alerta_discord.py
   [/^No existe ~\/BlockHost\/alertas\.json de (.+)$/, "~/BlockHost/alertas.json doesn't exist for $1"],

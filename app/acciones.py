@@ -17,7 +17,7 @@ from avisos import guardar_avisos, probar_discord
 from botones import guardar_botones, tocar_boton
 from cambios import accion_mundos_mods, turno
 from consolas import GUIA_URL, accion_puerto
-from crear import instalar_servidor, mirar_pausa
+from crear import instalar_servidor, mirar_pausa, reparar_java
 from datapacks import accion_datapack
 from preparar_mundo import accion_preparar
 from editor import deshacer_archivo, guardar_archivo
@@ -70,6 +70,8 @@ def accion(d):
         return PROPIAS[tipo](d)
     if tipo == "instalar_servidor":
         return instalar_servidor(d)
+    if tipo == "reparar_java":
+        return reparar_java()
     if tipo == "cambiar_version":
         return cambiar_version(d)
     if tipo == "actualizar_blockhost":
