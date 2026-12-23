@@ -55,7 +55,7 @@ class Aislada(unittest.TestCase):
 
     def test_la_app_no_carga_con_los_datos_de_verdad(self):
         """Aunque una prueba devuelva las variables a lo de la persona, la app no llega a abrirse."""
-        dicho = self.como_la_persona("-c", "import os, pruebas\nfrom pruebas import programa\nfuera = os.path.join(os.path.dirname(os.path.abspath(programa.__file__)), 'no-es-temporal')\n"
+        dicho = self.como_la_persona("-c", "import os, pruebas\nfrom pruebas import programa\nfuera = os.path.abspath(os.sep + 'no-es-temporal')\n"
                                      "import types\ntry:\n    programa.comprobar({'nucleo': types.SimpleNamespace(DATOS=fuera)})\nexcept AssertionError:\n    print('NO')")
         self.assertIn("NO", dicho)
 

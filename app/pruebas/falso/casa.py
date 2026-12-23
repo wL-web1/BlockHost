@@ -142,7 +142,7 @@ class Casa:
         if matar:
             self.matar()
         for c in (self.srv, self.nova, os.path.join(self.hogar, "respaldos")):
-            shutil.rmtree(c, ignore_errors=True)
+            self._borrar(c)
         for c in (self.srv, self.nova, os.path.join(self.srv, "mods"), os.path.join(self.srv, "mods-desactivados")):
             os.makedirs(c)
         self.S.guardar(self.S.PENDIENTES_F, [])
@@ -155,6 +155,18 @@ class Casa:
             "level-name": "world"}.items()))
         with open(os.path.join(self.nova, "arranque.json"), "w", encoding="utf-8") as f:
             json.dump({"java": self.java, "xms": 512, "xmx": 1024, "args": [MINECRAFT, "nogui"]}, f)
+
+    @staticmethod
+    def _borrar(carpeta, segundos=10):
+        """Windows (o el antivirus) puede retener un momento los archivos de un programa que se acaba de cerrar."""
+        fin = time.monotonic() + segundos
+        while os.path.isdir(carpeta):
+            try:
+                shutil.rmtree(carpeta)
+            except OSError:
+                if time.monotonic() > fin:
+                    raise
+                time.sleep(0.1)
 
     # ------------------------------------------------ archivos del servidor
     def ruta(self, *partes):
