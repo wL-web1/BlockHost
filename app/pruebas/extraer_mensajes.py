@@ -21,7 +21,7 @@ CARPETAS = ("app", "minipc")
 # lo que se pasa a estas funciones es del registro, de una regex o del sistema, no de la persona
 NO_LEER = {"anotar", "_anotar", "log", "log_error", "compile", "search", "match", "fullmatch", "findall", "finditer", "sub", "subn",
            "startswith", "endswith", "getheader", "send_header", "add_argument", "ArgumentParser", "Request", "split", "strip",
-           "cambiar", "entrar_durmiendo", "despertar", "HuellaCambiada", "ErrorProtocolo", "leer_json", "OpenKey", "getenv"}
+           "cambiar", "entrar_durmiendo", "despertar", "HuellaCambiada", "ErrorProtocolo", "leer_json", "OpenKey", "getenv", "anclas"}
 # comandos que se mandan a otro programa
 ORDEN = {"ejecutar", "root", "ejecutar_real", "_rcon", "cmd", "correr", "run", "Popen", "json_remoto", "write", "join", "isfile"}
 # textos que no son frases para la persona aunque lo parezcan

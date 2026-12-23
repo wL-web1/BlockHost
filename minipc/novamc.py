@@ -90,7 +90,7 @@ def registros():
     java = _ultimo_de("", "hs_err_pid", ".log", desde or hoy, 6000)
     # de lo de Java, solo su resumen: mas abajo trae rutas y variables de la PC
     return {"log": log, "crash": "\n".join(crash).replace("\r\n", "\n") if crash else "",
-            "java": "\n".join(x for x in java[1].splitlines() if x.startswith("#")) if java else "", "arranque": arranque}
+            "java": "\n".join(x for x in java[1].splitlines() if x.startswith("#")) if java else "", "arranque": arranque, "tipo": extras.tipo_servidor(d)}
 
 
 def cmd(*args, timeout=5):

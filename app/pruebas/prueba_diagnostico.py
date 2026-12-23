@@ -35,7 +35,7 @@ class LineasLargas(unittest.TestCase):
     def test_el_informe_entero_tampoco(self):
         crash = "crash-1.txt\nDescription: " + "x" * 12000 + "\nSuspected Mods: " + "a" * 12000 + "\n"
         r = self.rapido(lambda: S._armar_diagnostico("failed", "dead", "", "0", HORA + "b" * 12000, crash, "Mod 'a' (a)" + " requires of a" * 800))
-        self.assertEqual(r["problemas"][0]["id"], "crash")
+        self.assertEqual(r["problemas"][0]["id"], "desconocido")
 
     def test_lo_que_va_al_principio_de_una_linea_larga_se_sigue_viendo(self):
         self.assertEqual(ids("You need to agree to the EULA " + "x" * 9000 + "\n" + OCUPADO + "Address already in use: bind"), ["eula", "puerto"])
