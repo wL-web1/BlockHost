@@ -2,7 +2,7 @@
 import getpass, json, os, re, secrets, shutil, sys, threading, time
 from datetime import datetime
 
-VERSION = "1.6.0"
+VERSION = "1.7.0"
 REPO = "wL-web1/BlockHost"          # aqui se publican las versiones nuevas (GitHub Releases)
 ASSET_WINDOWS = "BlockHost-windows.zip"
 SISTEMA = "windows" if os.name == "nt" else "mac" if sys.platform == "darwin" else "linux"

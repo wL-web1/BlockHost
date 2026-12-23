@@ -58,7 +58,7 @@ ACCIONES = {*S.ACCIONES_VARIOS, "servicio", "whitelist", "rol", "modo_jugador", 
             "copiar_respaldo", "restaurar", "opciones_respaldos", "lugares_respaldos", "opciones_windows", "firewall_windows", "despertador", "seguir_despierto", "horarios", "puerto_bedrock", "abrir_guia_consolas", "aceptar_eula", "energia", "matar", "prioridad",
             "regla", "arreglar", "password", "nombre_mensajes", "ajustes_vivo", "lista_mundo", "mundo_renombrar", "mundo_borrar", "mundo_duplicar", "mundo_traer", "datapack_agregar", "datapack_estado", "datapack_quitar", "preparar_mundo", "archivo_guardar", "archivo_deshacer",
             "mod_borrar", "mods_actualizar", "reparar_java", "tunel_instalar", "pendientes_aplicar", "pendientes_quitar", "instalar_servidor", "cambiar_version", "abrir_pagina_blockhost", "reiniciar_actualizacion", "actualizar_solo", "descargar_actualizacion", "paso", "abrir_tunel",
-            "afuera_permiso", "nombre_fijo", "abrir_nombre_fijo", "boton", "botones_guardar", "avisos_guardar", "avisos_probar",
+            "afuera_permiso", "nombre_fijo", "abrir_nombre_fijo", "boton", "botones_guardar", "mods_jugador", "avisos_guardar", "avisos_probar",
             *S.CON_REINICIO}
 
 
@@ -249,6 +249,7 @@ class Panel:
         self.router_mudo = self.por_cerrar = False          # el router no contesta al cerrar la entrada
         self.casa, self.fijo = "203.0.113.9", fijo          # la direccion de internet de la casa, y el nombre fijo
         self.afuera_si, self.afuera = False, afuera          # el permiso, y lo que diria el servicio: "si", "no" o "duda"
+        self.corregidos = {}                  # que mods necesitan los amigos, segun el dueno
         self.en_espera = [dict(x) for x in en_espera]          # a quien se dejo entrar con el servidor apagado
         self.quieren = list(quieren)            # nombres que quisieron entrar sin estar en la lista blanca
         self.registro, self.problemas = registro, problemas          # para que el diagnostico diga otra cosa
@@ -538,7 +539,14 @@ class Panel:
         """con_modpack: el servidor se creo con uno. Si no, un mod que tambien pide el juego (los plugins no piden nada)."""
         pack = {"nombre": "Cobblemon Official", "version": "1.6.1", "slug": "cobblemon-fabric"} if self.con_modpack else None
         mods = [] if pack or self.tipo != "fabric" else [{"titulo": "Sophisticated Backpacks", "slug": "sophisticated-backpacks"}]
-        return {"tipo": self.tipo, "minecraft": MC, "modpack": pack, "mods": mods}
+        lados = {"lithium": ("opcional", "modrinth"), "travelersbackpack": ("obligatorio", "modrinth"), "chunky": ("no", "modrinth")}
+        lista = [] if pack or self.tipo != "fabric" else [{"id": m["id"], "nombre": m["nombre"], **dict(zip(("necesita", "segun"), lados.get(m["id"], ("no", "archivo"))))} for m in self.mods]
+        if lista:
+            lista[0].update(necesita="sin_comprobar", segun="")
+        return {"tipo": self.tipo, "minecraft": MC, "modpack": pack, "mods": mods, "lista": [{**m, **({"necesita": self.corregidos[m["id"]], "segun": "dueno"} if self.corregidos.get(m["id"]) else {})} for m in lista]}
+
+    def _a_mods_jugador(self, d):
+        self.corregidos.update(d["cambios"])
 
     def gustos(self, d):
         """El tema se guarda en Descargas de esta PC: aqui solo se anota."""

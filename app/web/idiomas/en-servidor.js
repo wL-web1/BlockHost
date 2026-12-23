@@ -925,6 +925,8 @@ IDIOMAS.agregar("en", {
   "La imagen de fondo del tema no es una imagen, o es enorme.": "The theme's background image isn't an image, or it's huge.",
   "Tu tema es muy grande para guardarlo. Quita la imagen de fondo y prueba otra vez.": "Your theme is too big to save. Remove the background image and try again.",
   "Ya hay muchos temas con ese nombre en tu carpeta de Descargas. Borra los viejos.": "There are already many themes with that name in your Downloads folder. Delete the old ones.",
+  "Uno de esos mods ya no está. Vuelve a abrir la lista.": "One of those mods is gone. Open the list again.",
+  "Corrigió qué mods necesitan los amigos": "Corrected which mods friends need",
 }, [
   // ---------------------------------------------------------------- cambios con reinicio (mensajes armados por partes)
   [/^Desactivar (.+) mods$/, "Turn off $1 mods"],

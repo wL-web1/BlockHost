@@ -339,6 +339,7 @@ PANTALLAS = (
     Pantalla("invitar", "invitar-nombre-fijo", "#pasosFijo .fila-tunel", INVITAR, "#otraCasa .mas-detalles summary", paso="abierto", angosta=True),
     Pantalla("invitar", "invitar-nombre-fijo-dynu", "#pasosFijo .paso-tunel:nth-child(4)", INVITAR, "#otraCasa .mas-detalles summary", "#tab-dynu", paso="abierto"),
     Pantalla("invitar", "invitar-nombre-fijo-malo", "#otraCasa .alerta.AVISO", INVITAR, paso="abierto", fijo=FIJO_MALO, angosta=True),
+    Pantalla("invitar", "invitar-revisar-mods", "#modal .mod-jugador", INVITAR, "#paraJugar .fila-corregir .btn", paso="abierto", angosta=True),
     Pantalla("invitar", "invitar-paquete", "#paqueteAmigos .ayuda-pasos", INVITAR, "#paqueteAmigos .btn", paso="abierto", angosta=True),
     *(Pantalla("invitar", "invitar-red-" + estado.replace("_", "-"), "#otraCasa .parada.no", INVITAR, paso=estado, vacio=True, angosta=True)
       for estado in ("cerrado", "proveedor", "dos_routers", "sin_internet", "ocupado", "sin_router")),

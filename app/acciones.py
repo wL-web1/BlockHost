@@ -26,6 +26,7 @@ from nucleo import (
     CONFIG, COPIAS_PC, DIMENSIONES, MODOS_JUEGO, NOMBRE_OK, OPCION_RARA, OPERACION, REGLAS_OK, RESPALDO_OK, SERVICIOS,
     anotar, poner_config,
 )
+import mods_jugador
 import nombre_fijo
 from ordenes import TIMEOUT_SERVICIO_S, _gm, _ints, _jugador, _lista_blanca_activa, _mc, _mc_windows, _num, _rcon, _texto, escribir_en_servidor
 import progreso
@@ -56,7 +57,7 @@ def _restaurar(archivo):
 
 
 PROPIAS = {"boton": tocar_boton, "botones_guardar": guardar_botones, "avisos_guardar": guardar_avisos, "avisos_probar": probar_discord, "afuera_permiso": poner_permiso, "nombre_fijo": cambiar_nombre,
-           "archivo_guardar": guardar_archivo, "archivo_deshacer": deshacer_archivo, "preparar_mundo": accion_preparar}
+           "archivo_guardar": guardar_archivo, "archivo_deshacer": deshacer_archivo, "preparar_mundo": accion_preparar, "mods_jugador": mods_jugador.corregir}
 
 
 def _coord(v):

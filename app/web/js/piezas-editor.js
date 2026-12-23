@@ -129,6 +129,6 @@ const EditorPiezas = {
       })))));
     };
     pintar();
-    await modal(TITULOS_AGREGAR[zona], caja, [{ texto: "Listo", valor: true }]);
+    await modal(TITULOS_AGREGAR[zona], caja, [{ texto: "Cerrar", valor: true }]);
   }
 };

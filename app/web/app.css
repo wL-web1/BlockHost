@@ -1599,3 +1599,9 @@ body:not([data-estilo=cielo]) :is(td.num, .fila-item-tam) { font-size: var(--t-1
 /* quien no pudo entrar a la lista al prender (jugadores.js) */
 .fila-espera { display: flex; gap: var(--e-2); align-items: center; }
 .fila-espera > :first-child { flex: 1; min-width: 0; }
+
+/* que mods necesitan los amigos (modpacks.js) */
+.fila-corregir { display: flex; flex-wrap: wrap; gap: var(--e-2) var(--e-4); align-items: center; justify-content: space-between; }
+.lista-corregir { max-height: 46vh; overflow-y: auto; padding-right: var(--e-2); }
+.mod-jugador { display: grid; grid-template-columns: minmax(0, 1fr) auto 160px; gap: var(--e-2) var(--e-3); align-items: center; padding: var(--e-2) 0; border-bottom: 1px solid var(--borde); }
+.mod-jugador:last-child { border-bottom: 0; }

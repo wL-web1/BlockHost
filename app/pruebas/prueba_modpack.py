@@ -209,6 +209,7 @@ class ParaJugar(unittest.TestCase):
     def pedir(self, servidor, huellas=None, modrinth=None):
         S.RECORDADO.clear()
         with mock.patch.object(S, "estado_instalacion", return_value={"servidor": servidor}), mock.patch.object(S, "_huellas_mods", return_value=huellas or {}) as h, \
+                mock.patch.object(S, "_gm", return_value={"mods": [{"archivo": n, "nombre": n, "entorno": "*"} for n in huellas or {}]}), \
                 mock.patch.object(S, "_modrinth_json", side_effect=modrinth or AssertionError("no hacia falta internet")):
             self.huellas = h
             return S.para_jugar()

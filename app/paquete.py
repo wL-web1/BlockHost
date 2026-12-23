@@ -11,6 +11,7 @@ import zipfile
 
 from crear import estado_instalacion
 from imagenes import SHA1_OK, _huellas_mods
+from mods_jugador import clasificar, corregidos
 from nucleo import JAR_OK, anotar
 from ordenes import _gm
 from para_jugar import CON_MODS, de_modrinth
@@ -45,20 +46,6 @@ def _linea_ok(a):
             and type(a.get("fileSize")) is int and a["fileSize"] > 0)
 
 
-def _los_del_juego(versiones, proyectos):
-    """Los proyectos que pide el juego, mas los puestos que esos necesitan."""
-    pide = {}
-    for v in versiones.values():
-        pide[v["project_id"]] = {x.get("project_id") for x in v.get("dependencies") or [] if x.get("dependency_type") == "required"}
-    van, faltan = set(), [p for p in pide if proyectos.get(p, {}).get("client_side") == "required"]
-    while faltan:
-        p = faltan.pop()
-        if p not in van:
-            van.add(p)
-            faltan += [x for x in pide[p] if x in pide and proyectos.get(x, {}).get("client_side") != "unsupported"]
-    return van
-
-
 def armar():
     s = estado_instalacion()["servidor"] or {}
     if s.get("tipo") not in CON_MODS or s.get("modpack"):
@@ -69,16 +56,15 @@ def armar():
     except (OSError, ValueError, AttributeError, TypeError, KeyError) as e:
         anotar(f"paquete para los amigos: {type(e).__name__}")
         raise RuntimeError("No se pudo preguntar a Modrinth por tus mods. Revisa el internet de la PC del servidor y prueba otra vez.") from None
-    van, archivos, aparte = _los_del_juego(versiones, proyectos), [], []
-    for m in info.get("mods") or []:
+    archivos, aparte = [], []
+    for m in clasificar(info.get("mods") or [], jars, versiones, proyectos, corregidos()):
         jar = m["archivo"]
         v = versiones.get(jars.get(jar))
-        linea = v and v["project_id"] in van and _archivo(jar, jars[jar], v)
-        lado = proyectos.get(v["project_id"], {}).get("client_side", "unknown") if v else "unknown"
+        linea = v and m["necesita"] == "obligatorio" and _archivo(jar, jars[jar], v)
         if linea:
             archivos.append(linea)
-        elif (lado == "unknown" or v["project_id"] in van) and m.get("entorno") != "server":
-            aparte.append(str(m.get("nombre") or jar)[:80])
+        elif m["necesita"] in ("obligatorio", "sin_comprobar"):          # no hay de donde bajarlo, o nadie sabe si hace falta
+            aparte.append(m["nombre"])
     if not archivos:
         raise ValueError(SIN_NADA if not aparte else "BlockHost no pudo comprobar los mods que necesitan tus amigos, así que no hay paquete.")
     loader = str(info.get("loader") or s.get("loader") or "")

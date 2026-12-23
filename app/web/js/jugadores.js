@@ -114,11 +114,11 @@ definir("jugadores", {
   // a quien se dejo entrar con el servidor apagado (app/espera_lista.py)
   pintarEspera(lista) {
     const esperan = lista.filter(x => !x.fallo), fallaron = lista.filter(x => x.fallo);
-    const quitar = n => botonIco("x", "quitar pide-jugadores", `Quitar a ${n} de la lista blanca`, () => this.wlQuitar(n));
+    const quitar = (n, clase = "quitar") => botonIco("x", clase + " pide-jugadores", `Quitar a ${n} de la lista blanca`, () => this.wlQuitar(n));
     this.wlEspera.classList.toggle("oculto", !lista.length);
     vaciar(this.wlEspera, esperan.length ? [el("p", { class: "muted" }, "Estos entran a la lista al prender el servidor:"),
       el("div", { class: "chips-jug" }, esperan.map(x => el("span", { class: "chip-jug" }, avatar(x.nombre), el("span", { "data-no-tr": "" }, x.nombre), quitar(x.nombre))))] : null,
-      fallaron.map(x => el("div", { class: "fila-espera" }, alerta("AVISO", "No entró a la lista", el("span", {}, x.fallo)), quitar(x.nombre))));
+      fallaron.map(x => el("div", { class: "fila-espera" }, alerta("AVISO", "No entró a la lista", el("span", {}, x.fallo)), quitar(x.nombre, "quitar gris"))));
   },
   pintarRanking() {
     vaciar(this.rkCab, COLS_RANKING.map(([k, t, n]) => columna(t, n, this.orden === k ? (k === "nombre" ? "ascending" : "descending") : null, () => { this.orden = k; this.pintarRanking(); })));

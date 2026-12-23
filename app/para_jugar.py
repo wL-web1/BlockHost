@@ -5,7 +5,9 @@ import urllib.parse
 
 from crear import estado_instalacion
 from imagenes import _huellas_mods, _modrinth_json
+from mods_jugador import clasificar, corregidos
 from nucleo import SLUG_OK, anotar
+from ordenes import _gm
 
 CON_MODS = ("fabric", "quilt", "forge", "neoforge")
 PROYECTO_OK = re.compile(r"[A-Za-z0-9]{4,16}")
@@ -25,25 +27,31 @@ def de_modrinth(huellas):
     return versiones, {p["id"]: p for p in proyectos}
 
 
-def _que_pide_el_juego(huellas):
-    return sorted(({"titulo": str(p.get("title") or p["slug"])[:80], "slug": p["slug"]} for p in de_modrinth(huellas)[1].values()
-                   if p.get("client_side") == "required" and SLUG_OK.match(p.get("slug") or "")), key=lambda m: m["titulo"].lower())
+def _lo_que_se_sabe(huellas):
+    """Lo de Modrinth para esos archivos. Se recuerda: solo se pregunta otra vez cuando cambian los mods."""
+    if huellas not in RECORDADO:
+        sabe = de_modrinth(list(huellas)) if huellas else ({}, {})
+        RECORDADO.clear()
+        RECORDADO[huellas] = sabe
+    return RECORDADO[huellas]
 
 
 def para_jugar():
     s = estado_instalacion()["servidor"] or {}
-    res = {"tipo": s.get("tipo"), "minecraft": s.get("version"), "modpack": None, "mods": []}
+    res = {"tipo": s.get("tipo"), "minecraft": s.get("version"), "modpack": None, "mods": [], "lista": []}
     if isinstance(s.get("modpack"), dict):
         return {**res, "modpack": {k: str(s["modpack"].get(k) or "")[:80] for k in ("nombre", "version", "slug")}}
     if s.get("tipo") not in CON_MODS:
         return res
-    huellas = tuple(sorted(set(_huellas_mods(("mods",)).values())))
-    if huellas and huellas not in RECORDADO:
-        try:
-            mods = _que_pide_el_juego(list(huellas))
-        except (OSError, ValueError, AttributeError, TypeError, KeyError) as e:
-            anotar(f"mods para los amigos: {type(e).__name__}")
-            return res          # sin internet no se sabe: se pregunta la proxima vez
-        RECORDADO.clear()
-        RECORDADO[huellas] = mods
-    return {**res, "mods": RECORDADO.get(huellas, [])}
+    jars = _huellas_mods(("mods",))
+    if not jars:
+        return res
+    try:
+        versiones, proyectos = _lo_que_se_sabe(tuple(sorted(set(jars.values()))))
+    except (OSError, ValueError, AttributeError, TypeError, KeyError) as e:
+        anotar(f"mods para los amigos: {type(e).__name__}")
+        return res          # sin internet no se sabe: se pregunta la proxima vez
+    lista = clasificar(_gm("info").get("mods") or [], jars, versiones, proyectos, corregidos())
+    van = sorted((m for m in lista if m["necesita"] == "obligatorio"), key=lambda m: m["titulo"].lower())
+    return {**res, "mods": [{"titulo": m["titulo"], "slug": m["slug"] if SLUG_OK.match(m["slug"]) else ""} for m in van],
+            "lista": [{k: m[k] for k in ("id", "nombre", "necesita", "segun")} for m in lista]}
