@@ -27,7 +27,7 @@
   --qr-papel: #ffffff; --qr-tinta: #000000;                    /* igual en los dos temas: si no, el celular no lo lee */
   --vidrio: var(--riel); --vidrio-fuerte: var(--riel); --vidrio-barra: var(--riel); --linea-barra: var(--borde); --filo: 0 0 transparent;
   --riel-activo: var(--sup2);
-  --anillo-logo: 0 0 transparent; --halo: none;
+  --anillo-logo: 0 0 transparent; --halo: none; --pista-grafica: var(--piedra-2);
   --anillo-logo-suave: 0 0 transparent;
   /* semanticos (minerales: esmeralda, oro, redstone, amatista) */
   --ok: #12774a; --aviso: #8d5400; --peligro: #b9262d; --info: #076bab; --dormido: #6c4bd0; --sobre-peligro: #ffffff;
@@ -36,6 +36,7 @@
   /* controles segun la capa donde estan (ver "capas" abajo) */
   --ctl: var(--sup); --ctl-hover: var(--sup2); --ctl-borde: #7f8a96; --borde-capa: #7f8a96;
   --pista-seg: rgba(18, 40, 64, .07); --seg-activo: #ffffff; --pista: #7f8a96; --perilla: #ffffff; --perilla-activa: #ffffff; --sobre-avatar: #ffffff;
+  --piedra-1: #aab4bf; --piedra-2: #8d98a5; --piedra-3: #c9d0d8; --piedra-4: #6d7885; --grieta: #15191e;
   --sombra-pieza: 0 1px 3px rgba(0, 0, 0, .16);
   --consola-fondo: #f7f9fb; --velo: rgba(14, 22, 32, .45);
   /* sombras: 3 niveles + foco */
@@ -49,7 +50,7 @@
   --fuente: "Onest", "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, "Ubuntu", "Cantarell", sans-serif;
   --mono: "JetBrains Mono", "Cascadia Mono", "Ubuntu Mono", Consolas, monospace;
   /* los nombres son historicos: desde v13 todo sube 1px (ayudas 13, secundario 14, normal 15) para que se lea comodo */
-  --t-12: 13px; --t-13: 14px; --t-14: 15px; --t-16: 17px; --t-20: 20px; --t-24: 24px; --t-30: 30px;
+  --t-12: 13px; --t-13: 14px; --t-14: 15px; --t-16: 17px; --t-20: 20px; --t-24: 24px; --t-30: 30px; --t-38: 38px;
   --p-normal: 400; --p-medio: 500; --p-semi: 600; --p-negrita: 700;
   --i-texto: 1.5; --i-titulo: 1.25;
   /* espaciado (base 4px) */
@@ -80,6 +81,7 @@ body.oscuro {
   --dormido-tenue: rgba(179, 156, 247, .14); --gris-tenue: rgba(155, 168, 183, .12);
   --ctl: var(--sup2); --ctl-hover: var(--sup3); --ctl-borde: #6c7885; --borde-capa: #6c7885; --riel-activo: var(--sup2);
   --pista-seg: rgba(0, 0, 0, .24); --seg-activo: #303944; --pista: #6c7885; --perilla: #e5ebf2; --perilla-activa: var(--sobre-acento);
+  --piedra-1: #434d59; --piedra-2: #353e48; --piedra-3: #5a6673; --piedra-4: #232a32;
   --consola-fondo: #080a0c; --velo: rgba(3, 6, 10, .62);
   --sombra-1: 0 0 transparent;
   --sombra-2: 0 6px 14px rgba(2, 6, 12, .34), 0 14px 30px rgba(2, 6, 12, .26);
@@ -205,7 +207,7 @@ body[data-nombres=siempre] .riel .tip { position: static; transform: none; paddi
 .por-gusto { display: none !important; }
 @media (max-height: 640px) { .riel { gap: 2px; padding-block: var(--e-2); } .riel button { height: 40px; } .riel-logo { margin-bottom: var(--e-1); } }
 
-.principal { --barra: 68px; flex: 1; min-width: 0; display: flex; flex-direction: column; position: relative; }
+.principal { --barra: 56px; flex: 1; min-width: 0; display: flex; flex-direction: column; position: relative; }
 /* encima del contenido, que pasa por debajo: siempre un vidrio suave con una linea fina; al bajar, casi opaco y con la linea del borde (js/barra.js) */
 .barra-sup { --lado: max(28px, calc((100% - var(--ancho-pag) - 10px) / 2)); position: absolute; inset: 0 0 auto; z-index: 20; height: var(--barra); display: flex; align-items: center; gap: var(--e-3); padding: 0 calc(var(--lado) + 10px) 0 var(--lado); }
 .barra-sup::before { content: ""; position: absolute; inset: 0 var(--ancho-scroll, 0px) 0 0; z-index: -1; pointer-events: none; background: var(--vidrio-barra);
@@ -256,8 +258,10 @@ body[data-nombres=siempre] .riel .tip { position: static; transform: none; paddi
 .carta-titulo { font-size: var(--t-14); font-weight: var(--p-semi); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .carta-acciones { display: flex; align-items: center; gap: 6px; margin-top: auto; padding-top: 2px; flex-wrap: wrap; }
 .carta-acciones .pill { height: var(--h-mini); }
-.carta.apagado { opacity: .62; }
-.carta.apagado:hover { opacity: .9; }
+/* apagado: se nota en el icono y el titulo, sin aclarar el texto, que tiene que leerse */
+.carta.apagado { background: var(--sup2); }
+.carta.apagado img { opacity: .5; filter: grayscale(1); }
+.carta.apagado .carta-titulo { color: var(--suave); }
 .carta-mundo.activa { border-color: var(--acento); box-shadow: inset 0 0 0 1px var(--acento); }
 /* cambios que esperan reinicio */
 .carta.pendiente { border: 1px dashed var(--aviso); }
@@ -557,18 +561,34 @@ td.cmd { max-width: 300px; overflow: hidden; text-overflow: ellipsis; color: var
 
 /* ================================================================ inicio */
 /* tu servidor sobre su pedacito de suelo: prendido hay cielo y pasto, dormido es de noche, apagado se queda gris */
-.hero { position: relative; overflow: hidden; padding: var(--e-6) var(--e-6) calc(var(--e-6) + 10px); gap: var(--e-4); background: var(--cielo-dia), var(--sup); }
-.hero::after { content: ""; position: absolute; inset: auto 0 0; height: 10px;
-  background: repeating-linear-gradient(90deg, var(--suelo-pasto) 0 30px, var(--suelo-hoja) 30px 40px, var(--suelo-pasto) 40px 65px, var(--suelo-hoja) 65px 70px) top / 100% 5px no-repeat, var(--suelo-tierra); }
-.hero[data-cielo=noche] { background: var(--cielo-noche), var(--sup); }
-.hero[data-cielo=gris] { background: var(--sup); }
-.hero[data-cielo=gris]::after { filter: grayscale(1); opacity: .55; }
+.hero { position: relative; overflow: hidden; }
 .hero-fila { display: flex; align-items: center; gap: var(--e-5); flex-wrap: wrap; }
-.srv-img { width: 76px; height: 76px; border-radius: var(--r-tarjeta); background: var(--sup2); image-rendering: pixelated; flex: none; box-shadow: inset 0 0 0 1px var(--borde); }
 .hero-fila > .espacio { display: none; }
-.hero-txt { flex: 1 1 280px; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
-.srv-nombre-fila { display: flex; align-items: center; gap: var(--e-2); min-height: 40px; }
-.srv-nombre { font-size: var(--t-30); font-weight: var(--p-negrita); letter-spacing: -.025em; line-height: 1.15; }
+/* en el estilo nuevo no es una tarjeta: el estado es lo unico grande de la pantalla */
+body:not([data-estilo=cielo]) .hero { padding: 0; background: none; border: 0; }
+[data-estilo=cielo] .hero { padding: var(--e-5) var(--e-5) calc(var(--e-5) + 10px); background: var(--cielo-dia), var(--sup); }
+[data-estilo=cielo] .hero::after { content: ""; position: absolute; inset: auto 0 0; height: 10px;
+  background: repeating-linear-gradient(90deg, var(--suelo-pasto) 0 30px, var(--suelo-hoja) 30px 40px, var(--suelo-pasto) 40px 65px, var(--suelo-hoja) 65px 70px) top / 100% 5px no-repeat, var(--suelo-tierra); }
+[data-estilo=cielo] .hero[data-cielo=noche] { background: var(--cielo-noche), var(--sup); }
+[data-estilo=cielo] .hero[data-cielo=gris] { background: var(--sup); }
+[data-estilo=cielo] .hero[data-cielo=gris]::after { filter: grayscale(1); opacity: .55; }
+/* el mineral dice el estado (js/mineral.js): esmeralda, oro, amatista, redstone roto, piedra sola o nada */
+.mineral { display: block; width: 96px; height: 96px; flex: none; shape-rendering: crispEdges; --veta: var(--ok); }
+.mineral:is([data-estado=lento], [data-estado=iniciando], [data-estado=despertando]) { --veta: var(--aviso); }
+.mineral[data-estado=durmiendo] { --veta: var(--dormido); }
+.mineral[data-estado=caido] { --veta: var(--peligro); }
+.min-b { fill: var(--piedra-1); } .min-m { fill: var(--piedra-2); } .min-l { fill: var(--piedra-3); } .min-d { fill: var(--piedra-4); } .min-g { fill: var(--grieta); }
+.min-o { fill: var(--veta); } .min-H { fill: color-mix(in srgb, var(--veta) 60%, white); }
+.min-hueco { fill: none; stroke: var(--borde-fuerte); stroke-width: .5; stroke-dasharray: 1 1; }
+@media (prefers-reduced-motion: no-preference) { .mineral:is([data-estado=iniciando], [data-estado=despertando]) :is(.min-o, .min-H) { animation: veta-late var(--senal) steps(3) infinite alternate; } }
+@keyframes veta-late { from { opacity: .25; } }
+.srv-img { width: 24px; height: 24px; border-radius: var(--r-chico); background: var(--sup2); image-rendering: pixelated; flex: none; }
+.hero-txt { flex: 1 1 280px; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.hero-txt > div:empty { display: none; }
+.srv-nombre-fila { display: flex; align-items: center; gap: var(--e-2); min-height: 28px; }
+.srv-nombre { font-size: var(--t-14); font-weight: var(--p-semi); color: var(--suave); overflow-wrap: anywhere; }
+.srv-nombre-fila .btn-nombre { width: 28px; height: 28px; }
+.srv-estado { font-size: var(--t-38); font-weight: var(--p-negrita); letter-spacing: -.02em; line-height: 1.1; }
 .srv-nombre-fila .btn-nombre { opacity: .55; }
 .hero:hover .btn-nombre, .btn-nombre:focus-visible { opacity: 1; }
 .srv-nombre-campo { font-size: var(--t-24) !important; font-weight: var(--p-negrita); height: 42px !important; width: min(360px, 60vw) !important; letter-spacing: -.02em; }
@@ -1242,9 +1262,9 @@ body:not(.modo-windows) .solo-windows, body.modo-agente .solo-aqui { display: no
   --riel-activo: linear-gradient(180deg, color-mix(in srgb, var(--acento) 26%, transparent), color-mix(in srgb, var(--acento) 12%, transparent)); }
 [data-acento] .spark:not(.verde) stop:first-child { stop-color: color-mix(in srgb, var(--acento) 45%, transparent); }
 /* tamano de letra */
-[data-letra=grande] { --t-12: 15px; --t-13: 16px; --t-14: 17px; --t-16: 19px; --t-20: 22px; --t-24: 27px; --t-30: 33px;
+[data-letra=grande] { --t-12: 15px; --t-13: 16px; --t-14: 17px; --t-16: 19px; --t-20: 22px; --t-24: 27px; --t-30: 33px; --t-38: 41px;
   --h-mini: 34px; --h-ctl: 42px; --h-grande: 48px; }
-[data-letra=enorme] { --t-12: 17px; --t-13: 18px; --t-14: 19px; --t-16: 21px; --t-20: 25px; --t-24: 30px; --t-30: 36px;
+[data-letra=enorme] { --t-12: 17px; --t-13: 18px; --t-14: 19px; --t-16: 21px; --t-20: 25px; --t-24: 30px; --t-30: 36px; --t-38: 44px;
   --h-mini: 38px; --h-ctl: 46px; --h-grande: 52px; }
 /* con la letra grande los nombres largos bajan a otra linea en vez de cortarse */
 [data-letra] :is(.carta-titulo, .stat-det, .dir-valor, .act-error, td.cmd, .bv-entrar .bv-txt b) { white-space: normal; overflow-wrap: anywhere; overflow: visible; }
@@ -1383,8 +1403,38 @@ body[data-movimiento=menos] :is(.girando, .btn.ocupado::after) { animation: gira
 .inicio-tarjetas > * { flex: 1 1 100%; min-width: 0; }
 .inicio-tarjetas > .media { flex-basis: 420px; }          /* sola en su renglon, ocupa todo */
 .inicio-tarjetas > :empty { display: none; }
-.como-va { display: flex; flex-direction: column; gap: var(--e-4); }
-.como-va .seccion-cab { margin: 0; }
+/* las cuatro medidas van juntas en un panel, separadas por una linea */
+#pag-inicio { gap: var(--e-4); }
+.inicio-tarjetas > * { position: relative; }
+.inicio-tarjetas > .tarjeta-entrar.media { flex: 7 1 480px; }
+.inicio-tarjetas > #jugandoAhora.media { flex: 5 1 340px; }
+.con-error .inicio-tarjetas > :is(.tarjeta-entrar, #jugandoAhora) { display: none; }
+#pag-inicio .stats { gap: 0; grid-template-columns: repeat(4, minmax(0, 1fr)); background: var(--sup); border: 1px solid var(--borde); border-radius: var(--r-tarjeta); overflow: hidden; }
+#pag-inicio .stat { background: none; border: 0; border-radius: 0; box-shadow: none; gap: 0; padding: var(--e-3) var(--e-4) var(--e-4); box-shadow: -1px 0 0 var(--borde); }
+#pag-inicio .stat-valor { font-family: var(--mono); font-weight: var(--p-semi); }
+#pag-inicio .stat-valor i { font: inherit; font-size: var(--t-16); font-weight: var(--p-medio); color: var(--suave); }
+#pag-inicio .stat.aviso .stat-valor { color: var(--aviso); } #pag-inicio .stat.critico .stat-valor { color: var(--peligro); }
+#pag-inicio .stat .barra-p { margin-top: auto; }
+.barritas { display: block; width: 100%; height: 30px; margin-top: var(--e-2); fill: var(--pista-grafica); shape-rendering: crispEdges; }
+.barritas .ya { fill: var(--acento); } .stat.aviso .barritas .ya { fill: var(--aviso); } .stat.critico .barritas .ya { fill: var(--peligro); }
+@media (max-width: 1000px) { #pag-inicio .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } #pag-inicio .stat:nth-child(n + 3) { border-top: 1px solid var(--borde); } }
+/* ocultar una tarjeta: siempre a la vista, pero callado */
+#pag-inicio [data-ocultar] { width: 28px; height: 28px; padding: 0; background: none; border-color: transparent; box-shadow: none; color: var(--suave); }
+#pag-inicio [data-ocultar]:hover { color: var(--texto); background: var(--ctl); }
+.como-va > [data-ocultar] { position: absolute; top: 6px; right: 6px; }
+.nota-caida { color: var(--suave); }
+/* sin nadie jugando: chico, para que el respaldo no se vaya de la vista */
+#jugandoAhora .vacio { padding: 0; }
+#jugandoAhora .vacio .dibujo { height: 54px; width: auto; }
+body:not([data-estilo=cielo]) .hero .nota-dormido { padding: 0; background: none; color: var(--suave); }
+#jugandoAhora .chips-jug { flex-direction: column; flex-wrap: nowrap; gap: 0; }
+.jug-fila { background: none; border-radius: 0; padding-left: 0; border-top: 1px solid var(--borde); }
+.jug-fila::after { margin-left: auto !important; }
+.tira-respaldo { padding-block: var(--e-3); }
+.tira-fila { display: flex; align-items: center; gap: var(--e-3); flex-wrap: wrap; }
+.tira-fila > .icono { color: var(--suave); }
+.tira-txt { flex: 1 1 260px; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--e-3); }
+.tira-dato { font-family: var(--mono); font-size: var(--t-13); }
 .dato-grande { font-size: var(--t-20); font-weight: var(--p-negrita); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .inicio-pie { display: flex; flex-wrap: wrap; gap: var(--e-2); }
 .lista-orden { margin: 0; list-style: none; }

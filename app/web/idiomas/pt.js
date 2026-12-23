@@ -3,10 +3,17 @@
 "use strict";
 // selector de idioma (Ajustes > Apariencia y pantallas de entrada)
 IDIOMAS.agregar("pt", {
+  "Aquí ves si está prendido, dormido o apagado, y desde cuándo.": "Aqui você vê se está ligado, dormindo ou desligado, e desde quando.",
+  "Sin lectura": "Sem leitura",
+  "No se pudo leer el servidor. Prueba otra vez en unos segundos.": "Não foi possível ler o servidor. Tente de novo em alguns segundos.",
+  "La PC del servidor no contesta. Puede estar apagada o sin internet.": "O PC do servidor não responde. Pode estar desligado ou sem internet.",
+  "No se puede respaldar sin conexión.": "Não dá para fazer backup sem conexão.",
+  "Todavía no hay ningún respaldo.": "Ainda não há nenhum backup.",
+  "Respaldar ahora": "Fazer backup agora",
+  "Se hace solo cada día.": "É feito sozinho todos os dias.",
   "Estilo": "Estilo",
   "Panel de pizarra": "Painel de ardósia",
   "Cielo y pasto": "Céu e grama",
-  "El del estilo": "O do estilo",
   "Bordes nítidos y mucho contraste.": "Bordas nítidas e muito contraste.",
   "El de antes, con cielo, vidrio y brillo suave.": "O de antes, com céu, vidro e brilho suave.",
   "BlockHost tiene un estilo nuevo": "O BlockHost tem um estilo novo",
@@ -594,6 +601,7 @@ IDIOMAS.agregar("pt", {
   "Español": "Español",
   "English": "English"
 }, [
+  [/^La PC del servidor no contesta desde las (.+)\. Puede estar apagada o sin internet\.$/, "O PC do servidor não responde desde as $1. Pode estar desligado ou sem internet."],
   [/^Desactivar los (.+) mods$/, "Desativar os $1 mods"],
   [/^¿Desactivar (.+)\?$/, "Desativar $1?"],
   [/^¿Desactivar (.+) mods\?$/, "Desativar $1 mods?"],
@@ -2222,7 +2230,6 @@ IDIOMAS.agregar("pt", {
   "Ver el recorrido": "Ver o passeio",
   "Qué hace cada botón de BlockHost": "O que cada botão do BlockHost faz",
   "Recorrido por BlockHost": "Passeio pelo BlockHost",
-  "Prendido, tiene pasto y cielo. Apagado, se queda gris.": "Ligado, tem grama e céu. Desligado, fica cinza.",
   "Prender y apagar": "Ligar e desligar",
   "Préndelo para jugar. Al apagarlo, el mundo se guarda solo.": "Ligue para jogar. Ao desligar, o mundo é salvo sozinho.",
   "Aquí está la dirección que tus amigos escriben en Minecraft.": "Aqui está o endereço que seus amigos escrevem no Minecraft.",

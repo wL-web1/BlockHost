@@ -70,7 +70,7 @@ ACCIONES_ROTAS = (
     ("buscar en la red", "/api/buscar", (*pi.OTRA_PC, "#bvIP", "#btnBuscar"), {"modo": "entrada"}),
 )
 # los que estan a la vista: avisos, alertas y el error de un formulario
-MENSAJES = """() => [...document.querySelectorAll(".aviso.mal, .alerta.AVISO, .alerta.CRITICO, .error, #resBuscar")]
+MENSAJES = """() => [...document.querySelectorAll(".aviso.mal, .alerta.AVISO, .alerta.CRITICO, .error, .nota-caida, #resBuscar")]
   .filter(e => e.checkVisibility() && e.innerText.trim()).map(e => e.innerText.replace(/\\s+/g, " "))"""
 
 

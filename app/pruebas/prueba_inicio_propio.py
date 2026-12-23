@@ -17,40 +17,41 @@ class PruebaOrden(pi.ConNavegador):
         with Panel(botones=BOTONES) as panel, self.navegador.abrir(panel) as g:
             ids = lambda: g.p.evaluate("Tarjetas.leer().orden.filter(i => !Tarjetas.leer().ocultas.includes(i))")
             puestas = lambda: g.p.evaluate("[...Tarjetas.caja.children].map(e => Object.entries(Tarjetas.nodos).find(x => x[1] === e)[0])")
-            self.assertEqual(puestas(), ["pc", "entrar", "jugando", "botones", "pasos"])
+            self.assertEqual(puestas(), ["pc", "entrar", "jugando", "respaldo", "botones", "pasos"])
             g.tocar(ORDENAR)
-            for _ in range(3):
+            for _ in range(4):
                 g.tocar("#modal [data-id=botones] .arriba")
             self.assertTrue(g.p.locator("#modal [data-id=botones] .arriba").is_disabled())
             self.assertEqual(g.p.evaluate("document.activeElement.closest('li').dataset.id"), "botones")          # el foco no se pierde
             self.assertEqual(puestas()[0], "pc")          # hasta guardar no cambia nada
             g.tocar(GUARDAR)
-            self.assertEqual(puestas(), ["botones", "pc", "entrar", "jugando", "pasos"])
+            self.assertEqual(puestas(), ["botones", "pc", "entrar", "jugando", "respaldo", "pasos"])
             g.tocar("[aria-label='Ocultar: Jugando ahora']")
-            self.assertEqual(puestas(), ["botones", "pc", "entrar", "pasos"])
+            self.assertEqual(puestas(), ["botones", "pc", "entrar", "respaldo", "pasos"])
             with g.p.expect_navigation():
                 g.p.reload()
             g.p.locator(".botones-propios").wait_for()
-            self.assertEqual((puestas(), ids()), (["botones", "pc", "entrar", "pasos"],) * 2)
+            self.assertEqual((puestas(), ids()), (["botones", "pc", "entrar", "respaldo", "pasos"],) * 2)
             alto = [g.p.locator(s).bounding_box()["y"] for s in (".hero", ".botones-propios", ".lista-dirs")]
             self.assertEqual(alto, sorted(alto))
             g.tocar(ORDENAR)
             g.tocar("#modal .botones .btn:first-child")
-            self.assertEqual(puestas(), ["pc", "entrar", "jugando", "botones", "pasos"])
+            self.assertEqual(puestas(), ["pc", "entrar", "jugando", "respaldo", "botones", "pasos"])
             self.assertEqual(g.problemas(), [])
 
     def test_un_orden_danado_no_deja_inicio_vacio(self):
         with Panel() as panel, self.navegador.abrir(panel) as g:
             for malo in ("{", "7", '{"orden": ["pc", "pc", "inventada"], "ocultas": 4}'):
                 n = g.p.evaluate("v => { localStorage.setItem('inicioTarjetas', v); Tarjetas.acomodar(); return Tarjetas.caja.children.length; }", malo)
-                self.assertEqual(n, 5, malo)
+                self.assertEqual(n, 6, malo)
 
     def test_una_tarjeta_sola_ocupa_el_renglon(self):
         with Panel() as panel, self.navegador.abrir(panel) as g:
             ancho = lambda: g.p.locator(".inicio-tarjetas > .media").first.bounding_box()["width"]
-            dos = ancho()
+            todo = g.p.locator(".inicio-tarjetas").bounding_box()["width"]
+            self.assertLess(ancho(), todo * .7)
             g.p.evaluate("Tarjetas.guardar({ orden: [], ocultas: ['jugando'] })")
-            self.assertGreater(ancho(), dos * 1.8)
+            self.assertAlmostEqual(ancho(), todo, delta=1)
 
 
 class PruebaBotones(pi.ConNavegador):

@@ -157,15 +157,15 @@ class PruebaInicio(ConPersonalizar):
             mundo.wait_for()
             self.assertEqual(mundo.text_content(), g.p.evaluate("TarjetasNuevas.mundos.mundo_activo"))
             resp = g.p.locator(".inicio-tarjetas .tarjeta:has(h2:text-is('Último respaldo'))")
-            resp.locator(".dato-grande").wait_for()
-            resp.locator(".btn:has-text('Hacer respaldo')").click()
+            resp.locator(".tira-dato").first.wait_for()
+            resp.locator(".btn:has-text('Respaldar ahora')").click()
             g.p.locator("#avisos", has_text="Respaldo creado").wait_for()
             self.assertEqual(g.problemas(), [])
 
     def test_quien_solo_mira_no_hace_respaldos_y_ayudantes_solo_el_dueno(self):
         with Panel(modo="agente", permiso="mirar") as p, self.navegador.abrir(p) as g:
             g.p.evaluate("Tarjetas.guardar({ orden: ['respaldo', 'ayudantes'], ocultas: [], anchos: {} })")
-            self.assertFalse(g.p.locator(".inicio-tarjetas .btn:has-text('Hacer respaldo')").is_visible())
+            self.assertFalse(g.p.locator(".inicio-tarjetas .btn:has-text('Respaldar ahora')").is_visible())
             self.assertFalse(g.p.locator(".inicio-tarjetas .tarjeta:has(h2:text-is('Ayudantes conectados'))").is_visible())
         with Panel(modo="agente") as p, self.navegador.abrir(p) as g:
             g.p.evaluate("Tarjetas.guardar({ orden: ['ayudantes'], ocultas: [], anchos: {} }); TarjetasNuevas.leidas = {}; TarjetasNuevas.cargar()")

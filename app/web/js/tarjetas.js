@@ -2,8 +2,8 @@
 "use strict";
 
 // (id, nombre, de fabrica a media fila, de fabrica guardada hasta que la pongas). Tu servidor va siempre arriba
-const TARJETAS = [["pc", "Cómo va la PC"], ["entrar", "Cómo entrar", true], ["jugando", "Jugando ahora", true], ["botones", "Tus botones"],
-  ["pasos", "Primeros pasos"], ["respaldo", "Último respaldo", true, true], ["mundo", "Mundo", true, true], ["ayudantes", "Ayudantes conectados", true, true]];
+const TARJETAS = [["pc", "Cómo va la PC"], ["entrar", "Cómo entrar", true], ["jugando", "Jugando ahora", true], ["respaldo", "Último respaldo"], ["botones", "Tus botones"],
+  ["pasos", "Primeros pasos"], ["mundo", "Mundo", true, true], ["ayudantes", "Ayudantes conectados", true, true]];
 const ANCHOS_TARJETA = [["entera", "Entera"], ["media", "Mitad"]];
 const nombreTarjeta = id => TARJETAS.find(t => t[0] === id)[1];
 const idsTarjetas = () => TARJETAS.map(t => t[0]);
@@ -142,11 +142,11 @@ const AYUDANTE_EN_LINEA_S = 180;           // visto hace menos que esto = conect
 const TarjetasNuevas = {
   mundos: null, pcs: null, leidas: {},
   nodos() {
-    this.resp = el("div", { class: "columna" }); this.respEstado = el("div");
+    this.resp = el("p", { class: "tira-txt" }); this.respBtn = boton("Respaldar ahora", null, "gris mini pide-respaldos", () => this.respaldar()); this.respEstado = el("div");
     this.mundo = el("div", { class: "columna" }); this.ayud = el("div", { class: "columna" });
     return {
-      respaldo: el("section", { class: "tarjeta" }, h3(0, 0, "Último respaldo", el("span", { class: "acciones" }, Tarjetas.quitar("respaldo"))), this.respEstado, this.resp,
-        pie(boton("Ver respaldos", null, "gris mini", () => irA("deshacer")), boton("Hacer respaldo", "guardar", "mini pide-respaldos", () => this.respaldar()))),
+      respaldo: el("section", { class: "tarjeta tira-respaldo" }, el("h2", { class: "visualmente-oculto" }, "Último respaldo"),
+        el("div", { class: "tira-fila" }, ico("guardar"), this.resp, el("div", { class: "grupo-btn" }, boton("Ver respaldos", null, "gris mini", () => irA("deshacer")), this.respBtn, Tarjetas.quitar("respaldo"))), this.respEstado),
       mundo: el("section", { class: "tarjeta" }, h3(0, 0, "Mundo", el("span", { class: "acciones" }, Tarjetas.quitar("mundo"))), this.mundo,
         pie(boton("Ver mundos", "red", "gris mini", () => irA("mundo")))),
       ayudantes: el("section", { class: "tarjeta solo-dueno" }, h3(0, 0, "Ayudantes conectados", el("span", { class: "acciones" }, Tarjetas.quitar("ayudantes"))), this.ayud,
@@ -166,9 +166,11 @@ const TarjetasNuevas = {
   },
   pintar() {
     if (!this.resp) return;
-    const r = infoRespaldos;
-    vaciar(this.resp, !r ? el("p", { class: "muted" }, "Leyendo...") : !r.n ? el("p", { class: "muted" }, "Todavía no hay ninguno.")
-      : [el("b", { class: "dato-grande" }, Respaldos.fecha(r.ultimo)), el("span", { class: "muted peq" }, `${haceTxt(r.ultimo)} · ${tr("Respaldos guardados")}: ${r.n}`)]);
+    const r = infoRespaldos, sin = !!(PAGINAS.inicio || {}).sinConexion;
+    this.respBtn.disabled = sin;
+    vaciar(this.resp, sin ? "No se puede respaldar sin conexión." : !r ? "Leyendo..." : !r.n ? "Todavía no hay ningún respaldo."
+      : [el("b", {}, "Último respaldo"), el("span", { class: "tira-dato" }, Respaldos.fecha(r.ultimo)), r.mb ? el("span", { class: "tira-dato muted" }, mbTxt(r.mb)) : null,
+        r.diario ? el("span", { class: "muted" }, "Se hace solo cada día.") : null]);
     const m = this.mundos;
     vaciar(this.mundo, !m ? el("p", { class: "muted" }, "Leyendo...") : !m.mundos.length ? el("p", { class: "muted" }, "Todavía no hay mundos.")
       : [el("b", { class: "dato-grande", "data-no-tr": "" }, m.mundo_activo), el("span", { class: "muted peq" }, `${tr("Se está jugando")} · ${tr("Mundos guardados")}: ${m.mundos.length}`)]);

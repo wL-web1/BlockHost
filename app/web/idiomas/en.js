@@ -4,10 +4,17 @@
 "use strict";
 // selector de idioma (Ajustes > Apariencia y pantallas de entrada)
 IDIOMAS.agregar("en", {
+  "Aquí ves si está prendido, dormido o apagado, y desde cuándo.": "Here you see if it's on, asleep or off, and since when.",
+  "Sin lectura": "No reading",
+  "No se pudo leer el servidor. Prueba otra vez en unos segundos.": "The server couldn't be read. Try again in a few seconds.",
+  "La PC del servidor no contesta. Puede estar apagada o sin internet.": "The server's PC isn't answering. It may be off or without internet.",
+  "No se puede respaldar sin conexión.": "Can't back up without a connection.",
+  "Todavía no hay ningún respaldo.": "There are no backups yet.",
+  "Respaldar ahora": "Back up now",
+  "Se hace solo cada día.": "Done automatically every day.",
   "Estilo": "Style",
   "Panel de pizarra": "Slate panel",
   "Cielo y pasto": "Sky and grass",
-  "El del estilo": "The style's own",
   "Bordes nítidos y mucho contraste.": "Crisp edges and high contrast.",
   "El de antes, con cielo, vidrio y brillo suave.": "The previous one, with sky, glass and a soft shine.",
   "BlockHost tiene un estilo nuevo": "BlockHost has a new style",
@@ -595,6 +602,7 @@ IDIOMAS.agregar("en", {
   "Español": "Español",
   "English": "English"
 }, [
+  [/^La PC del servidor no contesta desde las (.+)\. Puede estar apagada o sin internet\.$/, "The server's PC hasn't answered since $1. It may be off or without internet."],
   [/^Desactivar los (.+) mods$/, "Turn off the $1 mods"],
   [/^¿Desactivar (.+)\?$/, "Turn off $1?"],
   [/^¿Desactivar (.+) mods\?$/, "Turn off $1 mods?"],
@@ -2226,7 +2234,6 @@ IDIOMAS.agregar("en", {
   "Ver el recorrido": "Take the tour",
   "Qué hace cada botón de BlockHost": "What each BlockHost button does",
   "Recorrido por BlockHost": "BlockHost tour",
-  "Prendido, tiene pasto y cielo. Apagado, se queda gris.": "On, it has grass and sky. Off, it goes gray.",
   "Prender y apagar": "Turn on and off",
   "Préndelo para jugar. Al apagarlo, el mundo se guarda solo.": "Turn it on to play. When you turn it off, the world saves itself.",
   "Aquí está la dirección que tus amigos escriben en Minecraft.": "This is the address your friends type in Minecraft.",

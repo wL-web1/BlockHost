@@ -53,6 +53,10 @@ class PruebaMapa(pi.ConNavegador):
                 self.ir(g, lugar)
                 for n in g.p.evaluate(NOMBRES, ".pagina.visible"):
                     hay.setdefault(n, set()).add(lugar)
+            g.p.evaluate("Apariencia.poner('estilo', 'cielo')")          # Nada, Suave y Mas son del estilo de antes
+            self.ir(g, "ajustes/apariencia")
+            for n in g.p.evaluate(NOMBRES, ".pagina.visible"):
+                hay.setdefault(n, set()).add("ajustes/apariencia")
             faltan = [n for n in antes if CAMBIO.get(n, n) not in hay]
             self.assertEqual(faltan, [], "esto se podia hacer antes y ya no se encuentra")
 

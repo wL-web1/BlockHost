@@ -42,6 +42,7 @@ class PruebaBarra(ConNavegador):
         for tema in ("claro", "oscuro"):
             for transparencia in (True, False):
                 with self.subTest(tema, transparencia=transparencia), Panel(servidor="apagado") as panel, self.navegador.abrir(panel, tema, tamano=(1280, 600)) as g:
+                    g.p.evaluate("document.body.dataset.estilo = 'cielo'")          # el vidrio es del estilo de antes: en el nuevo la barra es lisa
                     self.con_transparencia(g, transparencia)
                     arriba = self.vidrio(g)
                     self.assertGreater(arriba["opaco"], 0)

@@ -2,7 +2,8 @@
 "use strict";
 
 // ============================================================ INICIO
-const histCPU = [], histRAM = [];
+const histCPU = [], histRAM = [], histTemp = [], HISTORIA_MAX = 60;
+const recordar = (lista, v) => { lista.push(v); if (lista.length > HISTORIA_MAX) lista.shift(); };
 const botonCopiar = t => botonIco("copiar", "mini gris", "Copiar " + t, () => alPortapapeles(t, "Copiado: " + t));
 const ESTADOS_SRV = { linea: ["ok", "Prendido"], lento: ["aviso", "Responde lento"], durmiendo: ["dormido", "Durmiendo"],
   despertando: ["aviso", "Despertando"], iniciando: ["aviso", "Prendiendo"], apagado: ["gris", "Apagado"], caido: ["critico", "Se cayó"] };
@@ -10,10 +11,11 @@ const CAIDO_RE = /^failed|auto-restart/;          // lo que dice systemd; winsrv
 definir("inicio", {
   cada: () => 8000,
   crear(r) {
-    this.iconoSrv = el("img", { alt: "", src: "/icono.png", class: "srv-img", width: 72, height: 72 });
-    this.nombreSrv = el("h2", { class: "srv-nombre", "data-no-tr": "" }, tr("Mi servidor"));
+    this.iconoSrv = el("img", { alt: "", src: "/icono.png", class: "srv-img", width: 24, height: 24 });
+    this.mineral = el("div", { class: "hero-mineral" }); this.estadoSrv = el("h2", { class: "srv-estado" });
+    this.nombreSrv = el("span", { class: "srv-nombre", "data-no-tr": "" }, tr("Mi servidor"));
     this.btnNombre = botonIco("lapiz", "mini gris btn-nombre", "Cambiar el nombre", () => this.editarNombre());
-    this.cajaNombre = el("div", { class: "srv-nombre-fila" }, this.nombreSrv, this.btnNombre);
+    this.cajaNombre = el("div", { class: "srv-nombre-fila" }, this.iconoSrv, this.nombreSrv, this.btnNombre);
     this.datosSrv = el("div", { class: "srv-datos" });
     this.accionesSrv = el("div", { class: "grupo-btn pide-prender" });
     this.notaSrv = el("div");
@@ -26,17 +28,14 @@ definir("inicio", {
     this.lento = el("div"); this.fabric = el("div");
     this.estado = el("div"); this.salida = nuevaSalida();
     this.diag = el("div");
-    this.noResponde = el("div");
     this.sinServidor = el("section", { class: "tarjeta sin-servidor" }, vacioBonito("terreno", "Todavía no hay servidor", "Elige qué quieres jugar y BlockHost lo prepara.",
       boton("Crear servidor", "mas", "", () => irA("instalar"))));
     this.pasos = el("div"); this.alFinal = el("div", { class: "inicio-pie" });
-    this.tecnico = el("section", { class: "como-va" }, el("div", { class: "seccion-cab" }, el("h2", {}, "Cómo va la PC"), el("span", { class: "espacio" }), Tarjetas.quitar("pc")), this.stats);
+    this.tecnico = el("section", { class: "como-va" }, el("h2", { class: "visualmente-oculto" }, "Cómo va la PC"), this.stats, Tarjetas.quitar("pc"));
     this.hero = el("section", { class: "tarjeta hero" },
-      el("div", { class: "hero-fila" }, this.iconoSrv, el("div", { class: "hero-txt" }, this.cajaNombre, this.datosSrv), el("span", { class: "espacio" }), el("div", { class: "hero-acciones" }, this.accionesSrv)),
-      this.notaSrv);
-    this.tarjetaDirs = el("section", { class: "tarjeta" }, h3(0, 0, "Cómo entrar", el("span", { class: "acciones" }, this.btnEditar, invitar, Tarjetas.quitar("entrar"))), this.dirs);
+      el("div", { class: "hero-fila" }, this.mineral, el("div", { class: "hero-txt" }, this.cajaNombre, this.estadoSrv, this.datosSrv, this.notaSrv), el("span", { class: "espacio" }), el("div", { class: "hero-acciones" }, this.accionesSrv)));
+    this.tarjetaDirs = el("section", { class: "tarjeta tarjeta-entrar" }, h3(0, 0, "Cómo entrar", el("span", { class: "acciones" }, this.btnEditar, invitar, Tarjetas.quitar("entrar"))), this.dirs);
     vaciar(r,
-      this.noResponde,
       this.sinServidor,
       this.hero,
       this.diag,
@@ -68,38 +67,41 @@ definir("inicio", {
     this.datosGuia();
     TarjetasNuevas.cargar();
     let e;
-    try { e = await api("/api/estado"); vaciar(this.noResponde); }
-    catch (err) { if (err.message !== "Sin sesion") { this.pintarNoResponde(); this.pintarSinConexion(); Franja.fallo(); err.yaSeVe = actual === "inicio"; } throw err; }
-    this.sinConexion = false; ultimoEstado = e; Franja.leido(); Quieren.mirar(e);
+    try { e = await api("/api/estado"); }
+    catch (err) { if (err.message !== "Sin sesion") { Franja.fallo(); this.pintarSinConexion(); err.yaSeVe = actual === "inicio"; } throw err; }
+    if (this.sinConexion) { this.sinConexion = false; TarjetasNuevas.pintar(); }
+    ultimoEstado = e; Franja.leido(); Quieren.mirar(e);
     vaciar($("#infoHora"), new Date().toLocaleTimeString(IDIOMAS.local, { hour: "2-digit", minute: "2-digit" }));
     const mem = e.memoria, cpu = e.cpu.uso_pct ?? 0, temp = e.temperatura.max_c, disco = e.disco.usado_pct ?? 0;
-    histCPU.push(cpu); histRAM.push(mem.usada_pct); if (histCPU.length > 60) { histCPU.shift(); histRAM.shift(); }
-    const stat = (icono, nom, pct, texto, det, c) => dato(icono, nom, texto, det, barra(pct, c, "inicio-" + icono));
+    recordar(histCPU, cpu); recordar(histRAM, mem.usada_pct); if (temp) recordar(histTemp, temp);
     vaciar(this.stats,
-      stat("cpu", "Procesador", cpu, num(cpu, 0) + "%", `${e.sistema.nucleos} núcleos`),
-      stat("ram", "Memoria", mem.usada_pct, num(mem.usada_pct, 0) + "%", `${mbTxt(mem.usada_mb)} de ${mbTxt(mem.total_mb)}`),
-      stat("temp", "Temperatura", temp || 0, temp ? num(temp, 0) + " °C" : "—", !temp ? "Esta PC no la dice" : temp >= 80 ? "Caliente" : "Normal", temp >= 80 ? "rojo" : temp >= 70 ? "naranja" : "verde"),
-      stat("disco", "Disco", disco, num(disco, 0) + "%", `${num(e.disco.libre_gb)} GB libres`));
+      medida("Procesador", num(cpu, 0), "%", `${e.sistema.nucleos} núcleos`, barritas(histCPU), Franja.color(cpu)),
+      medida("Memoria", num(mem.usada_pct, 0), "%", `${mbTxt(mem.usada_mb)} de ${mbTxt(mem.total_mb)}`, barritas(histRAM), Franja.color(mem.usada_pct)),
+      medida("Temperatura", temp ? num(temp, 0) : "—", temp ? " °C" : "", !temp ? "Esta PC no la dice" : temp >= FRANJA_CALIENTE ? "Caliente" : "Normal", temp ? barritas(histTemp) : null, temp >= FRANJA_CALIENTE ? "aviso" : ""),
+      medida("Disco", num(disco, 0), "%", `${num(e.disco.libre_gb)} GB libres`, barra(disco, undefined, "inicio-disco"), Franja.color(disco)));
     vaciar(this.alertas, (e.alertas || []).filter(a => a.nivel !== "OK").map(a => alerta(a.nivel, a.mensaje)));
     this.pintarMc(e);
-  },
-  pintarNoResponde() {
-    if (this.noResponde.hasChildNodes()) return;      // ya esta: no se vuelve a pintar bajo el dedo de quien va a tocar el boton
-    vaciar(this.noResponde, sesionInfo.modo === "local"
-      ? alerta("CRITICO", "No se pudo leer el servidor", "Prueba otra vez en unos segundos.", boton("Reintentar", "reiniciar", "mini", () => programar()))
-      : alerta("CRITICO", "La PC del servidor no responde", "Puede estar apagada o sin internet.", boton("Prender la PC", "energia", "mini", () => Guia.prenderPC())));
   },
   // cada cifra pasa a "—". Las direcciones se quedan: no dependen de esa PC
   pintarSinConexion() {
     if (this.sinConexion) return;
-    this.sinConexion = true; this.st = "sinconexion";
-    const txt = sesionInfo.modo === "local" ? "Sin respuesta" : "Sin conexión", pill = () => el("span", { class: "pill gris" }, txt);
+    this.sinConexion = true; this.st = this.mineralDe = "sinconexion";
+    const local = sesionInfo.modo === "local", txt = local ? "Sin respuesta" : "Sin conexión";
+    const hora = Franja.hora ? new Date(Franja.hora).toLocaleTimeString(IDIOMAS.local, { hour: "2-digit", minute: "2-digit" }) : "";
     this.decirEstado(txt);
-    vaciar($("#estadoSrv"), pill()); vaciar($("#accionSrv"));
-    vaciar(this.datosSrv, pill()); vaciar(this.accionesSrv); vaciar(this.notaSrv); vaciar(this.lento); vaciar(this.alertas); vaciar(this.diag);
-    vaciar(this.stats, [["cpu", "Procesador"], ["ram", "Memoria"], ["temp", "Temperatura"], ["disco", "Disco"]].map(([i, n]) => dato(i, n, "—")));
+    vaciar($("#estadoSrv"), el("span", { class: "pill gris" }, txt)); vaciar($("#accionSrv"));
+    vaciar(this.mineral, mineral("sinconexion")); vaciar(this.estadoSrv, txt);
+    vaciar(this.datosSrv);
+    vaciar(this.notaSrv, el("p", { class: "nota-caida" }, local ? "No se pudo leer el servidor. Prueba otra vez en unos segundos."
+      : hora ? `La PC del servidor no contesta desde las ${hora}. Puede estar apagada o sin internet.` : "La PC del servidor no contesta. Puede estar apagada o sin internet."));
+    vaciar(this.accionesSrv, boton("Reintentar", "reiniciar", local ? "" : "gris", () => programar()), local ? null : boton("Prender la PC", "energia", "", () => Guia.prenderPC())); vaciar(this.lento); vaciar(this.alertas); vaciar(this.diag);
+    vaciar(this.stats, ["Procesador", "Memoria", "Temperatura", "Disco"].map(n => medida(n, "—", "", "Sin lectura")));
     vaciar(this.jug, vacioBonito("fogata-apagada", "No se sabe quién juega", "Sale aquí cuando la PC del servidor conteste."));
-    this.hero.dataset.cielo = "gris"; this.diagFirma = null;
+    this.hero.dataset.cielo = "gris"; this.diagFirma = null; this.arreglarPrimero(); TarjetasNuevas.pintar();
+  },
+  // si se cayo y ya se sabe por que, como entrar y quien juega no sirven de nada: su lugar es de la causa
+  arreglarPrimero() {
+    $("#pag-inicio").classList.toggle("con-error", !this.sinConexion && this.st === "caido" && this.visibles().some(p => p.nivel === "mal"));
   },
   decirEstado(txt) {
     if (this.estadoDicho && this.estadoDicho !== txt) decir(`${tr("Servidor")}: ${tr(txt)}`);      // solo al cambiar, no en cada lectura
@@ -135,6 +137,7 @@ definir("inicio", {
   pintarDiag() {
     if (Problemas.ocupado || this.sinConexion) return;          // no quitar el avance de lo que se esta arreglando
     const lista = this.visibles();
+    this.arreglarPrimero();
     Guia.pintar(this);
     if (!lista.length) return vaciar(this.diag);
     // lo que hay que arreglar va antes que nada; un dato suelto no le quita el lugar a tu servidor
@@ -208,7 +211,9 @@ definir("inicio", {
     const pintarFluidez = () => vaciar(this.lento, this.st === "linea" ? Fluidez.causa(this, pintarFluidez) : null);
     if (st === "linea") Fluidez.medir(120, () => { if (ultimoEstado) this.pintarMc(ultimoEstado); });
     pintarFluidez();
-    vaciar(this.datosSrv, pill(), st === "linea" && Fluidez.hay() ? Fluidez.pastilla() : null, partes.map(t => el("span", { class: "muted" }, t)));
+    if (this.mineralDe !== st || !this.mineral.firstChild || sinServidor) vaciar(this.mineral, mineral(sinServidor ? "nada" : st));
+    this.mineralDe = st; vaciar(this.estadoSrv, txt); this.arreglarPrimero();
+    vaciar(this.datosSrv, st === "linea" && Fluidez.hay() ? Fluidez.pastilla() : null, partes.map(t => el("span", { class: "muted" }, t)));
     const revisarBtn = botonIco("seguridad", "gris", "Buscar problemas", () => this.revisar(true));
     vaciar(this.accionesSrv, sinBotones ? null : prendido
       ? [revisarBtn, boton("Reiniciar", "reiniciar", "gris", () => servicio("minecraft", "restart")), deEncender(boton("Apagar", "stop", "rojo", () => servicio("minecraft", "stop")))]
@@ -223,7 +228,7 @@ definir("inicio", {
     this.hero.dataset.cielo = prendido && st !== "durmiendo" ? "dia" : st === "durmiendo" ? "noche" : "gris";
     const nombres = est.nombres || [];
     vaciar(this.jug, nombres.length
-      ? el("div", { class: "chips-jug" }, nombres.map(n => el("span", { class: "chip-jug en-linea" + (esNuevo("inicio", n) ? " entra" : ""), title: n.startsWith(".") ? "Bedrock" : "Java" }, avatar(n), el("span", {}, n))))
+      ? el("div", { class: "chips-jug" }, nombres.map(n => el("span", { class: "chip-jug en-linea jug-fila" + (esNuevo("inicio", n) ? " entra" : ""), title: n.startsWith(".") ? "Bedrock" : "Java" }, avatar(n), el("span", {}, n))))
       : est.en_linea ? vacioBonito("fogata", "Nadie está jugando", "Cuando alguien entre, sale aquí.", botonInvitar())
         : vacioBonito("fogata-apagada", "Aquí ves quién juega", "Cuando el servidor esté prendido.", boton("Ver quién puede entrar", "candado", "mini gris", () => irASub("jugadores", "lista"))));
     Guia.pintar(this);
@@ -265,7 +270,7 @@ definir("inicio", {
       quitarError(inp);
       this.editandoNombre = false;
       this.nombreSrv.textContent = (this.p && this.p.nombre) || antes;
-      vaciar(this.cajaNombre, this.nombreSrv, this.btnNombre);
+      vaciar(this.cajaNombre, this.iconoSrv, this.nombreSrv, this.btnNombre);
       this.btnNombre.focus();
     };
     inp.addEventListener("keydown", e => {
@@ -320,10 +325,10 @@ definir("inicio", {
 const DIR_DE_CASA = /^(localhost|127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|169\.254\.|\[?::1|\[?fe80)|\.(local|lan|home)$/i;
 const esDirInternet = d => !!(d && String(d.direccion || "").trim()) && !DIR_DE_CASA.test(String(d.direccion).trim());
 const DIA_S = 86400;
-let infoRespaldos = null;     // { n, diario: true/false (Windows) o null (Linux: lo hace la PC sola), ultimo: segundos }
+let infoRespaldos = null;     // { n, mb del ultimo, diario: true/false (Windows) o null (Linux: lo hace la PC sola), ultimo: segundos }
 function guardarInfoRespaldos(rs) {
   const lista = (rs && rs.respaldos) || [];
-  infoRespaldos = { n: lista.length, diario: rs && rs.diario ? !!rs.diario.respaldo_diario : null, ultimo: lista.length ? lista[0].fecha : 0 };
+  infoRespaldos = { n: lista.length, diario: rs && rs.diario ? !!rs.diario.respaldo_diario : null, ultimo: lista.length ? lista[0].fecha : 0, mb: lista.length ? lista[0].mb : null };
 }
 const irASub = (seccion, sub) => irA(seccion + "/" + sub);
 const Guia = {

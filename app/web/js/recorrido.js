@@ -3,7 +3,7 @@
 
 // lo que no se ve (sin permiso, sin servidor, ventana chica) se brinca
 const PARADAS = [
-  [".hero", "Tu servidor", "Prendido, tiene pasto y cielo. Apagado, se queda gris."],
+  [".hero", "Tu servidor", "Aquí ves si está prendido, dormido o apagado, y desde cuándo."],
   [".hero .grupo-btn", "Prender y apagar", "Préndelo para jugar. Al apagarlo, el mundo se guarda solo."],
   ["#pag-inicio .lista-dirs, #pag-inicio .tarjeta:has(#btnInvitar) .vacio", "Cómo entrar", "Aquí está la dirección que tus amigos escriben en Minecraft."],
   ["#btnInvitar", "Invitar", "Copia la invitación y mándala. Si alguien no puede entrar, aquí ves por qué."],

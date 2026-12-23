@@ -87,16 +87,16 @@ class PruebaTarjetas(pi.ConNavegador):
         with Panel(botones=BOTONES) as p, self.navegador.abrir(p) as g:
             agregar = ".inicio-pie .btn:has-text('Agregar tarjeta')"
             self.assertEqual(g.p.locator("#pag-inicio .como-va .stat:visible").count(), 4)
-            self.assertEqual(g.p.evaluate("Tarjetas.leer().ocultas"), ["respaldo", "mundo", "ayudantes"])   # las nuevas, hasta que las pongas
+            self.assertEqual(g.p.evaluate("Tarjetas.leer().ocultas"), ["mundo", "ayudantes"])   # las nuevas, hasta que las pongas
             self.assertTrue(g.p.locator(agregar).is_visible())
             for nombre in ("Cómo va la PC", "Cómo entrar", "Jugando ahora", "Tus botones"):
                 g.tocar(f"[aria-label='Ocultar: {nombre}']")
-            self.assertEqual(g.p.evaluate("Tarjetas.leer().ocultas"), ["pc", "entrar", "jugando", "botones", "respaldo", "mundo", "ayudantes"])
+            self.assertEqual(g.p.evaluate("Tarjetas.leer().ocultas"), ["pc", "entrar", "jugando", "botones", "mundo", "ayudantes"])
             with g.p.expect_navigation():
                 g.p.reload()
             g.p.locator(agregar).wait_for()
             self.assertEqual(g.p.locator(".lista-dirs:visible, #pag-inicio .como-va:visible").count(), 0)          # siguen ocultas
-            for i in ("pc", "entrar", "jugando", "botones", "respaldo", "mundo"):
+            for i in ("pc", "entrar", "jugando", "botones", "mundo"):
                 g.tocar(agregar)
                 g.tocar(f"#modal [data-id={i}]")
             self.assertTrue(g.p.locator(".lista-dirs").is_visible())

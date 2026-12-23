@@ -95,7 +95,7 @@ class PruebaSinQueSigue(pi.ConNavegador):
                 p.fallar("/api/estado", 500, "roto")
                 with self.navegador.abrir(p) as g:
                     g.esperados.add("/api/estado")
-                    g.p.locator("#pag-inicio .alerta.CRITICO .btn", has_text=boton).wait_for()
+                    g.p.locator(".hero-acciones .btn", has_text=boton).wait_for()
 
 
 if __name__ == "__main__":

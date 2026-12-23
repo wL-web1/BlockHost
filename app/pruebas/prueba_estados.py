@@ -14,7 +14,7 @@ LEER = "PAGINAS.inicio.cargar().catch(() => {})"
 
 class PruebaEstados(pi.ConNavegador):
     def pastillas(self, g):
-        return [g.p.locator(HERO + " .srv-datos .pill").first.inner_text(), g.p.locator("#estadoSrv").text_content()]
+        return [g.p.locator(HERO + " .srv-estado").inner_text(), g.p.locator("#estadoSrv").text_content()]
 
     def test_se_cayo_no_es_apagado(self):
         for servidor, texto, prender in (("apagado", "Apagado", "Prender"), ("caido", "Se cayó", "Prender de todos modos")):
@@ -22,7 +22,7 @@ class PruebaEstados(pi.ConNavegador):
                 self.assertEqual(self.pastillas(g), [texto, texto])
                 self.assertEqual(g.p.locator(HERO + " [data-foco=prender-apagar]").inner_text().strip(), prender)
                 # apagarlo es normal; que se caiga, no
-                self.assertEqual(g.p.locator(HERO + " .pill.critico").count(), 1 if servidor == "caido" else 0)
+                self.assertEqual(g.p.locator("#estadoSrv .pill.critico").count(), 1 if servidor == "caido" else 0)
                 self.assertEqual("Se cerró solo" in g.p.locator(HERO).inner_text(), servidor == "caido")
                 self.assertEqual(g.problemas(), [])
 
@@ -41,12 +41,12 @@ class PruebaEstados(pi.ConNavegador):
                 g.esperados.add("/api/estado")
                 p.fallar("/api/estado", 502, "sin conexion")
                 g.p.evaluate(LEER)
-                g.p.locator(HERO + " .pill", has_text="Sin conexión").wait_for()
+                g.p.locator(HERO + " .srv-estado", has_text="Sin conexión").wait_for()
                 self.assertEqual(self.pastillas(g), ["Sin conexión", "Sin conexión"])
                 self.assertEqual(g.p.locator("#pag-inicio .stats .stat-valor").all_inner_texts(), ["—"] * 4)
                 self.assertNotIn("%", g.p.locator("#pag-inicio .stats").inner_text())
                 self.assertEqual(g.p.locator("#jugandoAhora .chip-jug").count(), 0)
-                self.assertNotIn("jugadores", g.p.locator(HERO).inner_text())
+                self.assertNotIn("/ 10", g.p.locator(HERO).inner_text())
                 self.assertEqual(g.p.locator(HERO + " [data-foco=prender-apagar], #accionSrv .btn").count(), 0)
                 self.assertGreater(g.p.locator("#pag-inicio .fila-dir").count(), 0)          # las direcciones no dependen de esa PC
                 # algo que termina tarde no vuelve a pintar lo de antes
@@ -56,7 +56,7 @@ class PruebaEstados(pi.ConNavegador):
                 self.assertEqual(g.problemas(), [])
                 p.sanar("/api/estado")
                 g.p.evaluate(LEER)
-                g.p.locator(HERO + " .pill", has_text="Prendido").wait_for()
+                g.p.locator(HERO + " .srv-estado", has_text="Prendido").wait_for()
                 self.assertIn("23%", g.p.locator("#pag-inicio .stats").inner_text())
 
     def test_en_memoria_y_rendimiento_tampoco(self):
