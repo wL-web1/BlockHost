@@ -1466,3 +1466,8 @@ body:not([data-estilo=cielo]) .hero .nota-dormido { padding: 0; background: none
 .avisos-tabla .interruptor { vertical-align: middle; }
 .fila-enlace { display: flex; flex-wrap: wrap; gap: var(--e-2); }
 .fila-enlace input { flex: 1 1 260px; width: auto; }
+
+/* estilo nuevo: lo que se toca lleva borde de boton, aunque parezca tarjeta; y las cifras van todas en la misma letra */
+body:not([data-estilo=cielo]) :is(.categoria, .bv-tarjeta, .bv-entrar, .bv-opcion, .opcion:not(.activo), .inst-tarjeta:not(.activo), .ctl-boton) { border-color: var(--borde-capa); }
+body:not([data-estilo=cielo]) :is(.stat-valor, td.num, .fila-item-tam) { font-family: var(--mono); font-weight: var(--p-semi); }
+body:not([data-estilo=cielo]) :is(td.num, .fila-item-tam) { font-size: var(--t-13); font-weight: var(--p-normal); }

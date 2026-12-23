@@ -65,6 +65,19 @@ class PruebaEstilo(pi.ConNavegador):
             g.tocar(ELEGIR % "pizarra")
             self.assertEqual(self.estilo(g), ["pizarra", "none"])
 
+    def test_las_tarjetas_que_se_tocan_se_distinguen(self):
+        """Una tarjeta que es boton lleva el borde de un boton (3:1 o mas), y las cifras van todas en la misma letra."""
+        for tema in ("oscuro", "claro"):
+            for conf, pasos, cual in (({}, (pi.menu("ajustes"),), ".categoria"), ({"modo": "entrada"}, (), ".bv-tarjeta")):
+                with self.subTest(tema, cual=cual), Panel(**conf) as p, self.navegador.abrir(p, tema) as g:
+                    pi.andar(g, pasos)
+                    self.assertTrue(g.p.evaluate("""c => { const x = document.createElement("i"); x.style.color = "var(--borde-capa)"; document.body.append(x);
+                      const quiero = getComputedStyle(x).color; x.remove(); const t = [...document.querySelectorAll(c)].filter(e => e.checkVisibility());
+                      return t.length > 1 && t.every(e => getComputedStyle(e).borderTopColor === quiero); }""", cual))
+            with self.subTest(tema, cual="cifras"), Panel() as p, self.navegador.abrir(p, tema) as g:
+                pi.andar(g, (pi.menu("jugadores"),))
+                self.assertIn("Mono", g.p.evaluate("getComputedStyle(document.querySelector('.pagina.visible .stat-valor')).fontFamily"))
+
 
 if __name__ == "__main__":
     unittest.main()
