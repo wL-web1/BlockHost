@@ -26,7 +26,7 @@ MENU_VISIBLE = "() => [...document.querySelectorAll('#menu button[data-pag]')].f
 FIJO = """() => ({ logo: document.querySelector('.riel-logo[alt=BlockHost]').checkVisibility(),
   inicio: document.querySelector('#menu [data-pag=inicio]').checkVisibility(), ajustes: document.querySelector('#menu [data-pag=ajustes]').checkVisibility(),
   titulo: document.querySelector('#tituloPag').checkVisibility(), avisos: !!document.querySelector('#avisos') })"""
-GUARDADO = "() => Object.fromEntries(['tema', 'idioma', 'acento', 'letra', 'espacio', 'aero', 'inicioTarjetas', 'gustos', 'fondoImagen'].map(k => [k, localStorage.getItem(k)]))"
+GUARDADO = "() => Object.fromEntries(['tema', 'idioma', 'acento', 'letra', 'espacio', 'aero', 'estilo', 'inicioTarjetas', 'gustos', 'fondoImagen'].map(k => [k, localStorage.getItem(k)]))"
 # las tarjetas de Inicio llenan cada renglon: ninguna queda a medias junto a un hueco, ninguna se sale
 HUECOS_INICIO = """() => { const g = document.querySelector('.inicio-tarjetas'), borde = g.getBoundingClientRect(), filas = {};
   for (const c of g.children) if (c.checkVisibility()) { const r = c.getBoundingClientRect(); (filas[Math.round(r.top)] ??= []).push(r); }
@@ -58,7 +58,7 @@ def archivo(datos, nombre="mis-gustos.json"):
 
 def bueno(**cambios):
     d = {"blockhost": "personalizacion", "version": 1,
-         "apariencia": {"tema": "claro", "idioma": "es", "acento": "verde", "letra": "grande", "espacio": "normal", "aero": "suave"},
+         "apariencia": {"tema": "claro", "idioma": "es", "acento": "verde", "letra": "grande", "espacio": "normal", "aero": "suave", "estilo": "cielo"},
          "inicio": {"orden": ["mundo", "pc"], "ocultas": ["pasos"], "anchos": {"pc": "media"}},
          "gustos": {"menuOrden": ["consola"], "menuOcultas": ["mundo"], "fondo": "degradado", "esquinas": "rectas", "franjaOcultas": ["disco"], "barraOcultas": ["hora"]}}
     return {**d, **cambios}
@@ -240,10 +240,10 @@ class PruebaColores(ConPersonalizar):
     def test_cualquier_color_propio_se_lee_en_los_dos_temas(self):
         for tema in ("claro", "oscuro"):
             with Panel() as p, self.navegador.abrir(p, tema) as g:
-                for aero in ("nada", "suave", "mas"):
+                for aero in ("", "nada", "suave", "mas"):          # "" = el estilo nuevo, que no tiene cielo
                     for c in self.COLORES:
                         with self.subTest(tema=tema, aero=aero, color=c):
-                            g.p.evaluate("([a, c]) => { Apariencia.poner('aero', a); Gustos.poner({ color: c }); }", [aero, c])
+                            g.p.evaluate("([a, c]) => { Apariencia.poner('estilo', a ? 'cielo' : 'pizarra'); Apariencia.poner('aero', a || 'suave'); Gustos.poner({ color: c }); }", [aero, c])
                             self.assertEqual(g.p.evaluate("document.body.dataset.acento"), "propio")
                             self.assertEqual(self.medir(g), [])
 

@@ -9,43 +9,37 @@
 /* ================================================================ tokens */
 :root {
   /* neutros (claro): pizarra fria. En claro los fondos tenues son tintes solidos (no transparencias) para que no se vean sucios */
-  --fondo: #f2f5f8; --riel: #e7ecf1; --sup: #ffffff; --sup2: #edf1f5; --sup3: #e1e7ee; --sup-alta: #f8fafc;
-  --borde: #dbe2ea; --borde-fuerte: #c3cdd9;
+  --fondo: #f6f7f8; --riel: #ffffff; --sup: #ffffff; --sup2: #eff1f4; --sup3: #e3e7ec; --sup-alta: #f8f9fb;
+  --borde: #d3d8de; --borde-fuerte: #7f8a96;
   /* texto */
-  --texto: #121921; --suave: #4f5b6a; --tenue: #636f7e; --deshabilitado: #9aa4b1;
+  --texto: #0e1216; --suave: #4c5661; --tenue: #5a646f; --deshabilitado: #9aa4b1;
   /* acento: celeste; pasto: solo para Prender */
   --acento: #076bab; --acento-hover: #065d95; --acento-presionado: #054f80; --sobre-acento: #ffffff;
   --acento-tenue: #e0f0fb; --acento-linea: rgba(7, 107, 171, .34);
-  --pasto: #3b7a14; --pasto-hover: #33690f; --sobre-pasto: #ffffff;
-  /* toque Aero suave (cielo arriba, un poco de pasto abajo, vidrio en el riel). El brillo acaba antes de la letra: asi se lee */
-  --cielo-fondo:
-    radial-gradient(1200px 520px at 50% -180px, rgba(56, 160, 235, .22), transparent 70%),
-    radial-gradient(900px 380px at 100% 115%, rgba(110, 190, 60, .14), transparent 70%),
-    linear-gradient(180deg, #eaf4fc 0%, #f2f7f6 60%, #eef6ea 100%);
-  --cielo-entrada:
-    radial-gradient(1100px 480px at 50% -200px, rgba(56, 160, 235, .13), transparent 70%),
-    radial-gradient(800px 340px at 100% 115%, rgba(110, 190, 60, .07), transparent 70%),
-    linear-gradient(180deg, #edf3f9 0%, #f2f5f7 60%, #f0f4ef 100%);
-  --brillo-btn: linear-gradient(180deg, rgba(255, 255, 255, .28), rgba(255, 255, 255, 0) 45%);
-  --cielo-dia: radial-gradient(760px 260px at 74% -70px, rgba(56, 160, 235, .24), transparent 72%);      /* detras de tu servidor en Inicio */
-  --cielo-noche: radial-gradient(760px 260px at 74% -70px, rgba(108, 75, 208, .20), transparent 72%);
+  --pasto: var(--acento); --pasto-hover: var(--acento-hover); --sobre-pasto: var(--sobre-acento);
+  /* sin cielo, brillo ni vidrio: eso es del estilo de antes, [data-estilo=cielo] */
+  --cielo-fondo: var(--fondo);
+  --cielo-entrada: var(--fondo);
+  --brillo-btn: none;
+  --cielo-dia: none;      /* detras de tu servidor en Inicio */
+  --cielo-noche: none;
   --suelo-pasto: #6cb544; --suelo-hoja: #569b38; --suelo-tierra: #a9764c;
   --qr-papel: #ffffff; --qr-tinta: #000000;                    /* igual en los dos temas: si no, el celular no lo lee */
-  --vidrio: rgba(255, 255, 255, .62); --vidrio-fuerte: rgba(240, 246, 251, .92); --vidrio-barra: rgba(240, 246, 251, .58); --linea-barra: rgba(18, 40, 70, .08); --filo: inset 0 1px 0 rgba(255, 255, 255, .55);
-  --riel-activo: linear-gradient(180deg, rgba(76, 180, 245, .26), rgba(76, 180, 245, .12));
-  --anillo-logo: 0 0 0 2px rgba(255, 255, 255, .55), 0 4px 14px rgba(30, 130, 210, .35);
-  --anillo-logo-suave: 0 0 0 2px rgba(255, 255, 255, .45), 0 2px 8px rgba(30, 130, 210, .16);
+  --vidrio: var(--riel); --vidrio-fuerte: var(--riel); --vidrio-barra: var(--riel); --linea-barra: var(--borde); --filo: 0 0 transparent;
+  --riel-activo: var(--sup2);
+  --anillo-logo: 0 0 transparent; --halo: none;
+  --anillo-logo-suave: 0 0 transparent;
   /* semanticos (minerales: esmeralda, oro, redstone, amatista) */
-  --ok: #12774a; --aviso: #8d5400; --peligro: #c62f35; --info: #076bab; --dormido: #6c4bd0; --sobre-peligro: #ffffff;
+  --ok: #12774a; --aviso: #8d5400; --peligro: #b9262d; --info: #076bab; --dormido: #6c4bd0; --sobre-peligro: #ffffff;
   --ok-tenue: #e1f3e9; --aviso-tenue: #fcf0d9; --peligro-tenue: #fce8e8;
   --info-tenue: #e0f0fb; --dormido-tenue: #eeeafd; --gris-tenue: #e9edf2;
   /* controles segun la capa donde estan (ver "capas" abajo) */
-  --ctl: var(--sup); --ctl-hover: var(--sup2); --ctl-borde: var(--borde);
-  --pista-seg: rgba(18, 40, 64, .07); --seg-activo: #ffffff; --pista: #c3cdd9; --perilla: #ffffff; --perilla-activa: #ffffff; --sobre-avatar: #ffffff;
+  --ctl: var(--sup); --ctl-hover: var(--sup2); --ctl-borde: #7f8a96; --borde-capa: #7f8a96;
+  --pista-seg: rgba(18, 40, 64, .07); --seg-activo: #ffffff; --pista: #7f8a96; --perilla: #ffffff; --perilla-activa: #ffffff; --sobre-avatar: #ffffff;
   --sombra-pieza: 0 1px 3px rgba(0, 0, 0, .16);
   --consola-fondo: #f7f9fb; --velo: rgba(14, 22, 32, .45);
   /* sombras: 3 niveles + foco */
-  --sombra-1: 0 1px 2px rgba(16, 32, 52, .05), 0 1px 3px rgba(16, 32, 52, .07);
+  --sombra-1: 0 0 transparent;
   --sombra-2: 0 4px 10px rgba(16, 32, 52, .07), 0 10px 24px rgba(16, 32, 52, .08);
   --sombra-3: 0 20px 48px rgba(16, 32, 52, .18), 0 4px 12px rgba(16, 32, 52, .08);
   --foco: 0 0 0 3px var(--acento-linea);
@@ -61,7 +55,7 @@
   /* espaciado (base 4px) */
   --e-1: 4px; --e-2: 8px; --e-3: 12px; --e-4: 16px; --e-5: 20px; --e-6: 24px; --e-8: 32px; --e-10: 40px;
   /* radios (--r-pixel: la marca de la seccion activa y el cuadradito que separa datos) */
-  --r-pixel: 2px; --r-chico: 6px; --r-ctl: 10px; --r-item: 12px; --r-tarjeta: 16px; --r-modal: 20px; --r-pildora: 999px;
+  --r-pixel: 2px; --r-chico: 3px; --r-ctl: 4px; --r-item: 4px; --r-tarjeta: 4px; --r-modal: 4px; --r-pildora: 4px;
   /* alturas de control */
   --h-mini: 32px; --h-ctl: 38px; --h-grande: 44px;
   /* movimiento */
@@ -70,44 +64,74 @@
   /* iconos */
   --trazo: 2;
   /* Ajustes > Personalizar (js/personalizar.js): ancho del contenido y fondo. La imagen la pone personalizar.js; el velo la deja leer */
+  --muestra-pizarra: linear-gradient(#076bab, #076bab) 44px 16px / 30% 14px no-repeat, linear-gradient(#ffffff, #ffffff) 44px 42px / 70% 60px no-repeat, linear-gradient(90deg, #ffffff 26px, #d3d8de 26px 27px, #f6f7f8 27px);
+  --muestra-cielo: linear-gradient(rgba(255, 255, 255, .6), rgba(255, 255, 255, .6)) 0 0 / 26px 100% no-repeat, linear-gradient(#ffffff, #ffffff) 44px 16px / 70% 50px no-repeat, linear-gradient(#8fd0f7, #dff2fd 66%, #8fce63 66%, #4d9130);
   --ancho-pag: 1100px; --fondo-imagen: none;
 }
 body.oscuro {
-  --fondo: #11151b; --riel: #0d1116; --sup: #191f27; --sup2: #212833; --sup3: #2b3440; --sup-alta: #36404d;
-  --borde: #262e39; --borde-fuerte: #3a4553;
-  --texto: #e5ebf2; --suave: #9ba8b7; --tenue: #8794a3; --deshabilitado: #5d6878;
+  --fondo: #0b0d10; --riel: #12161b; --sup: #12161b; --sup2: #1a1f26; --sup3: #262d36; --sup-alta: #303944;
+  --borde: #262d36; --borde-fuerte: #6c7885;
+  --texto: #f2f4f7; --suave: #a3adb9; --tenue: #8f9aa7; --deshabilitado: #5d6878;
   --acento: #4cb4f5; --acento-hover: #72c5f8; --acento-presionado: #2f9fe4; --sobre-acento: #05192a;
   --acento-tenue: rgba(76, 180, 245, .14); --acento-linea: rgba(76, 180, 245, .40);
   --info: #4cb4f5; --info-tenue: rgba(76, 180, 245, .14);
   --ok: #4cc98f; --aviso: #f0b44c; --peligro: #f57f7f; --dormido: #b39cf7; --sobre-peligro: #1c0a0b;
   --ok-tenue: rgba(76, 201, 143, .14); --aviso-tenue: rgba(240, 180, 76, .14); --peligro-tenue: rgba(245, 127, 127, .14);
   --dormido-tenue: rgba(179, 156, 247, .14); --gris-tenue: rgba(155, 168, 183, .12);
-  --ctl: var(--sup2); --ctl-hover: var(--sup3); --ctl-borde: transparent;
-  --pista-seg: rgba(0, 0, 0, .24); --seg-activo: #3a4553; --pista: #3a4553; --perilla: #e5ebf2; --perilla-activa: var(--sobre-acento);
-  --consola-fondo: #0c1015; --velo: rgba(3, 6, 10, .62);
-  --sombra-1: 0 1px 2px rgba(2, 6, 12, .30), 0 2px 6px rgba(2, 6, 12, .18);
+  --ctl: var(--sup2); --ctl-hover: var(--sup3); --ctl-borde: #6c7885; --borde-capa: #6c7885; --riel-activo: var(--sup2);
+  --pista-seg: rgba(0, 0, 0, .24); --seg-activo: #303944; --pista: #6c7885; --perilla: #e5ebf2; --perilla-activa: var(--sobre-acento);
+  --consola-fondo: #080a0c; --velo: rgba(3, 6, 10, .62);
+  --sombra-1: 0 0 transparent;
   --sombra-2: 0 6px 14px rgba(2, 6, 12, .34), 0 14px 30px rgba(2, 6, 12, .26);
   --sombra-3: 0 24px 60px rgba(2, 6, 12, .58), 0 6px 16px rgba(2, 6, 12, .32);
-  --pasto: #6cc04a; --pasto-hover: #8fd96a; --sobre-pasto: #0b1a06;
-  --cielo-fondo:
-    radial-gradient(1200px 520px at 50% -200px, rgba(46, 140, 220, .20), transparent 70%),
-    radial-gradient(900px 380px at 100% 115%, rgba(90, 170, 60, .10), transparent 70%),
-    linear-gradient(180deg, #0f1823 0%, #10151c 55%, #10171a 100%);
-  --cielo-entrada:
-    radial-gradient(1100px 480px at 50% -220px, rgba(46, 140, 220, .12), transparent 70%),
-    radial-gradient(800px 340px at 100% 115%, rgba(90, 170, 60, .05), transparent 70%),
-    linear-gradient(180deg, #10161e 0%, #11151b 60%, #11161a 100%);
+  --pasto: var(--acento); --pasto-hover: var(--acento-hover); --sobre-pasto: var(--sobre-acento);
+  --cielo-fondo: var(--fondo);
+  --cielo-entrada: var(--fondo);
+  --brillo-btn: none;
+  --cielo-dia: none;
+  --cielo-noche: none;
+  --suelo-pasto: #528a35; --suelo-hoja: #41702a; --suelo-tierra: #6e4d32;
+  --vidrio: var(--riel); --vidrio-fuerte: var(--riel); --vidrio-barra: var(--riel); --linea-barra: var(--borde); --filo: 0 0 transparent;
+  --anillo-logo-suave: 0 0 transparent;
+  color-scheme: dark;
+  --muestra-pizarra: linear-gradient(#4cb4f5, #4cb4f5) 44px 16px / 30% 14px no-repeat, linear-gradient(#262d36, #262d36) 44px 42px / 70% 60px no-repeat, linear-gradient(90deg, #12161b 26px, #262d36 26px 27px, #0b0d10 27px);
+  --muestra-cielo: linear-gradient(rgba(22, 30, 40, .6), rgba(22, 30, 40, .6)) 0 0 / 26px 100% no-repeat, linear-gradient(#212833, #212833) 44px 16px / 70% 50px no-repeat, linear-gradient(#17456a, #14202b 66%, #528a35 66%, #35581f);
+}
+/* el estilo de antes, "Cielo y pasto" (Ajustes > Personalizar > Apariencia): el cielo de fondo, vidrio en el riel y brillo en los botones.
+   El brillo acaba antes de la letra: asi se lee */
+[data-estilo=cielo] {
+  --fondo: #f2f5f8; --riel: #e7ecf1; --sup: #ffffff; --sup2: #edf1f5; --sup3: #e1e7ee; --sup-alta: #f8fafc; --borde: #dbe2ea; --borde-fuerte: #c3cdd9; --texto: #121921; --suave: #4f5b6a;
+  --tenue: #636f7e; --pasto: #3b7a14; --pasto-hover: #33690f; --sobre-pasto: #ffffff;
+  --cielo-fondo: radial-gradient(1200px 520px at 50% -180px, rgba(56, 160, 235, .22), transparent 70%), radial-gradient(900px 380px at 100% 115%, rgba(110, 190, 60, .14), transparent 70%), linear-gradient(180deg, #eaf4fc 0%, #f2f7f6 60%, #eef6ea 100%);
+  --cielo-entrada: radial-gradient(1100px 480px at 50% -200px, rgba(56, 160, 235, .13), transparent 70%), radial-gradient(800px 340px at 100% 115%, rgba(110, 190, 60, .07), transparent 70%), linear-gradient(180deg, #edf3f9 0%, #f2f5f7 60%, #f0f4ef 100%);
+  --brillo-btn: linear-gradient(180deg, rgba(255, 255, 255, .28), rgba(255, 255, 255, 0) 45%);
+  --cielo-dia: radial-gradient(760px 260px at 74% -70px, rgba(56, 160, 235, .24), transparent 72%);
+  --cielo-noche: radial-gradient(760px 260px at 74% -70px, rgba(108, 75, 208, .20), transparent 72%); --vidrio: rgba(255, 255, 255, .62); --vidrio-fuerte: rgba(240, 246, 251, .92);
+  --vidrio-barra: rgba(240, 246, 251, .58); --linea-barra: rgba(18, 40, 70, .08); --filo: inset 0 1px 0 rgba(255, 255, 255, .55);
+  --riel-activo: linear-gradient(180deg, rgba(76, 180, 245, .26), rgba(76, 180, 245, .12)); --anillo-logo: 0 0 0 2px rgba(255, 255, 255, .55), 0 4px 14px rgba(30, 130, 210, .35);
+  --anillo-logo-suave: 0 0 0 2px rgba(255, 255, 255, .45), 0 2px 8px rgba(30, 130, 210, .16); --peligro: #c62f35; --ctl-borde: var(--borde); --pista: #c3cdd9;
+  --sombra-1: 0 1px 2px rgba(16, 32, 52, .05), 0 1px 3px rgba(16, 32, 52, .07); --r-chico: 6px; --r-ctl: 10px; --r-item: 12px; --r-tarjeta: 16px; --r-modal: 20px; --r-pildora: 999px;
+  --ctl-hover: var(--sup2); --borde-capa: transparent; --halo: radial-gradient(closest-side, var(--acento-tenue), transparent);
+}
+.oscuro[data-estilo=cielo] {
+  --peligro: #f57f7f;
+  --fondo: #11151b; --riel: #0d1116; --sup: #191f27; --sup2: #212833; --sup3: #2b3440; --sup-alta: #36404d; --borde: #262e39; --borde-fuerte: #3a4553; --texto: #e5ebf2; --suave: #9ba8b7;
+  --tenue: #8794a3; --pasto: #6cc04a; --pasto-hover: #8fd96a; --sobre-pasto: #0b1a06;
+  --cielo-fondo: radial-gradient(1200px 520px at 50% -200px, rgba(46, 140, 220, .20), transparent 70%), radial-gradient(900px 380px at 100% 115%, rgba(90, 170, 60, .10), transparent 70%), linear-gradient(180deg, #0f1823 0%, #10151c 55%, #10171a 100%);
+  --cielo-entrada: radial-gradient(1100px 480px at 50% -220px, rgba(46, 140, 220, .12), transparent 70%), radial-gradient(800px 340px at 100% 115%, rgba(90, 170, 60, .05), transparent 70%), linear-gradient(180deg, #10161e 0%, #11151b 60%, #11161a 100%);
   --brillo-btn: linear-gradient(180deg, rgba(255, 255, 255, .26), rgba(255, 255, 255, 0) 45%);
   --cielo-dia: radial-gradient(760px 260px at 74% -70px, rgba(76, 180, 245, .20), transparent 72%);
-  --cielo-noche: radial-gradient(760px 260px at 74% -70px, rgba(179, 156, 247, .18), transparent 72%);
-  --suelo-pasto: #528a35; --suelo-hoja: #41702a; --suelo-tierra: #6e4d32;
-  --vidrio: rgba(22, 30, 40, .62); --vidrio-fuerte: rgba(17, 23, 31, .92); --vidrio-barra: rgba(17, 23, 31, .5); --linea-barra: rgba(200, 225, 255, .07); --filo: inset 0 1px 0 rgba(255, 255, 255, .05);
-  --anillo-logo-suave: 0 0 0 2px rgba(255, 255, 255, .10), 0 2px 8px rgba(30, 130, 210, .18);
-  color-scheme: dark;
+  --cielo-noche: radial-gradient(760px 260px at 74% -70px, rgba(179, 156, 247, .18), transparent 72%); --vidrio: rgba(22, 30, 40, .62); --vidrio-fuerte: rgba(17, 23, 31, .92);
+  --vidrio-barra: rgba(17, 23, 31, .5); --linea-barra: rgba(200, 225, 255, .07); --filo: inset 0 1px 0 rgba(255, 255, 255, .05);
+  --anillo-logo-suave: 0 0 0 2px rgba(255, 255, 255, .10), 0 2px 8px rgba(30, 130, 210, .18); --ctl-borde: transparent; --pista: #3a4553; --seg-activo: #3a4553; --consola-fondo: #0c1015;
+  --sombra-1: 0 1px 2px rgba(2, 6, 12, .30), 0 2px 6px rgba(2, 6, 12, .18); --borde-capa: transparent;
+  --riel-activo: linear-gradient(180deg, rgba(76, 180, 245, .26), rgba(76, 180, 245, .12)); --anillo-logo: 0 0 0 2px rgba(255, 255, 255, .55), 0 4px 14px rgba(30, 130, 210, .35);
 }
+/* se calculan con el acento, que cambia en <body> */
+body:not([data-estilo=cielo]) { --pasto: var(--acento); --pasto-hover: var(--acento-hover); --sobre-pasto: var(--sobre-acento); --riel-activo: var(--sup2); }
 /* capas: un control toma el color de la superficie donde esta (pagina -> tarjeta -> tarjeta dentro de tarjeta) */
 .tarjeta, .modal, .login, .carta, .ctl, .fila-item, .fila-icono, .mas-detalles, .detalle, .stat, .categoria {
-  --ctl: var(--sup2); --ctl-hover: var(--sup3); --ctl-borde: transparent; }
+  --ctl: var(--sup2); --ctl-hover: var(--sup3); --ctl-borde: var(--borde-capa); }
 .tarjeta .carta, .tarjeta .ctl, .modal .ctl {
   --ctl: var(--sup); --ctl-hover: var(--sup-alta); }
 body.oscuro .tarjeta .carta, body.oscuro .tarjeta .ctl, body.oscuro .modal .ctl { --ctl: var(--sup3); --ctl-hover: var(--sup-alta); }
@@ -495,7 +519,7 @@ body.oscuro .pestana.activo { background: var(--sup3); box-shadow: var(--sombra-
 .sin-servidor, .nada-creado > :not(.sin-servidor) { display: none; }
 .nada-creado > .sin-servidor { display: flex; padding: var(--e-10) var(--e-4); }
 /* pixeles de 5px, y un poco de cielo detras */
-.dibujo { width: 160px; height: 90px; margin-bottom: var(--e-1); shape-rendering: crispEdges; background: radial-gradient(closest-side, var(--acento-tenue), transparent); }
+.dibujo { width: 160px; height: 90px; margin-bottom: var(--e-1); shape-rendering: crispEdges; background: var(--halo); }
 
 /* desplegable */
 .mas-detalles { background: var(--sup); border: 1px solid var(--borde); border-radius: var(--r-tarjeta); box-shadow: var(--sombra-1); }
@@ -1213,7 +1237,8 @@ body:not(.modo-windows) .solo-windows, body.modo-agente .solo-aqui { display: no
 
 /* el foco y el riel se calculan con el acento: hay que repetirlos donde cambia. --info no cambia: un aviso
    en naranja o verde pareceria una advertencia o un "todo bien". */
-[data-acento] { --foco: 0 0 0 3px var(--acento-linea);
+[data-acento] { --foco: 0 0 0 3px var(--acento-linea); }
+[data-estilo=cielo][data-acento] {
   --riel-activo: linear-gradient(180deg, color-mix(in srgb, var(--acento) 26%, transparent), color-mix(in srgb, var(--acento) 12%, transparent)); }
 [data-acento] .spark:not(.verde) stop:first-child { stop-color: color-mix(in srgb, var(--acento) 45%, transparent); }
 /* tamano de letra */
@@ -1248,6 +1273,15 @@ body:not(.modo-windows) .solo-windows, body.modo-agente .solo-aqui { display: no
   --suave: #aab6c4; --tenue: #a0adbb;
   --brillo-btn: linear-gradient(180deg, rgba(255, 255, 255, .42), rgba(255, 255, 255, 0) 45%);
   --vidrio: rgba(22, 34, 48, .5); --filo: inset 0 1px 0 rgba(255, 255, 255, .14), inset 0 0 0 1px rgba(255, 255, 255, .03); }
+/* elegir el estilo: dos dibujos con sus colores, siempre los mismos aunque este puesto el otro */
+.estilos { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: var(--e-3); width: 100%; }
+.estilo-op { display: flex; flex-direction: column; gap: 2px; padding: var(--e-3); text-align: left; background: var(--ctl); border: 1px solid var(--borde-fuerte); border-radius: var(--r-item); cursor: pointer; }
+.estilo-op:hover { border-color: var(--texto); }
+.estilo-op.activo { border-color: var(--acento); box-shadow: inset 0 0 0 2px var(--acento); }
+.estilo-dibujo { height: 96px; margin-bottom: var(--e-2); border: 1px solid var(--borde); border-radius: var(--r-chico); }
+[data-valor=pizarra] > .estilo-dibujo { background: var(--muestra-pizarra); }
+[data-valor=cielo] > .estilo-dibujo { background: var(--muestra-cielo); }
+body:not([data-estilo=cielo]) .solo-cielo { display: none; }
 /* la pantalla: circulos de color y un pedacito de la app para ver el cambio */
 .muestras { display: flex; flex-wrap: wrap; gap: var(--e-2); }
 .muestra { width: 34px; height: 34px; padding: 0; border: 0; border-radius: 50%; display: grid; place-items: center; background: var(--acento); color: var(--sobre-acento); cursor: pointer; box-shadow: var(--filo); }

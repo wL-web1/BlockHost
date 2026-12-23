@@ -3,7 +3,7 @@ import os, re, unittest
 
 RUTA = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "web", "app.css")
 BLOQUES_DE_TOKENS = (":root", "body.oscuro")
-DE_APARIENCIA = re.compile(r"(\.oscuro ?)?\[data-(acento|letra|espacio|aero)=\w+\]")      # Ajustes > Apariencia: cambia tokens, nada mas
+DE_APARIENCIA = re.compile(r"(\.oscuro ?)?\[data-(estilo|acento|letra|espacio|aero)=\w+\]")      # Ajustes > Apariencia: cambia tokens, nada mas
 LISTAS = {"font-size": "--t-", "border-radius": "--r-"}
 LIBRES = {"font-size": {"inherit"}, "border-radius": {"0", "50%", "inherit"}}      # 50% = circulo
 DURACION = re.compile(r"(?<![\w.-])\d*\.?\d+m?s\b")
@@ -115,8 +115,8 @@ class PruebaEscala(unittest.TestCase):
 
 
 class PruebaContraste(unittest.TestCase):
-    def revisar(self, tema):
-        v = tokens(leer(), tema)
+    def revisar(self, tema, **elegido):
+        v = tokens(leer(), tema, **elegido)
         malos = []
         def anotar(que, letra, fondo):
             c = contraste(letra, fondo)
@@ -131,7 +131,7 @@ class PruebaContraste(unittest.TestCase):
                 anotar(f"{estado} sobre su tinte en {debajo}", rgb(v(estado)), encima(rgb(v(estado + "-tenue")), rgb(v(debajo))))
         # los botones con brillo: axe no mide sobre un degradado
         brillo = re.search(r"rgba\(255, 255, 255, ([\d.]+)\), rgba\(255, 255, 255, 0\) (\d+)%", v("--brillo-btn"))
-        alfa = float(brillo.group(1)) * max(0, 1 - ARRIBA_DE_LA_LETRA / (int(brillo.group(2)) / 100))
+        alfa = float(brillo.group(1)) * max(0, 1 - ARRIBA_DE_LA_LETRA / (int(brillo.group(2)) / 100)) if brillo else 0
         for letra, colores in (("--sobre-acento", ("--acento", "--acento-hover")), ("--sobre-pasto", ("--pasto", "--pasto-hover"))):
             for color in colores:
                 anotar(f"{letra} sobre {color} con brillo", rgb(v(letra)), encima((255, 255, 255, alfa), rgb(v(color))))
@@ -140,6 +140,16 @@ class PruebaContraste(unittest.TestCase):
 
     def test_claro(self): self.revisar("claro")
     def test_oscuro(self): self.revisar("oscuro")
+    def test_claro_de_antes(self): self.revisar("claro", estilo="cielo")
+    def test_oscuro_de_antes(self): self.revisar("oscuro", estilo="cielo")
+
+    def test_el_borde_de_cada_boton_se_ve(self):
+        """Antes el boton solo se distinguia por su fondo, 1.12:1 contra la tarjeta."""
+        for tema in ("claro", "oscuro"):
+            v = tokens(leer(), tema)
+            for fondo in ("--fondo", "--sup", "--sup2"):
+                for borde in ("--borde-capa", "--ctl-borde"):
+                    self.assertGreaterEqual(contraste(rgb(v(borde)), rgb(v(fondo))), 3, (tema, borde, fondo))
 
 
 SIN_USAR = {("--peligro", "--fondo"), ("--ok", "--fondo"), ("--aviso", "--fondo")}      # los estados siempre van en una tarjeta o en su tinte

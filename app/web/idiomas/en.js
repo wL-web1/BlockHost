@@ -4,6 +4,15 @@
 "use strict";
 // selector de idioma (Ajustes > Apariencia y pantallas de entrada)
 IDIOMAS.agregar("en", {
+  "Estilo": "Style",
+  "Panel de pizarra": "Slate panel",
+  "Cielo y pasto": "Sky and grass",
+  "El del estilo": "The style's own",
+  "Bordes nítidos y mucho contraste.": "Crisp edges and high contrast.",
+  "El de antes, con cielo, vidrio y brillo suave.": "The previous one, with sky, glass and a soft shine.",
+  "BlockHost tiene un estilo nuevo": "BlockHost has a new style",
+  "Tus servidores y ajustes son los mismos. Puedes cambiarlo en Ajustes, en Personalizar.": "Your servers and settings are the same. You can change it in Settings, under Personalize.",
+  "Volver al estilo anterior": "Go back to the previous style",
   "Se cayó": "Crashed",
   "Sin conexión": "No connection",
   "Sin respuesta": "No answer",

@@ -13,7 +13,7 @@ const FRANJA_PIEZAS = [["jugadores", "jugadores", "Jugadores"], ["estado", "graf
   ["memoria", "ram", "Memoria"], ["disco", "disco", "Disco"], ["respaldo", "guardar", "Último respaldo"]];
 const OPCIONES_GUSTOS = {
   menuNombres: [["auto", "Automático"], ["siempre", "Siempre"], ["nunca", "Nunca"]],
-  fondo: [["cielo", "Cielo"], ["liso", "Liso"], ["degradado", "Degradado"], ["imagen", "Tu imagen"]],
+  fondo: [["cielo", "El del estilo"], ["liso", "Liso"], ["degradado", "Degradado"], ["imagen", "Tu imagen"]],
   esquinas: [["redondas", "Redondas"], ["rectas", "Rectas"]],
   movimiento: [["normal", "Normal"], ["menos", "Menos"]],
   ancho: [["normal", "Normal"], ["amplio", "Amplio"]]

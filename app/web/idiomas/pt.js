@@ -3,6 +3,15 @@
 "use strict";
 // selector de idioma (Ajustes > Apariencia y pantallas de entrada)
 IDIOMAS.agregar("pt", {
+  "Estilo": "Estilo",
+  "Panel de pizarra": "Painel de ardósia",
+  "Cielo y pasto": "Céu e grama",
+  "El del estilo": "O do estilo",
+  "Bordes nítidos y mucho contraste.": "Bordas nítidas e muito contraste.",
+  "El de antes, con cielo, vidrio y brillo suave.": "O de antes, com céu, vidro e brilho suave.",
+  "BlockHost tiene un estilo nuevo": "O BlockHost tem um estilo novo",
+  "Tus servidores y ajustes son los mismos. Puedes cambiarlo en Ajustes, en Personalizar.": "Seus servidores e ajustes são os mesmos. Você pode mudar em Ajustes, em Personalizar.",
+  "Volver al estilo anterior": "Voltar ao estilo anterior",
   "Se cayó": "Caiu",
   "Sin conexión": "Sem conexão",
   "Sin respuesta": "Sem resposta",

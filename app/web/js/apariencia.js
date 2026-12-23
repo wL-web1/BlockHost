@@ -1,15 +1,16 @@
-/* Apariencia: color, tamaño de letra, espacio y brillo. Se guarda en esta PC, como el tema y el idioma.
+/* Apariencia: estilo, color, tamaño de letra, espacio y brillo. Se guarda en esta PC, como el tema y el idioma.
    Cada una es un data-... en <body> que cambia tokens de app.css; lo normal no pone nada, asi se ve como siempre. */
 "use strict";
 
 const OPCIONES_APARIENCIA = {
+  estilo: [["pizarra", "Panel de pizarra"], ["cielo", "Cielo y pasto"]],
   acento: [["celeste", "Celeste"], ["turquesa", "Turquesa"], ["verde", "Verde"], ["morado", "Morado"], ["rosa", "Rosa"], ["naranja", "Naranja"], ["azul", "Azul"], ["rojo", "Rojo"], ["oro", "Oro"]],
   letra: [["normal", "Normal"], ["grande", "Grande"], ["enorme", "Muy grande"]],
   espacio: [["junto", "Poco"], ["normal", "Normal"], ["amplio", "Mucho"]],
   aero: [["nada", "Nada"], ["suave", "Suave"], ["mas", "Más"]]
 };
 const Apariencia = {
-  normal: { acento: "celeste", letra: "normal", espacio: "normal", aero: "suave" },
+  normal: { estilo: "pizarra", acento: "celeste", letra: "normal", espacio: "normal", aero: "suave" },
   alCambiar: [],
   de(clave) {
     const v = localStorage.getItem(clave);
@@ -19,7 +20,7 @@ const Apariencia = {
   aplicar() {
     for (const c of Object.keys(this.normal)) {
       const v = this.de(c);
-      if (v === this.normal[c]) delete document.body.dataset[c]; else document.body.dataset[c] = v;
+      if (v === this.normal[c] || c === "aero" && this.de("estilo") !== "cielo") delete document.body.dataset[c]; else document.body.dataset[c] = v;
     }
     this.alCambiar.forEach(f => f());
   },
@@ -35,6 +36,7 @@ Apariencia.aplicar();
 const muestraColor = (v, nombre, alTocar) => el("button", { type: "button", class: "muestra", "data-valor": v, "data-acento": v, title: nombre, "aria-label": nombre, onclick: alTocar }, ico("check"));
 function grupoApariencia(clave, etiqueta) {
   if (clave === "acento") return grupoColor(etiqueta);
+  if (clave === "estilo") return grupoEstilo(etiqueta);
   const lista = OPCIONES_APARIENCIA[clave], tocar = v => () => Apariencia.poner(clave, v);
   const caja = el("div", { class: "segmentos", role: "group", "aria-label": etiqueta, "data-clave": clave },
     lista.map(([v, t]) => el("button", { type: "button", class: "segmento", "data-valor": v, onclick: tocar(v) }, t)));
@@ -42,6 +44,29 @@ function grupoApariencia(clave, etiqueta) {
   Apariencia.alCambiar.push(marcar); marcar();
   return control(etiqueta, caja, "div");
 }
+const DICE_ESTILO = { pizarra: "Bordes nítidos y mucho contraste.", cielo: "El de antes, con cielo, vidrio y brillo suave." };
+function grupoEstilo(etiqueta) {
+  const caja = el("div", { class: "estilos", role: "group", "aria-label": etiqueta, "data-clave": "estilo" }, OPCIONES_APARIENCIA.estilo.map(([v, t]) =>
+    el("button", { type: "button", class: "estilo-op", "data-valor": v, onclick: () => Apariencia.poner("estilo", v) },
+      el("span", { class: "estilo-dibujo", "aria-hidden": "true" }), el("b", {}, t), el("span", { class: "muted peq" }, DICE_ESTILO[v]))));
+  const marcar = () => marcarUno(caja, [...caja.children].find(b => b.dataset.valor === Apariencia.de("estilo")));
+  Apariencia.alCambiar.push(marcar); marcar();
+  return caja;
+}
+// una sola vez, a quien ya usaba BlockHost con el estilo de antes
+const ESTILO_VISTO = "estiloVisto", YA_LO_USABA = ["recorridoVisto", "bienvenidaVista"];
+function avisarEstilo() {
+  const yaLoUsaba = YA_LO_USABA.some(k => localStorage.getItem(k));
+  if (localStorage.getItem(ESTILO_VISTO)) return;
+  localStorage.setItem(ESTILO_VISTO, "1");
+  if (!yaLoUsaba || Apariencia.de("estilo") === "cielo") return;
+  const cerrar = estilo => () => { if (estilo) Apariencia.poner("estilo", estilo); caja.remove(); };
+  const caja = el("div", { id: "bannerEstilo", class: "banner-act", role: "status" }, orbe("pincel", ""),
+    el("div", { class: "fila-item-txt" }, el("b", {}, "BlockHost tiene un estilo nuevo"), el("span", { class: "muted peq" }, "Tus servidores y ajustes son los mismos. Puedes cambiarlo en Ajustes, en Personalizar.")),
+    el("div", { class: "grupo-btn" }, boton("Volver al estilo anterior", null, "mini gris", cerrar("cielo")), boton("Entendido", null, "mini", cerrar())));
+  $("#esquina").append(caja);
+}
+setTimeout(avisarEstilo, 0);
 // los colores de siempre y uno propio. Si el propio no se lee bien, se ajusta (personalizar.js) y aqui se dice
 function grupoColor(etiqueta) {
   const lista = OPCIONES_APARIENCIA.acento, tocar = v => () => { Gustos.poner({ color: "" }); Apariencia.poner("acento", v); };
@@ -70,9 +95,10 @@ function panelApariencia(tema) {
   const volver = boton("Volver a como venía", "deshacer", "gris", () => Apariencia.volver());
   const marcar = () => { volver.disabled = Apariencia.esNormal(); };
   Apariencia.alCambiar.push(marcar); Gustos.alCambiar.push(marcar); marcar();
-  return [el("div", { class: "ajustes-rejilla" }, control("Tema", tema, "div"), control("Idioma / Language", selectorIdioma(), "div"),
+  const soloCielo = c => { c.classList.add("solo-cielo"); return c; };          // en el nuevo no hay brillo, y sus esquinas ya son rectas
+  return [grupoApariencia("estilo", "Estilo"), el("div", { class: "ajustes-rejilla" }, control("Tema", tema, "div"), control("Idioma / Language", selectorIdioma(), "div"),
       grupoApariencia("letra", "Tamaño de letra"), grupoApariencia("espacio", "Espacio entre cosas"),
-      grupoApariencia("aero", "Brillo y cielo"), segGustos("esquinas", "Esquinas"), grupoApariencia("acento", "Color")),
+      soloCielo(grupoApariencia("aero", "Brillo y cielo")), soloCielo(segGustos("esquinas", "Esquinas")), grupoApariencia("acento", "Color")),
     muestraApariencia(),
     el("p", { class: "muted peq" }, `Automático usa el idioma de esta PC (${IDIOMAS.nombres[IDIOMAS.delDispositivo()]}).`),
     pieGustos(volver)];

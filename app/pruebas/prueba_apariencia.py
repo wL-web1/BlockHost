@@ -13,7 +13,7 @@ JS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "web", "js",
 MINIMA = (1040, 700)            # lo mas chica que puede ser la ventana (min_size en ventanas.py)
 TEXTO, ICONO = 4.5, 3
 ARRIBA_DE_LA_LETRA = 0.35       # en un boton la letra empieza como a un tercio de la altura
-CLAVES = ("acento", "letra", "espacio", "aero")
+CLAVES = ("acento", "letra", "espacio", "aero", "estilo")
 
 
 def opciones(clave):
@@ -52,9 +52,11 @@ class PruebaContraste(unittest.TestCase):
     def test_cada_color_se_lee(self):
         for acento in opciones("acento"):
             for tema in ("claro", "oscuro"):
+                with self.subTest(acento=acento, tema=tema):
+                    self.assertEqual(self.medir(tema, acento=acento), [])
                 for aero in opciones("aero"):
                     with self.subTest(acento=acento, tema=tema, aero=aero):
-                        self.assertEqual(self.medir(tema, acento=acento, aero=aero), [])
+                        self.assertEqual(self.medir(tema, estilo="cielo", acento=acento, aero=aero), [])
 
     def test_nota_un_color_que_no_se_lee(self):
         self.assertTrue(contraste(rgb("#4cb4f5"), rgb("#ffffff")) < TEXTO)
@@ -154,19 +156,19 @@ class PruebaPantalla(ConNavegador):
 
     def test_se_aplica_al_instante_se_guarda_y_se_puede_volver(self):
         with Panel() as panel, self.navegador.abrir(panel, tamano=MINIMA) as g:
-            self.assertEqual(self.puesto(g), [None] * 4)                  # sin tocar nada, se ve como siempre
+            self.assertEqual(self.puesto(g), [None] * 5)                  # sin tocar nada, se ve como siempre
             andar(g, ajuste("apariencia"))
             antes = g.p.evaluate("getComputedStyle(document.querySelector('.sub-cab .btn')).fontSize")
-            andar(g, [elegir("acento", "rosa"), elegir("letra", "grande"), elegir("espacio", "amplio"), elegir("aero", "nada")])
-            self.assertEqual(self.puesto(g), ["rosa", "grande", "amplio", "nada"])
+            andar(g, [elegir("acento", "rosa"), elegir("letra", "grande"), elegir("espacio", "amplio"), elegir("estilo", "cielo"), elegir("aero", "nada")])
+            self.assertEqual(self.puesto(g), ["rosa", "grande", "amplio", "nada", "cielo"])
             self.assertNotEqual(g.p.evaluate("getComputedStyle(document.querySelector('.sub-cab .btn')).fontSize"), antes)
             self.assertEqual(g.p.locator(elegir("acento", "rosa")).get_attribute("aria-pressed"), "true")
             self.assertEqual(panel.enviadas("/api/accion"), [])           # es de esta PC: al servidor no le llega nada
             g.p.reload()
             g.quieta()
-            self.assertEqual(self.puesto(g), ["rosa", "grande", "amplio", "nada"])
+            self.assertEqual(self.puesto(g), ["rosa", "grande", "amplio", "nada", "cielo"])
             andar(g, (*ajuste("apariencia"), "[data-cat=apariencia] .pie-cat .btn"))
-            self.assertEqual(self.puesto(g), [None] * 4)
+            self.assertEqual(self.puesto(g), [None] * 5)
             self.assertEqual(g.p.evaluate("cs => cs.filter(c => localStorage.getItem(c))", list(CLAVES)), [])
             self.assertEqual(g.p.locator(elegir("acento", "celeste")).get_attribute("aria-pressed"), "true")
             self.assertTrue(g.p.locator("[data-cat=apariencia] .pie-cat .btn").is_disabled())
@@ -177,7 +179,7 @@ class PruebaPantalla(ConNavegador):
             g.p.evaluate("localStorage.setItem('letra', 'gigante'); localStorage.setItem('acento', '\"><b>')")
             g.p.reload()
             g.quieta()
-            self.assertEqual(self.puesto(g), [None] * 4)
+            self.assertEqual(self.puesto(g), [None] * 5)
 
     def pixeles(self, g):
         foto = "data:image/png;base64," + base64.b64encode(g.p.screenshot()).decode()
@@ -193,10 +195,10 @@ class PruebaPantalla(ConNavegador):
         for tema in ("claro", "oscuro"):
             for aero in ("nada", "mas"):
                 with self.subTest(tema=tema, aero=aero), Panel() as panel, self.navegador.abrir(panel, tema, tamano=MINIMA) as g:
-                    g.p.evaluate("v => { Apariencia.poner('aero', v); document.querySelector('#app').style.visibility = 'hidden'; }", aero)
+                    g.p.evaluate("v => { Apariencia.poner('estilo', 'cielo'); Apariencia.poner('aero', v); document.querySelector('#app').style.visibility = 'hidden'; }", aero)
                     g.quieta()
                     colores = self.pixeles(g)
-                    v = tokens(leer(), tema, aero=aero)
+                    v = tokens(leer(), tema, estilo="cielo", aero=aero)
                     for letra in ("--texto", "--suave", "--tenue"):
                         peor = min(contraste(rgb(v(letra)), c) for c in colores)
                         self.assertGreaterEqual(round(peor, 2), TEXTO, letra)

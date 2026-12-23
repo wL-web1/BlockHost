@@ -3,8 +3,8 @@
 "use strict";
 
 const FONDO_MAX_PX = 1920, FONDO_MAX_BYTES = 2 * 1024 * 1024, ARCHIVO_GUSTOS_MAX = 4 * 1024 * 1024;
-const CLAVES_APARIENCIA_ARCHIVO = ["tema", "idioma", "acento", "letra", "espacio", "aero"];
-const GUARDADO_GUSTOS = ["tema", "idioma", "acento", "letra", "espacio", "aero", "inicioTarjetas", "gustos", "fondoImagen"];
+const CLAVES_APARIENCIA_ARCHIVO = ["tema", "idioma", "acento", "letra", "espacio", "aero", "estilo"];
+const GUARDADO_GUSTOS = ["tema", "idioma", "acento", "letra", "espacio", "aero", "estilo", "inicioTarjetas", "gustos", "fondoImagen"];
 
 // un grupo de botones que elige UNA opcion de los gustos
 function segGustos(clave, etiqueta) {

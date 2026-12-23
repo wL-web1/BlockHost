@@ -172,7 +172,7 @@ class Navegador:
         contexto.add_init_script(CONTAR_LLAMADAS)
         contexto.add_init_script(f"if (location.protocol === 'http:') {{ localStorage.setItem('tema', '{tema}'); if (!localStorage.getItem('idioma')) localStorage.setItem('idioma', '{idioma}'); }}")
         if not primera_vez:      # el recorrido taparia todas las demas pantallas
-            contexto.add_init_script("if (location.protocol === 'http:') localStorage.setItem('recorridoVisto', '1')")
+            contexto.add_init_script("if (location.protocol === 'http:') { localStorage.setItem('recorridoVisto', '1'); localStorage.setItem('estiloVisto', '1'); }")
         return contexto.new_page()
 
 
