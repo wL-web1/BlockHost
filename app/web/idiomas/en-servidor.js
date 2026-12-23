@@ -1328,4 +1328,6 @@ IDIOMAS.agregar("en", {
   [/^Un respaldo se cortó: Minecraft vuelve a guardar solo\.$/, "A backup was cut short: Minecraft saves on its own again."],
   [/^En (.+) ya copia otra PC\. Usa otra carpeta para esta\.$/, "Another PC already copies to $1. Use a different folder for this one."],
   [/^El tema trae algo que no se permite: (.+)\.$/, "The theme has something that isn't allowed: $1."],
+  [/^(.+) entra a la lista blanca al prender el servidor\.$/, "$1 joins the whitelist when you turn on the server."],
+  [/^Ya hay (\d+) jugadores esperando\. Prende el servidor para que entren a la lista\.$/, "There are already $1 players waiting. Turn on the server so they join the list."],
 ]);

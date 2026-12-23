@@ -21,12 +21,13 @@ from crear import instalar_servidor, mirar_pausa, reparar_java
 from datapacks import accion_datapack
 from preparar_mundo import accion_preparar
 from editor import deshacer_archivo, guardar_archivo
+import espera_lista
 from nucleo import (
     CONFIG, COPIAS_PC, DIMENSIONES, MODOS_JUEGO, NOMBRE_OK, OPCION_RARA, OPERACION, REGLAS_OK, RESPALDO_OK, SERVICIOS,
     anotar, poner_config,
 )
 import nombre_fijo
-from ordenes import TIMEOUT_SERVICIO_S, _gm, _ints, _jugador, _lista_agregar, _lista_blanca_activa, _lista_quitar, _mc, _mc_windows, _num, _rcon, _texto, escribir_en_servidor
+from ordenes import TIMEOUT_SERVICIO_S, _gm, _ints, _jugador, _lista_blanca_activa, _mc, _mc_windows, _num, _rcon, _texto, escribir_en_servidor
 import progreso
 from paso import cambiar_nombre, cambiar_paso, instalar_tunel, pagina_tunel
 from red import _wol, red_casa
@@ -329,9 +330,9 @@ def accion(d):
             raise ValueError("Ese nombre de jugador no es válido. Revisa cómo se escribe.")
         anotar(f"lista blanca {op} {n}")
         if op == "remove":
-            _lista_quitar(n)
+            espera_lista.sacar(n)
             return 0, f"Quitaste a {n} de la lista blanca."
-        return _lista_agregar(n)
+        return espera_lista.agregar(n)
     if tipo == "arreglar":
         clave = d.get("id")
         if clave == "whitelist":

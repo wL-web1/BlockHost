@@ -8,7 +8,7 @@ from pruebas.programa import S  # noqa: E402
 
 class Sesion(S.Lugar):
     """Sesion remota falsa: guarda los comandos y contesta 0."""
-    modo = "remoto"
+    modo, _pw = "remoto", "x"
 
     def __init__(self):
         self.cmds = []

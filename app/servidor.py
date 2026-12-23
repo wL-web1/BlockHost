@@ -68,6 +68,7 @@ from privada import PAGINAS as PAGINAS_PRIVADA
 from proyecto import guardar_proyecto, proyecto
 from red import buscar_pcs
 from reporte import armar, guardar_reporte
+import espera_lista
 import gustos
 from respaldos import ver_respaldos
 from seguridad import _encierro, seguridad_completa
@@ -332,11 +333,11 @@ class Manejador(BaseHTTPRequestHandler):
             if ruta == "/api/servidores":
                 return self._json(ver_servidores())
             if ruta == "/api/estado":
-                return self._json(SESION.json_remoto("--json"))
+                return self._json(espera_lista.sin_los_que_esperan(SESION.json_remoto("--json")))
             if ruta == "/api/procesos":
                 return self._json(SESION.json_remoto("--procesos"))
             if ruta == "/api/jugadores":
-                return self._json(SESION.json_remoto("--jugadores --json"))
+                return self._json({**SESION.json_remoto("--jugadores --json"), "en_espera": espera_lista.ver()})
             if ruta == "/api/respaldos":
                 return self._json(ver_respaldos())
             if ruta == "/api/mundos":

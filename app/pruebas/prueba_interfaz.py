@@ -208,6 +208,8 @@ PANTALLAS = (
     Pantalla("contenido", "jugadores-ayudar", VENTANA + " .opcion", menu("ayudantes"), "#pag-ayudantes .barra-pag > .btn", angosta=True),
     Pantalla("contenido", "jugadores-ayudar-juego", VENTANA + " input", menu("ayudantes"), "#pag-ayudantes .barra-pag > .btn", "[data-camino=juego]"),
     Pantalla("contenido", "jugadores-lista", "#jp-lista .chip-jug", menu("jugadores"), "#tab-lista"),
+    Pantalla("contenido", "jugadores-en-espera", "#enEspera", menu("jugadores"), "#tab-lista", servidor="apagado", en_espera=[{"nombre": "Leo_22"}, {"nombre": ".Xbox1"},
+        {"nombre": "NoExiste9", "fallo": "Minecraft no encontró la cuenta 'NoExiste9'. Revisa cómo se escribe. Si juega en consola o celular, activa su interruptor al agregarlo."}], angosta=True),
     Pantalla("contenido", "jugadores-agregar-consola", VENTANA, menu("jugadores"), "#tab-lista", "#jp-lista .acciones .btn:last-child", ("#modal input[type=text]", "Steve 123"), "#modal .interruptor"),
     Pantalla("contenido", "jugadores-roles", ".c-rol", menu("jugadores"), "#tab-roles", angosta=True),
     Pantalla("contenido", "jugadores-estadisticas", "#jp-estadisticas td", menu("jugadores"), "#tab-estadisticas", angosta=True),

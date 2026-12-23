@@ -12,6 +12,7 @@ import threading
 import time
 
 import diario
+import espera_lista
 import perfil
 import progreso
 from consolas import se_puede
@@ -494,7 +495,7 @@ def vigilar_pendientes():
     """Arregla un cambio que se haya quedado a medias y, si hay cambios para 'cuando no haya nadie', los aplica en
     cuanto el servidor se queda vacio."""
     while True:
-        for paso in (recuperar_cambio, recuperar_reemplazo, recuperar_guardado, aplicar_si_vacio):
+        for paso in (recuperar_cambio, recuperar_reemplazo, recuperar_guardado, aplicar_si_vacio, espera_lista.aplicar):
             try:
                 with EN_USO.usando():
                     paso()

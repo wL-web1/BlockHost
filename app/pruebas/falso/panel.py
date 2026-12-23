@@ -214,7 +214,7 @@ class Panel:
     """Un BlockHost de mentira con su estado en memoria. Se usa con `with` o con cerrar()."""
     ahora = AHORA
 
-    def __init__(self, modo="windows", servidor="prendido", registro=None, problemas=None, libre="", instalable=False, vacio=False, guardados=(), linux=None, actualizacion=None, pendientes=(), puerto=0, otra_red=False, permiso="dueno", pide=False, vencida=False, privada=False, fluidez="bien", sin_internet=False, paso="cerrado", pin=None, quieren=(), afuera="si", fijo=None, casa_antes="", tipo="fabric", novedades=(), con_modpack=False, varios=False, trabajo=None, bedrock=None, botones=(), discord=False, guia=False, preparar=None, fabric_viejo=False, dormir_en=None, medida=()):
+    def __init__(self, modo="windows", servidor="prendido", registro=None, problemas=None, libre="", instalable=False, vacio=False, guardados=(), linux=None, actualizacion=None, pendientes=(), puerto=0, otra_red=False, permiso="dueno", pide=False, vencida=False, privada=False, fluidez="bien", sin_internet=False, paso="cerrado", pin=None, quieren=(), afuera="si", fijo=None, casa_antes="", tipo="fabric", novedades=(), con_modpack=False, varios=False, trabajo=None, bedrock=None, botones=(), discord=False, guia=False, preparar=None, fabric_viejo=False, dormir_en=None, medida=(), en_espera=()):
         self.fabric_viejo = fabric_viejo
         self.preparar = {"tamano": "mediano", "mundo": "world", "pedido": "correr", "estado": "avanza", "pct": 34.6, "falta_s": 2160, "motivo": "", **preparar} if preparar else None
         if modo not in MODOS or servidor not in SERVIDOR:
@@ -249,6 +249,7 @@ class Panel:
         self.router_mudo = self.por_cerrar = False          # el router no contesta al cerrar la entrada
         self.casa, self.fijo = "203.0.113.9", fijo          # la direccion de internet de la casa, y el nombre fijo
         self.afuera_si, self.afuera = False, afuera          # el permiso, y lo que diria el servicio: "si", "no" o "duda"
+        self.en_espera = [dict(x) for x in en_espera]          # a quien se dejo entrar con el servidor apagado
         self.quieren = list(quieren)            # nombres que quisieron entrar sin estar en la lista blanca
         self.registro, self.problemas = registro, problemas          # para que el diagnostico diga otra cosa
         self.mods, self.apagados = ([], []) if vacio or tipo == "vanilla" else _plugins() if tipo == "paper" else _mods()
@@ -473,7 +474,7 @@ class Panel:
 
     def _quieren(self):
         """Sin nadie esperando contesta como un BlockHost anterior: la pantalla de siempre no cambia."""
-        faltan = [n for n in self.quieren if n not in self.jugadores["lista_blanca"]]
+        faltan = [n for n in self.quieren if n not in self.jugadores["lista_blanca"] and n not in [x["nombre"] for x in self.en_espera]]
         return {"quieren": {"lista": [{"nombre": n, "hace_s": 40} for n in faltan[:20]], "total": len(faltan)}} if self.quieren else {}
 
     def ver_procesos(self, d):
@@ -481,7 +482,7 @@ class Panel:
                 "memoria": self.estado(d)["memoria"], "procesos": _procesos(), "total_hilos": 77}
 
     def ver_jugadores(self, d):
-        j = {**self.jugadores, "fecha": "2026-01-15T18:30:00", "whitelist_activa": self.lista_activa}
+        j = {**self.jugadores, "fecha": "2026-01-15T18:30:00", "whitelist_activa": self.lista_activa, "en_espera": self.en_espera}
         if self.servidor != "prendido":
             return {**{k: v for k, v in j.items() if k != "conectados"}, "rcon_error": "El servidor está apagado."}
         return {**j, "en_linea": len(j["conectados"]), "maximo": 10, "rendimiento": {"tps": 19.8, "mspt": 21.4}, "hora_juego": "14:20", "dia_juego": 212,
@@ -796,10 +797,14 @@ class Panel:
         lista = self.jugadores["lista_blanca"]
         if d["op"] in ("on", "off"):
             self.lista_activa = d["op"] == "on"
+        elif d["op"] == "add" and self.servidor != "prendido":
+            self.en_espera.append({"nombre": d["nombre"]})
         elif d["op"] == "add":
             lista.append(d["nombre"])
-        else:
+        elif d["nombre"] in lista:
             lista.remove(d["nombre"])
+        else:
+            self.en_espera = [x for x in self.en_espera if x["nombre"] != d["nombre"]]
 
     def _a_rcon(self, d):
         return "There are 3 of a max of 10 players online: Alex_MX, SofiaCraft, .Mateo2011" if d["comando"] == "list" else f"[{d['comando']}]"

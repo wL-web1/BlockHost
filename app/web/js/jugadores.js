@@ -8,7 +8,7 @@ definir("jugadores", {
   crear(r) {
     this.res = el("div", { class: "stats" });
     this.conect = el("div"); this.sel = null;
-    this.wl = el("div"); this.wlEstado = el("div", { class: "wl-estado" }); this.act = el("div", { class: "lista" });
+    this.wl = el("div"); this.wlEstado = el("div", { class: "wl-estado" }); this.wlEspera = el("div", { class: "columna oculto", id: "enEspera" }); this.act = el("div", { class: "lista" });
     this.rk = el("tbody"); this.orden = "horas_jugadas";
     this.roles = el("div", {}, el("p", { class: "muted" }, "Cargando..."));
     this.rkCab = el("tr"); this.tablaRk = el("div", { class: "tabla-caja" }, el("table", {}, el("thead", {}, this.rkCab), this.rk));
@@ -22,7 +22,7 @@ definir("jugadores", {
         this.cajaAct = el("section", { class: "tarjeta oculto" }, h3(0, 0, "Entradas y salidas de hoy"), this.act)),
       lista: el("div", { class: "panel", id: "jp-lista", role: "tabpanel", "aria-labelledby": "tab-lista" },
         el("section", { class: "tarjeta" }, h3(0, 0, "Lista blanca", el("span", { class: "acciones" }, ayWl.boton, this.wlBoton, boton("Agregar", "mas", "mini pide-jugadores", () => this.wlAgregar()))),
-          ayWl.texto, this.wlEstado, this.wl)),
+          ayWl.texto, this.wlEstado, this.wl, this.wlEspera)),
       roles: el("div", { class: "panel", id: "jp-roles", role: "tabpanel", "aria-labelledby": "tab-roles" },
         el("section", { class: "tarjeta" }, h3(0, 0, "Roles y permisos", el("span", { class: "acciones" }, ay.boton, boton("Actualizar", "reiniciar", "mini gris", () => this.cargarRoles()))),
           ay.texto, this.roles)),
@@ -105,10 +105,20 @@ definir("jugadores", {
         botonIco("x", "quitar pide-jugadores", `Quitar a ${n} de la lista blanca`, () => this.wlQuitar(n)))))
       : vacioBonito("puerta", "La lista está vacía", "Agrega a tus amigos para que puedan entrar.",
         boton("Agregar a un amigo", "mas", "mini pide-jugadores", () => this.wlAgregar())));
+    this.pintarEspera(j.en_espera || []);
     this.pintarRanking();
     this.cajaAct.classList.toggle("oculto", !(j.actividad_hoy || []).length);
     vaciar(this.act, (j.actividad_hoy || []).slice().reverse().map(a => el("div", { class: "item" },
       el("span", { class: "punto " + (a.evento === "entro" ? "ok" : "gris") }), el("span", { class: "muted num" }, a.hora), el("b", {}, a.nombre), el("span", { class: "der muted peq" }, { entro: "entró", salio: "salió" }[a.evento] || a.evento))));
+  },
+  // a quien se dejo entrar con el servidor apagado (app/espera_lista.py)
+  pintarEspera(lista) {
+    const esperan = lista.filter(x => !x.fallo), fallaron = lista.filter(x => x.fallo);
+    const quitar = n => botonIco("x", "quitar pide-jugadores", `Quitar a ${n} de la lista blanca`, () => this.wlQuitar(n));
+    this.wlEspera.classList.toggle("oculto", !lista.length);
+    vaciar(this.wlEspera, esperan.length ? [el("p", { class: "muted" }, "Estos entran a la lista al prender el servidor:"),
+      el("div", { class: "chips-jug" }, esperan.map(x => el("span", { class: "chip-jug" }, avatar(x.nombre), el("span", { "data-no-tr": "" }, x.nombre), quitar(x.nombre))))] : null,
+      fallaron.map(x => el("div", { class: "fila-espera" }, alerta("AVISO", "No entró a la lista", el("span", {}, x.fallo)), quitar(x.nombre))));
   },
   pintarRanking() {
     vaciar(this.rkCab, COLS_RANKING.map(([k, t, n]) => columna(t, n, this.orden === k ? (k === "nombre" ? "ascending" : "descending") : null, () => { this.orden = k; this.pintarRanking(); })));

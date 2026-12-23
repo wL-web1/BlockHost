@@ -755,6 +755,8 @@ IDIOMAS.agregar("en", {
   "Nunca lleva tu idioma, tus servidores, tus direcciones ni quién juega.": "It never includes your language, your servers, your addresses or who plays.",
   "Escríbelo en una sola línea.": "Write it on a single line.",
   "Deja de salir en Tus temas. Tu pantalla no cambia y el archivo que tengas tampoco.": "It no longer shows in Your themes. Your screen doesn't change, and neither does any file you have.",
+  "Estos entran a la lista al prender el servidor:": "These join the list when you turn on the server:",
+  "No entró a la lista": "Didn't make it onto the list",
 }, [
   [/^La PC del servidor no contesta desde las (.+)\. Puede estar apagada o sin internet\.$/, "The server's PC hasn't answered since $1. It may be off or without internet."],
   [/^(\d+) respuestas nuevas$/, "$1 new replies"],

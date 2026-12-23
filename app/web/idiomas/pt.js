@@ -754,6 +754,8 @@ IDIOMAS.agregar("pt", {
   "Nunca lleva tu idioma, tus servidores, tus direcciones ni quién juega.": "Nunca leva seu idioma, seus servidores, seus endereços nem quem joga.",
   "Escríbelo en una sola línea.": "Escreva em uma só linha.",
   "Deja de salir en Tus temas. Tu pantalla no cambia y el archivo que tengas tampoco.": "Deixa de aparecer em Seus temas. Sua tela não muda, nem o arquivo que você tiver.",
+  "Estos entran a la lista al prender el servidor:": "Estes entram na lista ao ligar o servidor:",
+  "No entró a la lista": "Não entrou na lista",
 }, [
   [/^La PC del servidor no contesta desde las (.+)\. Puede estar apagada o sin internet\.$/, "O PC do servidor não responde desde as $1. Pode estar desligado ou sem internet."],
   [/^(\d+) respuestas nuevas$/, "$1 respostas novas"],

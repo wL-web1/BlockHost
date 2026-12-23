@@ -1595,3 +1595,7 @@ body:not([data-estilo=cielo]) :is(td.num, .fila-item-tam) { font-size: var(--t-1
 .por-revisar .grupo-btn { gap: var(--e-6); }
 .riesgo-comando { grid-column: 1 / -1; margin: 0; color: var(--peligro); }
 @media (max-width: 760px) { .dos-previas, .trae-tema, .por-revisar { grid-template-columns: minmax(0, 1fr); } }
+
+/* quien no pudo entrar a la lista al prender (jugadores.js) */
+.fila-espera { display: flex; gap: var(--e-2); align-items: center; }
+.fila-espera > :first-child { flex: 1; min-width: 0; }

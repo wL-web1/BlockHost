@@ -1327,4 +1327,6 @@ IDIOMAS.agregar("pt", {
   [/^Un respaldo se cortó: Minecraft vuelve a guardar solo\.$/, "Um backup foi interrompido: o Minecraft volta a salvar sozinho."],
   [/^En (.+) ya copia otra PC\. Usa otra carpeta para esta\.$/, "Outro PC já copia para $1. Use outra pasta para este."],
   [/^El tema trae algo que no se permite: (.+)\.$/, "O tema traz algo que não é permitido: $1."],
+  [/^(.+) entra a la lista blanca al prender el servidor\.$/, "$1 entra na lista branca ao ligar o servidor."],
+  [/^Ya hay (\d+) jugadores esperando\. Prende el servidor para que entren a la lista\.$/, "Já há $1 jogadores esperando. Ligue o servidor para que entrem na lista."],
 ]);

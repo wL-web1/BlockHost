@@ -338,7 +338,7 @@ const Guia = {
   marcarPrendido() { localStorage.setItem(this.clave("guiaPrendido"), "1"); },
   // lo que se sabe del servidor; null = todavia no se sabe (no se marca ni se sugiere)
   datos(ini) {
-    const j = ultimosJugadores, wl = j && typeof j.whitelist_activa === "boolean" ? { activa: j.whitelist_activa, nombres: j.lista_blanca || [] } : null;
+    const j = ultimosJugadores, wl = j && typeof j.whitelist_activa === "boolean" ? { activa: j.whitelist_activa, nombres: [...(j.lista_blanca || []), ...(j.en_espera || []).map(x => x.nombre)] } : null;
     const r = infoRespaldos, dirs = ini.p ? ini.p.direcciones || [] : null;
     const prendido = localStorage.getItem(this.clave("guiaPrendido")) === "1" || !!(r && r.n);
     const diario = !r ? null : r.diario !== null ? r.diario : r.ultimo > Date.now() / 1000 - 2 * DIA_S;
