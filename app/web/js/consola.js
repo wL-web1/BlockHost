@@ -64,6 +64,9 @@ const BASICOS = ["list", "say ", "tp ", "give ", "gamemode ", "time set ", "weat
   "pardon ", "whitelist add ", "whitelist remove ", "whitelist list", "op ", "deop ", "gamerule ", "save-all", "seed", "tick query", "kill @e[type=item]",
   "clear ", "spawnpoint ", "setworldspawn", "worldborder set ", "locate structure ", "banlist", "tellraw @a "];
 
+const CONSOLA_MAX = 1000;          // lineas que se guardan a la vista
+const CONSOLA_FALLO = /^(unknown|incorrect|invalid|expected|no player was found|that player|an unexpected error)|desconocid|<--\[HERE\]/i;
+
 definir("consola", {
   cada: null,
   crear(r) {
@@ -71,7 +74,9 @@ definir("consola", {
     this.buscar.addEventListener("input", () => this.pintarLista());
     this.lista = el("div", { class: "cmds" });
     this.form = el("div", { class: "columna" });
-    this.salida = el("div", { class: "salida consola-salida", tabindex: "0", role: "log", "aria-label": "Respuestas de la consola" }, "Aquí sale la respuesta del servidor.\n\n");
+    this.salida = el("div", { class: "salida consola-salida", tabindex: "0", role: "log", "aria-label": "Respuestas de la consola" });
+    this.salida.addEventListener("scroll", () => { if (this.estaAbajo()) this.vistas(); }, { passive: true });
+    this.nuevasBtn = boton(this.nuevasTxt = el("span"), "abajo", "mini consola-nuevas oculto", () => { this.salida.focus({ preventScroll: true }); this.bajar(); });
     this.libre = el("input", { type: "text", placeholder: "Escribe un comando sin la /", list: "sugerencias", spellcheck: "false", "aria-label": "Comando" });
     this.historial = []; this.pos = 0;
     this.libre.addEventListener("keydown", ev => {
@@ -82,14 +87,15 @@ definir("consola", {
     vaciar(r,
       el("datalist", { id: "sugerencias" }, BASICOS.map(b => el("option", { value: b }))),
       el("datalist", { id: "objetos" }, OBJETOS.map(o => el("option", { value: o }))),
-      el("section", { class: "tarjeta consola" },
-        h3(0, 0, "En vivo", el("span", { class: "acciones" }, el("span", { class: "muted peq" }, "Flechas: comandos anteriores"),
-          boton("Limpiar", "basura", "mini gris", () => { this.salida.textContent = ""; }))),
-        this.salida,
+      el("div", { class: "consola-dos" }, el("section", { class: "tarjeta consola" },
+        h3(0, 0, "Comandos y respuestas", el("span", { class: "acciones" }, el("span", { class: "muted peq" }, "Flechas: comandos anteriores"),
+          boton("Limpiar", "basura", "mini gris", () => this.limpiar()))),
+        el("div", { class: "consola-marco" }, this.salida, this.nuevasBtn),
         el("div", { class: "consola-entrada" }, el("span", { class: "prompt", "aria-hidden": "true" }, "/"), this.libre, boton("Ejecutar", "enviar", "", () => this.libreEjecutar()))),
       el("div", { class: "asistente" },
         el("section", { class: "tarjeta" }, h3(0, 0, "Comandos rápidos"), this.buscar, this.lista),
-        el("section", { class: "tarjeta" }, h3(0, 0, "Asistente"), this.form)));
+        el("section", { class: "tarjeta" }, h3(0, 0, "Asistente"), this.form))));
+    this.limpiar();
     this.pintarLista(); this.elegir(COMANDOS[0].lista[0]);
   },
   async cargar() { try { this.nombres = await jugadoresConocidos(); } catch { this.nombres = { online: [], todos: [] }; } if (this.actual) this.elegir(this.actual); },
@@ -148,10 +154,22 @@ definir("consola", {
     }
     return { cmd: cmd.replace(/\s+/g, " ").trim(), alt: c.alt ? c.alt.replace("{valor}", (campos.valor || {}).value || "") : null };
   },
-  escribir(cmd, resp) {
-    this.salida.textContent += `> ${cmd}\n${resp || "(sin respuesta)"}\n\n`;
-    this.salida.scrollTop = this.salida.scrollHeight;
+  escribir(cmd, resp, mal) {
+    const abajo = this.estaAbajo(), hora = new Date().toTimeString().slice(0, 8), dice = String(resp || tr("(sin respuesta)")).trimEnd();
+    if (!this.salida.querySelector(".con-linea")) vaciar(this.salida);
+    const linea = (texto, clase) => el("div", { class: "con-linea " + clase, "data-no-tr": "" }, el("span", { class: "con-hora" }, hora), el("span", { class: "con-txt" }, texto));
+    this.salida.append(linea("/" + cmd, "con-tuya"), ...dice.split("\n").map(t => linea(t, mal || CONSOLA_FALLO.test(t.trim()) ? "con-mal" : "")));
+    while (this.salida.childElementCount > CONSOLA_MAX) this.salida.firstElementChild.remove();
+    if (abajo) return this.bajar();
+    // subio a leer: no se le mueve el texto, solo se le avisa que hay mas abajo
+    this.sinVer++;
+    this.nuevasTxt.textContent = this.sinVer === 1 ? "1 respuesta nueva" : `${this.sinVer} respuestas nuevas`;
+    this.nuevasBtn.classList.remove("oculto");
   },
+  estaAbajo() { const s = this.salida; return s.scrollHeight - s.clientHeight - s.scrollTop < 24; },
+  bajar() { this.salida.scrollTop = this.salida.scrollHeight; this.vistas(); },
+  vistas() { this.sinVer = 0; this.nuevasBtn.classList.add("oculto"); },
+  limpiar() { vaciar(this.salida, el("p", { class: "consola-vacia" }, "Aquí sale la respuesta del servidor.")); this.vistas(); },
   async enviar(cmd) {
     try { const r = await api("/api/accion", { tipo: "rcon", comando: cmd }); return { bien: true, dice: r.mensaje || "" }; }
     catch (e) { return { bien: false, dice: textoError(e.message) }; }
@@ -161,14 +179,15 @@ definir("consola", {
     if (r.error) return errorCampo(r.campo, "Falta completar: " + r.error);
     if (c.peligro && !await confirmar("Ejecutar comando", `Se ejecutará: /${r.cmd}`, true)) return;
     const resp = await this.enviar(r.cmd);
-    this.escribir(r.cmd, resp.dice);
-    if (r.alt && /unknown|incorrect|invalid|expected|desconocid/i.test(resp.dice)) this.escribir(r.alt, (await this.enviar(r.alt)).dice);
+    this.escribir(r.cmd, resp.dice, !resp.bien);
+    if (r.alt && /unknown|incorrect|invalid|expected|desconocid/i.test(resp.dice)) { const otra = await this.enviar(r.alt); this.escribir(r.alt, otra.dice, !otra.bien); }
     if (resp.bien) aviso("Comando enviado.");
   },
   async libreEjecutar() {
     const c = this.libre.value.trim().replace(/^\//, ""); if (!c) return;
     if (/^(stop|ban |op |deop|kill @|whitelist off|save-off|clear )/i.test(c) && !await confirmar("Ejecutar comando", `"${c}" puede afectar a los jugadores o al servidor.`, true)) return;
     this.historial.push(c); this.pos = this.historial.length; this.libre.value = "";
-    this.escribir(c, (await this.enviar(c)).dice);
+    const resp = await this.enviar(c);
+    this.escribir(c, resp.dice, !resp.bien);
   }
 });

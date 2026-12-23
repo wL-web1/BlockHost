@@ -3,6 +3,8 @@
 "use strict";
 // selector de idioma (Ajustes > Apariencia y pantallas de entrada)
 IDIOMAS.agregar("pt", {
+  "Comandos y respuestas": "Comandos e respostas",
+  "1 respuesta nueva": "1 resposta nova",
   "Aquí ves si está prendido, dormido o apagado, y desde cuándo.": "Aqui você vê se está ligado, dormindo ou desligado, e desde quando.",
   "Sin lectura": "Sem leitura",
   "No se pudo leer el servidor. Prueba otra vez en unos segundos.": "Não foi possível ler o servidor. Tente de novo em alguns segundos.",
@@ -602,6 +604,7 @@ IDIOMAS.agregar("pt", {
   "English": "English"
 }, [
   [/^La PC del servidor no contesta desde las (.+)\. Puede estar apagada o sin internet\.$/, "O PC do servidor não responde desde as $1. Pode estar desligado ou sem internet."],
+  [/^(\d+) respuestas nuevas$/, "$1 respostas novas"],
   [/^Desactivar los (.+) mods$/, "Desativar os $1 mods"],
   [/^¿Desactivar (.+)\?$/, "Desativar $1?"],
   [/^¿Desactivar (.+) mods\?$/, "Desativar $1 mods?"],
@@ -1037,7 +1040,6 @@ IDIOMAS.agregar("pt", {
   "Aquí sale la respuesta del servidor.": "A resposta do servidor aparece aqui.",
   "Escribe un comando sin la /": "Escreva um comando sem a /",
   "Comando": "Comando",
-  "En vivo": "Ao vivo",
   "Flechas: comandos anteriores": "Setas: comandos anteriores",
   "Limpiar": "Limpar",
   "Ejecutar": "Executar",

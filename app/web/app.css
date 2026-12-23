@@ -622,12 +622,23 @@ body:not([data-estilo=cielo]) .hero { padding: 0; background: none; border: 0; }
 .carta-rol select { margin-top: auto; }
 
 /* ================================================================ consola */
-.consola .consola-salida { max-height: none; height: 360px; background: var(--consola-fondo); border: 1px solid var(--borde); font-size: var(--t-13); }
+.consola-dos { display: grid; grid-template-columns: minmax(0, 1fr) 330px; gap: var(--e-4); height: calc(100vh - var(--barra) - 72px); min-height: 520px; }
+.consola { display: flex; flex-direction: column; gap: var(--e-3); min-height: 0; }
+.consola-marco { position: relative; flex: 1; min-height: 0; display: flex; }
+.consola .consola-salida { flex: 1; max-height: none; overflow: auto; background: var(--consola-fondo); border: 1px solid var(--borde); font-size: var(--t-14); line-height: 1.75; }
+/* la hora en su columna: si el texto baja de renglon, no se mete debajo de ella */
+.con-linea { display: grid; grid-template-columns: 78px minmax(0, 1fr); }
+.con-hora, .consola-vacia { color: var(--suave); }
+.con-tuya .con-txt { color: var(--acento); font-weight: var(--p-medio); }
+.con-mal .con-txt { color: var(--peligro); }
+.consola-nuevas { position: absolute; right: var(--e-4); bottom: var(--e-3); }
 .consola-entrada { display: flex; align-items: center; gap: var(--e-2); }
 .consola-entrada .prompt { font-family: var(--mono); color: var(--acento); font-weight: var(--p-negrita); font-size: var(--t-16); width: 14px; text-align: center; }
 .consola-entrada input { font-family: var(--mono); font-size: var(--t-13); flex: 1; }
-.asistente { display: grid; grid-template-columns: minmax(280px, 1fr) minmax(0, 1.5fr); gap: var(--e-4); align-items: start; }
-.cmds { max-height: 430px; overflow: auto; display: flex; flex-direction: column; gap: 2px; margin: 0 -6px; padding: 0 6px; }
+.asistente { display: flex; flex-direction: column; gap: var(--e-4); min-height: 0; }
+.asistente > .tarjeta:first-child { flex: 1 1 200px; min-height: 180px; display: flex; flex-direction: column; }
+.asistente > .tarjeta:last-child { flex: none; max-height: 62%; overflow: auto; }
+.cmds { flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 2px; margin: 0 -6px; padding: 0 6px; }
 .cmds .grupo { display: flex; align-items: center; gap: var(--e-2); color: var(--suave); font-size: var(--t-12); font-weight: var(--p-semi); padding: var(--e-3) var(--e-1) 6px; }
 .cmds .grupo .icono { width: 15px; height: 15px; }
 .cmds .item { display: flex; flex-direction: column; flex: none; padding: var(--e-2) 10px; border: 0; border-radius: var(--r-ctl); background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
@@ -820,7 +831,7 @@ input, select, textarea { transition: border-color var(--rapido) var(--ease), bo
 
 /* ================================================================ adaptable */
 @media (max-width: 1000px) {
-  .asistente, .tareas, .rejilla.dos { grid-template-columns: 1fr; }
+  .tareas, .rejilla.dos { grid-template-columns: 1fr; }
 }
 @media (max-width: 760px) {
   .ajustes-rejilla, .categorias { grid-template-columns: 1fr; }
@@ -1167,8 +1178,11 @@ body:not(.modo-windows) .solo-windows, body.modo-agente .solo-aqui { display: no
 .banner-act { flex-wrap: wrap; }
 .banner-act .grupo-btn { flex: 1 1 100%; justify-content: flex-end; }
 .banner-act .fila-item-txt { flex: 1 1 260px; }
-/* consola: el asistente baja debajo de la lista antes de quedar angosto */
-.asistente { grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); }
+/* con letra grande no caben las dos columnas: el asistente baja y la pagina crece */
+[data-letra] .consola-dos { grid-template-columns: minmax(0, 1fr); height: auto; }
+[data-letra] .consola-marco { height: 420px; flex: none; }
+[data-letra] .cmds { max-height: 360px; }
+[data-letra] .con-linea { grid-template-columns: 7em minmax(0, 1fr); }
 .cmds .item span { line-height: 1.4; }
 /* boton quitar de un jugador: sin brillo de boton principal */
 .chip-jug .quitar { background-image: none; }

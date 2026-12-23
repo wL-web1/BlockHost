@@ -4,6 +4,8 @@
 "use strict";
 // selector de idioma (Ajustes > Apariencia y pantallas de entrada)
 IDIOMAS.agregar("en", {
+  "Comandos y respuestas": "Commands and replies",
+  "1 respuesta nueva": "1 new reply",
   "Aquí ves si está prendido, dormido o apagado, y desde cuándo.": "Here you see if it's on, asleep or off, and since when.",
   "Sin lectura": "No reading",
   "No se pudo leer el servidor. Prueba otra vez en unos segundos.": "The server couldn't be read. Try again in a few seconds.",
@@ -603,6 +605,7 @@ IDIOMAS.agregar("en", {
   "English": "English"
 }, [
   [/^La PC del servidor no contesta desde las (.+)\. Puede estar apagada o sin internet\.$/, "The server's PC hasn't answered since $1. It may be off or without internet."],
+  [/^(\d+) respuestas nuevas$/, "$1 new replies"],
   [/^Desactivar los (.+) mods$/, "Turn off the $1 mods"],
   [/^¿Desactivar (.+)\?$/, "Turn off $1?"],
   [/^¿Desactivar (.+) mods\?$/, "Turn off $1 mods?"],
@@ -1038,7 +1041,6 @@ IDIOMAS.agregar("en", {
   "Aquí sale la respuesta del servidor.": "The server's reply shows up here.",
   "Escribe un comando sin la /": "Type a command without the /",
   "Comando": "Command",
-  "En vivo": "Live",
   "Flechas: comandos anteriores": "Arrows: previous commands",
   "Limpiar": "Clear",
   "Ejecutar": "Run",
