@@ -210,7 +210,7 @@ const PiezasServidor = {
     const explicar = el("p", { class: "muted peq" });
     const texto = () => { explicar.textContent = `Si nadie juega durante ${sel.value} minutos, el servidor se apaga para no gastar. Tus amigos lo ven como "Servidor dormido". Al tocar Unirse se prende, y en 1 minuto ya pueden entrar.`; };
     const enviar = async () => {
-      const r = await sinTocar([sw, sel], () => hacer({ tipo: "despertador", activo: sw.checked, minutos: Number(sel.value) },
+      const r = await sinTocar([sw, sel], () => hacer({ tipo: "despertador", activo: sw.checked, minutos: Number(sel.value), idioma: IDIOMAS.actual },
         sw.checked ? `Servidor dormido activado (${sel.value} minutos).` : "Servidor dormido desactivado."));
       if (!r.ok) sw.checked = !!d.activo;
       if (PAGINAS.inicio) PAGINAS.inicio.despHora = 0;

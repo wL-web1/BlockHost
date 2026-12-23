@@ -11,7 +11,7 @@ definir("seguridad", {
     vaciar(r, this.estado,
       el("section", { class: "tarjeta" }, h3(0, 0, "Tu servidor", this.puntaje, el("span", { class: "acciones" }, boton("Revisar de nuevo", "reiniciar", "mini gris", () => this.cargar()))), this.lista),
       el("section", { class: "tarjeta", id: "cajaPin" }, h3(0, 0, "Bloqueo con PIN"), this.pin),
-      masDetalles("Registro de acciones", this.reg), resultado(this.salida));
+      masDetalles("Registro técnico, para pedir ayuda", this.reg), resultado(this.salida));
   },
   async cargar() {
     vaciar(this.lista, el("p", { class: "muted" }, "Revisando..."));
@@ -25,7 +25,7 @@ definir("seguridad", {
     this.puntaje.textContent = malos ? tr(malos === 1 ? "1 cosa por arreglar" : `${malos} cosas por arreglar`) : tr("Todo en orden");
     const fila = c => alerta(c.ok ? "OK" : c.ok === null ? "INFO" : "AVISO", c.titulo, c.detalle, c.arreglo && !c.ok ? boton(c.arreglo.texto, c.arreglo.ir ? "flecha" : "varita", "mini", () => this.arreglar(c)) : null);
     vaciar(this.lista, rv.filter(c => !c.ok).map(fila), malos < rv.length ? masDetalles("Lo que ya está bien", el("div", { class: "columna" }, rv.filter(c => c.ok).map(fila))) : null);
-    vaciar(this.reg, reg.lineas.length ? reg.lineas.map(l => el("div", { class: "item peq" }, l)) : el("p", { class: "muted" }, "Todavía no hay acciones."));
+    vaciar(this.reg, reg.lineas.length ? reg.lineas.map(l => el("div", { class: "item peq" }, l)) : el("p", { class: "muted" }, "Todavía no hay nada."));
   },
   async arreglar(c) {
     const a = c.arreglo;

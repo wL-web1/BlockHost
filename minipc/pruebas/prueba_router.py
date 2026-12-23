@@ -244,6 +244,19 @@ class PruebaRouter(unittest.TestCase):
         self.assertIsNone(R.hacer("ver")["libre"])
         self.assertEqual(R.hacer("abrir", otra=True)["estado"], "ocupado")
 
+    def test_dos_servidores_de_esta_pc_no_se_quitan_la_entrada(self):
+        r = self.con()
+        r.entradas[25570] = "127.0.0.1"
+        r.detalle[25570] = {"dentro": 25566, "nombre": R.NOMBRE, "resta": 0}
+        R._guardar({"version": 1, "abierto": True, "puerto": 25570, "dentro": 25570, "pc": "127.0.0.1"})
+        with mock.patch.object(R, "_de_esta_pc", lambda: {25566, 25570}):
+            self.assertEqual(R.hacer("abrir")["estado"], "ocupado")
+            R.hacer("cerrar")
+            self.props(puerto=25580)          # y al cambiar de puerto tampoco cierra la que ahora es del otro
+            R._guardar({"version": 1, "abierto": True, "puerto": 25570, "dentro": 25570, "pc": "127.0.0.1"})
+            self.assertEqual(R.hacer("abrir")["estado"], "abierto")
+        self.assertEqual(r.detalle[25570]["dentro"], 25566)
+
     # ---- el plazo
     def test_solo_quien_renueva_pone_plazo(self):
         """Con plazo y sin nadie que la renueve, los amigos se caerian al cerrar BlockHost."""

@@ -28,7 +28,7 @@ const Problemas = {
   },
   copiar(clase) { return boton("Copiar para pedir ayuda", "copiar", clase, () => this.ini.copiarAyuda()); },
   registro(clase) { return boton("Ver registro", "registro", clase, () => this.ini.verRegistro()); },
-  puedeArreglar: p => !!p.arreglo && (!!p.arreglo.ir || puedoHacer(p.arreglo.accion)),
+  puedeArreglar: p => !!p.arreglo && (p.arreglo.ir ? puedoIr(p.arreglo.ir) : puedoHacer(p.arreglo.accion)),
   alerta(p) {
     return alerta(NIVEL_ALERTA[p.nivel] || "INFO", p.titulo, p.texto,
       this.puedeArreglar(p) ? boton(p.arreglo.texto || "Arreglar", p.arreglo.accion ? "varita" : "flecha", "mini gris", () => this.ini.arreglar(p)) : null,

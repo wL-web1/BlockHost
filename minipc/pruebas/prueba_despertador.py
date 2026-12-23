@@ -528,7 +528,7 @@ class PruebaConfig(Base):
     def test_config_invalida_defaults(self):
         n = D.normalizar_config
         defecto = {"activo": False, "minutos": 10, "servicio": "minecraft",
-                   "carpeta": os.path.join("/h", "minecraft-server")}
+                   "carpeta": os.path.join("/h", "minecraft-server"), "idioma": "es"}
         self.assertEqual(n(None, "/h"), defecto)
         self.assertEqual(n([1, 2], "/h"), defecto)
         self.assertEqual(n({"despertador": "si"}, "/h"), defecto)
@@ -542,7 +542,18 @@ class PruebaConfig(Base):
     def test_config_valida(self):
         c = D.normalizar_config({"despertador": {"activo": True, "minutos": 30}, "servicio": "mc-fabric",
                                  "carpeta": "/srv/mc"}, "/h")
-        self.assertEqual(c, {"activo": True, "minutos": 30, "servicio": "mc-fabric", "carpeta": "/srv/mc"})
+        self.assertEqual(c, {"activo": True, "minutos": 30, "servicio": "mc-fabric", "carpeta": "/srv/mc", "idioma": "es"})
+        self.assertEqual(D.normalizar_config({"despertador": {"idioma": "pt"}}, "/h")["idioma"], "pt")
+        for raro in ("xx", ["en"], None):
+            self.assertEqual(D.normalizar_config({"despertador": {"idioma": raro}}, "/h")["idioma"], "es")
+
+    def test_los_jugadores_lo_leen_en_el_idioma_elegido(self):
+        D.poner_idioma(os.path.join(self.home, "BlockHost"), "en")
+        self.d.recargar()
+        self.assertEqual(self.d.cfg["idioma"], "en")
+        self.assertIn("Server asleep", D.json_status(770, 20, "en"))
+        with self.assertRaises(ValueError):
+            D.poner_idioma(os.path.join(self.home, "BlockHost"), "../x")
         self.assertEqual(D.normalizar_config({"despertador": {"minutos": 1}}, "/h")["minutos"], 5)
         self.assertEqual(D.normalizar_config({"despertador": {"minutos": 9999}}, "/h")["minutos"], 240)
 

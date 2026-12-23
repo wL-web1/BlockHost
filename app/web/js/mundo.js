@@ -33,7 +33,7 @@ definir("reglas", {
       if (g.tipo === "bool") {
         const chk = interruptor(g.valor === "true", { disabled: !puedo("ajustes") });
         chk.addEventListener("change", async () => {
-          const res = await hacer({ tipo: "regla", nombre: g.nombre, valor: chk.checked ? "true" : "false" }, `${t}: ${chk.checked ? "Sí" : "No"}`);
+          const res = await hacer({ tipo: "regla", nombre: g.nombre, valor: chk.checked ? "true" : "false" }, `${tr(t)}: ${tr(chk.checked ? "Sí" : "No")}`);
           if (!res.ok) chk.checked = !chk.checked;
         });
         return control(t, chk);

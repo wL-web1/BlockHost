@@ -3,6 +3,7 @@ Sin Java ni Minecraft de verdad.
 
     python -B -m unittest minipc/pruebas/prueba_winsrv.py
 """
+import json
 import os
 import shutil
 import sys
@@ -108,6 +109,50 @@ class PruebaUnSoloJava(ConCasa):
             W.guardian()
         vigilar.assert_not_called()
         guardar.assert_not_called()
+
+
+class PruebaCaidas(ConCasa):
+    """Que cuenta como caida y cuando se deja de intentar."""
+    def setUp(self):
+        super().setUp()
+        self.inicio = time.time() - 60
+        for ruta, d in ((W.PID_F, {"pid": 7, "inicio": self.inicio}), (os.path.join(W.NOVA, "arranque.json"), {"java": "java", "args": []})):
+            with open(ruta, "w", encoding="utf-8") as f:
+                json.dump(d, f)
+        self.prendio = 0
+        for nombre, valor in (("proceso", lambda: None), ("_como_termino", lambda pid: (time.time(), self.codigo)), ("termino_de_prender", lambda: self.termino),
+                              ("psutil", mock.Mock(Error=OSError, boot_time=lambda: self.prendio))):
+            p = mock.patch.object(W, nombre, valor)
+            p.start()
+            self.addCleanup(p.stop)
+        self.codigo, self.termino = 1, True
+        W.arranques.empezo(W.PERFIL, 7, self.inicio)
+
+    def test_escribir_stop_no_es_una_caida(self):
+        self.assertTrue(W.estado()["caido"])
+        self.codigo = 0
+        self.assertFalse(W.estado()["caido"])
+        os.makedirs(os.path.join(W.DIR, "crash-reports"))
+        open(os.path.join(W.DIR, "crash-reports", "crash-1.txt"), "w").close()
+        self.assertTrue(W.estado()["caido"])          # termino con 0, pero dejo un informe de error
+
+    def test_apagar_la_pc_no_es_una_caida(self):
+        self.prendio = time.time() - 10
+        self.assertFalse(W.estado()["caido"])
+
+    def test_un_modpack_que_tarda_en_caerse_tambien_se_frena(self):
+        for termino, frenado in ((False, True), (True, False)):
+            with self.subTest(termino=termino):
+                self.termino = termino
+                W.quitar_freno()
+                for hace in (1500, 1000, 500, 0):
+                    with mock.patch.object(W.time, "time", return_value=time.time() - hace):
+                        W.anotar_caida()
+                self.assertEqual(W.frenado(), frenado)
+
+    def test_lee_las_caidas_de_una_version_de_antes(self):
+        W._guardar_json(W.CAIDAS_F, [time.time() - 400, time.time() - 5, "x", None])
+        self.assertEqual(len(W.caidas_recientes()), 1)
 
 
 class PruebaApagar(ConCasa):

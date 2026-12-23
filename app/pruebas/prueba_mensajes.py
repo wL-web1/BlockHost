@@ -24,9 +24,6 @@ SIN_TRADUCIR = {
     "(El código vale 7 minutos.)",
     "Este programa solo funciona en la PC del servidor, con Linux.",
     "Muestra guardada en 7 (salud: 7)",
-    # los ven los jugadores dentro de Minecraft
-    "El servidor se está prendiendo. Vuelve a entrar en 1 minuto.",
-    "Servidor dormido - entra para despertarlo",
     # interno del despertador, no sale de ahi
     "plazo vencido",
 }

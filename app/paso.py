@@ -8,7 +8,7 @@ import nombre_fijo
 from lugar import EN_USO
 from nucleo import OPCION_RARA, anotar
 from ordenes import de_servicio, puerto_servidor
-from sesiones import SESION
+from sesiones import SESION, _winsrv
 
 CADA_S = 30 * 60
 TUNEL_URLS = {
@@ -82,9 +82,13 @@ def cambiar_paso(d):
 
 
 def permitir_puerto(puerto, abrir):
-    """El firewall de Linux (en Windows es winsrv.abrir_firewall). Si no hay ninguno prendido no hace falta nada. -> True si quedo."""
+    """El firewall de Linux (en Windows es winsrv.abrir_firewall, que pide permiso: aqui solo se mira). Sin ninguno prendido no hace falta nada. -> True si quedo."""
     if SESION.modo == "windows":
-        return True
+        try:
+            return not abrir or bool(_winsrv().estado_firewall()["abierto"])
+        except Exception as e:
+            anotar(f"no se pudo mirar el firewall de Windows ({type(e).__name__})")
+            return True
     try:
         codigo, out, err = SESION.root(f"python3 /home/{SESION.usuario}/BlockHost/bedrock_puertos.py {'abrir' if abrir else 'cerrar'} {int(puerto)}")
     except Exception as e:

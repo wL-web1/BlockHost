@@ -134,14 +134,15 @@ REGLAS = [
                 "Después prende el servidor.", {"ir": "ajustes/archivos", "texto": "Ir a Archivos"})),
     Regla("ram_config", SISTEMA, "mal", anclas("Could not reserve enough space", "heap size"),
           re.compile(r"(Could not reserve enough space for object heap|Invalid (?:maximum|initial) heap size|Initial heap size set to a larger value than the maximum)"),
-          lambda m: ("La memoria RAM está mal configurada", "Le diste al servidor más RAM de la que la PC puede darle, o un número no válido. Bájala un poco en Servidor, Memoria RAM.",
+          lambda m: ("La memoria RAM está mal configurada", "Le diste al servidor más RAM de la que la PC puede darle, o un número no válido. Bájala un poco en Ajustes, Memoria RAM.",
                 {"ir": "ajustes/ram", "texto": "Cambiar la RAM"})),
     Regla("sin_ram", SISTEMA, "mal", anclas("OutOfMemoryError"),
           re.compile(r"java\.lang\.OutOfMemoryError"),
-          lambda m: ("El servidor se quedó sin memoria", "Minecraft usó toda la RAM que tenía. Dale un poco más en Servidor, Memoria RAM, baja la distancia de visión o quita mods pesados.",
+          lambda m: ("El servidor se quedó sin memoria", "Minecraft usó toda la RAM que tenía. Dale un poco más en Ajustes, Memoria RAM, baja la distancia de visión o quita mods pesados.",
                 {"ir": "ajustes/ram", "texto": "Cambiar la RAM"})),
     Regla("oom_linux", SISTEMA, "mal", anclas("oom-kill", "Out of memory: Killed process", "KILL"),
-          re.compile(r"(oom-kill|Out of memory: Killed process|status=9/KILL|code=killed, signal=KILL)"),
+          # cerrarlo a la fuerza por tardar en guardar tambien sale como KILL: systemd termina diciendo que fue por tiempo
+          re.compile(r"(oom-kill|Out of memory: Killed process|(?:status=9/KILL|code=killed, signal=KILL)(?![\s\S]*?Failed with result 'timeout'))"),
           lambda m: ("Linux cerró el servidor por falta de memoria", "La PC entera se quedó sin RAM y Linux cerró Minecraft a la fuerza. Dale menos RAM al servidor "
                 "(deja 1 GB libre para la PC) o cierra otros programas.", {"ir": "ajustes/ram", "texto": "Cambiar la RAM"})),
     Regla("mod_conflicto", DEPENDENCIAS, "mal", anclas("is incompatible with", "breaks"),

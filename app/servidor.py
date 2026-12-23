@@ -57,7 +57,7 @@ from para_jugar import para_jugar
 from lugar import EN_USO
 from nucleo import (
     CATEGORIAS_MODS, CONFIG, HOST_OK, LOCK_F, LOG_F, MINIPC, MUNDO_OK, OPCION_RARA, OPERACION, PROTOCOLO, PUEDE_LOCAL, PUEDE_WINDOWS,
-    SISTEMA, TAREAS_F, TOKEN, USER_OK, USUARIO_LOCAL, WEB, anotar, cargar, guardar, para_la_persona, poner_config,
+    SISTEMA, TOKEN, USER_OK, USUARIO_LOCAL, WEB, anotar, guardar, para_la_persona, poner_config,
 )
 from ordenes import _gm
 from preparar_mundo import ver_preparar
@@ -583,14 +583,6 @@ class Manejador(BaseHTTPRequestHandler):
                 return self._json({"ok": True})
             if ruta == "/api/proyecto/guardar":
                 return self._json(guardar_proyecto(d))
-            if ruta == "/api/proyecto/tarea":
-                tid, hecho = d.get("id"), d.get("hecho")
-                if not isinstance(tid, str) or len(tid) > 40 or not isinstance(hecho, bool):
-                    raise ValueError("Faltan datos o están mal escritos. Revísalos y prueba otra vez.")
-                t = cargar(TAREAS_F, {})
-                t[tid] = hecho
-                guardar(TAREAS_F, t)
-                return self._json({"ok": True})
             if ruta == "/api/pendientes":
                 return self._json({"lista": _pendientes(), "aplicando": ESTADO_CAMBIOS["aplicando"],
                                    "ultimo": ESTADO_CAMBIOS["ultimo"]})

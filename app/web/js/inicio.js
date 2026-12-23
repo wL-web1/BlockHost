@@ -167,11 +167,11 @@ definir("inicio", {
   },
   textoAyuda() {
     const d = this.d || {}, s = d.servicio || {};
-    return ["Hola, mi servidor de Minecraft tiene un problema. Esto dice BlockHost:", "",
-      ...(d.problemas || []).map(p => `- ${p.titulo}${p.linea ? "  [" + p.linea + "]" : ""}`),
-      "", `Estado: ${s.activo || "?"} (${s.sub || "?"}), resultado: ${s.resultado || "?"}, reinicios: ${s.reinicios ?? "?"}`,
+    return [tr("Hola, mi servidor de Minecraft tiene un problema. Esto dice BlockHost:"), "",
+      ...(d.problemas || []).map(p => `- ${tr(p.titulo)}${p.linea ? "  [" + p.linea + "]" : ""}`),
+      "", `${tr("Estado:")} ${s.activo || "?"} (${s.sub || "?"}), ${s.resultado || "?"}, ${s.reinicios ?? "?"}`,
       ultimoEstado && ultimoEstado.minecraft && ultimoEstado.minecraft.estado && ultimoEstado.minecraft.estado.version ? "Minecraft: " + ultimoEstado.minecraft.estado.version : "",
-      "", "Registro (sin IPs ni contraseñas):", "```", d.registro || "(vacío)", "```"].join("\n");
+      "", tr("Registro (sin IPs ni contraseñas):"), "```", d.registro || tr("(vacío)"), "```"].join("\n");
   },
   copiarAyuda() {
     return alPortapapeles(this.textoAyuda(), "Copiado. Pégalo en Discord o donde pidas ayuda. Ya no tiene IPs ni contraseñas.");

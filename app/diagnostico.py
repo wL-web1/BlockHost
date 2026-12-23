@@ -25,8 +25,10 @@ def diagnostico():
         w = _winsrv()
         e = w.estado()
         consola = "\n".join(w._dicho_al_prender(2 if rebote else 1).decode("utf-8", "replace").splitlines()[-120:])       # errores de Java antes de que Minecraft abra su registro
-        return _armar_diagnostico("active" if e["activo"] else "failed" if (e["frenado"] or e["caido"]) else "inactive", "running" if e["activo"] else "dead",
-                                  "start-limit-hit" if e["frenado"] else "success", str(e["caidas"]), log, crash, consola, java, arranque, dicho.get("tipo"))
+        d = _armar_diagnostico("active" if e["activo"] else "failed" if (e["frenado"] or e["caido"]) else "inactive", "running" if e["activo"] else "dead",
+                               "start-limit-hit" if e["frenado"] else "success", str(e["caidas"]), log, crash, consola, java, arranque, dicho.get("tipo"))
+        # Energia solo existe cuando el servidor esta en Linux: en Windows ese boton no llevaria a nada
+        return {**d, "problemas": [{**p, "arreglo": None} if (p.get("arreglo") or {}).get("ir") == "ajustes/energia" else p for p in d["problemas"]]}
     _, out, _ = SESION.ejecutar(f"systemctl show {SESION.servicio} -p ActiveState -p SubState -p Result -p NRestarts 2>/dev/null", timeout=40)
     est = dict(l.split("=", 1) for l in out.splitlines() if "=" in l)
     activo, sub, resultado, reinicios = (est.get(k, "") for k in ("ActiveState", "SubState", "Result", "NRestarts"))

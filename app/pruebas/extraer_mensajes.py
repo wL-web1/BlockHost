@@ -94,6 +94,8 @@ def _del_archivo(ruta):
     def mirar(n, clave=False):
         if id(n) in docs or isinstance(n, ast.Compare) or getattr(n, "name", "") in INFORMES:
             return
+        if isinstance(n, ast.Assign) and any(getattr(t, "id", "") == "EN_MINECRAFT" for t in n.targets):          # lo leen los jugadores en su juego, ya en cada idioma
+            return
         if isinstance(n, ast.Call):
             f = n.func.attr if isinstance(n.func, ast.Attribute) else getattr(n.func, "id", "")
             if (f in NO_LEER or f in ORDEN) and not (f == "log" and ruta.endswith("respaldo.py")):      # ese registro sale en Respaldos

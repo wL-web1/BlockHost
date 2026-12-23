@@ -27,6 +27,6 @@ const Fluidez = {
     const a = d.arreglo;
     if (a.ir) return irA(a.ir);
     if (a.accion) return servicio(a.accion.nombre, a.accion.accion);
-    if (await cambioConReinicio(pagina, a.texto, "Hay que reiniciar el servidor. Lo puedes cambiar después en Servidor.", "Cambiando la distancia...", a.cambio)) { this.hora = 0; otraVez(); }
+    if (await cambioConReinicio(pagina, a.texto, "Hay que reiniciar el servidor. Lo puedes cambiar después en Ajustes.", "Cambiando la distancia...", a.cambio)) { this.hora = 0; otraVez(); }
   },
 };

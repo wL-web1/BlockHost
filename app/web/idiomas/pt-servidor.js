@@ -369,7 +369,7 @@ IDIOMAS.agregar("pt", {
   "Otro programa está usando el puerto de Minecraft (normalmente 25565). Casi siempre es una copia del servidor que se quedó abierta. Reiniciar la PC del servidor lo arregla.": "Outro programa está usando a porta do Minecraft (normalmente 25565). Quase sempre é uma cópia do servidor que ficou aberta. Reiniciar o PC do servidor resolve.",
   "Ir a Energía": "Ir para Energia",
   "La memoria RAM está mal configurada": "A memória RAM está mal configurada",
-  "Le diste al servidor más RAM de la que la PC puede darle, o un número no válido. Bájala un poco en Servidor, Memoria RAM.": "Você deu ao servidor mais RAM do que o PC consegue dar, ou um número inválido. Diminua um pouco em Servidor, Memória RAM.",
+  "Le diste al servidor más RAM de la que la PC puede darle, o un número no válido. Bájala un poco en Ajustes, Memoria RAM.": "Você deu ao servidor mais RAM do que o PC consegue dar, ou um número inválido. Diminua um pouco em Ajustes, Memória RAM.",
   "Cambiar la RAM": "Mudar a RAM",
   "El servidor se quedó sin memoria": "O servidor ficou sem memória",
   "Linux cerró el servidor por falta de memoria": "O Linux fechou o servidor por falta de memória",
@@ -822,7 +822,7 @@ IDIOMAS.agregar("pt", {
   // ---------------------------------------------------------------- que paso (diagnostico.py)
   "Mojang pide aceptar su licencia antes de prender un servidor. Léela y, si estás de acuerdo, acéptala.": "A Mojang pede que você aceite a licença antes de ligar um servidor. Leia e, se concordar, aceite.",
   "Al aceptar, confirmas que leíste y aceptas la licencia de Minecraft (EULA) de Mojang: https://aka.ms/MinecraftEULA . El servidor se prende después.": "Ao aceitar, você confirma que leu e aceita a licença do Minecraft (EULA) da Mojang: https://aka.ms/MinecraftEULA . Depois o servidor liga.",
-  "Minecraft usó toda la RAM que tenía. Dale un poco más en Servidor, Memoria RAM, baja la distancia de visión o quita mods pesados.": "O Minecraft usou toda a RAM que tinha. Dê um pouco mais em Servidor, Memória RAM, diminua a distância de visão ou remova mods pesados.",
+  "Minecraft usó toda la RAM que tenía. Dale un poco más en Ajustes, Memoria RAM, baja la distancia de visión o quita mods pesados.": "O Minecraft usou toda a RAM que tinha. Dê um pouco mais em Ajustes, Memória RAM, diminua a distância de visão ou remova mods pesados.",
   "La PC entera se quedó sin RAM y Linux cerró Minecraft a la fuerza. Dale menos RAM al servidor (deja 1 GB libre para la PC) o cierra otros programas.": "O PC inteiro ficou sem RAM e o Linux fechou o Minecraft à força. Dê menos RAM ao servidor (deixe 1 GB livre para o PC) ou feche outros programas.",
   "Un mod solo sirve en el Minecraft de los jugadores (minimapas, shaders, menús) y no deja prender el servidor. Quítalo en Contenido.": "Um mod só serve no Minecraft dos jogadores (minimapas, shaders, menus) e não deixa o servidor ligar. Remova em Conteúdo.",
   "No se encontró el programa del servidor (el archivo .jar). Tal vez se borró o se movió. Restaura un respaldo o crea el servidor de nuevo.": "O programa do servidor (o arquivo .jar) não foi encontrado. Talvez tenha sido excluído ou movido. Restaure um backup ou crie o servidor de novo.",
@@ -919,6 +919,8 @@ IDIOMAS.agregar("pt", {
   "Tu servidor no prendió encerrado, y ahora un mod malo podría leer tus archivos.": "Seu servidor não ligou isolado, e agora um mod ruim poderia ler seus arquivos.",
   "Listo. Se aplica la próxima vez que prendas el servidor.": "Pronto. É aplicado na próxima vez que você ligar o servidor.",
   "Tu router no contestó y la entrada puede seguir abierta. BlockHost lo sigue intentando; tú también puedes probar otra vez.": "Seu roteador não respondeu e a entrada pode continuar aberta. O BlockHost continua tentando; você também pode tentar de novo.",
+  "Un mod o plugin no pudo abrir su puerto": "Um mod ou plugin não conseguiu abrir sua porta",
+  "Otro programa ya usa el puerto que pide, por ejemplo el de un mapa web o el de voz. El servidor funciona, pero esa parte no. Cambia ese puerto en la configuración del mod o plugin.": "Outro programa já usa a porta que ele pede, por exemplo a de um mapa web ou a de voz. O servidor funciona, mas essa parte não. Mude essa porta na configuração do mod ou plugin.",
 }, [
   // ---------------------------------------------------------------- cambios con reinicio (mensajes armados por partes)
   [/^Desactivar (.+) mods$/, "Desativar $1 mods"],
@@ -1177,7 +1179,7 @@ IDIOMAS.agregar("pt", {
   [/^Ya hay un servidor en (.+)\. No se tocó nada\.$/, "Já há um servidor em $1. Nada mudou."],
   [/^Viendo qué Java necesita Minecraft (\S+)\.\.\.$/, "Vendo qual Java o Minecraft $1 precisa..."],
   // instalar_mod.py
-  [/^(?:FALTA_LOADER\|)?(.+) necesita Fabric Loader (.+?) y tu servidor tiene (\S+)\. No se instaló nada\. Actualiza Fabric Loader en Servidor y prueba otra vez\.$/, "$1 precisa do Fabric Loader $2 e seu servidor tem o $3. Nada foi instalado. Atualize o Fabric Loader em Servidor e tente de novo."],
+  [/^(?:FALTA_LOADER\|)?(.+) necesita Fabric Loader (.+?) y tu servidor tiene (\S+)\. No se instaló nada\. Actualiza Fabric Loader en Ajustes y prueba otra vez\.$/, "$1 precisa do Fabric Loader $2 e seu servidor tem o $3. Nada foi instalado. Atualize o Fabric Loader em Ajustes e tente de novo."],
   [/^La firma de (.+) no coincide\. No se instaló\. Prueba otra vez\.$/, "A assinatura de $1 não bate. Não foi instalado. Tente de novo."],
   [/^= (\S+) ya está instalado \((.+)\)$/, "= $1 já está instalado ($2)"],
   [/^\+ instalado (\S+) (\S+) (\(.+\))$/, "+ instalado $1 $2 $3"],

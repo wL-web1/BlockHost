@@ -38,7 +38,7 @@ RUTAS = {
             # cada PC las contesta ella misma, sin pasar por el agente: desde otra no hacen falta
             "/api/abrir_descargas", "/api/abrir_guia", "/api/abrir_privada", "/api/actualizacion", "/api/agente/activar", "/api/agente/activar_remoto", "/api/agente/buscar", "/api/agente/emparejar",
             "/api/agente/estado_local", "/api/agente/olvidar", "/api/agente/prender", "/api/avisos/pc", "/api/buscar", "/api/login", "/api/logout", "/api/pin", "/api/prender",
-            "/api/paquete/guardar", "/api/proyecto", "/api/proyecto/guardar", "/api/proyecto/tarea", "/api/reporte", "/api/gustos/guardar"},
+            "/api/paquete/guardar", "/api/proyecto", "/api/proyecto/guardar", "/api/reporte", "/api/gustos/guardar"},
 }
 ACCIONES = {
     "prender": {"servicio", "seguir_despierto", "servidor_abrir", "pendientes_aplicar", "pendientes_quitar"},

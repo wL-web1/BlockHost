@@ -30,6 +30,9 @@ const puedo = que => {
   return p === "dueno" || (p === "ayudante" ? AYUDANTE_PUEDE.includes(que) : p === "medida" && medida.includes(que === "botones" ? "consola" : que));
 };
 const puedoHacer = accion => PIDE[accion.tipo] ? puedo(PIDE[accion.tipo]) : soyDueno();
+// a donde lleva un boton "Arreglar" sirve si ahi puede cambiar algo: casi todo lo de esos grupos es solo del dueño
+const IR_DUENO = ["ajustes/ram", "ajustes/energia", "ajustes/archivos", "ayudantes"];
+const puedoIr = ruta => soyDueno() || !IR_DUENO.includes(ruta) && (!ruta.startsWith("contenido") || puedo("contenido"));
 // que puede, en una linea. A medida: los nombres de lo que tiene prendido
 function quePuede(permiso, medida) {
   if (permiso !== "medida") return dePermiso(permiso)[2];

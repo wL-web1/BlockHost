@@ -101,9 +101,9 @@ def seguir(w):
     return despertador.seguir_despierto(w.NOVA)
 
 
-def poner(w, activo, minutos=None):
+def poner(w, activo, minutos=None, idioma=None):
     ruta = os.path.join(w.NOVA, "config.json")
     config = w._leer_json(ruta, {})
     config = config if isinstance(config, dict) else {}
     antes = config.get("despertador") if isinstance(config.get("despertador"), dict) else {}
-    w._guardar_json(ruta, {**config, "despertador": {**antes, "activo": activo, **({"minutos": minutos} if minutos else {})}})
+    w._guardar_json(ruta, {**config, "despertador": {**antes, "activo": activo, **({"minutos": minutos} if minutos else {}), **({"idioma": idioma} if idioma else {})}})

@@ -83,6 +83,13 @@ class PruebaPaso(unittest.TestCase):
                 codigo, texto = S.accion({"tipo": "paso", "abrir": True})
                 self.assertEqual((codigo, texto), (0, S.PASO_SIN_PUERTO))          # y se dice que Linux puede estar cortando el paso
 
+    def test_en_windows_tambien_se_dice_si_falta_abrir_el_firewall(self):
+        for abierto, dice in ((True, S.PASO_MENSAJES["abierto"]), (False, S.PASO_SIN_PUERTO)):
+            w = mock.Mock(**{"return_value.estado_firewall.return_value": {"abierto": abierto}})
+            with self.subTest(abierto), mock.patch.object(S, "_winsrv", w):
+                self.con("windows")
+                self.assertEqual(S.accion({"tipo": "paso", "abrir": True}), (0, dice))
+
     def test_ver_dice_cual_esta_libre(self):
         self.con(contesta={"ok": True, "estado": "ocupado", "libre": 25566})
         self.assertEqual(S.ver_paso()["libre"], "25566")

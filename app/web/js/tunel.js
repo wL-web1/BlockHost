@@ -13,9 +13,15 @@ const Tunel = {
     const ya = this.hay(p, cel);
     let e = {};
     if (!ya) e = await api("/api/tunel").catch(() => ({}));          // sin saberlo, los pasos salen sin marcar
-    const guia = () => [this.guia(cel, e)];
-    if (ya) return [this.probado = el("div", { class: "columna" }, this.listo(ya, cel)), masDetalles("Usar otro túnel", ...guia())];
-    return guia();
+    const guia = () => [this.guia(cel, e)], sinLista = await this.sinLista();
+    if (ya) return [sinLista, this.probado = el("div", { class: "columna" }, this.listo(ya, cel)), masDetalles("Usar otro túnel", ...guia())];
+    return [sinLista, ...guia()];
+  },
+  // por un tunel puede llegar cualquiera que tenga la direccion
+  async sinLista() {
+    const j = await api("/api/jugadores").catch(() => null);
+    return !j || j.whitelist_activa !== false ? null : alerta("AVISO", "La lista blanca está apagada", "Con el túnel, cualquiera que tenga la dirección podrá entrar. Actívala para que solo entren tus amigos.",
+      puedo("jugadores") ? boton("Activar", "candado", "mini", () => conBoton(async () => { if ((await hacer({ tipo: "whitelist", op: "on" }, "Lista blanca activada.")).ok) PAGINAS.invitar.revisar(); })) : null);
   },
   // los pasos se marcan solos mientras se ven; lo que ya se escribio no se borra
   guia(cel, e) {

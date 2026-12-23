@@ -9,6 +9,7 @@ este programa escucha en el puerto del juego: a quien mira la lista de servidore
 Uso:
   despertador.py --estado [ID]                    (usuario) estado en JSON
   despertador.py --seguir [ID]                    (usuario) no lo duerme durante una hora mas
+  despertador.py --idioma es|en|pt [ID]           (usuario) en que idioma lo ven los jugadores
   despertador.py --instalar USUARIO MINUTOS [ID]  (root) instala y prende el servicio blockhost-despertador
   despertador.py --desinstalar [ID]               (root) lo quita (si Minecraft estaba dormido lo prende)
   despertador.py --soltar [ID]                    (root, systemd ExecStartPre) pide liberar el puerto
@@ -63,8 +64,12 @@ CAMBIO_S = 2 * 3600               # como en horarios.py
 OPCION_PUERTO = getattr(socket, "SO_EXCLUSIVEADDRUSE", socket.SO_REUSEADDR)
 INTERVALOS = {"despierto": 30, "durmiendo": 5, "despertando": 5, "apagado": 10}
 
-MENSAJE_PRENDIENDO = "El servidor se está prendiendo. Vuelve a entrar en 1 minuto."
-MOTD_DORMIDO = "Servidor dormido - entra para despertarlo"
+# lo que ven los jugadores en su Minecraft: (en la lista de servidores, al entrar). Ahi no traduce la pantalla
+EN_MINECRAFT = {
+    "es": ("Servidor dormido - entra para despertarlo", "El servidor se está prendiendo. Vuelve a entrar en 1 minuto."),
+    "en": ("Server asleep - join to wake it up", "The server is turning on. Join again in 1 minute."),
+    "pt": ("Servidor dormindo - entre para acordá-lo", "O servidor está ligando. Entre de novo em 1 minuto."),
+}
 
 
 _AVISADO = {}
@@ -228,11 +233,11 @@ def parsear_handshake(cuerpo):
     return {"protocolo": protocolo, "direccion": direccion, "puerto": puerto, "siguiente": siguiente}
 
 
-def json_status(protocolo, max_jugadores):
+def json_status(protocolo, max_jugadores, idioma="es"):
     return json.dumps({
         "version": {"name": "Durmiendo", "protocol": protocolo},
         "players": {"max": max_jugadores, "online": 0},
-        "description": {"text": MOTD_DORMIDO},
+        "description": {"text": EN_MINECRAFT[idioma][0]},
     }, separators=(",", ":"))
 
 
@@ -252,7 +257,7 @@ def _cerrar_suave(sock):
         pass
 
 
-def atender_conexion(sock, max_jugadores, timeout=TIMEOUT_CONEXION):
+def atender_conexion(sock, max_jugadores, timeout=TIMEOUT_CONEXION, idioma="es"):
     """Habla el protocolo minimo con UNA conexion entrante.
     Devuelve {"tipo": "status"|"login"|"legacy"|"basura", "despertar": bool, ...}.
     Solo un login con un Login Start valido pide despertar (los escaneres de status no)."""
@@ -275,7 +280,7 @@ def atender_conexion(sock, max_jugadores, timeout=TIMEOUT_CONEXION):
                 pid, cuerpo = lector.paquete(MAX_PAQUETE_STATUS)
                 if pid == 0x00 and not cuerpo:
                     sock.sendall(armar_paquete(0x00, codificar_string(
-                        json_status(hs["protocolo"], max_jugadores))))
+                        json_status(hs["protocolo"], max_jugadores, idioma))))
                 elif pid == 0x01 and len(cuerpo) == 8:
                     sock.sendall(armar_paquete(0x01, cuerpo))
                     break
@@ -294,7 +299,7 @@ def atender_conexion(sock, max_jugadores, timeout=TIMEOUT_CONEXION):
         except (OSError, ValueError):
             pass
         sock.sendall(armar_paquete(0x00, codificar_string(
-            json.dumps({"text": MENSAJE_PRENDIENDO}))))
+            json.dumps({"text": EN_MINECRAFT[idioma][1]}))))
         return res
     except (OSError, ValueError) as e:
         res["error"] = str(e)[:100]
@@ -519,6 +524,7 @@ def normalizar_config(obj, home):
         "minutos": _entero(d.get("minutos"), MIN_MINUTOS, MAX_MINUTOS, MINUTOS_DEFECTO),
         "servicio": servicio,
         "carpeta": carpeta,
+        "idioma": d["idioma"] if isinstance(d.get("idioma"), str) and d["idioma"] in EN_MINECRAFT else "es",
     }
 
 
@@ -790,7 +796,7 @@ class Demonio:
             self.proxima_eval = self.reloj() + INTERVALOS["despertando"]
 
     def atender(self, conn):
-        r = atender_conexion(conn, self.props["max_jugadores"], self.timeout_conexion)
+        r = atender_conexion(conn, self.props["max_jugadores"], self.timeout_conexion, self.cfg["idioma"])
         if r.get("despertar") and self.estado == "durmiendo":
             self.despertar("%s quiere entrar" % r.get("nombre", "alguien")[:32])
         return r
@@ -1005,6 +1011,17 @@ def _ruta_dropin(servicio):
     return "/etc/systemd/system/%s.service.d/%s" % (servicio, NOMBRE_DROPIN)
 
 
+def poner_idioma(carpeta, idioma):
+    """En el config.json de esa carpeta de BlockHost. Lo corre el propio usuario: no hace falta root."""
+    if idioma not in EN_MINECRAFT:
+        raise ValueError("idioma")
+    import perfil          # la copia de root no lo tiene al lado: esto solo lo corre la del usuario
+    ruta = os.path.join(carpeta, "config.json")
+    obj = leer_json_dict(ruta) or {}
+    d = obj.get("despertador")
+    perfil.escribir_json(ruta, {**obj, "despertador": {**(d if isinstance(d, dict) else {}), "idioma": idioma}})
+
+
 def _guardar_config_usuario(pw, cambios):
     """Mezcla 'despertador' en config.json del usuario conservando las demas claves."""
     ruta = os.path.join(_casa(pw.pw_dir), "BlockHost", "config.json")
@@ -1136,7 +1153,7 @@ def cmd_desinstalar(ejecutar=systemctl_real):
     return {"ok": True, "mensaje": "Listo: el servidor ya no se apaga solo." + (" Minecraft se está prendiendo." if dormido else "")}
 
 
-LARGO = {"--estado": 1, "--seguir": 1, "--instalar": 3, "--desinstalar": 1, "--soltar": 1, "--demonio": 2}
+LARGO = {"--estado": 1, "--seguir": 1, "--idioma": 2, "--instalar": 3, "--desinstalar": 1, "--soltar": 1, "--demonio": 2}
 
 
 def main(argv):
@@ -1150,6 +1167,10 @@ def main(argv):
         if argv == ["--seguir"]:
             print(json.dumps({"ok": True, "hasta": seguir_despierto(os.path.join(_casa(_base_usuario()), "BlockHost"))}))
             return 0
+        if len(argv) == 2 and argv[0] == "--idioma":
+            poner_idioma(os.path.join(_casa(_base_usuario()), "BlockHost"), argv[1])
+            print(json.dumps({"ok": True}))
+            return 0
         if len(argv) == 3 and argv[0] == "--instalar":
             r = cmd_instalar(argv[1], argv[2])
         elif argv == ["--desinstalar"]:
@@ -1159,7 +1180,7 @@ def main(argv):
         elif len(argv) == 2 and argv[0] == "--demonio":
             return cmd_demonio(argv[1])
         else:
-            r = {"ok": False, "error": "Uso: --estado | --seguir | --instalar USUARIO MINUTOS | --desinstalar | --soltar | --demonio USUARIO, y al final el ID si no es el primero"}
+            r = {"ok": False, "error": "Uso: --estado | --seguir | --idioma IDIOMA | --instalar USUARIO MINUTOS | --desinstalar | --soltar | --demonio USUARIO, y al final el ID si no es el primero"}
         print(json.dumps(r))
         return 0 if r.get("ok") else 1
     except Exception as e:

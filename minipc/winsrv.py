@@ -62,7 +62,7 @@ RUN_AGENTE = "BlockHostAgente"
 RUN_KEY = r"Software\Microsoft\Windows\CurrentVersion\Run"
 # el Java sigue vivo aunque se cierre BlockHost, y no abre ventana negra
 FLAGS = (0x00000008 | 0x00000200 | 0x08000000) if os.name == "nt" else 0     # DETACHED | NEW_PROCESS_GROUP | NO_WINDOW
-FRENO_CAIDAS, FRENO_SEGUNDOS = 4, 300
+FRENO_CAIDAS, FRENO_SEGUNDOS, FRENO_A_MEDIAS_S = 4, 300, 3600
 MARCA_PRENDER = b"===== BlockHost: prendiendo"
 RENOVAR_S = 30 * 60                 # cada cuanto se renueva la entrada del router
 VUELTA_S = 15                       # cada cuanto da una vuelta el vigilante
@@ -458,12 +458,17 @@ def _marcar_consola(marca):
 
 
 def caidas_recientes():
-    ahora = time.time()
-    return [t for t in (_leer_json(CAIDAS_F, []) or []) if isinstance(t, (int, float)) and ahora - t < FRENO_SEGUNDOS]
+    """[cuando, si se cayo antes de terminar de prender]. Un modpack puede tardar minutos en caerse: esas cuentan durante mas tiempo."""
+    ahora, bien = time.time(), []
+    for c in _leer_json(CAIDAS_F, []) or []:
+        cuando, a_medias = c if isinstance(c, list) and len(c) == 2 else (c, False)          # hasta la 1.6.0 solo se guardaba cuando
+        if isinstance(cuando, (int, float)) and ahora - cuando < (FRENO_A_MEDIAS_S if a_medias else FRENO_SEGUNDOS):
+            bien.append([cuando, a_medias is True])
+    return bien
 
 
 def anotar_caida():
-    c = caidas_recientes() + [time.time()]
+    c = caidas_recientes() + [[time.time(), not termino_de_prender()]]
     _guardar_json(CAIDAS_F, c)
     return len(c)
 
@@ -495,8 +500,27 @@ def estado():
                      memoria_mb=round(p.memory_info().rss / 1048576, 1))
         except psutil.Error:
             pass
-    r["caido"] = hay and not p and not r["parado"] and os.path.exists(PID_F)
+    r["caido"] = hay and not p and not r["parado"] and os.path.exists(PID_F) and not _termino_sin_caerse()
     return r
+
+
+def _termino_sin_caerse():
+    """Alguien escribio stop, o se apago la PC con el servidor prendido: no es una caida y no hay que volver a prenderlo."""
+    u = (arranques.leer(PERFIL) or [None])[-1]
+    if not u or u["pid"] != _leer_json(PID_F, {}).get("pid"):
+        return False
+    if psutil is not None and u["inicio"] < psutil.boot_time() - 5:
+        return True
+    return u.get("motivo") == "cerro" and not _informe_desde(u["inicio"])
+
+
+def _informe_desde(cuando):
+    """Hay un informe de error de Minecraft de ese arranque: algunas caidas terminan con codigo 0."""
+    carpeta = os.path.join(DIR, "crash-reports")
+    try:
+        return any(os.path.getmtime(os.path.join(carpeta, n)) >= cuando for n in os.listdir(carpeta))
+    except OSError:
+        return False
 
 
 # ------------------------------------------------------------------ opciones de esta computadora

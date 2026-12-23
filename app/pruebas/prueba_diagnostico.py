@@ -74,6 +74,23 @@ class PuertoODireccion(unittest.TestCase):
         self.assertEqual(set(ids(OCUPADO + "Cannot assign requested address: bind\n" + OCUPADO + "Address already in use: bind")), {"direccion_mala", "puerto"})
 
 
+    def test_si_minecraft_ya_prendio_el_puerto_es_de_un_mod(self):
+        r = S.explicar_errores("[12:00:00] [Server thread/INFO]: Done (3.1s)! For help, type \"help\"\n[12:00:01] [web/ERROR]: java.net.BindException: Address already in use: bind")
+        self.assertEqual([(p["id"], p["nivel"], p.get("arreglo")) for p in r], [("puerto_mod", "aviso", None)])
+
+    def test_cerrarlo_por_tardar_en_guardar_no_es_falta_de_memoria(self):
+        kill = "minecraft.service: Main process exited, code=killed, status=9/KILL\nminecraft.service: Failed with result '%s'.\n"
+        self.assertEqual(ids("State 'stop-sigterm' timed out. Killing.\n" + kill % "timeout"), [])
+        self.assertEqual(ids(kill % "signal"), ["oom_linux"])
+
+    def test_en_windows_no_se_ofrece_ir_a_energia(self):
+        e = {"activo": False, "frenado": False, "caido": True, "caidas": 1}
+        sesion = mock.Mock(modo="windows", json_remoto=lambda a: {"log": OCUPADO + "Address already in use: bind", "crash": ""})
+        with mock.patch.object(S, "SESION", sesion), mock.patch.object(S, "_winsrv", lambda: mock.Mock(estado=lambda: e, _dicho_al_prender=lambda n: b"")):
+            p, = S.diagnostico()["problemas"]
+        self.assertEqual((p["id"], p["arreglo"]), ("puerto", None))
+
+
 class DeCadaArranque(unittest.TestCase):
     """Lo de un arranque de antes no sale como si acabara de pasar."""
     def en_linux(self, journal, arranque=None, **dicho):

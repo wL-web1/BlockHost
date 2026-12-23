@@ -82,6 +82,12 @@ class PruebaRestaurarSh(unittest.TestCase):
         self.assertEqual((pct[0], pct[-1], pct), (0, 100, sorted(set(pct))))
         self.assertGreater(len(pct), 4)          # conforme se lee, no solo al final
 
+    def test_si_estaba_apagado_sigue_apagado(self):
+        self.escribir(os.path.join(self.casa, "estado"), "off")
+        codigo, salida = self.restaurar()
+        self.assertEqual((codigo, self.leer("estado")), (0, "off"), salida)
+        self.assertEqual(self.leer("minecraft-server", "Mi mundo", "level.dat"), "del respaldo")
+
     def test_si_falla_a_mitad_vuelve_el_mundo_y_se_prende(self):
         for estado in ("on", "off"):
             for falla in ("FALLA_STOP", "FALLA_MV"):

@@ -54,7 +54,6 @@ if not os.path.isdir(DATOS) and os.path.isdir(os.path.join(_LOCAL, "NovaMC")):  
     shutil.copytree(os.path.join(_LOCAL, "NovaMC"), DATOS, ignore=shutil.ignore_patterns("app.lock"))
 os.makedirs(DATOS, exist_ok=True)
 CONFIG_F = os.path.join(DATOS, "config.json")
-TAREAS_F = os.path.join(DATOS, "tareas.json")
 LOCK_F = os.path.join(DATOS, "app.lock")
 LOG_F = os.path.join(DATOS, "acciones.log")
 KNOWN_HOSTS = os.path.join(os.path.expanduser("~"), ".ssh", "known_hosts")

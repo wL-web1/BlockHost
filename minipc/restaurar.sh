@@ -107,7 +107,9 @@ for d in "${DIMS[@]}"; do
 done
 shopt -u nullglob
 
-avance prender
-echo "4/4 Prendiendo el servidor..."
-systemctl start "$SERVICIO"
+if [ -n "$ESTABA" ]; then
+  avance prender
+  echo "4/4 Prendiendo el servidor..."
+  systemctl start "$SERVICIO"
+fi
 echo "Mundo restaurado desde $(basename "$ARCHIVO")."

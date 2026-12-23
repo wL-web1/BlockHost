@@ -73,11 +73,19 @@ def analizar(fuentes, tipo=None, resultado=""):
         if r.cargadores and tipo and tipo not in r.cargadores:
             continue
         problemas += _aplicar(r, todo if r.fuentes is None else "\n".join(limpias.get(f, "") for f in r.fuentes), vistos)
-    problemas = _sin_repetir(problemas, todo) + _lento(todo)
+    problemas = _sin_repetir([_puerto_de_un_mod(p, todo) for p in problemas], todo) + _lento(todo)
     problemas.sort(key=lambda p: NIVELES[p["nivel"]])
     freno = [{"id": "freno", "nivel": "mal", "titulo": "El servidor se cayó varias veces seguidas y se quedó apagado",
               "texto": "Se quedó apagado para no caerse una y otra vez. Abajo está la causa probable. Cuando la arregles, toca Prender."}] if resultado == "start-limit-hit" else []
     return (freno + problemas)[:MAXIMO]
+
+
+def _puerto_de_un_mod(p, todo):
+    """Minecraft termino de prender y no se quejo de su puerto: el ocupado es el de un mod (mapas web, voz...)."""
+    if p["id"] != "puerto" or "FAILED TO BIND TO PORT" in todo or "Done (" not in todo:
+        return p
+    return {**{k: v for k, v in p.items() if k != "arreglo"}, "id": "puerto_mod", "nivel": "aviso", "titulo": "Un mod o plugin no pudo abrir su puerto",
+            "texto": "Otro programa ya usa el puerto que pide, por ejemplo el de un mapa web o el de voz. El servidor funciona, pero esa parte no. Cambia ese puerto en la configuración del mod o plugin."}
 
 
 def sin_causa(crash):
