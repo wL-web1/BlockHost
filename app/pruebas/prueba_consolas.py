@@ -21,7 +21,7 @@ GUION = "python3 /home/ana/BlockHost/bedrock_puertos.py "
 
 
 class Pc:
-    _pw, usuario, servicio = "x", "ana", "minecraft"
+    _pw, usuario, servicio, id_servidor = "x", "ana", "minecraft", "principal"
 
     def __init__(self, modo="remoto"):
         self.modo, self.pedido, self.de_root, self.permiso, self.falla, self.r = modo, [], [], True, "", {"puerto": 19132, "abierto": False, "chat": "false"}

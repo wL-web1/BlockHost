@@ -1509,7 +1509,7 @@ body:not([data-estilo=cielo]) .hero .nota-dormido { padding: 0; background: none
 .catalogo-grupo { display: flex; flex-direction: column; gap: var(--e-2); }
 .catalogo-grupo > h3 { font-size: var(--t-14); font-weight: var(--p-semi); }
 .catalogo { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 200px), 1fr)); gap: var(--e-2); }
-.catalogo .btn { justify-content: flex-start; min-width: 0; white-space: normal; text-align: left; height: auto; min-height: 36px; }
+.catalogo .btn { justify-content: flex-start; min-width: 0; white-space: normal; text-align: left; height: auto; min-height: 36px; flex-wrap: wrap; }
 .catalogo .ya { margin-left: auto; padding-left: var(--e-2); color: var(--suave); font-size: var(--t-12); font-weight: var(--p-normal); }
 /* en el dibujo se elige tocando */
 .previa-marco.se-elige iframe { pointer-events: auto; }

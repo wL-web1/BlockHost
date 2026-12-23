@@ -283,10 +283,13 @@ class Motor(Base):
         self.assertEqual((codigo, casa.prop("white-list")), (0, "false"))
         self.assertIn("Se aplica al prender", msg)
         self.assertEqual(self.cambiar("whitelist", op="remove", nombre="Beto")[0], 0)
-        with self.assertRaisesRegex(RuntimeError, "apagado"):
-            self.cambiar("whitelist", op="add", nombre="Carla")
+        codigo, msg = self.cambiar("whitelist", op="add", nombre="Carla")          # apagado: espera
+        self.assertEqual((codigo, "al prender" in msg), (0, True))
         self.prender()
         self.assertEqual(self.S._rcon("whitelist list"), "There are no whitelisted players")
+        casa.modulos["espera_lista"].aplicar()          # lo que hace vigilar_pendientes
+        self.assertIn("1 whitelisted player(s): Carla", self.S._rcon("whitelist list"))
+        self.assertEqual(casa.modulos["espera_lista"].ver(), [])
         self.assertEqual(self.S._rcon("whitelist off"), "Whitelist is already turned off")
 
     def test_respaldo_y_restaurar(self):
