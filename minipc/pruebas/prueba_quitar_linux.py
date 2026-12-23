@@ -41,6 +41,8 @@ class QuitarLinux(unittest.TestCase):
         self.ordenes.append(" ".join(orden))
         if orden[1:2] == ("is-active",):
             return (0, "active") if orden[2] in self.sigue else (3, "inactive")
+        if orden == ("ufw", "status"):
+            return 0, "Status: active\n\n25565/tcp   ALLOW   Anywhere   # BlockHost\n25566/tcp   ALLOW   Anywhere"
         return 0, ""
 
     def hay(self):
@@ -61,6 +63,12 @@ class QuitarLinux(unittest.TestCase):
         self.assertTrue(Q.quitar(self.hogar, True, self.raiz, self.correr))
         self.assertEqual(self.hay(), ["etc/systemd/system/minecraft.service.d/de-la-persona.conf", "etc/systemd/system/ssh.service"])
         self.assertTrue(any("-D INPUT" in o and "25577" in o for o in self.ordenes))
+        self.assertIn("ufw delete allow 25565/tcp", self.ordenes)          # el que abrio BlockHost
+        self.assertNotIn("ufw delete allow 25566/tcp", self.ordenes)       # el que abrio la persona
+
+    def test_conservando_el_puerto_de_java_sigue_abierto(self):
+        self.assertTrue(Q.quitar(self.hogar, False, self.raiz, self.correr))
+        self.assertFalse(any("25565" in o for o in self.ordenes))
 
     def test_si_no_se_apaga_no_quita_nada_mas(self):
         antes, self.sigue = self.hay(), {"minecraft"}

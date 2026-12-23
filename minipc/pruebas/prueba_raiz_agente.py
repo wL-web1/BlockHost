@@ -93,7 +93,7 @@ class PruebaAyudante(unittest.TestCase):
             ("respaldo",), ("respaldo", "poner"), ("respaldo", "poner", "24:00"), ("respaldo", "poner", "4:00"), ("respaldo", "poner", "04:00\n"),
             ("respaldo", "poner", "otro", "04:00"), ("respaldo", "quitar", "x"), ("respaldo", "ver"),
             ("horarios",), ("horarios", "poner", "otro"), ("horarios", "poner", "minecraft", "x"), ("horarios", "quitar", "ssh"), ("horarios", "paso"),
-            ("bedrock",), ("bedrock", "abrir"), ("bedrock", "abrir", "22"), ("bedrock", "abrir", "25575"), ("bedrock", "abrir", "19200"),
+            ("bedrock",), ("bedrock", "abrir"), ("bedrock", "abrir", "22"), ("bedrock", "abrir", "25575"), ("bedrock", "abrir", "19200"), ("bedrock", "abrir", "25564"), ("bedrock", "abrir", "25590"),
             ("bedrock", "abrir", "19132\n"), ("bedrock", "mirar", "19132"), ("bedrock", "abrir", "19132", "x"),
             ("despertador", "instalar", "walid", "10"), ("despertador", "desinstalar"),
             ("matar", "510", "9"), ("matar", "511", "9"), ("matar", "512", "9"), ("matar", "701", "9"), ("matar", "702", "9"), ("matar", "703", "9"),
@@ -141,6 +141,7 @@ class PruebaAyudante(unittest.TestCase):
         for mala in (("entrada",), ("entrada", "poner", "ssh"), ("entrada", "abrir")):
             with self.subTest(mala), self.assertRaises(R.Rechazo):
                 construir(*mala)
+        self.assertEqual(construir("bedrock", "abrir", "25565")[0][1][-2:], ["abrir", "25565"])
         self.assertEqual(construir("bedrock", "abrir", "19132")[0][1],
                          ["/usr/bin/python3", "-I", "/usr/local/lib/blockhost/bedrock_puertos.py", "abrir", "19132"])
         self.assertEqual(construir("respaldo", "poner", "21:30")[0][1],          # siempre para quien lo llamo

@@ -5,7 +5,7 @@ En Linux el puerto lo abre root con minipc/bedrock_puertos.py; en Windows, el pe
 import json
 
 from nucleo import OPCION_RARA, anotar
-from paso import ROUTER_YA
+from paso import ROUTER_YA, permitir_puerto
 from proyecto import proyecto
 from sesiones import SESION, _winsrv
 
@@ -54,12 +54,7 @@ def abrir_puerto(puerto, abrir):
     """El firewall de Linux. Si no se puede, el cambio sigue: el panel ofrece abrirlo otra vez. -> True si quedo."""
     if SESION.modo == "windows":
         return False
-    try:
-        codigo, out, err = SESION.root(f"python3 /home/{SESION.usuario}/BlockHost/bedrock_puertos.py {'abrir' if abrir else 'cerrar'} {int(puerto)}")
-    except Exception as e:
-        codigo, out, err = 1, "", str(e)
-    if codigo:
-        anotar(f"puerto de consola y celular sin cambiar: {(err or out).strip()[-200:]}")
+    if not permitir_puerto(puerto, abrir):
         return False
     return _bedrock("--abierto", "si" if abrir else "no")[0] == 0
 

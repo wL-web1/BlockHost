@@ -34,7 +34,7 @@ NO_SON = [re.compile(p) for p in (
     r"^[A-Z][A-Za-z]+(-[A-Za-z]+)+$",                       # cabeceras: Content-Type
     r"^(incorrect password|try again)$",                    # lo que contesta sudo
     r"^(espera|ocupado)$|^(active|inactive|failed) \(",          # codigos entre PCs y estados de systemd
-    r"NOPASSWD:|^rule family=|^(text|image|application)/|max-age=|^BlockHost (Minecraft|Agente|consola interna|\()|^Uso: |tipo NBT|^varint ",
+    r"NOPASSWD:|^(rich-rule=)?rule family=|^source address=|^(text|image|application)/|max-age=|^BlockHost (Minecraft|Agente|otra casa|consola interna|\()|^Uso: |tipo NBT|^varint ",
     r"^\s*\W*(CPU|RAM|Temperatura max|Disco|Red|Reparto|Log|Mods|MOTD|TPS|EN LINEA|FUERA DE LINEA)\b.*[:|(]",
 )]
 # privacidad.py: lo que busca en los registros. reporte.py: el archivo que lee quien ayuda (siempre en espanol)

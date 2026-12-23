@@ -276,5 +276,51 @@ class PruebaFirewall(unittest.TestCase):
             self.assertEqual((BP.main(["abrir", "19132"]), BP.main(["cerrar", "19199"])), (0, 0))
 
 
+class PruebaFirewallJava(unittest.TestCase):
+    """El puerto de Java: solo TCP, solo entre 25565 y 25574, y al quitarlo nunca se quita uno que puso la persona."""
+
+    def pc(self, ufw=None, firewalld=None):
+        self.hecho = []
+
+        def correr(*orden):
+            if orden == ("ufw", "status"):
+                return (0, "status: active\n" + ufw) if ufw is not None else (127, "")
+            if orden == ("firewall-cmd", "--state"):
+                return (0, "running") if firewalld else (127, "")
+            self.hecho.append(" ".join(orden))
+            return 0, ""
+        return correr
+
+    def test_ufw(self):
+        self.assertTrue(BP.cambiar("abrir", "25565", self.pc(ufw="")))
+        self.assertEqual(self.hecho, ["ufw allow 25565/tcp comment BlockHost"])
+
+    def test_si_la_persona_ya_lo_abrio_no_se_toca(self):
+        for linea in ("25565/tcp  allow  anywhere", "25565  allow in  anywhere", "25565/tcp  allow  192.168.1.0/24  # mi regla"):
+            with self.subTest(linea):
+                correr = self.pc(ufw=linea)
+                BP.cambiar("cerrar", "25565", correr)
+                self.assertEqual(self.hecho, [])
+        BP.cambiar("abrir", "25565", self.pc(ufw="25565/tcp  allow  anywhere"))
+        self.assertEqual(self.hecho, [])                    # otra vez encima le cambiaria el nombre a su regla
+        BP.cambiar("abrir", "25565", self.pc(ufw="25565/tcp  allow  192.168.1.0/24"))
+        self.assertEqual(len(self.hecho), 1)                # esa solo deja pasar a su casa
+
+    def test_cierra_el_que_abrio_blockhost(self):
+        BP.cambiar("cerrar", "25565", self.pc(ufw="25565/tcp  allow  anywhere  # blockhost"))
+        self.assertEqual(self.hecho, ["ufw delete allow 25565/tcp"])
+
+    def test_firewalld(self):
+        regla = 'rule family="ipv4" port port="25565" protocol="tcp" accept'
+        for que, orden in (("abrir", "add"), ("cerrar", "remove")):
+            self.assertTrue(BP.cambiar(que, "25565", self.pc(firewalld=True)))
+            self.assertEqual(self.hecho, [f"firewall-cmd --permanent --{orden}-rich-rule={regla}", "firewall-cmd --reload"])
+
+    def test_nunca_la_consola_ssh_ni_el_agente(self):
+        for puerto in ("22", "25575", "25576", "25590", "25564", "80", "25565\n", "25565/udp"):
+            with self.subTest(puerto), mock.patch.object(BP, "cambiar", side_effect=AssertionError("no")), mock.patch("builtins.print"):
+                self.assertEqual(BP.main(["abrir", puerto]), 1)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=1)

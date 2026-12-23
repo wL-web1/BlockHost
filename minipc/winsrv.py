@@ -55,6 +55,7 @@ usar(perfil.actual())
 OTRO_RESPALDO_S = 3600            # si el diario falla (disco lleno, servidor apagandose), se prueba cada hora
 OPCIONES_DEF = {"inicio": False, "no_dormir": True, "respaldo_diario": True, "hora_respaldo": "04:00", "nunca_dormir": False, "sin_sesion": False, "encerrado": True}
 REGLA_FW_AGENTE = "BlockHost Agente"
+REGLA_FW_PRIVADA, RED_PRIVADA = "BlockHost otra casa", "100.64.0.0/10"          # Tailscale: con el interruptor apagado, el agente corta lo que llega por ahi
 AGENTE_TCP = "25590-25599"          # el agente usa 25590 (o el primero libre hasta 25599)
 AGENTE_UDP = 25591                  # descubrimiento en la red local
 RUN_AGENTE = "BlockHostAgente"
@@ -785,6 +786,10 @@ def abrir_firewall():
     cmds += [f'netsh advfirewall firewall add rule name="{REGLA_FW_AGENTE}" dir=in action=allow protocol={pr} localport={p} remoteip=LocalSubnet profile=private,public'
              for p, pr in ((AGENTE_TCP, "TCP"), (AGENTE_UDP, "UDP"))]
     cmds.append(f'netsh advfirewall firewall add rule name="{REGLA_FW_AGENTE}" dir=in action=allow "program=$exe" enable=yes remoteip=LocalSubnet profile=private,public')
+    # desde otra casa: de una PC de Tailscale a la direccion de Tailscale de esta, y solo al agente
+    base += f'netsh advfirewall firewall delete rule name="{REGLA_FW_PRIVADA}" >$null; '
+    cmds += [f'netsh advfirewall firewall add rule name="{REGLA_FW_PRIVADA}" dir=in action=allow protocol={pr} localport={p} localip={RED_PRIVADA} remoteip={RED_PRIVADA} profile=any'
+             for p, pr in ((AGENTE_TCP, "TCP"), (AGENTE_UDP, "UDP"))]
     # la consola interna (RCON): nadie de la red, aunque Windows haya dejado pasar a Java. Desde esta PC sigue funcionando
     base += f'netsh advfirewall firewall delete rule name="{REGLA_FW_RCON}" >$null; '
     cmds.append(f'netsh advfirewall firewall add rule name="{REGLA_FW_RCON}" dir=in action=block protocol=TCP localport={_puerto_rcon()} profile=any')
@@ -799,7 +804,7 @@ def abrir_firewall():
 
 def con_permiso_de_windows():
     """Lo que hay de este servidor que solo se quita con permiso de administrador: sus puertos y su tarea (ordenes de PowerShell)."""
-    return ([f'netsh advfirewall firewall delete rule name="{r}"' for r in (REGLA_FW, REGLA_FW_AGENTE, REGLA_FW_RCON) if reglas_firewall((r,))]
+    return ([f'netsh advfirewall firewall delete rule name="{r}"' for r in (REGLA_FW, REGLA_FW_AGENTE, REGLA_FW_PRIVADA, REGLA_FW_RCON) if reglas_firewall((r,))]
             + ([_ps_tarea(False)] if tarea_activada() else []))
 
 

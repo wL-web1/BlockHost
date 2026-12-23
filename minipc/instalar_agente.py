@@ -30,6 +30,7 @@ AQUI = os.path.dirname(os.path.abspath(__file__))
 PUERTOS_TCP = "25590:25599"
 PUERTO_UDP = "25591"
 REDES_LAN = ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16")
+RED_PRIVADA, INTERFAZ_PRIVADA = "100.64.0.0/10", "tailscale0"          # Tailscale: con el interruptor apagado, el agente corta lo que llega por ahi
 RE_USUARIO = re.compile(r"^[a-z_][a-z0-9_-]{0,31}$")
 # acepta espacios y letras de cualquier idioma; rechaza control (saltos de linea), comillas, \\, % y $ (systemd los interpreta) y ;
 RE_RUTA = re.compile(r'^/[^\x00-\x1f\x7f"\\%$;]{1,255}\Z')
@@ -81,16 +82,16 @@ def reglas_ufw():
     for red in REDES_LAN:
         reglas.append(["from", red, "to", "any", "port", PUERTOS_TCP, "proto", "tcp"])
         reglas.append(["from", red, "to", "any", "port", PUERTO_UDP, "proto", "udp"])
-    return reglas
+    por_ella = ["in", "on", INTERFAZ_PRIVADA, "from", RED_PRIVADA, "to", "any", "port"]
+    return [*reglas, [*por_ella, PUERTOS_TCP, "proto", "tcp"], [*por_ella, PUERTO_UDP, "proto", "udp"]]
 
 
 def reglas_firewalld():
     """Reglas ricas permanentes (las mismas sirven con --remove-rich-rule)."""
-    reglas = []
-    for red in REDES_LAN:
-        for puertos, proto in ((PUERTOS_TCP.replace(":", "-"), "tcp"), (PUERTO_UDP, "udp")):
-            reglas.append(f'rule family="ipv4" source address="{red}" port port="{puertos}" protocol="{proto}" accept')
-    return reglas
+    # esas direcciones las reparten tambien algunas companias de internet: para la red privada, la de llegada tiene que ser igual de ella
+    origenes = [f'source address="{red}"' for red in REDES_LAN] + [f'source address="{RED_PRIVADA}" destination address="{RED_PRIVADA}"']
+    return [f'rule family="ipv4" {de} port port="{puertos}" protocol="{proto}" accept'
+            for de in origenes for puertos, proto in ((PUERTOS_TCP.replace(":", "-"), "tcp"), (PUERTO_UDP, "udp"))]
 
 
 def ejecutar_real(*args, timeout=60):

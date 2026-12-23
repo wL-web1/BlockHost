@@ -3,6 +3,7 @@
 // Patrones: el primero que coincide gana; $1 copia el grupo, $t1 lo traduce tambien.
 IDIOMAS.agregar("en", {
   // encabezados de los mensajes largos (se traducen linea por linea)
+  "Listo, la entrada quedó abierta. Si no pueden entrar, abre el puerto de Minecraft en la PC del servidor.": "Done, the way in is open. If they can't join, open the Minecraft port on the server's PC.",
   "Esto solo se puede cuando el servidor está en una PC con Windows.": "This only works when the server is on a Windows PC.",
   "playit.gg quedó instalado.": "playit.gg is installed.",
   "playit.gg no se instaló. Descárgalo tú desde su página.": "playit.gg wasn't installed. Download it yourself from its page.",

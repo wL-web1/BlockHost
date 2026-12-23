@@ -108,6 +108,13 @@ class PruebaFirewall(unittest.TestCase):
         self.assertIn("protocol=TCP localport=25590-25599 remoteip=LocalSubnet profile=private,public", script)
         self.assertIn("protocol=UDP localport=25591 remoteip=LocalSubnet profile=private,public", script)
         self.assertIn('name="BlockHost Minecraft"', script)
+        # desde otra casa: de una PC de Tailscale a la direccion de Tailscale de esta, y solo al agente
+        otra_casa = [x for x in script.split("; ") if 'add rule name="BlockHost otra casa"' in x]
+        self.assertEqual(len(otra_casa), 2)
+        for x, puerto in zip(otra_casa, ("protocol=TCP localport=25590-25599", "protocol=UDP localport=25591")):
+            self.assertIn(f"action=allow {puerto} localip=100.64.0.0/10 remoteip=100.64.0.0/10 profile=any", x)
+        self.assertEqual(script.count("100.64.0.0/10"), 4)
+        self.assertNotIn("localport=22 ", script)
         self.assertIn('"program=$exe" enable=yes remoteip=LocalSubnet profile=private,public', script)     # sin el aviso de Windows
         self.assertIn('name="BlockHost consola interna" dir=in action=block protocol=TCP localport=25575 profile=any', script)
         self.assertIn("$exe = 'C:\\Mi App\\it''s\\BlockHost.exe';", script)

@@ -7,7 +7,7 @@ import time
 import nombre_fijo
 from lugar import EN_USO
 from nucleo import OPCION_RARA, anotar
-from ordenes import de_servicio
+from ordenes import de_servicio, puerto_servidor
 from sesiones import SESION
 
 CADA_S = 30 * 60
@@ -36,6 +36,7 @@ PASO_MENSAJES = {
     "sin_lista": "Primero activa la lista blanca. Así solo entran tus amigos.",
     "sin_cuentas": "Tu servidor no revisa las cuentas de Minecraft, así que no es seguro abrirlo a internet.",
 }
+PASO_SIN_PUERTO = "Listo, la entrada quedó abierta. Si no pueden entrar, abre el puerto de Minecraft en la PC del servidor."
 PASO_NO_DEJA = ("sin_router", "proveedor", "dos_routers", "sin_internet", "ocupado")
 SIN_ENTRADA = ("proveedor", "dos_routers")          # aunque el router quiera, de afuera no se llega: un nombre fijo no sirve
 ROUTER_YA = threading.Event()       # cambio un puerto del servidor: mantener_paso no espera a su media hora
@@ -70,8 +71,24 @@ def cambiar_paso(d):
     r = _router("abrir", *extras) if abrir else _router("cerrar")
     anotar(f"entrada del router: {'abrir' if abrir else 'cerrar'} -> {r['estado']}")
     if r["ok"]:
+        permitido = not abrir or permitir_puerto(puerto_servidor(), True)
         _reloj(abrir)
+        if not permitido:
+            return 0, PASO_SIN_PUERTO
     return 0 if r["ok"] else 1, PASO_MENSAJES[r["estado"]]
+
+
+def permitir_puerto(puerto, abrir):
+    """El firewall de Linux (en Windows es winsrv.abrir_firewall). Si no hay ninguno prendido no hace falta nada. -> True si quedo."""
+    if SESION.modo == "windows":
+        return True
+    try:
+        codigo, out, err = SESION.root(f"python3 /home/{SESION.usuario}/BlockHost/bedrock_puertos.py {'abrir' if abrir else 'cerrar'} {int(puerto)}")
+    except Exception as e:
+        codigo, out, err = 1, "", str(e)
+    if codigo:
+        anotar(f"puerto {int(puerto)} sin cambiar en el firewall: {(err or out).strip()[-200:]}")
+    return not codigo
 
 
 def _reloj(poner):

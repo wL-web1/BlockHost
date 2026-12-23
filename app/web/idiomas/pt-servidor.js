@@ -1,6 +1,7 @@
 // Mensajes del programa (servidor.py, agente.py, minipc/...) en portugues de Brasil.
 // Las claves y los patrones son los mismos de en-servidor.js. Ver docs/TRADUCIR.md.
 IDIOMAS.agregar("pt", {
+  "Listo, la entrada quedó abierta. Si no pueden entrar, abre el puerto de Minecraft en la PC del servidor.": "Pronto, a entrada ficou aberta. Se não conseguirem entrar, abra a porta do Minecraft no PC do servidor.",
   "Esto solo se puede cuando el servidor está en una PC con Windows.": "Isto só dá quando o servidor está em um PC com Windows.",
   "playit.gg quedó instalado.": "O playit.gg foi instalado.",
   "playit.gg no se instaló. Descárgalo tú desde su página.": "O playit.gg não foi instalado. Baixe você mesmo na página dele.",

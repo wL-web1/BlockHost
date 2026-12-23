@@ -9,6 +9,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from falso.panel import S  # noqa: E402
 
 GUION = "python3 /home/ana/BlockHost/entrada_systemd.py "
+PUERTOS = "python3 /home/ana/BlockHost/bedrock_puertos.py "
 ABIERTA = {"ok": True, "estado": "abierto", "ip": "203.0.113.9", "puerto": 25566, "bedrock": None}
 
 
@@ -32,7 +33,7 @@ class Pc:
 class PruebaPaso(unittest.TestCase):
     def con(self, modo="remoto", contesta=ABIERTA, root=0):
         pc = Pc(modo, contesta, root)
-        for nombre, valor in {"SESION": pc, "anotar": lambda t: None}.items():
+        for nombre, valor in {"SESION": pc, "anotar": lambda t: None, "puerto_servidor": lambda: 25570}.items():
             p = mock.patch.object(S, nombre, valor)
             p.start()
             self.addCleanup(p.stop)
@@ -51,10 +52,10 @@ class PruebaPaso(unittest.TestCase):
             with self.subTest(modo):
                 pc = self.con(modo)
                 self.assertEqual(S.accion({"tipo": "paso", "abrir": True})[0], 0)
-                self.assertEqual(pc.de_root, [GUION + "poner ana minecraft-amigos"])
+                self.assertEqual(pc.de_root, [PUERTOS + "abrir 25570", GUION + "poner ana minecraft-amigos"])
                 pc.contesta = {"ok": True, "estado": "cerrado"}
                 S.accion({"tipo": "paso", "abrir": False})
-                self.assertEqual(pc.de_root[1:], [GUION + "quitar minecraft-amigos"])
+                self.assertEqual(pc.de_root[2:], [GUION + "quitar minecraft-amigos"])          # el puerto sigue: en casa tambien se entra por ahi
 
     def test_en_windows_lo_hace_el_vigilante(self):
         pc = self.con("windows")
@@ -71,7 +72,8 @@ class PruebaPaso(unittest.TestCase):
         for root in (1, RuntimeError("sin permiso")):
             with self.subTest(root):
                 self.con(root=root)
-                self.assertEqual(S.accion({"tipo": "paso", "abrir": True}), (0, S.PASO_MENSAJES["abierto"]))
+                codigo, texto = S.accion({"tipo": "paso", "abrir": True})
+                self.assertEqual((codigo, texto), (0, S.PASO_SIN_PUERTO))          # y se dice que Linux puede estar cortando el paso
 
     def test_ver_dice_cual_esta_libre(self):
         self.con(contesta={"ok": True, "estado": "ocupado", "libre": 25566})

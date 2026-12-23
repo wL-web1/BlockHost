@@ -16,6 +16,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import alerta_discord  # noqa: E402
 import despertador  # noqa: E402
+import bedrock_puertos  # noqa: E402
 import entrada_systemd  # noqa: E402
 import horarios_systemd  # noqa: E402
 import instalar_agente  # noqa: E402
@@ -30,7 +31,8 @@ APAGAR_S = 200          # systemd espera 90 s a que Minecraft guarde el mundo
 
 def _correr(*orden):
     try:
-        r = subprocess.run(orden, stdin=subprocess.DEVNULL, capture_output=True, encoding="utf-8", errors="replace", timeout=APAGAR_S)
+        r = subprocess.run(orden, stdin=subprocess.DEVNULL, capture_output=True, encoding="utf-8", errors="replace", timeout=APAGAR_S,
+                           env={**os.environ, "LC_ALL": "C", "LANGUAGE": ""})
         return r.returncode, r.stdout.strip()
     except (OSError, subprocess.TimeoutExpired) as e:
         return 1, str(e)
@@ -108,6 +110,8 @@ def quitar(hogar, borrar, raiz="", correr=_correr):
         _quitar_reloj(p.servicio, raiz, correr)
     _quitar_vigilantes(perfiles, borrar, raiz, correr)
     if borrar:
+        for puerto in range(25565, 25575):          # los que abrio BlockHost llevan su nombre; los demas no se tocan
+            bedrock_puertos.cambiar("cerrar", str(puerto), lambda *o: (lambda c, t: (c, t.lower()))(*correr(*o)))
         for carpeta in glob.glob(raiz + JAVA):
             shutil.rmtree(carpeta, ignore_errors=True)
     correr("systemctl", "daemon-reload")

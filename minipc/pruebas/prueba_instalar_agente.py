@@ -103,9 +103,13 @@ class PruebaInstalarAgente(unittest.TestCase):
 
     def test_reglas_ufw_solo_lan(self):
         reglas = I.reglas_ufw()
-        self.assertEqual(len(reglas), 6)
-        for r in reglas:
+        self.assertEqual(len(reglas), 8)
+        for r in reglas[:6]:
             self.assertIn(r[1], ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16"))
+        # desde otra casa: solo por Tailscale y solo al agente
+        for r in reglas[6:]:
+            self.assertEqual(r[:5], ["in", "on", "tailscale0", "from", "100.64.0.0/10"])
+        self.assertEqual([r[8:] for r in reglas[6:]], [["25590:25599", "proto", "tcp"], ["25591", "proto", "udp"]])
         self.assertIn(["from", "192.168.0.0/16", "to", "any", "port", "25590:25599", "proto", "tcp"], reglas)
         self.assertIn(["from", "192.168.0.0/16", "to", "any", "port", "25591", "proto", "udp"], reglas)
 
@@ -139,7 +143,7 @@ class PruebaInstalarAgente(unittest.TestCase):
     def test_instalacion_completa_con_ufw_y_systemd(self):
         r = I.cmd_instalar("walid", "/home/walid/app", self.raiz, ejecutar=self.ejecutor(), validar_sudoers=visudo_ok)
         self.assertTrue(r["ok"], r)
-        self.assertEqual(sum(1 for a in self.llamadas if a[:2] == ("ufw", "allow")), 6)
+        self.assertEqual(sum(1 for a in self.llamadas if a[:2] == ("ufw", "allow")), 8)
         self.assertIn(("/usr/bin/systemctl", "restart", "blockhost-agente.service"), self.llamadas)
 
     def test_si_ufw_falla_se_deshace_todo(self):
@@ -296,7 +300,9 @@ class PruebaInstalarAgente(unittest.TestCase):
         r = I.cmd_instalar("a", self.EXE, self.raiz, ejecutar=self.ejecutor_fw(), validar_sudoers=visudo_ok)
         self.assertEqual((r["ok"], r["firewall"]), (True, "firewalld"))
         reglas = [a[2] for a in self.llamadas if a[:2] == ("firewall-cmd", "--permanent")]
-        self.assertEqual(len(reglas), 6)
+        self.assertEqual(len(reglas), 8)
+        # esas direcciones las usan tambien algunas companias de internet: la de llegada tiene que ser igual la de Tailscale
+        self.assertEqual(sum('source address="100.64.0.0/10" destination address="100.64.0.0/10"' in r for r in reglas), 2)
         for red in I.REDES_LAN:
             self.assertIn('--add-rich-rule=rule family="ipv4" source address="%s" port port="25590-25599" protocol="tcp" accept' % red, reglas)
             self.assertIn('--add-rich-rule=rule family="ipv4" source address="%s" port port="25591" protocol="udp" accept' % red, reglas)
@@ -322,7 +328,7 @@ class PruebaInstalarAgente(unittest.TestCase):
                            ejecutar=self.ejecutor_fw(fallan=[("/usr/bin/systemctl", "restart"), ("/usr/bin/systemctl", "is-enabled")]))
         self.assertFalse(r["ok"])
         quitadas = [a for a in self.llamadas if a[:2] == ("firewall-cmd", "--permanent") and a[2].startswith("--remove-rich-rule=")]
-        self.assertEqual(len(quitadas), 6)
+        self.assertEqual(len(quitadas), 8)
         self.assertLess(self.llamadas.index(quitadas[-1]), max(i for i, a in enumerate(self.llamadas) if a == ("firewall-cmd", "--reload")))
         self.assertFalse(os.path.exists(self.unidad))
 
