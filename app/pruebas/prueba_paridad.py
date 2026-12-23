@@ -1,3 +1,4 @@
+# revisar: 240 s por prueba
 # revisar: 1 por proceso
 """En Windows funciona lo mismo que en Linux: ninguna funcion contesta "todavia no funciona", salvo apagar la PC."""
 import json

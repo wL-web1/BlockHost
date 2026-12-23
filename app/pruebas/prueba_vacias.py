@@ -1,3 +1,4 @@
+# revisar: 240 s por prueba
 # revisar: 1 por proceso
 """Donde todavia no hay nada: siempre un dibujo propio y un boton que lleva a algo. E Inicio: primero tu servidor, lo tecnico plegado."""
 import os, sys, unittest

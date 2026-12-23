@@ -1,3 +1,4 @@
+# revisar: 240 s por prueba
 """La prueba con Minecraft de verdad (build/probar_minecraft.py) y la cuenta de noches en verde (build/noches.py).
 
 El servidor de verdad se prueba cada noche en GitHub; aqui, contra el servidor de mentira, que el guion hable bien con el

@@ -1,3 +1,4 @@
+# revisar: 240 s por prueba
 # revisar: 1 por proceso
 """Varios servidores en una PC: dos prendidos a la vez sin estorbarse, cada uno con sus respaldos, y nada cae en el que no es."""
 import json

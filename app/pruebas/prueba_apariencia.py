@@ -1,3 +1,4 @@
+# revisar: 240 s por prueba
 # revisar: 1 por proceso
 """Ajustes > Apariencia: cada color se lee en los dos temas, con letra grande nada se corta, y lo elegido se guarda."""
 import base64, os, re, sys, unittest

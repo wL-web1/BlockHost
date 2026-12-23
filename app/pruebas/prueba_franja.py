@@ -1,3 +1,4 @@
+# revisar: 240 s por prueba
 # revisar: 1 por proceso
 """La franja de abajo: como va la PC, siempre a la vista. Y las tarjetas de Inicio que se ocultan y vuelven."""
 import os

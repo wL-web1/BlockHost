@@ -1,3 +1,4 @@
+# revisar: 240 s por prueba
 # revisar: 1 por proceso
 """Botones y avisos claros: cada error dice que hacer y nada tecnico, los avisos no se tapan, y ningun boton de confirmar es generico."""
 import contextlib, glob, os, re, sys, unittest

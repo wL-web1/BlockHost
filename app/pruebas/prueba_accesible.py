@@ -1,3 +1,4 @@
+# revisar: 240 s por prueba
 # revisar: 1 por proceso
 """La interfaz se puede usar sin raton y con lector de pantalla: axe-core en cada pantalla y tema, y recorridos con el teclado."""
 import hashlib, os, sys, unittest

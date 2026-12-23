@@ -1,3 +1,4 @@
+# revisar: 240 s por prueba
 # revisar: 1 por proceso
 """Cada cosa en su lugar (js/mapa.js): lo que habia antes de ordenar la app sigue estando, los atajos viejos llegan,
 y ningun grupo abre una pantalla con una o dos cosas."""

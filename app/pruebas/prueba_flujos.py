@@ -1,3 +1,4 @@
+# revisar: 240 s por prueba
 # revisar: 1 por proceso
 """Lo que hace una persona, de principio a fin, en un navegador de verdad: toca botones y se mira que llega al programa."""
 import os, sys, unittest

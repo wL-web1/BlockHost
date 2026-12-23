@@ -1,3 +1,4 @@
+# revisar: 240 s por prueba
 # revisar: 1 por proceso
 """Datapacks por mundo: uno bueno queda en su mundo, uno malo se rechaza diciendo por que, y con el servidor prendido lo hace Minecraft."""
 import gzip

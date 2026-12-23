@@ -1,3 +1,4 @@
+# revisar: 240 s por prueba
 """Fase 16 del plan 2: los bloques de una pantalla llenan su fila; ninguno queda a medias junto a un hueco."""
 import os
 import sys

@@ -8,4 +8,6 @@ spake2==0.9
 cryptography==51.0.1
 certifi
 ruff==0.17.8
+pytest==9.2.0
+pytest-timeout==2.4.0
 playwright==1.66.1

@@ -10,6 +10,8 @@
 !/docs/
 !/.github/
 !/ruff.toml
+!/pytest.ini
+!/conftest.py
 
 /docs/*
 !/docs/DISENO.md

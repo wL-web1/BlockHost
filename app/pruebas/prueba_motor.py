@@ -1,3 +1,4 @@
+# revisar: 240 s por prueba
 """El motor de cambios de punta a punta: prender, apagar, cambios con reinicio, mundos, mods, lista blanca y respaldos.
 
 Motor        usa el Minecraft de mentira (falso/minecraft.py) como proceso de verdad. Solo en Windows, donde BlockHost lo

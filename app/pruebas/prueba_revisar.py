@@ -4,7 +4,9 @@ import os
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
+from unittest import mock
 
 RAIZ = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 _spec = importlib.util.spec_from_file_location("revisar", os.path.join(RAIZ, "build", "revisar.py"))
@@ -64,6 +66,56 @@ class PruebaRevisar(unittest.TestCase):
         with subprocess.Popen([sys.executable, "-B", "-c", codigo, os.path.join(RAIZ, "build", "revisar.py")],
                               stdin=subprocess.PIPE, stdout=subprocess.PIPE) as p:
             self.assertEqual(p.stdout.read().strip(), b"0")          # la entrada sigue abierta mientras tanto
+
+    def _con_limite(self, segundos):
+        p = mock.patch.dict(os.environ, {revisar.VARIABLE_LIMITE: str(segundos)})
+        p.start()
+        self.addCleanup(p.stop)
+
+    def test_una_prueba_colgada_se_corta_y_dice_cual(self):
+        self._con_limite(1)
+        colgada = self.escribir("prueba_colgada.py", "import threading\n" + BUENA + "    def test_espera_para_siempre(self):\n        threading.Event().wait()\n")
+        r, = revisar.correr_pruebas([colgada])
+        self.assertFalse(r.bien)
+        self.assertIn("test_espera_para_siempre", r.detalle)
+        self.assertIn("prueba_colgada.py", r.detalle)          # y en que linea estaba
+
+    def test_una_expresion_que_no_suelta_python_tambien_se_corta(self):
+        """Una expresion regular eterna no deja correr a los demas hilos."""
+        self._con_limite(1)
+        eterna = self.escribir("prueba_eterna.py", "import re\n" + BUENA + "    def test_eterna(self):\n        re.match(r'(a+)+$', 'a' * 60 + 'b')\n")
+        r, = revisar.correr_pruebas([eterna])
+        self.assertFalse(r.bien)
+
+    def test_el_limite_es_el_de_pytest(self):
+        self.assertEqual(revisar.limite_por_prueba(), 30)
+        self._con_limite(7)
+        self.assertEqual(revisar.limite_por_prueba(), 7)
+
+    def test_un_archivo_lento_dice_su_propio_limite(self):
+        """Las que recorren muchas pantallas pasan de 30 s sin estar colgadas."""
+        lenta = self.escribir("prueba_recorre.py", "# revisar: 240 s por prueba\n# revisar: 1 por proceso\n" + BUENA)
+        self.assertEqual((revisar.limite_por_prueba(lenta), revisar.partes_de(lenta)), (240, 8))
+        self.assertEqual(revisar.limite_por_prueba(self.escribir("prueba_rapida.py", BUENA)), 30)
+
+    def test_con_pytest_vale_el_mismo_limite(self):
+        for cabecera, espera in (("", 1), ("# revisar: 240 s por prueba\n", 0)):
+            with self.subTest(cabecera):
+                ruta = self.escribir("prueba_tarda.py", cabecera + "import time, unittest\nclass P(unittest.TestCase):\n    def test_tarda(self):\n        time.sleep(3)\n")
+                codigo, salida = revisar._correr([sys.executable, "-B", "-m", "pytest", "-q", "-p", "no:cacheprovider", "-c", os.path.join(RAIZ, "pytest.ini"), "--rootdir", RAIZ,
+                                                  "--confcutdir", self.raiz, "-p", "conftest", "-o", "timeout=1", ruta], limite=60)
+                self.assertEqual(bool(codigo), bool(espera), salida)
+                self.assertEqual("Timeout" in salida, bool(espera), salida)
+
+    def test_un_programa_hijo_que_sigue_vivo_no_atasca_al_que_revisa(self):
+        """En Windows, esperar la salida de un proceso cortado se quedaba para siempre si un hijo suyo la tenia abierta."""
+        hijo = "import subprocess, sys, time; subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(25)']); print('hola', flush=True); time.sleep(25)"
+        antes = time.monotonic()
+        codigo, salida = revisar._correr([sys.executable, "-c", hijo], limite=2)
+        self.assertLess(time.monotonic() - antes, 12)
+        self.assertEqual(codigo, 1)
+        self.assertIn("tardo mas de 2 s", salida)
+        self.assertIn("hola", salida)          # lo que alcanzo a decir ayuda a saber donde se quedo
 
     def test_un_archivo_sin_pruebas_falla(self):
         r, = revisar.correr_pruebas([self.escribir("prueba_vacia.py", "import unittest\n")])

@@ -1,3 +1,4 @@
+# revisar: 240 s por prueba
 # revisar: 1 por proceso
 """La guia (docs/guia): ningun enlace roto, cada captura sale de una pantalla de prueba_interfaz.py y sigue diciendo lo mismo,
 los botones que nombra existen en la app, y se lee bien en un celular, con teclado y en los dos temas. No sale a internet."""
