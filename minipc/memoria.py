@@ -107,6 +107,14 @@ def ver():
            "hay_copia": bool(f and os.path.isfile(f + ".novamc-anterior"))})
 
 
+def _copiar(de, a):
+    """Queda entero o como estaba: con medio archivo de servicio el servidor no volveria a prender. (Va solo y es de root: no importa perfil.)"""
+    shutil.copy2(de, a + ".nuevo")
+    with open(a + ".nuevo", "r+b") as h:
+        os.fsync(h.fileno())
+    os.replace(a + ".nuevo", a)
+
+
 def poner(xms, xmx):
     if os.geteuid() != 0:
         error("Falta permiso de administrador en la PC del servidor.")
@@ -129,7 +137,7 @@ def poner(xms, xmx):
         return re.sub(r"(java\S*)", rf"\1 -Xms{xms}M -Xmx{xmx}M", linea, count=1)
 
     nuevo = re.sub(r"^\s*ExecStart=.*java.*$", cambiar, texto, count=1, flags=re.M)
-    shutil.copy2(f, f + ".novamc-anterior")
+    _copiar(f, f + ".novamc-anterior")
     # se cambia de una vez: con medio archivo de servicio el servidor no volveria a prender
     with open(f + ".nuevo", "w") as h:
         h.write(nuevo)
@@ -147,7 +155,7 @@ def deshacer():
     for f in archivos_servicio() + [f for f in subprocess.run(["systemctl", "show", SERVICIO, "-p", "FragmentPath", "--value"],
                                                               capture_output=True, text=True).stdout.split()]:
         if os.path.isfile(f + ".novamc-anterior"):
-            shutil.copy2(f + ".novamc-anterior", f)
+            _copiar(f + ".novamc-anterior", f)
             subprocess.run(["systemctl", "daemon-reload"], check=False)
             salir({"ok": True, "mensaje": "El servidor volvió a la RAM de antes."})
     error("No hay una RAM anterior a la que volver.")

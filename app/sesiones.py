@@ -261,10 +261,11 @@ class Sesion(_Comun):
     def escribir_bytes(self, ruta, datos, modo=None):
         def escribir(s, casa):
             destino = self._ruta(casa, ruta)
-            with s.file(destino, "wb") as f:
+            with s.file(destino + ".nuevo", "wb") as f:
                 f.write(datos)
             if modo is not None:
-                s.chmod(destino, modo)
+                s.chmod(destino + ".nuevo", modo)
+            s.posix_rename(destino + ".nuevo", destino)          # de golpe: si se corta a la mitad, sigue el de antes
         self._con_sftp(escribir)
 
 

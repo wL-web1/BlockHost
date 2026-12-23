@@ -101,6 +101,8 @@ def _escribir_acceso(nombre, texto):
     ruta = os.path.join(carpeta, nombre)
     with open(ruta + ".tmp", "w", encoding="utf-8") as f:
         f.write(texto)
+        f.flush()
+        os.fsync(f.fileno())
     os.replace(ruta + ".tmp", ruta)
     return ruta
 

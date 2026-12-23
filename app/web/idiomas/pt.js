@@ -540,6 +540,7 @@ IDIOMAS.agregar("pt", {
   "Solo se usa para esto y no se guarda.": "Só é usada para isso e não fica salva.",
   "Cancelar": "Cancelar",
   "El programa se cerró. Vuelve a abrir BlockHost.": "O programa fechou. Abra o BlockHost de novo.",
+  "El servidor tardó demasiado en contestar. Prueba otra vez.": "O servidor demorou demais para responder. Tente de novo.",
   "La sesión se cerró. Vuelve a entrar.": "A sessão foi encerrada. Entre de novo.",
   "esta PC": "este PC",
   "Olvidar esta PC": "Esquecer este PC",

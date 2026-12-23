@@ -117,6 +117,8 @@ def _escribir(ruta, texto, modo):
     try:
         with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as f:
             f.write(texto)
+            f.flush()
+            os.fsync(f.fileno())
         os.chmod(tmp, modo)
         os.replace(tmp, ruta)
     finally:
@@ -179,6 +181,8 @@ def _copiar_root(origen, destino, modo, raiz):
     try:
         with os.fdopen(fd, "wb") as f:
             f.write(datos)
+            f.flush()
+            os.fsync(f.fileno())
         os.chmod(tmp, modo)
         if not raiz:
             os.chown(tmp, 0, 0)
@@ -222,6 +226,8 @@ def _volver(ruta, previo):
     datos, modo = previo
     with open(ruta + ".bh-previo", "wb") as f:
         f.write(datos)
+        f.flush()
+        os.fsync(f.fileno())
     os.chmod(ruta + ".bh-previo", modo)
     _quitar_archivo(ruta)
     os.replace(ruta + ".bh-previo", ruta)
@@ -292,6 +298,8 @@ def cmd_instalar(usuario, ruta_app, raiz="", ejecutar=ejecutar_real, validar_sud
         try:
             with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as f:
                 f.write(sudoers(usuario))
+                f.flush()
+                os.fsync(f.fileno())
             bien, salida = validar_sudoers(tmp)
             if not bien:
                 return fallar("No se pudo dar el permiso de sudo: " + salida[:200])

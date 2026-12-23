@@ -16,6 +16,9 @@ import re
 import subprocess
 import sys
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import perfil  # noqa: E402
+
 SYSTEMD = "/etc/systemd/system"
 ARCHIVO = "blockhost-rcon.conf"
 PUERTO_DEFECTO = 25575
@@ -58,8 +61,7 @@ def proteger(carpeta, servicio=MINECRAFT, systemd=SYSTEMD, correr=_correr):
     puerto = puerto_rcon(carpeta)
     destino = os.path.join(systemd, servicio + ".service.d")
     os.makedirs(destino, exist_ok=True)
-    with open(os.path.join(destino, ARCHIVO), "w", encoding="utf-8") as f:
-        f.write(dropin(puerto))
+    perfil.escribir_texto(os.path.join(destino, ARCHIVO), dropin(puerto), 0o644)
     correr(["systemctl", "daemon-reload"])
     return correr(["/bin/sh", "-c", regla(puerto)]) == 0
 

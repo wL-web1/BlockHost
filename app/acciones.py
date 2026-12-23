@@ -347,7 +347,7 @@ def accion(d):
             if not red:
                 return 1, "Entra a la PC del servidor con su IP de casa (por ejemplo 192.168.1.50) y prueba otra vez."
             cmd = cmd.replace("{RED}", red)
-        cmd = cmd.replace("{CASA}", f"/home/{SESION.usuario}").replace("{SRV}", SESION.en_servidor()).replace("{SERVICIO}", SESION.servicio)
+        cmd = cmd.replace("{CASA}", f"/home/{SESION.usuario}").replace("{SRV}", shlex.quote(SESION.en_servidor())).replace("{SERVICIO}", SESION.servicio)
         codigo, out, err = SESION.root(cmd) if como_root else SESION.ejecutar(cmd)
         anotar(f"seguridad: {titulo} -> {'ok' if codigo == 0 else 'error'}")
         return codigo, (out + err).strip()

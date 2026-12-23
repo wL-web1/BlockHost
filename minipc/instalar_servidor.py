@@ -39,9 +39,11 @@ import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import cambio_version  # noqa: E402
+import enlaces  # noqa: E402
 import internet  # noqa: E402
 import modpack  # noqa: E402
 import perfil  # noqa: E402
+import privado  # noqa: E402
 import respaldo_diario  # noqa: E402
 import servidores  # noqa: E402
 import traer  # noqa: E402
@@ -100,7 +102,7 @@ def de_usuario(ruta):
     if PW is None:
         return
     try:
-        os.chown(ruta, PW.pw_uid, PW.pw_gid)
+        os.lchown(ruta, PW.pw_uid, PW.pw_gid)          # corre como root: un enlace se queda como esta, y no se toca a donde apunta
     except OSError:
         pass
 
@@ -763,17 +765,20 @@ def anotar_jugador(archivo, entrada):
     """Agrega al jugador sin quitar a los que ya estaban en la lista."""
     ruta = os.path.join(DIR, archivo)
     try:
-        with open(ruta, encoding="utf-8") as f:
-            lista = [x for x in json.load(f) if isinstance(x, dict) and x.get("uuid") != entrada["uuid"]]
+        lista = [x for x in json.loads(enlaces.leer_texto(ruta, DIR)) if isinstance(x, dict) and x.get("uuid") != entrada["uuid"]]
     except (OSError, ValueError, TypeError):
         lista = []
-    with open(ruta, "w", encoding="utf-8") as f:
-        json.dump([*lista, entrada], f, indent=2)
+    enlaces.escribir(ruta, json.dumps([*lista, entrada], indent=2).encode("utf-8"), DIR)
 
 
 def _frase(e, si_no):
     """Lo que dice el error si esta escrito para la persona; si no, la frase de siempre."""
     return str(e) if type(e) in (ValueError, internet.SinInternet) else si_no
+
+
+def _de_linux(ruta):
+    """En Windows solo pasa al simular: la ruta como la veria systemd."""
+    return os.path.splitdrive(ruta)[1].replace(os.sep, "/")
 
 
 def guardar_config(tipo, version, loader, pack=None):
@@ -798,10 +803,9 @@ def guardar_config(tipo, version, loader, pack=None):
 def configurar_nuevo(op, tipo, version, jugador, pack):
     """La licencia, los ajustes y quien entra en un servidor nuevo. -> (puerto, lo que se trajo de otro o None)"""
     traigo, traido = op.get("traer"), None
-    with open(os.path.join(DIR, "eula.txt"), "w") as f:      # solo llega aqui si el usuario marco la casilla
-        f.write("# Aceptada por el usuario en BlockHost: https://aka.ms/MinecraftEULA\neula=true\n")
-    with open(os.path.join(DIR, ".novamc-version"), "w") as f:
-        f.write(version + "\n")
+    # solo llega aqui si el usuario marco la casilla
+    enlaces.escribir("eula.txt", b"# Aceptada por el usuario en BlockHost: https://aka.ms/MinecraftEULA\neula=true\n", DIR)
+    enlaces.escribir(".novamc-version", version.encode("utf-8") + b"\n", DIR)
     motd = re.sub(r"[\r\n\\]", "", str(op.get("motd") or "Mi servidor de Minecraft"))[:59]
     try:
         maximo = max(1, min(int(op.get("max_jugadores") or 10), 100))
@@ -842,21 +846,14 @@ def configurar_nuevo(op, tipo, version, jugador, pack):
 
 def escribir_privado(ruta, texto, codificacion="ascii"):
     """Un archivo con claves (la de la consola): solo su dueno lo puede leer desde que nace, ni un momento con los permisos de siempre."""
-    fd = os.open(ruta, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | getattr(os, "O_NOFOLLOW", 0), 0o600)
-    with os.fdopen(fd, "w", encoding=codificacion) as f:
-        if hasattr(os, "fchmod"):
-            os.fchmod(f.fileno(), 0o600)          # si ya existia con otros permisos
-        f.write(texto)
-    if not hasattr(os, "fchmod"):
-        os.chmod(ruta, 0o600)
+    enlaces.escribir(ruta, texto.encode(codificacion), os.path.dirname(ruta), 0o600)
 
 
 def cambiar_de_version(antes, tipo, version):
     """Todo lo de la persona pasa a la version nueva: mundo, ajustes, listas y permisos. -> su puerto"""
     estado(4, "Copiando tu mundo...")
     cambio_version.copiar(antes, DIR, tipo, lambda pct: pct % 5 == 0 and estado(4, f"Copiando tu mundo: {pct}%..."))
-    with open(os.path.join(DIR, ".novamc-version"), "w") as f:
-        f.write(version + "\n")
+    enlaces.escribir(".novamc-version", version.encode("utf-8") + b"\n", DIR)
     return perfil.puerto(perfil.leer_props(DIR))
 
 
@@ -1019,8 +1016,7 @@ def main():
         return _terminar(tipo, version, loader, java_n, xmx, instalados, fallidos, anterior, jugador)
     estado(6, "Haciendo que el servidor se prenda solo...")
     os.makedirs(SYSTEMD, exist_ok=True)
-    with open(os.path.join(SYSTEMD, PERFIL.servicio + ".service"), "w") as f:
-        f.write(f"""[Unit]
+    perfil.escribir_texto(os.path.join(SYSTEMD, PERFIL.servicio + ".service"), f"""[Unit]
 Description=Servidor de Minecraft {NOMBRES[tipo]} {version} (BlockHost)
 After=network-online.target
 Wants=network-online.target
@@ -1046,8 +1042,8 @@ PrivateDevices=yes
 ProtectSystem=strict
 ProtectHome=read-only
 ReadWritePaths={DIR}
-InaccessiblePaths=-{HOME}/.ssh -{HOME}/.config -{HOME}/respaldos -{PERFIL.respaldos} -{HOME}/.gnupg
-ProtectKernelTunables=yes
+InaccessiblePaths=-{HOME}/.ssh -{HOME}/.config -{HOME}/.gnupg
+{privado.lineas(_de_linux(HOME), _de_linux(DIR))}ProtectKernelTunables=yes
 ProtectKernelModules=yes
 ProtectControlGroups=yes
 LockPersonality=yes
@@ -1055,7 +1051,7 @@ RestrictRealtime=yes
 
 [Install]
 WantedBy=multi-user.target
-""")
+""", 0o644)
     try:                                # la consola interna, solo desde esta PC
         sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
         import rcon_local

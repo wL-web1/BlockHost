@@ -17,11 +17,8 @@ sudo sshd -t && sudo systemctl reload ssh
 sudo sshd -T | grep -E "^(permitrootlogin|x11forwarding|maxauthtries) "
 
 echo "== 3. Archivos con contraseñas: solo los puede leer tu usuario"
-SRV=~/minecraft-server
-for f in $SRV/server.properties ~/.config/playit_gg/playit.toml \
-         ~/viaproxy/plugins/Geyser/key.pem $SRV/config/floodgate/key.pem; do [ -f "$f" ] && chmod 600 "$f" || true; done
-[ -d ~/.config/playit_gg ] && chmod 700 ~/.config/playit_gg || true
-echo "Listo."
+# no chmod: un mod puede dejar en la carpeta del servidor un enlace a otro archivo, y chmod lo sigue
+python3 ~/BlockHost/enlaces.py privado >/dev/null && echo "Listo." || echo "Hay un enlace donde debería haber un archivo con contraseñas. No se tocó."
 
 echo "== 4. Actualizaciones de seguridad automáticas"
 sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq unattended-upgrades >/dev/null

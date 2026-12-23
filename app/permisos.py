@@ -180,6 +180,8 @@ class Bitacora:
                 tmp = self._ruta + ".tmp"
                 with open(tmp, "w", encoding="utf-8") as f:
                     f.write("\n".join(self._leer()[-MAX_LINEAS:]) + "\n")
+                    f.flush()
+                    os.fsync(f.fileno())
                 os.replace(tmp, self._ruta)
                 self._lineas = MAX_LINEAS
             with open(self._ruta, "a", encoding="utf-8") as f:

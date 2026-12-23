@@ -411,8 +411,7 @@ class Lugares:
         if mia != c:
             os.makedirs(mia, exist_ok=True)
             if marca:
-                with open(os.path.join(mia, MARCA), "w", encoding="utf-8") as f:
-                    f.write(marca)
+                perfil.escribir_texto(os.path.join(mia, MARCA), marca, 0o644)          # la leen las otras PCs
         return mia
 
     def sin_borrar(self, carpeta):

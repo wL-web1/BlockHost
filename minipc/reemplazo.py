@@ -13,6 +13,8 @@ import os
 import shutil
 import time
 
+import perfil
+
 VERSION = 1
 
 
@@ -85,7 +87,7 @@ class Reemplazo:
             os.fsync(f.fileno())
         if os.path.exists(ruta) and hasattr(os, "chown"):          # corre como root: el archivo sigue siendo del usuario
             st = os.stat(ruta)
-            os.chown(ruta + ".tmp", st.st_uid, st.st_gid)
+            os.lchown(ruta + ".tmp", st.st_uid, st.st_gid)
         os.replace(ruta + ".tmp", ruta)
 
     def _winsrv(self):
@@ -104,7 +106,7 @@ class Reemplazo:
         hay_carpeta = os.path.isdir(self.dir) and bool(os.listdir(self.dir))
         anterior = f"{self.dir}-anterior-{time.strftime('%Y-%m-%d_%H%M%S')}" if hay_carpeta else ""
         if os.path.isfile(self.servicio):          # antes que la marca: volver() no debe encontrar una copia de otra vez
-            shutil.copy2(self.servicio, self.servicio + ".anterior")
+            perfil.copiar_entero(self.servicio, self.servicio + ".anterior")
         self._guardar(self.marca, {"version": VERSION, "carpeta": anterior, "servicio": os.path.isfile(self.servicio),
                                    "servidor": self._leer(self.config).get("servidor"), **self._como_estaba()})
         self._apagar()
@@ -118,7 +120,7 @@ class Reemplazo:
             w = self._winsrv()
             tenia = os.path.isfile(w.ARRANQUE)
             if tenia:
-                shutil.copyfile(w.ARRANQUE, w.ARRANQUE + ".reemplazado")
+                perfil.copiar_entero(w.ARRANQUE, w.ARRANQUE + ".reemplazado")
             return {"prendido": bool(w.proceso()), "arranque": tenia}
         return {"prendido": self._systemctl("is-active", self.unidad)[1].strip() in ("active", "activating"),
                 "habilitado": self._systemctl("is-enabled", self.unidad)[1].strip() == "enabled"}
@@ -169,7 +171,7 @@ class Reemplazo:
 
     def _volver_linux(self, d):
         if d.get("servicio") and os.path.isfile(self.servicio + ".anterior"):
-            shutil.copy2(self.servicio + ".anterior", self.servicio)
+            perfil.copiar_entero(self.servicio + ".anterior", self.servicio)
         elif not d.get("servicio") and os.path.isfile(self.servicio):
             os.remove(self.servicio)
         self._systemctl("daemon-reload")

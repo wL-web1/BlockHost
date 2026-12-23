@@ -131,22 +131,44 @@ def actual(hogar=None, ident=None):
 
 
 def escribir_json(ruta, datos, **como):
-    """Guarda `datos` de una vez: un temporal propio en la misma carpeta y luego os.replace.
-    Si se va la luz queda el archivo de antes o el nuevo, nunca medio; y dos que guardan a la vez no se pisan el temporal."""
+    escribir_texto(ruta, json.dumps(datos, **como))
+
+
+def escribir_texto(ruta, texto, modo=None):
+    """Guarda el archivo de una vez: un temporal propio en la misma carpeta y luego os.replace.
+    Si se va la luz queda el archivo de antes o el nuevo, nunca medio; y dos que guardan a la vez no se pisan el temporal.
+    Sin `modo` solo lo lee su dueno."""
     carpeta = os.path.dirname(ruta) or "."
     os.makedirs(carpeta, exist_ok=True)
     fd, tmp = tempfile.mkstemp(prefix=os.path.basename(ruta) + ".", suffix=".tmp", dir=carpeta)
     try:
         with os.fdopen(fd, "w", encoding="utf-8") as f:
-            json.dump(datos, f, **como)
+            f.write(texto)
             f.flush()
             os.fsync(f.fileno())
+        if modo is not None:
+            os.chmod(tmp, modo)
         os.replace(tmp, ruta)
     except BaseException:
         try:
             os.remove(tmp)
         except OSError:
             pass
+        raise
+
+
+def copiar_entero(de, a):
+    """Como shutil.copy2, pero `a` queda entero o como estaba: una copia a medias, al volver a ella, romperia lo que estaba bien."""
+    import shutil
+    tmp = f"{a}.{os.getpid()}.tmp"
+    try:
+        shutil.copy2(de, tmp)
+        with open(tmp, "r+b") as f:
+            os.fsync(f.fileno())
+        os.replace(tmp, a)
+    except BaseException:
+        if os.path.exists(tmp):
+            os.remove(tmp)
         raise
 
 

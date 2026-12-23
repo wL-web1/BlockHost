@@ -17,6 +17,7 @@ Lo que BlockHost lee o escribe ahi pasa por este archivo:
   enlaces.py copiar DE A               copia un archivo. Dice si habia; si no, borra A
   enlaces.py mover DE A                le cambia el nombre, si esta
   enlaces.py borrar RUTA               si esta
+  enlaces.py privado                   los archivos con contrasenas quedan solo para su dueno
 Las rutas son desde la carpeta del servidor. Contesta {"ok": ...} en JSON.
 """
 import base64
@@ -95,6 +96,15 @@ class _CarpetaLinux:
 
     def borrar(self, nombre):
         os.unlink(nombre, dir_fd=self.fd)
+
+    def permisos(self, nombre, modo):
+        fd = self.abrir(nombre)
+        try:
+            if stat.S_IFMT(os.fstat(fd).st_mode) not in (stat.S_IFREG, stat.S_IFDIR):
+                raise _malo(nombre)
+            os.fchmod(fd, modo)          # a lo que se abrio: aunque ahora pongan un enlace con ese nombre
+        finally:
+            os.close(fd)
 
     def mover(self, nombre, otra, nuevo):
         os.replace(nombre, nuevo, src_dir_fd=self.fd, dst_dir_fd=otra.fd)
@@ -201,6 +211,10 @@ class _CarpetaWindows:
     def borrar(self, nombre):
         self.revisar()
         os.remove(self._de(nombre))
+
+    def permisos(self, nombre, modo):
+        """En Windows no hay de estos permisos: ahi el que no deja leer es el encierro."""
+        self.mirar(nombre)
 
     def mover(self, nombre, otra, nuevo):
         self.revisar()
@@ -368,6 +382,30 @@ def borrar(ruta, base):
         c.borrar(nombre)
 
 
+def permisos(ruta, base, modo):
+    """chmod de un archivo o carpeta de adentro de `base`, sin seguir ningun enlace."""
+    with _en(ruta, base) as (c, nombre):
+        if c.es_enlace(nombre):
+            raise _malo(nombre)
+        c.permisos(nombre, modo)
+
+
+def privado(p, hogar=None):
+    """Los archivos con contrasenas, solo para su dueno. Lo que no esta no importa; con un enlace termina lo demas y falla."""
+    hogar, malo = hogar or os.path.expanduser("~"), None
+    for base, ruta, modo in ((p.carpeta, "server.properties", 0o600), (p.carpeta, "config/floodgate/key.pem", 0o600), (p.carpeta, "plugins/floodgate/key.pem", 0o600),
+                             (os.path.join(hogar, ".config"), "playit_gg", 0o700), (os.path.join(hogar, ".config"), "playit_gg/playit.toml", 0o600),
+                             (os.path.join(hogar, "viaproxy"), "plugins/Geyser/key.pem", 0o600)):
+        try:
+            permisos(ruta, base, modo)
+        except (FileNotFoundError, NotADirectoryError):
+            pass
+        except OSError as e:
+            malo = malo or e
+    if malo:
+        raise malo
+
+
 def es_enlace(ruta):
     """Un enlace o, en Windows, una union de carpetas (os.path.islink no la ve). Lo que no existe no es un enlace."""
     try:
@@ -408,6 +446,9 @@ def main(a):
         return {}
     if (orden, len(rutas)) == ("borrar", 1):
         borrar(rutas[0], base)
+        return {}
+    if (orden, len(rutas)) == ("privado", 0):
+        privado(perfil.actual())
         return {}
     raise ValueError("BlockHost no conoce esa opción. Actualízalo en todas tus PCs.")
 

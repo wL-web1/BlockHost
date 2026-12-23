@@ -175,6 +175,7 @@ REGISTRO_BIEN = "[18:20:12] [Server thread/INFO]: Disconnecting Griefer99 (/192.
 SEGURIDAD = [
     {"id": "firewall", "ok": True, "titulo": "Puertos cerrados a desconocidos", "detalle": "El cortafuegos de Linux bloquea todo lo que no hace falta."},
     {"id": "ssh_lan", "ok": False, "titulo": "Entrada a distancia solo desde tu casa", "detalle": "Alguien de fuera podría intentar entrar a la PC del servidor.", "arreglo": "ssh_lan"},
+    {"id": "claves", "ok": True, "titulo": "Tus contraseñas, lejos de los mods", "detalle": "Los mods no pueden leer las contraseñas de tu nube ni de tus avisos."},
     {"id": "whitelist", "ok": True, "titulo": "Lista blanca", "detalle": "Solo entran los jugadores de la lista.", "arreglo": "whitelist"},
     {"id": "respaldo_usb", "ok": False, "titulo": "Respaldos en otro disco",
      "detalle": "Los respaldos están solo en este disco. Si se daña, se pierden. Agrega otro lugar en Respaldos.", "arreglo": "respaldo_usb"},

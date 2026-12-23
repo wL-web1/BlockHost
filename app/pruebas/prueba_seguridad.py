@@ -94,6 +94,34 @@ class PruebaWindows(unittest.TestCase):
                 self.assertIs(w.consola_cerrada(), cerrada, (props, tipo, reglas))
 
 
+class PruebaClavesLinux(unittest.TestCase):
+    """nube.json y alertas.json, lejos de los mods (minipc/privado.py)."""
+    TAPADO = "FragmentPath=/etc/systemd/system/minecraft.service\nPrivateUsers=yes\nInaccessiblePaths=-/home/ana/.ssh -/home/ana/BlockHost\nTemporaryFileSystem=\n"
+
+    def ver(self, sale):
+        sesion = mock.Mock(modo="remoto", usuario="ana", servicio="minecraft", ejecutar=lambda orden: (0, sale, ""))
+        with mock.patch.object(S, "SESION", sesion):
+            return S._claves()
+
+    def test_dice_como_esta(self):
+        dentro = self.TAPADO.replace(" -/home/ana/BlockHost", "").replace("FileSystem=", "FileSystem=/home/ana/BlockHost:ro")
+        for sale, ok in ((self.TAPADO, True), (dentro, True), (self.TAPADO + "FALTA_REINICIAR\n", None), (self.TAPADO.replace("Users=yes", "Users=no"), False),
+                         (self.TAPADO.replace("ana/BlockHost", "ana/BlockHost/nube.json"), False)):
+            p, = self.ver(sale)
+            self.assertIs(p["ok"], ok, sale)
+            self.assertEqual("arreglo" in p, ok is False)
+        self.assertEqual(self.ver("FragmentPath=\nPrivateUsers=no\n"), [])          # sin servidor no hay nada que decir
+
+    def test_el_boton_lo_arregla(self):
+        ordenes = []
+        sesion = mock.Mock(modo="remoto", usuario="ana", servicio="minecraft", en_servidor=lambda: "mi casa/minecraft-server",
+                           root=lambda orden: (ordenes.append(orden), (0, "Listo.", ""))[1])
+        with mock.patch.object(S, "SESION", sesion), mock.patch.object(S, "anotar"):
+            self.assertEqual(S.accion(S._con_solucion({"arreglo": "claves"})["arreglo"]["accion"]), (0, "Listo."))
+        self.assertEqual(ordenes, ["python3 /home/ana/BlockHost/privado.py --proteger /home/ana 'mi casa/minecraft-server' minecraft"])
+        self.assertIn("privado.py", S.ARCHIVOS_REMOTOS)
+
+
 class PruebaOtrasPCs(unittest.TestCase):
     def test_solo_cuentan_las_que_pueden_todo(self):
         pcs = [{"id": "local", "nombre": "yo", "permiso": "dueno"}, {"id": "a", "nombre": "PC-DE-ANA", "permiso": "dueno"}, {"id": "b", "nombre": "PC-B", "permiso": "mirar"}]

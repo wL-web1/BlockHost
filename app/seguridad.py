@@ -26,10 +26,9 @@ ARREGLOS = {
                " && systemctl daemon-reload'", True),
     "rcon_local": ("Consola interna solo desde la PC del servidor",
                    "python3 {CASA}/BlockHost/rcon_local.py --proteger {CASA}/{SRV} {SERVICIO}", True),
-    "permisos": ("Proteger archivos con contraseñas",
-                 "cd ~ && chmod 600 {SRV}/server.properties .config/playit_gg/playit.toml"
-                 " viaproxy/plugins/Geyser/key.pem {SRV}/config/floodgate/key.pem {SRV}/plugins/floodgate/key.pem 2>/dev/null;"
-                 " chmod 700 .config/playit_gg 2>/dev/null; true", False),
+    "claves": ("Tus contraseñas, lejos de los mods", "python3 {CASA}/BlockHost/privado.py --proteger {CASA} {SRV} {SERVICIO}", True),
+    # sin chmod: un mod puede dejar en la carpeta del servidor un enlace a otro archivo, y chmod lo sigue
+    "permisos": ("Proteger archivos con contraseñas", "python3 ~/BlockHost/enlaces.py privado", False),
 }
 
 
@@ -95,8 +94,30 @@ def seguridad_completa():
     return [_con_solucion(p) for p in lista]
 
 
+# las carpetas que Minecraft tiene tapadas (minipc/privado.py), y si prendio antes de que se taparan
+VER_TAPADAS = ("systemctl show {S} -p FragmentPath -p PrivateUsers -p InaccessiblePaths -p TemporaryFileSystem 2>/dev/null; "
+               "p=$(systemctl show {S} -p MainPID --value 2>/dev/null); f=/etc/systemd/system/{S}.service.d/blockhost-privado.conf; "
+               "if [ \"${p:-0}\" -gt 0 ] && [ -f $f ]; then s=$(ps -o etimes= -p $p); "
+               "[ $(($(date +%s) - ${s:-0})) -lt $(stat -c %Y $f) ] && echo FALTA_REINICIAR; fi; true")
+
+
+def _claves():
+    _, out, _ = SESION.ejecutar(VER_TAPADAS.replace("{S}", SESION.servicio))
+    p = dict(l.split("=", 1) for l in out.splitlines() if "=" in l)
+    if not p.get("FragmentPath"):          # todavia no hay servidor
+        return []
+    comun = f"/home/{SESION.usuario}/BlockHost"
+    tapadas = {r.strip('"').lstrip("-").split(":")[0] for r in (p.get("InaccessiblePaths", "") + " " + p.get("TemporaryFileSystem", "")).split()}
+    ok = p.get("PrivateUsers") == "yes" and comun in tapadas
+    if ok and "FALTA_REINICIAR" in out:
+        ok, detalle = None, "Falta reiniciar: después, los mods ya no podrán leer las contraseñas de tu nube ni de tus avisos."
+    else:
+        detalle = "Los mods no pueden leer las contraseñas de tu nube ni de tus avisos." if ok else "Un mod malo podría leer las contraseñas de tu nube y de tus avisos."
+    return [{"id": "claves", "ok": ok, "titulo": "Tus contraseñas, lejos de los mods", "detalle": detalle, **({"arreglo": "claves"} if ok is False else {})}]
+
+
 def _puntos_linux():
-    lista = []
+    lista = _claves()
     codigo, ufw, _ = SESION.root("ufw status")
     if codigo == 0:
         activo = "Status: active" in ufw or "Estado: activo" in ufw

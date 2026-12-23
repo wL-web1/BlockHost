@@ -201,9 +201,7 @@ def anotar_servidor(secreto, ruta):
     llaves = "".join(linea + "\n" for linea in r.stdout.splitlines() if linea and not linea.startswith("#"))
     if not llaves:
         raise Fallo("No contesta. Revisa la dirección y el internet.")
-    os.makedirs(os.path.dirname(ruta), exist_ok=True)
-    with open(ruta, "w", encoding="ascii") as f:
-        f.write(llaves)
+    perfil.escribir_texto(ruta, llaves)
 
 
 # ---------------------------------------------------------------- mover archivos

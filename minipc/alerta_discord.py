@@ -415,6 +415,8 @@ def cmd_configurar_bot(usuario, canal_id, bot_env, ent):
     with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as f:
         json.dump(datos, f, indent=2, ensure_ascii=False)
         f.write("\n")
+        f.flush()
+        os.fsync(f.fileno())          # si se va la luz queda el de antes o el nuevo, nunca uno vacio
     os.chmod(tmp, 0o600)
     os.replace(tmp, ruta)
     print("Listo: alertas.json en modo bot (canal " + canal_id + ").")
@@ -448,6 +450,8 @@ def _escribir(ruta, texto, modo=0o644):
     tmp = ruta + ".tmp"
     with open(tmp, "w", encoding="utf-8", newline="\n") as f:
         f.write(texto)
+        f.flush()
+        os.fsync(f.fileno())
     os.chmod(tmp, modo)
     os.replace(tmp, ruta)
 

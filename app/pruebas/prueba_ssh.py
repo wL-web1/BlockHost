@@ -46,12 +46,25 @@ class Archivos(paramiko.SFTPServerInterface):
         if self.pc.sftp_mudo:
             self.pc.fin.wait(20)
         h = paramiko.SFTPHandle(flags)
+        if flags & os.O_WRONLY or flags & os.O_RDWR:
+            h.writefile = open(self._de(path), "wb", buffering=0)
+            if self.pc.disco_lleno:
+                h.write = lambda desde, datos: paramiko.SFTP_FAILURE
+            return h
         h.readfile = open(self._de(path), "rb")
         if self.pc.estropear:
             leer = h.read
             h.read = lambda desde, cuanto: (lambda d: b"\0" * len(d) if isinstance(d, bytes) else d)(leer(desde, cuanto))
         h.stat = lambda: self.stat(path)
         return h
+
+
+    def chattr(self, path, attr):
+        return paramiko.SFTP_OK
+
+    def posix_rename(self, de, a):
+        os.replace(self._de(de), self._de(a))
+        return paramiko.SFTP_OK
 
 
 class Entrada(paramiko.ServerInterface):
@@ -75,7 +88,7 @@ class Entrada(paramiko.ServerInterface):
 class PcSsh:
     def __init__(self):
         self.casa, self.fin = tempfile.mkdtemp(), threading.Event()
-        self.ordenes, self.conexiones, self.estropear, self.sftp_mudo = [], [], False, False
+        self.ordenes, self.conexiones, self.estropear, self.sftp_mudo, self.disco_lleno = [], [], False, False, False
         self.escucha = socket.create_server(("127.0.0.1", 0))
         self.puerto = self.escucha.getsockname()[1]
         threading.Thread(target=self._atender, daemon=True).start()
@@ -211,6 +224,21 @@ class PruebaSsh(unittest.TestCase):
         self.pc.estropear = True          # llega del mismo tamano, pero no es igual
         with self.assertRaisesRegex(RuntimeError, "No se pudo copiar el respaldo"):
             self.s.bajar("respaldos/r.tar.gz", destino)
+
+    def test_subir_un_programa_lo_cambia_de_golpe(self):
+        """Si se corta a la mitad, en la PC del servidor sigue el de antes."""
+        ruta = os.path.join(self.pc.casa, "x.py")
+        with open(ruta, "wb") as f:
+            f.write(b"antes")
+        self.pc.disco_lleno = True
+        with self.assertRaises(OSError):
+            self.s.escribir_bytes("x.py", b"nuevo", 0o755)
+        with open(ruta, "rb") as f:
+            self.assertEqual(f.read(), b"antes")
+        self.pc.disco_lleno = False
+        self.s.escribir_bytes("x.py", b"nuevo", 0o755)
+        with open(ruta, "rb") as f:
+            self.assertEqual(f.read(), b"nuevo")
 
     def test_bajar_no_espera_para_siempre(self):
         destino = self.poner(b"x")

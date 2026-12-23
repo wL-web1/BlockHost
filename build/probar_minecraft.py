@@ -211,7 +211,13 @@ class EnLinux(Sitio):
         return os.path.join(self.perfil.carpeta, "logs", "latest.log")
 
     def encerrado(self):
-        return "ProtectHome" in subprocess.run(["systemctl", "cat", self.servicio], capture_output=True, text=True).stdout
+        """Se mira por dentro, como root: lo que Minecraft ve en la carpeta de BlockHost. Y desde ahi no se llega por otro programa de la persona."""
+        def ver(que):
+            return subprocess.run(["systemctl", "show", self.servicio, "-p", que, "--value"], capture_output=True, text=True).stdout.strip()
+        visto = subprocess.run(["sudo", "ls", "-A", f"/proc/{ver('MainPID')}/root{os.path.join(os.path.expanduser('~'), 'BlockHost')}"], capture_output=True, text=True)
+        espacio = [subprocess.run(["sudo", "readlink", f"/proc/{p}/ns/user"], capture_output=True, text=True).stdout.strip() for p in (ver("MainPID"), "self")]
+        return "ProtectHome" in subprocess.run(["systemctl", "cat", self.servicio], capture_output=True, text=True).stdout and "nube.json" not in visto.stdout \
+            and "perfil.py" not in visto.stdout and all(espacio) and espacio[0] != espacio[1]
 
     def limpiar(self):
         subprocess.run(["sudo", "systemctl", "disable", "--now", self.servicio], capture_output=True)

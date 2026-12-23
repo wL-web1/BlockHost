@@ -6,7 +6,6 @@ deshacer_paso([orden, dato...]) se puede repetir y no falla si ese cambio no se 
 import json
 import os
 import shlex
-import shutil
 import time
 
 from consolas import abrir_puerto, cambiar_piezas
@@ -229,7 +228,7 @@ def _memoria_windows(orden, xms=None, xmx=None):
     xms, xmx = int(xms), int(xmx)
     if not 512 <= xmx <= max(1024, total - 1024) or not 256 <= xms <= xmx:
         return {"ok": False, "error": f"Esa RAM no sirve: esta PC tiene {total} MB y Windows necesita al menos 1 GB."}
-    shutil.copyfile(w.ARRANQUE, anterior)
+    w._guardar_json(anterior, a)
     w._guardar_json(w.ARRANQUE, {**a, "xms": xms, "xmx": xmx})
     return {"ok": True}
 

@@ -381,14 +381,38 @@ async function pedirPwRoot(error) {
   pw.value = "";
   return r;
 }
+// Cuanto se espera una respuesta. Lo que se pregunta a cada rato, poco: si la PC del servidor tarda, no se juntan preguntas.
+// Lo demas que solo lee, mas que lo que espera servidor.py (300 s). Lo que cambia algo o sube un archivo no se corta: seguiria haciendose sin que nadie lo sepa.
+const ESPERA = { seguido: 30000, leer: 330000 };
+const LEE_SEGUIDO = new Set(["/api/estado", "/api/despertador", "/api/proyecto", "/api/instalado", "/api/pendientes", "/api/avance", "/api/avisos", "/api/avisos/pc", "/api/avisos/eventos",
+  "/api/servidores", "/api/sesion", "/api/ping", "/api/agente/invitacion", "/api/agente/pcs", "/api/agente/bitacora", "/api/registro", "/api/botones"]);
+const TARDO = "El servidor tardó demasiado en contestar. Prueba otra vez.";
+const limiteDe = (ruta, cuerpo) => LEE_SEGUIDO.has(ruta.split("?")[0]) && !(cuerpo && Object.keys(cuerpo).length) ? ESPERA.seguido : cuerpo ? 0 : ESPERA.leer;
+// Una pregunta de cada rato que todavia no contestan no se manda otra vez: las dos reciben la misma respuesta. Tras un cambio si, porque la de antes ya no vale.
+const enCamino = new Map();
+let cambiosHechos = 0;
 async function apiReal(ruta, cuerpo) {
+  if (limiteDe(ruta, cuerpo) !== ESPERA.seguido) { if (cuerpo) cambiosHechos++; try { return await mandarPeticion(ruta, cuerpo); } finally { if (cuerpo) cambiosHechos++; } }
+  const cual = JSON.stringify([ruta, cuerpo || null, servidorAbierto || "", cambiosHechos]);
+  if (enCamino.has(cual)) return structuredClone(await enCamino.get(cual));
+  const p = mandarPeticion(ruta, cuerpo).finally(() => enCamino.delete(cual));
+  enCamino.set(cual, p);
+  return p;
+}
+async function mandarPeticion(ruta, cuerpo) {
   const op = { method: cuerpo ? "POST" : "GET", headers: { "X-Token": TOKEN || "", ...(servidorAbierto ? { "X-Servidor": servidorAbierto } : {}) } };
   if (cuerpo instanceof Blob) { op.headers["Content-Type"] = "application/octet-stream"; op.body = cuerpo; }          // un archivo va tal cual
   else if (cuerpo) { op.headers["Content-Type"] = "application/json"; op.body = JSON.stringify(cuerpo); }
-  let r;
-  try { r = await fetch(ruta, op); } catch { throw new Error("El programa se cerró. Vuelve a abrir BlockHost."); }
+  const limite = limiteDe(ruta, cuerpo), corte = new AbortController(), t = limite ? setTimeout(() => corte.abort(), limite) : 0;
+  op.signal = corte.signal;
+  let r, j;
+  try {
+    r = await fetch(ruta, op);
+    j = await r.json().catch(() => ({}));          // con el mismo limite: puede contestar y quedarse a medias
+  } catch { if (!corte.signal.aborted) throw new Error("El programa se cerró. Vuelve a abrir BlockHost."); }
+  finally { clearTimeout(t); }
+  if (corte.signal.aborted) throw Object.assign(new Error(TARDO), { tardo: true });
   servidorVisto = r.headers.get("X-Servidor") || servidorVisto;
-  const j = await r.json().catch(() => ({}));
   if (r.status === 409 && j.error === "otro_servidor") { otroServidor(); throw new Error("Se abrió otro servidor."); }
   if (r.status === 423) { Pin.pedir(); throw new Error("Escribe tu PIN."); }
   if (r.status === 401 && j.error === "sin_sesion") { if (sesionActiva) sesionTerminada("La sesión se cerró. Vuelve a entrar."); throw new Error("Sin sesion"); }

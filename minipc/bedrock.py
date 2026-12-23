@@ -202,11 +202,7 @@ def _apuntes(p):
 
 
 def _apuntar(p, **cambios):
-    os.makedirs(p.datos, exist_ok=True)
-    ruta = os.path.join(p.datos, "bedrock.json")
-    with open(ruta + ".nuevo", "w", encoding="utf-8") as f:
-        json.dump({"version": 1, **_apuntes(p), **cambios}, f)
-    os.replace(ruta + ".nuevo", ruta)
+    perfil.escribir_json(os.path.join(p.datos, "bedrock.json"), {"version": 1, **_apuntes(p), **cambios})
 
 
 def configurar(srv, tipo, puerto):
