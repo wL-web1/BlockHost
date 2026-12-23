@@ -56,7 +56,7 @@ SIN_SESION = ("/api/ping", "/api/sesion", "/api/actualizacion", "/api/proyecto",
 ACCIONES = {*S.ACCIONES_VARIOS, "servicio", "whitelist", "rol", "modo_jugador", "rcon", "mensaje", "expulsar", "teleport", "respaldo_ahora", "borrar_respaldo",
             "copiar_respaldo", "restaurar", "opciones_respaldos", "lugares_respaldos", "opciones_windows", "firewall_windows", "despertador", "seguir_despierto", "horarios", "puerto_bedrock", "abrir_guia_consolas", "aceptar_eula", "energia", "matar", "prioridad",
             "regla", "arreglar", "password", "nombre_mensajes", "ajustes_vivo", "lista_mundo", "mundo_renombrar", "mundo_borrar", "mundo_duplicar", "mundo_traer", "datapack_agregar", "datapack_estado", "datapack_quitar", "preparar_mundo", "archivo_guardar", "archivo_deshacer",
-            "mod_borrar", "mods_actualizar", "reparar_java", "pendientes_aplicar", "pendientes_quitar", "instalar_servidor", "cambiar_version", "abrir_pagina_blockhost", "reiniciar_actualizacion", "actualizar_solo", "descargar_actualizacion", "paso", "abrir_tunel",
+            "mod_borrar", "mods_actualizar", "reparar_java", "tunel_instalar", "pendientes_aplicar", "pendientes_quitar", "instalar_servidor", "cambiar_version", "abrir_pagina_blockhost", "reiniciar_actualizacion", "actualizar_solo", "descargar_actualizacion", "paso", "abrir_tunel",
             "afuera_permiso", "nombre_fijo", "abrir_nombre_fijo", "boton", "botones_guardar", "avisos_guardar", "avisos_probar",
             *S.CON_REINICIO}
 
@@ -213,7 +213,7 @@ class Panel:
     """Un BlockHost de mentira con su estado en memoria. Se usa con `with` o con cerrar()."""
     ahora = AHORA
 
-    def __init__(self, modo="windows", servidor="prendido", registro=None, problemas=None, libre="", vacio=False, guardados=(), linux=None, actualizacion=None, pendientes=(), puerto=0, otra_red=False, permiso="dueno", pide=False, vencida=False, privada=False, fluidez="bien", sin_internet=False, paso="cerrado", pin=None, quieren=(), afuera="si", fijo=None, casa_antes="", tipo="fabric", novedades=(), con_modpack=False, varios=False, trabajo=None, bedrock=None, botones=(), discord=False, guia=False, preparar=None, fabric_viejo=False, dormir_en=None, medida=()):
+    def __init__(self, modo="windows", servidor="prendido", registro=None, problemas=None, libre="", instalable=False, vacio=False, guardados=(), linux=None, actualizacion=None, pendientes=(), puerto=0, otra_red=False, permiso="dueno", pide=False, vencida=False, privada=False, fluidez="bien", sin_internet=False, paso="cerrado", pin=None, quieren=(), afuera="si", fijo=None, casa_antes="", tipo="fabric", novedades=(), con_modpack=False, varios=False, trabajo=None, bedrock=None, botones=(), discord=False, guia=False, preparar=None, fabric_viejo=False, dormir_en=None, medida=()):
         self.fabric_viejo = fabric_viejo
         self.preparar = {"tamano": "mediano", "mundo": "world", "pedido": "correr", "estado": "avanza", "pct": 34.6, "falta_s": 2160, "motivo": "", **preparar} if preparar else None
         if modo not in MODOS or servidor not in SERVIDOR:
@@ -267,7 +267,7 @@ class Panel:
                          "mensajes": [] if vacio else [{"id": "0000000a", "hora": "18:00", "texto": "Hoy a las 8 hay evento en la arena"}], "emisor": "Servidor"}
         self.bedrock = {"puesto": False, "floodgate": False, "puerto": 19132, "archivo": "config/Geyser-Fabric/config.yml", "version": "1.21.11", "mods": tipo not in ("paper", "vanilla"), "abierto": False, "puede": True,
                         "motivo": "", "sin_revisar": False, "novedad": False, "casa": "192.168.1.50", "windows": modo == "windows"}
-        self.tunel, self.tunel_contesta = {"puesto": False, "prendido": False, "unido": False}, True
+        self.tunel, self.tunel_contesta = {"puesto": False, "prendido": False, "unido": False, "instalable": instalable}, True
         if tipo == "vanilla":
             self.bedrock.update(puede=False, motivo="Vanilla no deja instalar lo que hace falta. Crea otro servidor con plugins o con mods.")
         self.bedrock.update(bedrock or {})
@@ -748,6 +748,9 @@ class Panel:
 
     def _a_afuera_permiso(self, d):
         self.afuera_si = d["si"]
+
+    def _a_tunel_instalar(self, d):
+        self.tunel = {**self.tunel, "puesto": True, "instalable": False}
 
     def _a_paso(self, d):
         self.paso, self.entrada = "abierto" if d["abrir"] else "cerrado", self.libre if d.get("otra") else "25565"

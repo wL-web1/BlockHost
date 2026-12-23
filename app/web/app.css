@@ -664,6 +664,8 @@ td.cmd { max-width: 300px; overflow: hidden; text-overflow: ellipsis; color: var
 .opcion-red { display: flex; flex-direction: column; gap: var(--e-2); padding: var(--e-4); background: var(--sup2); border-radius: var(--r-ctl); }
 .opcion-red .lista-simple { margin: 0; }
 .opcion-red .pie-cat { margin-top: auto; }
+.botones-tunel { display: flex; flex-wrap: wrap; gap: var(--e-3); }
+.botones-tunel > .fila-tunel { flex: 1; }
 .pasos-tunel { display: flex; flex-direction: column; gap: var(--e-4); margin: 0; padding: 0; list-style: none; }
 .paso-tunel { display: flex; gap: var(--e-3); }
 .paso-tunel > .columna { flex: 1; min-width: 0; }

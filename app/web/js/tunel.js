@@ -1,6 +1,7 @@
 /* El tunel de playit.gg: uno para PC y otro para celular o consola. Que pasos ya estan los dice la PC del servidor (minipc/tunel.py) */
 "use strict";
 
+const MIRAR_TUNEL_MS = 5000;
 const Tunel = {
   nota: "Túnel de playit.gg",
   para: cel => cel ? "Bedrock (por internet)" : "Java (por internet)",
@@ -12,9 +13,36 @@ const Tunel = {
     const ya = this.hay(p, cel);
     let e = {};
     if (!ya) e = await api("/api/tunel").catch(() => ({}));          // sin saberlo, los pasos salen sin marcar
-    const guia = () => [el("ol", { class: "pasos-tunel" }, this.pasos(cel, e))];
+    const guia = () => [this.guia(cel, e)];
     if (ya) return [this.probado = el("div", { class: "columna" }, this.listo(ya, cel)), masDetalles("Usar otro túnel", ...guia())];
     return guia();
+  },
+  // los pasos se marcan solos mientras se ven; lo que ya se escribio no se borra
+  guia(cel, e) {
+    const lista = el("ol", { class: "pasos-tunel" }), avance = el("div", { class: "columna" }), campo = this.campo(cel);
+    let visto = null, montada = false;
+    const poner = d => {
+      if (JSON.stringify(d) === visto) return;
+      visto = JSON.stringify(d);
+      const escribia = document.activeElement === campo;
+      vaciar(lista, this.pasos(cel, d, campo, () => this.instalar(avance, lista, mirar)));
+      if (escribia) campo.focus({ preventScroll: true });
+    };
+    const mirar = async () => poner(await api("/api/tunel").catch(() => JSON.parse(visto)));
+    const vuelta = async () => {
+      if (montada && !lista.isConnected) return;          // ya se cambio de pantalla
+      montada = montada || lista.isConnected;
+      if (lista.checkVisibility() && !document.hidden) await mirar();
+      setTimeout(vuelta, MIRAR_TUNEL_MS);
+    };
+    poner(e);
+    setTimeout(vuelta, MIRAR_TUNEL_MS);
+    return el("div", { class: "columna" }, avance, lista);
+  },
+  campo: cel => el("input", { type: "text", maxlength: "100", placeholder: cel ? "nombre.tun.ply.gg" : "nombre.joinmc.link", "aria-label": "Dirección del túnel", spellcheck: "false", autocapitalize: "off" }),
+  async instalar(avance, lista, mirar) {
+    await sinTocar([...lista.querySelectorAll(".btn")], () => conAvance(avance, "Instalando playit.gg...", "Si Windows pide permiso, acepta en la PC del servidor.", hacer({ tipo: "tunel_instalar" })));
+    await mirar();
   },
   listo(d, cel, r) {
     const b = boton("Probar", "red", "mini pide-revisar", () => this.probar(d, cel));
@@ -27,12 +55,12 @@ const Tunel = {
     decir(r.texto);
   },
   // cada paso: titulo, que hacer, su boton y si ya esta hecho
-  pasos(cel, e) {
+  pasos(cel, e, campo, instalar) {
     const puerto = String(cel ? (PAGINAS.invitar.bedrock || {}).puerto || 19132 : puertoJuego());
-    const campo = el("input", { type: "text", maxlength: "100", placeholder: cel ? "nombre.tun.ply.gg" : "nombre.joinmc.link", "aria-label": "Dirección del túnel", spellcheck: "false", autocapitalize: "off" });
     const enlace = (texto, pagina) => boton(texto, "enlace", "mini gris", () => this.abrir(pagina));
     const lista = [
-      ["Instala playit.gg en la PC del servidor", "Es gratis. Descárgalo, ábrelo y termina de instalarlo.", enlace("Descargar playit.gg", "bajar"), e.puesto],
+      ["Instala playit.gg en la PC del servidor", e.instalable ? "Es gratis. Windows lo baja y pide permiso en esa PC. Al instalarlo aceptas las condiciones de playit.gg." : "Es gratis. Descárgalo, ábrelo y termina de instalarlo.",
+        e.instalable ? [enlace("Descargarlo yo", "bajar"), boton("Instalar playit.gg", "descarga", "mini solo-dueno", instalar)] : enlace("Descargar playit.gg", "bajar"), e.puesto],
       ["Crea tu cuenta", "En su página, con tu correo. También es gratis.", enlace("Crear cuenta", "cuenta"), e.unido],
       ["Une esta PC a tu cuenta", "Abre playit en la PC del servidor. Te da un enlace: ábrelo con tu cuenta y acepta.", null, e.unido],
       ["Crea el túnel", cel ? "Toca New tunnel, elige Minecraft Bedrock (NetherNet) y marca la casilla que dice que es experimental." : `Elige tu PC y Minecraft Java. Deja el puerto ${puerto} y toca Create tunnel.`, enlace("Ver mis túneles", "tuneles")],
@@ -41,7 +69,7 @@ const Tunel = {
     ].filter(Boolean);
     return lista.map(([titulo, texto, accion, hecho], i) => el("li", { class: "paso-tunel" + (hecho ? " hecho" : "") },
       el("span", { class: "paso-num", "aria-hidden": "true" }, hecho ? ico("check") : String(i + 1)),
-      el("div", { class: "columna" }, el("b", {}, titulo), hecho ? el("p", { class: "muted peq" }, "Ya está.") : [el("p", { class: "muted peq" }, texto), accion ? el("div", {}, accion) : null])));
+      el("div", { class: "columna" }, el("b", {}, titulo), hecho ? el("p", { class: "muted peq" }, "Ya está.") : [el("p", { class: "muted peq" }, texto), accion ? el("div", { class: "botones-tunel" }, accion) : null])));
   },
   async guardar(campo, cel) {
     const m = campo.value.trim().toLowerCase().match(/^([a-z0-9-]+(?:\.[a-z0-9-]+)+)(?::(\d{1,5}))?$/);

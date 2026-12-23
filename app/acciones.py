@@ -28,7 +28,7 @@ from nucleo import (
 import nombre_fijo
 from ordenes import TIMEOUT_SERVICIO_S, _gm, _ints, _jugador, _lista_agregar, _lista_blanca_activa, _lista_quitar, _mc, _mc_windows, _num, _rcon, _texto, escribir_en_servidor
 import progreso
-from paso import cambiar_nombre, cambiar_paso, pagina_tunel
+from paso import cambiar_nombre, cambiar_paso, instalar_tunel, pagina_tunel
 from red import _wol, red_casa
 from respaldos import cambiar_lugares, poner_opciones, traer_de
 from seguridad import ARREGLOS, arreglar_windows
@@ -88,6 +88,8 @@ def accion(d):
     if tipo == "abrir_nombre_fijo":
         abrir_url(nombre_fijo.pagina(d.get("pagina")))
         return 0, "Abriendo la página..."
+    if tipo == "tunel_instalar":
+        return instalar_tunel()
     if tipo == "abrir_tunel":
         abrir_url(pagina_tunel(d.get("pagina", "bajar")))
         return 0, "Abriendo la página de playit.gg..."

@@ -1,6 +1,10 @@
 // Mensajes del programa (servidor.py, agente.py, minipc/...) en portugues de Brasil.
 // Las claves y los patrones son los mismos de en-servidor.js. Ver docs/TRADUCIR.md.
 IDIOMAS.agregar("pt", {
+  "Esto solo se puede cuando el servidor está en una PC con Windows.": "Isto só dá quando o servidor está em um PC com Windows.",
+  "playit.gg quedó instalado.": "O playit.gg foi instalado.",
+  "playit.gg no se instaló. Descárgalo tú desde su página.": "O playit.gg não foi instalado. Baixe você mesmo na página dele.",
+  "Instaló playit.gg": "Instalou o playit.gg",
   "No se pudo programar la entrada. Prueba otra vez.": "Não foi possível programar a entrada. Tente de novo.",
   "Tienes dos routers, uno detrás del otro, y BlockHost solo puede abrir uno. Usa un túnel.": "Você tem dois roteadores, um atrás do outro, e o BlockHost só pode abrir um. Use um túnel.",
   "Tu router no tiene internet. Prueba otra vez cuando vuelva.": "Seu roteador está sem internet. Tente de novo quando voltar.",

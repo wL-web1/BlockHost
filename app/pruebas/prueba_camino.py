@@ -66,6 +66,29 @@ class PruebaCamino(pi.ConNavegador):
             self.assertEqual(p.enviadas("/api/accion"), [{"tipo": "paso", "abrir": True, "otra": True}])
             g.p.locator("#panelInvitar .dir-valor", has_text=p.casa + ":25566").wait_for()
 
+    def test_playit_se_instala_con_un_boton_y_el_paso_se_marca(self):
+        with self.abrir("proveedor") as (p, g):
+            p.tunel = {**p.tunel, "instalable": True}
+            g.p.evaluate("PAGINAS.invitar.revisar()")
+            g.p.locator(CAJA + " .btn", has_text="Usar un túnel").click()
+            paso = g.p.locator(CAJA + " .paso-tunel").first
+            self.assertEqual([t.strip() for t in paso.locator(".btn").all_inner_texts()], ["Descargarlo yo", "Instalar playit.gg"])
+            self.assertEqual(g.problemas(), [])
+            paso.locator(".btn", has_text="Instalar playit.gg").click()
+            g.p.locator(CAJA + " .paso-tunel.hecho").first.wait_for()
+            self.assertEqual(p.enviadas("/api/accion"), [{"tipo": "tunel_instalar"}])
+            self.assertTrue(g.p.locator(CAJA + " .pasos-tunel").is_visible(), "los pasos se cerraron")
+
+    def test_los_pasos_se_marcan_solos_sin_borrar_lo_escrito(self):
+        with self.abrir("proveedor") as (p, g):
+            g.p.locator(CAJA + " .btn", has_text="Usar un túnel").click()
+            campo = g.p.locator(CAJA + " .pasos-tunel input")
+            campo.fill("primos.joinmc")
+            p.tunel = {**p.tunel, "puesto": True, "unido": True}
+            g.p.locator(CAJA + " .paso-tunel.hecho").nth(2).wait_for(timeout=15000)
+            self.assertEqual(campo.input_value(), "primos.joinmc")
+            self.assertTrue(campo.evaluate("e => e === document.activeElement"), "el foco se perdio")
+
     def test_sin_internet_no_se_borra_la_direccion_de_los_amigos(self):
         for estado, queda in (("sin_internet", True), ("sin_router", True), ("dos_routers", False), ("proveedor", False)):
             with self.subTest(estado), self.abrir("abierto") as (p, g):

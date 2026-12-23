@@ -36,6 +36,23 @@ class PruebaTunelApp(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, "playit.gg"):
             self.probar({"direccion": "a.joinmc.link"}, "Traceback")
 
+    def test_instalar_dice_como_quedo(self):
+        for salida, codigo, dice in (('{"ok": true, "motivo": ""}', 0, "quedó instalado"), ('{"ok": false, "motivo": "no_quedo"}', 1, "Descárgalo tú"),
+                                     ('{"ok": false, "motivo": "sin_tienda"}', 1, "Descárgalo tú")):
+            sesion = mock.Mock(modo="windows")
+            sesion.ejecutar.return_value = (0, salida, "")
+            with self.subTest(salida), mock.patch.object(paso, "SESION", sesion), mock.patch.object(paso, "anotar"):
+                r = paso.instalar_tunel()
+                self.assertEqual((r[0], dice in r[1]), (codigo, True))
+                self.assertEqual(sesion.ejecutar.call_args.args[0], "python3 ~/BlockHost/tunel.py instalar")
+
+    def test_instalar_es_solo_en_windows_y_del_dueno(self):
+        with mock.patch.object(paso, "SESION", mock.Mock(modo="remoto")) as sesion, self.assertRaises(ValueError):
+            paso.instalar_tunel()
+        sesion.ejecutar.assert_not_called()
+        self.assertFalse(permisos.puede("ayudante", "/api/accion", "tunel_instalar"))
+        self.assertTrue(permisos.puede("dueno", "/api/accion", "tunel_instalar"))
+
     def test_solo_paginas_de_playit(self):
         for url in paso.TUNEL_URLS.values():
             self.assertTrue(url.startswith("https://playit.gg/"))

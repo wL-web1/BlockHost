@@ -23,6 +23,7 @@ def respuesta_srv(nombre, host, puerto):
 
 
 class PruebaPasos(unittest.TestCase):
+    tienda = None
     def ver(self, corriendo=False, toml=None, programa=False):
         with tempfile.TemporaryDirectory() as tmp:
             exe, clave = os.path.join(tmp, "playit"), os.path.join(tmp, "playit.toml")
@@ -32,15 +33,15 @@ class PruebaPasos(unittest.TestCase):
                 with open(clave, "w", encoding="utf-8") as f:
                     f.write(toml)
             with mock.patch.object(T, "_carpetas", lambda: ([exe], [clave])), mock.patch.object(T, "_corriendo", lambda: corriendo), \
-                    mock.patch.object(T.shutil, "which", lambda n: None):
+                    mock.patch.object(T.shutil, "which", lambda n: None), mock.patch.object(T, "_tienda", lambda: self.tienda):
                 return T.ver()
 
     def test_cada_paso_segun_lo_que_hay(self):
         clave = 'secret_key = "abcdef0123456789"'
-        self.assertEqual(self.ver(), {"puesto": False, "prendido": False, "unido": False})
-        self.assertEqual(self.ver(programa=True), {"puesto": True, "prendido": False, "unido": False})
-        self.assertEqual(self.ver(corriendo=True), {"puesto": True, "prendido": True, "unido": False})
-        self.assertEqual(self.ver(corriendo=True, toml=clave), {"puesto": True, "prendido": True, "unido": True})
+        self.assertEqual(self.ver(), {"puesto": False, "prendido": False, "unido": False, "instalable": False})
+        self.assertEqual(self.ver(programa=True), {"puesto": True, "prendido": False, "unido": False, "instalable": False})
+        self.assertEqual(self.ver(corriendo=True), {"puesto": True, "prendido": True, "unido": False, "instalable": False})
+        self.assertEqual(self.ver(corriendo=True, toml=clave), {"puesto": True, "prendido": True, "unido": True, "instalable": False})
         self.assertEqual(self.ver(corriendo=True, toml="secret_key = ''")["unido"], False)
 
     def test_la_clave_nunca_sale(self):
@@ -49,6 +50,50 @@ class PruebaPasos(unittest.TestCase):
     def test_una_clave_que_no_se_puede_leer_no_se_inventa(self):
         with mock.patch("builtins.open", side_effect=PermissionError):
             self.assertIsNone(T._con_clave(["/etc/playit/playit.toml"]))
+
+
+class PruebaInstalar(unittest.TestCase):
+    """El boton usa el instalador de programas de Windows (winget): BlockHost no baja ni trae playit."""
+
+    def instalar(self, puesto=(False, True), tienda="C:/w/winget.exe", falla=None, codigo=0):
+        estados = [{"puesto": p} for p in puesto]
+        with mock.patch.object(T, "_tienda", lambda: tienda), mock.patch.object(T, "ver", lambda: estados.pop(0) if len(estados) > 1 else estados[0]), \
+                mock.patch.object(T.subprocess, "run", return_value=mock.Mock(returncode=codigo, stdout=b"detalle"), side_effect=falla) as correr:
+            return T.instalar(), correr
+
+    def test_pide_ese_programa_y_ninguno_mas(self):
+        r, correr = self.instalar()
+        self.assertEqual(r, {"ok": True, "motivo": ""})
+        orden = correr.call_args.args[0]
+        self.assertEqual(orden[:6], ["C:/w/winget.exe", "install", "--id", "DevelopedMethods.playit", "--exact", "--source"])
+        self.assertEqual(orden[6], "winget")
+        self.assertNotIn("shell", correr.call_args.kwargs)
+
+    def test_si_ya_esta_no_hace_nada(self):
+        r, correr = self.instalar(puesto=(True,))
+        self.assertEqual(r, {"ok": True, "motivo": ""})
+        correr.assert_not_called()
+
+    def test_cuenta_lo_que_quedo_y_no_lo_que_dijo(self):
+        self.assertEqual(self.instalar(puesto=(False,))[0], {"ok": False, "motivo": "no_quedo"})          # dijo que si, pero no esta
+        self.assertTrue(self.instalar(codigo=5)[0]["ok"])                                                  # dijo que no, pero ya estaba puesto
+
+    def test_sin_tienda_o_si_falla(self):
+        self.assertEqual(self.instalar(tienda=None)[0], {"ok": False, "motivo": "sin_tienda"})
+        for falla in (OSError("x"), T.subprocess.TimeoutExpired("x", 1)):
+            with self.subTest(falla):
+                self.assertEqual(self.instalar(puesto=(False,), falla=falla)[0], {"ok": False, "motivo": "no_quedo"})
+
+    def test_ver_dice_si_se_puede(self):
+        with mock.patch.object(T, "_corriendo", lambda: False), mock.patch.object(T, "_con_clave", lambda r: False), mock.patch.object(T, "_carpetas", lambda: ([], [])), \
+                mock.patch.object(T.shutil, "which", lambda n: None):
+            for tienda, puede in (("C:/w/winget.exe", True), (None, False)):
+                with mock.patch.object(T, "_tienda", lambda t=tienda: t):
+                    self.assertEqual(T.ver()["instalable"], puede)
+
+    def test_en_linux_no_hay_tienda(self):
+        with mock.patch.object(T.os, "name", "posix"):
+            self.assertIsNone(T._tienda())
 
 
 class PruebaProbar(unittest.TestCase):

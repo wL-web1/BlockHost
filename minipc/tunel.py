@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 """El tunel de playit.gg: que pasos ya estan hechos en esta PC, y si una direccion de verdad deja entrar.
 
-  tunel.py ver                                    {"puesto", "prendido", "unido"}: si / no / null (no se sabe)
+  tunel.py ver                                    {"puesto", "prendido", "unido", "instalable"}: si / no / null (no se sabe)
+  tunel.py instalar                               {"ok": true|false, "motivo": ""|"sin_tienda"|"no_quedo"}   (solo Windows, con winget)
   tunel.py probar java|bedrock DIRECCION [PUERTO]  {"contesta": true|false, "motivo": ""|"no_existe"|"de_casa"|"callada"}
 
-No se instala nada, y de playit.gg nunca se imprime su clave: solo si ya la tiene.
+De playit.gg nunca se imprime su clave: solo si ya la tiene.
 """
 import ipaddress
 import json
@@ -24,6 +25,8 @@ DIRECCION = re.compile(r"(?=.{4,100}\Z)[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0
 JAVA, BEDROCK = perfil.PUERTO, perfil.PUERTO_BEDROCK
 CLAVE = re.compile(r"(?m)^\s*secret_key\s*=\s*[\"']?\w{8}")
 SIN_VENTANA = 0x08000000 if os.name == "nt" else 0
+PROGRAMA = "DevelopedMethods.playit"          # como se llama en winget; lo publica playit.gg, firmado
+INSTALAR_S = 600
 DNS_DE_RESPALDO = ("1.1.1.1", "8.8.8.8")
 SRV, PREGUNTA = 33, 0x2B1C
 MAGIA = bytes.fromhex("00ffff00fefefefefdfdfdfd12345678")          # la marca de los mensajes de Minecraft Bedrock
@@ -76,7 +79,34 @@ def ver():
     programas, claves = _carpetas()
     prendido, unido = _corriendo(), _con_clave(claves)
     puesto = bool(prendido or unido or shutil.which("playit") or any(os.path.isfile(p) for p in programas))
-    return {"puesto": puesto, "prendido": prendido, "unido": unido if puesto else False}
+    return {"puesto": puesto, "prendido": prendido, "unido": unido if puesto else False, "instalable": not puesto and _tienda() is not None}
+
+
+# ---------------------------------------------------------------- instalarlo
+def _tienda():
+    """El instalador de programas que trae Windows (winget), o None. Es un alias: isfile puede decir que no aunque funcione."""
+    if os.name != "nt" or not os.environ.get("LOCALAPPDATA"):
+        return None
+    ruta = os.path.join(os.environ["LOCALAPPDATA"], "Microsoft", "WindowsApps", "winget.exe")
+    return ruta if os.path.lexists(ruta) else None
+
+
+def instalar():
+    """Windows lo baja de su catalogo, comprueba su huella y pide permiso en su propia ventana."""
+    if ver()["puesto"]:
+        return {"ok": True, "motivo": ""}
+    tienda = _tienda()
+    if not tienda:
+        return {"ok": False, "motivo": "sin_tienda"}
+    try:
+        r = subprocess.run([tienda, "install", "--id", PROGRAMA, "--exact", "--source", "winget", "--silent", "--accept-source-agreements",
+                            "--accept-package-agreements", "--disable-interactivity"],
+                           stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=INSTALAR_S, creationflags=SIN_VENTANA)
+        if r.returncode:
+            print(f"winget {r.returncode}: {r.stdout.decode('utf-8', 'replace').strip()[-200:]}", file=sys.stderr)
+    except (OSError, subprocess.SubprocessError) as e:
+        print(f"winget: {type(e).__name__}", file=sys.stderr)
+    return {"ok": True, "motivo": ""} if ver()["puesto"] else {"ok": False, "motivo": "no_quedo"}          # cuenta lo que quedo, no lo que dijo
 
 
 # ---------------------------------------------------------------- probar una direccion
@@ -186,11 +216,13 @@ def probar(tipo, direccion, puerto=None):
 def main(args):
     if args == ["ver"]:
         return ver()
+    if args == ["instalar"]:
+        return instalar()
     if len(args) in (3, 4) and args[0] == "probar" and args[1] in ("java", "bedrock") and DIRECCION.match(args[2]):
         puerto = args[3] if len(args) == 4 else ""
         if not puerto or (puerto.isdigit() and 1 <= int(puerto) <= 65535):
             return probar(args[1], args[2], int(puerto) if puerto else None)
-    print("Uso: tunel.py ver | probar java|bedrock DIRECCION [PUERTO]", file=sys.stderr)
+    print("Uso: tunel.py ver | instalar | probar java|bedrock DIRECCION [PUERTO]", file=sys.stderr)
     return None
 
 

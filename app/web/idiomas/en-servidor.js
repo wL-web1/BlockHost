@@ -3,6 +3,10 @@
 // Patrones: el primero que coincide gana; $1 copia el grupo, $t1 lo traduce tambien.
 IDIOMAS.agregar("en", {
   // encabezados de los mensajes largos (se traducen linea por linea)
+  "Esto solo se puede cuando el servidor está en una PC con Windows.": "This only works when the server is on a Windows PC.",
+  "playit.gg quedó instalado.": "playit.gg is installed.",
+  "playit.gg no se instaló. Descárgalo tú desde su página.": "playit.gg wasn't installed. Download it yourself from its page.",
+  "Instaló playit.gg": "Installed playit.gg",
   "No se pudo programar la entrada. Prueba otra vez.": "The way in could not be scheduled. Try again.",
   "Tienes dos routers, uno detrás del otro, y BlockHost solo puede abrir uno. Usa un túnel.": "You have two routers, one behind the other, and BlockHost can only open one. Use a tunnel.",
   "Tu router no tiene internet. Prueba otra vez cuando vuelva.": "Your router has no internet. Try again when it's back.",

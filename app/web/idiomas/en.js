@@ -4,6 +4,11 @@
 "use strict";
 // selector de idioma (Ajustes > Apariencia y pantallas de entrada)
 IDIOMAS.agregar("en", {
+  "Es gratis. Windows lo baja y pide permiso en esa PC. Al instalarlo aceptas las condiciones de playit.gg.": "It's free. Windows downloads it and asks for permission on that PC. By installing it you accept playit.gg's terms.",
+  "Descargarlo yo": "Download it myself",
+  "Instalar playit.gg": "Install playit.gg",
+  "Instalando playit.gg...": "Installing playit.gg...",
+  "Si Windows pide permiso, acepta en la PC del servidor.": "If Windows asks for permission, accept on the server's PC.",
   "Tus amigos": "Your friends",
   "Internet": "Internet",
   "Tu compañía": "Your provider",

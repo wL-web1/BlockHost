@@ -52,7 +52,7 @@ ACCIONES = {
     BOTONES: {"boton"},
     DUENO: {"servidor_crear", "servidor_nombrar", "servidor_borrar", "instalar_servidor", "cambiar_version", "reparar_java", "aceptar_eula", "loader_actualizar", "memoria_servidor", "ajustes_todos",
             "mod_borrar", "mods_restaurar", "mundo_borrar", "restaurar", "borrar_respaldo", "opciones_respaldos", "botones_guardar", "nombre_mensajes",
-            "paso", "bedrock", "puerto_bedrock", "firewall_windows", "opciones_windows", "energia", "password", "arreglar", "matar", "prioridad",
+            "paso", "tunel_instalar", "bedrock", "puerto_bedrock", "firewall_windows", "opciones_windows", "energia", "password", "arreglar", "matar", "prioridad",
             "avisos_guardar", "avisos_probar", "actualizar_blockhost", "lugares_respaldos", "nombre_fijo", "afuera_permiso",
             "archivo_guardar", "archivo_deshacer", "datapack_agregar", "datapack_estado", "datapack_quitar", "preparar_mundo",
             # de cada PC, sin pasar por el agente
@@ -62,7 +62,7 @@ _GRUPO_RUTA = {r: g for g, rutas in RUTAS.items() for r in rutas}
 _GRUPO_ACCION = {a: g for g, acciones in ACCIONES.items() for a in acciones}
 # lo que queda escrito en "Quien hizo que": tipo -> (frase, dato que la acompana)
 FRASES = {
-    "paso": ("Abrió o cerró la entrada para amigos", None),
+    "paso": ("Abrió o cerró la entrada para amigos", None), "tunel_instalar": ("Instaló playit.gg", None),
     "servidor_abrir": ("Abrió otro servidor", "servidor"), "servidor_crear": ("Creó otro servidor", "nombre"),
     "servidor_nombrar": ("Cambió el nombre del servidor", "nombre"), "servidor_borrar": ("Borró un servidor", "servidor"),
     "servicio": ("Cambió el servidor", "accion"), "mensaje": ("Mandó un mensaje", None), "expulsar": ("Expulsó a un jugador", "nombre"),

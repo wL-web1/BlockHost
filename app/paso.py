@@ -117,8 +117,8 @@ def mantener_paso():
 
 
 # ------------------------------------------------------------ el tunel de playit.gg (minipc/tunel.py)
-def _tunel(*orden):
-    _, out, err = SESION.ejecutar("python3 ~/BlockHost/tunel.py " + " ".join(orden), timeout=60)
+def _tunel(*orden, timeout=60):
+    _, out, err = SESION.ejecutar("python3 ~/BlockHost/tunel.py " + " ".join(orden), timeout=timeout)
     try:
         return json.loads(out)
     except ValueError as e:
@@ -129,6 +129,15 @@ def _tunel(*orden):
 def ver_tunel():
     """Que pasos ya estan hechos en la PC del servidor: {"puesto", "prendido", "unido"}"""
     return _tunel("ver")
+
+
+def instalar_tunel():
+    """El boton "Instalar playit.gg". La cuenta y el tunel los crea la persona en la pagina de playit."""
+    if SESION.modo != "windows":
+        raise ValueError("Esto solo se puede cuando el servidor está en una PC con Windows.")
+    r = _tunel("instalar", timeout=660)
+    anotar(f"instalar playit.gg -> {r['motivo'] or 'ok'}")
+    return (0, "playit.gg quedó instalado.") if r["ok"] else (1, "playit.gg no se instaló. Descárgalo tú desde su página.")
 
 
 def probar_tunel(d):
