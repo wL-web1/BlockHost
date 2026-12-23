@@ -33,7 +33,7 @@ const LUGARES_BUSCADOR = {
   "ajustes/barras": ["lista", "Menú y barras", "ocultar secciones, ordenar el menú, mover el menú abajo o arriba, quitar del menú, nombres de los iconos, barra de la izquierda, barra de arriba, franja de abajo, quitar la franja, hora, botón buscar, prender y apagar arriba, procesador, memoria, jugadores"],
   "ajustes/tarjetas": ["inicio", "Piezas de Inicio", "ordenar inicio, quitar tarjetas, agregar tarjetas, accesos rápidos, tamaño y ancho de las tarjetas, último respaldo, mundo, ayudantes conectados"],
   "ajustes/botones": ["enviar", "Tus botones", "crear un botón, comandos rápidos, atajos, macros"],
-  "ajustes/copia": ["descarga", "Guardar y traer", "exportar, importar, copiar mi personalización a otra pc, volver a como venía, restablecer"],
+  "ajustes/temas": ["descarga", "Temas", "guardar y traer, exportar, importar, compartir mi tema, blocktheme, copiar mi personalización a otra pc, volver a como venía, restablecer"],
   "ajustes/avisos": ["campana", "Avisos", "discord, notificaciones"],
   "ajustes/seguridad": ["seguridad", "Seguridad", "pin, bloquear, contraseña, revisar"],
   "ajustes/sesion": ["enlace", "Conexión", "cambiar de servidor, salir, actualizar blockhost, versión de blockhost"],

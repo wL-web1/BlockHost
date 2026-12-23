@@ -84,7 +84,7 @@ const Piezas = {
   problemas(d) {
     if (!esObjeto(d)) return ["Lo de las piezas no se puede leer."];
     const mal = Object.keys(d).filter(k => !Object.hasOwn(PIEZAS_NORMAL, k)).map(k => `Trae algo que BlockHost no conoce: ${k.slice(0, 40)}.`);
-    const corto = x => typeof x === "string" && x.length <= 40, tam = x => TAMANOS_PIEZA.some(([t]) => t === x);
+    const corto = x => typeof x === "string" && /^[a-z0-9-]{1,40}$/.test(x), tam = x => TAMANOS_PIEZA.some(([t]) => t === x);
     for (const z of Object.keys(PIEZAS_NORMAL)) if (Object.hasOwn(d, z)) {
       const bien = Array.isArray(d[z]) && d[z].length <= 60 && d[z].every(x => z === "inicio" ? Array.isArray(x) && x.length === 2 && corto(x[0]) && tam(x[1]) : corto(x));
       if (!bien) mal.push("Lo de las piezas no se puede leer.");

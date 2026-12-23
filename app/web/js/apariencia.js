@@ -17,13 +17,13 @@ const Apariencia = {
     return OPCIONES_APARIENCIA[clave].some(([x]) => x === v) ? v : this.normal[clave];
   },
   esNormal() { return Object.keys(this.normal).every(c => this.de(c) === this.normal[c]) && Gustos.esNormal("apariencia"); },
-  aplicar() {
+  aplicarCuerpo() {
     for (const c of Object.keys(this.normal)) {
       const v = this.de(c);
       if (v === this.normal[c] || c === "aero" && this.de("estilo") !== "cielo") delete document.body.dataset[c]; else document.body.dataset[c] = v;
     }
-    this.alCambiar.forEach(f => f());
   },
+  aplicar() { this.aplicarCuerpo(); this.alCambiar.forEach(f => f()); },
   poner(clave, v) {
     if (v === this.normal[clave]) localStorage.removeItem(clave); else localStorage.setItem(clave, v);
     this.aplicar();

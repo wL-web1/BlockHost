@@ -5,11 +5,8 @@ archivo y traerlo en otra PC. Lo que no se puede quitar (logo y nombre, Inicio y
 import itertools
 import json
 import os
-import random
 import sys
-import tempfile
 import unittest
-from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -66,7 +63,7 @@ def bueno(**cambios):
 
 
 def nuevo(**cambios):
-    return {"blockhost": "personalizacion", "version": 2, "apariencia": {"tema": "claro"}, "piezas": {"inicio": [["mundo", 4]], "abajo": []}, "gustos": {"menuLugar": "abajo"}, **cambios}
+    return {"blockhost": "tema", "version": 2, "nombre": "Uno", "piezas": {"inicio": [["mundo", 4]], "abajo": []}, "gustos": {"menuLugar": "abajo"}, **cambios}
 
 
 PIXELES = """async b => { const d = Uint8Array.from(atob(b), c => c.charCodeAt(0)); const f = await createImageBitmap(new Blob([d], { type: 'image/png' }));
@@ -86,7 +83,12 @@ class ConPersonalizar(pi.ConNavegador):
         g.quieta()
 
     def traer(self, g, datos):
-        g.p.locator("[data-cat=copia] input[type=file]").set_input_files(archivo(datos))
+        g.p.locator("[data-cat=temas] input[type=file]").set_input_files(archivo(datos))
+        g.quieta()
+
+    def aceptar(self, g):
+        g.tocar("#modal .botones .btn:last-child")
+        g.p.locator("#avisos", has_text="Tema puesto").wait_for()
         g.quieta()
 
 
@@ -305,30 +307,31 @@ class PruebaArchivo(ConPersonalizar):
         with Panel() as p, self.navegador.abrir(p) as g:
             g.p.evaluate("d => { Gustos.poner(d); Apariencia.poner('acento', 'rosa'); Piezas.poner('inicio', [['mundo', 4], ['cpu', 2]]); Piezas.poner('abajo', []); }",
                          {"menuOcultas": ["consola"], "fondo": "liso", "color": "#336699"})
-            self.abrir_personalizar(g, "copia")
-            g.tocar("[data-cat=copia] .btn:has-text('Guardar en un archivo')")
+            self.abrir_personalizar(g, "temas")
+            g.tocar("[data-cat=temas] .btn:has-text('Guardar en un archivo')")
+            g.tocar("#modal .botones .btn:last-child")
             g.p.locator("#avisos", has_text="Descargas").wait_for()
             datos = p.gustos_guardados
-            self.assertEqual(datos["blockhost"], "personalizacion")
+            self.assertEqual(datos["blockhost"], "tema")
             self.assertEqual(datos["gustos"]["menuOcultas"], ["consola"])
             esta = g.p.evaluate(GUARDADO)
         with Panel() as p, self.navegador.abrir(p) as g:          # "otra PC": sin nada guardado
-            self.abrir_personalizar(g, "copia")
+            self.abrir_personalizar(g, "temas")
             self.traer(g, datos)
-            g.p.locator("#avisos", has_text="trajiste").wait_for()
+            self.aceptar(g)
             ahora = g.p.evaluate(GUARDADO)
             quitar = lambda d: {k: v for k, v in d.items() if k != "idioma"}
             self.assertEqual(quitar(ahora), quitar(esta))
-            self.assertEqual(g.p.evaluate("Piezas.leer()"), datos["piezas"])
+            self.assertEqual(g.p.evaluate("Piezas.distintas(Piezas.leer())"), datos["piezas"])
             self.assertNotIn("consola", g.p.evaluate(MENU_VISIBLE))
             self.assertEqual(g.p.evaluate("[document.body.dataset.fondo, document.body.dataset.acento]"), ["liso", "propio"])
             self.assertEqual(g.problemas(), [])
 
     def test_un_archivo_de_la_1_6_sigue_valiendo(self):
         with Panel() as p, self.navegador.abrir(p) as g:
-            self.abrir_personalizar(g, "copia")
+            self.abrir_personalizar(g, "temas")
             self.traer(g, bueno())
-            g.p.locator("#avisos", has_text="trajiste").wait_for()
+            self.aceptar(g)
             d = g.p.evaluate("Piezas.leer()")
             self.assertEqual(d["inicio"][:5], [["mundo", 2], ["cpu", 1], ["ram", 1], ["temp", 1], ["disco", 1]])
             self.assertNotIn("pasos", [i for i, _ in d["inicio"]])
@@ -362,93 +365,33 @@ class PruebaArchivo(ConPersonalizar):
         }
         with Panel() as p, self.navegador.abrir(p) as g:
             g.p.evaluate("Gustos.poner({ fondo: 'degradado', menuOcultas: ['consola'] }); Apariencia.poner('acento', 'morado')")
-            self.abrir_personalizar(g, "copia")
+            self.abrir_personalizar(g, "temas")
             antes = g.p.evaluate(GUARDADO)
+            g.esperados.add("/api/gustos/revisar")
             for nombre, datos in malos.items():
                 with self.subTest(nombre):
                     self.traer(g, datos)
-                    g.p.locator("[data-cat=copia] .error-campo").wait_for()
+                    g.p.locator("[data-cat=temas] .error-campo").wait_for()
                     self.assertEqual(g.p.evaluate(GUARDADO), antes)
-                    self.assertLess(len(g.p.locator("[data-cat=copia] .error-campo").inner_text()), 400)
+                    self.assertLess(len(g.p.locator("[data-cat=temas] .error-campo").inner_text()), 400)
                     self.assertEqual(g.p.evaluate(FIJO), {"logo": True, "inicio": True, "ajustes": True, "titulo": True, "avisos": True})
-            g.p.locator("[data-cat=copia] input[type=file]").set_input_files({"name": "g.json", "mimeType": "application/json", "buffer": b" " * (4 * 1024 * 1024 + 1)})
-            g.p.locator("[data-cat=copia] .error-campo", has_text="muy grande").wait_for()
+            g.p.locator("[data-cat=temas] input[type=file]").set_input_files({"name": "g.json", "mimeType": "application/json", "buffer": b" " * (4 * 1024 * 1024 + 1)})
+            g.p.locator("[data-cat=temas] .error-campo", has_text="muy grande").wait_for()
             self.assertEqual(g.p.evaluate(GUARDADO), antes)
             g.p.evaluate("localStorage.removeItem('tema')")      # el tema lo pone la prueba al abrir
             self.assertEqual(g.problemas(), [])
 
-    def test_volver_todo_pregunta_y_deja_tema_e_idioma(self):
+    def test_volver_todo_se_puede_deshacer_y_deja_tema_e_idioma(self):
         with Panel() as p, self.navegador.abrir(p, "claro") as g:
             g.p.evaluate("Gustos.poner({ fondo: 'liso' }); Apariencia.poner('acento', 'rosa'); Piezas.poner('inicio', [['mundo', 2]]); Piezas.poner('arriba', [])")
-            self.abrir_personalizar(g, "copia")
-            g.tocar("[data-cat=copia] .btn:has-text('Volver todo a como venía')")
-            g.p.locator("#modal").wait_for()
-            g.tocar("#modal .btn:has-text('Cancelar')")
+            self.abrir_personalizar(g, "temas")
+            g.tocar(".tema-op:first-child .btn:has-text('Usar')")
+            g.tocar("#avisos .btn:has-text('Deshacer')")
             self.assertEqual(g.p.evaluate("localStorage.getItem('acento')"), "rosa")
-            g.tocar("[data-cat=copia] .btn:has-text('Volver todo a como venía')")
-            g.tocar("#modal .botones .btn:has-text('Volver a como venía')")
+            g.tocar(".tema-op:first-child .btn:has-text('Usar')")
             self.assertEqual(g.p.evaluate("[localStorage.getItem('gustos'), localStorage.getItem('acento'), localStorage.getItem('piezas'), localStorage.getItem('tema')]"),
                              [None, None, None, "claro"])
             self.assertEqual(g.problemas(), [])
-
-
-# ---------------------------------------------------------------- el archivo en la carpeta de Descargas (gustos.py)
-class PruebaGuardarArchivo(unittest.TestCase):
-    def setUp(self):
-        import gustos
-        self.gustos = gustos
-        self.carpeta = tempfile.mkdtemp()
-        self.addCleanup(lambda: [os.remove(os.path.join(self.carpeta, f)) for f in os.listdir(self.carpeta)] and os.rmdir(self.carpeta))
-
-    def test_se_guarda_sin_pisar_otro(self):
-        with mock.patch.object(self.gustos, "anotar"):
-            a = self.gustos.guardar(bueno(), self.carpeta)
-            b = self.gustos.guardar(bueno(), self.carpeta)
-        self.assertNotEqual(a["ruta"], b["ruta"])
-        self.assertTrue(b["archivo"].endswith(" (2).json"))
-        with open(a["ruta"], encoding="utf-8") as f:
-            self.assertEqual(json.load(f), bueno())
-
-    def test_lo_que_no_es_una_personalizacion_no_se_guarda(self):
-        for malo in (None, [], "hola", {"blockhost": "otra"}, bueno(version=3), bueno(extra=1), bueno(imagen="x" * (4 * 1024 * 1024 + 1)),
-                     bueno(imagen="data:image/svg+xml;base64,PHN2Zz48L3N2Zz4="), bueno(imagen=["no"])):
-            with self.subTest(str(malo)[:40]), self.assertRaises(ValueError):
-                self.gustos.guardar(malo, self.carpeta)
-        self.assertEqual(os.listdir(self.carpeta), [])
-
-    def test_la_ventana_lo_guarda_por_el_servidor_de_verdad(self):
-        import http.client
-        import threading
-        from http.server import ThreadingHTTPServer
-        import servidor as S
-        srv = ThreadingHTTPServer(("127.0.0.1", 0), S.Manejador)
-        threading.Thread(target=srv.serve_forever, daemon=True).start()
-        self.addCleanup(lambda: (srv.shutdown(), srv.server_close()))
-        puerto = mock.patch.object(S, "PUERTO", [srv.server_address[1]])
-        puerto.start()
-        self.addCleanup(puerto.stop)
-
-        def llamar(cuerpo):
-            con = http.client.HTTPConnection("127.0.0.1", srv.server_address[1], timeout=30)
-            try:
-                con.request("POST", "/api/gustos/guardar", body=json.dumps(cuerpo).encode("utf-8"), headers={"X-Token": S.TOKEN, "Content-Type": "application/json"})
-                r = con.getresponse()
-                return r.status, json.loads(r.read() or b"{}")
-            finally:
-                con.close()
-        grande = bueno(imagen="data:image/webp;base64," + "A" * 300_000)          # mas que una llamada comun: la imagen viaja dentro
-        with mock.patch.object(self.gustos, "carpeta_descargas", return_value=self.carpeta), mock.patch.object(self.gustos, "anotar"):
-            st, r = llamar({"datos": grande})
-            self.assertEqual(st, 200, r)
-            self.assertTrue(os.path.isfile(r["ruta"]))
-            self.assertEqual(llamar({"datos": {"hola": 1}})[0], 400)
-        self.assertEqual(len(os.listdir(self.carpeta)), 1)
-
-    def test_la_ruta_es_solo_de_la_ventana_de_esta_pc(self):
-        import permisos
-        import servidor
-        self.assertIn("/api/gustos/guardar", servidor.RUTAS_LOCALES)
-        self.assertIn("/api/gustos/guardar", set().union(*permisos.RUTAS.values()))
 
 
 if __name__ == "__main__":

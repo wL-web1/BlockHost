@@ -17,6 +17,7 @@ from urllib.parse import parse_qsl
 
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..")))
 sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "..", "minipc")))
+import gustos
 import permisos
 from fluidez import veredicto
 
@@ -539,9 +540,17 @@ class Panel:
         return {"tipo": self.tipo, "minecraft": MC, "modpack": pack, "mods": mods}
 
     def gustos(self, d):
-        """La personalizacion se guarda en Descargas de esta PC: aqui solo se anota."""
+        """El tema se guarda en Descargas de esta PC: aqui solo se anota."""
         self.gustos_guardados = d.get("datos")
-        return {"ok": True, "ruta": "C:\\Users\\walter\\Downloads\\BlockHost-personalizacion-2026-01-15.json", "archivo": "BlockHost-personalizacion-2026-01-15.json"}
+        return {"ok": True, "ruta": "C:\\Users\\walter\\Downloads\\Mi tema.blocktheme", "archivo": "Mi tema.blocktheme"}
+
+    def revisar_tema(self, d):
+        """La revision de verdad (gustos.py)."""
+        try:
+            gustos.revisar(d.get("datos"))
+        except ValueError as e:
+            return 400, {"error": str(e)}
+        return {"ok": True}
 
     def paquete(self, d):
         """Uno de los mods no salio de Modrinth: se dice aparte."""
@@ -958,6 +967,7 @@ RUTAS = {
     ("POST", "/api/para_jugar"): Panel.para_jugar,
     ("POST", "/api/paquete/guardar"): Panel.paquete,
     ("POST", "/api/gustos/guardar"): Panel.gustos,
+    ("POST", "/api/gustos/revisar"): Panel.revisar_tema,
     ("POST", "/api/memoria"): _fijo(MEMORIA),
     ("POST", "/api/loader"): lambda p, d: {"ok": True, "actual": "0.16.9" if p.fabric_viejo else "0.16.14", "ultima": "0.16.14", "hay_copia": False, "desactualizado": p.fabric_viejo}
     if p.tipo == "fabric" else {"ok": True, "actual": None, "ultima": None, "hay_copia": False, "desactualizado": False},

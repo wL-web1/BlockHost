@@ -6,7 +6,7 @@ capturas/<tema>-<idioma>/<pantalla>.png (y -2, -3... si hay que bajar para verla
 
 Para agregar una pantalla: una linea mas en PANTALLAS.
 """
-import os, sys, tempfile, unittest
+import json, os, sys, tempfile, unittest
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import extraer_textos  # noqa: E402
@@ -51,7 +51,7 @@ def menu(pagina):
 
 
 # en que seccion y en que grupo esta cada pieza (js/mapa.js)
-GRUPOS = {"ajustes": {"apariencia": ("apariencia", "colores", "formas", "fondo", "tarjetas", "botones", "barras", "copia"), "version": ("version", "loader", "identidad", "chat", "todos", "archivos"), "juego": ("reglas",),
+GRUPOS = {"ajustes": {"apariencia": ("apariencia", "colores", "formas", "fondo", "tarjetas", "botones", "barras", "temas"), "version": ("version", "loader", "identidad", "chat", "todos", "archivos"), "juego": ("reglas",),
                       "memoria": ("ram", "distancias", "horarios", "dormido", "rendimiento"), "pc": ("pc", "energia", "password", "sesion"), "avisos": ("avisos", "seguridad")}}
 
 
@@ -65,7 +65,7 @@ AVANZADAS = {"loader", "distancias", "rendimiento", "todos", "archivos"}
 
 
 # Personalizar va en pestañas (js/mapa.js)
-PESTANAS = {"tarjetas": "inicio", "botones": "inicio", "barras": "barras", "copia": "temas"}
+PESTANAS = {"tarjetas": "inicio", "botones": "inicio", "barras": "barras", "temas": "temas"}
 
 
 def ajuste(pieza):
@@ -88,6 +88,17 @@ def piezas(**zonas):
 
 def subir(parte, nombre, tipo, datos):
     return lambda g: (g.p.locator(f"[data-cat={parte}] input[type=file]").set_input_files({"name": nombre, "mimeType": tipo, "buffer": datos}), g.quieta())
+
+
+# un tema que hizo otra persona, con un boton de cuidado y una pieza que esta version no conoce
+TEMA_DE_OTRO = json.dumps({"blockhost": "tema", "version": 2, "nombre": "Fortaleza", "autor": "Sofi_99", "gustos": {"menuLugar": "abajo", "menuOcultas": ["ayudantes"], "botonForma": "relieve",
+    "iconos": "bloques", "colores": {"oscuro": {"fondo": "#150a0b", "acento": "#ff9d4d"}, "claro": {"acento": "#a34a00"}}}, "piezas": {"inicio": [["jugando", 2], ["entrar", 2], ["cpu", 1], ["ram", 1], ["ir-consola", 1], ["pieza-nueva", 1]]},
+    "botones": [{"nombre": "Hacer de noche", "comando": "time set night"}, {"nombre": "Regalo", "comando": "op Sofi_99"}]}).encode()
+
+
+def poner_tema(g):
+    g.p.evaluate("d => Temas.usar({ nombre: d.nombre, autor: d.autor, datos: Temas.datosDe(d) }, { botones: d.botones })", json.loads(TEMA_DE_OTRO))
+    g.quieta()
 
 
 def codigo(numeros):
@@ -271,8 +282,12 @@ PANTALLAS = (
     Pantalla("ajustes", "ajustes-crear-boton", VENTANA, *ajuste("botones"), "[data-cat=botones] .pie-cat .btn"),
     Pantalla("ajustes", "ajustes-franja-un-dato", "#franja .franja-datos", piezas(abajo=["hace"]), *ajuste("barras")),
     Pantalla("ajustes", "ajustes-barra-vacia", "#tituloPag", piezas(arriba=[], abajo=[]), *ajuste("barras"), angosta=True),
-    Pantalla("ajustes", "ajustes-copia", "[data-cat=copia] .pie-cat", *ajuste("copia"), angosta=True),
-    Pantalla("ajustes", "ajustes-copia-mala", "[data-cat=copia] .error-campo", *ajuste("copia"), subir("copia", "gustos.json", "application/json", b'{"blockhost": "personalizacion", "version": 1, "gustos": {"fondo": "rayas"}}')),
+    Pantalla("ajustes", "ajustes-temas", ".temas-lista .tema-op", *ajuste("temas"), angosta=True),
+    Pantalla("ajustes", "ajustes-tema-puesto", ".tema-op:nth-child(2)", poner_tema, *ajuste("temas"), angosta=True),
+    Pantalla("ajustes", "ajustes-tema-malo", "[data-cat=temas] .error-campo", *ajuste("temas"), subir("temas", "x.blocktheme", "application/json", b'{"blockhost": "tema", "version": 2, "nombre": "Uno", "gustos": {"fondo": "rayas"}}')),
+    Pantalla("ajustes", "ajustes-usar-tema", "#modal .trae-tema", *ajuste("temas"), subir("temas", "x.blocktheme", "application/json", TEMA_DE_OTRO), angosta=True),
+    Pantalla("ajustes", "ajustes-guardar-tema", "#modal .campo", *ajuste("temas"), "[data-cat=temas] .pie-cat .btn:last-child", "#modal .interruptor", botones=BOTONES, angosta=True),
+    Pantalla("ajustes", "ajustes-botones-por-revisar", ".por-revisar", poner_tema, *ajuste("botones"), botones=BOTONES, angosta=True),
     Pantalla("ajustes", "ajustes-chat", "[data-cat=chat] input", *ajuste("chat")),
     Pantalla("ajustes", "ajustes-avisos", ".avisos-tabla", *ajuste("avisos"), discord=True, angosta=True),
     Pantalla("ajustes", "ajustes-avisos-sin-discord", ".avisos-tabla", *ajuste("avisos"), modo="agente", angosta=True),

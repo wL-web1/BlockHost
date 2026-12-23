@@ -921,6 +921,9 @@ IDIOMAS.agregar("pt", {
   "Tu router no contestó y la entrada puede seguir abierta. BlockHost lo sigue intentando; tú también puedes probar otra vez.": "Seu roteador não respondeu e a entrada pode continuar aberta. O BlockHost continua tentando; você também pode tentar de novo.",
   "Un mod o plugin no pudo abrir su puerto": "Um mod ou plugin não conseguiu abrir sua porta",
   "Otro programa ya usa el puerto que pide, por ejemplo el de un mapa web o el de voz. El servidor funciona, pero esa parte no. Cambia ese puerto en la configuración del mod o plugin.": "Outro programa já usa a porta que ele pede, por exemplo a de um mapa web ou a de voz. O servidor funciona, mas essa parte não. Mude essa porta na configuração do mod ou plugin.",
+  "La imagen de fondo del tema no es una imagen, o es enorme.": "A imagem de fundo do tema não é uma imagem, ou é enorme.",
+  "Tu tema es muy grande para guardarlo. Quita la imagen de fondo y prueba otra vez.": "Seu tema é grande demais para salvar. Tire a imagem de fundo e tente de novo.",
+  "Ya hay muchos temas con ese nombre en tu carpeta de Descargas. Borra los viejos.": "Já há muitos temas com esse nome na sua pasta de Downloads. Apague os antigos.",
 }, [
   // ---------------------------------------------------------------- cambios con reinicio (mensajes armados por partes)
   [/^Desactivar (.+) mods$/, "Desativar $1 mods"],
@@ -1322,5 +1325,6 @@ IDIOMAS.agregar("pt", {
   [/^'(.+)' no es un archivo o carpeta normal\. No se copió\.$/, "'$1' não é um arquivo ou pasta normal. Não foi copiado."],
   [/^No se pudo copiar el mundo\. (.+)$/, "Não foi possível copiar o mundo. $t1"],
   [/^Un respaldo se cortó: Minecraft vuelve a guardar solo\.$/, "Um backup foi interrompido: o Minecraft volta a salvar sozinho."],
-  [/^En (.+) ya copia otra PC\. Usa otra carpeta para esta\.$/, "Outro PC já copia para $1. Use outra pasta para este."]
+  [/^En (.+) ya copia otra PC\. Usa otra carpeta para esta\.$/, "Outro PC já copia para $1. Use outra pasta para este."],
+  [/^El tema trae algo que no se permite: (.+)\.$/, "O tema traz algo que não é permitido: $1."],
 ]);

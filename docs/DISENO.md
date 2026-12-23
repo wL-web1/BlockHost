@@ -321,6 +321,9 @@ Asi no hacen falta reglas especiales por tema para cada caso.
   siempre arriba; debajo, `.inicio-tarjetas`: cada pieza crece hasta llenar su renglon, asi que nunca queda un hueco. Una pieza nueva se
   agrega a `PIEZAS` y a `Tarjetas.crear()` (o a `Franja.dato()` si es un dato). Los avisos (calor, se duerme, sin conexion) no son piezas:
   salen siempre. La lista para ordenarlas es `EditorPiezas.lista(zona)`: raton, flechas y botones.
+- **Temas** (`js/temas.js`, `js/temas-panel.js`, `app/gustos.py`): un `.blocktheme` es JSON con valores de una lista cerrada; la ventana y Python
+  revisan lo mismo (`prueba_temas`). Una opcion nueva de `OPCIONES_GUSTOS` va tambien en `gustos.OPCIONES`. Nunca lleva CSS, enlaces, idioma ni
+  datos de la persona. Se ve antes de ponerlo (`Temas.probar`), siempre hay Deshacer, y sus botones con comandos esperan a que el dueño acepte cada uno.
 - **Menu a la izquierda, arriba o abajo** (`body[data-menu]`): acostado mide `--riel-alto`; lo que use `100vh` tiene que restarlo.
 - **Botones, tarjetas, iconos y letra** (`js/aspecto.js`): cada opcion es un `data-...` en `<body>` que solo cambia reglas de `app.css`. Los
   colores propios pasan por `js/paleta.js`, que los corrige hasta que todo se lea.
