@@ -55,6 +55,17 @@ class PruebaCamino(pi.ConNavegador):
             g.p.locator(CAJA + " .pasos-tunel").wait_for()
             self.assertEqual(g.problemas(), [])
 
+    def test_ocupada_se_abre_otra_y_sale_en_la_direccion(self):
+        with self.abrir("ocupado", libre="25566") as (p, g):
+            caja = g.p.locator(CAJA)
+            self.assertIn("BlockHost puede abrir la 25566 para este servidor sin tocar la otra.", caja.inner_text())
+            self.assertEqual([t.strip() for t in caja.locator(".btn:visible").all_inner_texts() if t.strip()], ["Prefiero un túnel", "Abrir la 25566"])
+            self.assertEqual(g.problemas(), [])
+            caja.locator(".btn", has_text="Abrir la 25566").click()
+            caja.locator(".camino.entera").wait_for()
+            self.assertEqual(p.enviadas("/api/accion"), [{"tipo": "paso", "abrir": True, "otra": True}])
+            g.p.locator("#panelInvitar .dir-valor", has_text=p.casa + ":25566").wait_for()
+
     def test_sin_internet_no_se_borra_la_direccion_de_los_amigos(self):
         for estado, queda in (("sin_internet", True), ("sin_router", True), ("dos_routers", False), ("proveedor", False)):
             with self.subTest(estado), self.abrir("abierto") as (p, g):

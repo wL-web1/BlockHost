@@ -60,11 +60,12 @@ def traducir(comando):
                 return [["respaldo", "poner", *t[4:]]]          # el usuario lo pone el ayudante: siempre es quien lo llama
             if t[2] == "quitar" and len(t) in (3, 4):
                 return [["respaldo", *t[2:]]]
-        if re.fullmatch(_SCRIPT + "horarios_systemd.py", t[1]):
+        reloj = re.fullmatch(_SCRIPT + "(horarios|entrada)_systemd.py", t[1])
+        if reloj:
             if t[2] == "poner" and len(t) in (4, 5):
-                return [["horarios", "poner", *t[4:]]]
+                return [[reloj.group(1), "poner", *t[4:]]]
             if t[2] == "quitar" and len(t) in (3, 4):
-                return [["horarios", *t[2:]]]
+                return [[reloj.group(1), *t[2:]]]
         if re.fullmatch(_SCRIPT + "bedrock_puertos.py", t[1]) and len(t) == 4 and t[2] in ("abrir", "cerrar"):
             return [["bedrock", *t[2:]]]
     return None

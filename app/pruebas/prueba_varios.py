@@ -237,13 +237,13 @@ class LaLista(unittest.TestCase):
             with self.assertRaises(servidores.NoSePuede):
                 servidores.quitar_servicio(malo)
         with tempfile.TemporaryDirectory() as systemd, mock.patch.object(servidores, "SYSTEMD", systemd), mock.patch.object(servidores.subprocess, "run") as correr:
-            for n in ("minecraft-a.service", "minecraft-b-a.service", "minecraft.service", "novamc-respaldo-a.timer", "blockhost-despertador-a.service"):
+            for n in ("minecraft-a.service", "minecraft-b-a.service", "minecraft.service", "novamc-respaldo-a.timer", "blockhost-despertador-a.service", "blockhost-entrada-a.timer"):
                 with open(os.path.join(systemd, n), "w"):
                     pass
             servidores.quitar_servicio("a")
             self.assertEqual(sorted(os.listdir(systemd)), ["minecraft-b-a.service", "minecraft.service"])
         self.assertEqual({c.args[0][-1] for c in correr.call_args_list if "disable" in c.args[0]},
-                         {"minecraft-a.service", "novamc-respaldo-a.timer", "blockhost-despertador-a.service"})
+                         {"minecraft-a.service", "novamc-respaldo-a.timer", "blockhost-despertador-a.service", "blockhost-entrada-a.timer"})
 
 
 class Dormido(unittest.TestCase):

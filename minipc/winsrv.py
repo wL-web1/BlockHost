@@ -63,6 +63,7 @@ RUN_KEY = r"Software\Microsoft\Windows\CurrentVersion\Run"
 FLAGS = (0x00000008 | 0x00000200 | 0x08000000) if os.name == "nt" else 0     # DETACHED | NEW_PROCESS_GROUP | NO_WINDOW
 FRENO_CAIDAS, FRENO_SEGUNDOS = 4, 300
 MARCA_PRENDER = b"===== BlockHost: prendiendo"
+RENOVAR_S = 30 * 60                 # cada cuanto se renueva la entrada del router
 VUELTA_S = 15                       # cada cuanto da una vuelta el vigilante
 PASO_APAGADO_S = 1                  # cada cuanto se mira si ya se apago (las pruebas lo bajan)
 SIGUE_GUARDANDO_S = 30              # al apagar: si sigue escribiendo en su registro (guarda el mundo), se le da este tiempo mas
@@ -876,6 +877,7 @@ def vigilar_paso(estado_previo):
     if cambiando():          # apagado o caido a mitad de un cambio: de prenderlo se encarga quien lo esta cambiando
         return estado_previo
     _horarios()
+    renovar_entrada(estado_previo)
     preparando = _preparar_mundo()
     e = estado()
     if e["caido"] and not e["frenado"]:
@@ -927,10 +929,29 @@ def _ultimo_respaldo_dia():
     return time.strftime("%Y-%m-%d", time.localtime(max(map(os.path.getmtime, archivos)))) if archivos else None
 
 
-def _orden_respaldo(que):
+def _orden_script(script, que):
     if getattr(sys, "frozen", False):
-        return [sys.executable, "--script", "respaldo.py", que]
-    return [sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), "respaldo.py"), que]
+        return [sys.executable, "--script", script, que]
+    return [sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), script), que]
+
+
+def _orden_respaldo(que):
+    return _orden_script("respaldo.py", que)
+
+
+def renovar_entrada(estado_previo):
+    """La entrada del router sigue a esta PC aunque BlockHost este cerrado. Va aparte: un router lento no para al vigilante."""
+    antes = estado_previo.get("entrada") or {}
+    if abs(time.time() - antes.get("desde", 0)) < RENOVAR_S or not os.path.isfile(os.path.join(NOVA, "router.json")):
+        return
+    if antes.get("proc") and antes["proc"].poll() is None:
+        return
+    estado_previo["entrada"] = {"desde": time.time(), "proc": None}
+    try:
+        estado_previo["entrada"]["proc"] = subprocess.Popen(_orden_script("router.py", "renovar"), stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                                                            stderr=subprocess.DEVNULL, creationflags=0x08000000, cwd=HOME, env=entorno())
+    except OSError as ex:
+        _anotar(f"entrada del router -> error: {ex}")
 
 
 def _correr_respaldo(que):

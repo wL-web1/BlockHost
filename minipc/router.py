@@ -2,10 +2,13 @@
 """Abre y cierra en el router la entrada de Minecraft para los amigos de otras casas (UPnP), sin entrar a su pagina.
 
   router.py ver         como esta la entrada (no cambia nada)
-  router.py abrir       la abre y lo recuerda (con la lista blanca apagada no, salvo `abrir sin-lista`)
+  router.py abrir       la abre y lo recuerda (con la lista blanca apagada no, salvo `abrir sin-lista`). `abrir otra`: con otro
+                        numero si el de siempre lo usa otra PC de la casa
   router.py cerrar      la cierra y lo olvida
   router.py olvidar     cierra lo que BlockHost dejo abierto, aunque el servidor ya no este (al borrarlo o desinstalar)
-  router.py mantener    si estaba abierta y el router la olvido (se reinicio), la vuelve a abrir
+  router.py mantener    si estaba abierta y el router la olvido (se reinicio) o esta PC cambio de IP, la vuelve a abrir
+  router.py renovar     lo mismo, y le pone un plazo de un dia: si esta PC desaparece, la entrada se cierra sola. Solo lo llama quien
+                        vuelve cada media hora aunque BlockHost este cerrado (winsrv.py o entrada_systemd.py)
   router.py mantener-todos   lo mismo, con cada servidor de esta PC
 
 Si tambien se entra desde consola y celular (bedrock.py), abre y cierra con ella su puerto, por TCP y por UDP.
@@ -27,6 +30,7 @@ from xml.sax.saxutils import escape
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import bedrock  # noqa: E402
+import lugares  # noqa: E402
 import novamc  # noqa: E402
 import perfil  # noqa: E402
 
@@ -37,6 +41,10 @@ NOMBRE = "BlockHost"
 MAX_RESPUESTA = 200_000
 GUARDADO = os.path.join(novamc.PERFIL.datos, "router.json")
 NO_EXISTE, OCUPADO = 714, 718
+SIN_PLAZOS = (402, 725)          # solo acepta entradas para siempre
+PLAZO_S = 24 * 3600
+OTRAS = range(25566, 25576)          # si otra PC de la casa usa la de siempre
+TURNO_S = 45
 DE_CASA = tuple(map(ipaddress.ip_network, ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16")))          # las que reparte un router
 SOBRE = (b'<?xml version="1.0"?><s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/" s:encodingStyle="http://schemas.xmlsoap.org/soap/encoding/">'
          b'<s:Body><u:%s xmlns:u="%s">%s</u:%s></s:Body></s:Envelope>')
@@ -54,6 +62,10 @@ def _de_casa(ip):
         return ipaddress.ip_address(ip).is_private
     except ValueError:
         return False
+
+
+def _numero(v):
+    return int(v) if (v or "").isdecimal() else 0
 
 
 def _pedir(url, cuerpo=None, cabeceras=None):
@@ -136,18 +148,26 @@ class Router:
     def ip_publica(self):
         return self.orden("GetExternalIPAddress").get("NewExternalIPAddress", "")
 
-    def duenno(self, puerto, por="TCP"):
-        """IP de casa a la que ya entra ese puerto, o None."""
+    def entrada(self, puerto, por="TCP"):
+        """A donde lleva esa entrada: {"ip", "dentro": puerto en esa PC, "nombre", "resta": segundos (0: para siempre)}, o None."""
         try:
-            return self.orden("GetSpecificPortMappingEntry", NewRemoteHost="", NewExternalPort=puerto, NewProtocol=por).get("NewInternalClient") or None
+            d = self.orden("GetSpecificPortMappingEntry", NewRemoteHost="", NewExternalPort=puerto, NewProtocol=por)
         except ErrorRouter as e:
             if e.codigo in (NO_EXISTE, 713, 402):
                 return None
             raise
+        if not d.get("NewInternalClient"):
+            return None
+        return {"ip": d["NewInternalClient"], "dentro": _numero(d.get("NewInternalPort")) or puerto, "nombre": d.get("NewPortMappingDescription", ""),
+                "resta": _numero(d.get("NewLeaseDuration"))}
 
-    def abrir(self, puerto, por="TCP"):
-        self.orden("AddPortMapping", NewRemoteHost="", NewExternalPort=puerto, NewProtocol=por, NewInternalPort=puerto,
-                   NewInternalClient=self.mi_ip, NewEnabled=1, NewPortMappingDescription=NOMBRE, NewLeaseDuration=0)
+    def duenno(self, puerto, por="TCP"):
+        """IP de casa a la que ya entra ese puerto, o None."""
+        return (self.entrada(puerto, por) or {}).get("ip")
+
+    def abrir(self, puerto, por="TCP", dentro=None, plazo=0):
+        self.orden("AddPortMapping", NewRemoteHost="", NewExternalPort=puerto, NewProtocol=por, NewInternalPort=dentro or puerto,
+                   NewInternalClient=self.mi_ip, NewEnabled=1, NewPortMappingDescription=NOMBRE, NewLeaseDuration=plazo)
 
     def cerrar(self, puerto, por="TCP"):
         self.orden("DeletePortMapping", NewRemoteHost="", NewExternalPort=puerto, NewProtocol=por)
@@ -196,18 +216,44 @@ def donde_se_corta(ip):
     return "dos_routers" if any(d in r for r in DE_CASA) else "proveedor"
 
 
-def como_esta(router, puerto):
+def _contesta(ip, puerto):
+    try:
+        with socket.create_connection((ip, puerto), 1):
+            return True
+    except OSError:
+        return False
+
+
+def _de_antes(router, entrada, guardado):
+    """Esa entrada la abrio BlockHost para esta PC cuando tenia otra IP. Con la menor duda es de otro: no se toca."""
+    return bool(guardado.get("abierto") and entrada["ip"] == guardado.get("pc") != router.mi_ip and entrada["nombre"].startswith(NOMBRE)
+                and _de_casa(entrada["ip"]) and not _contesta(entrada["ip"], entrada["dentro"]))
+
+
+def _de_esta_pc():
+    """Los puertos de los servidores de esta PC: cada uno abre el suyo."""
+    return {perfil.puerto(perfil.leer_props(p.carpeta)) for p in perfil.todos()}
+
+
+def _libre(router):
+    usados = _de_esta_pc()
+    return next((n for n in OTRAS if n not in usados and router.entrada(n) is None), None)
+
+
+def como_esta(router, puerto, dentro=None, guardado=None):
     """estado: sin_router (no deja o no contesta) | proveedor (la compania de internet comparte su direccion entre varias casas) |
-    dos_routers (la direccion se la dio otro router) | sin_internet | ocupado (otra PC de la casa usa esa entrada) | abierto | cerrado"""
+    dos_routers (la direccion se la dio otro router) | sin_internet | ocupado (otra PC de la casa usa esa entrada) | abierto | cerrado
+
+    puerto: el de afuera; dentro: el del servidor. Cerrada tambien es si lleva a donde esta PC ya no esta."""
     if router is None:
         return {"estado": "sin_router"}
     ip = router.ip_publica()
     if not _publica(ip):
         return {"estado": donde_se_corta(ip)}
-    duenno = router.duenno(puerto)
-    if duenno and duenno != router.mi_ip:
-        return {"estado": "ocupado"}
-    return {"estado": "abierto" if duenno else "cerrado", "ip": ip, "puerto": puerto}
+    x = router.entrada(puerto)
+    if x and x["ip"] != router.mi_ip and not _de_antes(router, x, guardado or {}):
+        return {"estado": "ocupado", "libre": _libre(router)}
+    return {"estado": "abierto" if x and x["ip"] == router.mi_ip and x["dentro"] == (dentro or puerto) else "cerrado", "ip": ip, "puerto": puerto}
 
 
 def _riesgo(sin_lista):
@@ -222,7 +268,7 @@ def _bedrock_abierto(router, puerto):
     return bool(puerto) and all(router.duenno(puerto, por) == router.mi_ip for por in ("TCP", "UDP"))
 
 
-def _bedrock(router, puerto, viejo):
+def _bedrock(router, puerto, viejo, guardado):
     """Deja abierto el de consola y celular (None: ninguno) y cierra el que ya no se usa. -> el que quedo abierto, o None.
 
     Si el router no quiere, la entrada de Java sigue igual."""
@@ -230,49 +276,115 @@ def _bedrock(router, puerto, viejo):
         for por in ("TCP", "UDP"):
             if viejo and viejo != puerto and router.duenno(viejo, por) == router.mi_ip:
                 router.cerrar(viejo, por)
-            if puerto and not router.duenno(puerto, por):
-                router.abrir(puerto, por)
+            if puerto:
+                _dejar_abierta(router, puerto, puerto, guardado, por)
         return puerto if _bedrock_abierto(router, puerto) else None
     except ErrorRouter as x:
         print("router:", x, "(Bedrock)", file=sys.stderr)
         return None
 
 
-def hacer(que, puerto=None, sin_lista=False):
+def _dejar_abierta(router, puerto, dentro, guardado, por="TCP"):
+    """La abre si no esta, o la mueve si quedo con la IP o el puerto de antes. La de otro no se toca."""
+    x = router.entrada(puerto, por)
+    if x and x["ip"] == router.mi_ip and x["dentro"] == dentro:
+        return
+    if x:
+        if x["ip"] != router.mi_ip and not _de_antes(router, x, guardado):
+            return
+        try:
+            router.cerrar(puerto, por)
+        except ErrorRouter as e:          # muchos routers solo dejan que cada PC borre las suyas
+            raise ErrorRouter(OCUPADO) from e
+    router.abrir(puerto, por, dentro)
+
+
+def _plazo(router, que, guardado, puertos):
+    """Pone, renueva o quita el plazo. -> lo que hay que recordar. `puertos`: [(afuera, dentro, TCP o UDP)]
+
+    Solo lleva plazo si lo pide quien va a volver a tiempo (renovar). Si ese ya no vuelve, la app lo quita antes de que venza."""
+    recordar = {k: guardado[k] for k in ("renovada", "sin_plazos") if k in guardado}
+    renueva = que == "renovar"
+    if renueva and recordar.get("sin_plazos"):
+        return recordar
+    resta = (router.entrada(puertos[0][0]) or {}).get("resta", 0)
+    lleva = abs(time.time() - recordar.get("renovada", 0))          # hay routers que siempre contestan el plazo entero
+    toca = (resta < PLAZO_S / 2 or lleva > PLAZO_S / 2) if renueva else 0 < resta and (resta < PLAZO_S / 4 or lleva > PLAZO_S * 3 / 4)
+    if not toca:
+        return recordar
+    try:
+        for afuera, dentro, por in puertos:
+            router.abrir(afuera, por, dentro, PLAZO_S if renueva else 0)
+    except ErrorRouter as e:
+        print("router:", e, "(plazo)", file=sys.stderr)
+        return {"sin_plazos": True} if renueva and e.codigo in SIN_PLAZOS else recordar
+    if renueva and not (router.entrada(puertos[0][0]) or {}).get("resta"):          # dijo que si, pero la dejo para siempre
+        return {"sin_plazos": True}
+    return {"renovada": int(time.time())} if renueva else {}
+
+
+def _abrir(router, que, e, guardado, afuera, dentro, consolas):
+    """Con la entrada libre o ya nuestra: la deja abierta, cierra la que ya no se usa y lo recuerda."""
+    viejo = guardado.get("puerto")
+    if viejo and viejo != afuera and router.duenno(viejo) == router.mi_ip:      # cambio el puerto del servidor
+        router.cerrar(viejo)
+    if e["estado"] == "cerrado":
+        _dejar_abierta(router, afuera, dentro, guardado)
+        e = como_esta(router, afuera, dentro, guardado)
+    if e["estado"] != "abierto":
+        return e
+    e["bedrock"] = _bedrock(router, consolas, guardado.get("bedrock"), guardado)
+    puertos = [(afuera, dentro, "TCP")] + ([(e["bedrock"], e["bedrock"], por) for por in ("TCP", "UDP")] if e["bedrock"] else [])
+    _guardar({"version": 1, "abierto": True, "puerto": afuera, "dentro": dentro, "pc": router.mi_ip, "ip": e["ip"],
+              "bedrock": consolas or guardado.get("bedrock"), **_plazo(router, que, guardado, puertos)})
+    return e
+
+
+def _cerrar(router, guardado, afuera, consolas):
+    nuestras, b_viejo = {afuera, guardado.get("puerto")} - {None}, guardado.get("bedrock") or consolas
+    for p in nuestras:
+        if router.duenno(p) == router.mi_ip:             # la de otra PC no se toca
+            router.cerrar(p)
+    _bedrock(router, None, b_viejo, guardado)
+    quedan = [p for p in nuestras if router.duenno(p) == router.mi_ip] + \
+             [b_viejo for por in ("TCP", "UDP") if b_viejo and router.duenno(b_viejo, por) == router.mi_ip]
+    if quedan:                    # el router dijo que si pero sigue ahi: no se guarda como cerrada
+        print(f"router: {sorted(set(quedan))}", file=sys.stderr)
+        return {"estado": "sin_router"}
+    _guardar({"version": 1, "abierto": False})
+    return {"estado": "cerrado"}
+
+
+def hacer(que, puerto=None, sin_lista=False, otra=False):
+    """otra: si la de siempre la usa otra PC, abrir la primera libre de OTRAS."""
+    if que == "ver":
+        return _hacer(que, puerto, sin_lista, otra)
+    if que in ("mantener", "renovar") and not _leer().get("abierto"):
+        return {"ok": True, "estado": "cerrado"}
+    with lugares.turno(GUARDADO, TURNO_S):          # si se cruza con cerrar, renovar la dejaria abierta
+        return _hacer(que, puerto, sin_lista, otra)
+
+
+def _hacer(que, puerto, sin_lista, otra):
     guardado = _leer()
     riesgo = _riesgo(sin_lista) if que == "abrir" else None
     if riesgo:
         return {"ok": False, "estado": riesgo}
-    if que == "mantener" and not guardado.get("abierto"):
+    if que in ("mantener", "renovar") and not guardado.get("abierto"):
         return {"ok": True, "estado": "cerrado"}
-    puerto, consolas = puerto or novamc.puerto_mc(), bedrock.puerto_puesto(novamc.CONFIG["server_dir"])
+    dentro, consolas = puerto or novamc.puerto_mc(), bedrock.puerto_puesto(novamc.CONFIG["server_dir"])
+    # la que se abrio con otro numero lo conserva: es el que tienen los amigos
+    afuera = guardado["puerto"] if guardado.get("abierto") and guardado.get("puerto") != guardado.get("dentro", guardado.get("puerto")) else dentro
     try:
         router = buscar()
-        e = como_esta(router, puerto)
-        viejo = guardado.get("puerto")
-        if que in ("abrir", "mantener") and e["estado"] in ("abierto", "cerrado"):
-            if viejo and viejo != puerto and router.duenno(viejo) == router.mi_ip:      # cambio el puerto del servidor
-                router.cerrar(viejo)
-            if e["estado"] == "cerrado":
-                router.abrir(puerto)
-                e = como_esta(router, puerto)
-            if e["estado"] == "abierto":
-                e["bedrock"] = _bedrock(router, consolas, guardado.get("bedrock"))
-                _guardar({"version": 1, "abierto": True, "puerto": puerto, "ip": e["ip"], "bedrock": consolas or guardado.get("bedrock")})
-        elif que == "cerrar" and router is not None:          # sin router que conteste sigue abierta (UPnP la deja para siempre)
-            nuestras, b_viejo = {puerto, viejo} - {None}, guardado.get("bedrock") or consolas
-            for p in nuestras:
-                if router.duenno(p) == router.mi_ip:             # la de otra PC no se toca
-                    router.cerrar(p)
-            _bedrock(router, None, b_viejo)
-            quedan = [p for p in nuestras if router.duenno(p) == router.mi_ip] + \
-                     [b_viejo for por in ("TCP", "UDP") if b_viejo and router.duenno(b_viejo, por) == router.mi_ip]
-            if quedan:                    # el router dijo que si pero sigue ahi: no se guarda como cerrada
-                print(f"router: {sorted(set(quedan))}", file=sys.stderr)
-                e = {"estado": "sin_router"}
-            else:
-                _guardar({"version": 1, "abierto": False})
-                e = {"estado": "cerrado"}
+        e = como_esta(router, afuera, dentro, guardado)
+        if que == "abrir" and otra and e.get("libre"):
+            afuera = e["libre"]
+            e = como_esta(router, afuera, dentro, guardado)
+        if que in ("abrir", "mantener", "renovar") and e["estado"] in ("abierto", "cerrado"):
+            e = _abrir(router, que, e, guardado, afuera, dentro, consolas)
+        elif que == "cerrar" and router is not None:          # sin router que conteste sigue abierta
+            e = _cerrar(router, guardado, afuera, consolas)
         elif que == "ver" and e["estado"] == "abierto":
             e["bedrock"] = consolas if _bedrock_abierto(router, consolas) else None
     except ErrorRouter as x:
@@ -281,7 +393,7 @@ def hacer(que, puerto=None, sin_lista=False):
     except (OSError, ValueError, ET.ParseError) as x:
         print(f"router: {type(x).__name__}: {x}", file=sys.stderr)
         e = {"estado": "sin_router"}
-    ok = que in ("ver", "mantener") or e["estado"] == ("abierto" if que == "abrir" else "cerrado")
+    ok = que in ("ver", "mantener", "renovar") or e["estado"] == ("abierto" if que == "abrir" else "cerrado")
     return {"ok": ok, **e, "ip_antes": guardado.get("ip")}
 
 
@@ -322,12 +434,12 @@ if __name__ == "__main__":
         if hasattr(_s, "reconfigure"):
             _s.reconfigure(encoding="utf-8", errors="replace")
     _args = sys.argv[1:]
-    _sin_lista = _args == ["abrir", "sin-lista"]
-    if not _sin_lista and _args not in (["ver"], ["abrir"], ["cerrar"], ["olvidar"], ["mantener"], ["mantener-todos"]):
-        print("Uso: router.py ver|abrir [sin-lista]|cerrar|olvidar|mantener|mantener-todos", file=sys.stderr)
+    _extras = _args[1:] if _args[:1] == ["abrir"] else []
+    if not set(_extras) <= {"sin-lista", "otra"} or (not _extras and _args not in (["ver"], ["abrir"], ["cerrar"], ["olvidar"], ["mantener"], ["renovar"], ["mantener-todos"])):
+        print("Uso: router.py ver|abrir [sin-lista] [otra]|cerrar|olvidar|mantener|renovar|mantener-todos", file=sys.stderr)
         sys.exit(2)
     if _args == ["mantener-todos"]:
         mantener_todos()
         print(json.dumps({"ok": True}))
         sys.exit(0)
-    print(json.dumps(olvidar() if _args == ["olvidar"] else hacer(_args[0], sin_lista=_sin_lista)))
+    print(json.dumps(olvidar() if _args == ["olvidar"] else hacer(_args[0], sin_lista="sin-lista" in _extras, otra="otra" in _extras)))

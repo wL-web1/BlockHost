@@ -213,14 +213,14 @@ class Panel:
     """Un BlockHost de mentira con su estado en memoria. Se usa con `with` o con cerrar()."""
     ahora = AHORA
 
-    def __init__(self, modo="windows", servidor="prendido", registro=None, problemas=None, vacio=False, guardados=(), linux=None, actualizacion=None, pendientes=(), puerto=0, otra_red=False, permiso="dueno", pide=False, vencida=False, privada=False, fluidez="bien", sin_internet=False, paso="cerrado", pin=None, quieren=(), afuera="si", fijo=None, casa_antes="", tipo="fabric", novedades=(), con_modpack=False, varios=False, trabajo=None, bedrock=None, botones=(), discord=False, guia=False, preparar=None, fabric_viejo=False, dormir_en=None, medida=()):
+    def __init__(self, modo="windows", servidor="prendido", registro=None, problemas=None, libre="", vacio=False, guardados=(), linux=None, actualizacion=None, pendientes=(), puerto=0, otra_red=False, permiso="dueno", pide=False, vencida=False, privada=False, fluidez="bien", sin_internet=False, paso="cerrado", pin=None, quieren=(), afuera="si", fijo=None, casa_antes="", tipo="fabric", novedades=(), con_modpack=False, varios=False, trabajo=None, bedrock=None, botones=(), discord=False, guia=False, preparar=None, fabric_viejo=False, dormir_en=None, medida=()):
         self.fabric_viejo = fabric_viejo
         self.preparar = {"tamano": "mediano", "mundo": "world", "pedido": "correr", "estado": "avanza", "pct": 34.6, "falta_s": 2160, "motivo": "", **preparar} if preparar else None
         if modo not in MODOS or servidor not in SERVIDOR:
             raise ValueError(f"modo {MODOS} y servidor {SERVIDOR}")
         self.modo = None if modo == "entrada" else modo
         self.linux = modo == "local" if linux is None else linux      # sistema de ESTA PC (no el de la PC del servidor)
-        self.fluidez, self.sin_internet, self.paso = fluidez, sin_internet, paso
+        self.fluidez, self.sin_internet, self.paso, self.libre, self.entrada = fluidez, sin_internet, paso, libre, "25565"
         self.otra_red, self.permiso, self.medida = otra_red, permiso, list(medida)
         self.con_modpack = con_modpack
         # los servidores de esa PC; con varios=True hay dos y el abierto es el primero
@@ -724,7 +724,7 @@ class Panel:
     def ver_paso(self, d):
         abierto = self.paso == "abierto"
         return {"estado": self.paso, "texto": S.PASO_MENSAJES[self.paso] if self.paso in S.PASO_NO_DEJA else "",
-                "casa": self.casa if self.paso in ("abierto", "cerrado") else "", "fijo": self.fijo, "ip": self.casa if abierto else "", "puerto": "25565" if abierto else ""}
+                "casa": self.casa if self.paso in ("abierto", "cerrado") else "", "fijo": self.fijo, "ip": self.casa if abierto else "", "puerto": self.entrada if abierto else "", "libre": self.libre if self.paso == "ocupado" else ""}
 
     def _a_nombre_fijo(self, d):
         if d.get("quitar"):
@@ -750,7 +750,7 @@ class Panel:
         self.afuera_si = d["si"]
 
     def _a_paso(self, d):
-        self.paso = "abierto" if d["abrir"] else "cerrado"
+        self.paso, self.entrada = "abierto" if d["abrir"] else "cerrado", self.libre if d.get("otra") else "25565"
 
     def ver_fluidez(self, d):
         m = {"encendido": self.servidor == "prendido", "mspt": 12, "vision": 10, "simulacion": 8, "total_mb": 16000, "disponible_mb": 9000, "xmx_mb": 3072}

@@ -1,6 +1,7 @@
 // Mensajes del programa (servidor.py, agente.py, minipc/...) en portugues de Brasil.
 // Las claves y los patrones son los mismos de en-servidor.js. Ver docs/TRADUCIR.md.
 IDIOMAS.agregar("pt", {
+  "No se pudo programar la entrada. Prueba otra vez.": "Não foi possível programar a entrada. Tente de novo.",
   "Tienes dos routers, uno detrás del otro, y BlockHost solo puede abrir uno. Usa un túnel.": "Você tem dois roteadores, um atrás do outro, e o BlockHost só pode abrir um. Use um túnel.",
   "Tu router no tiene internet. Prueba otra vez cuando vuelva.": "Seu roteador está sem internet. Tente de novo quando voltar.",
   "Tienes dos routers, uno detrás del otro, así que un nombre fijo no sirve. Usa un túnel.": "Você tem dois roteadores, um atrás do outro, então um nome fixo não serve. Use um túnel.",

@@ -22,6 +22,7 @@ class QuitarLinux(unittest.TestCase):
                             ("/etc/systemd/system/minecraft.service.d/de-la-persona.conf", ""), ("/etc/systemd/system/blockhost-despertador.service", ""),
                             ("/etc/systemd/system/blockhost-despertador-amigos.service", ""), ("/etc/systemd/system/blockhost-horarios-amigos.timer", ""),
                             ("/etc/systemd/system/blockhost-horarios-amigos.service", ""),
+                            ("/etc/systemd/system/blockhost-entrada.timer", ""), ("/etc/systemd/system/blockhost-entrada.service", ""),
                             ("/etc/systemd/system/novamc-respaldo.timer", ""), ("/etc/systemd/system/novamc-respaldo.service", ""),
                             ("/etc/systemd/system/novamc-respaldo-amigos.timer", ""), ("/etc/systemd/system/blockhost-agente.service", ""),
                             ("/etc/systemd/system/ssh.service", ""), ("/etc/sudoers.d/blockhost-agente", ""), ("/usr/local/lib/blockhost/raiz_agente.py", ""),
@@ -48,7 +49,7 @@ class QuitarLinux(unittest.TestCase):
     def test_conservando_se_apaga_y_nada_se_prende_solo(self):
         self.assertTrue(Q.quitar(self.hogar, False, self.raiz, self.correr))
         for servicio in ("minecraft", "minecraft-amigos", "novamc-respaldo.timer", "blockhost-despertador.service", "blockhost-despertador-amigos.service",
-                         "blockhost-horarios-amigos.timer"):
+                         "blockhost-horarios-amigos.timer", "blockhost-entrada.timer"):
             self.assertIn(f"systemctl disable --now {servicio}", self.ordenes)
         self.assertTrue(any("blockhost-agente" in o for o in self.ordenes))
         self.assertLess(self.ordenes.index("systemctl stop blockhost-despertador.service"), self.ordenes.index("systemctl disable --now minecraft"))

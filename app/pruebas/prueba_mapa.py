@@ -17,6 +17,7 @@ NOMBRES = """raiz => { const limpio = s => (s || '').replace(/\\s+/g, ' ').trim(
    if (e.matches('button')) return limpio((e.querySelector('b') || e).textContent);
    const l = e.closest('label') || (e.id && document.querySelector(`label[for="${e.id}"]`)) || e.closest('.ctl'); return limpio(l && (l.querySelector('.ctl-etq') || l).textContent); };
  document.querySelectorAll(raiz + ' details').forEach(d => { d.open = true; });
+ document.querySelectorAll(raiz + ' [aria-controls=guiaTunel][aria-expanded=false]').forEach(b => b.click());
  return [...document.querySelectorAll(['button', 'input', 'select', 'textarea', 'summary'].map(t => raiz + ' ' + t).join())]
    .filter(e => e.checkVisibility({ visibilityProperty: true }) && !e.closest('[data-no-tr]') && !e.closest('.categorias')).map(nombre).filter(Boolean); }"""
 # opciones de verdad: sin Volver, sin los signos de ayuda y contando una vez cada grupo de botones que elige UNA cosa

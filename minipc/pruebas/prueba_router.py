@@ -24,6 +24,8 @@ class RouterFalso:
     def __init__(self, ip="203.0.113.9", permite=True, control="/ctl", location=None):
         self.ip, self.permite, self.control = ip, permite, control
         self.entradas = {}                          # puerto (TCP) o (puerto, "UDP") -> ip de casa
+        self.detalle = {}                           # la misma llave -> {"dentro", "nombre", "resta"}
+        self.plazos, self.solo_suyas = True, False  # acepta entradas con plazo; no deja borrar la de otra PC
         falso = self
 
         class Pagina(http.server.BaseHTTPRequestHandler):
@@ -66,13 +68,25 @@ class RouterFalso:
         if nombre == "GetExternalIPAddress":
             return 200, f"<r><NewExternalIPAddress>{self.ip}</NewExternalIPAddress></r>"
         if nombre == "GetSpecificPortMappingEntry":
-            return (200, f"<r><NewInternalClient>{self.entradas[puerto]}</NewInternalClient></r>") if puerto in self.entradas else falla(714)
+            if puerto not in self.entradas:
+                return falla(714)
+            x = self.detalle.get(puerto, {})
+            return 200, (f"<r><NewInternalClient>{self.entradas[puerto]}</NewInternalClient><NewInternalPort>{x.get('dentro', d['NewExternalPort'])}</NewInternalPort>"
+                         f"<NewPortMappingDescription>{x.get('nombre', '')}</NewPortMappingDescription><NewLeaseDuration>{x.get('resta', 0)}</NewLeaseDuration></r>")
         if not self.permite:
             return falla(606)
         if nombre == "AddPortMapping":
+            if self.entradas.get(puerto, d["NewInternalClient"]) != d["NewInternalClient"]:
+                return falla(718)
+            if int(d["NewLeaseDuration"]) and not self.plazos:
+                return falla(725)
             self.entradas[puerto] = d["NewInternalClient"]
+            self.detalle[puerto] = {"dentro": int(d["NewInternalPort"]), "nombre": d["NewPortMappingDescription"], "resta": int(d["NewLeaseDuration"])}
         else:
+            if self.solo_suyas and self.entradas.get(puerto) != "127.0.0.1":
+                return falla(606)
             self.entradas.pop(puerto, None)
+            self.detalle.pop(puerto, None)
         return 200, "<r/>"
 
     def cerrar(self):
@@ -152,6 +166,156 @@ class PruebaRouter(unittest.TestCase):
         R.hacer("mantener")
         self.assertEqual(list(r.entradas), [25580])
 
+    # ---- la PC cambio de IP
+    def cambio_de_ip(self, r, nombre="BlockHost"):
+        """La entrada que abrio BlockHost quedo apuntando a la IP que esta PC tenia antes."""
+        R.hacer("abrir")
+        r.entradas[25570], r.detalle[25570]["nombre"] = "192.168.1.40", nombre
+        R._guardar({**R._leer(), "pc": "192.168.1.40"})
+
+    def test_si_la_pc_cambia_de_ip_la_entrada_la_sigue(self):
+        r = self.con()
+        self.cambio_de_ip(r)
+        with mock.patch.object(R, "_contesta", lambda ip, puerto: False):
+            self.assertEqual(R.hacer("ver")["estado"], "cerrado")           # hoy no entra nadie: no se dice "abierta"
+            self.assertEqual(r.entradas, {25570: "192.168.1.40"})           # ver no cambia nada
+            self.assertEqual(R.hacer("mantener")["estado"], "abierto")
+        self.assertEqual(r.entradas, {25570: "127.0.0.1"})
+        self.assertEqual(R._leer()["pc"], "127.0.0.1")
+
+    def test_consola_y_celular_tambien_sigue_a_la_pc(self):
+        r = self.con()
+        with mock.patch.object(R.bedrock, "puerto_puesto", lambda srv: 19132), mock.patch.object(R, "_contesta", lambda ip, puerto: False):
+            self.cambio_de_ip(r)
+            r.entradas[19132] = r.entradas[19132, "UDP"] = "192.168.1.40"
+            self.assertEqual(R.hacer("mantener")["bedrock"], 19132)
+        self.assertEqual(set(r.entradas.values()), {"127.0.0.1"})
+
+    def test_la_ip_de_antes_puede_ser_ahora_de_otra_pc(self):
+        """Si ahi contesta alguien, si la entrada no la puso BlockHost o si no consta que esa IP fuera nuestra, no se toca."""
+        for caso, nombre, contesta, pc in (("contesta", "BlockHost", True, "192.168.1.40"), ("de otro", "Xbox", False, "192.168.1.40"),
+                                           ("sin saber", "BlockHost", False, None)):
+            with self.subTest(caso):
+                r = self.con()
+                self.cambio_de_ip(r, nombre)
+                R._guardar({**R._leer(), "pc": pc})
+                with mock.patch.object(R, "_contesta", lambda ip, puerto, c=contesta: c):
+                    self.assertEqual(R.hacer("mantener")["estado"], "ocupado")
+                self.assertEqual(r.entradas, {25570: "192.168.1.40"})
+
+    def test_si_el_router_no_deja_mover_la_de_antes_queda_ocupada(self):
+        r = self.con()
+        self.cambio_de_ip(r)
+        r.solo_suyas = True
+        with mock.patch.object(R, "_contesta", lambda ip, puerto: False):
+            self.assertEqual(R.hacer("abrir")["estado"], "ocupado")
+
+    # ---- otro numero de entrada
+    def test_ocupada_ofrece_la_primera_libre_y_la_abre_si_se_pide(self):
+        r = self.con()
+        r.entradas.update({25570: "192.168.1.77", 25566: "192.168.1.77"})
+        self.assertEqual(R.hacer("ver")["libre"], 25567)
+        self.assertEqual(R.hacer("abrir")["estado"], "ocupado")             # sin pedirlo no se cambia la direccion
+        d = R.hacer("abrir", otra=True)
+        self.assertEqual((d["ok"], d["estado"], d["puerto"]), (True, "abierto", 25567))
+        self.assertEqual((r.entradas[25567], r.detalle[25567]["dentro"]), ("127.0.0.1", 25570))
+        self.assertEqual((R.hacer("ver")["estado"], R.hacer("ver")["puerto"]), ("abierto", 25567))
+        self.assertTrue(R.hacer("cerrar")["ok"])
+        self.assertEqual(r.entradas, {25570: "192.168.1.77", 25566: "192.168.1.77"})
+
+    def test_la_otra_entrada_se_mantiene_y_sigue_al_servidor(self):
+        r = self.con()
+        r.entradas[25570] = "192.168.1.77"
+        R.hacer("abrir", otra=True)
+        del r.entradas[25566]
+        self.assertEqual(R.hacer("mantener")["puerto"], 25566)              # el router se reinicio
+        self.props(puerto=25580)
+        self.assertEqual(R.hacer("mantener")["puerto"], 25566)              # cambio el puerto del servidor: la direccion de los amigos no
+        self.assertEqual((set(r.entradas), r.detalle[25566]["dentro"]), ({25570, 25566}, 25580))
+        self.assertTrue(R.olvidar()["ok"])
+        self.assertEqual(r.entradas, {25570: "192.168.1.77"})
+
+    def test_no_ofrece_la_de_otro_servidor_de_esta_pc_ni_si_no_queda_ninguna(self):
+        r = self.con()
+        r.entradas[25570] = "192.168.1.77"
+        with mock.patch.object(R, "_de_esta_pc", lambda: {25566, 25567}):
+            self.assertEqual(R.hacer("ver")["libre"], 25568)
+        r.entradas.update({n: "192.168.1.77" for n in range(25566, 25576)})
+        self.assertIsNone(R.hacer("ver")["libre"])
+        self.assertEqual(R.hacer("abrir", otra=True)["estado"], "ocupado")
+
+    # ---- el plazo
+    def test_solo_quien_renueva_pone_plazo(self):
+        """Con plazo y sin nadie que la renueve, los amigos se caerian al cerrar BlockHost."""
+        r = self.con()
+        R.hacer("renovar")
+        self.assertEqual(r.entradas, {})                                    # nadie la abrio: renovar no abre nada
+        R.hacer("abrir")
+        R.hacer("mantener")
+        self.assertEqual(r.detalle[25570]["resta"], 0)
+        R.hacer("renovar")
+        self.assertEqual(r.detalle[25570]["resta"], R.PLAZO_S)
+
+    def test_se_renueva_a_la_mitad_y_no_a_cada_rato(self):
+        r = self.con()
+        R.hacer("abrir")
+        R.hacer("renovar")
+        for resta, queda in ((R.PLAZO_S * 3 // 4, R.PLAZO_S * 3 // 4), (R.PLAZO_S // 3, R.PLAZO_S)):
+            r.detalle[25570]["resta"] = resta
+            R.hacer("renovar")
+            self.assertEqual(r.detalle[25570]["resta"], queda)
+
+    def test_un_router_que_siempre_dice_el_plazo_entero_tambien_se_renueva(self):
+        self.con()
+        R.hacer("abrir")
+        R.hacer("renovar")
+        R._guardar({**R._leer(), "renovada": R.time.time() - R.PLAZO_S * 0.6})
+        with mock.patch.object(R.Router, "abrir", autospec=True) as abrir:
+            R.hacer("renovar")
+        abrir.assert_called_once()
+
+    def test_si_ya_nadie_renueva_la_app_le_quita_el_plazo(self):
+        r = self.con()
+        R.hacer("abrir")
+        R.hacer("renovar")
+        R.hacer("mantener")
+        self.assertEqual(r.detalle[25570]["resta"], R.PLAZO_S)              # va bien: no se toca
+        r.detalle[25570]["resta"] = R.PLAZO_S // 5
+        R.hacer("mantener")
+        self.assertEqual(r.detalle[25570]["resta"], 0)
+
+    def test_un_router_sin_plazos_se_queda_como_estaba(self):
+        r = self.con()
+        r.plazos = False
+        R.hacer("abrir")
+        self.assertEqual(R.hacer("renovar")["estado"], "abierto")
+        self.assertEqual((r.entradas, r.detalle[25570]["resta"]), ({25570: "127.0.0.1"}, 0))
+        with mock.patch.object(R.Router, "abrir", side_effect=AssertionError("ya se sabe que no acepta")):
+            self.assertEqual(R.hacer("renovar")["estado"], "abierto")
+
+    def test_dos_ordenes_a_la_vez_no_se_pisan(self):
+        """El vigilante renueva mientras la persona cierra: si se cruzan, quedaria abierta despues de cerrarla."""
+        r = self.con()
+        R.hacer("abrir")
+        dentro, sigue, de_verdad = threading.Event(), threading.Event(), R.buscar
+
+        def lento():
+            dentro.set()
+            sigue.wait(5)
+            return de_verdad()
+        with mock.patch.object(R, "buscar", lento):
+            uno = threading.Thread(target=R.hacer, args=("renovar",))
+            uno.start()
+            dentro.wait(5)
+            dos = threading.Thread(target=R.hacer, args=("cerrar",))
+            dos.start()
+            dos.join(0.3)
+            self.assertTrue(dos.is_alive(), "cerro sin esperar a la que iba primero")
+            sigue.set()
+            uno.join(20)
+            dos.join(20)
+        self.assertEqual((r.entradas, R._leer()["abierto"]), ({}, False))
+
     def test_cerrar_sin_que_conteste_el_router_no_la_da_por_cerrada(self):
         """UPnP sin tiempo de vida deja la entrada para siempre: si el router no contesto, sigue abierta y se dice."""
         r = self.con()
@@ -175,7 +339,7 @@ class PruebaRouter(unittest.TestCase):
     def test_la_entrada_de_otra_pc_no_se_toca(self):
         r = self.con()
         r.entradas[25570] = "192.168.1.77"
-        self.assertEqual(R.hacer("abrir"), {"ok": False, "estado": "ocupado", "ip_antes": None})
+        self.assertEqual(R.hacer("abrir"), {"ok": False, "estado": "ocupado", "libre": 25566, "ip_antes": None})
         R.hacer("cerrar")
         self.assertEqual(r.entradas, {25570: "192.168.1.77"})
 

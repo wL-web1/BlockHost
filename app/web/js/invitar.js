@@ -153,15 +153,16 @@ definir("invitar", {
       pie(boton("Cerrar la entrada", "candado", "gris solo-dueno", () => this.cambiar(false))));
     const tunel = await Tunel.pintar(cel, this.p);
     if (!sigue()) return;
-    const router = Camino.pintar(r.estado, tunel, () => this.revisar(), r.estado === "cerrado" ? boton("Abrir la entrada", "enlace", "solo-dueno", () => this.cambiar(true)) : null);
+    const router = Camino.pintar(r.estado, tunel, () => this.revisar(), r.estado === "cerrado" ? boton("Abrir la entrada", "enlace", "solo-dueno", () => this.cambiar(true))
+      : r.libre ? boton(`Abrir la ${r.libre}`, "enlace", "solo-dueno", () => this.cambiar(true, true)) : null, r.libre);
     if (!Tunel.hay(this.p, cel)) return vaciar(this.fuera, router, Fijo.pintar(r, this.p));
     // ya hay un tunel: es lo primero, y lo del router queda por si se quiere cambiar
     vaciar(this.fuera, tunel, r.estado === "cerrado" ? masDetalles("Usar la entrada de tu router", el("p", {}, CASOS_RED.cerrado.texto),
       pie(boton("Abrir la entrada", "enlace", "solo-dueno", () => this.cambiar(true)))) : null, Fijo.pintar(r, this.p));
   },
-  async cambiar(abrir) {
+  async cambiar(abrir, otra) {
     if (!abrir && !await confirmar("Cerrar la entrada", "Tus amigos de otras casas ya no podrán entrar.", true)) return;
-    const r = await hacer({ tipo: "paso", abrir });
+    const r = await hacer({ tipo: "paso", abrir, ...(otra ? { otra } : {}) });
     if (!r.ok && /lista blanca/.test(r.mensaje || "")) return vaciar(this.fuera, alerta("AVISO", "Primero activa la lista blanca", "Así solo entran tus amigos.",
       boton("Ver la lista blanca", "candado", "mini", () => irA("jugadores"))));
     await this.revisar();

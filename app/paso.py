@@ -7,6 +7,7 @@ import time
 import nombre_fijo
 from lugar import EN_USO
 from nucleo import OPCION_RARA, anotar
+from ordenes import de_servicio
 from sesiones import SESION
 
 CADA_S = 30 * 60
@@ -57,16 +58,33 @@ def ver_paso():
     r = _router("ver")
     e, casa = r["estado"], r.get("ip") or ""
     return {"estado": e, "casa": casa, "fijo": nombre_fijo.al_dia(casa) if e not in SIN_ENTRADA else nombre_fijo.ver(), "texto": PASO_MENSAJES[e] if e in PASO_NO_DEJA else "",
-            "ip": r["ip"] if e == "abierto" else "", "puerto": str(r["puerto"]) if e == "abierto" else "", "bedrock": str(r.get("bedrock") or "")}
+            "ip": r["ip"] if e == "abierto" else "", "puerto": str(r["puerto"]) if e == "abierto" else "", "bedrock": str(r.get("bedrock") or ""),
+            "libre": str(r.get("libre") or "")}
 
 
 def cambiar_paso(d):
     abrir = d.get("abrir")
     if not isinstance(abrir, bool):
         raise ValueError("Faltan datos o están mal escritos. Revísalos y prueba otra vez.")
-    r = _router(*(["abrir"] + (["sin-lista"] if d.get("sin_lista") is True else []) if abrir else ["cerrar"]))
+    extras = [e for k, e in (("sin_lista", "sin-lista"), ("otra", "otra")) if d.get(k) is True]
+    r = _router("abrir", *extras) if abrir else _router("cerrar")
     anotar(f"entrada del router: {'abrir' if abrir else 'cerrar'} -> {r['estado']}")
+    if r["ok"]:
+        _reloj(abrir)
     return 0 if r["ok"] else 1, PASO_MENSAJES[r["estado"]]
+
+
+def _reloj(poner):
+    """Quien renueva la entrada con BlockHost cerrado: en Windows, el vigilante. Sin el reloj tampoco se cae: queda sin plazo."""
+    if SESION.modo == "windows":
+        return
+    u = SESION.usuario
+    try:
+        codigo, out, err = SESION.root(" ".join([f"python3 /home/{u}/BlockHost/entrada_systemd.py", *(["poner", u] if poner else ["quitar"]), *de_servicio()]))
+    except Exception as e:
+        codigo, out, err = 1, "", type(e).__name__
+    if codigo:
+        anotar(f"entrada del router sin reloj: {(out or err).strip()[-200:]}")
 
 
 def cambiar_nombre(d):

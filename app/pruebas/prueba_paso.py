@@ -1,0 +1,84 @@
+"""La entrada del router desde la app: que le pide a router.py y quien queda renovandola en cada modo."""
+import json
+import os
+import sys
+import unittest
+from unittest import mock
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from falso.panel import S  # noqa: E402
+
+GUION = "python3 /home/ana/BlockHost/entrada_systemd.py "
+ABIERTA = {"ok": True, "estado": "abierto", "ip": "203.0.113.9", "puerto": 25566, "bedrock": None}
+
+
+class Pc:
+    _pw, usuario, servicio, id_servidor = "x", "ana", "minecraft-amigos", "amigos"
+
+    def __init__(self, modo, contesta, root=0):
+        self.modo, self.contesta, self.root_da, self.pedido, self.de_root = modo, contesta, root, [], []
+
+    def ejecutar(self, comando, **_):
+        self.pedido.append(comando.partition("router.py ")[2])
+        return 0, json.dumps(self.contesta), ""
+
+    def root(self, comando, **_):
+        self.de_root.append(comando)
+        if isinstance(self.root_da, Exception):
+            raise self.root_da
+        return self.root_da, "", ""
+
+
+class PruebaPaso(unittest.TestCase):
+    def con(self, modo="remoto", contesta=ABIERTA, root=0):
+        pc = Pc(modo, contesta, root)
+        for nombre, valor in {"SESION": pc, "anotar": lambda t: None}.items():
+            p = mock.patch.object(S, nombre, valor)
+            p.start()
+            self.addCleanup(p.stop)
+        return pc
+
+    def test_pide_la_otra_entrada_solo_si_la_persona_la_eligio(self):
+        for d, orden in (({"abrir": True}, "abrir"), ({"abrir": True, "otra": True}, "abrir otra"), ({"abrir": True, "sin_lista": True, "otra": True}, "abrir sin-lista otra"),
+                         ({"abrir": True, "otra": "x; id"}, "abrir"), ({"abrir": False, "otra": True}, "cerrar")):
+            with self.subTest(d):
+                pc = self.con("windows")
+                S.accion({"tipo": "paso", **d})
+                self.assertEqual(pc.pedido, [orden])
+
+    def test_en_linux_queda_un_reloj_que_la_renueva_y_se_quita_al_cerrar(self):
+        for modo in ("remoto", "local"):
+            with self.subTest(modo):
+                pc = self.con(modo)
+                self.assertEqual(S.accion({"tipo": "paso", "abrir": True})[0], 0)
+                self.assertEqual(pc.de_root, [GUION + "poner ana minecraft-amigos"])
+                pc.contesta = {"ok": True, "estado": "cerrado"}
+                S.accion({"tipo": "paso", "abrir": False})
+                self.assertEqual(pc.de_root[1:], [GUION + "quitar minecraft-amigos"])
+
+    def test_en_windows_lo_hace_el_vigilante(self):
+        pc = self.con("windows")
+        S.accion({"tipo": "paso", "abrir": True})
+        self.assertEqual(pc.de_root, [])
+
+    def test_si_no_se_abrio_no_se_pone_ningun_reloj(self):
+        pc = self.con(contesta={"ok": False, "estado": "ocupado", "libre": 25566})
+        self.assertEqual(S.accion({"tipo": "paso", "abrir": True})[0], 1)
+        self.assertEqual(pc.de_root, [])
+
+    def test_sin_el_reloj_la_entrada_queda_abierta_igual(self):
+        """Sin el, la entrada no lleva plazo: no se cae."""
+        for root in (1, RuntimeError("sin permiso")):
+            with self.subTest(root):
+                self.con(root=root)
+                self.assertEqual(S.accion({"tipo": "paso", "abrir": True}), (0, S.PASO_MENSAJES["abierto"]))
+
+    def test_ver_dice_cual_esta_libre(self):
+        self.con(contesta={"ok": True, "estado": "ocupado", "libre": 25566})
+        self.assertEqual(S.ver_paso()["libre"], "25566")
+        self.con(contesta={"ok": True, "estado": "ocupado", "libre": None})
+        self.assertEqual(S.ver_paso()["libre"], "")
+
+
+if __name__ == "__main__":
+    unittest.main()

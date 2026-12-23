@@ -16,6 +16,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import alerta_discord  # noqa: E402
 import despertador  # noqa: E402
+import entrada_systemd  # noqa: E402
 import horarios_systemd  # noqa: E402
 import instalar_agente  # noqa: E402
 import perfil  # noqa: E402
@@ -66,8 +67,8 @@ def _apagar(servicio, borrar, raiz, correr):
 
 
 def _quitar_reloj(servicio, raiz, correr):
-    """El del respaldo diario y el de los horarios."""
-    for nombres in (respaldo_diario.unidades(servicio), horarios_systemd.unidades(servicio)):
+    """El del respaldo diario, el de los horarios y el de la entrada del router."""
+    for nombres in (respaldo_diario.unidades(servicio), horarios_systemd.unidades(servicio), entrada_systemd.unidades(servicio)):
         unidades = [os.path.join(raiz + SYSTEMD, u) for u in nombres]
         if any(os.path.exists(u) for u in unidades):
             correr("systemctl", "disable", "--now", nombres[1])

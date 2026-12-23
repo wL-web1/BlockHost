@@ -59,12 +59,12 @@ class PruebaAyudante(unittest.TestCase):
         self.assertEqual(construir("servicio", "disable", "viaproxy")[-1][1], ["/usr/bin/systemctl", "disable", "--now", "viaproxy"])
 
     def test_version(self):
-        self.assertEqual(R.VERSION_AYUDANTE, 5)
-        self.assertEqual(construir("version"), [("texto", "5")])
-        self.assertEqual(R.ejecutar(construir("version")), (0, "5"))
+        self.assertEqual(R.VERSION_AYUDANTE, 6)
+        self.assertEqual(construir("version"), [("texto", "6")])
+        self.assertEqual(R.ejecutar(construir("version")), (0, "6"))
         with contextlib.redirect_stdout(io.StringIO()) as sal:
             self.assertEqual(R.main(["version"]), 0)
-        self.assertEqual(sal.getvalue(), "5\n")
+        self.assertEqual(sal.getvalue(), "6\n")
         with self.assertRaises(R.Rechazo):
             construir("version", "x")
 
@@ -135,6 +135,12 @@ class PruebaAyudante(unittest.TestCase):
         horarios = ["/usr/bin/python3", "-I", "/usr/local/lib/blockhost/horarios_systemd.py"]
         self.assertEqual(construir("horarios", "poner", "minecraft-amigos")[0][1], [*horarios, "poner", "walid", "minecraft-amigos"])
         self.assertEqual(construir("horarios", "quitar")[0][1], [*horarios, "quitar"])
+        entrada = ["/usr/bin/python3", "-I", "/usr/local/lib/blockhost/entrada_systemd.py"]
+        self.assertEqual(construir("entrada", "poner", "minecraft-amigos")[0][1], [*entrada, "poner", "walid", "minecraft-amigos"])
+        self.assertEqual(construir("entrada", "quitar")[0][1], [*entrada, "quitar"])
+        for mala in (("entrada",), ("entrada", "poner", "ssh"), ("entrada", "abrir")):
+            with self.subTest(mala), self.assertRaises(R.Rechazo):
+                construir(*mala)
         self.assertEqual(construir("bedrock", "abrir", "19132")[0][1],
                          ["/usr/bin/python3", "-I", "/usr/local/lib/blockhost/bedrock_puertos.py", "abrir", "19132"])
         self.assertEqual(construir("respaldo", "poner", "21:30")[0][1],          # siempre para quien lo llamo
@@ -357,6 +363,9 @@ LLAMADAS_SERVIDOR = [
     ("python3 /home/walid/BlockHost/horarios_systemd.py poner walid", [["horarios", "poner"]]),
     ("python3 /home/walid/BlockHost/horarios_systemd.py poner walid minecraft-amigos", [["horarios", "poner", "minecraft-amigos"]]),
     ("python3 /home/walid/BlockHost/horarios_systemd.py quitar", [["horarios", "quitar"]]),
+    # renovar la entrada del router
+    ("python3 /home/walid/BlockHost/entrada_systemd.py poner walid", [["entrada", "poner"]]),
+    ("python3 /home/walid/BlockHost/entrada_systemd.py quitar minecraft-amigos", [["entrada", "quitar", "minecraft-amigos"]]),
     # consola y celular
     ("python3 /home/walid/BlockHost/bedrock_puertos.py abrir 19132", [["bedrock", "abrir", "19132"]]),
     ("python3 /home/walid/BlockHost/bedrock_puertos.py cerrar 19133", [["bedrock", "cerrar", "19133"]]),
@@ -414,7 +423,7 @@ class PruebaTraduccion(unittest.TestCase):
         for ruta in glob.glob(os.path.join(os.path.dirname(MINIPC), "app", "*.py")):
             with open(ruta, encoding="utf-8") as f:
                 n += f.read().count("SESION.root(")
-        self.assertEqual(n, 22)           # las dos de borrar un servidor (varios.py) piden la contrasena; reparar Java (crear.py) esta en NO_REMOTO
+        self.assertEqual(n, 23)           # las dos de borrar un servidor (varios.py) piden la contrasena; reparar Java (crear.py) esta en NO_REMOTO
 
 
 if __name__ == "__main__":

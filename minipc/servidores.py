@@ -23,7 +23,7 @@ SYSTEMD = "/etc/systemd/system"
 MAX_NOMBRE, MAX_SERVIDORES, MAX_ID = 40, 12, 24
 RESPALDO_S = 3600
 # en el primero, sus datos comparten carpeta con los programas de BlockHost: solo se borra lo que es de un servidor
-DEL_SERVIDOR = re.compile(r"arranque\.json\.borrando|(?:arranques?|caidas|cambiando|config|instalacion|opciones-instalacion|opciones-windows|reemplazo|router|bedrock|encierro|despertador-estado|dormido|horarios|horarios-estado)\.json"
+DEL_SERVIDOR = re.compile(r"arranque\.json\.borrando|(?:arranques?|caidas|cambiando|config|instalacion|opciones-instalacion|opciones-windows|reemplazo|router|bedrock|encierro|despertador-estado|dormido|horarios|horarios-estado)\.json|router\.json\.turno"
                           r"|instalacion.*\.log|guardian\.log.*|(?:guardian|servidor)\.pid|parado|soltar-puerto|horario-en-marcha|cambio-en-curso|guardado-en-pausa|modpack\.mrpack"
                           r"|(?:prendiendo|guardian|reemplazo)\.lock|respaldo-diario\.log")
 
@@ -239,10 +239,12 @@ def quitar_servicio(ident):
     if not perfil.ID_OK.fullmatch(ident):
         raise NoSePuede("Ese servidor no es válido.")
     import despertador
+    import entrada_systemd
     import horarios_systemd
     import respaldo_diario
     servicio = perfil.servicio_de(ident)
-    nombres = [f"{servicio}.service", *respaldo_diario.unidades(servicio), *horarios_systemd.unidades(servicio), despertador.unidad_de(ident) + ".service"]
+    nombres = [f"{servicio}.service", *respaldo_diario.unidades(servicio), *horarios_systemd.unidades(servicio), *entrada_systemd.unidades(servicio),
+               despertador.unidad_de(ident) + ".service"]
     puestos = [n for n in nombres if os.path.exists(os.path.join(SYSTEMD, n))]
     for n in puestos:
         subprocess.run(["systemctl", "disable", "--now", n], capture_output=True, timeout=300)
