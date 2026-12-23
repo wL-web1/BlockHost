@@ -1,7 +1,6 @@
 """Explica en palabras simples por que el servidor no prende o se cayo."""
 import re
 
-import enlaces
 from privacidad import limpiar
 from sesiones import SESION, _winsrv
 
@@ -124,18 +123,23 @@ def explicar_errores(texto, resultado=""):
     return problemas[:8]
 
 
+def _de_este_arranque(journal):
+    """El journal junta todos los arranques: desde la linea en que systemd dice que lo prendio (el texto la trae con la descripcion del servicio)."""
+    prendio = [m.start() for m in re.finditer(r"^Started .*Minecraft", journal, re.M)]
+    return journal[prendio[-1]:] if prendio else journal
+
+
 def diagnostico():
     dicho = SESION.json_remoto("--registros")
     log, crash = dicho["log"], dicho["crash"].strip()
+    arranque, java = dicho.get("arranque"), dicho.get("java") or ""          # un agente de otra version no los manda
+    rebote = bool(arranque and arranque["desde"] < arranque["inicio"])       # acaba de volver a prender tras una caida: cuenta tambien la vez anterior
     if SESION.modo == "windows":
         w = _winsrv()
         e = w.estado()
-        try:
-            consola = "\n".join(enlaces.final(w.CONSOLA, w.DIR, 200_000).decode("utf-8", "replace").splitlines()[-120:])       # errores de Java antes de que Minecraft abra su registro
-        except OSError:
-            consola = ""
+        consola = "\n".join(w._dicho_al_prender(2 if rebote else 1).decode("utf-8", "replace").splitlines()[-120:])       # errores de Java antes de que Minecraft abra su registro
         return _armar_diagnostico("active" if e["activo"] else "failed" if (e["frenado"] or e["caido"]) else "inactive", "running" if e["activo"] else "dead",
-                                  "start-limit-hit" if e["frenado"] else "success", str(e["caidas"]), log, crash, consola)
+                                  "start-limit-hit" if e["frenado"] else "success", str(e["caidas"]), log, crash, consola + "\n" + java, arranque)
     _, out, _ = SESION.ejecutar(f"systemctl show {SESION.servicio} -p ActiveState -p SubState -p Result -p NRestarts 2>/dev/null", timeout=40)
     est = dict(l.split("=", 1) for l in out.splitlines() if "=" in l)
     activo, sub, resultado, reinicios = (est.get(k, "") for k in ("ActiveState", "SubState", "Result", "NRestarts"))
@@ -143,10 +147,12 @@ def diagnostico():
         _, journal, _ = SESION.root(f"journalctl -u {SESION.servicio} -n 120 --no-pager -o cat")
     except Exception:
         journal = ""
-    return _armar_diagnostico(activo, sub, resultado, reinicios, log, crash, journal)
+    if arranque and not rebote:
+        journal = _de_este_arranque(journal)
+    return _armar_diagnostico(activo, sub, resultado, reinicios, log, crash, journal + "\n" + java, arranque)
 
 
-def _armar_diagnostico(activo, sub, resultado, reinicios, log, crash, journal):
+def _armar_diagnostico(activo, sub, resultado, reinicios, log, crash, journal, arranque=None):
     log, crash, journal = map(_recortar, (log, crash, journal))
     crash_nombre = crash.splitlines()[0] if crash else ""
     texto = "\n".join((crash, log, journal))
@@ -163,4 +169,4 @@ def _armar_diagnostico(activo, sub, resultado, reinicios, log, crash, journal):
     # lo que se copia para pedir ayuda: lo importante del crash + el final del registro, sin datos privados
     registro = limpiar(((crash[:6000] + "\n...\n") if crash else "") + "\n".join(log.splitlines()[-120:]))
     return {"servicio": {"activo": activo, "sub": sub, "resultado": resultado, "reinicios": int(reinicios) if reinicios.isdigit() else 0},
-            "problemas": problemas, "crash": crash_nombre, "registro": registro[-15000:]}
+            "problemas": problemas, "crash": crash_nombre, "registro": registro[-15000:], "arranque": arranque}

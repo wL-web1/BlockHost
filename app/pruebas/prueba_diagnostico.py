@@ -6,6 +6,7 @@ import os
 import sys
 import time
 import unittest
+from unittest import mock
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 from pruebas.programa import S  # noqa: E402
@@ -71,6 +72,29 @@ class PuertoODireccion(unittest.TestCase):
 
     def test_si_pasaron_las_dos_salen_las_dos(self):
         self.assertEqual(set(ids(OCUPADO + "Cannot assign requested address: bind\n" + OCUPADO + "Address already in use: bind")), {"direccion_mala", "puerto"})
+
+
+class DeCadaArranque(unittest.TestCase):
+    """Lo de un arranque de antes no sale como si acabara de pasar."""
+    def en_linux(self, journal, arranque=None, **dicho):
+        sesion = mock.Mock(modo="remoto", servicio="minecraft", json_remoto=lambda a: {"log": "", "crash": "", "arranque": arranque, **dicho},
+                           ejecutar=lambda c, **k: (0, "ActiveState=active\nSubState=running\nResult=success\nNRestarts=0\n", ""), root=lambda c: (0, journal, ""))
+        with mock.patch.object(S, "SESION", sesion):
+            return S.diagnostico()
+
+    JOURNAL = ("java.net.BindException: Address already in use\nStopped minecraft.service - Servidor de Minecraft Paper 1.21.11 (BlockHost).\n"
+               "Started minecraft.service - Servidor de Minecraft Paper 1.21.11 (BlockHost).\nTodo bien\n")
+
+    def test_el_journal_empieza_en_este_arranque(self):
+        a = {"inicio": 100, "desde": 100}
+        self.assertEqual(self.en_linux(self.JOURNAL, a)["problemas"], [])
+        self.assertEqual(self.en_linux(self.JOURNAL, {"inicio": 100, "desde": 40})["problemas"][0]["id"], "puerto")          # acaba de caerse: cuenta la vez anterior
+        self.assertEqual(self.en_linux(self.JOURNAL)["problemas"][0]["id"], "puerto")          # un agente de antes no lo dice
+
+    def test_se_lee_lo_que_dijo_java_al_romperse_y_se_devuelve_el_arranque(self):
+        a = {"inicio": 100, "desde": 100}
+        r = self.en_linux("", a, java="# java.lang.OutOfMemoryError: x")
+        self.assertEqual((r["problemas"][0]["id"], r["arranque"]), ("sin_ram", a))
 
 
 if __name__ == "__main__":

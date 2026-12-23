@@ -6,6 +6,7 @@ BlockHost en Windows: el servidor de Minecraft corre en esta misma PC como un pr
 Cada servidor tiene sus carpetas (ver perfil.py) y su vigilante. En la de datos (~/BlockHost en el primero):
   ~/BlockHost/arranque.json     como prenderlo: {"java", "xms", "xmx", "args"}
   ~/BlockHost/servidor.pid      {"pid", "inicio"} del Java que esta corriendo
+  ~/BlockHost/arranques.json    los ultimos arranques: cuando empezo y termino cada uno, con que codigo y por que (ver arranques.py)
   ~/BlockHost/parado            existe si el usuario lo apago a proposito (no es una caida)
   ~/BlockHost/cambiando.json    {"pid", "inicio"} de quien esta cambiando el servidor: el vigilante no lo prende mientras
   ~/BlockHost/caidas.json       horas de las ultimas caidas (freno: 4 en 5 minutos)
@@ -28,6 +29,7 @@ import sys
 import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import arranques  # noqa: E402
 import enlaces  # noqa: E402
 import perfil  # noqa: E402
 
@@ -147,6 +149,48 @@ def _vivo_win(pid):
         return bool(k.GetExitCodeProcess(h, ctypes.byref(codigo))) and codigo.value == 259
     finally:
         k.CloseHandle(h)
+
+
+_SEGUIDO = {}          # {"pid", "asa"} del Java de ahora: con el asa abierta, Windows todavia dice con que codigo termino
+
+
+def _seguir(pid):
+    """Desde que se ve prendido, para saber despues como termino. Solo lo sabe quien lo seguia: la app o el vigilante."""
+    if os.name != "nt" or _SEGUIDO.get("pid") == pid:
+        return
+    import ctypes
+    k = ctypes.windll.kernel32
+    k.OpenProcess.restype = ctypes.c_void_p
+    if _SEGUIDO.get("asa"):
+        k.CloseHandle(ctypes.c_void_p(_SEGUIDO["asa"]))
+    _SEGUIDO.clear()
+    _SEGUIDO.update(pid=pid, asa=k.OpenProcess(0x1000, False, pid))        # PROCESS_QUERY_LIMITED_INFORMATION
+
+
+def _como_termino(pid):
+    """(cuando, codigo) de ese proceso, o (None, None) si nadie lo seguia o todavia no termina."""
+    if os.name != "nt" or _SEGUIDO.get("pid") != pid or not _SEGUIDO.get("asa"):
+        return None, None
+    import ctypes
+    k, asa = ctypes.windll.kernel32, ctypes.c_void_p(_SEGUIDO["asa"])
+    codigo, tiempos = ctypes.c_ulong(), [ctypes.c_ulonglong() for _ in range(4)]          # nacio, termino, y dos que no se usan
+    if not k.GetExitCodeProcess(asa, ctypes.byref(codigo)) or not k.GetProcessTimes(asa, *map(ctypes.byref, tiempos)) or not tiempos[1].value:
+        return None, None
+    return tiempos[1].value / 1e7 - 11644473600, codigo.value          # Windows cuenta desde el año 1601
+
+
+def _anotar_final():
+    """El servidor no esta corriendo: que su arranque diga cuando y como termino."""
+    d = _leer_json(PID_F)
+    if not isinstance(d, dict) or not isinstance(d.get("pid"), int):
+        return
+    fin, codigo = _como_termino(d["pid"])
+    if fin is None:
+        try:
+            fin = os.path.getmtime(CONSOLA)          # lo ultimo que escribio
+        except OSError:
+            fin = time.time()
+    arranques.termino(PERFIL, d["pid"], fin, codigo)
 
 
 def proceso():
@@ -271,6 +315,7 @@ def _prender():
     a = leer_arranque()
     if not a:
         raise RuntimeError("No hay un servidor creado en esta PC.")
+    _anotar_final()
     if not os.path.isfile(a["java"]):
         _volver_a_bajar_java(a["java"])
     if not os.path.isfile(a["java"]):
@@ -305,6 +350,8 @@ def _prender():
         except psutil.Error:
             pass
     _guardar_json(PID_F, {"pid": pid, "inicio": inicio})
+    _seguir(pid)
+    arranques.empezo(PERFIL, pid, inicio)
     _ya_no_parado()
     return pid
 
@@ -321,10 +368,10 @@ def _abrir_consola():
         raise RuntimeError(str(e)) from None
 
 
-def _dicho_al_prender():
-    """Lo que Minecraft escribio desde la ultima vez que se prendio."""
+def _dicho_al_prender(veces=1):
+    """Lo que Minecraft escribio desde la ultima vez que se prendio (o las ultimas `veces`)."""
     try:
-        return enlaces.final(CONSOLA, DIR, 1_000_000).rpartition(MARCA_PRENDER)[2]
+        return b"".join(enlaces.final(CONSOLA, DIR, 1_000_000).split(MARCA_PRENDER)[-veces:])
     except OSError:
         return b""
 
@@ -354,6 +401,7 @@ def detener(espera=90, a_proposito=True):
     p = proceso()
     if not p:
         return True
+    arranques.anotar_motivo(PERFIL, "apagado")
     try:
         _rcon("stop")
     except Exception as ex:          # sin consola no hay parada limpia: se espera igual, por si ya se estaba apagando
@@ -363,6 +411,7 @@ def detener(espera=90, a_proposito=True):
         return True
     _anotar(f"apagar: no se apagó solo en {round(time.time() - desde)} s; se cierra a la fuerza (puede perder lo último)")
     _marcar_consola(MARCA_FORZADO)
+    arranques.anotar_motivo(PERFIL, "forzado")
     pid = _leer_json(PID_F, {}).get("pid")
     if psutil is not None and p is not True:
         try:
@@ -431,6 +480,10 @@ def quitar_freno():
 def estado():
     """Lo mismo que daria systemd: activo, desde cuando, memoria, y si se cayo o lo apagaron."""
     p = proceso()
+    if p:
+        _seguir(_leer_json(PID_F, {}).get("pid"))
+    else:
+        _anotar_final()
     hay = leer_arranque() is not None
     r = {"instalado": hay, "activo": bool(p), "pid": None, "activo_s": None, "memoria_mb": None,
          "parado": os.path.exists(PARADO_F), "frenado": frenado(), "caidas": len(caidas_recientes())}

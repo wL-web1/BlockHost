@@ -18,6 +18,7 @@ import argparse, glob, json, os, re, shutil, socket, struct, subprocess, sys, ti
 from datetime import datetime, timedelta
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import arranques  # noqa: E402
 import enlaces  # noqa: E402
 import extras  # noqa: E402
 import perfil  # noqa: E402
@@ -61,21 +62,35 @@ def leer_srv(ruta, defecto=None):
         return defecto
 
 
-def registros():
-    """El final del registro de Minecraft y su ultimo informe de caida, si es de hoy."""
+def _ultimo_de(carpeta, empieza, acaba, desde, maximo):
+    """(nombre, texto) del archivo mas nuevo de esa carpeta del servidor, si es de `desde` en adelante; si no, None."""
     d = CONFIG["server_dir"]
+    ruta = os.path.join(d, carpeta)
     try:
-        log = "\n".join(enlaces.final(os.path.join("logs", "latest.log"), d, MAX_REGISTRO).decode("utf-8", "replace").splitlines()[-800:])
+        if carpeta:
+            enlaces.comprobar(ruta, d)
+        cuando, n = max((os.lstat(os.path.join(ruta, n)).st_mtime, n) for n in os.listdir(ruta) if n.startswith(empieza) and n.endswith(acaba))
+        return (n, enlaces.leer(os.path.join(ruta, n), d, maximo).decode("utf-8", "replace")) if cuando >= desde else None
+    except (OSError, ValueError):          # ValueError: no hay ninguno
+        return None
+
+
+def registros():
+    """Lo que dijo Minecraft en este arranque: el final de su registro, su informe de caida y lo que dijo Java si se rompio."""
+    d, arranque = CONFIG["server_dir"], arranques.actual(PERFIL)
+    desde = arranque["desde"] - 2 if arranque else 0          # 2: el reloj de los archivos no es tan fino
+    try:
+        with enlaces.abrir(os.path.join("logs", "latest.log"), d) as f:
+            propio = os.fstat(f.fileno()).st_mtime >= desde
+        log = "\n".join(enlaces.final(os.path.join("logs", "latest.log"), d, MAX_REGISTRO).decode("utf-8", "replace").splitlines()[-800:]) if propio else ""
     except OSError:
         log = ""
-    try:
-        carpeta = os.path.join(d, "crash-reports")
-        enlaces.comprobar(carpeta, d)
-        cuando, n = max((os.lstat(os.path.join(carpeta, n)).st_mtime, n) for n in os.listdir(carpeta) if n.endswith(".txt"))
-        crash = f"{n}\n" + enlaces.leer(os.path.join(carpeta, n), d, 30000).decode("utf-8", "replace") if time.time() - cuando < 86400 else ""
-    except (OSError, ValueError):          # ValueError: no hay ninguno
-        crash = ""
-    return {"log": log, "crash": crash.replace("\r\n", "\n")}
+    hoy = time.time() - 86400
+    crash = _ultimo_de("crash-reports", "", ".txt", desde or hoy, 30000)
+    java = _ultimo_de("", "hs_err_pid", ".log", desde or hoy, 6000)
+    # de lo de Java, solo su resumen: mas abajo trae rutas y variables de la PC
+    return {"log": log, "crash": "\n".join(crash).replace("\r\n", "\n") if crash else "",
+            "java": "\n".join(x for x in java[1].splitlines() if x.startswith("#")) if java else "", "arranque": arranque}
 
 
 def cmd(*args, timeout=5):
