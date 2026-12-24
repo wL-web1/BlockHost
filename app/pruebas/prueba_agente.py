@@ -16,6 +16,7 @@ from unittest import mock
 from http.server import BaseHTTPRequestHandler
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+import acciones
 import agente
 import pareo
 import permisos
@@ -384,7 +385,7 @@ class PruebaAgente(unittest.TestCase):
                 texto += f.read()
         con_reinicio = re.findall(r'"([a-z_]+)"', re.search(r"^CON_REINICIO = \((.*?)\)", texto, re.S | re.M).group(1))
         tipos = {t for m in re.findall(r"\btipo (?:== (\"[a-z_]+\")|in \(([^)]*)\))", texto) for t in re.findall(r'"([a-z_]+)"', "".join(m))} | set(con_reinicio)
-        tipos |= set(re.findall(r'"([a-z_]+)":', re.search(r"^PROPIAS = \{(.*?)\}", texto, re.S | re.M).group(1)))
+        tipos |= set(acciones.ACCIONES)
         solo_locales = {"abrir_guia_consolas", "abrir_nombre_fijo", "abrir_pagina_blockhost", "abrir_tunel", "actualizar_solo", "copiar_respaldo", "descargar_actualizacion", "reiniciar_actualizacion"}
         self.assertEqual(tipos - solo_locales - set(permisos.FRASES), set())
 

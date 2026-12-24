@@ -33,7 +33,7 @@ def rutas_que_existen():
 
 def acciones_que_existen():
     """Lo que se compara con `tipo` en el programa, las tablas que reparten acciones y lo que manda la pantalla."""
-    halladas = {*acciones.PROPIAS, *varios.ACCIONES_VARIOS, *cambios.CON_REINICIO, *servidor.ACCIONES_LOCALES}
+    halladas = {*acciones.ACCIONES, *varios.ACCIONES_VARIOS, *cambios.CON_REINICIO, *servidor.ACCIONES_LOCALES}
     for f in glob.glob(os.path.join(APP, "*.py")):
         for n in ast.walk(ast.parse(leer(f))):
             if isinstance(n, ast.Compare) and isinstance(n.left, ast.Name) and n.left.id == "tipo":
