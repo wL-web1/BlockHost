@@ -48,9 +48,20 @@ def esperar(listo, segundos=120):
     return listo()
 
 
+def por_que_no():
+    """El desinstalador de Windows no dice por que no pudo: se le pregunta al programa, que lo escribe."""
+    for ruta in glob.glob(os.path.join(DATOS, "*.log")):
+        with open(ruta, encoding="utf-8", errors="replace") as f:
+            print(f"--- {ruta}\n{f.read()[-3000:]}", flush=True)
+    r = subprocess.run([EXE, "--desinstalar", "--silencio"], capture_output=True, timeout=600)
+    print(f"--- {EXE} --desinstalar: {r.returncode}\n" + (r.stdout + r.stderr).decode("utf-8", "replace"), flush=True)
+
+
 def correr(*orden):
     print("  $ " + " ".join(orden), flush=True)
     codigo = subprocess.run(orden, timeout=600).returncode
+    if codigo and WINDOWS and "unins" in os.path.basename(orden[0]) and os.path.isfile(EXE):
+        por_que_no()
     comprobar(codigo == 0, f"termino con {codigo}")
 
 

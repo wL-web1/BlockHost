@@ -59,7 +59,9 @@ class PruebaCarpeta(Base):
 
     def arrancar(self):
         """nucleo recien abierto, con esta carpeta como la de los datos -> DATOS."""
-        entorno = {**os.environ, "LOCALAPPDATA": self.d, "XDG_CONFIG_HOME": self.d, "HOME": self.d, "USERPROFILE": self.d, "PYTHONIOENCODING": "utf-8"}
+        self.datos = os.path.join(self.d, "datos")          # en Linux nunca es la carpeta personal misma
+        os.makedirs(self.datos, exist_ok=True)
+        entorno = {**os.environ, "LOCALAPPDATA": self.datos, "XDG_CONFIG_HOME": self.datos, "HOME": self.d, "USERPROFILE": self.d, "PYTHONIOENCODING": "utf-8"}
         r = subprocess.run([sys.executable, "-B", "-c", "import nucleo; print(nucleo.DATOS); print(nucleo.CONFIG.get('host')); print(nucleo.COPIAS_PC)"],
                            cwd=APP, env=entorno, capture_output=True, encoding="utf-8", timeout=60)
         self.assertEqual(r.returncode, 0, r.stderr)
@@ -67,11 +69,11 @@ class PruebaCarpeta(Base):
 
     @unittest.skipIf(sys.platform == "darwin", "la carpeta de datos es otra")
     def test_al_abrir_lee_la_configuracion_de_antes(self):
-        ruta = poner(self.d, "BlockHost", "config.json", texto='{"host": "192.168.1.9"}')
+        ruta = poner(self.d, "datos", "BlockHost", "config.json", texto='{"host": "192.168.1.9"}')
         os.makedirs(os.path.join(self.d, "Documents", "BlockHost respaldos"))
         datos, host, copias = self.arrancar()
         self.assertEqual((datos, host, os.path.basename(copias)), (os.path.dirname(ruta), "192.168.1.9", "BlockHost respaldos"))
-        self.assertFalse(os.path.exists(os.path.join(self.d, "BlockDeck")))
+        self.assertFalse(os.path.exists(os.path.join(self.datos, "BlockDeck")))
 
     @unittest.skipIf(sys.platform == "darwin", "la carpeta de datos es otra")
     def test_al_abrir_por_primera_vez(self):
@@ -146,7 +148,7 @@ class PruebaActualizar(Base):
 class PruebaReconocer(unittest.TestCase):
     def test_los_programas_abiertos_de_antes(self):
         import psutil
-        yo = psutil.Process().environ()
+        yo = dict(os.environ)          # la carpeta personal de ahora; en Linux, la del proceso es la de cuando empezo
         def falso(nombre):
             return mock.Mock(pid=-1, info={"name": nombre}, environ=lambda: yo)
         lista = [falso(n) for n in ("BlockHost.exe", "BlockDeck.exe", "BlockDeck", "BlockHost", "BlockDeck-instalar.exe")]

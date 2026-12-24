@@ -1,0 +1,33 @@
+name: Instalador
+
+# Arma el paquete y lo instala, abre y desinstala en una PC limpia, sin las demas pruebas: unos minutos.
+# Para probar un arreglo del instalador antes de publicar: git push origin mi-rama:prueba/instalador
+on:
+  push:
+    branches: ['prueba/**']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  instalador:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-22.04]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065  # v5.6.0
+        with:
+          python-version: '3.12'
+      - name: Dependencias
+        run: pip install --require-hashes -r build/piezas.txt
+      - name: Armar paquete
+        run: python build/empaquetar.py
+      - name: Instalador de Windows
+        if: matrix.os == 'windows-latest'
+        run: python build/empaquetar.py --instalador
+      - name: Instalar, abrir y desinstalar de verdad en esta PC limpia
+        run: python build/probar_instalador.py --en-esta-pc

@@ -7,7 +7,7 @@ import argparse, glob, os, re, sys
 RAIZ = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", ".."))
 CAPTURAS = os.path.join(RAIZ, "capturas")
 TAMANO = (1280, 800)
-CANALES = ("msedge", "chrome", None)       # None = el Chromium de "playwright install" (Linux ARM no tiene los otros)
+CANALES = ("msedge", "chrome", None) if os.name == "nt" else (None, "msedge", "chrome")       # None = el Chromium de "playwright install": en Linux, el Chrome de GitHub se atora
 # sin tarjeta de video tarda la mitad con muchos a la vez; las demas hacen que la misma pantalla salga igual pixel por pixel
 OPCIONES = ("--disable-gpu", "--disable-partial-raster", "--disable-lcd-text", "--disable-checker-imaging",
             "--run-all-compositor-stages-before-draw", "--force-color-profile=srgb")

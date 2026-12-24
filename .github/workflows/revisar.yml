@@ -25,5 +25,8 @@ jobs:
           node-version: '22'
       - name: Dependencias
         run: pip install --require-hashes -r build/piezas.txt
+      - name: Navegador para las pruebas de pantallas (el Chrome que trae GitHub se atora con las capturas)
+        if: matrix.os != 'windows-latest'
+        run: python -m playwright install --with-deps chromium
       - name: Linter y todas las pruebas
         run: python build/revisar.py

@@ -1281,7 +1281,7 @@ body:not(.modo-windows) .solo-windows, body.modo-agente .solo-aqui { display: no
   --h-mini: 38px; --h-ctl: 46px; --h-grande: 52px; }
 /* con la letra grande los nombres largos bajan a otra linea en vez de cortarse */
 body[data-tipo] :is(.carta-titulo, .stat-det), [data-letra] :is(.carta-titulo, .stat-det, .dir-valor, .act-error, td.cmd, .bv-entrar .bv-txt b) { white-space: normal; overflow-wrap: anywhere; overflow: visible; }
-[data-letra] .recorte { -webkit-line-clamp: none; overflow: visible; }
+:is([data-letra], body[data-tipo]) .recorte { -webkit-line-clamp: none; overflow: visible; }
 [data-letra] .tema-ayuda .btn { height: auto; min-height: var(--h-ctl); white-space: normal; }
 /* espacio entre cosas */
 [data-espacio=junto] { --e-2: 6px; --e-3: 8px; --e-4: 12px; --e-5: 14px; --e-6: 16px; --e-8: 24px; --e-10: 28px; }

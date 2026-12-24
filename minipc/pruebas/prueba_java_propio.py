@@ -249,7 +249,7 @@ class Rutas(Base):
                 list(ex.map(lambda i, base=base: J._escribir(base, f"conf/management/{i % 3}/{i}.txt", b"x"), range(60)))
 
     def test_las_que_se_salen(self):
-        for mala in ("../x", "bin/../../x", "/x", "C:/x", "..\\x" if os.name == "nt" else "../y", "", "."):
+        for mala in ("../x", "bin/../../x", "/x", *(("C:/x", "..\\x") if os.name == "nt" else ("../y",)), "", "."):          # en Linux "C:" es una carpeta como cualquiera
             self.assertIsNone(J._dentro(self.casa, mala), mala)
         self.assertTrue(J._dentro(self.casa, "bin/java.exe"))
 
