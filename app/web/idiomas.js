@@ -1,4 +1,4 @@
-/* BlockHost - idiomas. El texto del programa esta escrito en espanol; en otro idioma cada texto se busca en
+/* BlockDeck - idiomas. El texto del programa esta escrito en espanol; en otro idioma cada texto se busca en
    idiomas/<idioma>.js (la interfaz) e idiomas/<idioma>-servidor.js (mensajes del programa). Lo que no tenga traduccion queda igual.
    Para agregar un idioma: su linea en LISTA y sus archivos. Ver docs/TRADUCIR.md.
    Idioma: localStorage "idioma" = "auto" (el del dispositivo) | uno de LISTA. */

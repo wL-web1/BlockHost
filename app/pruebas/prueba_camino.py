@@ -14,7 +14,7 @@ CASOS = {
     "dos_routers": ("Tienes dos routers, uno detrás del otro", "Tu router", "Uno sigue cerrado", ["Ya lo hice, revisar", "Usar un túnel"]),
     "sin_internet": ("Tu router no tiene internet", "Tu compañía", "Sin señal", ["Revisar otra vez"]),
     "ocupado": ("Otra PC de tu casa ya usa esa entrada", "Tu router", "Ocupado", ["Usar un túnel"]),
-    "sin_router": ("Tu router no deja que BlockHost abra la entrada", "Tu router", "No contesta", ["Ya la prendí, revisar", "Usar un túnel"]),
+    "sin_router": ("Tu router no deja que BlockDeck abra la entrada", "Tu router", "No contesta", ["Ya la prendí, revisar", "Usar un túnel"]),
 }
 CAJA = "#otraCasa"
 
@@ -58,7 +58,7 @@ class PruebaCamino(pi.ConNavegador):
     def test_ocupada_se_abre_otra_y_sale_en_la_direccion(self):
         with self.abrir("ocupado", libre="25566") as (p, g):
             caja = g.p.locator(CAJA)
-            self.assertIn("BlockHost puede abrir la 25566 para este servidor sin tocar la otra.", caja.inner_text())
+            self.assertIn("BlockDeck puede abrir la 25566 para este servidor sin tocar la otra.", caja.inner_text())
             self.assertEqual([t.strip() for t in caja.locator(".btn:visible").all_inner_texts() if t.strip()], ["Prefiero un túnel", "Abrir la 25566"])
             self.assertEqual(g.problemas(), [])
             caja.locator(".btn", has_text="Abrir la 25566").click()

@@ -1,7 +1,7 @@
-"""Que se quita y que se queda al desinstalar BlockHost de esta PC (lo usa instalado.py).
+"""Que se quita y que se queda al desinstalar BlockDeck de esta PC (lo usa instalado.py).
 
 Los mundos y respaldos se quedan siempre, salvo que la persona diga que no. Con ellos se quedan los ajustes de cada servidor:
-si se vuelve a instalar BlockHost, siguen ahi. Lo que no es de BlockHost, o no se sabe que es, no se toca nunca.
+si se vuelve a instalar BlockDeck, siguen ahi. Lo que no es de BlockDeck, o no se sabe que es, no se toca nunca.
 """
 import glob
 import os
@@ -20,7 +20,7 @@ from sesiones import _winsrv
 
 RESPALDO = "novamc-????-??-??_????.tar.gz"
 A_MEDIO_HACER = "novamc-*.parcial"
-# de la carpeta de datos de un servidor: lo que BlockHost vuelve a crear solo
+# de la carpeta de datos de un servidor: lo que BlockDeck vuelve a crear solo
 SE_REHACE = ("java", "sin-systemd", "app", "minipc", "__pycache__", "*.py", "*.sh", "*.log", "*.log.anterior", "*.pid", "*.lock", "*.turno", "*.tmp",
              "*.nuevo", "java-*.zip", "parado", "caidas.json", "arranques.json", "cambiando.json", "instalacion.json", "opciones-instalacion.json",
              "modpack.mrpack", "arranque.json.reemplazado", "despertador-estado.json", "despierto-hasta.json", "dormido.json", "soltar-puerto", "horario-en-marcha", "cambio-en-curso", "guardado-en-pausa", "pc.id", "horarios-estado.json", "encierro.json", "temporal", ".temporales", "bajando-*", "fabric-*", "LEEME.txt", "LICENSE")
@@ -54,7 +54,7 @@ def _servidores(p):
 
 
 def mundos_y_respaldos():
-    """Las carpetas de esta PC que tienen mundos o respaldos de BlockHost."""
+    """Las carpetas de esta PC que tienen mundos o respaldos de BlockDeck."""
     rutas = []
     for p in _perfiles():
         rutas += _servidores(p) + ([p.respaldos] if _respaldos_en(p.respaldos) else [])
@@ -72,7 +72,7 @@ def otras_copias():
 
 
 def quedo_a_medias():
-    """Un cambio que se corto: BlockHost lo arregla al abrirse, asi que antes de quitarlo hay que abrirlo."""
+    """Un cambio que se corto: BlockDeck lo arregla al abrirse, asi que antes de quitarlo hay que abrirlo."""
     marcas = glob.glob(os.path.join(glob.escape(nucleo.DATOS), "cambio_en_curso*.json"))          # uno por servidor (diario.marca)
     marcas += [os.path.join(p.datos, "reemplazo.json") for p in _perfiles()]
     return any(os.path.exists(m) for m in marcas)
@@ -105,7 +105,7 @@ def _del_programa():
     if nucleo.SISTEMA != "linux":
         return []
     compartido = os.path.join(os.path.expanduser("~"), ".local", "share")
-    return [os.path.join(compartido, "BlockHost"), *(os.path.join(compartido, "applications", n) for n in ("blockhost.desktop", "blockhost-desinstalar.desktop"))]
+    return [*(os.path.join(compartido, n) for n in ("BlockDeck", "BlockHost")), *(os.path.join(compartido, "applications", n) for n in ("blockhost.desktop", "blockhost-desinstalar.desktop"))]
 
 
 def _con_permiso(quitar, ruta, _):
@@ -156,7 +156,7 @@ def _quitar_vacias(perfiles):
 
 # ---------------------------------------------------------------- apagar y soltar
 def procesos():
-    """Los demas BlockHost de esta persona que estan corriendo (ventana, agente, vigilante), de cualquier carpeta."""
+    """Los demas BlockDeck de esta persona que estan corriendo (ventana, agente, vigilante), de cualquier carpeta."""
     import psutil
     casa = "USERPROFILE" if os.name == "nt" else "HOME"
     yo = psutil.Process()
@@ -164,7 +164,7 @@ def procesos():
     res = []
     for p in psutil.process_iter(["name"]):
         try:
-            if (p.info["name"] or "").lower() in ("blockhost", "blockhost.exe") and p.pid not in mios and p.environ().get(casa) == os.environ.get(casa):
+            if (p.info["name"] or "").lower() in ("blockdeck", "blockdeck.exe", "blockhost", "blockhost.exe") and p.pid not in mios and p.environ().get(casa) == os.environ.get(casa):
                 res.append(p)
         except (psutil.Error, OSError):    # de otra persona
             pass
@@ -209,7 +209,7 @@ def soltar():
 
 
 def volver():
-    """Lo que se prende solo queda apuntando a esta copia de BlockHost, y corre otra vez lo que hacia falta (Windows)."""
+    """Lo que se prende solo queda apuntando a esta copia de BlockDeck, y corre otra vez lo que hacia falta (Windows)."""
     w = _winsrv()
     if w.inicio_agente_activado():
         w.poner_inicio_agente(True)

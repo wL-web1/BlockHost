@@ -1,9 +1,9 @@
-"""BlockHost como una app normal: instalarlo, cambiarlo por otra version y desinstalarlo.
+"""BlockDeck como una app normal: instalarlo, cambiarlo por otra version y desinstalarlo.
 
-    BlockHost --instalar        (Linux) deja una copia fija y pone los accesos en el menu
-    BlockHost --desinstalar     pregunta por los mundos, apaga el servidor y quita BlockHost de esta PC
-    BlockHost --soltar          (instalador de Windows) antes de cambiar los archivos
-    BlockHost --estrenar        (instalador de Windows) despues: lo que se prende solo pasa a esta copia
+    BlockDeck --instalar        (Linux) deja una copia fija y pone los accesos en el menu
+    BlockDeck --desinstalar     pregunta por los mundos, apaga el servidor y quita BlockDeck de esta PC
+    BlockDeck --soltar          (instalador de Windows) antes de cambiar los archivos
+    BlockDeck --estrenar        (instalador de Windows) despues: lo que se prende solo pasa a esta copia
 
     --idioma en (uno de web/idiomas)   --silencio (no pregunta nada: los mundos se quedan)   --mundos borrar (solo con --silencio)
     --menu (abierto desde el menu de Linux: espera antes de cerrar la terminal)
@@ -21,7 +21,7 @@ import ventanas
 from desinstalar import NoSePudo
 
 BIEN, MAL, CANCELADO = 0, 1, 2
-TEXTOS = idiomas.de("instalado")          # no pasan por la ventana de BlockHost, asi que no los traduce la pantalla
+TEXTOS = idiomas.de("instalado")          # no pasan por la ventana de BlockDeck, asi que no los traduce la pantalla
 
 
 class Callado:
@@ -145,7 +145,7 @@ def soltar(habla):
 
 
 def estrenar(habla):
-    """Si habia otro BlockHost (el del zip), lo que se prende solo pasa a este. Los datos son los mismos: no hay nada que copiar."""
+    """Si habia otro BlockDeck (el del zip), lo que se prende solo pasa a este. Los datos son los mismos: no hay nada que copiar."""
     r = soltar(habla)
     if r == BIEN:
         desinstalar.volver()

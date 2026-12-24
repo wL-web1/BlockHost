@@ -1,6 +1,6 @@
 """Un nombre fijo gratis (primos.duckdns.org) para el servidor: la compania de internet cambia la direccion de la casa y el nombre la sigue.
 
-La persona crea el nombre en DuckDNS o Dynu y pega aqui el nombre y su codigo. BlockHost le avisa a ese servicio cuando cambia la direccion.
+La persona crea el nombre en DuckDNS o Dynu y pega aqui el nombre y su codigo. BlockDeck le avisa a ese servicio cuando cambia la direccion.
 El codigo es un secreto: se guarda solo para este usuario, y no se devuelve ni se anota nunca. Solo se manda por HTTPS a su servicio.
 """
 import hashlib
@@ -68,7 +68,7 @@ def _mandar(c, ip):
         url, datos = SITIOS["duckdns"], {"domains": c["nombre"].removesuffix(".duckdns.org"), "token": c["codigo"], "ip": ip}
     else:
         url, datos = SITIOS["dynu" if ip else "dynu_a_ciegas"], {"hostname": c["nombre"], **({"myip": ip} if ip else {}), "myipv6": "no", "password": c["codigo"]}
-    p = urllib.request.Request(url + "?" + urllib.parse.urlencode(datos), headers={"User-Agent": "BlockHost"})
+    p = urllib.request.Request(url + "?" + urllib.parse.urlencode(datos), headers={"User-Agent": "BlockDeck"})
     try:
         with urllib.request.build_opener(_SinDesvios).open(p, timeout=12) as r:
             dice = r.read(200).decode("utf-8", "replace").split()[:1]
@@ -101,7 +101,7 @@ def guardar(d, ip):
     """`ip`: la de internet de la casa segun el router, o "" si no la dijo. Solo se guarda si el servicio lo acepta."""
     c = revisar(d)
     if not ip and SESION.modo == "remoto":
-        raise ValueError("BlockHost no pudo saber la dirección de internet de esa PC. Instala BlockHost ahí y conéctate con código.")
+        raise ValueError("BlockDeck no pudo saber la dirección de internet de esa PC. Instala BlockDeck ahí y conéctate con código.")
     with _CERROJO:
         problema = _mandar(c, ip)
         if problema:

@@ -2,8 +2,8 @@
 """Leer y escribir en la carpeta del servidor sin salir de ella.
 
 Los mods corren encerrados, pero la carpeta del servidor es suya: pueden dejar ahi un enlace a algo que ellos no alcanzan (las llaves
-de la persona, los programas de BlockHost). BlockHost no corre encerrado: si lo siguiera, leeria o escribiria afuera por ellos.
-Lo que BlockHost lee o escribe ahi pasa por este archivo:
+de la persona, los programas de BlockDeck). BlockDeck no corre encerrado: si lo siguiera, leeria o escribiria afuera por ellos.
+Lo que BlockDeck lee o escribe ahi pasa por este archivo:
 
   - `base` es la carpeta del servidor (u otra que se de como limite). Ella si puede ser un enlace: la elige la persona, y el mod no
     puede cambiarla. De ahi para adentro no se sigue ninguno, ni en el nombre final ni en una carpeta de en medio.
@@ -355,7 +355,7 @@ def copiar(de, a, base):
 
 
 def traer(origen, a, base):
-    """Pone en `base` un archivo de una carpeta de BlockHost."""
+    """Pone en `base` un archivo de una carpeta de BlockDeck."""
     with open(origen, "rb") as f:
         crear(a, base, lambda g: shutil.copyfileobj(f, g, TROZO))
 
@@ -450,7 +450,7 @@ def main(a):
     if (orden, len(rutas)) == ("privado", 0):
         privado(perfil.actual())
         return {}
-    raise ValueError("BlockHost no conoce esa opción. Actualízalo en todas tus PCs.")
+    raise ValueError("BlockDeck no conoce esa opción. Actualízalo en todas tus PCs.")
 
 
 if __name__ == "__main__":

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""BlockHost - los lugares donde se copia cada respaldo: otra carpeta o disco, una USB, un disco de red, la carpeta de una nube o un servidor propio.
+"""BlockDeck - los lugares donde se copia cada respaldo: otra carpeta o disco, una USB, un disco de red, la carpeta de una nube o un servidor propio.
 
 Lo usa respaldo.py, que es quien hace el respaldo y lo comprueba. Aqui se guarda la lista, se copia, se comprueba lo copiado,
 se decide cuantos se quedan y se avisa si algo va mal. Cada lugar va por su lado: si uno falla, los demas terminan.
@@ -671,7 +671,7 @@ class Lugares:
             guardada = ((self.estado()["lugares"].get(ident) or {}).get("huellas") or {}).get(archivo)
             if guardada and guardada != huella(os.path.join(self.destino, archivo)):
                 os.remove(os.path.join(self.destino, archivo))
-                return "Ese respaldo ya no es el que BlockHost guardó ahí: alguien lo cambió o se dañó. No se usó. Elige otro de la lista."
+                return "Ese respaldo ya no es el que BlockDeck guardó ahí: alguien lo cambió o se dañó. No se usó. Elige otro de la lista."
         except Fallo as e:
             return motivo(e)
         except RAROS as e:

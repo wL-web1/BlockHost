@@ -1,10 +1,10 @@
-"""BlockHost - crear un servidor donde ya habia otro, sin quedarse sin ninguno (lo usa instalar_servidor.py).
+"""BlockDeck - crear un servidor donde ya habia otro, sin quedarse sin ninguno (lo usa instalar_servidor.py).
 
 apartar()   guarda aparte el de antes: la carpeta queda con -anterior-FECHA en el nombre
 volver()    la instalacion fallo o se fue la luz: el de antes queda como estaba, y prendido si lo estaba
 terminar()  el nuevo ya prendio
 
-~/BlockHost/reemplazo.json existe solo entre apartar() y terminar(); si sigue ahi al abrir BlockHost, quedo a medias.
+~/BlockHost/reemplazo.json existe solo entre apartar() y terminar(); si sigue ahi al abrir BlockDeck, quedo a medias.
 Mientras alguien trabaja en esto tiene el turno (reemplazo.lock). El sistema lo suelta solo si ese programa muere.
 """
 import contextlib

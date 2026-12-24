@@ -1,4 +1,4 @@
-/* BlockHost - interfaz: lo ultimo que se carga. Las pantallas estan en js/ (el orden, en index.html).
+/* BlockDeck - interfaz: lo ultimo que se carga. Las pantallas estan en js/ (el orden, en index.html).
    Todo el texto se inserta con textContent (nunca innerHTML con datos). */
 "use strict";
 

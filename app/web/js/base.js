@@ -415,7 +415,7 @@ async function mandarPeticion(ruta, cuerpo) {
   try {
     r = await fetch(ruta, op);
     j = await r.json().catch(() => ({}));          // con el mismo limite: puede contestar y quedarse a medias
-  } catch { if (!corte.signal.aborted) throw new Error("El programa se cerró. Vuelve a abrir BlockHost."); }
+  } catch { if (!corte.signal.aborted) throw new Error("El programa se cerró. Vuelve a abrir BlockDeck."); }
   finally { clearTimeout(t); }
   if (corte.signal.aborted) throw Object.assign(new Error(TARDO), { tardo: true });
   servidorVisto = r.headers.get("X-Servidor") || servidorVisto;

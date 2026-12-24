@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-BlockHost Monitor - todo sobre la Mini PC y el servidor de Minecraft.
+BlockDeck Monitor - todo sobre la Mini PC y el servidor de Minecraft.
 Solo usa la biblioteca estandar de Python 3 (ya viene en Linux Mint).
 
 Uso (en la Mini PC, por SSH):
@@ -489,7 +489,7 @@ def info_minecraft():
             res["quieren"] = {"lista": [], "total": 0}
     res["estado"] = ping_minecraft()
     if res["estado"].get("version") == "Durmiendo" or _despertador_estado() == "durmiendo":
-        # lo que responde en el puerto es el despertador de BlockHost, no Minecraft
+        # lo que responde en el puerto es el despertador de BlockDeck, no Minecraft
         res["estado"] = {"en_linea": False, "dormido": True, "jugadores": 0,
                          "max_jugadores": res["estado"].get("max_jugadores", 0), "nombres": []}
     return res
@@ -624,7 +624,7 @@ def imprimir(r):
     est = mc.get("estado", {})
     log = mc.get("log", {})
     L = []
-    L.append(f"===== BlockHost - {s['hostname']} - {r['fecha']} - SALUD: {r['salud']} =====")
+    L.append(f"===== BlockDeck - {s['hostname']} - {r['fecha']} - SALUD: {r['salud']} =====")
     L.append(f"\n[SISTEMA] {s['os']} | kernel {s['kernel']} | encendida {s['uptime']} | arranque: {s['modo_arranque']}")
     L.append(f"  CPU: {s['cpu_modelo']} ({s['nucleos']} núcleos) | uso {r['cpu']['uso_pct']}% "
              f"| iowait {r['cpu']['iowait_pct']}% | carga {' '.join(map(str, s['carga']))}")
@@ -1158,7 +1158,7 @@ def revisar_seguridad():
 
 # ---------------------------------------------------------------- main
 def main():
-    ap = argparse.ArgumentParser(description="BlockHost Monitor")
+    ap = argparse.ArgumentParser(description="BlockDeck Monitor")
     ap.add_argument("--json", action="store_true", help="salida en JSON")
     ap.add_argument("--watch", type=int, metavar="SEG", help="actualizar cada SEG segundos")
     ap.add_argument("--registrar", action="store_true", help="guardar muestra en el historial")

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-BlockHost - respaldos del servidor de Minecraft.
+BlockDeck - respaldos del servidor de Minecraft.
 - Avisa al servidor por RCON para que guarde todo y pause el guardado mientras copia.
 - Comprime la carpeta del servidor (sin logs) en ~/respaldos/ y lee entero lo que quedo: si no sirve, no cuenta como respaldo.
 - Conserva los ultimos N. Solo borra viejos despues de hacer uno bueno, y nunca borra el ultimo bueno.
@@ -75,7 +75,7 @@ def guardar_opciones(texto):
     except ValueError:
         cambios = None
     if not isinstance(cambios, dict) or not cambios or set(cambios) - {"conservar", "carpeta", "guardar"}:
-        return _no("BlockHost no conoce esa opción. Actualízalo en todas tus PCs.")
+        return _no("BlockDeck no conoce esa opción. Actualízalo en todas tus PCs.")
     if "conservar" in cambios or "guardar" in cambios:
         # una app de antes solo sabe pedir "los ultimos N": se le hace caso tal cual
         viejo = {"ultimos": cambios["conservar"], "semanas": 0, "meses": 0} if "conservar" in cambios else {}
@@ -105,7 +105,7 @@ def cambiar_lugares(texto):
         d = json.loads(texto)
         op = d["op"]
     except (ValueError, KeyError, TypeError):
-        return _no("BlockHost no conoce esa opción. Actualízalo en todas tus PCs.")
+        return _no("BlockDeck no conoce esa opción. Actualízalo en todas tus PCs.")
     if op == "poner" and isinstance(d.get("lugar"), dict):
         problema = LUGARES.poner(d["lugar"])
         return _no(problema) if problema else print("Guardado.")
@@ -119,7 +119,7 @@ def cambiar_lugares(texto):
         return _copiar_ahora(d.get("id"))
     if op == "fijar":
         return _fijar(d.get("archivo"), d.get("si"))
-    _no("BlockHost no conoce esa opción. Actualízalo en todas tus PCs.")
+    _no("BlockDeck no conoce esa opción. Actualízalo en todas tus PCs.")
 
 
 def _copiar_ahora(ident):
@@ -295,7 +295,7 @@ def conectar_rcon(avisar=True):
 
 
 # Existe desde antes de save-off hasta despues de save-on. Si cierran este programa a la fuerza, se queda: sin ella nadie sabria que
-# Minecraft sigue sin guardar solo. La mira reanudar(): el siguiente respaldo, el vigilante de Windows y BlockHost al entrar.
+# Minecraft sigue sin guardar solo. La mira reanudar(): el siguiente respaldo, el vigilante de Windows y BlockDeck al entrar.
 PAUSA = os.path.join(NOVA, "guardado-en-pausa")
 
 
@@ -520,7 +520,7 @@ def _libre():
 
 
 def _al_cerrar(*_):
-    """Lo cierran con educacion (systemd, o BlockHost cuando pasa el tiempo): sale por los finally, que reanudan el guardado."""
+    """Lo cierran con educacion (systemd, o BlockDeck cuando pasa el tiempo): sale por los finally, que reanudan el guardado."""
     sys.exit(1)
 
 
@@ -703,7 +703,7 @@ def lista():
     donde = LUGARES.ver()
     d = {"respaldos": r, "fijados": estado["fijados"], "ultimo": estado.get("ultimo"), "copia": _copia(donde), "lugares": donde,
          "avisos": lugares.salud(LUGARES.todos(), estado), "opciones": {**_opciones(), "lugares": lugares.disponibles()}}
-    if not WINDOWS:          # en Windows lo dice winsrv.py: ahi lo hace el vigilante de BlockHost
+    if not WINDOWS:          # en Windows lo dice winsrv.py: ahi lo hace el vigilante de BlockDeck
         import respaldo_diario
         d["diario"] = respaldo_diario.estado(servicio=PERFIL.servicio)
     print(json.dumps(d))

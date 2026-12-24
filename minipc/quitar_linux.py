@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""BlockHost - lo que solo root puede quitar al desinstalarlo de un Linux (lo llama app/desinstalar.py).
+"""BlockDeck - lo que solo root puede quitar al desinstalarlo de un Linux (lo llama app/desinstalar.py).
 
-  quitar_linux.py USUARIO            apaga los servidores de BlockHost y quita todo lo que se prende solo
+  quitar_linux.py USUARIO            apaga los servidores de BlockDeck y quita todo lo que se prende solo
   quitar_linux.py USUARIO --borrar   ademas quita sus servicios: la persona va a borrar sus mundos
 
-Los servicios de los servidores se quedan sin prender, para que sigan ahi si se vuelve a instalar BlockHost.
+Los servicios de los servidores se quedan sin prender, para que sigan ahi si se vuelve a instalar BlockDeck.
 No borra mundos ni respaldos: de eso se encarga la persona, sin root.
 """
 import glob
@@ -57,7 +57,7 @@ def _leer(ruta):
 def _apagar(servicio, borrar, raiz, correr):
     """-> True si quedo apagado y sin prenderse solo. Un servicio que la persona hizo a mano solo se toca si va a borrar el mundo."""
     unidad = os.path.join(raiz + SYSTEMD, servicio + ".service")
-    nuestro = "BlockHost" in _leer(unidad)
+    nuestro = any(n in _leer(unidad) for n in ("BlockDeck", "BlockHost"))          # el segundo, de cuando se llamaba asi
     if not os.path.exists(unidad) or not (nuestro or borrar):
         return True
     correr("systemctl", "disable", "--now", servicio)
@@ -110,7 +110,7 @@ def quitar(hogar, borrar, raiz="", correr=_correr):
         _quitar_reloj(p.servicio, raiz, correr)
     _quitar_vigilantes(perfiles, borrar, raiz, correr)
     if borrar:
-        for puerto in range(perfil.PUERTO, perfil.PUERTO + bedrock_puertos.CUANTOS_JAVA):          # los que abrio BlockHost llevan su nombre; los demas no se tocan
+        for puerto in range(perfil.PUERTO, perfil.PUERTO + bedrock_puertos.CUANTOS_JAVA):          # los que abrio BlockDeck llevan su nombre; los demas no se tocan
             bedrock_puertos.cambiar("cerrar", str(puerto), lambda *o: (lambda c, t: (c, t.lower()))(*correr(*o)))
         for carpeta in glob.glob(raiz + JAVA):
             shutil.rmtree(carpeta, ignore_errors=True)
@@ -126,7 +126,7 @@ def main(args):
     try:
         hogar = pwd.getpwnam(args[0]).pw_dir
     except KeyError:
-        print("BlockHost no puede usar ese nombre de usuario de Linux.")
+        print("BlockDeck no puede usar ese nombre de usuario de Linux.")
         return 1
     return 0 if quitar(hogar, args[1:] == ["--borrar"]) else 1
 

@@ -441,7 +441,7 @@ class PruebaConsola(ConCasa):
         self.assertFalse(self.pausado())
 
     def test_cortado_a_la_fuerza_se_reanuda_despues(self):
-        """Lo cierran sin avisar (paso el tiempo, se actualizo BlockHost): nadie llego a mandar save-on."""
+        """Lo cierran sin avisar (paso el tiempo, se actualizo BlockDeck): nadie llego a mandar save-on."""
         class Matado(BaseException):
             pass
         consola = Consola()

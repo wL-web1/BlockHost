@@ -6,7 +6,7 @@ const QUIEREN_A_LA_VISTA = 3, QUIEREN_CALLA_MS = 24 * 3600000, QUIEREN_CALLA_TOD
 const Quieren = {
   firma: "",
   puede: () => miPermiso() !== "mirar",
-  // el informe de esa PC ya trae quien quiso entrar (un BlockHost anterior no)
+  // el informe de esa PC ya trae quien quiso entrar (un BlockDeck anterior no)
   sabe(e) { return this.puede() && !!((e || {}).minecraft || {}).quieren; },
   guardado() { try { return JSON.parse(localStorage.getItem(Marca.clave("quieren"))) || {}; } catch { return {}; } },
   guardar(g) { localStorage.setItem(Marca.clave("quieren"), JSON.stringify(g)); },

@@ -20,7 +20,7 @@ class Regla(NamedTuple):
     varias: bool = False            # una por cada titulo distinto (un jugador, un mod), no solo la primera
 
 
-# con nombre para que las pruebas de idiomas sepan que esto lo escribe el servidor, no BlockHost
+# con nombre para que las pruebas de idiomas sepan que esto lo escribe el servidor, no BlockDeck
 def anclas(*textos):
     return textos
 
@@ -70,7 +70,7 @@ def _de(id_, nombre=None):
 
 
 def _java_vieja(pide, hay):
-    return ("Java es muy viejo para este servidor", f"El servidor necesita Java {pide} y usa Java {hay}. BlockHost baja el que hace falta. El Java de tus otros programas no se toca.", REPARAR_JAVA)
+    return ("Java es muy viejo para este servidor", f"El servidor necesita Java {pide} y usa Java {hay}. BlockDeck baja el que hace falta. El Java de tus otros programas no se toca.", REPARAR_JAVA)
 
 
 def _falta(id_, nombre, quien):
@@ -118,7 +118,7 @@ def _ajeno(archivos):
 REGLAS = [
     Regla("sin_java", SISTEMA, "mal", anclas("not found", "203/EXEC", "Failed to locate executable"),
           re.compile(r"(java: (?:command )?not found|status=203/EXEC|Failed to locate executable \S*java)"),
-          lambda m: ("No se encuentra Java", "La PC del servidor no tiene el Java que usaba, y sin él Minecraft no puede prender. BlockHost baja uno para este servidor.", REPARAR_JAVA)),
+          lambda m: ("No se encuentra Java", "La PC del servidor no tiene el Java que usaba, y sin él Minecraft no puede prender. BlockDeck baja uno para este servidor.", REPARAR_JAVA)),
     Regla("eula", SISTEMA, "mal", anclas("agree to the EULA"),
           re.compile(r"You need to agree to the EULA"),
           lambda m: ("Falta aceptar la licencia de Minecraft (EULA)", "Mojang pide aceptar su licencia antes de prender un servidor. Léela y, si estás de acuerdo, acéptala.",

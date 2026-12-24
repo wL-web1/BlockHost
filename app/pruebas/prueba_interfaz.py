@@ -91,7 +91,7 @@ def subir(parte, nombre, tipo, datos):
 
 
 # un tema que hizo otra persona, con un boton de cuidado y una pieza que esta version no conoce
-TEMA_DE_OTRO = json.dumps({"blockhost": "tema", "version": 2, "nombre": "Fortaleza", "autor": "Sofi_99", "gustos": {"menuLugar": "abajo", "menuOcultas": ["ayudantes"], "botonForma": "relieve",
+TEMA_DE_OTRO = json.dumps({"blockdeck": "tema", "version": 2, "nombre": "Fortaleza", "autor": "Sofi_99", "gustos": {"menuLugar": "abajo", "menuOcultas": ["ayudantes"], "botonForma": "relieve",
     "iconos": "bloques", "colores": {"oscuro": {"fondo": "#150a0b", "acento": "#ff9d4d"}, "claro": {"acento": "#a34a00"}}}, "piezas": {"inicio": [["jugando", 2], ["entrar", 2], ["cpu", 1], ["ram", 1], ["ir-consola", 1], ["pieza-nueva", 1]]},
     "botones": [{"nombre": "Hacer de noche", "comando": "time set night"}, {"nombre": "Regalo", "comando": "op Sofi_99"}]}).encode()
 

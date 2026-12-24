@@ -1,4 +1,4 @@
-/* Ajustes > Horarios: reinicio diario, prender, apagar y mensajes. Los cumple la PC del servidor (minipc/horarios.py), aunque BlockHost este cerrado. */
+/* Ajustes > Horarios: reinicio diario, prender, apagar y mensajes. Los cumple la PC del servidor (minipc/horarios.py), aunque BlockDeck este cerrado. */
 "use strict";
 
 const HORARIOS = [
@@ -26,7 +26,7 @@ const Horarios = {
       d.hay && !d.programado ? alerta("AVISO", "Los horarios no están corriendo", "Están guardados, pero la PC del servidor no los está mirando.",
         cambia ? boton("Reintentar", "reiniciar", "mini gris", () => this.guardar({})) : null) : null,
       this.problema(d.ultimo),
-      el("p", { class: "muted" }, `Se cumplen solos, aunque cierres BlockHost. En la PC del servidor son las ${d.ahora}.`),
+      el("p", { class: "muted" }, `Se cumplen solos, aunque cierres BlockDeck. En la PC del servidor son las ${d.ahora}.`),
       el("div", { class: "ajustes-rejilla" }, HORARIOS.map(x => this.tarea(x, cambia))),
       this.ultimo(d.ultimo),
       el("h3", { class: "sub-seccion" }, "Mensajes en el chat"), this.mensajes(cambia),

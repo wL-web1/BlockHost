@@ -14,7 +14,7 @@ from sesiones import SESION
 PROYECTO_F = os.path.join(DATOS, "proyecto.json")
 CERROJO = threading.RLock()          # la pantalla lee mientras otra parte guarda: sin esto, uno borra lo del otro
 CASA_JAVA = {"para": "Java (en casa)", "nota": "Solo conectado a la misma red"}
-# como la guardaba BlockHost cuando habia que agregarla a mano (en el idioma de cada quien)
+# como la guardaba BlockDeck cuando habia que agregarla a mano (en el idioma de cada quien)
 NOTA_CASA = re.compile(r".*\b(misma red|same network|mesma rede)")
 DIR_OK = re.compile(r"^[A-Za-z0-9.\-:_@\[\]]{1,100}$")
 

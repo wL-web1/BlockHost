@@ -19,7 +19,7 @@ import hijos  # noqa: E402
 import linux_agente  # noqa: E402
 from pruebas.programa import S  # noqa: E402
 
-PAQUETE = "/home/ana/.local/share/BlockHost/app/_internal"
+PAQUETE = "/home/ana/.local/share/BlockDeck/app/_internal"
 
 
 def _congelado_linux(entorno):

@@ -1,7 +1,7 @@
 /* Personalizar casi todo: el menu, la barra de arriba, la franja de abajo, el fondo, la forma y un color propio.
    Se guarda en esta PC (localStorage "gustos"), como la apariencia: cada ayudante tiene la suya. Lo que se lee de ahi o de un
    archivo se revisa clave por clave: un dato raro nunca rompe la pantalla. Lo que no se puede quitar, para que siempre se sepa
-   que es BlockHost: el logo y el nombre, Inicio y Ajustes en el menu, los avisos de error y las preguntas antes de borrar. */
+   que es BlockDeck: el logo y el nombre, Inicio y Ajustes en el menu, los avisos de error y las preguntas antes de borrar. */
 "use strict";
 
 const MENU_FIJAS = ["inicio", "ajustes"];          // ni se ocultan ni se mueven
@@ -75,7 +75,7 @@ const Gustos = {
   // que esta mal en `d` (de un archivo): todo o nada, asi que se dice todo
   problemas(d, reglas = REGLAS_GUSTOS) {
     if (!d || typeof d !== "object" || Array.isArray(d)) return ["Lo de la personalización no se puede leer."];
-    const mal = Object.keys(d).filter(k => !Object.hasOwn(reglas, k)).map(k => `Trae algo que BlockHost no conoce: ${k.slice(0, 40)}.`);
+    const mal = Object.keys(d).filter(k => !Object.hasOwn(reglas, k)).map(k => `Trae algo que BlockDeck no conoce: ${k.slice(0, 40)}.`);
     for (const [k, [, sirve, texto]] of Object.entries(reglas)) if (Object.hasOwn(d, k) && !sirve(d[k])) mal.push(texto);
     return mal;
   },

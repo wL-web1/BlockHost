@@ -46,7 +46,7 @@ function mostrarApp(info) {
                  usuario: ag ? "" : (local ? info.usuario_local : info.usuario) || info.usuario || "" };
   sesionActiva = true; usuarioActual = sesionInfo.usuario;
   agenteEnCurso = ag && ag.id && ag.id !== "local" ? { id: ag.id, nombre: ag.nombre } : null;
-  if (ag && ag.protocolo_ok === false) aviso("Actualiza BlockHost en la PC del servidor", "mal");
+  if (ag && ag.protocolo_ok === false) aviso("Actualiza BlockDeck en la PC del servidor", "mal");
   if (infoLogin.ayudante_viejo && !ayudanteViejoVisto) { ayudanteViejoVisto = true; pantallaAyudanteViejo(); }
   localStorage.setItem("bienvenidaVista", "1");
   Conectar.parar();

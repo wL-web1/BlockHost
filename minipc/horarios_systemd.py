@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""BlockHost - el reloj de los horarios en Linux (systemd). En Windows lo hace winsrv.py.
+"""BlockDeck - el reloj de los horarios en Linux (systemd). En Windows lo hace winsrv.py.
 
   horarios_systemd.py poner USUARIO [SERVICIO]    (root) mira los horarios cada minuto
   horarios_systemd.py quitar [SERVICIO]           (root) deja de mirarlos
@@ -18,7 +18,7 @@ from respaldo_diario import MINECRAFT, RE_CASA, RE_SERVICIO, RE_USUARIO, SYSTEMD
 
 # el despertador (servidor dormido) contesta en lugar de Minecraft: con esta bandera suelta el puerto y queda apagado de verdad
 DESPERTADOR = "/run/blockhost-despertador"
-USUARIO_MALO = "BlockHost no puede usar ese nombre de usuario de Linux."
+USUARIO_MALO = "BlockDeck no puede usar ese nombre de usuario de Linux."
 
 
 def unidades(servicio=MINECRAFT):
@@ -42,7 +42,7 @@ def _ordenes(servicio):
 
 def _unidad(usuario, casa, servicio):
     de_quien = f"Environment=BLOCKHOST_SERVIDOR={_ident(servicio)}\n" if _ident(servicio) else ""
-    return (f"[Unit]\nDescription=BlockHost - horarios del servidor\n\n[Service]\nType=oneshot\nUser={usuario}\n{de_quien}"
+    return (f"[Unit]\nDescription=BlockDeck - horarios del servidor\n\n[Service]\nType=oneshot\nUser={usuario}\n{de_quien}"
             f"ExecStart=/usr/bin/python3 {casa}/BlockHost/horarios.py --paso\nSuccessExitStatus=40 41 42\n"
             f"ExecStopPost=+/bin/sh -c 'case \"$$EXIT_STATUS\" in {_ordenes(servicio)} esac'\nTimeoutStartSec=120\nLogLevelMax=notice\n")
 
@@ -53,7 +53,7 @@ def poner(usuario, casa, systemd=SYSTEMD, systemctl=_systemctl, servicio=MINECRA
         return USUARIO_MALO
     unidad, reloj = unidades(servicio)
     _escribir(os.path.join(systemd, unidad), _unidad(usuario, casa, servicio))
-    _escribir(os.path.join(systemd, reloj), "[Unit]\nDescription=BlockHost - horarios del servidor\n\n[Timer]\nOnCalendar=*-*-* *:*:00\n"
+    _escribir(os.path.join(systemd, reloj), "[Unit]\nDescription=BlockDeck - horarios del servidor\n\n[Timer]\nOnCalendar=*-*-* *:*:00\n"
                                             "AccuracySec=1s\n\n[Install]\nWantedBy=timers.target\n")
     mal = systemctl("daemon-reload") or systemctl("enable", reloj) or systemctl("restart", reloj)
     return "No se pudieron programar los horarios. Prueba otra vez." if mal else ""

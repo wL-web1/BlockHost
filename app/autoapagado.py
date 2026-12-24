@@ -76,7 +76,7 @@ def despertador_poner(d):
         return 0, _listo(activo, minutos)
     u = SESION.usuario
     if not (isinstance(u, str) and USER_OK.match(u)):
-        raise ValueError("BlockHost no puede usar ese nombre de usuario de Linux. Usa uno con minúsculas y números.")
+        raise ValueError("BlockDeck no puede usar ese nombre de usuario de Linux. Usa uno con minúsculas y números.")
     if activo and idioma and SESION.ejecutar(f"python3 ~/BlockHost/despertador.py --idioma {idioma}" + _cual(), timeout=30)[0] != 0:
         anotar("auto-apagado: no se pudo guardar el idioma")          # saldra en español: no es motivo para no dormir
     script = shlex.quote(f"/home/{u}/BlockHost/despertador.py")

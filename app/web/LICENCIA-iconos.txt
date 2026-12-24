@@ -1,4 +1,4 @@
-Los iconos de BlockHost (ICONOS en js/base.js) son de Lucide 1.94.0, https://lucide.dev
+Los iconos de BlockDeck (ICONOS en js/base.js) son de Lucide 1.94.0, https://lucide.dev
 (https://github.com/lucide-icons/lucide). Su licencia, copiada sin cambios:
 
 ISC License

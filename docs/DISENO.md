@@ -1,6 +1,6 @@
-# Sistema de diseno de BlockHost: "Panel de pizarra"
+# Sistema de diseno de BlockDeck: "Panel de pizarra"
 
-Este documento dice como se ve BlockHost y por que. Todo vive como variables CSS
+Este documento dice como se ve BlockDeck y por que. Todo vive como variables CSS
 en `app/web/app.css` (`:root` = tema claro, `body.oscuro` = tema oscuro). Regla de oro:
 **en el CSS no se escriben colores, tamanos, radios ni duraciones sueltos; siempre un token.**
 
@@ -10,7 +10,7 @@ en `app/web/app.css` (`:root` = tema claro, `body.oscuro` = tema oscuro). Regla 
   vidrio, brillo ni sombras en reposo. Las superficies se separan por un paso de color y una linea.
 - **Celeste**: el acento es un azul celeste (elegido por el usuario). Marca lo activo, lo principal y el foco del teclado.
 - **Lo que se toca lleva borde**: todo boton, campo o tarjeta que se pueda tocar tiene un borde de 3:1 o mas (`--borde-capa`).
-- **El logo es la identidad; el mineral, el estado**: el logo oficial de BlockHost va siempre en la cabecera. El bloque de mineral
+- **El logo es la identidad; el mineral, el estado**: el logo oficial de BlockDeck va siempre en la cabecera. El bloque de mineral
   (`js/mineral.js`) sale una sola vez, en Inicio, y solo dice la conexion con el servidor: esmeralda (prendido), oro (prendiendo o con
   tirones), amatista (durmiendo), redstone roto (se cayo), piedra sola (apagado) y un contorno vacio (sin conexion). No usarlo de adorno.
 - **Inicio en una sola vista** (`prueba_una_vista`): el estado es lo unico grande; debajo las cuatro medidas con su grafica, como entrar,
@@ -155,7 +155,7 @@ Los botones deshabilitados bajan su opacidad a 45%, como pide la norma para cont
 
 | Papel | Familia | Archivo | Por que |
 |---|---|---|---|
-| Interfaz (todo) | **Onest** (variable, 100-900) | `web/fuentes/onest.woff2` | Sans moderna, un poco redondeada y amable pero precisa. Se lee muy bien a 12-14px, tiene numeros tabulares y no es la Inter de siempre: le da a BlockHost voz propia. |
+| Interfaz (todo) | **Onest** (variable, 100-900) | `web/fuentes/onest.woff2` | Sans moderna, un poco redondeada y amable pero precisa. Se lee muy bien a 12-14px, tiene numeros tabulares y no es la Inter de siempre: le da a BlockDeck voz propia. |
 | Consola, direcciones, registros | **JetBrains Mono** (variable, 100-800) | `web/fuentes/jetbrains-mono.woff2` | Hecha para leer codigo: el 0 lleva barra, la l y el 1 no se confunden. Clave para IPs, puertos y comandos. |
 
 - Ambas con licencia SIL Open Font License 1.1 (`fuentes/LICENCIA-onest.txt`, `fuentes/LICENCIA-jetbrains-mono.txt`).

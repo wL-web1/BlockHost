@@ -1,4 +1,4 @@
-# Como escribe BlockHost (glosario)
+# Como escribe BlockDeck (glosario)
 
 Voz: como un amigo que sabe, no como un manual. Tutea. Frases cortas (maximo 120 letras), una idea por frase.
 Di que pasa y que hacer. Sin relleno ("Por favor", "simplemente", "facilmente", "de forma", "correctamente", "exitosamente").

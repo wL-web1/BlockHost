@@ -5,14 +5,14 @@
   router.py abrir       la abre y lo recuerda (con la lista blanca apagada no, salvo `abrir sin-lista`). `abrir otra`: con otro
                         numero si el de siempre lo usa otra PC de la casa
   router.py cerrar      la cierra y lo olvida
-  router.py olvidar     cierra lo que BlockHost dejo abierto, aunque el servidor ya no este (al borrarlo o desinstalar)
+  router.py olvidar     cierra lo que BlockDeck dejo abierto, aunque el servidor ya no este (al borrarlo o desinstalar)
   router.py mantener    si estaba abierta y el router la olvido (se reinicio) o esta PC cambio de IP, la vuelve a abrir
   router.py renovar     lo mismo, y le pone un plazo de un dia: si esta PC desaparece, la entrada se cierra sola. Solo lo llama quien
-                        vuelve cada media hora aunque BlockHost este cerrado (winsrv.py o entrada_systemd.py)
+                        vuelve cada media hora aunque BlockDeck este cerrado (winsrv.py o entrada_systemd.py)
   router.py mantener-todos   lo mismo, con cada servidor de esta PC
 
 Si tambien se entra desde consola y celular (bedrock.py), abre y cierra con ella su puerto, por TCP y por UDP.
-Solo los puertos de Minecraft: nunca la consola interna (RCON), SSH ni BlockHost. Solo se habla con un router de la red de casa.
+Solo los puertos de Minecraft: nunca la consola interna (RCON), SSH ni BlockDeck. Solo se habla con un router de la red de casa.
 """
 import ipaddress
 import json
@@ -37,7 +37,7 @@ import perfil  # noqa: E402
 BUSCAR = ("239.255.255.250", 1900)
 ESPERA_S = 2.5
 SERVICIOS = ("WANIPConnection:2", "WANIPConnection:1", "WANPPPConnection:1")
-NOMBRE = "BlockHost"
+NOMBRE, DE_ANTES = "BlockDeck", "BlockHost"
 MAX_RESPUESTA = 200_000
 GUARDADO = os.path.join(novamc.PERFIL.datos, "router.json")
 NO_EXISTE, OCUPADO = 714, 718
@@ -184,7 +184,7 @@ def buscar():
     return None
 
 
-# ---------------------------------------------------------------- lo que pide BlockHost
+# ---------------------------------------------------------------- lo que pide BlockDeck
 def _leer():
     try:
         with open(GUARDADO, encoding="utf-8") as f:
@@ -225,8 +225,8 @@ def _contesta(ip, puerto):
 
 
 def _de_antes(router, entrada, guardado):
-    """Esa entrada la abrio BlockHost para esta PC cuando tenia otra IP. Con la menor duda es de otro: no se toca."""
-    return bool(guardado.get("abierto") and entrada["ip"] == guardado.get("pc") != router.mi_ip and entrada["nombre"].startswith(NOMBRE)
+    """Esa entrada la abrio BlockDeck para esta PC cuando tenia otra IP. Con la menor duda es de otro: no se toca."""
+    return bool(guardado.get("abierto") and entrada["ip"] == guardado.get("pc") != router.mi_ip and entrada["nombre"].startswith((NOMBRE, DE_ANTES))
                 and _de_casa(entrada["ip"]) and not _contesta(entrada["ip"], entrada["dentro"]))
 
 

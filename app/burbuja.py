@@ -1,4 +1,4 @@
-"""Un aviso del sistema en esta PC: el globo de Windows (sale con el nombre de BlockHost) o notify-send en Linux."""
+"""Un aviso del sistema en esta PC: el globo de Windows (sale con el nombre de BlockDeck) o notify-send en Linux."""
 import ctypes
 import shutil
 import subprocess
@@ -11,7 +11,7 @@ from nucleo import ICONO, SISTEMA
 DURA_S = 12                      # al quitar el icono de la barra, Windows tambien quita el aviso
 NIM_ADD, NIM_DELETE = 0, 2
 NIF_ICON, NIF_TIP, NIF_INFO = 2, 4, 16
-NIIF_USER = 4                    # con el icono de BlockHost, no el de "informacion"
+NIIF_USER = 4                    # con el icono de BlockDeck, no el de "informacion"
 HWND_MESSAGE = -3
 IDI_APPLICATION = 32512
 IMAGE_ICON, LR_LOADFROMFILE = 1, 0x10
@@ -45,9 +45,9 @@ def _en_windows(titulo, texto, dura_s=DURA_S):
     shell, user = ctypes.WinDLL("shell32"), ctypes.WinDLL("user32")
     user.CreateWindowExW.restype = ctypes.c_void_p
     user.CreateWindowExW.argtypes = [ctypes.c_uint32, ctypes.c_wchar_p, ctypes.c_wchar_p, ctypes.c_uint32, *[ctypes.c_int] * 4, *[ctypes.c_void_p] * 4]
-    ventana = user.CreateWindowExW(0, "STATIC", "BlockHost", 0, 0, 0, 0, 0, HWND_MESSAGE, None, None, None)
+    ventana = user.CreateWindowExW(0, "STATIC", "BlockDeck", 0, 0, 0, 0, 0, HWND_MESSAGE, None, None, None)
     d = _Icono(cbSize=ctypes.sizeof(_Icono), hWnd=ventana, uID=1, uFlags=NIF_ICON | NIF_TIP | (NIF_INFO if texto else 0), hIcon=_icono_de_la_app(user),
-               szTip="BlockHost", szInfo=texto[:255], szInfoTitle=titulo[:63], dwInfoFlags=NIIF_USER)
+               szTip="BlockDeck", szInfo=texto[:255], szInfoTitle=titulo[:63], dwInfoFlags=NIIF_USER)
     try:
         bien = bool(shell.Shell_NotifyIconW(NIM_ADD, ctypes.byref(d)))
         time.sleep(dura_s if bien else 0)
@@ -63,4 +63,4 @@ def mostrar(titulo, texto):
     if SISTEMA == "windows":
         threading.Thread(target=_en_windows, args=(titulo, texto), daemon=True).start()
     else:
-        subprocess.run(["notify-send", "--app-name=BlockHost", f"--icon={ICONO}", "--", titulo, texto], timeout=10, env=entorno_hijo(), check=True)
+        subprocess.run(["notify-send", "--app-name=BlockDeck", f"--icon={ICONO}", "--", titulo, texto], timeout=10, env=entorno_hijo(), check=True)

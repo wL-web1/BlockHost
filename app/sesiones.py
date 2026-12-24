@@ -333,7 +333,7 @@ class SesionLocal(_Comun):
 
 
 def script_cmd(nombre, *args):
-    """Comando para correr un script de minipc/ en esta PC (en el .exe: BlockHost.exe --script nombre)."""
+    """Comando para correr un script de minipc/ en esta PC (en el .exe: BlockDeck.exe --script nombre)."""
     if getattr(sys, "frozen", False):
         return [sys.executable, "--script", nombre, *args]
     return [sys.executable, os.path.join(MINIPC, nombre), *args]
@@ -399,7 +399,7 @@ def _tls_agente(ip, puerto, timeout=10):
 
 class SesionWindows(_Comun):
     """Modo Windows: el servidor corre en esta PC como un proceso de Java. No hay bash ni sudo:
-    los scripts de BlockHost se corren directo; lo demas se hace con winsrv.py y pc_windows.py (ver prueba_paridad.py)."""
+    los scripts de BlockDeck se corren directo; lo demas se hace con winsrv.py y pc_windows.py (ver prueba_paridad.py)."""
     modo = "windows"
     casa_servidor = property(Lugar._casa_en_esta_pc)
 
@@ -502,7 +502,7 @@ MAX_RESPUESTA = 64 << 20          # lo mas que se lee de una respuesta de la PC 
 
 
 class SesionAgente(_Comun):
-    """Modo agente: la PC del servidor tiene BlockHost en segundo plano y esta app le reenvia las /api/*
+    """Modo agente: la PC del servidor tiene BlockDeck en segundo plano y esta app le reenvia las /api/*
     por TLS (certificado fijado por su huella) con la credencial que dio al emparejar."""
     modo = "agente"
 
@@ -557,11 +557,11 @@ class SesionAgente(_Comun):
                 cab["Content-Type"] = contenido
             con.request(metodo, ruta, body=(cuerpo or b"{}") if metodo == "POST" else None, headers=cab)
             r = con.getresponse()
-            abierto = r.getheader(CABECERA_SERVIDOR) or ""          # una PC con un BlockHost de antes solo tiene uno
+            abierto = r.getheader(CABECERA_SERVIDOR) or ""          # una PC con un BlockDeck de antes solo tiene uno
             self.servidor = abierto if perfil.ID_OK.fullmatch(abierto) else None
             datos = r.read(MAX_RESPUESTA + 1)
             if len(datos) > MAX_RESPUESTA:                # una respuesta sin fin no llena la memoria
-                raise ConnectionError("La PC del servidor contestó algo raro. Actualiza BlockHost en las dos PCs.")
+                raise ConnectionError("La PC del servidor contestó algo raro. Actualiza BlockDeck en las dos PCs.")
             return r.status, r.getheader("Content-Type") or "application/json; charset=utf-8", datos
         except (OSError, http.client.HTTPException) as e:
             raise ConnectionError("La PC del servidor no contestó. Prueba otra vez.") from e
@@ -580,7 +580,7 @@ class SesionAgente(_Comun):
 
     @staticmethod
     def motivo(cuerpo):
-        """Por que no hay acceso ("" = se lo quitaron, o esa PC tiene un BlockHost de antes). `cuerpo` ya paso por sin_acceso."""
+        """Por que no hay acceso ("" = se lo quitaron, o esa PC tiene un BlockDeck de antes). `cuerpo` ya paso por sin_acceso."""
         motivo = json.loads(cuerpo).get("motivo")
         return motivo if motivo in MOTIVOS else ""
 
@@ -593,14 +593,14 @@ class SesionAgente(_Comun):
         try:
             info = json.loads(cuerpo)
             self.modo_real, self.protocolo = info.get("modo"), info.get("protocolo")
-            self.permiso = info.get("permiso") or "dueno"      # un BlockHost de antes no manda permiso: podia hacer todo
+            self.permiso = info.get("permiso") or "dueno"      # un BlockDeck de antes no manda permiso: podia hacer todo
             self.medida = [m for m in info.get("medida") or [] if isinstance(m, str)]
             if isinstance(info.get("medida"), list):
                 self.permiso = permisos.MEDIDA
-            elif self.permiso not in permisos.PERMISOS:        # de un BlockHost mas nuevo
+            elif self.permiso not in permisos.PERMISOS:        # de un BlockDeck mas nuevo
                 self.permiso = permisos.MIRAR
         except (ValueError, AttributeError):
-            raise ConnectionError("La PC del servidor contestó algo raro. Actualiza BlockHost en las dos PCs.")
+            raise ConnectionError("La PC del servidor contestó algo raro. Actualiza BlockDeck en las dos PCs.")
         self._pw = ""                            # los chequeos de siempre (SESION._pw is None) pasan
 
     def cerrar(self):
@@ -638,7 +638,7 @@ class SesionAgente(_Comun):
             raise RuntimeError(MAL_COPIADO)
 
     def _huella_de(self, pedido, cab):
-        """La del archivo que esta alla. None si esa PC tiene un BlockHost de antes, que no la dice: queda lo que se sabe por el tamano."""
+        """La del archivo que esta alla. None si esa PC tiene un BlockDeck de antes, que no la dice: queda lo que se sabe por el tamano."""
         con = self._conexion(1800)
         try:
             con.request("GET", pedido + "&huella=1", headers=cab)
@@ -718,7 +718,7 @@ def estado_windows():
     if e["frenado"]:
         a.append({"nivel": "CRITICO", "mensaje": "El servidor se cayó varias veces seguidas y se quedó apagado. Mira 'Qué pasó'."})
     elif e["caido"]:
-        a.append({"nivel": "CRITICO", "mensaje": "El servidor se cerró solo. BlockHost lo vuelve a prender."})
+        a.append({"nivel": "CRITICO", "mensaje": "El servidor se cerró solo. BlockDeck lo vuelve a prender."})
     if d.percent > 90:
         a.append({"nivel": "CRITICO", "mensaje": f"El disco está casi lleno ({d.percent:.0f}%). Borra respaldos o mundos viejos."})
     r["alertas"] = a
@@ -727,7 +727,7 @@ def estado_windows():
 
 
 def vigilar_windows():
-    """Mientras BlockHost esta abierto en Windows se asegura de que el vigilante (winsrv.py guardian) este corriendo.
+    """Mientras BlockDeck esta abierto en Windows se asegura de que el vigilante (winsrv.py guardian) este corriendo.
     El vigilante va aparte: vuelve a prender el servidor si se cae (con freno: 4 caidas en 5 minutos),
     evita que la PC se duerma con jugadores y hace el respaldo diario, aunque se cierre esta ventana."""
     while True:

@@ -34,7 +34,7 @@ def seguidas(corridas, ahora):
 
 
 def corridas():
-    cabeceras = {"Accept": "application/vnd.github+json", "User-Agent": "BlockHost"}
+    cabeceras = {"Accept": "application/vnd.github+json", "User-Agent": "BlockDeck"}
     if os.environ.get("GH_TOKEN"):
         cabeceras["Authorization"] = "Bearer " + os.environ["GH_TOKEN"]
     with urllib.request.urlopen(urllib.request.Request(RUTA, headers=cabeceras), timeout=30) as r:

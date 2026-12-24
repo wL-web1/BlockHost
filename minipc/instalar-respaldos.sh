@@ -1,5 +1,5 @@
 #!/bin/bash
-# BlockHost - programa el respaldo automatico todos los dias a las 4:00 am (systemd timer).
+# BlockDeck - programa el respaldo automatico todos los dias a las 4:00 am (systemd timer).
 set -e
 sudo python3 "$HOME/BlockHost/respaldo_diario.py" poner "$USER" 04:00
 echo "=== Haciendo el primer respaldo ==="

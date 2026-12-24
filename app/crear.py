@@ -100,7 +100,7 @@ def recuperar_guardado():
 
 
 def _instalando_windows():
-    """El instalador va aparte: sigue aunque se haya cerrado el BlockHost que lo empezo."""
+    """El instalador va aparte: sigue aunque se haya cerrado el BlockDeck que lo empezo."""
     import psutil
     for p in psutil.process_iter(["cmdline"]):
         orden = p.info["cmdline"] or []
@@ -145,7 +145,7 @@ def instalar_servidor(d):
     if est["instalando"]:
         raise ValueError("Ya se está instalando. Espera a que termine.")
     if not est["puede"]:
-        raise ValueError("Este Linux no usa systemd, así que BlockHost no puede crear un servidor aquí.")
+        raise ValueError("Este Linux no usa systemd, así que BlockDeck no puede crear un servidor aquí.")
     if op.get("modpack", {}).get("archivo"):
         with open(modpacks.SUBIDO, "rb") as f:
             SESION.escribir_bytes(SESION.en_casa(perfil.DATOS, "modpack.mrpack"), f.read())

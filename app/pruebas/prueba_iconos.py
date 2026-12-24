@@ -219,7 +219,7 @@ class PruebaLicencia(unittest.TestCase):
             self.assertTrue(os.path.isfile(os.path.join(tmp, "web", "LICENCIA-iconos.txt")))
             self.assertTrue(os.path.isfile(os.path.join(tmp, "web", "fuentes", "LICENCIA-onest.txt")))
         # el instalador de Windows lleva la carpeta entera
-        self.assertRegex(leer(os.path.join(RAIZ, "build", "instalador.iss")), r'Source: "salida\\BlockHost\\\*";.*recursesubdirs')
+        self.assertRegex(leer(os.path.join(RAIZ, "build", "instalador.iss")), r'Source: "salida\\BlockDeck\\\*";.*recursesubdirs')
 
 
 if __name__ == "__main__":

@@ -22,7 +22,7 @@ from sesiones import (
 )
 
 
-REINICIAR_AGENTE = "Cierra BlockHost por completo (también el icono junto al reloj) y vuelve a abrirlo."
+REINICIAR_AGENTE = "Cierra BlockDeck por completo (también el icono junto al reloj) y vuelve a abrirlo."
 
 
 def _post_codigo(d, metodo="POST", ruta="/api/agente/codigo", datos=None):
@@ -30,7 +30,7 @@ def _post_codigo(d, metodo="POST", ruta="/api/agente/codigo", datos=None):
     con, huella = _tls_agente("127.0.0.1", d["puerto"])
     try:
         if not _misma_huella(huella, _huella_normal(d["huella"])):
-            raise RuntimeError("Contestó otro programa en vez de BlockHost. " + REINICIAR_AGENTE)
+            raise RuntimeError("Contestó otro programa en vez de BlockDeck. " + REINICIAR_AGENTE)
         con.request(metodo, ruta, body=json.dumps(datos or {}).encode("utf-8") if metodo == "POST" else None,
                     headers={CABECERA_AGENTE: d["credencial"], "Content-Type": "application/json"})
         r = con.getresponse()
@@ -57,7 +57,7 @@ def _saludar_local(d):
     """El agente de esta PC contesta y es el suyo. No abre ningun codigo: eso lo hace la invitacion. -> ""."""
     st, _ = _hablar_local(d, metodo="GET", ruta="/api/ping")
     if st != 200:
-        raise RuntimeError("Quedó abierto un BlockHost viejo en esta PC. " + REINICIAR_AGENTE)
+        raise RuntimeError("Quedó abierto un BlockDeck viejo en esta PC. " + REINICIAR_AGENTE)
     return ""
 
 
@@ -70,9 +70,9 @@ def _pedir_codigo_local(d, releer=None):
     if st == 409 and cuerpo.get("otra_red"):
         raise RuntimeError(cuerpo["error"])
     if st == 401:
-        raise RuntimeError("Quedó abierto un BlockHost viejo en esta PC. " + REINICIAR_AGENTE)
+        raise RuntimeError("Quedó abierto un BlockDeck viejo en esta PC. " + REINICIAR_AGENTE)
     if st == 200:
-        raise RuntimeError("BlockHost contestó sin código. Puede ser una versión vieja. " + REINICIAR_AGENTE)
+        raise RuntimeError("BlockDeck contestó sin código. Puede ser una versión vieja. " + REINICIAR_AGENTE)
     raise RuntimeError(f"No se pudo crear el código en esta PC ({st}). " + REINICIAR_AGENTE)
 
 
@@ -105,7 +105,7 @@ def activar_agente_windows(w=None, pedir=None, espera_s=15):
         return {"ok": True, "codigo": codigo, "nombre": socket.gethostname(), "expira_s": 300}
     except OSError as e:                         # el agente no contesto bien por la red local (cerrado a medias, colgado)
         anotar(f"activar agente: sin respuesta del agente local ({type(e).__name__}: {e})")
-        return {"ok": False, "error": "BlockHost no contesta en esta PC. " + REINICIAR_AGENTE}
+        return {"ok": False, "error": "BlockDeck no contesta en esta PC. " + REINICIAR_AGENTE}
     except Exception as e:
         anotar(f"activar agente: {e}")
         return {"ok": False, "error": str(e) if isinstance(e, RuntimeError) else "No se pudo activar el acceso desde otras PCs. Prueba otra vez."}
@@ -129,7 +129,7 @@ def elegir_sesion_inicial():
 
 
 def buscar_agentes():
-    """PCs con BlockHost en la red (descubrimiento UDP) y en la red privada, sin el agente de esta misma PC."""
+    """PCs con BlockDeck en la red (descubrimiento UDP) y en la red privada, sin el agente de esta misma PC."""
     propio = cargar(os.path.join(DATOS, "agente.json"), {})
     propio = propio.get("id") if isinstance(propio, dict) else None
     return [a for a in descubrir.buscar(ademas=privada.leer()["equipos"]) if a.get("id") != propio]
@@ -181,7 +181,7 @@ def _emparejar_con(ip, puerto, codigo, id_esperado=None):
     except (OSError, http.client.HTTPException):
         return sin_red
     except (KeyError, TypeError, ValueError):
-        return {"error": "Esa PC contestó algo raro y no me conecté. Actualiza BlockHost en las dos."}
+        return {"error": "Esa PC contestó algo raro y no me conecté. Actualiza BlockDeck en las dos."}
     if st == 403:
         return {"error": "El código no es correcto. Revisa los números."}
     if st == 409:

@@ -23,14 +23,14 @@ def _p(*partes):
 
 class PruebaNombre(unittest.TestCase):
     def test_nombre_por_arquitectura(self):
-        self.assertEqual(al.nombre_paquete("x86_64"), "BlockHost-linux-x86_64.tar.gz")
-        self.assertEqual(al.nombre_paquete("aarch64"), "BlockHost-linux-arm64.tar.gz")
-        self.assertEqual(al.nombre_paquete("arm64"), "BlockHost-linux-arm64.tar.gz")
+        self.assertEqual(al.nombre_paquete("x86_64"), "BlockDeck-linux-x86_64.tar.gz")
+        self.assertEqual(al.nombre_paquete("aarch64"), "BlockDeck-linux-arm64.tar.gz")
+        self.assertEqual(al.nombre_paquete("arm64"), "BlockDeck-linux-arm64.tar.gz")
         with mock.patch("platform.machine", return_value="x86_64"):
-            self.assertEqual(al.nombre_paquete(), "BlockHost-linux-x86_64.tar.gz")
+            self.assertEqual(al.nombre_paquete(), "BlockDeck-linux-x86_64.tar.gz")
         with self.assertRaises(ValueError) as e:
             al.nombre_paquete("riscv64")
-        self.assertEqual(str(e.exception), "BlockHost todavía no funciona en este tipo de PC.")
+        self.assertEqual(str(e.exception), "BlockDeck todavía no funciona en este tipo de PC.")
 
 
 @unittest.skipUnless(HAY_SH, "hace falta sh")
@@ -42,13 +42,13 @@ class PruebaScript(unittest.TestCase):
         self.addCleanup(shutil.rmtree, self.tmp, True)
         self.base = _p(self.tmp, "Mis cosas ñ")
         os.makedirs(self.base)
-        self.destino = _p(self.base, "BlockHost")
+        self.destino = _p(self.base, "BlockDeck")
         self._carpeta(self.destino, "vieja")
         self.log = _p(self.base, "acciones.log")
-        self.tar = _p(self.base, "BlockHost-linux-x86_64.tar.gz")
+        self.tar = _p(self.base, "BlockDeck-linux-x86_64.tar.gz")
         buf = io.BytesIO()
         with tarfile.open(fileobj=buf, mode="w:gz") as t:
-            for nombre, dato in (("BlockHost/app/BlockHost", self.NUEVA), ("BlockHost/LEEME.txt", b"hola")):
+            for nombre, dato in (("BlockDeck/app/BlockDeck", self.NUEVA), ("BlockDeck/LEEME.txt", b"hola")):
                 i = tarfile.TarInfo(nombre)
                 i.size = len(dato)
                 i.mode = 0o755
@@ -64,7 +64,7 @@ class PruebaScript(unittest.TestCase):
 
     def _carpeta(self, d, contenido):
         os.makedirs(_p(d, "app"), exist_ok=True)
-        with open(_p(d, "app", "BlockHost"), "w") as f:
+        with open(_p(d, "app", "BlockDeck"), "w") as f:
             f.write(contenido)
 
     def _shim(self, nombre, cuerpo):
@@ -87,7 +87,7 @@ class PruebaScript(unittest.TestCase):
     def test_script_cita_rutas_y_actualiza(self):
         r = self._correr(al.script(self.tar, self.sha, self.destino, False, True, self.log))
         self.assertEqual(r.returncode, 0, r.stderr)
-        self.assertEqual(self._leer(_p(self.destino, "app", "BlockHost")), self.NUEVA.decode())
+        self.assertEqual(self._leer(_p(self.destino, "app", "BlockDeck")), self.NUEVA.decode())
         self.assertFalse(os.path.exists(self.destino + ".viejo"))
         self.assertFalse(os.path.exists(self.destino + ".nuevo"))
         self.assertIn("servicio restart blockhost-agente", self._leer(self.llamadas))
@@ -103,7 +103,7 @@ class PruebaScript(unittest.TestCase):
     def test_script_verifica_sha_antes_de_tocar(self):
         r = self._correr(al.script(self.tar, "0" * 64, self.destino, False, True, self.log))
         self.assertNotEqual(r.returncode, 0)
-        self.assertEqual(self._leer(_p(self.destino, "app", "BlockHost")), "vieja")
+        self.assertEqual(self._leer(_p(self.destino, "app", "BlockDeck")), "vieja")
         self.assertFalse(os.path.exists(self.destino + ".nuevo"))
         self.assertIn("servicio restart blockhost-agente", self._leer(self.llamadas))   # el agente vuelve a arrancar
         self.assertIn("huella", self._leer(self.log))
@@ -111,15 +111,15 @@ class PruebaScript(unittest.TestCase):
     def test_si_la_nueva_no_arranca_vuelve_la_anterior(self):
         buf = io.BytesIO()
         with tarfile.open(fileobj=buf, mode="w:gz") as t:
-            i = tarfile.TarInfo("BlockHost/app/BlockHost")
+            i = tarfile.TarInfo("BlockDeck/app/BlockDeck")
             i.size, i.mode = 17, 0o755
             t.addfile(i, io.BytesIO(b"#!/bin/sh\nexit 3\n"))
         with open(self.tar, "wb") as f:
             f.write(buf.getvalue())
         r = self._correr(al.script(self.tar, hashlib.sha256(buf.getvalue()).hexdigest(), self.destino, False, True, self.log))
         self.assertNotEqual(r.returncode, 0)
-        self.assertEqual(self._leer(_p(self.destino, "app", "BlockHost")), "vieja")
-        self.assertEqual([x for x in os.listdir(self.base) if x.startswith("BlockHost.")], [])
+        self.assertEqual(self._leer(_p(self.destino, "app", "BlockDeck")), "vieja")
+        self.assertEqual([x for x in os.listdir(self.base) if x.startswith("BlockDeck.")], [])
         self.assertIn("no arranca", self._leer(self.log))
         self.assertIn("servicio restart blockhost-agente", self._leer(self.llamadas))
 
@@ -131,7 +131,7 @@ class PruebaScript(unittest.TestCase):
         texto = al.script(self.tar, self.sha, self.destino, False, True, self.log).replace("\n", "\n" + funcion, 1)
         r = self._correr(texto)
         self.assertNotEqual(r.returncode, 0)
-        self.assertEqual(self._leer(_p(self.destino, "app", "BlockHost")), "vieja")
+        self.assertEqual(self._leer(_p(self.destino, "app", "BlockDeck")), "vieja")
         self.assertFalse(os.path.exists(self.destino + ".viejo"))
         self.assertFalse(os.path.exists(self.destino + ".nuevo"))
         self.assertIn("version anterior", self._leer(self.log))
@@ -186,11 +186,11 @@ class PruebaInstalarLinux(unittest.TestCase):
             self.assertEqual(servidor._destino_linux(), servidor.RAIZ)
 
     def test_script_apunta_al_destino(self):
-        with mock.patch.object(servidor, "_destino_linux", return_value="/x/Mis cosas/BlockHost"):
+        with mock.patch.object(servidor, "_destino_linux", return_value="/x/Mis cosas/BlockDeck"):
             self._llamar(True, relanzar=["--agente"])
         with open(os.path.join(self.tmp, "actualizar.sh"), encoding="utf-8") as f:
             txt = f.read()
-        self.assertIn("destino='/x/Mis cosas/BlockHost'", txt)
+        self.assertIn("destino='/x/Mis cosas/BlockDeck'", txt)
 
 
 class PruebaBuscar(unittest.TestCase):
@@ -200,18 +200,18 @@ class PruebaBuscar(unittest.TestCase):
                           for n in assets]}
         with mock.patch.object(servidor, "SISTEMA", "linux"), mock.patch.object(servidor.sys, "frozen", True, create=True), \
                 mock.patch.object(servidor, "_github", return_value=rel), \
-                mock.patch("actualizar_linux.nombre_paquete", return_value="BlockHost-linux-x86_64.tar.gz"):
+                mock.patch("actualizar_linux.nombre_paquete", return_value="BlockDeck-linux-x86_64.tar.gz"):
             return servidor.buscar_actualizacion(forzar=True)
 
     def test_buscar_sin_asset_linux_no_ofrece(self):
-        info = self._buscar(["BlockHost-windows.zip", "BlockHost-firmas.json"])
+        info = self._buscar(["BlockDeck-windows.zip", "BlockDeck-firmas.json"])
         self.assertTrue(info["hay"])
         self.assertFalse(info["puede_instalar"])
-        info = self._buscar(["BlockHost-linux-x86_64.tar.gz"])          # sin firmar: como si no estuviera
+        info = self._buscar(["BlockDeck-linux-x86_64.tar.gz"])          # sin firmar: como si no estuviera
         self.assertFalse(info["hay"] or info["puede_instalar"])
 
     def test_buscar_con_asset_linux_ofrece(self):
-        info = self._buscar(["BlockHost-linux-x86_64.tar.gz", "BlockHost-firmas.json"])
+        info = self._buscar(["BlockDeck-linux-x86_64.tar.gz", "BlockDeck-firmas.json"])
         self.assertTrue(info["puede_instalar"])
 
 

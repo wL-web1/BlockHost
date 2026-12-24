@@ -1,6 +1,6 @@
 {
   "nombre": "Mi servidor",
-  "lema": "Servidor de Minecraft manejado con BlockHost.",
+  "lema": "Servidor de Minecraft manejado con BlockDeck.",
   "resumen": [
     [
       "Tipo",
@@ -8,7 +8,7 @@
     ],
     [
       "Se maneja con",
-      "BlockHost"
+      "BlockDeck"
     ]
   ],
   "hardware": [
@@ -18,7 +18,7 @@
     ],
     [
       "Edita esto",
-      "%LOCALAPPDATA%\\BlockHost\\proyecto.json"
+      "%LOCALAPPDATA%\\BlockDeck\\proyecto.json"
     ]
   ],
   "direcciones": [],
@@ -46,7 +46,7 @@
     {
       "capa": "Tu PC",
       "items": [
-        "BlockHost"
+        "BlockDeck"
       ]
     }
   ],
@@ -73,7 +73,7 @@
     ],
     [
       "~/BlockHost/",
-      "Programas de BlockHost"
+      "Programas de BlockDeck"
     ]
   ],
   "mods": [],
@@ -81,7 +81,7 @@
     {
       "fecha": "Hoy",
       "titulo": "Servidor creado",
-      "texto": "Instalado con BlockHost."
+      "texto": "Instalado con BlockDeck."
     }
   ],
   "pendientes": [

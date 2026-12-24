@@ -19,7 +19,7 @@ import internet  # noqa: E402
 
 LOADERS = {"fabric-loader": "fabric", "quilt-loader": "quilt", "neoforge": "neoforge", "forge": "forge"}
 SITIOS = ("cdn.modrinth.com", "github.com", "raw.githubusercontent.com", "gitlab.com")        # los que permite el formato
-# lo que decide la persona en BlockHost, o que solo sirve en el juego
+# lo que decide la persona en BlockDeck, o que solo sirve en el juego
 NO_SE_PONEN = {"eula.txt", "whitelist.json", "ops.json", "banned-players.json", "banned-ips.json", "usercache.json", "options.txt", "servers.dat", "server-icon.png"}
 SOLO_JUEGO = {"resourcepacks", "shaderpacks", "screenshots", "saves", "logs", "crash-reports", "libraries", "versions"}
 PROGRAMAS = (".exe", ".bat", ".cmd", ".ps1", ".sh", ".dll", ".so", ".msi", ".vbs", ".lnk")

@@ -90,4 +90,4 @@ jobs:
             echo "::error::El Release $GITHUB_REF_NAME ya existe. Para publicar otra vez, sube VERSION y usa una etiqueta nueva."
             exit 1
           fi
-          gh release create "$GITHUB_REF_NAME" paquetes/* --title "BlockHost ${GITHUB_REF_NAME#v}" --generate-notes --verify-tag
+          gh release create "$GITHUB_REF_NAME" paquetes/* --title "BlockDeck ${GITHUB_REF_NAME#v}" --generate-notes --verify-tag

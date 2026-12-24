@@ -19,7 +19,7 @@ import memoria  # noqa: E402
 
 JAVA = "/home/javier/BlockHost/java/21/bin/java"
 UNIDAD = f"""[Unit]
-Description=Servidor de Minecraft Fabric 1.21.4 (BlockHost)
+Description=Servidor de Minecraft Fabric 1.21.4 (BlockDeck)
 
 [Service]
 User=javier

@@ -177,7 +177,7 @@ class Programas(ConCasa):
 
     def test_ni_windows_ni_blockhost(self):
         windows = next(p.pid for p in psutil.process_iter(["name"]) if (p.info["name"] or "").lower() == "lsass.exe")
-        for pid, frase in ((os.getpid(), "es BlockHost"), (windows, "es parte de Windows"), (4, "es parte de Windows")):
+        for pid, frase in ((os.getpid(), "es BlockDeck"), (windows, "es parte de Windows"), (4, "es parte de Windows")):
             with self.subTest(pid), self.assertRaisesRegex(ValueError, frase):
                 self.S.accion({"tipo": "matar", "pids": [pid], "senal": 9})
 

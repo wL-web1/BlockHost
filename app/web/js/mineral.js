@@ -1,5 +1,5 @@
 /* El mineral de Inicio: un bloque de 12 x 12 que dice el estado de la conexion con el servidor. Solo se usa para eso; la
-   identidad de BlockHost es su logo. Tambien van aqui las barritas de cada medida. Los colores salen de app.css (--veta, --piedra-N). */
+   identidad de BlockDeck es su logo. Tambien van aqui las barritas de cada medida. Los colores salen de app.css (--veta, --piedra-N). */
 "use strict";
 
 // l y d: el borde con luz y con sombra; b y m: piedra; o y H: la veta y su brillo; g: la grieta

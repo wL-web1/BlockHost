@@ -105,7 +105,7 @@ class PruebaComprobar(ConServicio):
                 afuera.comprobar(d)
                 self.assertEqual(self.pedidos[-1][0], ruta)
         cabeceras = self.pedidos[0][1]
-        self.assertEqual(cabeceras["User-Agent"], "BlockHost")
+        self.assertEqual(cabeceras["User-Agent"], "BlockDeck")
         self.assertLessEqual({k.lower() for k in cabeceras}, {"user-agent", "host", "connection", "accept-encoding"})          # nada mas de esta PC
 
     def test_una_direccion_de_casa_nunca_sale(self):

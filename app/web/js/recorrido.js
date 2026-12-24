@@ -40,7 +40,7 @@ const Recorrido = {
     this.atras = botonIco("volver", "gris", "Atrás", () => this.ir(this.n - 1));
     this.sigue = boton("Siguiente", null, "", () => this.ir(this.n + 1));
     this.saltar = boton("Saltar", null, "gris", () => this.cerrar());
-    this.globo = el("section", { class: "rec-caja", role: "dialog", "aria-modal": "true", "aria-label": "Recorrido por BlockHost" },
+    this.globo = el("section", { class: "rec-caja", role: "dialog", "aria-modal": "true", "aria-label": "Recorrido por BlockDeck" },
       this.texto, this.cuadros, el("div", { class: "rec-pie" }, this.saltar, el("span", { class: "espacio" }), this.atras, this.sigue));
     this.caja = el("div", { class: "recorrido", id: "recorrido", onkeydown: ev => this.tecla(ev) }, this.marco, this.globo);
     document.body.append(this.caja);

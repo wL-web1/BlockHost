@@ -168,7 +168,7 @@ class PruebaRouter(unittest.TestCase):
 
     # ---- la PC cambio de IP
     def cambio_de_ip(self, r, nombre="BlockHost"):
-        """La entrada que abrio BlockHost quedo apuntando a la IP que esta PC tenia antes."""
+        """La entrada que abrio BlockDeck quedo apuntando a la IP que esta PC tenia antes."""
         R.hacer("abrir")
         r.entradas[25570], r.detalle[25570]["nombre"] = "192.168.1.40", nombre
         R._guardar({**R._leer(), "pc": "192.168.1.40"})
@@ -192,7 +192,7 @@ class PruebaRouter(unittest.TestCase):
         self.assertEqual(set(r.entradas.values()), {"127.0.0.1"})
 
     def test_la_ip_de_antes_puede_ser_ahora_de_otra_pc(self):
-        """Si ahi contesta alguien, si la entrada no la puso BlockHost o si no consta que esa IP fuera nuestra, no se toca."""
+        """Si ahi contesta alguien, si la entrada no la puso BlockDeck o si no consta que esa IP fuera nuestra, no se toca."""
         for caso, nombre, contesta, pc in (("contesta", "BlockHost", True, "192.168.1.40"), ("de otro", "Xbox", False, "192.168.1.40"),
                                            ("sin saber", "BlockHost", False, None)):
             with self.subTest(caso):
@@ -259,7 +259,7 @@ class PruebaRouter(unittest.TestCase):
 
     # ---- el plazo
     def test_solo_quien_renueva_pone_plazo(self):
-        """Con plazo y sin nadie que la renueve, los amigos se caerian al cerrar BlockHost."""
+        """Con plazo y sin nadie que la renueve, los amigos se caerian al cerrar BlockDeck."""
         r = self.con()
         R.hacer("renovar")
         self.assertEqual(r.entradas, {})                                    # nadie la abrio: renovar no abre nada
@@ -455,7 +455,7 @@ class PruebaRouter(unittest.TestCase):
         self.assertEqual(r.entradas, {})
 
     def test_no_se_habla_con_una_direccion_de_afuera(self):
-        """Un aparato que miente no puede mandar a BlockHost a pedir otra pagina."""
+        """Un aparato que miente no puede mandar a BlockDeck a pedir otra pagina."""
         for k in ({"location": "http://198.51.100.7/d.xml"}, {"control": "http://198.51.100.7/ctl"}):
             with self.subTest(k), mock.patch.object(R, "_pedir", wraps=R._pedir) as pedir:
                 self.con(**k)

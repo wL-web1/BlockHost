@@ -1,5 +1,5 @@
 """
-BlockHost - servidor local de la app (Windows, Linux o Mac).
+BlockDeck - servidor local de la app (Windows, Linux o Mac).
 
 Abre una ventana tipo app (Edge/Chrome en modo --app) con la interfaz web de ./web
 y habla con la PC del servidor por SSH (modo remoto) o directamente si la app corre
@@ -118,7 +118,7 @@ POR_LA_RED = {"/api/datapacks/archivo": datapack.MAX_ZIP}          # y las que t
 def abrir_guia(d):
     """Ayuda > Abrir la guia: direccion fija; de la interfaz solo se toma si esta en ingles."""
     if not GUIA_URL:
-        return {"ok": False, "error": "BlockHost no encontró eso. Actualízalo en todas tus PCs."}
+        return {"ok": False, "error": "BlockDeck no encontró eso. Actualízalo en todas tus PCs."}
     abrir_url(GUIA_URL + ("en/" if d.get("idioma") == "en" else ""))
     return {"ok": True}
 
@@ -139,7 +139,7 @@ def abrir_puerto():
 
 
 class Manejador(BaseHTTPRequestHandler):
-    server_version = "BlockHost"
+    server_version = "BlockDeck"
     sys_version = ""
 
     def log_message(self, *a):
@@ -240,7 +240,7 @@ class Manejador(BaseHTTPRequestHandler):
         if not PUEDE_LOCAL:
             return self._json({"error": "Esto solo funciona en la PC del servidor, con Linux."}, 400)
         if not USER_OK.match(USUARIO_LOCAL):
-            return self._json({"error": "BlockHost no puede usar ese nombre de usuario de Linux. Usa uno con minúsculas y números."}, 400)
+            return self._json({"error": "BlockDeck no puede usar ese nombre de usuario de Linux. Usa uno con minúsculas y números."}, 400)
         nueva = SesionLocal()
         try:
             nueva.conectar(pw)
@@ -264,7 +264,7 @@ class Manejador(BaseHTTPRequestHandler):
             try:
                 datos = open(os.path.join(WEB, nombre), "rb").read()
             except OSError:
-                return self._json({"error": "BlockHost no encontró eso. Actualízalo en todas tus PCs."}, 404)
+                return self._json({"error": "BlockDeck no encontró eso. Actualízalo en todas tus PCs."}, 404)
             self._cabeceras(200, tipo, len(datos))
             return self.wfile.write(datos)
         fuente = FUENTE_RE.match(ruta)
@@ -272,7 +272,7 @@ class Manejador(BaseHTTPRequestHandler):
             try:
                 datos = open(os.path.join(WEB, "fuentes", fuente.group(1)), "rb").read()
             except OSError:
-                return self._json({"error": "BlockHost no encontró eso. Actualízalo en todas tus PCs."}, 404)
+                return self._json({"error": "BlockDeck no encontró eso. Actualízalo en todas tus PCs."}, 404)
             self._cabeceras(200, "font/woff2", len(datos), "public, max-age=31536000, immutable")
             return self.wfile.write(datos)
         if not ruta.startswith("/api/") or not self._api_ok():
@@ -370,7 +370,7 @@ class Manejador(BaseHTTPRequestHandler):
                     return self._json({"error": "Esto solo se puede cuando el servidor está en esta PC."}, 400)
                 w = _winsrv()
                 return self._json({"opciones": w.opciones(), "firewall": w.estado_firewall(), "vigilante": bool(w.guardian_vivo()), "encierro": _encierro(w)})
-            return self._json({"error": "BlockHost no encontró eso. Actualízalo en todas tus PCs."}, 404)
+            return self._json({"error": "BlockDeck no encontró eso. Actualízalo en todas tus PCs."}, 404)
         except Exception as e:
             return self._json({"error": para_la_persona(e)}, 500)
 
@@ -393,7 +393,7 @@ class Manejador(BaseHTTPRequestHandler):
             return self._json({"error": "sin_sesion"}, 401)
         if SESION.modo == "agente":
             if self.path not in POR_LA_RED:
-                return self._json({"error": "Para usar un archivo, abre BlockHost en la PC del servidor."}, 400)
+                return self._json({"error": "Para usar un archivo, abre BlockDeck en la PC del servidor."}, 400)
             largo = self._largo()
             if largo is None:
                 return self._largo_malo()
@@ -461,7 +461,7 @@ class Manejador(BaseHTTPRequestHandler):
             return None
         try:
             if ruta.startswith("/api/agente/") and ruta in RUTAS_LOCALES and not self._ventana():
-                return self._json({"error": "BlockHost no encontró eso. Actualízalo en todas tus PCs."}, 404)
+                return self._json({"error": "BlockDeck no encontró eso. Actualízalo en todas tus PCs."}, 404)
             if ruta == "/api/agente/emparejar":
                 codigo, r = emparejar_agente(d)
                 return self._json(r, codigo)
@@ -484,7 +484,7 @@ class Manejador(BaseHTTPRequestHandler):
                 return self._json(activar_agente(d))
             if ruta == "/api/pin":
                 if not self._ventana():
-                    return self._json({"error": "BlockHost no encontró eso. Actualízalo en todas tus PCs."}, 404)
+                    return self._json({"error": "BlockDeck no encontró eso. Actualízalo en todas tus PCs."}, 404)
                 return self._json(usar_pin(d))
             if ruta == "/api/avisos/pc" and self._ventana():
                 return self._json(usar_avisos_pc(d))
@@ -494,21 +494,21 @@ class Manejador(BaseHTTPRequestHandler):
                 return self._json({"ok": True, **paquete.guardar()})
             if ruta in ("/api/gustos/guardar", "/api/gustos/revisar"):      # Ajustes > Personalizar > Temas: guardar uno en Descargas de esta PC, o revisar uno traido
                 if not self._ventana():
-                    return self._json({"error": "BlockHost no encontró eso. Actualízalo en todas tus PCs."}, 404)
+                    return self._json({"error": "BlockDeck no encontró eso. Actualízalo en todas tus PCs."}, 404)
                 try:
                     return self._json({"ok": True, **(gustos.guardar(d.get("datos")) if ruta.endswith("guardar") else gustos.revisar(d.get("datos")) or {})})
                 except ValueError as e:
                     return self._json({"error": str(e)}, 400)
             if ruta == "/api/reporte":             # "Reportar un problema": primero se ve, y luego se guarda ese mismo texto
                 if not self._ventana():
-                    return self._json({"error": "BlockHost no encontró eso. Actualízalo en todas tus PCs."}, 404)
+                    return self._json({"error": "BlockDeck no encontró eso. Actualízalo en todas tus PCs."}, 404)
                 if d.get("guardar") is not True:
                     REPORTE[0] = armar()
                     return self._json({"ok": True, "texto": REPORTE[0]})
                 if not REPORTE[0]:
                     return self._json({"ok": False, "error": "Primero crea el reporte."})
                 return self._json({"ok": True, "ruta": guardar_reporte(REPORTE[0])})
-            if ruta == "/api/abrir_descargas":     # inicio: "Instala BlockHost en esa PC" (direccion fija, sin datos del usuario)
+            if ruta == "/api/abrir_descargas":     # inicio: "Instala BlockDeck en esa PC" (direccion fija, sin datos del usuario)
                 abrir_url(DESCARGAS_URL)
                 return self._json({"ok": True})
             if ruta == "/api/abrir_privada":       # las paginas de la red privada: solo estas dos direcciones
@@ -690,7 +690,7 @@ class Manejador(BaseHTTPRequestHandler):
                     return self._json({"error": "sin_sesion"}, 401)
                 codigo, msg = accion(d)
                 return self._json({"ok": codigo == 0, "mensaje": msg or ("Hecho." if codigo == 0 else "No se pudo hacer. Prueba otra vez.")})
-            return self._json({"error": "BlockHost no encontró eso. Actualízalo en todas tus PCs."}, 404)
+            return self._json({"error": "BlockDeck no encontró eso. Actualízalo en todas tus PCs."}, 404)
         except ValueError as e:
             return self._json({"error": para_la_persona(e) if str(e) else "Faltan datos o están mal escritos. Revísalos y prueba otra vez."}, 400)
         except Exception as e:
@@ -765,7 +765,7 @@ def main():
 
 
 def correr_script():
-    """BlockHost.exe --script nombre.py args: corre un script de minipc/ con el Python que va dentro del .exe."""
+    """BlockDeck.exe --script nombre.py args: corre un script de minipc/ con el Python que va dentro del .exe."""
     import runpy
     if SISTEMA == "windows" and getattr(sys, "frozen", False):
         # el .exe es de ventana: sin consola, sys.stdout es None. Se conectan los manejadores que paso quien lo llamo.

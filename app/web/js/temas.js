@@ -4,9 +4,9 @@
    movimiento tampoco: son de cada persona. Sus botones con comandos quedan aparte hasta que el dueño acepta cada uno. */
 "use strict";
 
-const ARCHIVO_TEMA_MAX = 4 * 1024 * 1024, TEMAS_MAX = 12, TEMA_FABRICA = "BlockHost";
+const ARCHIVO_TEMA_MAX = 4 * 1024 * 1024, TEMAS_MAX = 12, TEMA_FABRICA = "BlockDeck";
 const CLAVES_TEMA_APARIENCIA = ["estilo", "acento", "espacio", "aero"];
-const CLAVES_TEMA = ["blockhost", "version", "nombre", "autor", "apariencia", "gustos", "piezas", "imagen", "botones"];
+const CLAVES_TEMA = ["blockdeck", "blockhost", "version", "nombre", "autor", "apariencia", "gustos", "piezas", "imagen", "botones"];
 const REGLAS_TEMA = Object.fromEntries(Object.entries(REGLAS_GUSTOS).filter(([k]) => k !== "movimiento"));
 // lo que cambia un tema al ponerse, para poder dejarlo como estaba
 const GUARDADO_TEMA = ["tema", "acento", "letra", "espacio", "aero", "estilo", "piezas", "gustos", "fondoImagen", "temas", "temaAntes", "botonesPorRevisar"];
@@ -17,10 +17,13 @@ const esLinea = (v, maximo) => typeof v === "string" && v.trim() !== "" && [...v
 const esBotonDeTema = b => esObjeto(b) && Object.keys(b).every(k => ["nombre", "comando", "confirmar"].includes(k)) && esLinea(b.nombre, 30) && esLinea(b.comando, 300)
   && b.comando.trim().replace(/^\/+/, "").trim() !== "" && (b.confirmar === undefined || typeof b.confirmar === "boolean");
 
+// "tema" o "personalizacion" (1.6). Los de cuando se llamaba BlockHost llevan ese nombre y siguen sirviendo
+const tipoDeArchivo = d => d.blockdeck || d.blockhost;
+
 // lo que esta mal en un tema traido de afuera. Todo o nada
 function problemasTema(d) {
-  if (!esObjeto(d) || d.blockhost !== "tema") return ["Ese archivo no es un tema de BlockHost."];
-  if (d.version !== 2) return ["Ese tema es de otra versión de BlockHost."];
+  if (!esObjeto(d) || tipoDeArchivo(d) !== "tema") return ["Ese archivo no es un tema de BlockDeck."];
+  if (d.version !== 2) return ["Ese tema es de otra versión de BlockDeck."];
   const mal = noConoce(Object.keys(d).filter(k => !CLAVES_TEMA.includes(k)));
   if (!esLinea(d.nombre, 40) || Object.hasOwn(d, "autor") && !esLinea(d.autor, 30)) mal.push("El nombre del tema o de quien lo hizo no se puede leer.");
   if (Object.hasOwn(d, "apariencia")) mal.push(...problemasApariencia(d.apariencia, CLAVES_TEMA_APARIENCIA));
@@ -58,7 +61,7 @@ const Temas = {
     return [this.fabrica(), ...(Array.isArray(l) ? l.filter(t => esObjeto(t) && esObjeto(t.datos) && !problemasTema(this.archivo(t)).length) : [])];
   },
   puesto() { const a = JSON.stringify(this.ahora()); return this.lista().find(t => JSON.stringify(t.datos) === a); },
-  archivo(t, botones = []) { return { blockhost: "tema", version: 2, nombre: t.nombre, ...(t.autor ? { autor: t.autor } : {}), ...t.datos, ...(botones.length ? { botones } : {}) }; },
+  archivo(t, botones = []) { return { blockdeck: "tema", version: 2, nombre: t.nombre, ...(t.autor ? { autor: t.autor } : {}), ...t.datos, ...(botones.length ? { botones } : {}) }; },
   // si no caben todas las imagenes de fondo se sueltan las de los temas mas viejos, nunca el tema
   anotarLista(lista) {
     let l = lista.filter(t => !t.fabrica).slice(-TEMAS_MAX);
@@ -136,8 +139,8 @@ const Temas = {
   async leerArchivo(f) {
     if (f.size > ARCHIVO_TEMA_MAX) throw new Error(tr("Ese archivo es muy grande para ser un tema."));
     let d;
-    try { d = JSON.parse(await f.text()); } catch { throw new Error(`${tr("Ese archivo no es un tema de BlockHost.")} ${tr("No cambié nada.")}`); }
-    const deAntes = esObjeto(d) && d.blockhost === "personalizacion", mal = deAntes ? problemasArchivoGustos(d) : problemasTema(d);
+    try { d = JSON.parse(await f.text()); } catch { throw new Error(`${tr("Ese archivo no es un tema de BlockDeck.")} ${tr("No cambié nada.")}`); }
+    const deAntes = esObjeto(d) && tipoDeArchivo(d) === "personalizacion", mal = deAntes ? problemasArchivoGustos(d) : problemasTema(d);
     if (mal.length) throw new Error(`${tr("No cambié nada")}: ${mal.slice(0, 3).map(tr).join(" ")}`);
     if (!deAntes) await api("/api/gustos/revisar", { datos: d }).catch(e => { throw new Error(`${tr("No cambié nada")}: ${e.message}`); });
     if (Object.hasOwn(d, "imagen") && !await imagenSeAbre(d.imagen)) throw new Error(`${tr("No cambié nada")}: ${tr("La imagen de fondo no es una imagen.")}`);
@@ -164,7 +167,7 @@ const Temas = {
       linea("inicio", `Piezas en Inicio: ${Piezas.leer(t.datos.piezas).inicio.length}`),
       t.datos.imagen ? linea("ojo", "Una imagen de fondo") : null,
       t.botones.length ? linea("alerta", !soyDueno() ? "Trae botones con comandos: no se ponen, eso es del dueño" : t.botones.length === 1 ? "1 botón con un comando: llega apagado y lo revisas" : `${t.botones.length} botones con comandos: llegan apagados y los revisas uno por uno`, "ojo") : null,
-      t.nuevas ? linea("info", t.nuevas === 1 ? "Una pieza es de una versión más nueva de BlockHost y no se pone" : `${t.nuevas} piezas son de una versión más nueva de BlockHost y no se ponen`, "ojo") : null,
+      t.nuevas ? linea("info", t.nuevas === 1 ? "Una pieza es de una versión más nueva de BlockDeck y no se pone" : `${t.nuevas} piezas son de una versión más nueva de BlockDeck y no se ponen`, "ojo") : null,
       linea("guardar", "El tema que tienes se guarda para que puedas volver"));
   },
   async preguntar(t) {

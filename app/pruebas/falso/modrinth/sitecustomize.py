@@ -1,5 +1,5 @@
 """Un Modrinth de mentira en una carpeta. Python carga este archivo solo si esta en PYTHONPATH, asi que sirve tambien
-para los programas que abre BlockHost. La carpeta la dice MODRINTH_FALSO (ver tienda.py); nada sale a internet."""
+para los programas que abre BlockDeck. La carpeta la dice MODRINTH_FALSO (ver tienda.py); nada sale a internet."""
 import hashlib
 import io
 import json

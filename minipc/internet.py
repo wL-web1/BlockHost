@@ -6,7 +6,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-UA = "BlockHost/2.0 (https://github.com/blockhost)"
+UA = "BlockDeck/2.0 (https://github.com/blockhost)"
 INTENTOS = 3
 ESPERAS = (1, 3)                          # segundos antes del segundo y del tercer intento
 PASAJEROS = (429, 500, 502, 503, 504)     # la pagina esta ocupada o caida un momento

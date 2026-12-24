@@ -1,6 +1,6 @@
-# Traducir BlockHost
+# Traducir BlockDeck
 
-BlockHost está escrito en español. Cada idioma son tres archivos en `app/web/idiomas/` (`xx` es el código del idioma, como `pt`):
+BlockDeck está escrito en español. Cada idioma son tres archivos en `app/web/idiomas/` (`xx` es el código del idioma, como `pt`):
 
 | Archivo | Qué trae |
 |---|---|
@@ -26,7 +26,7 @@ Lo que cambia va entre barras, con un hueco por cada dato:
 ```
 
 - `$1` pone el dato tal cual: un número, un nombre.
-- `$t1` lo pone traducido: úsalo si el dato es otro texto de BlockHost.
+- `$t1` lo pone traducido: úsalo si el dato es otro texto de BlockDeck.
 - Puedes cambiar el orden de los huecos, no quitarlos.
 - La primera regla que coincide gana. Deja el orden que ya traen.
 - En el `.json` los huecos son `{}` y `{lista}`: también se quedan.
@@ -72,4 +72,4 @@ Para que las pruebas noten mejor un pedazo en español, agrega a `_ESPANOL_EN` (
 
 ## El instalador de Windows
 
-También es opcional: sin esto, el instalador sale en inglés y BlockHost en el idioma de la PC. En `build/instalador.iss` agrega la línea de tu idioma en `[Languages]` y sus dos textos (`ConfirmUninstall` y `Soltar`). Sirve si Inno Setup ya trae ese idioma.
+También es opcional: sin esto, el instalador sale en inglés y BlockDeck en el idioma de la PC. En `build/instalador.iss` agrega la línea de tu idioma en `[Languages]` y sus dos textos (`ConfirmUninstall` y `Soltar`). Sirve si Inno Setup ya trae ese idioma.

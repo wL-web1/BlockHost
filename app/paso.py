@@ -1,4 +1,4 @@
-"""La entrada para los amigos de otras casas: BlockHost la abre en el router (minipc/router.py) o guia para usar un tunel."""
+"""La entrada para los amigos de otras casas: BlockDeck la abre en el router (minipc/router.py) o guia para usar un tunel."""
 import json
 import re
 import threading
@@ -30,14 +30,14 @@ PASO_MENSAJES = {
     "cerrado": "Listo, la entrada quedó cerrada.",
     "sin_router": "Tu router no deja abrir la entrada solo. Usa un túnel.",
     "proveedor": "Tu compañía de internet no deja abrir la entrada. Usa un túnel.",
-    "dos_routers": "Tienes dos routers, uno detrás del otro, y BlockHost solo puede abrir uno. Usa un túnel.",
+    "dos_routers": "Tienes dos routers, uno detrás del otro, y BlockDeck solo puede abrir uno. Usa un túnel.",
     "sin_internet": "Tu router no tiene internet. Prueba otra vez cuando vuelva.",
     "ocupado": "Otra PC de tu casa ya usa esa entrada. Usa un túnel.",
     "sin_lista": "Primero activa la lista blanca. Así solo entran tus amigos.",
     "sin_cuentas": "Tu servidor no revisa las cuentas de Minecraft, así que no es seguro abrirlo a internet.",
 }
 PASO_SIN_PUERTO = "Listo, la entrada quedó abierta. Si no pueden entrar, abre el puerto de Minecraft en la PC del servidor."
-PASO_SIN_CERRAR = "Tu router no contestó y la entrada puede seguir abierta. BlockHost lo sigue intentando; tú también puedes probar otra vez."
+PASO_SIN_CERRAR = "Tu router no contestó y la entrada puede seguir abierta. BlockDeck lo sigue intentando; tú también puedes probar otra vez."
 PASO_NO_DEJA = ("sin_router", "proveedor", "dos_routers", "sin_internet", "ocupado")
 SIN_ENTRADA = ("proveedor", "dos_routers")          # aunque el router quiera, de afuera no se llega: un nombre fijo no sirve
 ROUTER_YA = threading.Event()       # cambio un puerto del servidor: mantener_paso no espera a su media hora
@@ -99,7 +99,7 @@ def permitir_puerto(puerto, abrir):
 
 
 def _reloj(poner):
-    """Quien renueva la entrada con BlockHost cerrado: en Windows, el vigilante. Sin el reloj tampoco se cae: queda sin plazo."""
+    """Quien renueva la entrada con BlockDeck cerrado: en Windows, el vigilante. Sin el reloj tampoco se cae: queda sin plazo."""
     if SESION.modo == "windows":
         return
     u = SESION.usuario

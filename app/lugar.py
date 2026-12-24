@@ -80,5 +80,5 @@ class Lugar:
         return shlex.quote(ruta) if ruta.startswith("/") else "~/" + shlex.quote(ruta)
 
     def _con_servidor(self, comando):
-        """Los programas de BlockHost trabajan con el servidor elegido. Del primero no hace falta decir nada."""
+        """Los programas de BlockDeck trabajan con el servidor elegido. Del primero no hace falta decir nada."""
         return comando if self.id_servidor == perfil.PRINCIPAL else f"export {perfil.VARIABLE}={self.id_servidor}; {comando}"

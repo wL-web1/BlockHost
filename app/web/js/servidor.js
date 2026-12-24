@@ -178,7 +178,7 @@ const PiezasServidor = {
       return el("div", { class: "opcion-pc" }, control(titulo, sw), el("p", { class: "muted peq" }, texto));
     };
     vaciar(this.cajaPc,
-      opcion("inicio", "Prender junto con Windows", "Cuando prendes la PC y entras a tu usuario, el servidor se prende solo, sin abrir BlockHost."),
+      opcion("inicio", "Prender junto con Windows", "Cuando prendes la PC y entras a tu usuario, el servidor se prende solo, sin abrir BlockDeck."),
       opcion("sin_sesion", "Prender sin entrar a tu usuario", "El servidor se prende al prender la PC, antes de poner tu contraseña. Sirve si se va la luz y no estás. Windows pide permiso una vez.",
         !!sesionInfo.agente && sesionInfo.agente.id !== "local"),
       opcion("encerrado", "Encerrar Minecraft", o.encerrado && d.encierro && !d.encierro.ok ? d.encierro.detalle : "Minecraft y sus mods no pueden leer tus archivos. Se aplica al reiniciar el servidor."),
@@ -196,8 +196,8 @@ const PiezasServidor = {
           ? `El puerto ${(fw.puertos || []).join(", ")} ya está abierto: tus amigos pueden entrar.`
           : `Abre el puerto ${(fw.puertos || []).join(", ") || "del servidor"} para que tus amigos puedan entrar. Windows pide permiso una vez.`)),
       el("p", { class: "muted peq" }, d.vigilante
-        ? "El vigilante de BlockHost está activo: si el servidor se cae, lo vuelve a prender aunque cierres esta ventana."
-        : "El vigilante de BlockHost se activa en cuanto haya un servidor creado."));
+        ? "El vigilante de BlockDeck está activo: si el servidor se cae, lo vuelve a prender aunque cierres esta ventana."
+        : "El vigilante de BlockDeck se activa en cuanto haya un servidor creado."));
   },
   async cargarDormido() {
     let d;

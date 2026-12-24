@@ -1,4 +1,4 @@
-# Lo que se usa para construir y probar BlockHost, con su version exacta. Despues de cambiar algo aqui:
+# Lo que se usa para construir y probar BlockDeck, con su version exacta. Despues de cambiar algo aqui:
 #   uv pip compile build/piezas.in --universal --python-version 3.12 --generate-hashes --no-header -o build/piezas.txt
 pyinstaller==6.22.3
 paramiko==5.1.0

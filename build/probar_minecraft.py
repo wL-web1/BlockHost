@@ -2,8 +2,8 @@
 
     python build/probar_minecraft.py --tipo paper --acepto-la-eula
 
-Lo corre .github/workflows/noche.yml cada noche, con los mismos scripts que usa BlockHost.
-En Windows todo vive en una carpeta temporal que hace de carpeta personal: no toca tu BlockHost, ni el registro, ni el
+Lo corre .github/workflows/noche.yml cada noche, con los mismos scripts que usa BlockDeck.
+En Windows todo vive en una carpeta temporal que hace de carpeta personal: no toca tu BlockDeck, ni el registro, ni el
 Firewall, y el servidor solo se ve desde esta PC. En Linux se instala como servicio, con sudo: usa una PC de pruebas.
 
 --acepto-la-eula es tu aceptacion de la licencia de Minecraft (https://aka.ms/MinecraftEULA). Sin eso no empieza.
@@ -105,7 +105,7 @@ def dos_puertos_libres():
 
 # ---------------------------------------------------------------- donde corre
 class Sitio:
-    """La carpeta personal y los scripts de BlockHost, como los usa la app en este sistema."""
+    """La carpeta personal y los scripts de BlockDeck, como los usa la app en este sistema."""
     def __init__(self, casa):
         self.casa = casa
         sys.path[:0] = [MINIPC, APP]
@@ -186,7 +186,7 @@ class EnLinux(Sitio):
         if os.path.exists(self.perfil.carpeta) or os.path.exists(f"/etc/systemd/system/{self.servicio}.service"):
             raise Fallo("Esta PC ya tiene un servidor. Usa una PC de pruebas.")
         from nucleo import ARCHIVOS_REMOTOS
-        self.scripts = self.perfil.datos          # donde los deja BlockHost al conectarse
+        self.scripts = self.perfil.datos          # donde los deja BlockDeck al conectarse
         os.makedirs(self.scripts, exist_ok=True)
         for nombre in ARCHIVOS_REMOTOS:
             shutil.copy2(os.path.join(MINIPC, nombre), self.scripts)
@@ -211,7 +211,7 @@ class EnLinux(Sitio):
         return os.path.join(self.perfil.carpeta, "logs", "latest.log")
 
     def encerrado(self):
-        """Se mira por dentro, como root: lo que Minecraft ve en la carpeta de BlockHost. Y desde ahi no se llega por otro programa de la persona."""
+        """Se mira por dentro, como root: lo que Minecraft ve en la carpeta de BlockDeck. Y desde ahi no se llega por otro programa de la persona."""
         def ver(que):
             return subprocess.run(["systemctl", "show", self.servicio, "-p", que, "--value"], capture_output=True, text=True).stdout.strip()
         visto = subprocess.run(["sudo", "ls", "-A", f"/proc/{ver('MainPID')}/root{os.path.join(os.path.expanduser('~'), 'BlockHost')}"], capture_output=True, text=True)
@@ -251,7 +251,7 @@ def crear(sitio, tipo, version):
     paso(f"Crear {tipo} {version}")
     with tempfile.NamedTemporaryFile("w", suffix=".json", delete=False, dir=sitio.perfil.datos, encoding="utf-8") as f:
         # llega aqui solo con --acepto-la-eula
-        json.dump({"tipo": tipo, "version": version, "loader": "", "eula": True, "jugador": "", "ram_mb": 2048, "max_jugadores": JUGADORES, "motd": "Prueba de BlockHost",
+        json.dump({"tipo": tipo, "version": version, "loader": "", "eula": True, "jugador": "", "ram_mb": 2048, "max_jugadores": JUGADORES, "motd": "Prueba de BlockDeck",
                    "mods": list(versiones.MODS_FABRIC) if tipo == "fabric" else [], "reemplazar": False}, f)
     sitio.crear(f.name)
     return version
@@ -332,7 +332,7 @@ def main(argv=None):
         return en_su_carpeta(args, os.path.expanduser("~"))
     # como en una PC de verdad (C:\\Users\\nombre): la carpeta personal es privada, pero la de arriba la pueden ver todos los usuarios.
     # Dentro de la carpeta temporal de Windows, que es privada, Minecraft encerrado no podria resolver su propia ruta.
-    arriba = os.path.join(os.environ.get("SystemDrive", "C:") + os.sep, "BlockHostPruebas")
+    arriba = os.path.join(os.environ.get("SystemDrive", "C:") + os.sep, "BlockDeckPruebas")
     os.makedirs(arriba, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="blockhost-prueba-", dir=arriba, ignore_cleanup_errors=True) as t:
         return en_su_carpeta(args, os.path.realpath(t))

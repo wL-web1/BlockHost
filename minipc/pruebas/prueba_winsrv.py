@@ -35,7 +35,7 @@ class ConCasa(unittest.TestCase):
 
 
 class PruebaJavaAlPrender(ConCasa):
-    """El Java que bajo BlockHost se revisa cada vez; si esta danado se cambia solo, y sin internet se intenta con lo que hay."""
+    """El Java que bajo BlockDeck se revisa cada vez; si esta danado se cambia solo, y sin internet se intenta con lo que hay."""
     def prender(self, java, asegurar):
         os.makedirs(os.path.dirname(java), exist_ok=True)
         W._guardar_json(W.ARRANQUE, {"java": java, "args": []})

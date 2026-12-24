@@ -1,6 +1,6 @@
 """Deja un Linux sin pantalla listo para controlarlo con codigo, usando una sesion SSH ya abierta.
 
-Pasos: arquitectura -> paquete en ~/.local/share/BlockHost (solo si falta o es otra version)
+Pasos: arquitectura -> paquete en ~/.local/share/BlockDeck (solo si falta o es otra version)
 -> instalador del agente con root -> codigo -> emparejar. La contrasena solo la usa sesion.root().
 """
 import json
@@ -10,9 +10,9 @@ import shlex
 import time
 
 _dormir = time.sleep
-PAQUETES = {"x86_64": "BlockHost-linux-x86_64.tar.gz", "aarch64": "BlockHost-linux-arm64.tar.gz",
-            "arm64": "BlockHost-linux-arm64.tar.gz"}
-DESTINO = ".local/share/BlockHost"
+PAQUETES = {"x86_64": "BlockDeck-linux-x86_64.tar.gz", "aarch64": "BlockDeck-linux-arm64.tar.gz",
+            "arm64": "BlockDeck-linux-arm64.tar.gz"}
+DESTINO, DE_ANTES = ".local/share/BlockDeck", ".local/share/BlockHost"          # quien ya tiene la de antes sigue con ella
 REPO_OK = re.compile(r"^[A-Za-z0-9_.\-]+/[A-Za-z0-9_.\-]+\Z")
 VERSION_OK = re.compile(r"^[0-9A-Za-z.\-]+\Z")
 ERR_CLAVE = ("incorrect password", "try again", "contraseña", "sorry")
@@ -22,9 +22,8 @@ def _fallo(texto):
     return {"ok": False, "error": texto}
 
 
-def _guion_instalar(casa, origen):
+def _guion_instalar(destino, casa, origen):
     """Script sh: verifica (si hay descarga), descomprime aparte y reemplaza la copia fija con mv."""
-    destino = f"{casa}/{DESTINO}"
     q = shlex.quote
     return (
         "set -e; "
@@ -33,11 +32,11 @@ def _guion_instalar(casa, origen):
         'trap \'rm -rf "$T"\' EXIT; '
         + origen +
         'mkdir "$T/x"; tar -xzf "$T/paquete.tar.gz" -C "$T/x"; '
-        '[ -x "$T/x/BlockHost/app/BlockHost" ]; '
+        '[ -x "$T/x/BlockDeck/app/BlockDeck" ]; '
         f"D={q(destino)}; "
         'rm -rf "$D.viejo"; '
         'if [ -e "$D" ]; then mv "$D" "$D.viejo"; fi; '
-        'if mv "$T/x/BlockHost" "$D"; then rm -rf "$D.viejo"; '
+        'if mv "$T/x/BlockDeck" "$D"; then rm -rf "$D.viejo"; '
         'else rm -rf "$D"; if [ -e "$D.viejo" ]; then mv "$D.viejo" "$D"; fi; exit 1; fi'
     )
 
@@ -57,7 +56,7 @@ def _guion_descarga(paquete, url, sha):
     )
 
 
-def _instalar_paquete(sesion, casa, paquete, version, repo, huellas):
+def _instalar_paquete(sesion, casa, destino, paquete, version, repo, huellas):
     local = os.environ.get("BLOCKHOST_PAQUETE_LINUX")
     if local:
         with open(local, "rb") as f:
@@ -67,7 +66,7 @@ def _instalar_paquete(sesion, casa, paquete, version, repo, huellas):
     else:
         url = f"https://github.com/{repo}/releases/download/v{version}/{paquete}"
         origen = _guion_descarga(paquete, url, huellas(version)[paquete])
-    cod, _, _ = sesion.ejecutar("sh -c " + shlex.quote(_guion_instalar(casa, origen)), timeout=600)
+    cod, _, _ = sesion.ejecutar("sh -c " + shlex.quote(_guion_instalar(destino, casa, origen)), timeout=600)
     return cod == 0
 
 
@@ -94,19 +93,22 @@ def _activar(sesion, version, repo, emparejar=None, huellas=None):
     cod, out, _ = sesion.ejecutar("uname -m")
     paquete = PAQUETES.get(out.strip()) if cod == 0 else None
     if not paquete:
-        return _fallo("BlockHost todavía no funciona en este tipo de PC.")
+        return _fallo("BlockDeck todavía no funciona en este tipo de PC.")
     cod, out, _ = sesion.ejecutar('echo $HOME')
     casa = out.strip()
     if cod != 0 or not casa.startswith("/"):
         return _fallo("No se pudo preparar la PC del servidor. Prueba otra vez.")
-    exe = f"{casa}/{DESTINO}/app/BlockHost"
+    nueva, vieja = (shlex.quote(f"{casa}/{d}") for d in (DESTINO, DE_ANTES))
+    _, out, _ = sesion.ejecutar(f"if [ -d {vieja} ] && [ ! -d {nueva} ]; then echo vieja; fi")
+    destino = f"{casa}/{DE_ANTES if out.strip() == 'vieja' else DESTINO}"
+    exe = f"{destino}/app/BlockDeck"
 
     cod, out, _ = sesion.ejecutar(f"{shlex.quote(exe)} --version")
     if cod != 0 or out.strip() != version:
-        if not _instalar_paquete(sesion, casa, paquete, version, repo, huellas):
-            return _fallo("No se pudo descargar BlockHost en esa PC. Revisa que tenga internet.")
+        if not _instalar_paquete(sesion, casa, destino, paquete, version, repo, huellas):
+            return _fallo("No se pudo descargar BlockDeck en esa PC. Revisa que tenga internet.")
 
-    instalador = f"{casa}/{DESTINO}/minipc/instalar_agente.py"
+    instalador = f"{destino}/minipc/instalar_agente.py"
     cod, out, err = sesion.root(f"/usr/bin/python3 -I {shlex.quote(instalador)} --instalar "
                                 f"{shlex.quote(sesion.usuario)} {shlex.quote(exe)}")
     if cod != 0:

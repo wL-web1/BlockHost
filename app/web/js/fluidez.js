@@ -9,7 +9,7 @@ const Fluidez = {
     if (this.midiendo || Date.now() - this.hora < vieja * 1000) return;
     this.midiendo = true; this.hora = Date.now();
     try { this.datos = await api("/api/fluidez"); }
-    catch { this.datos = null; }               // un BlockHost de antes en la otra PC no lo sabe: no se muestra nada
+    catch { this.datos = null; }               // un BlockDeck de antes en la otra PC no lo sabe: no se muestra nada
     finally { this.midiendo = false; }
     alTerminar(); Franja.pintar();
   },

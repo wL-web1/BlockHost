@@ -68,7 +68,7 @@ class PruebaPermisos(unittest.TestCase):
             self.assertTrue(permisos.puede(permisos.DUENO, ruta, tipo))
 
     def test_lo_que_siempre_es_solo_del_dueno(self):
-        """Ni con todos los interruptores: dar acceso, borrar, restaurar, actualizar BlockHost, la PC, contraseñas y Discord."""
+        """Ni con todos los interruptores: dar acceso, borrar, restaurar, actualizar BlockDeck, la PC, contraseñas y Discord."""
         todos = list(permisos.INTERRUPTORES)
         for tipo in ("servidor_borrar", "restaurar", "energia", "password", "actualizar_blockhost", "avisos_guardar", "avisos_probar", "borrar_respaldo", "mundo_borrar",
                      "mod_borrar", "instalar_servidor", "cambiar_version", "paso", "matar", "aceptar_eula", "botones_guardar"):

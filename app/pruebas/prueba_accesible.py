@@ -30,7 +30,7 @@ LECTOR = """() => { const malo = [], ve = e => e.checkVisibility(), texto = ids 
   const h1 = [...document.querySelectorAll("h1")].filter(ve), main = [...document.querySelectorAll("main")].filter(ve);
   if (h1.length !== 1 || !h1[0].textContent.trim()) malo.push("titulos de pagina: " + h1.length);
   if (main.length !== 1 || !nombre(main[0])) malo.push("la zona principal no tiene nombre");
-  const titulo = h1[0].id === "tituloPag" ? h1[0].textContent + " - BlockHost" : "BlockHost";
+  const titulo = h1[0].id === "tituloPag" ? h1[0].textContent + " - BlockDeck" : "BlockDeck";
   if (document.title !== titulo) malo.push(`la ventana se llama "${document.title}" y no "${titulo}"`);
   for (const id of ["avisos", "anuncios"]) { const z = document.getElementById(id); if (z.getAttribute("aria-live") !== "polite" || !ve(z)) malo.push("no se oye #" + id); }
   for (const e of document.querySelectorAll(".barra-instalar")) if (ve(e) && !(e.getAttribute("role") === "progressbar" && nombre(e) && e.getAttribute("aria-valuenow"))) malo.push("barra sin decir cuanto lleva");
@@ -316,7 +316,7 @@ class PruebaMismoSitio(ConNavegador):
     def test_el_nombre_del_servidor_se_cambia_en_un_solo_lugar(self):
         with Panel() as panel, self.navegador.abrir(panel) as g:
             andar(g, ajuste("mundo"))
-            self.assertEqual(g.p.locator("[data-cat=mundo]:visible input[aria-label*='BlockHost']").count(), 0)
+            self.assertEqual(g.p.locator("[data-cat=mundo]:visible input[aria-label*='BlockDeck']").count(), 0)
             andar(g, (menu("inicio"), "#pag-inicio .tarjeta-cab .btn:has-text('Edit')"))
             self.assertEqual(g.p.locator("#modal >> text=Nombre del servidor").count(), 0)
 

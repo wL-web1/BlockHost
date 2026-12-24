@@ -113,7 +113,7 @@ class Ordenes(unittest.TestCase):
 
 
 class DeRoot(unittest.TestCase):
-    """Root solo acepta servicios de BlockHost, bien escritos."""
+    """Root solo acepta servicios de BlockDeck, bien escritos."""
 
     @mock.patch.object(raiz_agente, "ruta_bin", lambda n: "/usr/bin/" + n)
     def test_servicio(self):

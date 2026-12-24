@@ -17,7 +17,7 @@ class PruebaEstilo(pi.ConNavegador):
         return g.p.evaluate("[document.body.dataset.estilo || 'pizarra', getComputedStyle(document.body).backgroundImage]")
 
     def como_antes(self, g, *visto):
-        """Vuelve a abrir como quien ya usaba BlockHost: el navegador de pruebas marca el aviso como visto."""
+        """Vuelve a abrir como quien ya usaba BlockDeck: el navegador de pruebas marca el aviso como visto."""
         g.p.evaluate("v => { localStorage.clear(); v.forEach(k => localStorage.setItem(k, '1')); avisarEstilo(); }", list(visto))
 
     def test_el_nuevo_viene_puesto_sin_degradados(self):

@@ -110,7 +110,7 @@ async function imagenSeAbre(url) {
     return true;
   } catch { return false; }
 }
-const noConoce = claves => claves.map(k => `Trae algo que BlockHost no conoce: ${k.slice(0, 40)}.`);
+const noConoce = claves => claves.map(k => `Trae algo que BlockDeck no conoce: ${k.slice(0, 40)}.`);
 function problemasApariencia(a, claves) {
   if (!esObjeto(a)) return ["Lo de los colores y la letra no se puede leer."];
   const mal = noConoce(Object.keys(a).filter(k => !claves.includes(k)));
@@ -126,7 +126,7 @@ function problemasImagen(d) {
 function problemasTarjetasDeAntes(d) {
   const ids = ["pc", "entrar", "jugando", "respaldo", "botones", "pasos", "mundo", "ayudantes"];
   if (!esObjeto(d)) return ["Lo de las tarjetas de Inicio no se puede leer."];
-  const mal = Object.keys(d).filter(k => !["orden", "ocultas", "anchos"].includes(k)).map(k => `Trae algo que BlockHost no conoce: ${k.slice(0, 40)}.`);
+  const mal = Object.keys(d).filter(k => !["orden", "ocultas", "anchos"].includes(k)).map(k => `Trae algo que BlockDeck no conoce: ${k.slice(0, 40)}.`);
   if (Object.hasOwn(d, "orden") && !listaDe(d.orden, ids)) mal.push("El orden de Inicio trae tarjetas que no existen.");
   if (Object.hasOwn(d, "ocultas") && !listaDe(d.ocultas, ids)) mal.push("Las tarjetas ocultas de Inicio no existen.");
   if (Object.hasOwn(d, "anchos") && !(esObjeto(d.anchos) && Object.entries(d.anchos).every(([k, v]) => ids.includes(k) && ["entera", "media"].includes(v)))) mal.push("El ancho de una tarjeta de Inicio no es Entera ni Mitad.");
@@ -134,8 +134,8 @@ function problemasTarjetasDeAntes(d) {
 }
 // lo que esta mal en un archivo de la 1.6 ("personalizacion"). Todo o nada: si algo esta mal no se cambia nada
 function problemasArchivoGustos(d) {
-  if (d.version !== 1) return ["Ese archivo es de otra versión de BlockHost."];
-  const mal = noConoce(Object.keys(d).filter(k => !["blockhost", "version", "apariencia", "inicio", "gustos", "imagen"].includes(k)));
+  if (d.version !== 1) return ["Ese archivo es de otra versión de BlockDeck."];
+  const mal = noConoce(Object.keys(d).filter(k => !["blockdeck", "blockhost", "version", "apariencia", "inicio", "gustos", "imagen"].includes(k)));
   if (Object.hasOwn(d, "apariencia")) {
     const a = d.apariencia;
     mal.push(...problemasApariencia(a, CLAVES_APARIENCIA_ARCHIVO));

@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""BlockHost - una copia del respaldo sin contrasenas ni llaves, para lo que sale de casa (la carpeta de una nube).
+"""BlockDeck - una copia del respaldo sin contrasenas ni llaves, para lo que sale de casa (la carpeta de una nube).
 
 Se lee el respaldo ya comprobado y se escribe otro igual, pero en los archivos de configuracion el valor de cada contrasena,
-llave o codigo queda vacio, y los archivos que son una llave no van. El servidor prende igual: BlockHost pone una contrasena
+llave o codigo queda vacio, y los archivos que son una llave no van. El servidor prende igual: BlockDeck pone una contrasena
 nueva de la consola al traerlo, y los plugins piden de nuevo las suyas.
 Las bases de datos de los plugins van completas: no se pueden tocar por dentro sin danarlas.
 """

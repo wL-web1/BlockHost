@@ -1,4 +1,4 @@
-/* Actualizaciones de BlockHost */
+/* Actualizaciones de BlockDeck */
 "use strict";
 
 var Actualizacion = {     // var: pintarSesion la puede leer aunque se llame antes de esta linea
@@ -36,9 +36,9 @@ var Actualizacion = {     // var: pintarSesion la puede leer aunque se llame ant
     }
     else caja.remove();
   },
-  // Ajustes > Sesión: "Actualizar BlockHost solo"
+  // Ajustes > Sesión: "Actualizar BlockDeck solo"
   interruptor() {
-    const sw = interruptor(!this.info || this.info.sola !== false, { "aria-label": "Actualizar BlockHost solo" });
+    const sw = interruptor(!this.info || this.info.sola !== false, { "aria-label": "Actualizar BlockDeck solo" });
     sw.addEventListener("change", async () => {
       const r = await sinTocar([sw], () => hacer({ tipo: "actualizar_solo", activo: sw.checked }));
       if (!r.ok) sw.checked = !sw.checked;
@@ -54,7 +54,7 @@ var Actualizacion = {     // var: pintarSesion la puede leer aunque se llame ant
     if (viejo) viejo.remove();
     const caja = el("div", { id: "bannerActualizacion", class: "banner-act", role: "status" },
       orbe("descarga", ""),
-      el("div", { class: "fila-item-txt" }, el("b", {}, `Hay una versión nueva de BlockHost: ${i.nueva}`),
+      el("div", { class: "fila-item-txt" }, el("b", {}, `Hay una versión nueva de BlockDeck: ${i.nueva}`),
         el("span", { class: "muted peq" }, `Tienes la ${i.actual}. Tus servidores y mundos no se tocan.`)),
       el("div", { class: "grupo-btn" },
         i.notas ? boton("Novedades", "lista", "mini gris", () => modal([orbe("info", ""), "Novedades de la " + i.nueva],
@@ -67,7 +67,7 @@ var Actualizacion = {     // var: pintarSesion la puede leer aunque se llame ant
         botonIco("x", "mini gris", "Más tarde", () => caja.remove())));
     $("#esquina").append(caja);
   },
-  // sin preguntar: pantalla "Actualizando…", BlockHost se cierra y se vuelve a abrir en la misma seccion
+  // sin preguntar: pantalla "Actualizando…", BlockDeck se cierra y se vuelve a abrir en la misma seccion
   async reiniciar() {
     if (this.reiniciando) return;
     this.reiniciando = true;
@@ -75,7 +75,7 @@ var Actualizacion = {     // var: pintarSesion la puede leer aunque se llame ant
     localStorage.setItem("seccionAlVolver", seccion);
     const pantalla = el("div", { class: "pantalla-actualizando", role: "alert", "aria-live": "assertive" },
       el("div", { class: "pa-caja" }, el("span", { class: "girando pa-girando", "aria-hidden": "true" }),
-        el("h2", {}, "Actualizando…"), el("p", { class: "muted" }, "BlockHost se vuelve a abrir en unos segundos.")));
+        el("h2", {}, "Actualizando…"), el("p", { class: "muted" }, "BlockDeck se vuelve a abrir en unos segundos.")));
     document.body.append(pantalla);
     try {
       const r = await api("/api/accion", { tipo: "reiniciar_actualizacion", seccion });

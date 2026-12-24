@@ -3,7 +3,7 @@
 
 const AVANCE_CADA_MS = 700;
 
-// Lo que se ve es lo que contesta el programa en /api/avance. Si no contesta (una PC con un BlockHost anterior), queda el titulo.
+// Lo que se ve es lo que contesta el programa en /api/avance. Si no contesta (una PC con un BlockDeck anterior), queda el titulo.
 const Avances = {
   n: 0,          // cuantas paginas estan mostrando su propio trabajo
   // -> funcion para dejar de mirar

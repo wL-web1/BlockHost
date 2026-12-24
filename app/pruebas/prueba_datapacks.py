@@ -207,7 +207,7 @@ class Apagado(motor.ConPcLinux):
                 datapack._abrir_nivel(motor.casa.ruta("world"))
 
 
-@unittest.skipUnless(motor.WINDOWS, "BlockHost maneja el proceso de Java directamente solo en Windows")
+@unittest.skipUnless(motor.WINDOWS, "BlockDeck maneja el proceso de Java directamente solo en Windows")
 class Prendido(motor.Motor):
     def setUp(self):
         super().setUp()

@@ -83,7 +83,7 @@ const Piezas = {
   // de un archivo: que esta mal. Una pieza desconocida no es un error (puede ser de una version mas nueva): se ignora
   problemas(d) {
     if (!esObjeto(d)) return ["Lo de las piezas no se puede leer."];
-    const mal = Object.keys(d).filter(k => !Object.hasOwn(PIEZAS_NORMAL, k)).map(k => `Trae algo que BlockHost no conoce: ${k.slice(0, 40)}.`);
+    const mal = Object.keys(d).filter(k => !Object.hasOwn(PIEZAS_NORMAL, k)).map(k => `Trae algo que BlockDeck no conoce: ${k.slice(0, 40)}.`);
     const corto = x => typeof x === "string" && /^[a-z0-9-]{1,40}$/.test(x), tam = x => TAMANOS_PIEZA.some(([t]) => t === x);
     for (const z of Object.keys(PIEZAS_NORMAL)) if (Object.hasOwn(d, z)) {
       const bien = Array.isArray(d[z]) && d[z].length <= 60 && d[z].every(x => z === "inicio" ? Array.isArray(x) && x.length === 2 && corto(x[0]) && tam(x[1]) : corto(x));

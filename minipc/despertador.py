@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-BlockHost - despertador del servidor de Minecraft (auto-apagado y encendido al entrar).
+BlockDeck - despertador del servidor de Minecraft (auto-apagado y encendido al entrar).
 
 Si nadie juega durante X minutos se apaga el servicio de Minecraft. Mientras esta "dormido",
 este programa escucha en el puerto del juego: a quien mira la lista de servidores le contesta
@@ -726,7 +726,7 @@ class Demonio:
 
     # --- acciones
     def cambiando(self):
-        """BlockHost esta cambiando el servidor (marca de diario.py) o instalando otro encima (reemplazo.py): de prenderlo se encarga el."""
+        """BlockDeck esta cambiando el servidor (marca de diario.py) o instalando otro encima (reemplazo.py): de prenderlo se encarga el."""
         for marca in ("cambio-en-curso", "reemplazo.json"):
             try:
                 hace = self.reloj() - os.lstat(os.path.join(self.dir_bh, marca)).st_mtime
@@ -755,7 +755,7 @@ class Demonio:
     def despertar(self, motivo, forzar=False):
         ahora = self.reloj()
         if self.cambiando():
-            self.log("despertar ignorado (BlockHost esta cambiando el servidor)")
+            self.log("despertar ignorado (BlockDeck esta cambiando el servidor)")
             return False
         if (not forzar and self.ultimo_despertar is not None
                 and ahora - self.ultimo_despertar < ESPERA_ENTRE_DESPERTARES):
@@ -989,7 +989,7 @@ def cmd_estado(ejecutar=systemctl_real, ruta_unidad=None, home=None):
 
 def _unidad(usuario, servicio):
     return ("[Unit]\n"
-            "Description=BlockHost despertador de Minecraft (auto-apagado y encendido al entrar)\n"
+            "Description=BlockDeck despertador de Minecraft (auto-apagado y encendido al entrar)\n"
             "Wants=network-online.target\n"
             "After=network-online.target %s.service\n\n"
             "[Service]\n"
@@ -1012,7 +1012,7 @@ def _ruta_dropin(servicio):
 
 
 def poner_idioma(carpeta, idioma):
-    """En el config.json de esa carpeta de BlockHost. Lo corre el propio usuario: no hace falta root."""
+    """En el config.json de esa carpeta de BlockDeck. Lo corre el propio usuario: no hace falta root."""
     if idioma not in EN_MINECRAFT:
         raise ValueError("idioma")
     import perfil          # la copia de root no lo tiene al lado: esto solo lo corre la del usuario
@@ -1038,7 +1038,7 @@ def _guardar_config_usuario(pw, cambios):
 
 def cmd_instalar(usuario, minutos_txt, ejecutar=systemctl_real):
     if not RE_USUARIO.match(usuario or ""):
-        return {"ok": False, "error": "BlockHost no puede usar ese nombre de usuario de Linux."}
+        return {"ok": False, "error": "BlockDeck no puede usar ese nombre de usuario de Linux."}
     if not re.fullmatch(r"\d{1,4}", minutos_txt or "") or not MIN_MINUTOS <= int(minutos_txt) <= MAX_MINUTOS:
         return {"ok": False, "error": "Escribe un número de minutos entre %d y %d." % (MIN_MINUTOS, MAX_MINUTOS)}
     minutos = int(minutos_txt)

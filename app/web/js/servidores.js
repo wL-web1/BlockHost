@@ -20,7 +20,7 @@ const Servidores = {
     if (texto) sessionStorage.setItem("avisoServidor", texto);
     location.reload();
   },
-  // -> true si la PC abierta sabe tener varios (una con un BlockHost de antes, no)
+  // -> true si la PC abierta sabe tener varios (una con un BlockDeck de antes, no)
   async cargar() {
     this.clavePC = claveAbierta ? claveAbierta.split("/")[0] : "";
     try {

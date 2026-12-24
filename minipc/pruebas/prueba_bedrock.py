@@ -293,7 +293,7 @@ class PruebaFirewallJava(unittest.TestCase):
 
     def test_ufw(self):
         self.assertTrue(BP.cambiar("abrir", "25565", self.pc(ufw="")))
-        self.assertEqual(self.hecho, ["ufw allow 25565/tcp comment BlockHost"])
+        self.assertEqual(self.hecho, ["ufw allow 25565/tcp comment BlockDeck"])
 
     def test_si_la_persona_ya_lo_abrio_no_se_toca(self):
         for linea in ("25565/tcp  allow  anywhere", "25565  allow in  anywhere", "25565/tcp  allow  192.168.1.0/24  # mi regla"):

@@ -1,9 +1,9 @@
-BlockHost - Instrucciones rapidas
+BlockDeck - Instrucciones rapidas
 =================================
 
 ABRIR
-  Si usaste el instalador, BlockHost esta en el menu de Inicio.
-  Si bajaste el zip: doble clic en app\BlockHost.exe.
+  Si usaste el instalador, BlockDeck esta en el menu de Inicio.
+  Si bajaste el zip: doble clic en app\BlockDeck.exe.
   La primera vez elige:
   - "En esta computadora": el servidor corre en esta misma PC con Windows.
   - "Conectarme a otro equipo": el servidor esta en otra PC con Linux. Pulsa "Buscar en mi red"
@@ -11,25 +11,25 @@ ABRIR
   La contrasena solo vive en memoria mientras el programa esta abierto.
 
 LINUX
-  Baja BlockHost-linux-x86_64.tar.gz (PC normal) o BlockHost-linux-arm64.tar.gz (Raspberry Pi y similares)
+  Baja BlockDeck-linux-x86_64.tar.gz (PC normal) o BlockDeck-linux-arm64.tar.gz (Raspberry Pi y similares)
   de https://github.com/wL-web1/BlockHost/releases/latest , descomprime y corre ./instalar.sh (sin sudo).
-  BlockHost queda en tu menu de aplicaciones.
+  BlockDeck queda en tu menu de aplicaciones.
   Si la ventana no abre, se abre en el navegador.
   Sin pantalla, un solo comando (cambia x86_64 por arm64 si hace falta):
-    wget -qO- https://github.com/wL-web1/BlockHost/releases/latest/download/BlockHost-linux-x86_64.tar.gz | tar xz && ./BlockHost/app/BlockHost --servidor
+    wget -qO- https://github.com/wL-web1/BlockHost/releases/latest/download/BlockDeck-linux-x86_64.tar.gz | tar xz && ./BlockDeck/app/BlockDeck --servidor
 
 MENU
   Inicio, Jugadores, Contenido (Mods | Texturas | Mundos), Respaldos, Consola y Ajustes.
 
 ACTUALIZACIONES
-  Cuando sale una version nueva, BlockHost te avisa abajo a la derecha. Toca "Actualizar":
+  Cuando sale una version nueva, BlockDeck te avisa abajo a la derecha. Toca "Actualizar":
   se descarga, se cierra y se vuelve a abrir solo. Tus servidores y mundos no se tocan.
 
 DESINSTALAR
-  Windows: Configuracion > Aplicaciones > BlockHost. Linux: "Desinstalar BlockHost" en el menu, o ./desinstalar.sh
+  Windows: Configuracion > Aplicaciones > BlockDeck. Linux: "Desinstalar BlockDeck" en el menu, o ./desinstalar.sh
   Apaga el servidor y pregunta si conservas tus mundos y respaldos. Solo se borran si lo pides dos veces.
 
 AYUDA Y CODIGO
   https://github.com/wL-web1/BlockHost
 
-BlockHost no es un producto oficial de Minecraft. No esta aprobado ni asociado con Mojang ni Microsoft.
+BlockDeck no es un producto oficial de Minecraft. No esta aprobado ni asociado con Mojang ni Microsoft.

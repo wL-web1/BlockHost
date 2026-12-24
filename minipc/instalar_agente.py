@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """
-BlockHost - instala el agente (acceso desde otras PCs con codigo) como servicio en Linux, desde fuente.
+BlockDeck - instala el agente (acceso desde otras PCs con codigo) como servicio en Linux, desde fuente.
 
 Uso (como root, una vez):
   instalar_agente.py --instalar USUARIO RUTA       escribe la unidad, el sudoers y abre el firewall (ufw o firewalld)
-                                                   RUTA = carpeta con servidor.py o el ejecutable BlockHost
+                                                   RUTA = carpeta con servidor.py o el ejecutable BlockDeck
   instalar_agente.py --quitar                      lo deshace todo
   (opcional) --raiz DIR  antepone DIR a las rutas del sistema (para pruebas)
 
@@ -34,7 +34,7 @@ RED_PRIVADA, INTERFAZ_PRIVADA = "100.64.0.0/10", "tailscale0"          # Tailsca
 RE_USUARIO = re.compile(r"^[a-z_][a-z0-9_-]{0,31}$")
 # acepta espacios y letras de cualquier idioma; rechaza control (saltos de linea), comillas, \\, % y $ (systemd los interpreta) y ;
 RE_RUTA = re.compile(r'^/[^\x00-\x1f\x7f"\\%$;]{1,255}\Z')
-EJECUTABLES = ("BlockHost", "BlockHost.exe")
+EJECUTABLES = ("BlockDeck", "BlockHost")
 
 
 def es_ejecutable(ruta_app, raiz=""):
@@ -54,7 +54,7 @@ def _inicio(ruta_app, ejecutable):
 def unidad(usuario, ruta_app, ejecutable=False):
     return (
         "[Unit]\n"
-        "Description=BlockHost agente (acceso desde otras PCs)\n"
+        "Description=BlockDeck agente (acceso desde otras PCs)\n"
         "After=network-online.target\n"
         "Wants=network-online.target\n"
         "\n"
@@ -237,16 +237,16 @@ def _volver(ruta, previo):
 def cmd_instalar(usuario, ruta_app, raiz="", ejecutar=ejecutar_real, validar_sudoers=visudo_real, origen=AQUI,
                  hay_python=None, donde=shutil.which):
     if not RE_USUARIO.match(usuario or ""):
-        return {"ok": False, "error": "BlockHost no puede usar ese nombre de usuario de Linux."}
+        return {"ok": False, "error": "BlockDeck no puede usar ese nombre de usuario de Linux."}
     if usuario == "root" or _uid(usuario) == 0:      # el agente nunca corre como root
         return {"ok": False, "error": "No uses el usuario root. Entra con tu usuario normal."}
     ruta_app = (ruta_app or "").rstrip("/")
     try:
         ruta_app.encode("utf-8")        # bytes invalidos en argv llegan como sustitutos: no se pueden escribir en la unidad
     except UnicodeError:
-        return {"ok": False, "error": "BlockHost está en una carpeta con un nombre raro. Muévelo a otra."}
+        return {"ok": False, "error": "BlockDeck está en una carpeta con un nombre raro. Muévelo a otra."}
     if not RE_RUTA.match(ruta_app) or ".." in ruta_app.split("/"):
-        return {"ok": False, "error": "BlockHost está en una carpeta con un nombre raro. Muévelo a otra."}
+        return {"ok": False, "error": "BlockDeck está en una carpeta con un nombre raro. Muévelo a otra."}
     if not raiz and not _es_root():
         return {"ok": False, "error": "Falta permiso de administrador. Escribe el comando con sudo."}
     if hay_python is None:

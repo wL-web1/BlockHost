@@ -1,6 +1,6 @@
 """Los horarios del servidor: reinicio diario, prender, apagar y mensajes.
 
-Los guarda y los cumple minipc/horarios.py en la PC del servidor, aunque BlockHost este cerrado. Aqui solo se cambian y se deja
+Los guarda y los cumple minipc/horarios.py en la PC del servidor, aunque BlockDeck este cerrado. Aqui solo se cambian y se deja
 corriendo quien mira el reloj: el vigilante en Windows o un reloj de systemd en Linux (horarios_systemd.py).
 """
 import json

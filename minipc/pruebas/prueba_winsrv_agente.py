@@ -51,8 +51,8 @@ class PruebaAgente(unittest.TestCase):
         self.assertEqual([os.path.basename(c[-2]), c[-1]], ["servidor.py", "--agente"])
 
     def test_comando_agente_congelado(self):
-        with mock.patch.object(sys, "frozen", True, create=True), mock.patch.object(sys, "executable", "C:/x/BlockHost.exe"):
-            self.assertEqual(W.comando_agente(), ["C:/x/BlockHost.exe", "--agente"])
+        with mock.patch.object(sys, "frozen", True, create=True), mock.patch.object(sys, "executable", "C:/x/BlockDeck.exe"):
+            self.assertEqual(W.comando_agente(), ["C:/x/BlockDeck.exe", "--agente"])
 
     def test_inicio_agente(self):
         reg = {}
@@ -98,7 +98,7 @@ class PruebaFirewall(unittest.TestCase):
                 mock.patch.object(W, "_puerto_juego", return_value=25565), mock.patch.object(W, "_puerto_bedrock", return_value=None), \
                 mock.patch.object(W, "_puerto_rcon", return_value=25575), \
                 mock.patch.object(W, "estado_firewall", return_value={"abierto": True, "puertos": [25565], "faltan": []}), \
-                mock.patch.object(W, "programa_agente", return_value="C:\\Mi App\\it's\\BlockHost.exe"):
+                mock.patch.object(W, "programa_agente", return_value="C:\\Mi App\\it's\\BlockDeck.exe"):
             W.abrir_firewall()
         ps = capturado[0][-1]
         interno = ps.split("'")[-2]
@@ -117,7 +117,7 @@ class PruebaFirewall(unittest.TestCase):
         self.assertNotIn("localport=22 ", script)
         self.assertIn('"program=$exe" enable=yes remoteip=LocalSubnet profile=private,public', script)     # sin el aviso de Windows
         self.assertIn('name="BlockHost consola interna" dir=in action=block protocol=TCP localport=25575 profile=any', script)
-        self.assertIn("$exe = 'C:\\Mi App\\it''s\\BlockHost.exe';", script)
+        self.assertIn("$exe = 'C:\\Mi App\\it''s\\BlockDeck.exe';", script)
         self.assertIn("Action -eq 'Block' } | Remove-NetFirewallRule", script)        # quita bloqueos viejos
         self.assertNotIn("Set-NetConnectionProfile", script)                          # no cambia el tipo de red
         self.assertLess(script.index("delete rule name=\"BlockHost Agente\""), script.index('"program=$exe"'))
@@ -128,7 +128,7 @@ class PruebaFirewall(unittest.TestCase):
                 raise OSError("sin powershell")
             return mock.Mock(stdout=salida, stderr=b"")
         with mock.patch.object(W.subprocess, "run", side_effect=falso) as r:
-            return W.revisar_firewall_agente("C:/x/BlockHost.exe"), r
+            return W.revisar_firewall_agente("C:/x/BlockDeck.exe"), r
 
     def test_revisar_firewall_agente(self):
         self.assertEqual(self._revisar(b"1 0\r\n")[0], (True, 0))
@@ -136,7 +136,7 @@ class PruebaFirewall(unittest.TestCase):
         self.assertIsNone(self._revisar(b"error raro")[0])
         self.assertIsNone(self._revisar(b"", ok=False)[0])
         ps = self._revisar(b"1 0")[1].call_args[0][0][-1]
-        self.assertIn("$exe = 'C:/x/BlockHost.exe'", ps)
+        self.assertIn("$exe = 'C:/x/BlockDeck.exe'", ps)
         self.assertIn("-band 4", ps)                     # la regla tiene que servir tambien en red Publica
 
     def test_firewall_agente_ok(self):

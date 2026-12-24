@@ -42,7 +42,7 @@ definir("seguridad", {
     try { p = await api("/api/pin", { op: "ver" }); }
     catch (e) { return vaciar(this.pin, noCargo("No se pudo revisar el PIN", e.message, () => this.cargarPin())); }
     vaciar(this.pin,
-      el("p", { class: "muted" }, p.hay ? "Se pide al abrir BlockHost y tras 10 minutos sin uso." : "Para que nadie más maneje tu servidor desde esta PC."),
+      el("p", { class: "muted" }, p.hay ? "Se pide al abrir BlockDeck y tras 10 minutos sin uso." : "Para que nadie más maneje tu servidor desde esta PC."),
       p.hay ? pie(boton("Quitar PIN", "x", "gris", () => Pin.quitar().then(() => this.cargarPin())), boton("Cambiar PIN", "lapiz", "gris", () => Pin.poner(true).then(() => this.cargarPin())),
         boton("Bloquear ahora", "candado", "", () => Pin.bloquear()))
         : pie(boton("Poner PIN", "candado", "", () => Pin.poner(false).then(() => this.cargarPin()))));

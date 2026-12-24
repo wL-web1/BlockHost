@@ -197,7 +197,7 @@ class PruebaTraer(ConTemas):
             self.assertEqual(g.p.evaluate("[Gustos.de('fondo'), Gustos.de('menuLugar')]"), ["puntos", "izquierda"])
             self.assertEqual(g.p.locator("[data-cat=temas] .btn:has-text('Volver a')").count(), 0)
             # sigue en la lista: se puede usar otra vez, o quitarlo
-            self.assertEqual(g.p.locator(".tema-op b").all_inner_texts(), ["BlockHost", "Fortaleza"])
+            self.assertEqual(g.p.locator(".tema-op b").all_inner_texts(), ["BlockDeck", "Fortaleza"])
             g.tocar("[aria-label='Quitar el tema: Fortaleza']")
             g.tocar("#modal .botones .btn:last-child")
             self.assertEqual(g.p.locator(".tema-op").count(), 1)
@@ -207,7 +207,7 @@ class PruebaTraer(ConTemas):
         with Panel() as p, self.navegador.abrir(p, "claro") as g:
             self.usar(g, tema())
             g.tocar(".tema-op:first-child .btn:has-text('Usar')")
-            g.p.locator("#avisos", has_text="BlockHost").wait_for()
+            g.p.locator("#avisos", has_text="BlockDeck").wait_for()
             self.assertEqual({k: v for k, v in g.p.evaluate(GUARDADO).items() if v is not None and k not in ("idioma",)}, {"tema": "claro"})
 
     def test_uno_malo_no_cambia_nada_y_lo_dice(self):
@@ -266,7 +266,7 @@ class PruebaGuardarTema(ConTemas):
             g.tocar("#modal .botones .btn:last-child")
             g.p.locator("#avisos", has_text="Descargas").wait_for()
             d = p.gustos_guardados
-            self.assertEqual(d, {"blockhost": "tema", "version": 2, "nombre": "Mi casa", "apariencia": {"acento": "rosa"}, "gustos": {"menuLugar": "arriba"}, "piezas": {}})
+            self.assertEqual(d, {"blockdeck": "tema", "version": 2, "nombre": "Mi casa", "apariencia": {"acento": "rosa"}, "gustos": {"menuLugar": "arriba"}, "piezas": {}})
             gustos.revisar(d)
             self.assertIn("Mi casa", g.p.locator(".temas-lista").inner_text())
             self.assertEqual(g.problemas(), [])

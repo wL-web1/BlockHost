@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 """
-BlockHost - instala un mod o un plugin de Modrinth (con lo que necesite), o pone al dia los que ya hay,
+BlockDeck - instala un mod o un plugin de Modrinth (con lo que necesite), o pone al dia los que ya hay,
 para el tipo y la version del servidor. Verifica la firma SHA-512 de cada archivo.
 Uso: python3 instalar_mod.py ledger [--revisar] [--copia mods-respaldo-AAAAMMDD-HHMMSS]
      python3 instalar_mod.py --actualizar [ARCHIVO.jar ...] [--copia mods-respaldo-AAAAMMDD-HHMMSS]
 Primero baja todo a una carpeta aparte. Antes de tocar la de los mods guarda una copia (con el nombre de --copia,
-para que BlockHost sepa cual es aunque se corte a mitad).
+para que BlockDeck sepa cual es aunque se corte a mitad).
 No reinicia el servidor: eso lo hace la app (o: sudo systemctl restart minecraft).
 """
 import json, os, re, sys, tempfile, urllib.error, zipfile

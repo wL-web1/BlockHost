@@ -29,7 +29,7 @@ class Numeros(unittest.TestCase):
         self.assertEqual(P._avance(PROGRESO.replace("world", "world_nether") + "\n" + PROGRESO.replace("12.34", "50.00"), "world.")["pct"], 50)
 
 
-@unittest.skipUnless(WINDOWS, "BlockHost maneja el proceso de Java directamente solo en Windows; en Linux lo hace systemd")
+@unittest.skipUnless(WINDOWS, "BlockDeck maneja el proceso de Java directamente solo en Windows; en Linux lo hace systemd")
 class Preparar(motor.Base):
     prender = motor.Motor.prender
 

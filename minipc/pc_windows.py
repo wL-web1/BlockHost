@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""BlockHost en Windows - los programas de esta PC: verlos, cerrarlos, pausarlos y darles mas o menos turno."""
+"""BlockDeck en Windows - los programas de esta PC: verlos, cerrarlos, pausarlos y darles mas o menos turno."""
 import os
 import re
 import socket
@@ -71,7 +71,7 @@ def lista_procesos(memoria, intervalo=0.5):
 
 
 def _procesos(pids):
-    """Los que se pueden tocar; ValueError si uno es de Windows o es BlockHost."""
+    """Los que se pueden tocar; ValueError si uno es de Windows o es BlockDeck."""
     res = []
     propios = {os.getpid(), os.getppid()}
     for pid in pids:
@@ -81,7 +81,7 @@ def _procesos(pids):
         except psutil.Error:
             continue          # ya se cerro
         if pid in propios:
-            raise ValueError("Ese programa es BlockHost. Ciérralo desde su ventana.")
+            raise ValueError("Ese programa es BlockDeck. Ciérralo desde su ventana.")
         if pid <= 4 or nombre.lower() in DE_WINDOWS:
             raise ValueError(f"{nombre} es parte de Windows y no se puede tocar.")
         res.append(p)

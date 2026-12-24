@@ -53,7 +53,7 @@ class PruebaPasos(unittest.TestCase):
 
 
 class PruebaInstalar(unittest.TestCase):
-    """El boton usa el instalador de programas de Windows (winget): BlockHost no baja ni trae playit."""
+    """El boton usa el instalador de programas de Windows (winget): BlockDeck no baja ni trae playit."""
 
     def instalar(self, puesto=(False, True), tienda="C:/w/winget.exe", falla=None, codigo=0):
         estados = [{"puesto": p} for p in puesto]

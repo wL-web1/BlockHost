@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-BlockHost - mundos y mods del servidor (lo usa el panel; responde en JSON).
+BlockDeck - mundos y mods del servidor (lo usa el panel; responde en JSON).
 
   info                          mundos, mods activos/desactivados, disco libre
   props CLAVE=VALOR ...         cambia server.properties (solo level-name, level-seed, level-type)
@@ -33,7 +33,7 @@ BlockHost - mundos y mods del servidor (lo usa el panel; responde en JSON).
   errores                       lineas de error del ultimo arranque (para saber por que no prendio)
 
 No reinicia el servidor: eso lo hace el panel. Las ordenes que deshacen algo se pueden repetir: si no hay nada que
-deshacer, contestan que todo esta bien (BlockHost las repite si se fue la luz a mitad).
+deshacer, contestan que todo esta bien (BlockDeck las repite si se fue la luz a mitad).
 """
 import contextlib, gzip, json, os, re, secrets, shutil, socket, struct, sys, urllib.parse, zipfile
 from datetime import datetime, timedelta
@@ -270,7 +270,7 @@ def _clave_props(k):
 
 
 # ---------------------------------------------------------------- todos los ajustes (modo experto)
-# los lleva BlockHost en otra pantalla (mundos, lista blanca, puertos) o son secretos: se ven, sin cambiarlos
+# los lleva BlockDeck en otra pantalla (mundos, lista blanca, puertos) o son secretos: se ven, sin cambiarlos
 FIJOS = re.compile(r"level-(name|seed|type)|server-(port|ip)|query\.port|enable-rcon|rcon\..*|white-list|enforce-whitelist|management-server-.*|.*(password|secret).*")
 SECRETO = re.compile(r"password|secret")
 
@@ -768,7 +768,7 @@ def buscar(texto, categoria=""):
     facetas = extras.facetas(TIPO, VERSION_MC)
     if categoria:
         if categoria not in CATEGORIAS:
-            error("BlockHost no conoce esa opción. Actualízalo en todas tus PCs.")
+            error("BlockDeck no conoce esa opción. Actualízalo en todas tus PCs.")
         facetas.append([f"categories:{categoria}"])
     q = urllib.parse.urlencode({"query": texto, "limit": 20, "index": "relevance" if texto else "downloads",
                                 "facets": json.dumps(facetas)})
@@ -1009,7 +1009,7 @@ def errores():
 def main():
     a = avance.tomar_opcion(sys.argv[1:])
     if not a:
-        error("BlockHost no conoce esa opción. Actualízalo en todas tus PCs.")
+        error("BlockDeck no conoce esa opción. Actualízalo en todas tus PCs.")
     orden = a[0]
     if orden == "info":
         info()
@@ -1078,7 +1078,7 @@ def main():
     elif orden == "errores":
         errores()
     else:
-        error("BlockHost no conoce esa opción. Actualízalo en todas tus PCs.")
+        error("BlockDeck no conoce esa opción. Actualízalo en todas tus PCs.")
 
 
 if __name__ == "__main__":

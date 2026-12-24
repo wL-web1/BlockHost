@@ -49,7 +49,7 @@ class PruebaSinInternet(unittest.TestCase):
 
     @staticmethod
     def reiniciar():
-        """Como abrir BlockHost de nuevo: lo de la memoria se pierde, lo del disco no."""
+        """Como abrir BlockDeck de nuevo: lo de la memoria se pierde, lo del disco no."""
         V._CACHE_RED.clear()
         V._CAIDAS.clear()
 

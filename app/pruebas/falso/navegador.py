@@ -236,7 +236,7 @@ class Pagina:
         return malos
 
     def texto(self):
-        """Lo que dice BlockHost en la pantalla de ahora, sin lo que viene de fuera (nombres, descripciones de mods)."""
+        """Lo que dice BlockDeck en la pantalla de ahora, sin lo que viene de fuera (nombres, descripciones de mods)."""
         return self.p.evaluate("""() => { const fuera = [...document.querySelectorAll('[data-no-tr]')], antes = fuera.map(e => e.style.display);
           fuera.forEach(e => { e.style.display = 'none'; });
           const t = document.body.innerText; fuera.forEach((e, i) => { e.style.display = antes[i]; }); return t; }""")

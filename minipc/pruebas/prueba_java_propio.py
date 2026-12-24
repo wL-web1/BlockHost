@@ -1,4 +1,4 @@
-"""java_propio.py: el Java que BlockHost baja en Windows. Se sabe si esta entero, y uno a medias nunca reemplaza al que funciona.
+"""java_propio.py: el Java que BlockDeck baja en Windows. Se sabe si esta entero, y uno a medias nunca reemplaza al que funciona.
 Sin internet: las listas y los archivos son de mentira.
 
     python -B -m unittest minipc/pruebas/prueba_java_propio.py

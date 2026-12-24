@@ -186,7 +186,7 @@ SEGURIDAD_WINDOWS = [
     {"id": "whitelist", "ok": True, "titulo": "Lista blanca", "detalle": "Solo entran los jugadores de la lista.", "arreglo": "whitelist"},
     {"id": "online_mode", "ok": True, "titulo": "Cuentas oficiales", "detalle": "Solo entran cuentas compradas de Minecraft.", "arreglo": "online_mode"},
     {"id": "firewall", "ok": False, "titulo": "Firewall de Windows", "detalle": "Está apagado y no bloquea a nadie.", "bien": "Bloquea a los desconocidos.", "arreglo": "firewall_prender"},
-    {"id": "encierro", "ok": True, "titulo": "Tus archivos, lejos de los mods", "detalle": "Minecraft y sus mods no pueden leer tus archivos ni las llaves de BlockHost."},
+    {"id": "encierro", "ok": True, "titulo": "Tus archivos, lejos de los mods", "detalle": "Minecraft y sus mods no pueden leer tus archivos ni las llaves de BlockDeck."},
     {"id": "respaldos", "ok": False, "titulo": "Respaldos recientes", "detalle": "El último es de hace 6 días.", "arreglo": "respaldos"},
     {"id": "otras_pcs", "ok": None, "titulo": "Otras PCs con todos los permisos", "detalle": "Pueden hacer todo: PC-DE-JUAN.", "arreglo": "otras_pcs"}]
 
@@ -211,7 +211,7 @@ class _Servidor(ThreadingHTTPServer):
 
 
 class Panel:
-    """Un BlockHost de mentira con su estado en memoria. Se usa con `with` o con cerrar()."""
+    """Un BlockDeck de mentira con su estado en memoria. Se usa con `with` o con cerrar()."""
     ahora = AHORA
 
     def __init__(self, modo="windows", servidor="prendido", registro=None, problemas=None, libre="", instalable=False, vacio=False, guardados=(), linux=None, actualizacion=None, pendientes=(), puerto=0, otra_red=False, permiso="dueno", pide=False, vencida=False, privada=False, fluidez="bien", sin_internet=False, paso="cerrado", pin=None, quieren=(), afuera="si", fijo=None, casa_antes="", tipo="fabric", novedades=(), con_modpack=False, varios=False, trabajo=None, bedrock=None, botones=(), discord=False, guia=False, preparar=None, fabric_viejo=False, dormir_en=None, medida=(), en_espera=()):
@@ -263,7 +263,7 @@ class Panel:
         self.proyecto = {"nombre": "Mi servidor", "direcciones": []} if vacio else {"nombre": "Los primos", "direcciones": [
             {"para": "Java por internet", "direccion": "los-primos.gl.joinmc.link", "puerto": "", "nota": "La que se comparte"},
             {"para": "Java (en casa)", "direccion": "192.168.1.50", "puerto": "25565", "nota": "Solo conectado a la misma red"}]}
-        if casa_antes:          # BlockHost abrio la entrada y despues la compania de internet cambio la direccion
+        if casa_antes:          # BlockDeck abrio la entrada y despues la compania de internet cambio la direccion
             self.proyecto["direcciones"].append({"para": "Java (por internet)", "direccion": casa_antes, "puerto": "25565", "nota": "Entrada abierta en tu router"})
         self.sugeridas = [{"para": "Java (en casa)", "direccion": "192.168.1.50", "puerto": "25565", "nota": "Solo conectado a la misma red"}]
         self.opciones = {"inicio": True, "sin_sesion": False, "encerrado": True, "no_dormir": True, "nunca_dormir": False, "respaldo_diario": not vacio, "hora_respaldo": "04:00"}
@@ -474,7 +474,7 @@ class Panel:
         return r
 
     def _quieren(self):
-        """Sin nadie esperando contesta como un BlockHost anterior: la pantalla de siempre no cambia."""
+        """Sin nadie esperando contesta como un BlockDeck anterior: la pantalla de siempre no cambia."""
         faltan = [n for n in self.quieren if n not in self.jugadores["lista_blanca"] and n not in [x["nombre"] for x in self.en_espera]]
         return {"quieren": {"lista": [{"nombre": n, "hace_s": 40} for n in faltan[:20]], "total": len(faltan)}} if self.quieren else {}
 
@@ -788,8 +788,8 @@ class Panel:
 
     def reporte(self, d):
         if d.get("guardar"):
-            return {"ok": True, "ruta": "C:\\Users\\walter\\Downloads\\BlockHost-reporte-2026-01-15.txt"}
-        return {"ok": True, "texto": "Reporte de BlockHost\n\n== Servidor ==\nVersión: 1.21.4\nErrores en el registro: 2\n" + "[18:30:00] [Server thread/INFO]: Done\n" * 30}
+            return {"ok": True, "ruta": "C:\\Users\\walter\\Downloads\\BlockDeck-reporte-2026-01-15.txt"}
+        return {"ok": True, "texto": "Reporte de BlockDeck\n\n== Servidor ==\nVersión: 1.21.4\nErrores en el registro: 2\n" + "[18:30:00] [Server thread/INFO]: Done\n" * 30}
 
     def _a_actualizar_solo(self, d):
         self.actualizacion = None if d["activo"] else "preguntar"
@@ -1039,7 +1039,7 @@ class _Manejador(S.Manejador):
 
 
 if __name__ == "__main__":
-    a = argparse.ArgumentParser(description="Deja un BlockHost de mentira corriendo para mirarlo en el navegador.")
+    a = argparse.ArgumentParser(description="Deja un BlockDeck de mentira corriendo para mirarlo en el navegador.")
     a.add_argument("puerto", nargs="?", type=int, default=8765)
     a.add_argument("--modo", choices=MODOS, default="windows")
     a.add_argument("--servidor", choices=SERVIDOR, default="prendido")

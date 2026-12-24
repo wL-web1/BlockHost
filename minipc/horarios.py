@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""BlockHost - los horarios del servidor: reinicio diario, prender, apagar y mensajes, aunque la ventana este cerrada.
+"""BlockDeck - los horarios del servidor: reinicio diario, prender, apagar y mensajes, aunque la ventana este cerrada.
 
   horarios.py --ver      lo que hay puesto y como salio lo ultimo, en JSON
   horarios.py --poner    cambia los horarios (JSON por la entrada)
@@ -31,14 +31,14 @@ CON_AVISO = ("reinicio", "apagar")
 RE_HORA = re.compile(r"(?:[01]\d|2[0-3]):[0-5]\d")
 RE_ID = re.compile(r"[0-9a-f]{8}")
 MAX_MENSAJES, MAX_TEXTO, MAX_EMISOR = 12, 200, 24
-RARA = "BlockHost no conoce esa opción. Actualízalo en todas tus PCs."
+RARA = "BlockDeck no conoce esa opción. Actualízalo en todas tus PCs."
 HORA_MALA = "Esa hora no es válida. Escríbela así: 04:00."
 # cuanto puede llegar tarde cada cosa (PC dormida, un cambio en marcha); prender y apagar, ademas, hasta que toque lo contrario
 TARDE = {"reinicio": timedelta(minutes=30), "prender": timedelta(hours=1), "apagar": timedelta(hours=1), "mensaje": timedelta(minutes=5)}
 AVISOS_MIN = (5, 1)
 ESPERA_AVISO_S, ESPERA_FINAL_S = 50, 10
 MARCHA_S = 180                   # lo que tarda en apagarse y volver: mientras, nadie empieza un cambio ni un respaldo
-CAMBIO_S = 2 * 3600              # si BlockHost se cerro a mitad de un cambio, su marca deja de valer
+CAMBIO_S = 2 * 3600              # si BlockDeck se cerro a mitad de un cambio, su marca deja de valer
 COPIANDO_S = 60
 
 

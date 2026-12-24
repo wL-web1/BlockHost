@@ -8,7 +8,7 @@ import unittest
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 import quitar_linux as Q  # noqa: E402
 
-NUESTRO = "[Unit]\nDescription=Servidor de Minecraft Paper 1.21.1 (BlockHost)\n"
+NUESTRO = "[Unit]\nDescription=Servidor de Minecraft Paper 1.21.1 (BlockDeck)\n"
 
 
 class QuitarLinux(unittest.TestCase):
@@ -63,7 +63,7 @@ class QuitarLinux(unittest.TestCase):
         self.assertTrue(Q.quitar(self.hogar, True, self.raiz, self.correr))
         self.assertEqual(self.hay(), ["etc/systemd/system/minecraft.service.d/de-la-persona.conf", "etc/systemd/system/ssh.service"])
         self.assertTrue(any("-D INPUT" in o and "25577" in o for o in self.ordenes))
-        self.assertIn("ufw delete allow 25565/tcp", self.ordenes)          # el que abrio BlockHost
+        self.assertIn("ufw delete allow 25565/tcp", self.ordenes)          # el que abrio BlockDeck
         self.assertNotIn("ufw delete allow 25566/tcp", self.ordenes)       # el que abrio la persona
 
     def test_conservando_el_puerto_de_java_sigue_abierto(self):

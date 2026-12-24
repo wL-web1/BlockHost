@@ -1,7 +1,7 @@
 # revisar: 240 s por prueba
 """El motor de cambios de punta a punta: prender, apagar, cambios con reinicio, mundos, mods, lista blanca y respaldos.
 
-Motor        usa el Minecraft de mentira (falso/minecraft.py) como proceso de verdad. Solo en Windows, donde BlockHost lo
+Motor        usa el Minecraft de mentira (falso/minecraft.py) como proceso de verdad. Solo en Windows, donde BlockDeck lo
              maneja directo; en Linux lo haria systemd.
 Reglas       la logica (validar_cambio, aplicar_paso, ejecutar_cambios) con una PC Linux de mentira. En los dos sistemas.
 NadaAMedias  cortes, fallos y archivos dañados a mitad de un cambio. En los dos sistemas.
@@ -93,7 +93,7 @@ class Base(unittest.TestCase):
             self.addCleanup(p.stop)
 
 
-@unittest.skipUnless(WINDOWS, "BlockHost maneja el proceso de Java directamente solo en Windows; en Linux lo hace systemd")
+@unittest.skipUnless(WINDOWS, "BlockDeck maneja el proceso de Java directamente solo en Windows; en Linux lo hace systemd")
 class Motor(Base):
     def prender(self):
         self.S.accion({"tipo": "servicio", "nombre": "minecraft", "accion": "start"})
@@ -380,7 +380,7 @@ class Motor(Base):
         self.assertEqual(list(dict.fromkeys(v["paso"] for v in vistos)), [2, 3])
 
     def cortar(self, codigo):
-        """Otro BlockHost empieza un cambio y su proceso muere de golpe a mitad (os._exit, como un corte de luz)."""
+        """Otro BlockDeck empieza un cambio y su proceso muere de golpe a mitad (os._exit, como un corte de luz)."""
         programa = f"import sys, os; sys.path[:0] = [{APP!r}]\n" + textwrap.dedent("""
             import servidor, cambios, diario, ordenes, sesiones
             sesiones.SESION.usar(sesiones.SesionWindows())
@@ -410,7 +410,7 @@ class Motor(Base):
                 cambios.ejecutar_cambios([{"tipo": t, "datos": d, "desc": desc} for d, desc, t in lista])
         """)
         self.assertEqual((casa.vivos(), casa.prop("level-name"), casa.mods()), ([], "Nuevo", ["lithium-1.0.jar"]))
-        self.S.recuperar_cambio()                              # lo que hace BlockHost al abrirse, y el agente al arrancar
+        self.S.recuperar_cambio()                              # lo que hace BlockDeck al abrirse, y el agente al arrancar
         self.assertTrue(self.en_linea())
         self.assertEqual({k: casa.prop(k) or "" for k in antes}, {k: v or "" for k, v in antes.items()})
         self.assertEqual((nombres("whitelist.json"), casa.mods(), casa.mods("mods-desactivados")), (["Ana"], [], ["lithium-1.0.jar"]))
@@ -469,7 +469,7 @@ class Motor(Base):
             with self.S.operacion():
                 self.W.vigilar_paso({"despierta": False})
                 self.assertFalse(prender.called)
-            self.W._guardar_json(self.W.CAMBIANDO_F, {"pid": os.getpid(), "inicio": 1})      # BlockHost murio y ese numero es de otro
+            self.W._guardar_json(self.W.CAMBIANDO_F, {"pid": os.getpid(), "inicio": 1})      # BlockDeck murio y ese numero es de otro
             self.W.vigilar_paso({"despierta": False})
             self.assertTrue(prender.called)
 
@@ -546,7 +546,7 @@ class PcLinux(_S.Lugar):
         self.llamadas, self.cortar_en = 0, None
 
     def _contar(self, respuesta):
-        """BlockHost se cierra justo despues de la llamada numero cortar_en (Corte no lo atrapa ningun except)."""
+        """BlockDeck se cierra justo despues de la llamada numero cortar_en (Corte no lo atrapa ningun except)."""
         self.llamadas += 1
         if self.llamadas == self.cortar_en:
             raise Corte
@@ -711,7 +711,7 @@ class Reglas(ConPcLinux):
 
 
 class NadaAMedias(ConPcLinux):
-    """Si BlockHost se cierra o la PC del servidor falla a mitad, nada queda a medias."""
+    """Si BlockDeck se cierra o la PC del servidor falla a mitad, nada queda a medias."""
 
     def setUp(self):
         super().setUp()
@@ -880,7 +880,7 @@ class RespaldosEnLinux(ConPcLinux):
             self.assertEqual(len(pedido), 3)
 
 
-class CerrarBlockHost(Base):
+class CerrarBlockDeck(Base):
     def test_la_ventana_espera_a_que_termine_el_cambio(self):
         ventana, pedidos = mock.Mock(), []
         c = self.S.CierreConCuidado(ventana, self.S.esperar)

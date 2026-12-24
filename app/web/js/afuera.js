@@ -2,7 +2,7 @@
 "use strict";
 
 const Afuera = {
-  // null: todavia no se sabe, o esa PC tiene un BlockHost anterior
+  // null: todavia no se sabe, o esa PC tiene un BlockDeck anterior
   permiso: null, dir: null, resultado: null,
   crear() { this.cuerpo = el("div", { class: "columna" }); this.caja = tarjeta(0, 0, "¿Se puede entrar desde afuera?", this.cuerpo); this.caja.id = "desdeAfuera"; this.caja.classList.add("oculto"); return this.caja; },
   // d: la direccion que se comparte en esta pestana

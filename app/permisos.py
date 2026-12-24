@@ -82,7 +82,7 @@ FRASES = {
     "archivo_guardar": ("Cambió un archivo del servidor", "ruta"), "archivo_deshacer": ("Deshizo un cambio en un archivo", "ruta"),
     "icono_servidor": ("Cambió la imagen del servidor", None), "pendientes_aplicar": ("Aplicó los cambios pendientes", None), "pendientes_quitar": ("Quitó un cambio pendiente", None),
     "energia": ("Apagó la PC del servidor", "modo"), "instalar_servidor": ("Creó un servidor", "version"), "reparar_java": ("Reparó Java", None), "cambiar_version": ("Cambió la versión del servidor", "version"), "aceptar_eula": ("Aceptó la licencia de Minecraft", None),
-    "actualizar_blockhost": ("Actualizó BlockHost en la PC del servidor", None), "despertador": ("Cambió el apagado automático", None), "seguir_despierto": ("Pidió que siga despierto", None), "horarios": ("Cambió los horarios del servidor", None),
+    "actualizar_blockhost": ("Actualizó BlockDeck en la PC del servidor", None), "despertador": ("Cambió el apagado automático", None), "seguir_despierto": ("Pidió que siga despierto", None), "horarios": ("Cambió los horarios del servidor", None),
     "bedrock": ("Cambió la entrada desde consola y celular", None), "puerto_bedrock": ("Abrió el puerto de consola y celular", None),
     "opciones_windows": ("Cambió las opciones de la PC del servidor", None), "firewall_windows": ("Abrió los puertos en Windows", None), "arreglar": ("Arregló un punto de seguridad", None),
     "matar": ("Cerró un programa de la PC del servidor", None), "prioridad": ("Cambió la prioridad de un programa", None), "password": ("Cambió la contraseña de la PC del servidor", None),
@@ -120,7 +120,7 @@ def _legible(dato):
 
 
 def grupos(permiso, medida=()):
-    """Los grupos que tiene un permiso. Uno que no se conoce (de un BlockHost mas nuevo) es solo mirar."""
+    """Los grupos que tiene un permiso. Uno que no se conoce (de un BlockDeck mas nuevo) es solo mirar."""
     if permiso == DUENO:
         return {*RUTAS, *ACCIONES}
     if permiso == AYUDANTE:

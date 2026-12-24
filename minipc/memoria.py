@@ -5,7 +5,7 @@
   memoria.py poner XMS XMX [SERVICIO]       (root) cambia -Xms/-Xmx en el servicio (MB). Guarda copia.
   memoria.py deshacer [SERVICIO]            (root) vuelve a la copia anterior
 
-SERVICIO es el del servidor; si falta, minecraft. Este archivo no importa nada de BlockHost: root usa una copia suelta.
+SERVICIO es el del servidor; si falta, minecraft. Este archivo no importa nada de BlockDeck: root usa una copia suelta.
 """
 import json
 import os

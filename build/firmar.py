@@ -1,4 +1,4 @@
-"""Firma una version ya publicada, para que BlockHost la acepte. Se corre en la PC de quien publica, nunca en GitHub.
+"""Firma una version ya publicada, para que BlockDeck la acepte. Se corre en la PC de quien publica, nunca en GitHub.
 
     python build/firmar.py --crear-llaves     una sola vez: crea las dos llaves en ~/.blockhost-llaves
     python build/firmar.py v1.4.0             baja los paquetes del Release, revisa sus huellas, los firma y sube la firma
@@ -27,7 +27,10 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey 
 
 CARPETA_LLAVES = os.path.join(os.path.expanduser("~"), ".blockhost-llaves")
 REPO = "wL-web1/BlockHost"
-PAQUETES = ("BlockHost-windows.zip", "BlockHost-linux-x86_64.tar.gz", "BlockHost-linux-arm64.tar.gz")
+PAQUETES = ("BlockDeck-windows.zip", "BlockDeck-linux-x86_64.tar.gz", "BlockDeck-linux-arm64.tar.gz")
+# las copias instaladas hasta la 1.6 se llaman BlockHost: buscan esos nombres, y su firma dice ese proyecto
+FIRMAS = {firma.ARCHIVO: (firma.PROYECTO, PAQUETES),
+          "BlockHost-firmas.json": ("BlockHost", tuple(n.replace("BlockDeck", "BlockHost") for n in PAQUETES))}
 
 
 def publica(llave):
@@ -59,25 +62,32 @@ def leer_llave(carpeta):
     sys.exit(f"No hay en {carpeta} una llave que la app reconozca (app/firma.py, LLAVES).")
 
 
-def firmar_carpeta(carpeta, version, llave):
-    """Escribe BlockHost-firmas.json con las huellas de los paquetes de `carpeta`. Devuelve su ruta."""
+def _huellas(carpeta, paquetes):
     huellas = {}
-    for nombre in PAQUETES:
+    for nombre in paquetes:
         ruta = os.path.join(carpeta, nombre)
         if not os.path.isfile(ruta):
-            sys.exit(f"Falta {nombre}: la version tiene que traer los {len(PAQUETES)} paquetes.")
+            sys.exit(f"Falta {nombre}: la version tiene que traer los {len(paquetes)} paquetes.")
         with open(ruta, "rb") as f:
             huellas[nombre] = hashlib.sha256(f.read()).hexdigest()
         with open(ruta + ".sha256", encoding="ascii") as f:
             if f.read().split()[0].lower() != huellas[nombre]:
                 sys.exit(f"{nombre} no coincide con su .sha256. No se firmo nada.")
-    texto = firma.mensaje(version, huellas)
-    datos = json.dumps({"mensaje": texto, "firma": base64.b64encode(llave.sign(texto.encode("utf-8"))).decode("ascii")}, indent=1)
-    firma.comprobar(datos.encode("utf-8"), version)
-    destino = os.path.join(carpeta, firma.ARCHIVO)
-    with open(destino, "w", encoding="utf-8") as f:
-        f.write(datos)
-    return destino
+    return huellas
+
+
+def firmar_carpeta(carpeta, version, llave):
+    """Escribe las dos firmas (FIRMAS) con las huellas de los paquetes de `carpeta`. Devuelve sus rutas."""
+    huellas = {archivo: _huellas(carpeta, paquetes) for archivo, (_, paquetes) in FIRMAS.items()}          # todas antes de firmar nada
+    rutas = []
+    for archivo, (proyecto, _) in FIRMAS.items():
+        texto = firma.mensaje(version, huellas[archivo], proyecto)
+        datos = json.dumps({"mensaje": texto, "firma": base64.b64encode(llave.sign(texto.encode("utf-8"))).decode("ascii")}, indent=1)
+        firma.comprobar(datos.encode("utf-8"), version, proyecto)
+        rutas.append(os.path.join(carpeta, archivo))
+        with open(rutas[-1], "w", encoding="utf-8") as f:
+            f.write(datos)
+    return rutas
 
 
 def _token():
@@ -104,7 +114,7 @@ _ABRIR = urllib.request.build_opener(_SinPermisoAfuera)
 
 
 def _pedir(url, token, datos=None, tipo="application/json", crudo=False):
-    cab = {"Authorization": f"Bearer {token}", "User-Agent": "BlockHost", "Accept": "application/octet-stream" if crudo else "application/vnd.github+json"}
+    cab = {"Authorization": f"Bearer {token}", "User-Agent": "BlockDeck", "Accept": "application/octet-stream" if crudo else "application/vnd.github+json"}
     if datos is not None:
         cab["Content-Type"] = tipo
     with _ABRIR.open(urllib.request.Request(url, data=datos, headers=cab), timeout=300) as r:
@@ -115,22 +125,25 @@ def _pedir(url, token, datos=None, tipo="application/json", crudo=False):
 def firmar_release(etiqueta, llave):
     token = _token()
     rel = _pedir(f"https://api.github.com/repos/{REPO}/releases/tags/{etiqueta}", token)
-    if any(a["name"] == firma.ARCHIVO for a in rel["assets"]):
+    ya = {a["name"] for a in rel["assets"]}
+    if set(FIRMAS) <= ya:
         sys.exit(f"{etiqueta} ya esta firmada.")
+    todos = [n for _, paquetes in FIRMAS.values() for n in paquetes]
     with tempfile.TemporaryDirectory() as tmp:
         for a in rel["assets"]:
-            if a["name"].removesuffix(".sha256") in PAQUETES:
+            if a["name"].removesuffix(".sha256") in todos:
                 print("Bajando", a["name"])
                 with open(os.path.join(tmp, a["name"]), "wb") as f:
                     f.write(_pedir(a["url"], token, crudo=True))
-        ruta = firmar_carpeta(tmp, etiqueta.lstrip("v"), llave)
-        with open(ruta, "rb") as f:
-            _pedir(rel["upload_url"].split("{")[0] + "?name=" + firma.ARCHIVO, token, f.read())
+        for ruta in firmar_carpeta(tmp, etiqueta.lstrip("v"), llave):
+            if os.path.basename(ruta) not in ya:          # si se corto a la mitad, solo la que falta
+                with open(ruta, "rb") as f:
+                    _pedir(rel["upload_url"].split("{")[0] + "?name=" + os.path.basename(ruta), token, f.read())
     print(f"Listo: {etiqueta} esta firmada y las copias instaladas ya la pueden bajar.")
 
 
 def main():
-    p = argparse.ArgumentParser(description="Firma una version de BlockHost.")
+    p = argparse.ArgumentParser(description="Firma una version de BlockDeck.")
     p.add_argument("etiqueta", nargs="?")
     p.add_argument("--crear-llaves", action="store_true")
     p.add_argument("--carpeta")
@@ -142,7 +155,7 @@ def main():
         p.error("falta la version, por ejemplo v1.4.0")
     llave = leer_llave(CARPETA_LLAVES)
     if a.carpeta:
-        print(firmar_carpeta(a.carpeta, a.etiqueta.lstrip("v"), llave))
+        print("\n".join(firmar_carpeta(a.carpeta, a.etiqueta.lstrip("v"), llave)))
     else:
         firmar_release(a.etiqueta, llave)
 

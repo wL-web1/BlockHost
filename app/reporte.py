@@ -16,14 +16,14 @@ from nucleo import CONFIG, LOG_F, SISTEMA, USUARIO_LOCAL, VERSION, anotar
 from sesiones import SESION
 
 LINEAS_ACCIONES = 150
-QUE_ES = """Reporte de BlockHost
+QUE_ES = """Reporte de BlockDeck
 Sin direcciones IP, nombres de jugadores, usuarios, carpetas personales, contraseñas ni chat.
 Léelo antes de compartirlo: nadie lo recibe hasta que tú lo mandes.
 """
 
 
 def _del_servidor(ruta, propia):
-    """Lo que contesta la PC del servidor: por codigo se le pide a su BlockHost; si no, se lee desde aqui."""
+    """Lo que contesta la PC del servidor: por codigo se le pide a su BlockDeck; si no, se lee desde aqui."""
     if SESION.modo != "agente":
         return propia()
     codigo, _, cuerpo = SESION.pedir("GET", ruta, timeout=40)
@@ -76,10 +76,10 @@ def armar():
         return "\n".join(f"- {p.get('titulo')}. {p.get('texto')}" for p in diag.get("problemas") or []) or "Ninguno conocido."
 
     partes = [
-        parte("BlockHost", lambda: f"Version {VERSION}, {platform.platform()}, modo {SESION.modo}, {'conectado' if SESION.conectado else 'sin conectar'}"),
+        parte("BlockDeck", lambda: f"Version {VERSION}, {platform.platform()}, modo {SESION.modo}, {'conectado' if SESION.conectado else 'sin conectar'}"),
         parte("Problemas encontrados", problemas) if SESION.conectado else "",
         parte("Servidor", lambda: _resumen_servidor(_del_servidor("/api/estado", lambda: SESION.json_remoto("--json")))) if SESION.conectado else "",
-        parte("Lo último que se hizo en BlockHost", _acciones),
+        parte("Lo último que se hizo en BlockDeck", _acciones),
         parte("Registro del servidor", lambda: diag.get("registro")) if SESION.conectado else "",
     ]
     return QUE_ES + privacidad.limpiar("".join(partes), _conocidos())
@@ -99,7 +99,7 @@ def carpeta_descargas():
 
 def guardar_reporte(texto):
     """Escribe exactamente el texto que la persona ya vio. Devuelve la ruta."""
-    ruta = os.path.join(carpeta_descargas(), f"BlockHost-reporte-{datetime.now():%Y-%m-%d_%H%M%S}.txt")
+    ruta = os.path.join(carpeta_descargas(), f"BlockDeck-reporte-{datetime.now():%Y-%m-%d_%H%M%S}.txt")
     with open(ruta, "w", encoding="utf-8-sig") as f:       # con BOM: el Bloc de notas muestra bien los acentos
         f.write(texto)
     anotar("reporte de un problema guardado")

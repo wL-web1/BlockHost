@@ -28,7 +28,7 @@ definir("inicio", {
     this.lento = el("div"); this.fabric = el("div");
     this.estado = el("div"); this.salida = nuevaSalida();
     this.diag = el("div");
-    this.sinServidor = el("section", { class: "tarjeta sin-servidor" }, vacioBonito("terreno", "Todavía no hay servidor", "Elige qué quieres jugar y BlockHost lo prepara.",
+    this.sinServidor = el("section", { class: "tarjeta sin-servidor" }, vacioBonito("terreno", "Todavía no hay servidor", "Elige qué quieres jugar y BlockDeck lo prepara.",
       boton("Crear servidor", "mas", "", () => irA("instalar"))));
     this.pasos = el("div"); this.alFinal = el("div");
     this.hero = el("section", { class: "tarjeta hero" },
@@ -166,7 +166,7 @@ definir("inicio", {
   },
   textoAyuda() {
     const d = this.d || {}, s = d.servicio || {};
-    return [tr("Hola, mi servidor de Minecraft tiene un problema. Esto dice BlockHost:"), "",
+    return [tr("Hola, mi servidor de Minecraft tiene un problema. Esto dice BlockDeck:"), "",
       ...(d.problemas || []).map(p => `- ${tr(p.titulo)}${p.linea ? "  [" + p.linea + "]" : ""}`),
       "", `${tr("Estado:")} ${s.activo || "?"} (${s.sub || "?"}), ${s.resultado || "?"}, ${s.reinicios ?? "?"}`,
       ultimoEstado && ultimoEstado.minecraft && ultimoEstado.minecraft.estado && ultimoEstado.minecraft.estado.version ? "Minecraft: " + ultimoEstado.minecraft.estado.version : "",
@@ -223,7 +223,7 @@ definir("inicio", {
     if (firma !== this.diagFirma || Date.now() - (this.diagHora || 0) > (problema ? 30000 : 120000)) { this.diagFirma = firma; this.revisar(false); }
     vaciar(this.notaSrv, st === "durmiendo" ? el("p", { class: "muted peq nota-dormido" }, ico("luna"), "Se apagó porque nadie jugaba. Se prende solo cuando alguien intenta entrar.")
       : st === "iniciando" || st === "despertando" ? el("p", { class: "muted peq" }, el("span", { class: "girando" }), " Espera 1 o 2 minutos.")
-      : st === "caido" ? el("p", { class: "muted peq" }, /auto-restart/.test(sv.estado) ? "Se cerró solo. BlockHost lo está prendiendo otra vez." : "Se cerró solo y no está prendido.") : null);
+      : st === "caido" ? el("p", { class: "muted peq" }, /auto-restart/.test(sv.estado) ? "Se cerró solo. BlockDeck lo está prendiendo otra vez." : "Se cerró solo y no está prendido.") : null);
     this.hero.dataset.cielo = prendido && st !== "durmiendo" ? "dia" : st === "durmiendo" ? "noche" : "gris";
     const nombres = est.nombres || [];
     vaciar(this.jug, nombres.length
@@ -417,7 +417,7 @@ const Guia = {
   },
 };
 
-// nombre del servidor dentro de BlockHost (no es el MOTD); se guarda junto con las direcciones actuales
+// nombre del servidor dentro de BlockDeck (no es el MOTD); se guarda junto con las direcciones actuales
 async function guardarNombreServidor(nombre) {
   const ini = PAGINAS.inicio;
   try {

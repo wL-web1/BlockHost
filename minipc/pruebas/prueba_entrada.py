@@ -1,4 +1,4 @@
-"""Quien renueva la entrada del router aunque BlockHost este cerrado: un reloj de systemd en Linux y el vigilante en Windows."""
+"""Quien renueva la entrada del router aunque BlockDeck este cerrado: un reloj de systemd en Linux y el vigilante en Windows."""
 import os
 import sys
 import tempfile

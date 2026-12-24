@@ -138,7 +138,7 @@ class PruebaActivar(unittest.TestCase):
             raise ConnectionResetError("reset")
         r = S.activar_agente_windows(w=FalsoWin(), pedir=cuelga, espera_s=1)
         self.assertFalse(r["ok"])
-        self.assertIn("Cierra BlockHost por completo", r["error"])
+        self.assertIn("Cierra BlockDeck por completo", r["error"])
 
 
 class PruebaPedirCodigo(unittest.TestCase):
@@ -168,8 +168,8 @@ class PruebaPedirCodigo(unittest.TestCase):
     def test_401_sin_credencial_nueva_explica_y_pide_reabrir(self):
         r, llamadas = self.pedir([(401, {})], releer=lambda: dict(self.D))
         self.assertEqual(llamadas, ["vieja"])                   # misma credencial: no se reintenta
-        self.assertIn("Quedó abierto un BlockHost viejo", str(r))
-        self.assertIn("Cierra BlockHost por completo", str(r))
+        self.assertIn("Quedó abierto un BlockDeck viejo", str(r))
+        self.assertIn("Cierra BlockDeck por completo", str(r))
 
     def test_200_sin_codigo(self):
         r, _ = self.pedir([(200, {})])
@@ -182,10 +182,10 @@ class PruebaPedirCodigo(unittest.TestCase):
 
 class PruebaScriptActualizar(unittest.TestCase):
     """Que el script de verdad copia y vuelve atras se prueba en prueba_actualizacion.PruebaVolverAtras."""
-    ABRIR = "\nStart-Process -FilePath 'C:/Mi App/app/BlockHost.exe'"
+    ABRIR = "\nStart-Process -FilePath 'C:/Mi App/app/BlockDeck.exe'"
 
     def gen(self, **kw):
-        a = dict(pid=42, raiz_nueva="C:/t m/it's/nuevo", base="C:/Mi App/app", raiz="C:/Mi App", exe="C:/Mi App/app/BlockHost.exe")
+        a = dict(pid=42, raiz_nueva="C:/t m/it's/nuevo", base="C:/Mi App/app", raiz="C:/Mi App", exe="C:/Mi App/app/BlockDeck.exe")
         a.update(kw)
         return S._script_actualizar(**a)
 
@@ -210,14 +210,14 @@ class PruebaScriptActualizar(unittest.TestCase):
 
     def test_para_todo_blockhost_antes_de_copiar(self):
         s = self.gen()
-        self.assertIn("$_.ExecutablePath -eq 'C:/Mi App/app/BlockHost.exe'", s)
+        self.assertIn("$_.ExecutablePath -eq 'C:/Mi App/app/BlockDeck.exe'", s)
         p = self.pasos(s)
         self.assertLess(p.index("Wait-Process"), p.index("\nParar"))
         self.assertLess(p.index("\nParar"), p.index("Copiar"))
 
     def test_si_no_puede_volver_atras_no_abre_nada(self):
         p = self.pasos(self.gen())
-        self.assertLess(p.index("reinstala BlockHost'; exit 1"), p.index("Start-Process"))
+        self.assertLess(p.index("reinstala BlockDeck'; exit 1"), p.index("Start-Process"))
 
 
 class PruebaVentanaAbierta(unittest.TestCase):

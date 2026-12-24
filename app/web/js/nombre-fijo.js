@@ -11,7 +11,7 @@ const Cambio = {
     if (casa) {
       const vieja = (antes.find(d => d.nota === Paso.nota && IP_SUELTA.test(d.direccion)) || {}).direccion || g.casa;
       const usaban = vieja && vieja !== casa ? antes.filter(d => d.direccion === vieja) : [];
-      // la que cuida BlockHost ya esta cambiada, o ahora es un nombre fijo; la escrita a mano sigue igual
+      // la que cuida BlockDeck ya esta cambiada, o ahora es un nombre fijo; la escrita a mano sigue igual
       const aMano = usaban.some(d => ahora.some(x => x.direccion === vieja && x.para === d.para)), fijo = r.fijo && r.fijo.listo ? r.fijo.nombre : "";
       const nuevas = usaban.map(d => ({ para: d.para, nota: d.nota, direccion: fijo || casa, puerto: d.puerto }));
       this.guardar({ casa, aviso: nuevas.length ? { nuevas, aMano } : g.casa && g.casa !== casa ? null : g.aviso });
@@ -46,7 +46,7 @@ const Fijo = {
     if (!r.fijo) return this.detalles = masDetalles("Usar un nombre fijo gratis", this.guia());
     const quitar = boton("Quitar", null, "mini gris", () => this.quitar());
     if (r.fijo.problema) return el("div", { class: "columna" }, alerta("AVISO", "Tu nombre fijo no está al día", r.fijo.problema, quitar), masDetalles("Poner otra vez el nombre y el código", this.guia()));
-    return alerta("OK", ["Tu nombre fijo es ", crudo(r.fijo.nombre)], sesionInfo.modo === "agente" ? "Si tu dirección de internet cambia, el nombre la sigue solo." : "Si tu dirección de internet cambia, el nombre la sigue mientras BlockHost esté abierto.", quitar);
+    return alerta("OK", ["Tu nombre fijo es ", crudo(r.fijo.nombre)], sesionInfo.modo === "agente" ? "Si tu dirección de internet cambia, el nombre la sigue solo." : "Si tu dirección de internet cambia, el nombre la sigue mientras BlockDeck esté abierto.", quitar);
   },
   async verPasos() {
     await irA("jugadores/invitar/pc");

@@ -18,7 +18,7 @@ ELIGE = "Elige otra vez el archivo o la carpeta."
 
 
 def limpiar():
-    """Lo que se subio ocupa mucho: al abrir BlockHost ya no hace falta."""
+    """Lo que se subio ocupa mucho: al abrir BlockDeck ya no hace falta."""
     ELEGIDO[0] = None
     for ruta in (SUBIDO, SUBIDO + ".part"):
         try:
@@ -71,7 +71,7 @@ def validar(d):
 
 
 def mandar():
-    """Deja lo elegido donde lo lea la PC del servidor. -> la ruta alla ("" = traer.zip en su carpeta de BlockHost)"""
+    """Deja lo elegido donde lo lea la PC del servidor. -> la ruta alla ("" = traer.zip en su carpeta de BlockDeck)"""
     ruta = ELEGIDO[0]["ruta"]
     if SESION.modo != "remoto":
         return ruta

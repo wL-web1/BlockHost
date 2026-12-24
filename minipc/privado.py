@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""BlockHost en Linux - los mods no pueden leer las contrasenas de BlockHost (nube.json, alertas.json) ni las de sus otros servidores.
+"""BlockDeck en Linux - los mods no pueden leer las contrasenas de BlockDeck (nube.json, alertas.json) ni las de sus otros servidores.
 
 Minecraft corre con el usuario de la persona: los permisos de un archivo no lo detienen. Lo detiene systemd, que le tapa carpetas:
-  - Se tapa la carpeta entera y no cada archivo: BlockHost los guarda cambiandolos de golpe, y el archivo nuevo ya no estaria tapado.
+  - Se tapa la carpeta entera y no cada archivo: BlockDeck los guarda cambiandolos de golpe, y el archivo nuevo ya no estaria tapado.
   - PrivateUsers: sin eso llegaria a lo tapado por /proc/N/root de cualquier otro programa de la persona.
 Un servidor que vive dentro de ~/BlockHost ve esa carpeta vacia, con solo la suya adentro.
 
@@ -74,9 +74,9 @@ def proteger(casa, carpeta, servicio=perfil.SERVICIO, systemd=SYSTEMD, correr=_c
     comun = posixpath.join(casa, perfil.DATOS)
     usa = correr(["systemctl", "show", servicio, "-p", "ExecStart", "--value"])[1]
     if any(not _dentro(r, carpeta) for r in re.findall(re.escape(comun) + r"/[^\s;\"']*", usa)):
-        raise ValueError("Tu servidor usa un programa que está en la carpeta de BlockHost, y así no podría prender. No se cambió nada.")
+        raise ValueError("Tu servidor usa un programa que está en la carpeta de BlockDeck, y así no podría prender. No se cambió nada.")
     os.makedirs(os.path.dirname(destino), exist_ok=True)
-    perfil.escribir_texto(destino, "# BlockHost: los mods no pueden leer tus contraseñas\n[Service]\n" + lineas(casa, carpeta), 0o644)
+    perfil.escribir_texto(destino, "# BlockDeck: los mods no pueden leer tus contraseñas\n[Service]\n" + lineas(casa, carpeta), 0o644)
     if correr(["systemctl", "daemon-reload"])[0]:
         raise ValueError("No se pudo. Prueba otra vez.")
 

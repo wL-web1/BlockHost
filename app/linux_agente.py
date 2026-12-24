@@ -1,4 +1,4 @@
-"""BlockHost en Linux: dejar esta PC lista como servidor con codigo (copia fija del paquete, agente, acceso en el menu).
+"""BlockDeck en Linux: dejar esta PC lista como servidor con codigo (copia fija del paquete, agente, acceso en el menu).
 
 La contrasena de Linux solo pasa por la entrada de `sudo` durante la accion: no se guarda, no va en argv
 ni en el registro. Todo lo que toca el sistema recibe `correr` para poder simularlo en las pruebas.
@@ -14,20 +14,21 @@ import time
 
 import idiomas
 from hijos import entorno_hijo
+from nucleo import la_que_hay
 from raiz_cliente import PW_MALA_SUDO
 
-CASA_APP = os.path.join(os.path.expanduser("~"), ".local", "share", "BlockHost")
+CASA_APP = la_que_hay(os.path.join(os.path.expanduser("~"), ".local", "share"))
 AYUDANTE = "/usr/local/lib/blockhost/raiz_agente.py"
 PYTHON = "/usr/bin/python3"
 VERSION_AYUDANTE = "6"
 ERROR_PW = "La contraseña no es correcta."
 NO_ACTIVO = "No se pudo activar el acceso desde otras PCs. Prueba otra vez."
-NO_SUDO = "No uses sudo: escribe solo  BlockHost --servidor"
+NO_SUDO = "No uses sudo: escribe solo  BlockDeck --servidor"
 _cache_viejo = [0.0, False]
 
 
 def exe_fijo():
-    return os.path.join(CASA_APP, "app", "BlockHost")
+    return os.path.join(CASA_APP, "app", "BlockDeck")
 
 
 def copiar_a_fijo(base_paquete):
@@ -108,12 +109,12 @@ def _escribir_acceso(nombre, texto):
 
 
 def crear_acceso_menu(exe):
-    """Pone BlockHost, y como quitarlo, en el menu de aplicaciones. Devuelve la ruta del .desktop de BlockHost."""
+    """Pone BlockDeck, y como quitarlo, en el menu de aplicaciones. Devuelve la ruta del .desktop de BlockDeck."""
     textos = idiomas.de("instalado")[idiomas.de_la_pc()]
     icono = f"Icon={os.path.join(os.path.dirname(exe), 'icono.png')}\n"
     _escribir_acceso("blockhost-desinstalar.desktop", f"[Desktop Entry]\nType=Application\nName={textos['menu']}\n"
                      f"Exec={_comillas_exec(exe)} --desinstalar --menu\n{icono}Terminal=true\nCategories=Settings;\n")
-    return _escribir_acceso("blockhost.desktop", "[Desktop Entry]\nType=Application\nName=BlockHost\n"
+    return _escribir_acceso("blockhost.desktop", "[Desktop Entry]\nType=Application\nName=BlockDeck\n"
                             f"Comment={textos['programa']}\nExec={_comillas_exec(exe)}\n{icono}Terminal=false\nCategories=Game;Utility;\n")
 
 
@@ -198,7 +199,7 @@ def actualizar_ayudante(pw, app, correr=subprocess.run, espera_s=15):
         return {"ok": True} if d else {"ok": False, "error": "Esta PC no pudo prepararse. Prueba otra vez en un momento."}
     except Exception as e:
         app.anotar(f"actualizar ayudante (Linux): {type(e).__name__}")
-        return {"ok": False, "error": "No se pudo actualizar BlockHost en esta PC. Prueba otra vez."}
+        return {"ok": False, "error": "No se pudo actualizar BlockDeck en esta PC. Prueba otra vez."}
 
 
 def _como_root():
@@ -225,7 +226,7 @@ def activar(pw, app, correr=subprocess.run, espera_s=15, pedir=None):
 
 
 def cli(argv, app):
-    """BlockHost --servidor | --codigo --json | --version. -> codigo de salida."""
+    """BlockDeck --servidor | --codigo --json | --version. -> codigo de salida."""
     for salida in (sys.stdout, sys.stderr):        # con LANG=C los acentos romperian la salida
         if hasattr(salida, "reconfigure"):
             salida.reconfigure(encoding="utf-8", errors="replace")
@@ -239,7 +240,7 @@ def cli(argv, app):
         d = app._agente_local()
         try:
             if not d:
-                raise RuntimeError("Esta PC todavía no da códigos. Escribe primero: BlockHost --servidor")
+                raise RuntimeError("Esta PC todavía no da códigos. Escribe primero: BlockDeck --servidor")
             codigo = app._pedir_codigo_local(d)
         except Exception as e:
             print(json.dumps({"error": str(e) if isinstance(e, RuntimeError) else "No se pudo pedir el código. Prueba otra vez."}, ensure_ascii=False))
@@ -257,8 +258,8 @@ def cli(argv, app):
         if not r.get("ok"):
             print(r.get("error") or NO_ACTIVO)
             return 1
-        print(f"\nTu PC: {r['nombre']}\n\n    Código:  {r['codigo']}\n\nEn la otra PC abre BlockHost y toca Tengo una invitación")
+        print(f"\nTu PC: {r['nombre']}\n\n    Código:  {r['codigo']}\n\nEn la otra PC abre BlockDeck y toca Tengo una invitación")
         print(f"(El código vale {r['expira_s'] // 60} minutos.)")
         return 0
-    print("Uso: BlockHost --servidor | --codigo --json | --version", file=sys.stderr)
+    print("Uso: BlockDeck --servidor | --codigo --json | --version", file=sys.stderr)
     return 2

@@ -328,7 +328,7 @@ class PruebaDurmiendo(Base):
         self.assertIsNotNone(self.d.escucha)
 
     def test_a_mitad_de_un_cambio_no_se_prende_ni_se_duerme(self):
-        """BlockHost apago Minecraft para cambiarle los mods: que alguien quiera entrar no puede prenderlo a medias."""
+        """BlockDeck apago Minecraft para cambiarle los mods: que alguien quiera entrar no puede prenderlo a medias."""
         self.dormido()
         for nombre in ("cambio-en-curso", "reemplazo.json"):
             marca = os.path.join(self.home, "BlockHost", nombre)

@@ -175,7 +175,7 @@ def buscar_srv(direccion):
 
 
 def _de_internet(host):
-    """Las IP de esa direccion, si son de internet: BlockHost no toca la puerta de otros aparatos de la casa."""
+    """Las IP de esa direccion, si son de internet: BlockDeck no toca la puerta de otros aparatos de la casa."""
     ips = {x[4][0] for x in socket.getaddrinfo(host, None, type=socket.SOCK_STREAM)}
     return sorted(ips) if all(ipaddress.ip_address(ip).is_global for ip in ips) else []
 

@@ -1,20 +1,21 @@
-"""Auto-actualizacion de BlockHost en Linux: nombre del paquete y script sh que cambia la carpeta."""
+"""Auto-actualizacion de BlockDeck en Linux: nombre del paquete y script sh que cambia la carpeta."""
 import os, platform, shlex, subprocess
 
 from hijos import entorno_hijo
+from nucleo import la_que_hay
 
-CASA_APP = os.path.join(os.path.expanduser("~"), ".local", "share", "BlockHost")
+CASA_APP = la_que_hay(os.path.join(os.path.expanduser("~"), ".local", "share"))
 RAIZ_AGENTE = "/usr/local/lib/blockhost/raiz_agente.py"
-NO_COMPATIBLE = "BlockHost todavía no funciona en este tipo de PC."
+NO_COMPATIBLE = "BlockDeck todavía no funciona en este tipo de PC."
 
 
 def nombre_paquete(maquina=None):
-    """BlockHost-linux-<arquitectura>.tar.gz para esta PC (platform.machine() si no se da)."""
+    """BlockDeck-linux-<arquitectura>.tar.gz para esta PC (platform.machine() si no se da)."""
     m = (platform.machine() if maquina is None else maquina).lower()
     if m in ("x86_64", "amd64"):
-        return "BlockHost-linux-x86_64.tar.gz"
+        return "BlockDeck-linux-x86_64.tar.gz"
     if m in ("aarch64", "arm64"):
-        return "BlockHost-linux-arm64.tar.gz"
+        return "BlockDeck-linux-arm64.tar.gz"
     raise ValueError(NO_COMPATIBLE)
 
 
@@ -30,7 +31,7 @@ tar={q(tar)}
 esperado={q(str(sha_esperado).lower())}
 destino={q(destino)}
 log={q(log)}
-exe="$destino/app/BlockHost"
+exe="$destino/app/BlockDeck"
 nota() {{ printf '%s  %s\\n' "$(date '+%Y-%m-%d %H:%M:%S')" "$1" >> "$log"; }}
 volver() {{
   nota "$1"
@@ -46,10 +47,10 @@ sleep 2
 rm -rf "$destino.nuevo" "$destino.viejo"
 mkdir -p "$destino.nuevo" && tar -xzf - -C "$destino.nuevo" --strip-components=1 < "$tar" \\
   || volver "la actualizacion no se aplico: no se pudo descomprimir"
-[ -f "$destino.nuevo/app/BlockHost" ] \\
-  || volver "la actualizacion no se aplico: el paquete no trae BlockHost"
-chmod +x "$destino.nuevo/app/BlockHost"
-# cualquier BlockHost de esta carpeta (agente, vigilante, ventana) se cierra antes de cambiar los archivos
+[ -f "$destino.nuevo/app/BlockDeck" ] \\
+  || volver "la actualizacion no se aplico: el paquete no trae BlockDeck"
+chmod +x "$destino.nuevo/app/BlockDeck"
+# cualquier BlockDeck de esta carpeta (agente, vigilante, ventana) se cierra antes de cambiar los archivos
 real=$(readlink -f "$exe" 2>/dev/null || printf '%s' "$exe")
 buscar() {{ for p in /proc/[0-9]*; do
   [ "$(readlink "$p/exe" 2>/dev/null)" = "$real" ] && echo "${{p#/proc/}}"

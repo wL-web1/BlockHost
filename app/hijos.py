@@ -1,4 +1,4 @@
-"""Entorno limpio para los programas que abre BlockHost (bash, python3 del sistema, sudo, navegador, systemctl).
+"""Entorno limpio para los programas que abre BlockDeck (bash, python3 del sistema, sudo, navegador, systemctl).
 
 En el paquete de Linux (PyInstaller), LD_LIBRARY_PATH apunta a las librerias que van dentro del paquete y
 PyInstaller guarda el valor que habia antes en LD_LIBRARY_PATH_ORIG. Los programas del sistema deben usar sus

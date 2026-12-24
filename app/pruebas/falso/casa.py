@@ -36,7 +36,7 @@ PROPIOS = (*PARTES, "winsrv", "novamc")
 
 
 def copiar_java(carpeta):
-    """BlockHost exige que el proceso se llame java. Python sirve: -Xms512M es una opcion -X valida para el."""
+    """BlockDeck exige que el proceso se llame java. Python sirve: -Xms512M es una opcion -X valida para el."""
     if not WINDOWS:
         ruta = os.path.join(carpeta, "java")
         os.symlink(os.path.realpath(sys.executable), ruta)
@@ -149,7 +149,7 @@ class Casa:
         self.puerto, rcon = puertos_libres(2)
         self.escribir("eula.txt", "eula=true\n")
         self.escribir(".novamc-version", "1.21.1\n")
-        self.escribir("server.properties", "# Creado por BlockHost\n" + "".join(f"{k}={v}\n" for k, v in {
+        self.escribir("server.properties", "# Creado por BlockDeck\n" + "".join(f"{k}={v}\n" for k, v in {
             "motd": "Casa de mentira", "difficulty": "easy", "gamemode": "survival", "max-players": 10, "white-list": "true",
             "view-distance": 8, "enable-rcon": "true", "rcon.port": rcon, "rcon.password": CLAVE, "server-port": self.puerto,
             "level-name": "world"}.items()))

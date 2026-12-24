@@ -1,5 +1,5 @@
 # revisar: 4 por proceso
-"""Un mod encerrado puede dejar enlaces en la carpeta del servidor: nada de lo que BlockHost hace ahi lee ni escribe a traves de ellos."""
+"""Un mod encerrado puede dejar enlaces en la carpeta del servidor: nada de lo que BlockDeck hace ahi lee ni escribe a traves de ellos."""
 import base64
 import json
 import os

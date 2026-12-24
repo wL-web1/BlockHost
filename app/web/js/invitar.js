@@ -21,7 +21,7 @@ const Paso = {
 const QR_LARGO = 106;          // letras que caben en el dibujo (qr.js)
 // cada direccion es de una de las dos: la de consola y celular se usa con otro puerto y en otro Minecraft
 const esBedrock = d => /bedrock|celular|consola|phone|console/i.test(d.para || "") || String(d.puerto) === "19132";
-// las que puso BlockHost se leen en el idioma de la app; las que escribio la persona se quedan como estan
+// las que puso BlockDeck se leen en el idioma de la app; las que escribio la persona se quedan como estan
 const esPropia = d => !!d.auto || [Paso.nota, Tunel.nota, Fijo.nota].includes(d.nota);
 const nombreDir = d => esPropia(d) ? tr(d.para) : d.para;
 const notaDir = d => esPropia(d) ? tr(d.nota) : d.nota;
@@ -42,7 +42,7 @@ definir("invitar", {
       this.necesitan,
       this.otraCasa,
       Afuera.crear(),
-      this.noEntra = tarjeta(0, 0, "¿Tu amigo no puede entrar?", el("p", { class: "muted" }, "Escribe su nombre y BlockHost busca la causa."), el("div", { class: "fila-tunel", id: "porQue" }, this.amigo, btnAmigo), this.causas));
+      this.noEntra = tarjeta(0, 0, "¿Tu amigo no puede entrar?", el("p", { class: "muted" }, "Escribe su nombre y BlockDeck busca la causa."), el("div", { class: "fila-tunel", id: "porQue" }, this.amigo, btnAmigo), this.causas));
     this.cajaBedrock.classList.add("cat-panel"); this.cajaBedrock.dataset.cat = "bedrock";
     vaciar(r, this.estado, this.tabs, this.panel, resultado(this.salida));
     this.marcar();
@@ -149,7 +149,7 @@ definir("invitar", {
     if (!sigue()) return;
     this.pintarDirs(); Afuera.mostrar(this.direcciones()[0], this.enCelular());
     const cel = this.enCelular();
-    if (r.por_cerrar) return vaciar(this.fuera, alerta("CRITICO", "La entrada puede seguir abierta", "Pediste cerrarla, pero tu router no contestó. BlockHost lo sigue intentando.",
+    if (r.por_cerrar) return vaciar(this.fuera, alerta("CRITICO", "La entrada puede seguir abierta", "Pediste cerrarla, pero tu router no contestó. BlockDeck lo sigue intentando.",
       boton("Cerrar la entrada", "candado", "mini solo-dueno", () => this.cambiar(false, false, true))));
     if (r.estado === "abierto") return vaciar(this.fuera, Camino.cabeza("abierto"), Fijo.pintar(r, this.p),
       pie(boton("Cerrar la entrada", "candado", "gris solo-dueno", () => this.cambiar(false))));

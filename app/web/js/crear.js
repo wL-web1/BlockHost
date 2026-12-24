@@ -55,7 +55,7 @@ definir("instalar", {
     vaciar(this.cuerpo,
       el("div", { class: "inst-cab" },
         el("p", { class: "muted", "data-foco": "titulo", tabindex: "-1" }, nuevo ? "Todo se descarga de las páginas oficiales." : "El servidor que ya tienes se guarda aparte, no se borra.")),
-      puede ? null : alerta("CRITICO", "Aquí no se puede crear un servidor", "Este Linux no usa systemd, y BlockHost lo necesita."),
+      puede ? null : alerta("CRITICO", "Aquí no se puede crear un servidor", "Este Linux no usa systemd, y BlockDeck lo necesita."),
       this.contenido,
       this.paso > 1 ? el("div", { class: "inst-pie" }, boton("Atrás", "volver", "gris", () => this.ir(this.paso !== 2 ? 1 : this.esPack() ? 3 : this.sel.traido ? 4 : 1)), el("span", { class: "espacio" }), this.paso === 2 ? this.btnCrear : null) : null);
     if (this.paso === 1) this.pasoJugar(); else if (this.paso === 3) Modpacks.elegir(this); else if (this.paso === 4) Traer.elegir(this); else this.pasoCrear();

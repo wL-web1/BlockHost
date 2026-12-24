@@ -146,8 +146,8 @@ class PruebaReiniciar(Base):
         import io
         b = io.BytesIO()
         with zipfile.ZipFile(b, "w") as z:
-            z.writestr("BlockHost/app/BlockHost.exe", b"exe")
-            z.writestr("BlockHost/app/_internal/x.txt", b"x")
+            z.writestr("BlockDeck/app/BlockDeck.exe", b"exe")
+            z.writestr("BlockDeck/app/_internal/x.txt", b"x")
         self._dejar_listo(version, datos=b.getvalue())
 
     def test_usa_el_paquete_bajado_y_relanza_en_la_seccion(self):
@@ -191,7 +191,7 @@ class PruebaReiniciar(Base):
 
     def test_linux_relanza_con_la_seccion(self):
         os.makedirs(self.carpeta)
-        tar = os.path.join(self.carpeta, "BlockHost-linux-x86_64.tar.gz")
+        tar = os.path.join(self.carpeta, "BlockDeck-linux-x86_64.tar.gz")
         with open(tar, "wb") as f:
             f.write(DATOS_PAQUETE)
         with open(os.path.join(self.carpeta, firma.ARCHIVO), "wb") as f:
@@ -380,21 +380,21 @@ class PruebaApagarla(Base):
 
 @unittest.skipUnless(os.name == "nt", "es el script de Windows")
 class PruebaVolverAtras(unittest.TestCase):
-    """Corre de verdad el .ps1 con un BlockHost.exe de mentira (copias de programas de Windows)."""
+    """Corre de verdad el .ps1 con un BlockDeck.exe de mentira (copias de programas de Windows)."""
     BUENA, NO = (os.path.join(os.environ.get("SystemRoot", ""), "System32", x) for x in ("curl.exe", "where.exe"))
 
     def _correr(self, nuevo):
         tmp = tempfile.mkdtemp(prefix="bh ñ' ")
         self.addCleanup(shutil.rmtree, tmp, True)
-        raiz, paquete = os.path.join(tmp, "BlockHost"), os.path.join(tmp, "act", "nuevo", "BlockHost")
+        raiz, paquete = os.path.join(tmp, "BlockDeck"), os.path.join(tmp, "act", "nuevo", "BlockDeck")
         for d, exe, marca in ((raiz, self.BUENA, "vieja"), (paquete, nuevo, "nueva")):
             os.makedirs(os.path.join(d, "app", "_internal"))
             if exe:
-                shutil.copy(exe, os.path.join(d, "app", "BlockHost.exe"))
+                shutil.copy(exe, os.path.join(d, "app", "BlockDeck.exe"))
             with open(os.path.join(d, "app", "_internal", marca + ".txt"), "w") as f:
                 f.write(marca)
         base = os.path.join(raiz, "app")
-        texto = servidor._script_actualizar(999999, paquete, base, raiz, os.path.join(base, "BlockHost.exe"), ["--x"], False, os.path.join(tmp, "log.txt"))
+        texto = servidor._script_actualizar(999999, paquete, base, raiz, os.path.join(base, "BlockDeck.exe"), ["--x"], False, os.path.join(tmp, "log.txt"))
         texto = texto.replace("function Arranca {", "function Start-Sleep {}\nfunction Arranca {").replace("/R:10 /W:1", "/R:1 /W:1")
         ps = os.path.join(tmp, "a.ps1")
         with open(ps, "w", encoding="utf-8-sig") as f:
@@ -487,7 +487,7 @@ class PruebaLecturasConTope(unittest.TestCase):
         buena, bien = json.dumps({"huella": hashlib.sha256(b"respaldo").hexdigest()}).encode(), {"tipo": "application/json; charset=utf-8"}
         casos = {"entera": (contesta(b"respaldo"), contesta(buena, **bien), True), "cortada": (contesta(b"resp", 8), contesta(buena, **bien), False),
                  "distinta": (contesta(b"RESPALDO"), contesta(buena, **bien), False),
-                 "de un BlockHost de antes": (contesta(b"respaldo"), contesta(b"respaldo"), True)}          # no sabe decir la huella: manda el archivo otra vez
+                 "de un BlockDeck de antes": (contesta(b"respaldo"), contesta(b"respaldo"), True)}          # no sabe decir la huella: manda el archivo otra vez
         for nombre, (archivo, huella, vale) in casos.items():
             con = mock.Mock()
             con.getresponse.side_effect = [archivo, huella]

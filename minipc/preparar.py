@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""BlockHost - prepara el mundo por adelantado con Chunky, para que explorar no de tirones.
+"""BlockDeck - prepara el mundo por adelantado con Chunky, para que explorar no de tirones.
 
   ver                     que hace falta, los tamanos y como va (JSON)
   empezar TAMANO          pequeno, mediano o grande
@@ -7,7 +7,7 @@
   --seguir                el programa que lo cuida en Linux, hasta que termine
 
 Quien genera el terreno es Chunky, dentro de Minecraft. Aqui se mira cada pocos segundos por su consola: si entra gente se pausa,
-si se van sigue, y si el servidor se apaga espera a que prenda. Asi no importa que se cierre la ventana de BlockHost.
+si se van sigue, y si el servidor se apaga espera a que prenda. Asi no importa que se cierre la ventana de BlockDeck.
 En Windows lo hace el vigilante (winsrv.py guardian); en Linux, este mismo programa suelto. Lo que se pidio esta en BlockHost/preparar.json.
 """
 import contextlib
@@ -247,7 +247,7 @@ def ver(p):
 
 def empezar(p, tamano):
     if tamano not in RADIOS:
-        raise ValueError("BlockHost no conoce esa opción. Actualízalo en todas tus PCs.")
+        raise ValueError("BlockDeck no conoce esa opción. Actualízalo en todas tus PCs.")
     v = ver(p)
     if trabajando(leer(p)):
         raise ValueError("El mundo ya se está preparando.")
@@ -262,7 +262,7 @@ def empezar(p, tamano):
     with _turno(p):
         _guardar(p, {"pedido": "correr", "tamano": tamano, "mundo": v["mundo"], "estado": "empieza", "empezado": False, "pct": 0, "falta_s": None, "motivo": ""})
     _echar_a_andar(p)
-    return "Listo. Puedes cerrar BlockHost: sigue solo en la PC del servidor."
+    return "Listo. Puedes cerrar BlockDeck: sigue solo en la PC del servidor."
 
 
 def _echar_a_andar(p):
@@ -342,7 +342,7 @@ def main(a):
         return {"mensaje": empezar(p, a[1])}
     if len(a) == 1 and a[0] in ordenes:
         return {"mensaje": ordenes[a[0]](p)}
-    raise ValueError("BlockHost no conoce esa opción. Actualízalo en todas tus PCs.")
+    raise ValueError("BlockDeck no conoce esa opción. Actualízalo en todas tus PCs.")
 
 
 if __name__ == "__main__":

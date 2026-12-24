@@ -273,7 +273,7 @@ def _ejecutar_cambios(items, pendientes):
     - Si el servidor no prende, se deshace todo y se prueba otra vez sin el que parece culpable.
     - Si aun asi no prende, se deja todo como estaba.
     - Si no se pudo apagar o falta Java, NoSePudo: no se aplico nada.
-    Lo hecho queda en el diario: si BlockHost se cierra a mitad, recuperar_cambio() deja el servidor como estaba."""
+    Lo hecho queda en el diario: si BlockDeck se cierra a mitad, recuperar_cambio() deja el servidor como estaba."""
     ESTADO_CAMBIOS["aplicando"] = [it["desc"] for it in items]
     try:
         d = diario.abrir(_servidor_prendido(), ESTADO_CAMBIOS["aplicando"], pendientes)
@@ -328,7 +328,7 @@ def _dejar_como_estaba(d):
     if not d.pasos:
         d.cerrar()
     else:
-        return "No se pudo deshacer todo. BlockHost lo intenta otra vez solo."
+        return "No se pudo deshacer todo. BlockDeck lo intenta otra vez solo."
     if not d.datos["prendido"]:
         return "Todo quedó como estaba."
     _mc("start")
@@ -348,7 +348,7 @@ def _recuperar():
         if d.datos["fase"] == "prendiendo" and _se_puede_y_prende(d):
             _terminar(d)
             _quitar_pendientes(d.datos["pendientes"])
-            return _avisar_recuperado(True, "BlockHost se cerró a mitad de un cambio. El servidor ya prendió con los cambios.", d)
+            return _avisar_recuperado(True, "BlockDeck se cerró a mitad de un cambio. El servidor ya prendió con los cambios.", d)
         _recuperar_deshaciendo(d)
     finally:
         ESTADO_CAMBIOS["aplicando"] = None
@@ -383,14 +383,14 @@ def _recuperar_deshaciendo(d):
     pedido = d.datos["prendido"] and _prender_otra_vez()
     d.cerrar() if entero else d.apartar()
     if not entero:
-        texto = ("BlockHost se cerró a mitad de un cambio y no se pudo deshacer todo. "
+        texto = ("BlockDeck se cerró a mitad de un cambio y no se pudo deshacer todo. "
                  "Revisa tus mundos y mods. Si algo falta, restaura un respaldo.")
     elif not d.datos["prendido"]:
-        texto = "BlockHost se cerró a mitad de un cambio. Todo quedó como estaba."
+        texto = "BlockDeck se cerró a mitad de un cambio. Todo quedó como estaba."
     elif pedido and servidor_arranca():
-        texto = "BlockHost se cerró a mitad de un cambio. Todo quedó como estaba y el servidor volvió a prender."
+        texto = "BlockDeck se cerró a mitad de un cambio. Todo quedó como estaba y el servidor volvió a prender."
     else:
-        texto = "BlockHost se cerró a mitad de un cambio. Todo quedó como estaba, pero el servidor sigue sin prender. Mira por qué en Inicio."
+        texto = "BlockDeck se cerró a mitad de un cambio. Todo quedó como estaba, pero el servidor sigue sin prender. Mira por qué en Inicio."
     _avisar_recuperado(False, texto, d)
 
 
@@ -408,7 +408,7 @@ def recuperar_cambio():
         with diario.operacion():
             _recuperar()
     except ValueError as e:
-        if str(e) not in diario.OCUPADO:          # que otro BlockHost de esta PC lo este haciendo es lo unico esperado
+        if str(e) not in diario.OCUPADO:          # que otro BlockDeck de esta PC lo este haciendo es lo unico esperado
             anotar(f"recuperar un cambio a medias: {str(e)[:200]}")
 
 
@@ -552,7 +552,7 @@ def cambio_con_reinicio(tipo, d):
                       "creado": int(time.time())})
         guardar(pendientes_de(), lista)
     anotar(f"pendiente ({cuando}): {desc}")
-    return 0, (f"Guardado. Se aplica cuando nadie esté jugando (deja BlockHost abierto): {desc}" if cuando == "vacio"
+    return 0, (f"Guardado. Se aplica cuando nadie esté jugando (deja BlockDeck abierto): {desc}" if cuando == "vacio"
                else f"Guardado como pendiente. Aplícalo cuando quieras con el botón 'Aplicar ahora': {desc}")
 
 

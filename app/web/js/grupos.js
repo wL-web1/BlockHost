@@ -71,7 +71,7 @@ const PaginaGrupos = {
     const antes = this.cat; this.cat = g; this.leidas.clear();
     if (pieza && this.lista[pieza].avanzada) this.lista[pieza].nodo.closest("details").open = true;
     for (const p of Object.values(this.lista)) p.nodo.classList.remove("oculto");
-    const mostrar = pieza || (alArmar ? null : v);          // al entrar al grupo, la primera pestana; al abrir BlockHost, la que estaba
+    const mostrar = pieza || (alArmar ? null : v);          // al entrar al grupo, la primera pestana; al abrir BlockDeck, la que estaba
     if (mostrar && PESTANAS_GRUPO[g]) this.elegirPestana(g, (PESTANAS_GRUPO[g].find(d => d[2].includes(mostrar)) || PESTANAS_GRUPO[g][0])[0]);
     this.repasar();
     if (g) sessionStorage.setItem("grupo-" + this.nombre, g); else sessionStorage.removeItem("grupo-" + this.nombre);

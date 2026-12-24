@@ -10,7 +10,7 @@ async function pedirJugador(titulo = "Agregar a la lista blanca", texto = "Agreg
   const final = () => consola.checked ? nombreDeConsola(nombre.value) : nombre.value.trim();
   const nota = el("p", { class: "muted peq" });
   const pintar = () => vaciar(nota, !consola.checked ? "Si juega en Xbox, PlayStation, Switch o celular, activa el interruptor."
-    : nombre.value.trim() ? ["En el servidor sale así: ", crudo(final())] : "Escribe el nombre de su cuenta de Xbox. BlockHost le pone un punto adelante.");
+    : nombre.value.trim() ? ["En el servidor sale así: ", crudo(final())] : "Escribe el nombre de su cuenta de Xbox. BlockDeck le pone un punto adelante.");
   nombre.addEventListener("input", pintar); consola.addEventListener("change", pintar); pintar();
   nombre.addEventListener("keydown", e => { if (e.key === "Enter") aceptarVentana(); });
   return modal([orbe("mas", "verde"), titulo], el("div", { class: "columna" },

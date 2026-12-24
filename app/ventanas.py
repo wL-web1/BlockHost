@@ -16,7 +16,7 @@ ES_VENTANA = [False]                  # True solo en el proceso de la ventana (n
 
 
 SIN_VENTANA = "Aquí no se puede elegir una carpeta. Comprímela en un .zip y elige ese archivo."
-ESPERA_CERRAR = "Hay un cambio en curso. BlockHost se cierra solo cuando termine."
+ESPERA_CERRAR = "Hay un cambio en curso. BlockDeck se cierra solo cuando termine."
 
 
 class CierreConCuidado:
@@ -63,7 +63,7 @@ def ventana_propia(url, esperar=None):
     except Exception:      # sin pywebview (o roto): navegador
         return False
     try:   # en Linux sin GTK ni Qt, pywebview lanza al arrancar: entonces se usa el navegador
-        ventana = webview.create_window("BlockHost", url, width=1380, height=900, min_size=(1040, 700),
+        ventana = webview.create_window("BlockDeck", url, width=1380, height=900, min_size=(1040, 700),
                                         background_color="#0b2f57", text_select=True)
         if esperar:
             ventana.events.closing += CierreConCuidado(ventana, esperar).al_cerrar
@@ -149,7 +149,7 @@ def instancia_existente():
 
 
 def ventana_abierta():
-    """True si hay una ventana de BlockHost abierta en esta PC (app.lock y contesta /api/ping)."""
+    """True si hay una ventana de BlockDeck abierta en esta PC (app.lock y contesta /api/ping)."""
     info = cargar(LOCK_F, None)
     try:
         req = urllib.request.Request(f"http://127.0.0.1:{info['puerto']}/api/ping", headers={"X-Token": info["token"]})

@@ -162,7 +162,7 @@ class Guardar(ConCarpeta):
         for antes, despues in (("server-port=25565", "server-port=1"), ("server-port=25565", "enable-rcon=false"), ("motd=Hola", "level-name=../otro"), ("motd=Hola", "rcon.port: 5"), ("motd=Hola", "rcon\\.port=5"),
                                ("server-port=25565", "server-port=25565\n\\u0072con.password=x"), ("motd=Hola", "motd=a\rrcon.port=5"), ("motd=Hola", "motd=a\n\flevel-name=x")):
             with self.subTest(despues):
-                self.no(partial(self.cambiar, "server.properties", antes, despues), "BlockHost usa")
+                self.no(partial(self.cambiar, "server.properties", antes, despues), "BlockDeck usa")
         d = A.leer(self.p, "server.properties")
         self.no(lambda: self.guardar("server.properties", d["texto"].replace("•••1•••", "nueva")), "rcon.password")
         self.assertEqual(A._props("a = 1\\\n   2\n#x=1\\\nb:c=d\n\\u0063\\ d  e\na=3"), {"a": "3", "b": "c=d", "c d": "e"})

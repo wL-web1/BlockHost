@@ -213,7 +213,7 @@ class PruebaCaida(Base):
         texto = json.dumps(cuerpo, ensure_ascii=False)
         self.assertIn("192.168.x.x", texto)
         self.assertNotIn("192.168.0.10", texto)
-        self.assertNotIn("BlockHost", texto)
+        self.assertNotIn("BlockDeck", texto)
         self.assertNotIn("NovaMC", texto)
         self.assertIn(["journalctl", "-u", "minecraft.service", "-n", "40", "--no-pager", "-o", "cat"],
                       self.f.comandos)
@@ -249,7 +249,7 @@ class PruebaCaida(Base):
         cuerpo = self.f.posts[0][1]
         self.assertEqual(cuerpo["embeds"][0]["description"], A.MSG_PRUEBA)
         texto = json.dumps(cuerpo, ensure_ascii=False)
-        self.assertNotIn("BlockHost", texto)
+        self.assertNotIn("BlockDeck", texto)
         self.assertNotIn("NovaMC", texto)
         self.f.codigo = 401
         self.assertEqual(self.correr(["--probar", "nova"])[0], 1)
@@ -317,7 +317,7 @@ class PruebaBot(Base):
         h = self.f.headers[0]
         self.assertEqual(h["Authorization"], "Bot " + TOKEN)
         self.assertEqual(h["Content-Type"], "application/json")
-        self.assertEqual(h["User-Agent"], "BlockHost (https://github.com/wL-web1/BlockHost, 1.0)")
+        self.assertEqual(h["User-Agent"], "BlockDeck (https://github.com/wL-web1/BlockHost, 1.0)")
         self.assertNotIn(TOKEN, out)
 
     def test_modo_bot_gana_y_webhook_respaldo(self):
@@ -348,7 +348,7 @@ class PruebaBot(Base):
         cuerpo = self.f.posts[0][1]
         self.assertEqual(cuerpo["embeds"][0]["title"], "Servidor caído")
         texto = json.dumps(cuerpo, ensure_ascii=False)
-        self.assertNotIn("BlockHost", texto)
+        self.assertNotIn("BlockDeck", texto)
         self.assertNotIn("NovaMC", texto)
 
     def test_sin_token(self):

@@ -20,7 +20,7 @@ TEXTO, ICONO = 4.5, 3
 PERSONALIZAR = "ajustes/apariencia"
 MENU_VISIBLE = "() => [...document.querySelectorAll('#menu button[data-pag]')].filter(b => b.checkVisibility()).map(b => b.dataset.pag)"
 # lo que nunca se puede quitar: el logo y el nombre de la app, Inicio y Ajustes en el menu, el titulo
-FIJO = """() => ({ logo: document.querySelector('.riel-logo[alt=BlockHost]').checkVisibility(),
+FIJO = """() => ({ logo: document.querySelector('.riel-logo[alt=BlockDeck]').checkVisibility(),
   inicio: document.querySelector('#menu [data-pag=inicio]').checkVisibility(), ajustes: document.querySelector('#menu [data-pag=ajustes]').checkVisibility(),
   titulo: document.querySelector('#tituloPag').checkVisibility(), avisos: !!document.querySelector('#avisos') })"""
 GUARDADO = "() => Object.fromEntries(['tema', 'idioma', 'acento', 'letra', 'espacio', 'aero', 'estilo', 'piezas', 'gustos', 'fondoImagen'].map(k => [k, localStorage.getItem(k)]))"
@@ -63,7 +63,7 @@ def bueno(**cambios):
 
 
 def nuevo(**cambios):
-    return {"blockhost": "tema", "version": 2, "nombre": "Uno", "piezas": {"inicio": [["mundo", 4]], "abajo": []}, "gustos": {"menuLugar": "abajo"}, **cambios}
+    return {"blockdeck": "tema", "version": 2, "nombre": "Uno", "piezas": {"inicio": [["mundo", 4]], "abajo": []}, "gustos": {"menuLugar": "abajo"}, **cambios}
 
 
 PIXELES = """async b => { const d = Uint8Array.from(atob(b), c => c.charCodeAt(0)); const f = await createImageBitmap(new Blob([d], { type: 'image/png' }));
@@ -312,7 +312,7 @@ class PruebaArchivo(ConPersonalizar):
             g.tocar("#modal .botones .btn:last-child")
             g.p.locator("#avisos", has_text="Descargas").wait_for()
             datos = p.gustos_guardados
-            self.assertEqual(datos["blockhost"], "tema")
+            self.assertEqual(datos["blockdeck"], "tema")
             self.assertEqual(datos["gustos"]["menuOcultas"], ["consola"])
             esta = g.p.evaluate(GUARDADO)
         with Panel() as p, self.navegador.abrir(p) as g:          # "otra PC": sin nada guardado

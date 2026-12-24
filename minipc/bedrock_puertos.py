@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""BlockHost - abre o cierra en el firewall de Linux un puerto para jugar.
+"""BlockDeck - abre o cierra en el firewall de Linux un puerto para jugar.
 
   bedrock_puertos.py abrir PUERTO      (root)
   bedrock_puertos.py cerrar PUERTO     (root)
 
 Solo los de Geyser (consola y celular), de 19132 a 19199 por TCP y UDP, y los de Java, de 25565 a 25574 por TCP: nunca la consola interna,
-SSH ni BlockHost. Sin firewall prendido no hace falta nada.
+SSH ni BlockDeck. Sin firewall prendido no hace falta nada.
 raiz_agente.py usa una copia de este archivo que solo root puede cambiar.
 """
 import os
@@ -13,7 +13,7 @@ import re
 import subprocess
 import sys
 
-NOMBRE = "BlockHost"
+NOMBRE, DE_ANTES = "BlockDeck", "BlockHost"
 RE_GEYSER = re.compile(r"19(?:13[2-9]|1[4-9]\d)")
 RE_JAVA = re.compile(r"255(?:6[5-9]|7[0-4])")          # 25575 en adelante son consolas internas
 CUANTOS_JAVA = 10
@@ -48,11 +48,11 @@ def _ufw_geyser(que, puerto, _estado, correr):
 
 
 def _ufw_java(que, puerto, estado, correr):
-    """La regla de BlockHost lleva su nombre. Si ya hay una de la persona que deja pasar a todos, no se cambia ni se quita."""
+    """La regla de BlockDeck lleva su nombre. Si ya hay una de la persona que deja pasar a todos, no se cambia ni se quita."""
     para_todos = re.findall(rf"(?m)^{puerto}(?:/tcp)?\s+allow(?: in)?\s+anywhere(.*)$", estado)
     if que == "abrir":
         return bool(para_todos) or not correr("ufw", "allow", f"{puerto}/tcp", "comment", NOMBRE)[0]
-    if any(resto.strip() == "# " + NOMBRE.lower() for resto in para_todos):
+    if any(resto.strip() in ("# " + NOMBRE.lower(), "# " + DE_ANTES.lower()) for resto in para_todos):
         return not correr("ufw", "delete", "allow", f"{puerto}/tcp")[0]
     return True
 

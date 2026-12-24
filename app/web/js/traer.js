@@ -27,7 +27,7 @@ const Traer = {
   elegir(pag) {
     const donde = el("div", { class: "columna" });
     vaciar(pag.contenido, el("h2", { class: "inst-titulo" }, "Trae lo que ya tienes"),
-      el("p", { class: "muted" }, "Un respaldo de BlockHost, un servidor de Aternos o de otro programa, o un mundo tuyo. Se copia: el original no se toca."),
+      el("p", { class: "muted" }, "Un respaldo de BlockDeck, un servidor de Aternos o de otro programa, o un mundo tuyo. Se copia: el original no se toca."),
       this.botones(donde, info => this.usar(pag, info)), donde);
   },
   usar(pag, info) {
@@ -48,7 +48,7 @@ const Traer = {
       chk.addEventListener("change", () => { info.confio = chk.checked; });
       res.push(el("div", { class: "alerta AVISO" }, ico("alerta"), el("div", { class: "texto" },
         el("div", { class: "alerta-titulo" }, "Hay archivos que no están en Modrinth"), crudo(info.sin_revisar.join(", "), "peq"),
-        el("p", { class: "muted peq" }, "BlockHost no puede revisarlos, así que se copian apagados. Sin ellos, algunas cosas del mundo pueden desaparecer."),
+        el("p", { class: "muted peq" }, "BlockDeck no puede revisarlos, así que se copian apagados. Sin ellos, algunas cosas del mundo pueden desaparecer."),
         el("label", { class: "fila-chk peq" }, chk, el("span", {}, "Sé de dónde salieron. Déjalos prendidos.")))));
     }
     if (info.sin_cuenta) res.push(alerta("AVISO", "Aquí hay que tener Minecraft comprado", "En tu servidor de antes podía entrar cualquiera con cualquier nombre. Esos jugadores no van a poder entrar."));

@@ -53,7 +53,7 @@ function grupoEstilo(etiqueta) {
   Apariencia.alCambiar.push(marcar); marcar();
   return caja;
 }
-// una sola vez, a quien ya usaba BlockHost con el estilo de antes
+// una sola vez, a quien ya usaba BlockDeck con el estilo de antes
 const ESTILO_VISTO = "estiloVisto", YA_LO_USABA = ["recorridoVisto", "bienvenidaVista"];
 function avisarEstilo() {
   const yaLoUsaba = YA_LO_USABA.some(k => localStorage.getItem(k));
@@ -62,7 +62,7 @@ function avisarEstilo() {
   if (!yaLoUsaba || Apariencia.de("estilo") === "cielo") return;
   const cerrar = estilo => () => { if (estilo) Apariencia.poner("estilo", estilo); caja.remove(); };
   const caja = el("div", { id: "bannerEstilo", class: "banner-act", role: "status" }, orbe("pincel", ""),
-    el("div", { class: "fila-item-txt" }, el("b", {}, "BlockHost tiene un estilo nuevo"), el("span", { class: "muted peq" }, "Tus servidores y ajustes son los mismos. Puedes cambiarlo en Ajustes, en Personalizar.")),
+    el("div", { class: "fila-item-txt" }, el("b", {}, "BlockDeck tiene un estilo nuevo"), el("span", { class: "muted peq" }, "Tus servidores y ajustes son los mismos. Puedes cambiarlo en Ajustes, en Personalizar.")),
     el("div", { class: "grupo-btn" }, boton("Volver al estilo anterior", null, "mini gris", cerrar("cielo")), boton("Entendido", null, "mini", cerrar())));
   $("#esquina").append(caja);
 }

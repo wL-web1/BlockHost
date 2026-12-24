@@ -28,12 +28,12 @@
   "en": "What your friend types your home Only when connected the same network Port Minecraft Play Servers Add Server Type the address and the port Xbox PlayStation and Switch need one more step See Console and phone Scan with the phone camera Copy invitation"
  },
  "entrada": {
-  "es": "Para amigos otras casas entrada está cerrada Tus amigos otras casas todavía pueden entrar BlockHost puede abrir entrada router solo Minecraft nada más Tus amigos Internet compañía Deja pasar router Cerrado Prendida Prefiero túnel Abrir entrada",
-  "en": "For friends other homes The way closed Your friends other homes can join yet BlockHost can open the way your router only Minecraft nothing else your Your friends Internet Your provider Lets them through Your router Closed Your prefer tunnel Open the entrance"
+  "es": "Para amigos otras casas entrada está cerrada Tus amigos otras casas todavía pueden entrar BlockDeck puede abrir entrada router solo Minecraft nada más Tus amigos Internet compañía Deja pasar router Cerrado Prendida Prefiero túnel Abrir entrada",
+  "en": "For friends other homes The way closed Your friends other homes can join yet BlockDeck can open the way your router only Minecraft nothing else your Your friends Internet Your provider Lets them through Your router Closed Your prefer tunnel Open the entrance"
  },
  "tunel": {
-  "es": "Para amigos otras casas router deja que BlockHost abra entrada contestó tiene apagada esa opción Puedes prenderla página del router usar túnel que necesita Tus amigos Internet compañía Sin saber router contesta Prendida prendí revisar Usar túnel Más opciones lista blanca está apagada Con túnel cualquiera que tenga dirección podrá entrar Actívala para que solo entren tus amigos Activar Instala playit del servidor gratis Descárgalo ábrelo termina instalarlo Descargar playit Crea cuenta página con correo También gratis Crear cuenta Une esta cuenta Abre playit del servidor enlace ábrelo con cuenta acepta Crea túnel Elige Minecraft Java Deja puerto toca Create tunnel Ver mis túneles Copia dirección pégala aquí túnel toca Copy address Guardar",
-  "en": "For friends other homes Your router doesn let BlockHost open the way didn answer has that option turned off You can turn the router page use tunnel which doesn need Your friends Internet Your provider Unknown Your router answer Your turned check Use tunnel More options The whitelist off With the tunnel anyone who has the address can join Turn only your friends can Turn Install playit the server free Download open and finish installing Download playit Create your account their page with your email free too Create account Link this your account Open playit the server gives you link open with your account and accept Create the tunnel Pick your and Minecraft Java Leave port and tap Create tunnel See tunnels Copy the address and paste here the tunnel tap Copy address Save"
+  "es": "Para amigos otras casas router deja que BlockDeck abra entrada contestó tiene apagada esa opción Puedes prenderla página del router usar túnel que necesita Tus amigos Internet compañía Sin saber router contesta Prendida prendí revisar Usar túnel Más opciones lista blanca está apagada Con túnel cualquiera que tenga dirección podrá entrar Actívala para que solo entren tus amigos Activar Instala playit del servidor gratis Descárgalo ábrelo termina instalarlo Descargar playit Crea cuenta página con correo También gratis Crear cuenta Une esta cuenta Abre playit del servidor enlace ábrelo con cuenta acepta Crea túnel Elige Minecraft Java Deja puerto toca Create tunnel Ver mis túneles Copia dirección pégala aquí túnel toca Copy address Guardar",
+  "en": "For friends other homes Your router doesn let BlockDeck open the way didn answer has that option turned off You can turn the router page use tunnel which doesn need Your friends Internet Your provider Unknown Your router answer Your turned check Use tunnel More options The whitelist off With the tunnel anyone who has the address can join Turn only your friends can Turn Install playit the server free Download open and finish installing Download playit Create your account their page with your email free too Create account Link this your account Open playit the server gives you link open with your account and accept Create the tunnel Pick your and Minecraft Java Leave port and tap Create tunnel See tunnels Copy the address and paste here the tunnel tap Copy address Save"
  },
  "por-que": {
   "es": "Revisar",
@@ -48,12 +48,12 @@
   "en": "Thursday January today the server Google Drive Newest Restore Wednesday January yesterday the server Google Drive Restore Tuesday January days ago the server Google Drive Restore Monday January days ago the server Kept forever Restore Saturday January days ago the server Restore Sunday December days ago Google Drive Restore"
  },
  "codigo-dar": {
-  "es": "Invitación para otra otra abre BlockHost toca Tengo una invitación código vence Cerrar",
-  "en": "Invitation for another the other open BlockHost and tap have invitation The code expires Close"
+  "es": "Invitación para otra otra abre BlockDeck toca Tengo una invitación código vence Cerrar",
+  "en": "Invitation for another the other open BlockDeck and tap have invitation The code expires Close"
  },
  "codigo-escribir": {
-  "es": "Escribe código Son los números invitación Conectar esa abre BlockHost Ayudantes Agregar otra Linux sin pantalla código sale terminal servidor está otra casa Volver",
-  "en": "Enter the code They the digits your invitation Connect that open BlockHost Helpers Add another Linux without screen the code shows the terminal the server another home Back"
+  "es": "Escribe código Son los números invitación Conectar esa abre BlockDeck Ayudantes Agregar otra Linux sin pantalla código sale terminal servidor está otra casa Volver",
+  "en": "Enter the code They the digits your invitation Connect that open BlockDeck Helpers Add another Linux without screen the code shows the terminal the server another home Back"
  },
  "que-paso": {
   "es": "Qué pasó Falta mod Cardinal Components Chunky necesita para funcionar está instalado Búscalo Contenido instálalo desactiva Chunky Mod Chunky chunky requires any version Cardinal Components cardinal components which missing Copiar para pedir ayuda Ver registro Desactivar Chunky Buscar Cardinal Components",

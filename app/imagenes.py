@@ -38,7 +38,7 @@ def imagen_modrinth(url):
         return IMAGENES[url]
     tipos = {b"\x89PNG": "image/png", b"\xff\xd8\xff": "image/jpeg", b"RIFF": "image/webp", b"GIF8": "image/gif"}
     try:
-        req = urllib.request.Request(url, headers={"User-Agent": "BlockHost/2.0"})
+        req = urllib.request.Request(url, headers={"User-Agent": "BlockDeck/2.0"})
         with _ABRIR(req, timeout=15) as r:
             datos = r.read(400001)
         tipo = next((t for m, t in tipos.items() if datos.startswith(m)), None)
@@ -63,7 +63,7 @@ _MODRINTH_API = "https://api.modrinth.com/v2/"
 def _modrinth_json(ruta, datos=None, timeout=8):
     cuerpo = json.dumps(datos).encode() if datos is not None else None
     req = urllib.request.Request(_MODRINTH_API + ruta, data=cuerpo,
-                                 headers={"User-Agent": "BlockHost/2.0", "Content-Type": "application/json"})
+                                 headers={"User-Agent": "BlockDeck/2.0", "Content-Type": "application/json"})
     with urllib.request.urlopen(req, timeout=timeout) as r:
         return json.loads(r.read(2_000_000))
 
@@ -163,7 +163,7 @@ def cabeza_jugador(nombre):
         pass
     if datos is None:
         try:
-            req = urllib.request.Request(f"https://mc-heads.net/avatar/{nombre}/64", headers={"User-Agent": "BlockHost/2.0"})
+            req = urllib.request.Request(f"https://mc-heads.net/avatar/{nombre}/64", headers={"User-Agent": "BlockDeck/2.0"})
             with urllib.request.urlopen(req, timeout=8) as r:
                 datos = r.read(100001)
             if datos.startswith(b"\x89PNG") and len(datos) <= 100000:

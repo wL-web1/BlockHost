@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""BlockHost - cambiar la version de Minecraft o el tipo del servidor, sin perder el mundo.
+"""BlockDeck - cambiar la version de Minecraft o el tipo del servidor, sin perder el mundo.
 
   revisar [TIPO VERSION]     que servidor es y que pasa con cada mod o plugin al cambiar (JSON)
 

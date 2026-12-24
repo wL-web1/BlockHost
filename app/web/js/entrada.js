@@ -1,7 +1,7 @@
 /* Entrada: ¿Donde esta tu servidor de Minecraft? */
 "use strict";
 
-// Pasos de #pantallaBienvenida: "lista" (tus servidores, si hay), "pregunta" (dos tarjetas), "otra" (¿esa PC ya tiene BlockHost?)
+// Pasos de #pantallaBienvenida: "lista" (tus servidores, si hay), "pregunta" (dos tarjetas), "otra" (¿esa PC ya tiene BlockDeck?)
 // e "instalar" (como instalarlo alla). Al abrir sin guardados sale la pregunta; con guardados, la lista.
 var bvPasoActual = "pregunta";     // var: se puede leer aunque algo llame antes de esta linea
 // el foco va al titulo (sin anillo): ningun boton sale "elegido" al abrir, y Tab empieza desde arriba

@@ -1,6 +1,6 @@
 ﻿; El instalador de Windows. Lo arma  python build/empaquetar.py --instalador
 ; Aqui solo se copian archivos. Que se quita y que se queda al desinstalar lo decide app/desinstalar.py,
-; y las preguntas las hace app/instalado.py: BlockHost.exe --desinstalar
+; y las preguntas las hace app/instalado.py: BlockDeck.exe --desinstalar
 
 #ifndef Version
   #error Falta /DVersion: usa python build/empaquetar.py --instalador
@@ -8,14 +8,14 @@
 
 [Setup]
 AppId={{6D0B5C8E-3F0B-4B57-9C55-0B2E8A1D7F42}
-AppName=BlockHost
-; sin numero de version: BlockHost se actualiza solo, y Windows seguiria mostrando el del dia que se instalo
-AppVerName=BlockHost
-AppPublisher=BlockHost
+AppName=BlockDeck
+; sin numero de version: BlockDeck se actualiza solo, y Windows seguiria mostrando el del dia que se instalo
+AppVerName=BlockDeck
+AppPublisher=BlockDeck
 AppPublisherURL=https://github.com/wL-web1/BlockHost
 VersionInfoVersion={#Version}
 PrivilegesRequired=lowest
-DefaultDirName={localappdata}\Programs\BlockHost
+DefaultDirName={localappdata}\Programs\BlockDeck
 DisableDirPage=yes
 DisableProgramGroupPage=yes
 ArchitecturesAllowed=x64compatible
@@ -24,11 +24,11 @@ MinVersion=10.0
 CloseApplications=no
 WizardStyle=modern
 SetupIconFile=..\app\icono.ico
-UninstallDisplayIcon={app}\app\BlockHost.exe
+UninstallDisplayIcon={app}\app\BlockDeck.exe
 Compression=lzma2/max
 SolidCompression=yes
 OutputDir=salida
-OutputBaseFilename=BlockHost-instalar
+OutputBaseFilename=BlockDeck-instalar
 
 [Languages]
 Name: "en"; MessagesFile: "compiler:Default.isl"
@@ -36,14 +36,14 @@ Name: "es"; MessagesFile: "compiler:Languages\Spanish.isl"
 Name: "pt"; MessagesFile: "compiler:Languages\BrazilianPortuguese.isl"
 
 [Messages]
-en.ConfirmUninstall=Uninstall BlockHost? If you have worlds, it asks whether to keep them first.
-es.ConfirmUninstall=¿Desinstalar BlockHost? Si tienes mundos, antes te pregunta si los conservas.
-pt.ConfirmUninstall=Desinstalar o BlockHost? Se você tem mundos, antes ele pergunta se quer manter.
+en.ConfirmUninstall=Uninstall BlockDeck? If you have worlds, it asks whether to keep them first.
+es.ConfirmUninstall=¿Desinstalar BlockDeck? Si tienes mundos, antes te pregunta si los conservas.
+pt.ConfirmUninstall=Desinstalar o BlockDeck? Se você tem mundos, antes ele pergunta se quer manter.
 
 [CustomMessages]
-en.Soltar=Couldn't close BlockHost to replace it. Close it and try again.
-es.Soltar=No se pudo cerrar BlockHost para cambiarlo. Ciérralo y prueba otra vez.
-pt.Soltar=Não foi possível fechar o BlockHost para trocar. Feche e tente de novo.
+en.Soltar=Couldn't close BlockDeck to replace it. Close it and try again.
+es.Soltar=No se pudo cerrar BlockDeck para cambiarlo. Ciérralo y prueba otra vez.
+pt.Soltar=Não foi possível fechar o BlockDeck para trocar. Feche e tente de novo.
 
 [Tasks]
 Name: "escritorio"; Description: "{cm:CreateDesktopIcon}"
@@ -52,18 +52,21 @@ Name: "escritorio"; Description: "{cm:CreateDesktopIcon}"
 ; lo que ya no trae la version nueva
 Type: filesandordirs; Name: "{app}\app\_internal"
 Type: filesandordirs; Name: "{app}\app\web"
+; los accesos de cuando se llamaba BlockHost: los nuevos los reemplazan
+Type: files; Name: "{userprograms}\BlockHost.lnk"
+Type: files; Name: "{userdesktop}\BlockHost.lnk"; Tasks: escritorio
 
 [Files]
-Source: "salida\BlockHost\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "salida\BlockDeck\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [Icons]
-Name: "{userprograms}\BlockHost"; Filename: "{app}\app\BlockHost.exe"; WorkingDir: "{app}\app"
-Name: "{userdesktop}\BlockHost"; Filename: "{app}\app\BlockHost.exe"; WorkingDir: "{app}\app"; Tasks: escritorio
+Name: "{userprograms}\BlockDeck"; Filename: "{app}\app\BlockDeck.exe"; WorkingDir: "{app}\app"
+Name: "{userdesktop}\BlockDeck"; Filename: "{app}\app\BlockDeck.exe"; WorkingDir: "{app}\app"; Tasks: escritorio
 
 [Run]
 ; quien ya usaba el zip: lo que se prende solo con Windows pasa a esta copia
-Filename: "{app}\app\BlockHost.exe"; Parameters: "--estrenar --idioma {language} {code:Callado}"; Flags: waituntilterminated
-Filename: "{app}\app\BlockHost.exe"; Description: "{cm:LaunchProgram,BlockHost}"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\app\BlockDeck.exe"; Parameters: "--estrenar --idioma {language} {code:Callado}"; Flags: waituntilterminated
+Filename: "{app}\app\BlockDeck.exe"; Description: "{cm:LaunchProgram,BlockDeck}"; Flags: nowait postinstall skipifsilent
 
 [UninstallDelete]
 ; las actualizaciones agregan archivos que este instalador no conoce
@@ -82,7 +85,10 @@ end;
 
 function Programa: String;
 begin
-  Result := ExpandConstant('{app}\app\BlockHost.exe');
+  Result := ExpandConstant('{app}\app\BlockDeck.exe');
+  { quien lo tenia como BlockHost }
+  if not FileExists(Result) then
+    Result := ExpandConstant('{app}\app\BlockHost.exe');
 end;
 
 function PrepareToInstall(var NeedsRestart: Boolean): String;

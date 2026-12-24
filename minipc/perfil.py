@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""BlockHost - de cual servidor se trata: donde vive y como se llama su servicio. Es el unico sitio con los nombres fijos.
+"""BlockDeck - de cual servidor se trata: donde vive y como se llama su servicio. Es el unico sitio con los nombres fijos.
 
 Cada servidor tiene una casa con lo mismo adentro:
   CASA/minecraft-server   el servidor     CASA/BlockHost   sus datos     CASA/respaldos   sus respaldos
 La casa del primero es la carpeta personal. La de los demas es ~/BlockHost/servidores/ID, o la que diga
 ~/BlockHost/servidores.json: {"version": 1, "servidores": [{"id", "nombre", "casa"}]}
-Los programas de BlockHost y Java son de todos y estan en ~/BlockHost.
+Los programas de BlockDeck y Java son de todos y estan en ~/BlockHost.
 
 Que servidor es lo dice BLOCKHOST_SERVIDOR=ID; sin eso, el primero. Los puertos los dice su server.properties.
 """

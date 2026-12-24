@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""BlockHost - crea un servidor de Minecraft desde cero en Linux (Debian, Ubuntu, Linux Mint...).
+"""BlockDeck - crea un servidor de Minecraft desde cero en Linux (Debian, Ubuntu, Linux Mint...).
 
 Tipos: vanilla, paper, purpur, fabric, quilt, forge, neoforge.
 
-Se ejecuta como root desde BlockHost:
+Se ejecuta como root desde BlockDeck:
   instalar_servidor.py USUARIO /ruta/opciones.json
 
 Prueba en seco (sin root, sin apt ni systemctl; descarga a CARPETA y revisa las firmas):
@@ -74,11 +74,11 @@ else:
     try:
         PW = pwd.getpwnam(USUARIO)
     except KeyError:
-        print("BlockHost no puede usar ese nombre de usuario de Linux."); sys.exit(1)
+        print("BlockDeck no puede usar ese nombre de usuario de Linux."); sys.exit(1)
     HOME, OPCIONES = PW.pw_dir, (sys.argv[2] if len(sys.argv) > 2 else "")
 PERFIL = perfil.actual(HOME)          # el servidor que se crea: ya tiene que estar en la lista
 DIR, NOVA = PERFIL.carpeta, PERFIL.datos
-COMUN = perfil.comun(HOME)            # los programas de BlockHost y Java son de todos los servidores
+COMUN = perfil.comun(HOME)            # los programas de BlockDeck y Java son de todos los servidores
 ESTADO = os.path.join(NOVA, "instalacion.json")
 LOG = os.path.join(NOVA, "instalacion.log")
 SYSTEMD = os.path.join(HOME, "systemd-simulado") if SIMULAR else os.path.join(COMUN, "sin-systemd") if WINDOWS else "/etc/systemd/system"
@@ -137,7 +137,7 @@ def fallar(paso, texto):
             texto += "\nTu servidor de antes quedó como estaba."
         except Exception as e:
             log(f"no se pudo volver al servidor de antes: {e}")
-            texto += "\nNo se pudo dejar tu servidor como estaba. Abre BlockHost otra vez para que lo intente de nuevo."
+            texto += "\nNo se pudo dejar tu servidor como estaba. Abre BlockDeck otra vez para que lo intente de nuevo."
     estado(paso, texto, fin=True, ok=False, error=texto)
     sys.exit(1)
 
@@ -612,7 +612,7 @@ def ram_mb(pedida):
 
 
 def _script(nombre, *args):
-    """Comando para correr otro script de BlockHost (en Windows dentro del .exe: BlockHost.exe --script)."""
+    """Comando para correr otro script de BlockDeck (en Windows dentro del .exe: BlockDeck.exe --script)."""
     if WINDOWS:
         if getattr(sys, "frozen", False):
             return [sys.executable, "--script", nombre, *args]
@@ -711,7 +711,7 @@ def poner_modpack(ruta, pack):
 
 
 def donde_traer(t):
-    """Lo que eligio la persona: su carpeta o su .zip en esta PC, o el .zip que mando BlockHost."""
+    """Lo que eligio la persona: su carpeta o su .zip en esta PC, o el .zip que mando BlockDeck."""
     ruta = str(t.get("ruta") or "") or os.path.join(NOVA, "traer.zip")
     if not os.path.exists(ruta):
         fallar(1, "Ya no está lo que elegiste para traer. Elígelo otra vez.")
@@ -773,7 +773,7 @@ def configurar_nuevo(op, tipo, version, jugador, pack):
     """La licencia, los ajustes y quien entra en un servidor nuevo. -> (puerto, lo que se trajo de otro o None)"""
     traigo, traido = op.get("traer"), None
     # solo llega aqui si el usuario marco la casilla
-    enlaces.escribir("eula.txt", b"# Aceptada por el usuario en BlockHost: https://aka.ms/MinecraftEULA\neula=true\n", DIR)
+    enlaces.escribir("eula.txt", b"# Aceptada por el usuario en BlockDeck: https://aka.ms/MinecraftEULA\neula=true\n", DIR)
     enlaces.escribir(".novamc-version", version.encode("utf-8") + b"\n", DIR)
     motd = re.sub(r"[\r\n\\]", "", str(op.get("motd") or "Mi servidor de Minecraft"))[:59]
     try:
@@ -801,7 +801,7 @@ def configurar_nuevo(op, tipo, version, jugador, pack):
         props.update({**suyos, "level-name": traido["mundo"]})
     if os.environ.get("BLOCKHOST_PRUEBA_LOCAL") == "1":      # pruebas: solo escucha en esta PC (sin aviso del firewall)
         props["server-ip"] = "127.0.0.1"
-    escribir_privado(os.path.join(DIR, "server.properties"), "# Creado por BlockHost\n" + "".join(f"{k}={traer.escapar(v)}\n" for k, v in props.items()))
+    escribir_privado(os.path.join(DIR, "server.properties"), "# Creado por BlockDeck\n" + "".join(f"{k}={traer.escapar(v)}\n" for k, v in props.items()))
     if jugador:
         u, nombre = uuid_de(jugador)
         if u:
@@ -979,10 +979,10 @@ def main():
     estado(6, "Haciendo que el servidor se prenda solo...")
     os.makedirs(SYSTEMD, exist_ok=True)
     perfil.escribir_texto(os.path.join(SYSTEMD, PERFIL.servicio + ".service"), f"""[Unit]
-Description=Servidor de Minecraft {NOMBRES[tipo]} {version} (BlockHost)
+Description=Servidor de Minecraft {NOMBRES[tipo]} {version} (BlockDeck)
 After=network-online.target
 Wants=network-online.target
-# freno: si se cae 4 veces en 5 minutos se queda apagado (BlockHost avisa y explica por que)
+# freno: si se cae 4 veces en 5 minutos se queda apagado (BlockDeck avisa y explica por que)
 StartLimitIntervalSec=300
 StartLimitBurst=4
 

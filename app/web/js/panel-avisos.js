@@ -1,4 +1,4 @@
-/* Ajustes > Avisos: que avisa BlockHost, en Discord o en esta PC (app/avisos.py) */
+/* Ajustes > Avisos: que avisa BlockDeck, en Discord o en esta PC (app/avisos.py) */
 "use strict";
 
 const COSAS_QUE_AVISAR = [["prendio", "El servidor se prende"], ["apago", "El servidor se apaga"], ["cayo", "El servidor se cae"],
@@ -12,23 +12,23 @@ const PanelAvisos = {
     catch (e) { return vaciar(this.caja, noCargo("No se pudieron leer los avisos", e.message, () => this.cargar())); }
     this.pintar();
   },
-  // null: esa PC tiene un BlockHost anterior, que no sabe avisar
+  // null: esa PC tiene un BlockDeck anterior, que no sabe avisar
   async leerDiscord() { try { return await api("/api/avisos"); } catch (e) { if (e.codigo === 404) return null; throw e; } },
   pintar() {
     const lados = [soyDueno() && this.discord ? ["discord", "Discord", this.discord, !this.discord.discord] : null,
       this.pc.puede ? ["pc", "Esta PC", this.pc, false] : null].filter(Boolean);
     vaciar(this.caja,
-      soyDueno() ? this.discord ? this.conexion() : alerta("INFO", "La PC del servidor todavía no puede mandar avisos a Discord", "Actualiza BlockHost en esa PC.") : null,
+      soyDueno() ? this.discord ? this.conexion() : alerta("INFO", "La PC del servidor todavía no puede mandar avisos a Discord", "Actualiza BlockDeck en esa PC.") : null,
       lados.length ? el("section", { class: "tarjeta" }, el("table", { class: "avisos-tabla" },
         el("thead", {}, el("tr", {}, el("th", { scope: "col" }, "Avisar cuando"), lados.map(l => el("th", { scope: "col" }, l[1])))),
         el("tbody", {}, COSAS_QUE_AVISAR.map(([id, texto]) => el("tr", {}, el("th", { scope: "row" }, texto),
           lados.map(([donde, nombre, datos, sinUso]) => el("td", {}, this.interruptor(donde, id, `${tr(texto)}, ${tr(nombre)}`, datos, sinUso)))))))) : null,
-      this.pc.puede ? el("p", { class: "muted peq" }, "En esta PC salen mientras BlockHost está abierto.") : null,
+      this.pc.puede ? el("p", { class: "muted peq" }, "En esta PC salen mientras BlockDeck está abierto.") : null,
       this.pc.puede ? pie(boton("Probar en esta PC", "campana", "gris", () => this.probarPC())) : null);
   },
   conexion() {
     const nota = el("p", { class: "muted peq" }, sesionInfo.agente ? "Los de Discord los manda la PC del servidor, aunque cierres esta ventana."
-      : "Los de Discord salen mientras BlockHost está abierto en esta PC.");
+      : "Los de Discord salen mientras BlockDeck está abierto en esta PC.");
     if (this.discord.discord) return el("section", { class: "tarjeta" }, h3(0, 0, "Discord", el("span", { class: "pill ok" }, "Conectado"), el("span", { class: "acciones" },
         boton("Quitar", "basura", "mini gris", () => this.quitar()), boton("Probar", "enviar", "mini", () => this.probarDiscord()))),
       this.discord.error ? alerta("AVISO", "El último aviso no llegó", this.discord.error) : null, nota);
@@ -42,7 +42,7 @@ const PanelAvisos = {
     return el("section", { class: "tarjeta" }, h3(0, 0, "Discord"),
       el("p", { class: "muted" }, "En Discord abre los ajustes del canal, entra a Integraciones, crea un webhook y copia su URL."),
       el("div", { class: "fila-enlace" }, enlace, boton("Conectar", "enlace", "", conectar)),
-      el("p", { class: "muted peq" }, "Quien tenga ese enlace puede escribir en tu canal. BlockHost lo guarda y no lo vuelve a mostrar."), nota);
+      el("p", { class: "muted peq" }, "Quien tenga ese enlace puede escribir en tu canal. BlockDeck lo guarda y no lo vuelve a mostrar."), nota);
   },
   interruptor(donde, id, etiqueta, datos, sinUso) {
     const sw = interruptor(datos.cuando.includes(id) && !sinUso, { "aria-label": etiqueta, "data-aviso": `${donde}-${id}`, disabled: sinUso });

@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""BlockHost - traer un servidor o un mundo que ya existe: una carpeta, un .zip (de Aternos, de Realms, de un jugador...) o un respaldo de BlockHost (.tar.gz).
+"""BlockDeck - traer un servidor o un mundo que ya existe: una carpeta, un .zip (de Aternos, de Realms, de un jugador...) o un respaldo de BlockDeck (.tar.gz).
 
   mirar RUTA             que es: servidor o mundo, de que version, que trae (JSON)
   mundo RUTA NOMBRE      pone ese mundo en el servidor como uno mas (JSON); RUTA "-" es BlockHost/traer.zip, y luego se borra
 
 Solo se copia lo que hace falta: mundos, mods o plugins, su configuracion y las listas de jugadores. Nunca programas ni
-el .jar del servidor (BlockHost baja el oficial). Lo que se trajo se queda intacto donde estaba.
+el .jar del servidor (BlockDeck baja el oficial). Lo que se trajo se queda intacto donde estaba.
 """
 import hashlib
 import json
@@ -28,7 +28,7 @@ VERSION = re.compile(r"\d{1,3}\.\d{1,2}(\.\d{1,2})?")
 CARPETAS = {"config", "defaultconfigs", "kubejs", "scripts", "mods", "plugins"}
 ARCHIVOS = {"whitelist.json", "ops.json", "banned-players.json", "banned-ips.json", "usercache.json", "server-icon.png",
             "bukkit.yml", "spigot.yml", "paper.yml", "purpur.yml", "commands.yml", "permissions.yml", "help.yml"}
-# de server.properties: esto lo decide BlockHost (puertos, claves y quien entra)
+# de server.properties: esto lo decide BlockDeck (puertos, claves y quien entra)
 NO_AJUSTES = re.compile(r"server-port|server-ip|query\..*|enable-query|rcon\..*|enable-rcon|broadcast-.*|online-mode|white-list|enforce-whitelist|level-name|level-seed|management-.*|enable-jmx.*|eula|debug")
 DIMENSIONES = {"_nether": "DIM-1", "_the_end": "DIM1"}          # Paper guarda cada dimension en su propia carpeta
 NO_ES = "Ahí no hay un servidor ni un mundo de Minecraft Java. Elige otro."
@@ -101,7 +101,7 @@ class Zip:
 
 
 class Tar:
-    """Un respaldo de BlockHost. Los archivos quedan en el orden en que estan dentro: leerlos en otro orden es descomprimirlo todo cada vez."""
+    """Un respaldo de BlockDeck. Los archivos quedan en el orden en que estan dentro: leerlos en otro orden es descomprimirlo todo cada vez."""
 
     def __init__(self, ruta):
         self.archivos, self.de = {}, {}
@@ -191,7 +191,7 @@ def _nivel(f, base):
     except Exception:          # el formato lo dice el archivo: cualquier cosa puede fallar al leerlo
         pass
     if any(r.startswith("db/") for r in _bajo(f, base)):
-        raise ValueError("Ese mundo es de Bedrock. BlockHost solo puede traer mundos de Minecraft Java.")
+        raise ValueError("Ese mundo es de Bedrock. BlockDeck solo puede traer mundos de Minecraft Java.")
     raise ValueError("Ese mundo está dañado: no se pudo leer su level.dat.")
 
 
@@ -270,7 +270,7 @@ def _limpio(nombre):
 
 
 def nombre_de_carpeta(nombre, usados=()):
-    """Un nombre que sirve en BlockHost, parecido al que tenia."""
+    """Un nombre que sirve en BlockDeck, parecido al que tenia."""
     import unicodedata
     n = unicodedata.normalize("NFKD", nombre).encode("ascii", "ignore").decode()
     n = re.sub(r"[^A-Za-z0-9_-]+", "_", n).strip("_-")[:36] or "mundo"
@@ -283,7 +283,7 @@ def nombre_de_carpeta(nombre, usados=()):
 
 
 def _mundos(f, clase, raiz, props):
-    """[(carpeta completa, nombre en BlockHost)], el que se juega primero."""
+    """[(carpeta completa, nombre en BlockDeck)], el que se juega primero."""
     rel = _bajo(f, raiz)
     if clase == "mundo":
         padre, _, propio = raiz.rpartition("/")
@@ -331,7 +331,7 @@ def _que_es(f, ruta):
     version, loader = _version_y_cargador(f, rel) if clase == "servidor" else ("", "")
     del_mundo = max((version_de_nivel(n) for n in niveles), key=tupla, default="")
     if del_mundo and not VERSION.fullmatch(del_mundo):
-        raise ValueError(f"Ese mundo es de una versión de prueba de Minecraft ({del_mundo[:30]}). BlockHost solo puede traer versiones terminadas.")
+        raise ValueError(f"Ese mundo es de una versión de prueba de Minecraft ({del_mundo[:30]}). BlockDeck solo puede traer versiones terminadas.")
     if version and tupla(del_mundo) > tupla(version):          # un mundo no se puede bajar de version
         version, loader = del_mundo, ""
     version = version or del_mundo

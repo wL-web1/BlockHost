@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""BlockHost - los servidores de esta PC (ver perfil.py): verlos, agregar otro, cambiarle el nombre o quitarlo.
+"""BlockDeck - los servidores de esta PC (ver perfil.py): verlos, agregar otro, cambiarle el nombre o quitarlo.
 
   servidores.py ver                 {"servidores": [{"id", "nombre", "instalado", "prendido", "puerto", "casa"}]}
   servidores.py crear NOMBRE        le aparta un sitio en la lista; el servidor lo pone despues instalar_servidor.py
@@ -22,7 +22,7 @@ WINDOWS = os.name == "nt"
 SYSTEMD = "/etc/systemd/system"
 MAX_NOMBRE, MAX_SERVIDORES, MAX_ID = 40, 12, 24
 RESPALDO_S = 3600
-# en el primero, sus datos comparten carpeta con los programas de BlockHost: solo se borra lo que es de un servidor
+# en el primero, sus datos comparten carpeta con los programas de BlockDeck: solo se borra lo que es de un servidor
 DEL_SERVIDOR = re.compile(r"arranque\.json\.borrando|(?:arranques?|caidas|cambiando|config|instalacion|opciones-instalacion|opciones-windows|reemplazo|router|bedrock|encierro|despertador-estado|dormido|horarios|horarios-estado)\.json|router\.json\.turno"
                           r"|instalacion.*\.log|guardian\.log.*|(?:guardian|servidor)\.pid|parado|soltar-puerto|horario-en-marcha|cambio-en-curso|guardado-en-pausa|modpack\.mrpack"
                           r"|(?:prendiendo|guardian|reemplazo)\.lock|respaldo-diario\.log")
@@ -235,7 +235,7 @@ def quitar(ident):
 
 
 def quitar_servicio(ident):
-    """Como root: solo nombres que forma BlockHost, nunca los que mande otro."""
+    """Como root: solo nombres que forma BlockDeck, nunca los que mande otro."""
     if not perfil.ID_OK.fullmatch(ident):
         raise NoSePuede("Ese servidor no es válido.")
     import despertador

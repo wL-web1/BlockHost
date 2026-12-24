@@ -26,7 +26,7 @@ const Respaldos = {
     this.ocupado = true;
     try { return await conAvance(pag.estado, titulo, nota, hacer(datos, exito)); } finally { this.ocupado = false; }
   },
-  sinLugares: () => alerta("INFO", "Actualiza BlockHost en la PC del servidor", "La que tiene no sabe copiar en varios lugares.")
+  sinLugares: () => alerta("INFO", "Actualiza BlockDeck en la PC del servidor", "La que tiene no sabe copiar en varios lugares.")
 };
 
 definir("deshacer", paginaPestanas([["copias", "Respaldos"], ["lugares", "Lugares"], ["diario", "Horario"]], "Qué ver de los respaldos"));
@@ -35,7 +35,7 @@ definir("copias", {
   cada: null,
   crear(r) {
     this.salida = nuevaSalida(); this.resp = el("div"); this.avisos = el("div", { class: "columna" }); this.estado = el("div");
-    const ay = ayuda("BlockHost comprueba cada respaldo al hacerlo y nunca borra el último bueno. También hace uno antes de crear otro servidor. Restaurar devuelve el mundo a ese día; el de ahora se guarda aparte.");
+    const ay = ayuda("BlockDeck comprueba cada respaldo al hacerlo y nunca borra el último bueno. También hace uno antes de crear otro servidor. Restaurar devuelve el mundo a ese día; el de ahora se guarda aparte.");
     vaciar(r, barraPag(el("p", { class: "muted" }, "Para volver atrás si algo sale mal."), el("span", { class: "espacio" }),
         ay.boton, boton("Crear respaldo ahora", "mas", "pide-respaldos", () => this.respaldoAhora())),
       ay.texto, this.estado, this.avisos, this.resp, resultado(this.salida));
@@ -113,7 +113,7 @@ definir("lugares", {
   cada: null,
   crear(r) {
     this.estado = el("div"); this.lista = el("div");
-    const ay = ayuda("Cada respaldo se copia a todos estos lugares y se comprueba. Si uno falla, los demás siguen. A la nube va sin las contraseñas y llaves que BlockHost reconoce.");
+    const ay = ayuda("Cada respaldo se copia a todos estos lugares y se comprueba. Si uno falla, los demás siguen. A la nube va sin las contraseñas y llaves que BlockDeck reconoce.");
     vaciar(r, barraPag(el("p", { class: "muted" }, "Si se daña la PC, el mundo sigue en otro lado."), el("span", { class: "espacio" }),
         ay.boton, this.nuevo = boton("Agregar lugar", "mas", "solo-dueno", () => this.agregar())),
       ay.texto, this.estado, this.lista);
@@ -231,7 +231,7 @@ definir("diario", {
     const mostrar = () => { sw.checked = !!o.respaldo_diario; hora.value = o.hora_respaldo; sw.disabled = false; hora.disabled = !o.respaldo_diario; };
     const guardar = async cambios => {
       sw.disabled = hora.disabled = true;
-      // una PC con un BlockHost anterior solo conoce las opciones de Windows
+      // una PC con un BlockDeck anterior solo conoce las opciones de Windows
       const r = await hacer({ tipo: rs.opciones ? "opciones_respaldos" : "opciones_windows", cambios }, "Guardado.");
       if (r.ok) Object.assign(o, cambios);
       mostrar();

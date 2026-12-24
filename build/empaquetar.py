@@ -1,11 +1,12 @@
-"""Compila BlockHost y arma la descarga para el sistema donde corre (Windows o Linux).
+"""Compila BlockDeck y arma la descarga para el sistema donde corre (Windows o Linux).
 
     python build/empaquetar.py
-    python build/empaquetar.py --instalador     despues, en Windows: BlockHost-instalar.exe (necesita Inno Setup 6)
+    python build/empaquetar.py --instalador     despues, en Windows: BlockDeck-instalar.exe (necesita Inno Setup 6)
 
 Resultado en build/salida/:
-  BlockHost/                     la carpeta lista para usar (app/BlockHost[.exe], app/web, minipc/...)
-  BlockHost-windows.zip          en Windows; en Linux BlockHost-linux-<x86_64|arm64>.tar.gz
+  BlockDeck/                     la carpeta lista para usar (app/BlockDeck[.exe], app/web, minipc/...)
+  BlockDeck-windows.zip          en Windows; en Linux BlockDeck-linux-<x86_64|arm64>.tar.gz
+  BlockHost-...                  lo mismo con el nombre de antes, para que se actualicen las copias que ya estaban instaladas
   <paquete>.sha256               su huella (la app la revisa antes de actualizarse)
 Necesita: pip install --require-hashes -r build/piezas.txt
 """
@@ -14,7 +15,8 @@ import hashlib, importlib.util, os, platform, re, shutil, subprocess, sys, tarfi
 RAIZ = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 B = os.path.join(RAIZ, "build")
 SALIDA = os.path.join(B, "salida")
-CARPETA = os.path.join(SALIDA, "BlockHost")
+CARPETA = os.path.join(SALIDA, "BlockDeck")
+DE_ANTES = "BlockHost"          # las copias instaladas hasta la 1.6 se llaman asi y buscan esos nombres para actualizarse
 
 
 def version():
@@ -23,7 +25,7 @@ def version():
     return re.search(r'^VERSION = "([\d.]+)"', texto, re.M).group(1)
 
 
-INSTALADOR = "BlockHost-instalar.exe"
+INSTALADOR = "BlockDeck-instalar.exe"
 SCRIPTS_LINUX = ("instalar.sh", "desinstalar.sh")
 NECESITA = ("PyInstaller", "paramiko", "psutil", "webview", "spake2", "cryptography")
 
@@ -42,24 +44,24 @@ def nombre_paquete(sistema, maquina):
     """Nombre del archivo de descarga para un sistema y tipo de PC."""
     sistema, maquina = sistema.lower(), maquina.lower()
     if sistema == "windows":
-        return "BlockHost-windows.zip"
+        return "BlockDeck-windows.zip"
     if sistema == "linux" and maquina in ("x86_64", "amd64"):
-        return "BlockHost-linux-x86_64.tar.gz"
+        return "BlockDeck-linux-x86_64.tar.gz"
     if sistema == "linux" and maquina in ("aarch64", "arm64"):
-        return "BlockHost-linux-arm64.tar.gz"
+        return "BlockDeck-linux-arm64.tar.gz"
     raise ValueError("Esta PC no es compatible todavía.")
 
 
-def armar_tar(carpeta, destino):
-    """tar.gz con la carpeta como raiz (BlockHost/...), carpetas y programas con modo 755."""
+def armar_tar(carpeta, destino, raiz="BlockDeck"):
+    """tar.gz con `raiz` como carpeta de adentro (BlockDeck/...), carpetas y programas con modo 755."""
     def filtro(info):
         info.uid = info.gid = 0
         info.uname = info.gname = ""
-        ejecutable = info.isdir() or info.mode & 0o100 or info.name.endswith(("/app/BlockHost", "instalar.sh"))
+        ejecutable = info.isdir() or info.mode & 0o100 or info.name.endswith(("/app/BlockDeck", "instalar.sh"))
         info.mode = 0o755 if ejecutable else 0o644
         return info
     with tarfile.open(destino, "w:gz", compresslevel=9) as tar:
-        tar.add(carpeta, arcname=os.path.basename(os.path.normpath(carpeta)), filter=filtro)
+        tar.add(carpeta, arcname=raiz, filter=filtro)
 
 
 def escribir_sha256(ruta):
@@ -81,6 +83,27 @@ def armar_zip(carpeta, destino):
             for a in archivos:
                 ruta = os.path.join(dir_, a)
                 z.write(ruta, os.path.relpath(ruta, base))
+
+
+def poner_nombre_de_antes(app):
+    """app/BlockHost[.exe] al lado del nuevo: lo abren los accesos directos, los servicios y el actualizador de quien ya lo tenia."""
+    if os.path.isfile(os.path.join(app, "BlockDeck.exe")):
+        shutil.copy2(os.path.join(app, "BlockDeck.exe"), os.path.join(app, DE_ANTES + ".exe"))
+    else:
+        os.symlink("BlockDeck", os.path.join(app, DE_ANTES))
+
+
+def armar_paquetes(carpeta, paquete):
+    """El paquete con su nombre y con el de antes, cada uno con su huella. -> la ruta del nuevo."""
+    destino, antes = (os.path.join(SALIDA, n) for n in (paquete, paquete.replace("BlockDeck", DE_ANTES)))
+    if paquete.endswith(".zip"):
+        armar_zip(carpeta, destino)
+        shutil.copy2(destino, antes)
+    else:
+        armar_tar(carpeta, destino)
+        armar_tar(carpeta, antes, DE_ANTES)          # las ordenes de antes entran a ./BlockHost/
+    escribir_sha256(antes)
+    return destino
 
 
 def buscar_iscc():
@@ -132,13 +155,14 @@ def main():
     except ValueError as e:
         sys.exit(str(e))
     v = version()
-    print(f"BlockHost {v}")
+    print(f"BlockDeck {v}")
     subprocess.run([sys.executable, "-m", "PyInstaller", "--noconfirm", "--clean", "--log-level", "WARN",
                     "--distpath", os.path.join(B, "dist"), "--workpath", os.path.join(B, "work"),
-                    os.path.join(B, "BlockHost.spec")], check=True)
+                    os.path.join(B, "BlockDeck.spec")], check=True)
     shutil.rmtree(SALIDA, ignore_errors=True)
     app = os.path.join(CARPETA, "app")
-    shutil.copytree(os.path.join(B, "dist", "BlockHost"), app)
+    shutil.copytree(os.path.join(B, "dist", "BlockDeck"), app)
+    poner_nombre_de_antes(app)
     copiar_web(app)
     for f in ("icono.ico", "icono.png"):
         if os.path.exists(os.path.join(RAIZ, "app", f)):
@@ -148,8 +172,7 @@ def main():
         shutil.copy2(os.path.join(RAIZ, f), CARPETA)
     if paquete.endswith(".tar.gz"):
         copiar_scripts_linux(CARPETA)
-    destino = os.path.join(SALIDA, paquete)
-    (armar_zip if paquete.endswith(".zip") else armar_tar)(CARPETA, destino)
+    destino = armar_paquetes(CARPETA, paquete)
     huella = escribir_sha256(destino)
     print(f"Listo: {destino} ({os.path.getsize(destino) / 1e6:.1f} MB)\nsha256 {huella}")
 

@@ -52,7 +52,7 @@ class PruebaLogo(unittest.TestCase):
         with mock.patch.object(ventanas.ctypes, "WinDLL", return_value=shell):
             ventanas._marca_en_la_barra()
             shell.SetCurrentProcessExplicitAppUserModelID.assert_called_once()
-            with mock.patch.object(sys, "frozen", True, create=True):         # instalada ya es BlockHost.exe
+            with mock.patch.object(sys, "frozen", True, create=True):         # instalada ya es BlockDeck.exe
                 ventanas._marca_en_la_barra()
             shell.SetCurrentProcessExplicitAppUserModelID.assert_called_once()
 
@@ -66,24 +66,24 @@ class PruebaLogo(unittest.TestCase):
             self.assertRegex(leer(*guia), r'<link rel="icon" href="[./]*icono\.png">')
 
     def test_programa_instalador_y_accesos(self):
-        self.assertIn('"icono.ico"', leer("build", "BlockHost.spec"))
+        self.assertIn('"icono.ico"', leer("build", "BlockDeck.spec"))
         iss = leer("build", "instalador.iss")
         self.assertIn("SetupIconFile=..\\app\\icono.ico", iss)
-        self.assertIn("UninstallDisplayIcon={app}\\app\\BlockHost.exe", iss)
+        self.assertIn("UninstallDisplayIcon={app}\\app\\BlockDeck.exe", iss)
         accesos = re.findall(r'^Name: "\{user(?:programs|desktop)\}.*$', iss, re.M)
         self.assertEqual(len(accesos), 2)
         for a in accesos:                                       # usan el icono del programa
-            self.assertIn("BlockHost.exe", a)
+            self.assertIn("BlockDeck.exe", a)
         for archivo in ("icono.ico", "icono.png"):              # viajan en el paquete
             self.assertIn(f'"{archivo}"', leer("build", "empaquetar.py"))
 
     def test_menu_de_linux(self):
         escritos = {}
         with mock.patch.object(linux_agente, "_escribir_acceso", side_effect=lambda n, t: escritos.setdefault(n, t)):
-            linux_agente.crear_acceso_menu("/opt/BlockHost/app/BlockHost")
+            linux_agente.crear_acceso_menu("/opt/BlockDeck/app/BlockDeck")
         self.assertEqual(len(escritos), 2)
         for texto in escritos.values():
-            self.assertRegex(texto, r"(?m)^Icon=/opt/BlockHost/app.icono\.png$")
+            self.assertRegex(texto, r"(?m)^Icon=/opt/BlockDeck/app.icono\.png$")
 
     def test_aviso_de_linux(self):
         with mock.patch.object(burbuja, "SISTEMA", "linux"), mock.patch.object(burbuja.subprocess, "run") as run:

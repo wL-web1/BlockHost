@@ -74,13 +74,13 @@ function errorConectar(titulo, texto, reintentar, volver) {
 }
 
 // lo que se hace en la otra PC para escribir el codigo de esta
-const PASO_OTRA_PC = "En la otra PC abre BlockHost y toca Tengo una invitación.";
-// Linux: una parte de BlockHost en esta PC es de una version vieja; se actualiza con la contrasena (ventana sobre la app)
+const PASO_OTRA_PC = "En la otra PC abre BlockDeck y toca Tengo una invitación.";
+// Linux: una parte de BlockDeck en esta PC es de una version vieja; se actualiza con la contrasena (ventana sobre la app)
 let ayudanteViejoVisto = false;
 async function pantallaAyudanteViejo(error) {
   const pw = el("input", { type: "password", id: "avPw", autocomplete: "off" });
   pw.addEventListener("keydown", e => { if (e.key === "Enter") $("#modal").cerrar(pw.value); });
-  const r = await modal("Falta actualizar una parte de BlockHost en esta PC",
+  const r = await modal("Falta actualizar una parte de BlockDeck en esta PC",
     el("div", {}, el("p", { class: "muted" }, "Se pide la contraseña de Linux una sola vez."),
       el("div", { class: "campo" }, el("label", { for: "avPw" }, "Contraseña de Linux"), pw),
       el("div", { class: "error", role: "alert" }, error || "")),
@@ -88,13 +88,13 @@ async function pantallaAyudanteViejo(error) {
   if (!r) return;
   aviso("Actualizando...");
   let res; try { res = await api("/api/agente/activar", { pw: r, solo_ayudante: true }); } catch (x) { res = datosError(x); }
-  if (res.ok) { infoLogin.ayudante_viejo = false; return aviso("Listo, BlockHost quedó actualizado en esta PC"); }
+  if (res.ok) { infoLogin.ayudante_viejo = false; return aviso("Listo, BlockDeck quedó actualizado en esta PC"); }
   pantallaAyudanteViejo(textoError(res.error || "No se pudo actualizar."));
 }
 // --- en la otra PC: escribir el codigo que muestra la PC del servidor
 // donde sale el codigo en la otra PC: a la vista, no detras de un desplegable
 const AYUDA_CODIGO = () => el("div", { class: "bv-donde" },
-  el("p", {}, el("b", {}, "En esa PC: "), "abre BlockHost › Ayudantes › Agregar otra PC."),
+  el("p", {}, el("b", {}, "En esa PC: "), "abre BlockDeck › Ayudantes › Agregar otra PC."),
   el("p", {}, el("b", {}, "En Linux sin pantalla: "), "el código sale en la terminal."));
 function pantallaControlar(volver) {
   volver = volver || volverBienvenida;
@@ -264,7 +264,7 @@ async function confiarEnRed() {
 }
 // antes de abrir la ventana del codigo: solo cabe una ventana a la vez
 async function enMiRed() {
-  const r = await api("/api/agente/red").catch(() => ({ casa: true }));       // un BlockHost de antes no lo dice
+  const r = await api("/api/agente/red").catch(() => ({ casa: true }));       // un BlockDeck de antes no lo dice
   return r.casa || await confirmar(TITULO_OTRA_RED, TEXTO_OTRA_RED, false, "Esta también es mi red") && await confiarEnRed();
 }
 async function agregarOtraPC(alTerminar) {
@@ -288,7 +288,7 @@ const Invitacion = {
   async mirar() {
     clearTimeout(this.reloj);
     if (!sesionActiva || !soyDueno() || porSSH() || !sesionInfo.agente && !estaPCDaCodigos()) return;
-    const r = await api("/api/agente/invitacion").catch(() => null);      // un BlockHost de antes no lo tiene
+    const r = await api("/api/agente/invitacion").catch(() => null);      // un BlockDeck de antes no lo tiene
     if (r) (this.pintar || this.esquina)(r);
     if (this.pintar || r && (r.codigo || r.piden.length)) this.reloj = setTimeout(() => this.mirar(), 2000);
   },

@@ -1,9 +1,9 @@
-"""Instala BlockHost, lo abre y lo desinstala de verdad. Lo corre publicar.yml en una PC limpia de GitHub.
+"""Instala BlockDeck, lo abre y lo desinstala de verdad. Lo corre publicar.yml en una PC limpia de GitHub.
 
     python build/probar_instalador.py --en-esta-pc
 
 Pone un mundo y un respaldo de mentira en la carpeta personal y comprueba que solo se borran si se pide. Cambia de
-verdad la PC donde corre: por eso hay que decirlo con --en-esta-pc, y no empieza si ya hay algo de BlockHost.
+verdad la PC donde corre: por eso hay que decirlo con --en-esta-pc, y no empieza si ya hay algo de BlockDeck.
 """
 import glob
 import json
@@ -23,14 +23,14 @@ MUNDO = os.path.join(CASA, "minecraft-server", "world", "level.dat")
 RESPALDO = os.path.join(CASA, "respaldos", "novamc-2026-01-01_0400.tar.gz")
 UNIDAD = "/etc/systemd/system/minecraft.service"
 if WINDOWS:
-    DATOS = os.path.join(os.environ["LOCALAPPDATA"], "BlockHost")
-    PROGRAMA = os.path.join(os.environ["LOCALAPPDATA"], "Programs", "BlockHost")
-    EXE = os.path.join(PROGRAMA, "app", "BlockHost.exe")
-    ACCESOS = [os.path.join(os.environ["APPDATA"], "Microsoft", "Windows", "Start Menu", "Programs", "BlockHost.lnk")]
+    DATOS = os.path.join(os.environ["LOCALAPPDATA"], "BlockDeck")
+    PROGRAMA = os.path.join(os.environ["LOCALAPPDATA"], "Programs", "BlockDeck")
+    EXE = os.path.join(PROGRAMA, "app", "BlockDeck.exe")
+    ACCESOS = [os.path.join(os.environ["APPDATA"], "Microsoft", "Windows", "Start Menu", "Programs", "BlockDeck.lnk")]
 else:
-    DATOS = os.path.join(CASA, ".config", "BlockHost")
-    PROGRAMA = os.path.join(CASA, ".local", "share", "BlockHost")
-    EXE = os.path.join(PROGRAMA, "app", "BlockHost")
+    DATOS = os.path.join(CASA, ".config", "BlockDeck")
+    PROGRAMA = os.path.join(CASA, ".local", "share", "BlockDeck")
+    EXE = os.path.join(PROGRAMA, "app", "BlockDeck")
     ACCESOS = [os.path.join(CASA, ".local", "share", "applications", n) for n in ("blockhost.desktop", "blockhost-desinstalar.desktop")]
 DE_BLOCKHOST = (DATOS, PROGRAMA, os.path.join(CASA, "BlockHost"), os.path.join(CASA, "minecraft-server"), os.path.join(CASA, "respaldos"))
 
@@ -72,10 +72,11 @@ def contesta():
 
 def instalar(paquete):
     if WINDOWS:
-        correr(os.path.join(SALIDA, "BlockHost-instalar.exe"), "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/TASKS=escritorio")
+        correr(os.path.join(SALIDA, "BlockDeck-instalar.exe"), "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/TASKS=escritorio")
     else:
-        correr(os.path.join(paquete, "BlockHost", "instalar.sh"))
+        correr(os.path.join(paquete, "BlockDeck", "instalar.sh"))
     comprobar(os.path.isfile(EXE), "el programa esta en su sitio")
+    correr(EXE.replace("BlockDeck.exe", "BlockHost.exe") if WINDOWS else os.path.join(PROGRAMA, "app", "BlockHost"), "--version")          # el nombre de antes tambien abre
     comprobar(all(map(os.path.isfile, ACCESOS)), "los accesos estan en el menu")
 
 
@@ -83,10 +84,10 @@ def abrir_y_cerrar():
     if WINDOWS:
         p = subprocess.Popen([EXE])
         try:
-            comprobar(esperar(contesta), "BlockHost abre y contesta")
+            comprobar(esperar(contesta), "BlockDeck abre y contesta")
         finally:
             subprocess.run(["taskkill", "/PID", str(p.pid), "/T", "/F"], capture_output=True)
-        comprobar(esperar(lambda: not contesta(), 30), "BlockHost se cierra")
+        comprobar(esperar(lambda: not contesta(), 30), "BlockDeck se cierra")
     else:
         correr(EXE, "--version")
 
@@ -103,8 +104,8 @@ def desinstalar(*mundos):
 
 
 def servicio_de_mentira():
-    """En Linux el servidor es un servicio: uno con la marca de BlockHost, que solo duerme."""
-    texto = "[Unit]\nDescription=Servidor de Minecraft (BlockHost)\n[Service]\nExecStart=/bin/sleep infinity\n[Install]\nWantedBy=multi-user.target\n"
+    """En Linux el servidor es un servicio: uno con la marca de BlockDeck, que solo duerme."""
+    texto = "[Unit]\nDescription=Servidor de Minecraft (BlockDeck)\n[Service]\nExecStart=/bin/sleep infinity\n[Install]\nWantedBy=multi-user.target\n"
     subprocess.run(["sudo", "tee", UNIDAD], input=texto, text=True, check=True, stdout=subprocess.DEVNULL)
     correr("sudo", "systemctl", "daemon-reload")
     correr("sudo", "systemctl", "enable", "--now", "minecraft")
@@ -119,10 +120,10 @@ def main():
         sys.exit(__doc__)
     hay = [r for r in (*DE_BLOCKHOST, *([] if WINDOWS else [UNIDAD])) if os.path.exists(r)]
     if hay:
-        sys.exit("Esta PC ya tiene BlockHost, y la prueba lo borraria:\n" + "\n".join(hay))
+        sys.exit("Esta PC ya tiene BlockDeck, y la prueba lo borraria:\n" + "\n".join(hay))
     with tempfile.TemporaryDirectory() as paquete:
         if not WINDOWS:
-            with tarfile.open(glob.glob(os.path.join(SALIDA, "BlockHost-linux-*.tar.gz"))[0]) as tar:
+            with tarfile.open(glob.glob(os.path.join(SALIDA, "BlockDeck-linux-*.tar.gz"))[0]) as tar:
                 tar.extractall(paquete, filter="data")
             servicio_de_mentira()
         for ruta in (MUNDO, RESPALDO):

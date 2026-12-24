@@ -1,5 +1,5 @@
 """
-BlockHost - lo que cada tipo de servidor puede usar: mods (Fabric, Quilt, Forge, NeoForge) o plugins (Paper, Purpur).
+BlockDeck - lo que cada tipo de servidor puede usar: mods (Fabric, Quilt, Forge, NeoForge) o plugins (Paper, Purpur).
 Que carpeta es, que se busca en Modrinth, y como se lee cada .jar. Solo la biblioteca estandar.
 """
 import hashlib

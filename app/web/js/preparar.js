@@ -49,7 +49,7 @@ const Preparar = {
         boton("Cancelar", "x", "mini gris solo-dueno", () => this.cancelar()))];
   },
   comoVa(t) {
-    if (t.estado === "avanza") return t.falta_s === null || t.falta_s === undefined ? "Preparando el terreno..." : `Faltan ${cuantoTarda(t.falta_s / 60)}. Puedes cerrar BlockHost.`;
+    if (t.estado === "avanza") return t.falta_s === null || t.falta_s === undefined ? "Preparando el terreno..." : `Faltan ${cuantoTarda(t.falta_s / 60)}. Puedes cerrar BlockDeck.`;
     if (t.estado === "otro_mundo") return `Sigue solo cuando vuelvas a jugar en "${t.mundo}".`;
     return { empieza: "Empezando...", jugadores: "En pausa porque hay gente jugando. Sigue solo cuando se vayan.", apagado: "Espera a que el servidor esté prendido. Después sigue solo.",
       pausa: "En pausa.", detenido: "Alguien lo canceló desde la consola.", error: "Lo que ya se preparó se queda." }[t.estado];
@@ -68,7 +68,7 @@ const Preparar = {
       el("div", {}, el("b", {}, TAMANOS_PREPARAR[t.id]), el("span", {}, `${num(t.bloques, 0)} bloques de lado`), el("span", {}, t.cabe ? `${mbTxt(t.mb)} de disco y ${cuantoTarda(t.minutos)}` : "No cabe en el disco")))));
     const si = await modal([orbe("varita", "verde"), "Preparar el mundo"], el("div", { class: "columna" },
       el("p", {}, `¿Cuánto terreno se prepara en "${d.mundo}"?`), ops,
-      el("p", { class: "muted peq" }, "El disco y el tiempo son aproximados. Se pausa solo si entra gente, y la PC del servidor sigue aunque cierres BlockHost.")),
+      el("p", { class: "muted peq" }, "El disco y el tiempo son aproximados. Se pausa solo si entra gente, y la PC del servidor sigue aunque cierres BlockDeck.")),
       [{ texto: "Cancelar", clase: "gris", valor: false }, { texto: "Empezar", icono: "play", valor: true }]);
     if (si) await this.pedir({ que: "empezar", tamano });
   },

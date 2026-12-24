@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""BlockHost - que entren desde consola y celular (Minecraft Bedrock): instala Geyser y Floodgate.
+"""BlockDeck - que entren desde consola y celular (Minecraft Bedrock): instala Geyser y Floodgate.
 
   bedrock.py --ver                   lo que hay y si este servidor puede (JSON)
   bedrock.py --revisar               sale con 1 y dice por que, si no se puede
@@ -33,7 +33,7 @@ PIEZAS = {"paper": ("plugins", "plugins/Geyser-Spigot/config.yml"), "purpur": ("
 SON_GEYSER = re.compile(r"geyser[-_](spigot|fabric|neoforge)", re.I)
 PUERTO_MAX = perfil.PUERTO_BEDROCK + 67                  # 19199: bedrock_puertos.py no abre otros
 VERSION_CONFIG = 12                                      # la forma del config de Geyser 2.12
-CONFIG_NUEVA = """# Lo escribió BlockHost. Geyser agrega lo que falte al prender.
+CONFIG_NUEVA = """# Lo escribió BlockDeck. Geyser agrega lo que falte al prender.
 bedrock:
   port: {puerto}
   transport: nethernet
@@ -104,7 +104,7 @@ def _ocupado(puerto):
 
 
 def _puerto_para(p):
-    """El de siempre, o el primero que no use otro servidor de BlockHost: las consolas y celulares prueban ese primero."""
+    """El de siempre, o el primero que no use otro servidor de BlockDeck: las consolas y celulares prueban ese primero."""
     otros = {puerto_puesto(o.carpeta) for o in perfil.todos() if o.id != p.id}
     return next(n for n in range(perfil.PUERTO_BEDROCK, PUERTO_MAX + 1) if n not in otros)
 

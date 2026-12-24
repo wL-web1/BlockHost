@@ -206,7 +206,7 @@ class PruebaControlador(unittest.TestCase):
         self.assertEqual(S.CONFIG["ultimo_agente"], id_ag)
         with open(S.CONFIG_F, encoding="utf-8") as f:
             self.assertEqual(json.load(f)["ultimo_agente"], id_ag)
-        S.SESION.usar(S.REMOTA)                                   # como al cerrar y abrir BlockHost
+        S.SESION.usar(S.REMOTA)                                   # como al cerrar y abrir BlockDeck
         st, r = self._llamar("GET", "/api/sesion")
         self.assertEqual(r["ultimo_agente"]["id"], id_ag)
         st, r = self._llamar("POST", "/api/logout", {"inactividad": True})

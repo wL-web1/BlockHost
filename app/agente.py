@@ -1,4 +1,4 @@
-"""BlockHost en segundo plano en la PC del servidor ("agente").
+"""BlockDeck en segundo plano en la PC del servidor ("agente").
 
 Sirve las mismas /api/* de siempre sobre TLS en la red local a las PCs emparejadas
 (cabecera X-BlockHost-Credencial) y empareja PCs nuevas con un codigo de 6 numeros.
@@ -283,7 +283,7 @@ def _clase_manejador(app, estado):
             return self._enviar({"error": "sin_acceso", **({"motivo": motivo} if motivo else {})}, 401)
 
         def _mi_permiso(self):
-            """Lo que esta PC puede, para su pantalla. Un BlockHost de antes no conoce "A medida": para el es solo mirar."""
+            """Lo que esta PC puede, para su pantalla. Un BlockDeck de antes no conoce "A medida": para el es solo mirar."""
             if self._permiso == permisos.MEDIDA:
                 return {"permiso": permisos.MIRAR, "medida": list(self._medida)}
             return {"permiso": self._permiso if self._permiso in permisos.PERMISOS else permisos.MIRAR}
@@ -323,7 +323,7 @@ def _clase_manejador(app, estado):
         def do_GET(self):
             ruta = self.path.split("?")[0]
             if not ruta.startswith("/api/"):
-                return self._enviar({"error": "BlockHost no encontró eso. Actualízalo en todas tus PCs."}, 404)
+                return self._enviar({"error": "BlockDeck no encontró eso. Actualízalo en todas tus PCs."}, 404)
             self._quien = self._autenticar()
             if self._quien is None:
                 return self._sin_acceso()
@@ -363,7 +363,7 @@ def _clase_manejador(app, estado):
             try:
                 f = open(ruta_de(app.SESION.en_casa("respaldos", archivo)), "rb")
             except OSError:
-                return self._enviar({"error": "BlockHost no encontró eso. Actualízalo en todas tus PCs."}, 404)
+                return self._enviar({"error": "BlockDeck no encontró eso. Actualízalo en todas tus PCs."}, 404)
             with f:
                 if q.get("huella"):
                     return self._enviar({"huella": hashlib.file_digest(f, "sha256").hexdigest()})
@@ -423,7 +423,7 @@ def _clase_manejador(app, estado):
             if ruta == "/pareo/confirmar":
                 return self._pareo_confirmar()
             if not ruta.startswith("/api/"):
-                return self._enviar({"error": "BlockHost no encontró eso. Actualízalo en todas tus PCs."}, 404)
+                return self._enviar({"error": "BlockDeck no encontró eso. Actualízalo en todas tus PCs."}, 404)
             self._quien = self._autenticar()
             if self._quien is None:
                 return self._sin_acceso()
@@ -600,7 +600,7 @@ def _clase_manejador(app, estado):
             return self._enviar({"ok": ok})
 
         def _accion(self):
-            """Las acciones que tocan BlockHost mismo se resuelven aqui; las demas siguen al Manejador de siempre."""
+            """Las acciones que tocan BlockDeck mismo se resuelven aqui; las demas siguen al Manejador de siempre."""
             try:
                 largo = int(self.headers.get("Content-Length") or 0)
             except ValueError:
@@ -880,10 +880,10 @@ def _actualizar_solo(app, primera_s=PRIMERA_REVISION_S, cada_s=ACTUALIZAR_CADA_S
     while True:
         try:
             info = app.buscar_actualizacion(forzar=True) if app.actualiza_sola() else {}
-            # la que ya se intento y volvio a abrir la version de antes no se repite sola: cerraria BlockHost una y otra vez
+            # la que ya se intento y volvio a abrir la version de antes no se repite sola: cerraria BlockDeck una y otra vez
             if info.get("hay") and info.get("puede_instalar") and not app.fallo_antes(info["nueva"]) and not _hay_jugadores(app):
                 if getattr(app, "ventana_abierta", lambda: False)():
-                    # la ventana tiene BlockHost.exe abierto: se actualiza cuando la cierren
+                    # la ventana tiene BlockDeck.exe abierto: se actualiza cuando la cierren
                     app.anotar("agente: hay una ventana abierta; la actualizacion espera")
                     time.sleep(cada_s)
                     continue
@@ -898,7 +898,7 @@ def _actualizar_solo(app, primera_s=PRIMERA_REVISION_S, cada_s=ACTUALIZAR_CADA_S
 
 
 def main_agente(app):
-    """`BlockHost --agente`: sin ventana, sesion local + servidor TLS en la red + descubrimiento."""
+    """`BlockDeck --agente`: sin ventana, sesion local + servidor TLS en la red + descubrimiento."""
     datos = app.DATOS
     os.makedirs(datos, exist_ok=True)
     _, _, huella = pareo.generar_certificado(datos)

@@ -14,8 +14,8 @@ sys.path.insert(0, os.path.dirname(AQUI))
 import activar_remoto as A  # noqa: E402
 
 CASA = "/home/ana"
-EXE = CASA + "/.local/share/BlockHost/app/BlockHost"
-HUELLAS = {"BlockHost-linux-x86_64.tar.gz": "a" * 64, "BlockHost-linux-arm64.tar.gz": "b" * 64}
+EXE = CASA + "/.local/share/BlockDeck/app/BlockDeck"
+HUELLAS = {"BlockDeck-linux-x86_64.tar.gz": "a" * 64, "BlockDeck-linux-arm64.tar.gz": "b" * 64}
 CODIGO = {"codigo": "123456", "nombre": "minipc", "expira_s": 300, "puerto": 25591, "huella": "ab"}
 
 
@@ -61,21 +61,29 @@ class PruebaActivarRemoto(unittest.TestCase):
     def descargas(self, s):
         return [c for c in s.cmds if "releases/download" in c]
 
+    def test_quien_ya_lo_tenia_como_blockhost_sigue_en_su_carpeta(self):
+        s = FalsaSesion()
+        ejecutar = s.ejecutar
+        s.ejecutar = lambda c, *a, **k: (0, "vieja\n", "") if "echo vieja" in c else ejecutar(c, *a, **k)
+        self.assertTrue(activar(s)["ok"])
+        self.assertIn("D=/home/ana/.local/share/BlockHost;", self.descargas(s)[0].replace("'\"'\"'", ""))
+        self.assertIn("/home/ana/.local/share/BlockHost/app/BlockDeck", s.roots[0])
+
     def test_arch_x86(self):
         s = FalsaSesion("x86_64")
         activar(s)
-        self.assertIn("BlockHost-linux-x86_64.tar.gz", self.descargas(s)[0])
+        self.assertIn("BlockDeck-linux-x86_64.tar.gz", self.descargas(s)[0])
 
     def test_arch_arm(self):
         for arch in ("aarch64", "arm64"):
             s = FalsaSesion(arch)
             activar(s)
-            self.assertIn("BlockHost-linux-arm64.tar.gz", self.descargas(s)[0])
+            self.assertIn("BlockDeck-linux-arm64.tar.gz", self.descargas(s)[0])
 
     def test_arch_no_compatible(self):
         s = FalsaSesion("armv7l")
         r = activar(s)
-        self.assertEqual(r, {"ok": False, "error": "BlockHost todavía no funciona en este tipo de PC."})
+        self.assertEqual(r, {"ok": False, "error": "BlockDeck todavía no funciona en este tipo de PC."})
         self.assertEqual(s.roots, [])
         self.assertEqual(self.descargas(s), [])
 
@@ -86,14 +94,14 @@ class PruebaActivarRemoto(unittest.TestCase):
         self.assertIn("descargar", r["error"])
         self.assertEqual(s.roots, [])                       # nada instalado
         c = self.descargas(s)[0]
-        self.assertIn("https://github.com/dueno/Repo/releases/download/v1.2.0/BlockHost-linux-x86_64.tar.gz", c)
+        self.assertIn("https://github.com/dueno/Repo/releases/download/v1.2.0/BlockDeck-linux-x86_64.tar.gz", c)
         self.assertIn("curl -fsSL", c)
         self.assertIn("wget -q", c)
         self.assertIn("H=" + "a" * 64, c)                    # la huella viene de la firma, no de internet
         self.assertNotIn(".sha256", c)
         # se verifica antes de tocar la copia fija
-        self.assertLess(c.index("sha256sum -c"), c.index('mv "$T/x/BlockHost"'))
-        self.assertLess(c.index("tar -xzf"), c.index('mv "$T/x/BlockHost"'))
+        self.assertLess(c.index("sha256sum -c"), c.index('mv "$T/x/BlockDeck"'))
+        self.assertLess(c.index("tar -xzf"), c.index('mv "$T/x/BlockDeck"'))
 
     def test_sin_firma_buena_no_se_instala(self):
         def mala(version):
@@ -113,7 +121,7 @@ class PruebaActivarRemoto(unittest.TestCase):
     def test_instalador_via_root(self):
         s = FalsaSesion()
         activar(s)
-        self.assertEqual(s.roots, ["/usr/bin/python3 -I " + CASA + "/.local/share/BlockHost/minipc/instalar_agente.py"
+        self.assertEqual(s.roots, ["/usr/bin/python3 -I " + CASA + "/.local/share/BlockDeck/minipc/instalar_agente.py"
                                    " --instalar ana " + EXE])
 
     def test_ruta_con_espacios_citada(self):
@@ -123,8 +131,8 @@ class PruebaActivarRemoto(unittest.TestCase):
         orig = s.ejecutar
         s.ejecutar = lambda c, entrada=None, timeout=60: (0, casa + "\n", "") if "echo $HOME" in c else orig(c, entrada, timeout)
         activar(s)
-        self.assertIn("'/home/ana maria/.local/share/BlockHost/minipc/instalar_agente.py'", s.roots[0])
-        self.assertIn("'/home/ana maria/.local/share/BlockHost/app/BlockHost'", s.roots[0])
+        self.assertIn("'/home/ana maria/.local/share/BlockDeck/minipc/instalar_agente.py'", s.roots[0])
+        self.assertIn("'/home/ana maria/.local/share/BlockDeck/app/BlockDeck'", s.roots[0])
 
     def test_usuario_root_se_niega(self):
         s = FalsaSesion()

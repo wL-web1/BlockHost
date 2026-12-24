@@ -1,4 +1,4 @@
-"""Lo que BlockHost dice fuera de su pantalla (avisos de Discord y Windows, instalar y desinstalar), en cada idioma.
+"""Lo que BlockDeck dice fuera de su pantalla (avisos de Discord y Windows, instalar y desinstalar), en cada idioma.
 
 La pantalla la traduce web/idiomas.js. Esto sale de web/idiomas/<idioma>-fuera.json: con agregar ese archivo ya hay otro idioma.
 """

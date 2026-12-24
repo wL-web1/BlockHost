@@ -72,7 +72,7 @@ const ParaJugar = {
     caja.classList.toggle("oculto", !(d && (d.modpack || d.mods.length || sin)));
     if (!d || !d.modpack && !d.mods.length && !sin) return;
     const revisar = (d.lista || []).length && !d.modpack ? el("div", { class: "fila-corregir" },
-      el("span", { class: "muted" }, sin ? (sin === 1 ? "Hay 1 mod sin comprobar: BlockHost no sabe si tus amigos lo necesitan." : `Hay ${sin} mods sin comprobar: BlockHost no sabe si tus amigos los necesitan.`) : "¿Falta o sobra alguno?"),
+      el("span", { class: "muted" }, sin ? (sin === 1 ? "Hay 1 mod sin comprobar: BlockDeck no sabe si tus amigos lo necesitan." : `Hay ${sin} mods sin comprobar: BlockDeck no sabe si tus amigos los necesitan.`) : "¿Falta o sobra alguno?"),
       boton("Revisar los mods", "lista", "mini gris solo-dueno", () => this.corregir(caja))) : null;
     if (!d.modpack && !d.mods.length) return vaciar($("#paraJugar"), revisar);
     const que = d.modpack ? [this.fila(d.modpack.nombre, d.modpack.version, d.modpack.slug && this.enlace("modpack", d.modpack.slug))]
@@ -80,7 +80,7 @@ const ParaJugar = {
     vaciar($("#paraJugar"), el("p", { class: "muted" }, d.modpack ? "Cada amigo instala este modpack en su PC antes de entrar." : "Cada amigo instala esto en su PC antes de entrar. Va también en la invitación."),
       el("div", { class: "lista-dirs" }, que), revisar, d.modpack ? null : this.paquete = el("div", { class: "columna", id: "paqueteAmigos" }, this.pedirPaquete()));
   },
-  // el dueño corrige lo que BlockHost no sabe o dice mal (app/mods_jugador.py). Lo que falta comprobar va primero
+  // el dueño corrige lo que BlockDeck no sabe o dice mal (app/mods_jugador.py). Lo que falta comprobar va primero
   async corregir(caja) {
     const DICE = { obligatorio: "Lo necesitan", opcional: "Opcional", no: "No hace falta", sin_comprobar: "Sin comprobar" }, CLASE = { obligatorio: "ok", sin_comprobar: "aviso" };
     const SEGUN = { modrinth: "Lo dice Modrinth", archivo: "Lo dice el mod", otro: "Lo pide otro mod que necesitan", dueno: "Lo elegiste tú" };
@@ -88,7 +88,7 @@ const ParaJugar = {
     const elegir = lista.map(m => el("select", { "aria-label": m.nombre, "data-no-tr": null }, [["", "Automático"], ["obligatorio", "Lo necesitan"], ["opcional", "Opcional"], ["no", "No hace falta"]]
       .map(([v, t]) => el("option", { value: v, selected: v === (m.segun === "dueno" ? m.necesita : "") }, t))));
     const antes = elegir.map(s => s.value);
-    const ok = await modal("Qué mods necesitan tus amigos", el("div", { class: "columna" }, el("p", { class: "muted" }, "Si uno que necesitan falta en su juego, no pueden entrar. En Automático decide BlockHost."),
+    const ok = await modal("Qué mods necesitan tus amigos", el("div", { class: "columna" }, el("p", { class: "muted" }, "Si uno que necesitan falta en su juego, no pueden entrar. En Automático decide BlockDeck."),
       el("div", { class: "lista-corregir" }, lista.map((m, i) => el("div", { class: "mod-jugador" }, el("div", { class: "fila-item-txt" }, el("b", { "data-no-tr": "" }, m.nombre), el("span", { class: "muted peq" }, SEGUN[m.segun] || "Nadie lo dice. Pregunta a quien lo hizo.")),
         el("span", { class: "pill " + (CLASE[m.necesita] || "") }, DICE[m.necesita]), elegir[i])))),
     [{ texto: "Cancelar", clase: "gris", valor: false }, { texto: "Guardar", icono: "check", valor: true }]);
@@ -101,12 +101,12 @@ const ParaJugar = {
       const r = await sinTocar([b], () => api("/api/paquete/guardar", {})).catch(e => aviso(e.message, "mal"));
       if (r) vaciar(this.paquete, this.guardado(r));
     });
-    return [el("p", { class: "muted peq" }, "BlockHost los junta en un archivo. Tu amigo lo abre y no tiene que buscar nada."), pie(b)];
+    return [el("p", { class: "muted peq" }, "BlockDeck los junta en un archivo. Tu amigo lo abre y no tiene que buscar nada."), pie(b)];
   },
   PASOS_AMIGO: ["Instala Modrinth App. Es gratis, en modrinth.com/app", "Ábrela, toca el botón + y luego From File. Elige el archivo que te mandé.", "Toca Play y entra al servidor."],
   guardado(r) {
     return [alerta("OK", "El paquete está en tu carpeta de Descargas", "Mándaselo a tus amigos por el chat."), crudo(r.archivo, "codigo-ruta"),
-      r.aparte.length ? alerta("AVISO", "Estos no van en el paquete", ["No están en Modrinth o BlockHost no los pudo comprobar. Si tus amigos los necesitan, pásaselos tú: ", crudo(r.aparte.join(", ")), "."]) : null,
+      r.aparte.length ? alerta("AVISO", "Estos no van en el paquete", ["No están en Modrinth o BlockDeck no los pudo comprobar. Si tus amigos los necesitan, pásaselos tú: ", crudo(r.aparte.join(", ")), "."]) : null,
       el("b", {}, "Lo que hace tu amigo"), el("ol", { class: "ayuda-pasos" }, this.PASOS_AMIGO.map(p => el("li", {}, p))),
       pie(boton("Copiar pasos", "copiar", "", () => this.copiarPasos()))];
   },

@@ -1,4 +1,4 @@
-"""Las pruebas nunca tocan la carpeta personal ni los datos de BlockHost de quien las corre.
+"""Las pruebas nunca tocan la carpeta personal ni los datos de BlockDeck de quien las corre.
 
     cd app && python -m unittest pruebas.prueba_aislada
 """

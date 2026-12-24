@@ -145,8 +145,8 @@ class _SinDesvios(urllib.request.HTTPRedirectHandler):
 
 def _discord(url, texto):
     """'' si llego; si no, que decirle a la persona. No se insiste: podria llegar dos veces."""
-    cuerpo = json.dumps({"username": "BlockHost", "avatar_url": LOGO_URL, "content": re.sub(r"([\\*_`~|>\[\]])", r"\\\1", texto)[:1900], "allowed_mentions": {"parse": []}})
-    p = urllib.request.Request(url, cuerpo.encode("utf-8"), {"Content-Type": "application/json", "User-Agent": f"BlockHost/{VERSION}"})
+    cuerpo = json.dumps({"username": "BlockDeck", "avatar_url": LOGO_URL, "content": re.sub(r"([\\*_`~|>\[\]])", r"\\\1", texto)[:1900], "allowed_mentions": {"parse": []}})
+    p = urllib.request.Request(url, cuerpo.encode("utf-8"), {"Content-Type": "application/json", "User-Agent": f"BlockDeck/{VERSION}"})
     try:
         with urllib.request.build_opener(_SinDesvios).open(p, timeout=10):
             return ""
@@ -215,7 +215,7 @@ def ver_avisos_pc():
 
 def usar_avisos_pc(d):
     if d.get("probar") is True:
-        burbuja.mostrar("BlockHost", _frase("prueba", "", _idioma(d)))
+        burbuja.mostrar("BlockDeck", _frase("prueba", "", _idioma(d)))
         return {"ok": True}
     if "cuando" in d:
         pareo._guardar_json(AVISOS_PC_F, {"cuando": _validos(d["cuando"]), "idioma": _idioma(d)})
@@ -234,7 +234,7 @@ def _alguien_quiere(c):
 
 
 def _soy_el_que_vigila():
-    """Si hay dos BlockHost en esta PC, avisa uno solo: el que tenga el candado."""
+    """Si hay dos BlockDeck en esta PC, avisa uno solo: el que tenga el candado."""
     ESTADO["lock"] = ESTADO["lock"] or _tomar_lock(DATOS, "avisos.lock")
     return ESTADO["lock"] is not None
 
@@ -290,7 +290,7 @@ def _pedir_eventos():
     if SESION.modo != "agente":
         return ver_eventos()
     codigo, _, cuerpo = SESION.pedir("GET", "/api/avisos/eventos", timeout=15)
-    return json.loads(cuerpo) if codigo == 200 else None          # 404: esa PC tiene un BlockHost anterior
+    return json.loads(cuerpo) if codigo == 200 else None          # 404: esa PC tiene un BlockDeck anterior
 
 
 def mostrar_nuevos(visto):
@@ -302,7 +302,7 @@ def mostrar_nuevos(visto):
     if visto and visto[0] == d["vez"]:
         for x in d["eventos"]:
             if x["n"] > visto[1] and x["tipo"] in c["cuando"]:
-                burbuja.mostrar(_servidor() or "BlockHost", _frase(x["tipo"], x["dato"], c["idioma"]))
+                burbuja.mostrar(_servidor() or "BlockDeck", _frase(x["tipo"], x["dato"], c["idioma"]))
     return d["vez"], d["n"]
 
 

@@ -1,9 +1,11 @@
-# BlockHost
+# BlockDeck
 
 Programa en español para crear y manejar un servidor de Minecraft en tu casa, sin saber de comandos.
 
-- **En esta computadora (Windows):** crea el servidor en un par de clics (Vanilla, Paper, Purpur, Fabric, Quilt, Forge o NeoForge). BlockHost descarga Java solo.
+- **En esta computadora (Windows):** crea el servidor en un par de clics (Vanilla, Paper, Purpur, Fabric, Quilt, Forge o NeoForge). BlockDeck descarga Java solo.
 - **En otra computadora con Linux:** se conecta por SSH. Sirve, por ejemplo, para una mini PC que hace de servidor.
+
+Antes se llamaba BlockHost. Si ya lo usabas, tus servidores, ajustes, respaldos y temas siguen igual: BlockDeck lee la misma carpeta de antes.
 
 ## Qué puedes hacer
 
@@ -25,35 +27,35 @@ Programa en español para crear y manejar un servidor de Minecraft en tu casa, s
 
 ## Descargar
 
-Ve a **[Releases](https://github.com/wL-web1/BlockHost/releases/latest)** y baja `BlockHost-instalar.exe`. Ábrelo y listo: BlockHost queda en el menú de Inicio. No pide permiso de administrador.
+Ve a **[Releases](https://github.com/wL-web1/BlockHost/releases/latest)** y baja `BlockDeck-instalar.exe`. Ábrelo y listo: BlockDeck queda en el menú de Inicio. No pide permiso de administrador.
 
 Windows puede mostrar el aviso "Windows protegió su PC" porque el programa todavía no está firmado. Toca **Más información → Ejecutar de todas formas**.
 
 Si ya usabas la carpeta del zip, instala encima sin miedo: tus servidores y mundos no se tocan. Después puedes borrar esa carpeta.
 
-¿Prefieres no instalar nada? Baja `BlockHost-windows.zip`, descomprímelo donde quieras y abre `BlockHost\app\BlockHost.exe`.
+¿Prefieres no instalar nada? Baja `BlockDeck-windows.zip`, descomprímelo donde quieras y abre `BlockDeck\app\BlockDeck.exe`.
 
 ### Linux
 
-Baja `BlockHost-linux-x86_64.tar.gz` (PC normal) o `BlockHost-linux-arm64.tar.gz` (Raspberry Pi y similares), descomprímelo y corre `./BlockHost/instalar.sh`. BlockHost queda en tu menú de aplicaciones, sin usar sudo. Si la ventana no abre, se abre en el navegador.
+Baja `BlockDeck-linux-x86_64.tar.gz` (PC normal) o `BlockDeck-linux-arm64.tar.gz` (Raspberry Pi y similares), descomprímelo y corre `./BlockDeck/instalar.sh`. BlockDeck queda en tu menú de aplicaciones, sin usar sudo. Si la ventana no abre, se abre en el navegador.
 
 Sin pantalla, un solo comando (cambia `x86_64` por `arm64` si hace falta):
 
 ```
-wget -qO- https://github.com/wL-web1/BlockHost/releases/latest/download/BlockHost-linux-x86_64.tar.gz | tar xz && ./BlockHost/app/BlockHost --servidor
+wget -qO- https://github.com/wL-web1/BlockHost/releases/latest/download/BlockDeck-linux-x86_64.tar.gz | tar xz && ./BlockDeck/app/BlockDeck --servidor
 ```
 
 ### Desinstalar
 
-En Windows, desde **Configuración → Aplicaciones**. En Linux, con **Desinstalar BlockHost** en el menú, o con `~/.local/share/BlockHost/desinstalar.sh`.
+En Windows, desde **Configuración → Aplicaciones**. En Linux, con **Desinstalar BlockDeck** en el menú, o con `~/.local/share/BlockDeck/desinstalar.sh`.
 
-BlockHost apaga el servidor guardando el mundo y pregunta si conservas tus mundos y respaldos. Si dices que sí, se quedan donde están, y al instalar otra vez siguen ahí.
+BlockDeck apaga el servidor guardando el mundo y pregunta si conservas tus mundos y respaldos. Si dices que sí, se quedan donde están, y al instalar otra vez siguen ahí.
 
 ## Privacidad y seguridad
 
 - La app solo escucha en tu propia computadora (127.0.0.1) y cada sesión usa un código aleatorio.
 - La contraseña de Linux vive solo en memoria y nunca se guarda en el disco.
-- La llave SSH del servidor se comprueba. Si cambia, BlockHost no se conecta.
+- La llave SSH del servidor se comprueba. Si cambia, BlockDeck no se conecta.
 - Las actualizaciones se bajan de este repositorio y se comprueba su huella (sha256) antes de instalarlas.
 
 ## Compilar desde el código
@@ -81,4 +83,4 @@ Cada noche GitHub crea servidores de Minecraft de verdad (Vanilla, Paper y Fabri
 
 [GPL-3.0](LICENSE). Puedes usarlo, cambiarlo y compartirlo, pero si publicas una versión modificada también tiene que ser libre y con su código.
 
-BlockHost no es un producto oficial de Minecraft. No está aprobado ni asociado con Mojang ni Microsoft.
+BlockDeck no es un producto oficial de Minecraft. No está aprobado ni asociado con Mojang ni Microsoft.

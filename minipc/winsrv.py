@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-BlockHost en Windows: el servidor de Minecraft corre en esta misma PC como un proceso de Java
+BlockDeck en Windows: el servidor de Minecraft corre en esta misma PC como un proceso de Java
 (sin Linux ni systemd). Lo usan el instalador (--windows) y la app.
 
 Cada servidor tiene sus carpetas (ver perfil.py) y su vigilante. En la de datos (~/BlockHost en el primero):
@@ -15,7 +15,7 @@ Cada servidor tiene sus carpetas (ver perfil.py) y su vigilante. En la de datos 
   ~/BlockHost/prendiendo.lock y guardian.lock   candados: un solo Java y un solo vigilante por servidor
   ~/BlockHost/respaldo-diario.log  lo que dijo el ultimo respaldo diario
 
-El vigilante (guardian) corre aparte de la ventana de BlockHost: vuelve a prender el servidor si se cae
+El vigilante (guardian) corre aparte de la ventana de BlockDeck: vuelve a prender el servidor si se cae
 (con freno), evita que la PC se duerma mientras hay jugadores, hace el respaldo diario y apaga el servidor si nadie juega
 (dormir_windows.py). Con "sin_sesion" lo lanza una tarea de Windows al prender la PC, antes de entrar al usuario.
 """
@@ -60,7 +60,7 @@ AGENTE_TCP = "25590-25599"          # el agente usa 25590 (o el primero libre ha
 AGENTE_UDP = 25591                  # descubrimiento en la red local
 RUN_AGENTE = "BlockHostAgente"
 RUN_KEY = r"Software\Microsoft\Windows\CurrentVersion\Run"
-# el Java sigue vivo aunque se cierre BlockHost, y no abre ventana negra
+# el Java sigue vivo aunque se cierre BlockDeck, y no abre ventana negra
 FLAGS = (0x00000008 | 0x00000200 | 0x08000000) if os.name == "nt" else 0     # DETACHED | NEW_PROCESS_GROUP | NO_WINDOW
 FRENO_CAIDAS, FRENO_SEGUNDOS, FRENO_A_MEDIAS_S = 4, 300, 3600
 MARCA_PRENDER = b"===== BlockHost: prendiendo"
@@ -215,7 +215,7 @@ def proceso():
 
 
 def entorno():
-    """Para que un programa de BlockHost trabaje con este mismo servidor."""
+    """Para que un programa de BlockDeck trabaje con este mismo servidor."""
     return {**os.environ, perfil.VARIABLE: PERFIL.id}
 
 
@@ -244,7 +244,7 @@ def _duenio_vivo(ruta):
 
 
 def marcar_cambio(empieza):
-    """BlockHost avisa que esta cambiando el servidor. Si se cierra a mitad la marca deja de valer sola."""
+    """BlockDeck avisa que esta cambiando el servidor. Si se cierra a mitad la marca deja de valer sola."""
     if empieza:
         _guardar_json(CAMBIANDO_F, _yo())
     elif os.path.exists(CAMBIANDO_F):
@@ -292,7 +292,7 @@ def _soltar_puerto():
 
 
 def _revisar_java(ruta):
-    """El Java que bajo BlockHost: si falta (al desinstalar se quita y el servidor se queda) o esta danado, se baja otra vez."""
+    """El Java que bajo BlockDeck: si falta (al desinstalar se quita y el servidor se queda) o esta danado, se baja otra vez."""
     n = java_propio.de_blockhost(ruta)
     if n is None:
         return
@@ -537,7 +537,7 @@ def guardar_opciones(cambios):
     o = opciones()
     for k, v in cambios.items():
         if k not in OPCIONES_DEF or type(v) is not type(OPCIONES_DEF[k]):
-            raise ValueError("BlockHost no conoce esa opción. Actualízalo en todas tus PCs.")
+            raise ValueError("BlockDeck no conoce esa opción. Actualízalo en todas tus PCs.")
         if k == "hora_respaldo" and not (len(v) == 5 and v[2] == ":" and v[:2].isdigit() and v[3:].isdigit()
                                          and int(v[:2]) < 24 and int(v[3:]) < 60):
             raise ValueError("Esa hora no es válida. Escríbela así: 04:00.")
@@ -554,7 +554,7 @@ def guardar_opciones(cambios):
 
 
 def comando_guardian(ident=None):
-    """Como se lanza el vigilante: con el .exe (BlockHost.exe --script winsrv.py guardian) o con pythonw."""
+    """Como se lanza el vigilante: con el .exe (BlockDeck.exe --script winsrv.py guardian) o con pythonw."""
     ident = ident or PERFIL.id
     cual = [] if ident == perfil.PRINCIPAL else ["--servidor", ident]
     if getattr(sys, "frozen", False):
@@ -565,7 +565,7 @@ def comando_guardian(ident=None):
 
 
 def comando_agente():
-    """Como se lanza el agente (sin ventana): BlockHost.exe --agente, o servidor.py --agente desde el codigo fuente."""
+    """Como se lanza el agente (sin ventana): BlockDeck.exe --agente, o servidor.py --agente desde el codigo fuente."""
     if getattr(sys, "frozen", False):
         return [sys.executable, "--agente"]
     py = sys.executable
@@ -621,7 +621,7 @@ def poner_tarea(activo):
 
 
 def renovar_tarea():
-    """Si BlockHost cambio de carpeta, la tarea tiene que lanzar el de ahora. Windows pide permiso."""
+    """Si BlockDeck cambio de carpeta, la tarea tiene que lanzar el de ahora. Windows pide permiso."""
     import html
     r = subprocess.run(["schtasks", "/query", "/tn", RUN_SERVIDOR, "/xml"], capture_output=True, creationflags=0x08000000)
 
@@ -662,7 +662,7 @@ def inicio_agente_activado(leer=None):
 
 
 def poner_inicio_agente(activo, escribir=None):
-    """Al iniciar sesion en Windows: arrancar el agente (BlockHost --agente, sin ventana)."""
+    """Al iniciar sesion en Windows: arrancar el agente (BlockDeck --agente, sin ventana)."""
     (escribir or _run_escribir)(RUN_AGENTE, _linea_comando(comando_agente()) if activo else None)
 
 
@@ -689,7 +689,7 @@ def _expandir_puertos(texto):
 
 
 def reglas_firewall(nombres=None):
-    """Que puertos tienen ya regla de entrada de BlockHost: las del juego y las del agente (no necesita administrador)."""
+    """Que puertos tienen ya regla de entrada de BlockDeck: las del juego y las del agente (no necesita administrador)."""
     import re
     puertos = set()
     for nombre in (nombres or (REGLA_FW, REGLA_FW_AGENTE)):
@@ -714,7 +714,7 @@ def _ps_texto(s):
 
 
 def programa_agente():
-    """El .exe que escucha como agente (BlockHost.exe, o pythonw.exe desde el codigo fuente)."""
+    """El .exe que escucha como agente (BlockDeck.exe, o pythonw.exe desde el codigo fuente)."""
     return comando_agente()[0]
 
 
@@ -969,7 +969,7 @@ def _orden_respaldo(que):
 
 
 def renovar_entrada(estado_previo):
-    """La entrada del router sigue a esta PC aunque BlockHost este cerrado. Va aparte: un router lento no para al vigilante."""
+    """La entrada del router sigue a esta PC aunque BlockDeck este cerrado. Va aparte: un router lento no para al vigilante."""
     antes = estado_previo.get("entrada") or {}
     if abs(time.time() - antes.get("desde", 0)) < RENOVAR_S or not os.path.isfile(os.path.join(NOVA, "router.json")):
         return

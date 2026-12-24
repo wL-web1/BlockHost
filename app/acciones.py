@@ -86,7 +86,7 @@ def accion(d):
         return reiniciar_actualizacion(d.get("seccion"))
     if tipo == "abrir_pagina_blockhost":
         abrir_url(buscar_actualizacion()["url"])
-        return 0, "Abriendo la página de BlockHost..."
+        return 0, "Abriendo la página de BlockDeck..."
     if tipo == "abrir_nombre_fijo":
         abrir_url(nombre_fijo.pagina(d.get("pagina")))
         return 0, "Abriendo la página..."
@@ -135,7 +135,7 @@ def accion(d):
     if tipo == "aceptar_eula":
         if d.get("acepto") is not True:
             raise ValueError("Acepta la licencia de Minecraft (EULA) para seguir.")
-        escribir_en_servidor("eula.txt", b"# Aceptada en BlockHost (https://aka.ms/MinecraftEULA)\neula=true\n")
+        escribir_en_servidor("eula.txt", b"# Aceptada en BlockDeck (https://aka.ms/MinecraftEULA)\neula=true\n")
         anotar("EULA aceptada por el usuario")
         _mc("restart")
         return 0, "Licencia aceptada. Prendiendo el servidor..."

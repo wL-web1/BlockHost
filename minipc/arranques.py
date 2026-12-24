@@ -6,7 +6,7 @@ ayer no sale como si acabara de pasar.
 En Windows lo anota winsrv.py en ~/BlockHost/arranques.json (los ultimos 20). En Linux ya lo sabe systemd y no se guarda nada.
 
   {"pid", "inicio", "fin", "codigo", "motivo", "tipo", "version", "desde"}
-  motivo   None (sigue), "apagado" (BlockHost lo apago), "forzado" (no se apagaba y se cerro a la fuerza),
+  motivo   None (sigue), "apagado" (BlockDeck lo apago), "forzado" (no se apagaba y se cerro a la fuerza),
            "cerro" (termino bien por su cuenta: alguien escribio stop) o "cayo"
   desde    de que hora en adelante cuentan los registros: su inicio o, si acaba de volver a prender tras una caida, el de la que se cayo
 """
@@ -66,7 +66,7 @@ def _cambiar_ultimo(p, **cambios):
 
 
 def anotar_motivo(p, motivo):
-    """Lo apaga BlockHost: que no parezca una caida."""
+    """Lo apaga BlockDeck: que no parezca una caida."""
     lista = leer(p)
     if lista and not lista[-1].get("fin"):
         _cambiar_ultimo(p, motivo=motivo)
@@ -85,7 +85,7 @@ def termino(p, pid, fin, codigo):
 
 def _actual_windows(p):
     lista = leer(p)
-    if not lista:          # prendio con un BlockHost de antes, que no lo anotaba
+    if not lista:          # prendio con un BlockDeck de antes, que no lo anotaba
         d = _json(p, "servidor.pid")
         if not isinstance(d.get("pid"), int) or not isinstance(d.get("inicio"), (int, float)):
             return None

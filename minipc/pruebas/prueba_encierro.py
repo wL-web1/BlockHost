@@ -101,7 +101,7 @@ class ModEspia(unittest.TestCase):
         self.assertIn("TEMPORAL-BIEN", dicho)
 
     def test_un_enlace_a_otra_carpeta_no_le_abre_la_puerta(self):
-        """Un mod deja un enlace a Documentos en su carpeta: al volver a prender, BlockHost no debe dar permiso al otro lado."""
+        """Un mod deja un enlace a Documentos en su carpeta: al volver a prender, BlockDeck no debe dar permiso al otro lado."""
         enlace = os.path.join(self.srv, "enlace")
         subprocess.run([CMD, "/c", "mklink", "/J", enlace, os.path.dirname(self.documento)], capture_output=True, check=True)
         self.addCleanup(os.rmdir, enlace)
@@ -131,7 +131,7 @@ class ModEspia(unittest.TestCase):
         escribir(self.srv, "server.properties", texto="MIO")
         yo = encierro._yo(*encierro._apis())
         subprocess.run(["icacls", self.srv, "/grant", f"*{yo}:(OI)(CI)F"], capture_output=True, check=True)
-        # como la deja Python (mkdtemp) o un BlockHost abierto como administrador: solo Windows, los administradores y su duenio
+        # como la deja Python (mkdtemp) o un BlockDeck abierto como administrador: solo Windows, los administradores y su duenio
         subprocess.run(["icacls", privada, "/inheritance:r", "/grant:r", "*S-1-5-18:(OI)(CI)F", "*S-1-5-32-544:(OI)(CI)F",
                         f"*{yo}:(RC,WDAC,S,RA)"], capture_output=True, check=True)          # la persona aparece, pero no puede ver que hay
         self.addCleanup(subprocess.run, ["icacls", privada, "/reset", "/T", "/Q"], capture_output=True)

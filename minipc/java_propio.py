@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-El Java que BlockHost baja en Windows para los servidores: ~/BlockHost/java/N, uno por version y compartido entre todos.
+El Java que BlockDeck baja en Windows para los servidores: ~/BlockHost/java/N, uno por version y compartido entre todos.
 En Linux se usa el del sistema (instalar_servidor.py). Nunca se toca el Java de la persona, ni PATH, ni JAVA_HOME.
 
   N/.blockhost.json   ficha: {"java", "version", "de", "archivos": {ruta: [bytes, sha256]}}. Con ella se sabe si esta entero
@@ -55,7 +55,7 @@ def ruta(n):
 
 
 def de_blockhost(java):
-    """Que version es ese java.exe si lo bajo BlockHost; None si es de la persona."""
+    """Que version es ese java.exe si lo bajo BlockDeck; None si es de la persona."""
     m = re.search(r"[\\/](\d{1,3})[\\/]bin[\\/]java\.exe$", java or "", re.I)
     return int(m.group(1)) if m and os.path.normcase(os.path.normpath(java)) == os.path.normcase(os.path.normpath(ruta(int(m.group(1))))) else None
 
@@ -101,7 +101,7 @@ def _leer_ficha(carpeta):
 
 def _entero(carpeta, a_fondo):
     ficha = _leer_ficha(carpeta)
-    if ficha is None:          # de un BlockHost de antes: no hay con que compararlo
+    if ficha is None:          # de un BlockDeck de antes: no hay con que compararlo
         return not a_fondo
     try:
         return all(os.path.getsize(_dentro(carpeta, k)) == tam and (not a_fondo or _sha256(_dentro(carpeta, k)) == firma) for k, (tam, firma) in ficha.items())

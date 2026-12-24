@@ -4,7 +4,8 @@ from datetime import datetime
 
 VERSION = "1.7.0"
 REPO = "wL-web1/BlockHost"          # aqui se publican las versiones nuevas (GitHub Releases)
-ASSET_WINDOWS = "BlockHost-windows.zip"
+REPOS = (REPO, "wL-web1/BlockDeck")          # si el repositorio cambia de nombre, GitHub contesta con el nuevo
+ASSET_WINDOWS = "BlockDeck-windows.zip"
 SISTEMA = "windows" if os.name == "nt" else "mac" if sys.platform == "darwin" else "linux"
 PROTOCOLO = 1                       # cambia si el controlador y el agente dejan de entenderse
 
@@ -17,10 +18,16 @@ except ImportError as _e:
     _aviso = f"Falta la librería {_falta}.\n\nAbre la terminal y ejecuta:\npython -m pip install {_falta}"
     if SISTEMA == "windows":
         import ctypes
-        ctypes.windll.user32.MessageBoxW(0, _aviso, "BlockHost", 0x10)
+        ctypes.windll.user32.MessageBoxW(0, _aviso, "BlockDeck", 0x10)
     else:
-        print("BlockHost: " + _aviso, file=sys.stderr)
+        print("BlockDeck: " + _aviso, file=sys.stderr)
     sys.exit(1)
+
+
+def la_que_hay(base, nombre="BlockDeck", antes="BlockHost"):
+    """La carpeta de BlockDeck dentro de `base`. Antes se llamaba BlockHost: quien ya tiene esa sigue con ella, sin mover nada."""
+    nueva, vieja = os.path.join(base, nombre), os.path.join(base, antes)
+    return vieja if os.path.isdir(vieja) and not (os.path.isdir(nueva) and os.listdir(nueva)) else nueva
 
 
 def _carpeta_base():
@@ -37,7 +44,7 @@ def _carpeta_base():
 def _carpeta_copias():
     casa = os.path.expanduser("~")
     docs = next((os.path.join(casa, n) for n in ("Documents", "Documentos") if os.path.isdir(os.path.join(casa, n))), casa)
-    return os.path.join(docs, "BlockHost respaldos")
+    return la_que_hay(docs, "BlockDeck respaldos", "BlockHost respaldos")
 
 
 # Como programa (.exe) los archivos estan junto al ejecutable; como script, junto a este archivo.
@@ -49,8 +56,8 @@ MINIPC = os.path.join(RAIZ, "minipc")
 if MINIPC not in sys.path:            # al final: lo de app/ manda
     sys.path.append(MINIPC)
 _LOCAL = _carpeta_base()
-DATOS = os.path.join(_LOCAL, "BlockHost")
-if not os.path.isdir(DATOS) and os.path.isdir(os.path.join(_LOCAL, "NovaMC")):    # antes se llamaba NovaMC
+DATOS = la_que_hay(_LOCAL)
+if not os.path.isdir(DATOS) and os.path.isdir(os.path.join(_LOCAL, "NovaMC")):    # el primer nombre
     shutil.copytree(os.path.join(_LOCAL, "NovaMC"), DATOS, ignore=shutil.ignore_patterns("app.lock"))
 os.makedirs(DATOS, exist_ok=True)
 CONFIG_F = os.path.join(DATOS, "config.json")
@@ -69,7 +76,7 @@ PUEDE_LOCAL = SISTEMA == "linux" and os.path.isdir("/run/systemd/system")     # 
 PUEDE_WINDOWS = SISTEMA == "windows"          # el servidor corre en esta misma PC con Windows (sin Linux)
 NO_WIN = "Esto todavía no funciona cuando el servidor está en Windows."
 # algo que la pantalla de una version mas nueva pide y esta copia no conoce
-OPCION_RARA = "BlockHost no conoce esa opción. Actualízalo en todas tus PCs."
+OPCION_RARA = "BlockDeck no conoce esa opción. Actualízalo en todas tus PCs."
 try:
     USUARIO_LOCAL = getpass.getuser()
 except Exception:
@@ -109,7 +116,7 @@ def _con_paciencia(hacer):
     return hacer()
 
 
-NO_SE_PUEDE_LEER = "Otro programa no deja leer los datos de BlockHost. Espera un momento y prueba otra vez."
+NO_SE_PUEDE_LEER = "Otro programa no deja leer los datos de BlockDeck. Espera un momento y prueba otra vez."
 
 
 def cargar(ruta, defecto):

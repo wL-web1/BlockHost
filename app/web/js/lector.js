@@ -36,7 +36,7 @@ function decir(texto) {
 // el titulo de la pagina, y el de la ventana: es lo primero que lee un lector de pantalla. Sin texto: las pantallas de entrada
 function titular(texto) {
   if (texto) $("#tituloPag").textContent = texto;
-  document.title = texto ? [tr(texto), "BlockHost"].join(" - ") : "BlockHost";
+  document.title = texto ? [tr(texto), "BlockDeck"].join(" - ") : "BlockDeck";
 }
 
 // ------------------------------------------------------------ errores de un campo

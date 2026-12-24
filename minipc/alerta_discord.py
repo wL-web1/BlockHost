@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-BlockHost - aviso por Discord cuando el servidor de Minecraft se cae.
+BlockDeck - aviso por Discord cuando el servidor de Minecraft se cae.
 
 Cuando el servicio de systemd de Minecraft falla (crash, o el freno de reinicios lo deja
 apagado) systemd prende blockhost-alerta@UNIDAD.service y este programa manda un mensaje
@@ -49,7 +49,7 @@ RE_WEBHOOK = re.compile(
     r"/api/webhooks/\d+/[\w-]+$")
 RE_CANAL = re.compile(r"^\d{15,22}$")
 API_DISCORD = "https://discord.com/api/v10"
-UA_BOT = "BlockHost (https://github.com/wL-web1/BlockHost, 1.0)"
+UA_BOT = "BlockDeck (https://github.com/wL-web1/BlockHost, 1.0)"
 NOMBRES_TOKEN = ("DISCORD_TOKEN", "TOKEN", "BOT_TOKEN", "DISCORD_BOT_TOKEN")
 RE_UNIDAD = re.compile(r"^[A-Za-z0-9_.@-]{1,60}$")
 RE_ERROR = re.compile(r"ERROR|Exception|Caused by|FATAL|OutOfMemory")
@@ -83,7 +83,7 @@ def _correr(cmd):
 def _http_post(url, cuerpo, timeout=15, headers=None):
     """POST JSON. Devuelve el codigo HTTP (0 si no hubo conexion)."""
     datos = json.dumps(cuerpo).encode("utf-8")
-    cab = {"Content-Type": "application/json", "User-Agent": "BlockHost"}
+    cab = {"Content-Type": "application/json", "User-Agent": "BlockDeck"}
     cab.update(headers or {})
     req = urllib.request.Request(url, data=datos, method="POST", headers=cab)
     try:
@@ -118,7 +118,7 @@ class Entorno:
 # ------------------------------------------------------------------ validacion
 def validar_usuario(usuario):
     if not isinstance(usuario, str) or not RE_USUARIO.match(usuario):
-        raise ErrorAlerta("BlockHost no puede usar ese nombre de usuario de Linux.")
+        raise ErrorAlerta("BlockDeck no puede usar ese nombre de usuario de Linux.")
     return usuario
 
 
@@ -428,7 +428,7 @@ def cmd_configurar_bot(usuario, canal_id, bot_env, ent):
 def texto_plantilla(usuario):
     validar_usuario(usuario)
     return ("[Unit]\n"
-            "Description=BlockHost: aviso por Discord de caida de %i\n"
+            "Description=BlockDeck: aviso por Discord de caida de %i\n"
             "\n"
             "[Service]\n"
             "Type=oneshot\n"

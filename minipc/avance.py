@@ -1,4 +1,4 @@
-"""BlockHost - cuenta por donde va un trabajo largo, una linea por vez:  @@AVANCE {"paso": "copiar", "pct": 43}
+"""BlockDeck - cuenta por donde va un trabajo largo, una linea por vez:  @@AVANCE {"paso": "copiar", "pct": 43}
 
 Las lee app/progreso.py. Solo se escriben si el programa se llamo con --avance: en el registro del respaldo diario estorbarian.
   avance.py PASO ARCHIVO     pasa el archivo tal cual a la salida y cuenta lo que lleva por stderr (lo usa restaurar.sh)

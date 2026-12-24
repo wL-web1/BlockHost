@@ -3,7 +3,7 @@
     java -Xms512M -Xmx1024M minecraft.py nogui        (la carpeta actual es la del servidor)
 
 Contesta el ping y RCON (solo en 127.0.0.1), escribe logs/latest.log, crea el mundo y obedece los comandos que usa
-BlockHost con los mismos textos que un servidor Fabric de verdad. `falso.json` en la carpeta del servidor:
+BlockDeck con los mismos textos que un servidor Fabric de verdad. `falso.json` en la carpeta del servidor:
 
     {"tardar": 2}            segundos antes de abrir el puerto
     {"tardar_cargando": 2}   segundos con el puerto abierto antes de "Done"

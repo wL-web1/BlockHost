@@ -99,11 +99,11 @@ class PruebaFlujos(pi.ConNavegador):
             g.tocar(pi.menu("ayuda"))
             for paso in pi.REPORTAR:
                 g.tocar(paso)
-            self.assertIn("Reporte de BlockHost", g.p.locator("#modal pre").inner_text())
+            self.assertIn("Reporte de BlockDeck", g.p.locator("#modal pre").inner_text())
             self.assertEqual(panel.enviadas("/api/reporte"), [{}])             # todavia no se guardo nada
             g.tocar(CONFIRMAR)
             self.assertEqual(panel.enviadas("/api/reporte"), [{}, {"guardar": True}])
-            self.assertIn("BlockHost-reporte", g.p.locator("#modal").inner_text())
+            self.assertIn("BlockDeck-reporte", g.p.locator("#modal").inner_text())
             self.assertEqual(g.problemas(), [])
 
     def test_en_otra_red_no_se_da_un_codigo_sin_confirmar(self):

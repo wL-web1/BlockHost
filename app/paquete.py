@@ -66,20 +66,20 @@ def armar():
         elif m["necesita"] in ("obligatorio", "sin_comprobar"):          # no hay de donde bajarlo, o nadie sabe si hace falta
             aparte.append(m["nombre"])
     if not archivos:
-        raise ValueError(SIN_NADA if not aparte else "BlockHost no pudo comprobar los mods que necesitan tus amigos, así que no hay paquete.")
+        raise ValueError(SIN_NADA if not aparte else "BlockDeck no pudo comprobar los mods que necesitan tus amigos, así que no hay paquete.")
     loader = str(info.get("loader") or s.get("loader") or "")
     if not PIEZA_OK.fullmatch(loader) or not PIEZA_OK.fullmatch(str(s.get("version"))):
-        raise RuntimeError("BlockHost no sabe qué versión de los mods usa tu servidor, así que no pudo hacer el paquete.")
+        raise RuntimeError("BlockDeck no sabe qué versión de los mods usa tu servidor, así que no pudo hacer el paquete.")
     return {"indice": {"dependencies": {"minecraft": s["version"], PIEZA[s["tipo"]]: loader}, "files": sorted(archivos, key=lambda a: a["path"])}, "aparte": sorted(aparte)}
 
 
 def _pedir():
-    """La lista la hace la PC del servidor: con codigo, su BlockHost; si no, se lee desde aqui."""
+    """La lista la hace la PC del servidor: con codigo, su BlockDeck; si no, se lee desde aqui."""
     if SESION.modo != "agente":
         return armar()
     codigo, _, cuerpo = SESION.pedir("GET", "/api/paquete", timeout=90)
     if codigo == 404:
-        raise RuntimeError("Actualiza BlockHost en la PC del servidor para poder hacer el paquete.")
+        raise RuntimeError("Actualiza BlockDeck en la PC del servidor para poder hacer el paquete.")
     r = json.loads(cuerpo)
     if codigo != 200:
         raise RuntimeError(str(r["error"]) if isinstance(r, dict) and r.get("error") else "No se pudo hacer. Prueba otra vez.")
@@ -92,7 +92,7 @@ def _revisar(r):
     piezas, archivos = (indice.get("dependencies"), indice.get("files")) if isinstance(indice, dict) else (None, None)
     if not isinstance(piezas, dict) or not isinstance(archivos, list) or not 0 < len(archivos) <= MAX_MODS or not all(isinstance(a, dict) and _linea_ok(a) for a in archivos) \
             or "minecraft" not in piezas or len(piezas) != 2 or not set(piezas) <= {"minecraft", *PIEZA.values()} or not all(PIEZA_OK.fullmatch(str(v)) for v in piezas.values()):
-        raise RuntimeError("La PC del servidor mandó una lista de mods rara, así que no se guardó. Actualiza BlockHost en las dos PCs.")
+        raise RuntimeError("La PC del servidor mandó una lista de mods rara, así que no se guardó. Actualiza BlockDeck en las dos PCs.")
     limpios = [{"path": a["path"], "hashes": {k: a["hashes"][k] for k in ("sha1", "sha512")}, "env": {"client": "required", "server": "required"},
                 "downloads": [a["downloads"][0]], "fileSize": a["fileSize"]} for a in archivos]
     return piezas, limpios, [str(x)[:80] for x in r.get("aparte") or []][:MAX_MODS]

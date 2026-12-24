@@ -1,4 +1,4 @@
-"""Los mods no pueden leer las contrasenas de BlockHost en Linux: que carpetas se le tapan a Minecraft y como se pone en un servidor que ya existe."""
+"""Los mods no pueden leer las contrasenas de BlockDeck en Linux: que carpetas se le tapan a Minecraft y como se pone en un servidor que ya existe."""
 import os
 import subprocess
 import sys

@@ -1,5 +1,5 @@
 #!/bin/bash
-# BlockHost - restaura el MUNDO desde un respaldo (el "Ctrl+Z" grande).
+# BlockDeck - restaura el MUNDO desde un respaldo (el "Ctrl+Z" grande).
 # Se ejecuta como root desde la app:  restaurar.sh ~/respaldos/novamc-AAAA-MM-DD_HHMM.tar.gz
 # El mundo actual NO se borra: se guarda como world-antes-de-restaurar-FECHA (queda solo la copia mas nueva).
 # En Paper y Spigot el Nether y el End van aparte (world_nether, world_the_end): vuelven tambien, si estan en el respaldo.

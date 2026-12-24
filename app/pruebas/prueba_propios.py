@@ -83,7 +83,7 @@ class PruebaVigia(unittest.TestCase):
             "quiso entrar antes de que se vigilara": ([estado(quieren=["Leo"]), estado(quieren=["Leo"])], [nada, nada]),
             "un programa prueba cien nombres": ([estado(), estado(quieren=[f"Bot{i}" for i in range(50)]), estado(quieren=[f"Bot{i}" for i in range(50, 100)])], [nada, ["quiere Bot0", "quiere Bot1", "quiere Bot2"], nada]),
             "un nombre que no es de Minecraft": ([estado(), estado(quieren=["@everyone", "a b", "x" * 17])], [nada, nada]),
-            "un BlockHost anterior no lo dice": ([estado(), {**estado(), "minecraft": {"estado": estado()["minecraft"]["estado"]}}], [nada, nada]),
+            "un BlockDeck anterior no lo dice": ([estado(), {**estado(), "minecraft": {"estado": estado()["minecraft"]["estado"]}}], [nada, nada]),
             "respaldo": ([estado(), estado(respaldo="novamc-2026-01-02_0400.tar.gz"), estado(respaldo="novamc-2026-01-02_0400.tar.gz")], [nada, ["respaldo"], nada]),
             "borrar el ultimo respaldo": ([estado(respaldo="novamc-2026-01-02_0400.tar.gz"), estado(dias=1.0)], [nada, nada]),
         }
@@ -260,7 +260,7 @@ class PruebaEstaPC(ConCopia):
         for self.vistazo in (estado(False), estado(), estado(jugadores=["Ana"]), estado(False, servicio="failed (failed)")):
             vigias = self.A.una_vuelta(vigias)
             visto = self.A.mostrar_nuevos(visto)
-        self.assertEqual(self.globos, [("BlockHost", "El servidor ya está prendido."), ("BlockHost", "Ana entró a jugar.")])
+        self.assertEqual(self.globos, [("BlockDeck", "El servidor ya está prendido."), ("BlockDeck", "Ana entró a jugar.")])
         self.assertEqual(self.A.mostrar_nuevos(visto), visto)
 
     def test_con_la_ventana_en_otra_pc_los_eventos_se_piden_alla(self):
@@ -272,7 +272,7 @@ class PruebaEstaPC(ConCopia):
         self.assertEqual((visto, self.globos), (("a", 7), []))
         r.update(n=8, eventos=[*r["eventos"], {"n": 8, "tipo": "cayo", "dato": ""}])
         self.A.mostrar_nuevos(visto)
-        self.assertEqual((self.globos, set(pedidos)), ([("BlockHost", "The server crashed.")], {"/api/avisos/eventos"}))
+        self.assertEqual((self.globos, set(pedidos)), ([("BlockDeck", "The server crashed.")], {"/api/avisos/eventos"}))
         self.assertEqual(self.A.una_vuelta({}), {})          # vigila la otra PC, no esta
 
     def test_sin_nadie_que_quiera_avisos_no_se_mira_nada(self):
@@ -282,7 +282,7 @@ class PruebaEstaPC(ConCopia):
 
     def test_probar(self):
         self.A.usar_avisos_pc({"probar": True, "idioma": "en"})
-        self.assertEqual(self.globos, [("BlockHost", "This is how BlockHost notices will reach you.")])
+        self.assertEqual(self.globos, [("BlockDeck", "This is how BlockDeck notices will reach you.")])
 
 
 @unittest.skipUnless(os.name == "nt", "el globo de Windows")

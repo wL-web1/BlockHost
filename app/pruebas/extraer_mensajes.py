@@ -30,11 +30,11 @@ NO_SON = [re.compile(p) for p in (
     r"^\s*(sh|sudo|systemctl|python3|cd|set|if|for|mv|cp|rm|kill|renice|bash|mkdir|env|netsh|Get-|Start-|say|ban|execute|tellraw|"
     r"whitelist|gamerule|kick|printf|setsid|DEBIAN|ufw|INPUT|mspt|x64)\b",
     r"&&|\$\(|\$\{?[A-Za-z_]|2>/dev/null|\[Unit\]|\[Service\]|\[Desktop Entry\]|^#|</?\w+>|\{q\(|^=====|Remove-Item",
-    r"^(BlockHost|Mozilla|Java)/|https?://\S+$|^[A-Z]:\\|^/|\.(exe|py|tar\.gz|service|json|jar|zip)$",
+    r"^(BlockDeck|Mozilla|Java)/|https?://\S+$|^[A-Z]:\\|^/|\.(exe|py|tar\.gz|service|json|jar|zip)$",
     r"^[A-Z][A-Za-z]+(-[A-Za-z]+)+$",                       # cabeceras: Content-Type
     r"^(incorrect password|try again)$",                    # lo que contesta sudo
     r"^(espera|ocupado)$|^(active|inactive|failed) \(",          # codigos entre PCs y estados de systemd
-    r"NOPASSWD:|^(rich-rule=)?rule family=|^source address=|^(text|image|application)/|max-age=|^BlockHost (Minecraft|Agente|otra casa|consola interna|\()|^Uso: |tipo NBT|^varint ",
+    r"NOPASSWD:|^(rich-rule=)?rule family=|^source address=|^(text|image|application)/|max-age=|^Block(Host|Deck) (Minecraft|Agente|otra casa|consola interna|respaldos$|\()|^Uso: |tipo NBT|^varint ",
     r"^\s*\W*(CPU|RAM|Temperatura max|Disco|Red|Reparto|Log|Mods|MOTD|TPS|EN LINEA|FUERA DE LINEA)\b.*[:|(]",
 )]
 # privacidad.py: lo que busca en los registros. reporte.py: el archivo que lee quien ayuda (siempre en espanol)

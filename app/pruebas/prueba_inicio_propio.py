@@ -191,7 +191,7 @@ class PruebaAvisos(pi.ConNavegador):
             for ruta in ("/api/avisos", "/api/botones"):
                 panel.fallar(ruta, 404, "no encontrado")
             pi.andar(g, ajuste("avisos"))
-            self.assertIn("Actualiza BlockHost en esa PC", g.p.locator(".cat-panel[data-cat=avisos]").inner_text())
+            self.assertIn("Actualiza BlockDeck en esa PC", g.p.locator(".cat-panel[data-cat=avisos]").inner_text())
             self.assertEqual(g.problemas(), [])
 
 

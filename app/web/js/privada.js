@@ -1,8 +1,8 @@
-/* Ayudantes -> "Desde otra casa": entrar por una red privada (Tailscale). BlockHost no la instala ni la toca: solo dice que falta */
+/* Ayudantes -> "Desde otra casa": entrar por una red privada (Tailscale). BlockDeck no la instala ni la toca: solo dice que falta */
 "use strict";
 
 const Privada = {
-  // la fila de Ayudantes; null si no se puede saber (un BlockHost de antes)
+  // la fila de Ayudantes; null si no se puede saber (un BlockDeck de antes)
   async fila() {
     const hay = sesionInfo.agente || estaPCDaCodigos();
     const d = hay ? await api("/api/agente/privada").catch(() => null) : { activa: false };
@@ -36,7 +36,7 @@ const Privada = {
       ["Entra con tu cuenta", "Abre Tailscale en esa PC y entra. Si no tienes cuenta, ahí mismo la creas.", null, !!d.conectado],
       ["Comparte esa PC con tu ayudante", "En el menú de esa PC toca Share y luego Copy invite link. Mándaselo solo a él: vale una vez, por 30 días.", enlace("Ver mis PCs en Tailscale", "compartir")],
       ["Tu ayudante instala Tailscale y abre ese enlace", "Lo hace en su PC. Compartir así no te deja entrar a la suya."],
-      ["Dale una invitación", "En su BlockHost toca Tengo una invitación y escribe el código.", boton("Agregar otra PC", "mas", "mini", () => $("#modal").cerrar("invitar"))],
+      ["Dale una invitación", "En su BlockDeck toca Tengo una invitación y escribe el código.", boton("Agregar otra PC", "mas", "mini", () => $("#modal").cerrar("invitar"))],
     ].map(([titulo, texto, accion, hecho], i) => el("li", { class: "paso-tunel" + (hecho ? " hecho" : "") },
       el("span", { class: "paso-num", "aria-hidden": "true" }, hecho ? ico("check") : String(i + 1)),
       el("div", { class: "columna" }, el("span", { class: "pc-nombre" }, el("b", {}, titulo), hecho === undefined ? null : el("span", { class: "pill " + (hecho ? "ok" : "aviso") }, hecho ? "Listo" : "Falta")),

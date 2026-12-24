@@ -2,14 +2,14 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<title>BlockHost</title>
+<title>BlockDeck</title>
 <link rel="icon" type="image/png" href="/icono.png">
 <link rel="stylesheet" href="/app.css">
 </head>
 <body class="oscuro">
 
 <!-- inicio: una pregunta ("¿Donde esta tu servidor?") y sus pasos; con servidores guardados, la lista -->
-<main class="pantalla-login oculto" id="pantallaBienvenida" aria-label="Entrar a BlockHost">
+<main class="pantalla-login oculto" id="pantallaBienvenida" aria-label="Entrar a BlockDeck">
   <div class="login bienvenida inicio">
     <!-- tus servidores (si ya hay): cada fila es un boton Entrar; Olvidar va despues -->
     <section class="bv-paso oculto" id="bvLista" data-paso="lista" aria-labelledby="bvListaTit">
@@ -37,11 +37,11 @@
       <p class="centro bv-avanzado"><button type="button" class="btn gris" id="bvInvitacion" data-ico-btn="llave">Tengo una invitación</button></p>
       <div class="pie-login oculto" id="bvPiePregunta"><button type="button" class="btn gris mini volver" data-volver="lista">Volver</button></div>
     </section>
-    <!-- en otra PC: ¿ya tiene BlockHost? -->
+    <!-- en otra PC: ¿ya tiene BlockDeck? -->
     <section class="bv-paso oculto" id="bvOtra" data-paso="otra" aria-labelledby="bvOtraTit">
       <div class="login-cab">
         <img src="/icono.png" alt="" width="40" height="40">
-        <h1 id="bvOtraTit" tabindex="-1">¿Esa PC ya tiene BlockHost?</h1>
+        <h1 id="bvOtraTit" tabindex="-1">¿Esa PC ya tiene BlockDeck?</h1>
       </div>
       <div class="bv-tarjetas">
         <button type="button" class="bv-tarjeta" id="bvSi" data-ico="check"><b>Sí</b><span>Escribe su código</span></button>
@@ -50,11 +50,11 @@
       <p class="centro bv-avanzado"><button type="button" class="enlace-btn" id="bvIP">Entrar con IP y contraseña</button></p>
       <div class="pie-login"><button type="button" class="btn gris mini volver" data-volver="pregunta">Volver</button></div>
     </section>
-    <!-- en otra PC, sin BlockHost: como instalarlo alla -->
+    <!-- en otra PC, sin BlockDeck: como instalarlo alla -->
     <section class="bv-paso oculto" id="bvInstalar" data-paso="instalar" aria-labelledby="bvInstalarTit">
       <div class="login-cab">
         <img src="/icono.png" alt="" width="40" height="40">
-        <h1 id="bvInstalarTit" tabindex="-1">Instala BlockHost en esa PC</h1>
+        <h1 id="bvInstalarTit" tabindex="-1">Instala BlockDeck en esa PC</h1>
         <p class="muted">Después ábrelo allá.</p>
       </div>
       <div class="bv-sistema">
@@ -67,7 +67,7 @@
       <div class="bv-sistema">
         <h2 class="bv-etq">Linux</h2>
         <p class="muted peq">Pega esto en la terminal de esa PC:</p>
-        <div class="bv-comando"><code id="bvComando">case $(uname -m) in aarch64|arm64) a=arm64;; *) a=x86_64;; esac; wget -qO- https://github.com/wL-web1/BlockHost/releases/latest/download/BlockHost-linux-$a.tar.gz | tar xz &amp;&amp; ./BlockHost/app/BlockHost --servidor</code>
+        <div class="bv-comando"><code id="bvComando">case $(uname -m) in aarch64|arm64) a=arm64;; *) a=x86_64;; esac; wget -qO- https://github.com/wL-web1/BlockHost/releases/latest/download/BlockDeck-linux-$a.tar.gz | tar xz &amp;&amp; ./BlockDeck/app/BlockDeck --servidor</code>
           <button type="button" class="btn gris mini" id="bvCopiar" data-ico-btn="copiar">Copiar</button></div>
       </div>
       <button type="button" class="btn grande" id="bvInstalado">Ya lo instalé</button>
@@ -92,7 +92,7 @@
     <p class="error" id="pinError" role="alert"></p>
     <button type="submit" class="btn grande" id="pinBtn">Entrar</button>
     <p class="centro"><button type="button" class="enlace-btn" id="pinOlvido">Olvidé mi PIN</button></p>
-    <p class="muted peq oculto" id="pinAyuda">Cierra BlockHost, borra el archivo pin.json de su carpeta de datos y ábrelo otra vez. Tu servidor sigue igual.</p>
+    <p class="muted peq oculto" id="pinAyuda">Cierra BlockDeck, borra el archivo pin.json de su carpeta de datos y ábrelo otra vez. Tu servidor sigue igual.</p>
   </form>
 </main>
 
@@ -144,7 +144,7 @@
 
 <div class="app oculto" id="app">
   <nav class="riel" id="menu" aria-label="Secciones">
-    <img class="riel-logo" src="/icono.png" alt="BlockHost" width="36" height="36">
+    <img class="riel-logo" src="/icono.png" alt="BlockDeck" width="36" height="36">
     <button type="button" data-pag="instalar" data-ico="descarga" class="oculto" id="menuInstalar" aria-label="Instalar servidor"><span class="tip" aria-hidden="true">Instalar servidor</span></button>
   </nav>
 
@@ -152,7 +152,7 @@
     <header class="barra-sup">
       <h1 id="tituloPag" tabindex="-1">Inicio</h1>
       <span class="espacio"></span>
-      <button type="button" class="info info-btn" id="buscarTodo" title="Buscar en BlockHost (Ctrl+K)" aria-label="Buscar en BlockHost" aria-keyshortcuts="Control+K"></button>
+      <button type="button" class="info info-btn" id="buscarTodo" title="Buscar en BlockDeck (Ctrl+K)" aria-label="Buscar en BlockDeck" aria-keyshortcuts="Control+K"></button>
       <button type="button" class="info info-btn" id="infoConexion" title="Cambiar de servidor"></button>
       <span class="info" id="infoHora"></span>
       <span id="estadoSrv"></span>

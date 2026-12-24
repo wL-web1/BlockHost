@@ -2,8 +2,8 @@
 
 Cada "programa" es una copia propia de servidor.py con su carpeta de datos (LOCALAPPDATA/USERPROFILE
 temporales), igual que si fueran procesos distintos:
-  - A ventana: la ventana de BlockHost en la PC del servidor (pulsa "activar" y luego "quitar").
-  - A agente:  `BlockHost --agente` de la PC del servidor (TLS en 127.0.0.1 + respuesta a busquedas).
+  - A ventana: la ventana de BlockDeck en la PC del servidor (pulsa "activar" y luego "quitar").
+  - A agente:  `BlockDeck --agente` de la PC del servidor (TLS en 127.0.0.1 + respuesta a busquedas).
   - B ventana: la otra PC (empareja por codigo buscando en la red y maneja el servidor).
 Sin cambios reales en el sistema: el firewall y el arranque con Windows son falsos, el descubrimiento usa
 un puerto UDP al azar solo hacia 127.0.0.1 y el servidor de Minecraft es falso (se anota el "start").
@@ -83,7 +83,7 @@ class PruebaDosPCs(unittest.TestCase):
             p.stop()
         shutil.rmtree(self.tmp, ignore_errors=True)
 
-    # ---------- PC A: lo que haria Windows y `BlockHost --agente` ----------
+    # ---------- PC A: lo que haria Windows y `BlockDeck --agente` ----------
     def _winsrv_falso(self):
         prueba = self
 

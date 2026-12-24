@@ -98,4 +98,4 @@ def sin_causa(crash):
         return {"id": "crash", "nivel": "mal", "titulo": "Minecraft se cerró de golpe", "texto": "Su informe dice que puede ser culpa de: " + ", ".join(mods) + ".", **linea,
                 "arreglo": {"ir": "contenido/mods", "texto": "Ir a Mods"}}
     return {"id": "desconocido", "nivel": "aviso", "titulo": "Minecraft se cerró y no reconocemos la causa",
-            "texto": "El registro no coincide con ningún problema que BlockHost conozca, así que no vamos a adivinar. Copia el informe y pégalo donde pidas ayuda: ya no lleva IPs ni contraseñas.", **linea}
+            "texto": "El registro no coincide con ningún problema que BlockDeck conozca, así que no vamos a adivinar. Copia el informe y pégalo donde pidas ayuda: ya no lleva IPs ni contraseñas.", **linea}

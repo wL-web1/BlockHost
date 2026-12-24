@@ -28,7 +28,7 @@
 !/app/pruebas/
 
 /build/*
-!/build/BlockHost.spec
+!/build/BlockDeck.spec
 !/build/empaquetar.py
 !/build/instalador.iss
 !/build/instalar.sh

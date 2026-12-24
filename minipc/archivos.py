@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""BlockHost - ver y cambiar a mano los archivos de configuracion de la carpeta del servidor (modo experto).
+"""BlockDeck - ver y cambiar a mano los archivos de configuracion de la carpeta del servidor (modo experto).
 
   lista                  los que se pueden abrir (JSON)
   leer RUTA              su texto, con las contrasenas tapadas, y su huella
@@ -65,7 +65,7 @@ def _archivo(srv, ruta):
     if any(p in ("", ".", "..") or p != p.rstrip(". ") or RESERVADOS.fullmatch(p) or re.search(r'[\\:*?"<>|\x00-\x1f]', p) for p in partes):
         raise ValueError(NO_SE_PUEDE)
     if partes[-1].lower() == "eula.txt":
-        raise ValueError("Las reglas de uso de Minecraft no se aceptan aquí. BlockHost te las muestra al prender el servidor.")
+        raise ValueError("Las reglas de uso de Minecraft no se aceptan aquí. BlockDeck te las muestra al prender el servidor.")
     completa = os.path.join(srv, *partes)
     if not _nombre_sirve(partes[-1]) or not _carpeta_sirve(srv, partes[:-1]):
         raise ValueError(NO_SE_PUEDE)
@@ -312,7 +312,7 @@ def _sin_tocar_lo_de_blockhost(antes, ahora):
     a, b = _props(antes), _props(ahora)
     for k in sorted({*a, *b}):
         if DE_BLOCKHOST.fullmatch(k) and a.get(k) != b.get(k):
-            raise ValueError(f"BlockHost usa {k} para manejar el servidor. Déjalo como estaba y prueba otra vez.")
+            raise ValueError(f"BlockDeck usa {k} para manejar el servidor. Déjalo como estaba y prueba otra vez.")
 
 
 # ---------------------------------------------------------------- copias para deshacer
@@ -410,7 +410,7 @@ def main(a):
         return guardar(p, d if isinstance(d, dict) else {})
     if len(a) == 3 and a[0] == "deshacer":
         return deshacer(p, a[1], a[2])
-    raise ValueError("BlockHost no conoce esa opción. Actualízalo en todas tus PCs.")
+    raise ValueError("BlockDeck no conoce esa opción. Actualízalo en todas tus PCs.")
 
 
 if __name__ == "__main__":

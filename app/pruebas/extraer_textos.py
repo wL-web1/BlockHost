@@ -241,14 +241,14 @@ def claves_de(archivo):
 
 
 def lista():
-    """{idioma: nombre} de la LISTA de idiomas.js: los que ofrece BlockHost."""
+    """{idioma: nombre} de la LISTA de idiomas.js: los que ofrece BlockDeck."""
     with open(os.path.join(WEB, "idiomas.js"), encoding="utf-8") as f:
         dentro = re.search(r"const LISTA = \{(.*?)\};", f.read(), re.S).group(1)
     return dict(re.findall(r'(\w+): "([^"]+)"', dentro))
 
 
 def traducidos():
-    """Todos menos el espanol, que es en el que esta escrito BlockHost."""
+    """Todos menos el espanol, que es en el que esta escrito BlockDeck."""
     return [i for i in lista() if i != "es"]
 
 

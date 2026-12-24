@@ -1,5 +1,5 @@
 #!/bin/bash
-# BlockHost - mejoras de seguridad del servidor.
+# BlockDeck - mejoras de seguridad del servidor.
 # Ejecutar en el servidor:  ~/BlockHost/seguridad.sh
 set -e
 

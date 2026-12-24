@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""BlockHost en Windows - el servidor se apaga si nadie juega y se prende cuando alguien quiere entrar.
+"""BlockDeck en Windows - el servidor se apaga si nadie juega y se prende cuando alguien quiere entrar.
 
 Es el mismo despertador de Linux (despertador.py), pero aqui lo mueve el vigilante (winsrv.py guardian) y no systemd.
 Sus archivos estan en los datos del servidor: despertador-estado.json, dormido.json y soltar-puerto.

@@ -37,7 +37,7 @@ const TodosLosAjustes = {
   },
   fila(a) {
     const [, conocido, tipo] = AJUSTES_INFO.find(([k]) => k === a.clave) || [];
-    const nota = a.fijo ? "BlockHost lo cambia en otra pantalla" : NOTAS_AJUSTE[a.clave];
+    const nota = a.fijo ? "BlockDeck lo cambia en otra pantalla" : NOTAS_AJUSTE[a.clave];
     let ctl = el("span", { class: "ctl-dato", "data-no-tr": "" }, a.valor || "—");
     if (!a.fijo) {
       ctl = this.control(a, tipo, conocido || a.clave);

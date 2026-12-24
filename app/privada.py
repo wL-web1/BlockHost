@@ -1,6 +1,6 @@
 """Ayudar desde otra casa por una red privada (Tailscale): nada queda abierto a internet.
 
-BlockHost no maneja esa red: solo pregunta al programa si esta lista, que direccion tiene esta PC y que otras hay.
+BlockDeck no maneja esa red: solo pregunta al programa si esta lista, que direccion tiene esta PC y que otras hay.
 Con el interruptor apagado, lo que llega por ahi se corta sin leerlo. No importa `servidor`: lo usa el agente.
 """
 import ipaddress

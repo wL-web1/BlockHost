@@ -1,4 +1,4 @@
-"""Actualizaciones de BlockHost (GitHub Releases)."""
+"""Actualizaciones de BlockDeck (GitHub Releases)."""
 import hashlib
 import json
 import os
@@ -13,12 +13,14 @@ import urllib.request
 import diario
 import firma
 import perfil
-from nucleo import ASSET_WINDOWS, BASE, DATOS, LOCK_F, LOG_F, RAIZ, REPO, SISTEMA, VERSION, anotar, cargar, guardar
+from nucleo import ASSET_WINDOWS, BASE, DATOS, LOCK_F, LOG_F, RAIZ, REPO, REPOS, SISTEMA, VERSION, anotar, cargar, guardar
 from sesiones import SESION, _agente_local, _winsrv
 from ventanas import ES_VENTANA
 
 
 _ACT = {"hora": 0, "info": None}
+# el paquete trae los dos: el segundo es una copia para los accesos directos y permisos de quien lo tenia como BlockHost
+EXES = ("BlockDeck.exe", "BlockHost.exe")
 
 
 def _version_tupla(v):
@@ -27,12 +29,12 @@ def _version_tupla(v):
 
 
 MAX_JSON = 2 << 20           # lo que dice GitHub de una version (con sus notas)
-MAX_PAQUETE = 400 << 20      # un paquete de BlockHost pesa unos 40 MB
+MAX_PAQUETE = 400 << 20      # un paquete de BlockDeck pesa unos 40 MB
 
 
 def _github(url, binario=False, timeout=20, maximo=MAX_JSON):
     """Lo que contesta GitHub, sin leer mas de `maximo` bytes: una respuesta sin fin no llena la memoria."""
-    req = urllib.request.Request(url, headers={"User-Agent": "BlockHost/" + VERSION, "Accept": "application/vnd.github+json"})
+    req = urllib.request.Request(url, headers={"User-Agent": "BlockDeck/" + VERSION, "Accept": "application/vnd.github+json"})
     with urllib.request.urlopen(req, timeout=timeout) as r:
         datos = r.read(maximo + 1)
     if len(datos) > maximo:
@@ -59,7 +61,7 @@ def buscar_actualizacion(forzar=False):
         rel = _github(f"https://api.github.com/repos/{REPO}/releases/latest")
         nueva = str(rel.get("tag_name") or "").lstrip("vV")
         info.update(nueva=nueva, notas=str(rel.get("body") or "")[:2000])
-        if str(rel.get("html_url") or "").startswith(f"https://github.com/{REPO}/"):
+        if str(rel.get("html_url") or "").startswith(tuple(f"https://github.com/{r}/" for r in REPOS)):
             info["url"] = rel["html_url"]
         assets = {a.get("name"): a.get("browser_download_url") for a in rel.get("assets") or [] if isinstance(a, dict)}
         # sin firmar todavia (build/firmar.py) es como si no estuviera publicada
@@ -78,7 +80,7 @@ def buscar_actualizacion(forzar=False):
 
 
 def _script_actualizar(pid, raiz_nueva, base, raiz, exe, relanzar=None, agente_vivo=False, log=None):
-    """Texto del .ps1 que cambia los archivos cuando BlockHost se cierra y lo vuelve a abrir.
+    """Texto del .ps1 que cambia los archivos cuando BlockDeck se cierra y lo vuelve a abrir.
     Antes guarda la version que habia: si no se pueden copiar los archivos o la nueva no arranca, la deja como estaba."""
     q = lambda t: "'" + str(t).replace("'", "''") + "'"
     # relanzar: argumentos del agente (--agente) o de la ventana (--seccion x); agente_vivo: tambien se vuelve a abrir el agente
@@ -88,14 +90,16 @@ def _script_actualizar(pid, raiz_nueva, base, raiz, exe, relanzar=None, agente_v
         abrir = f"Start-Process -FilePath {q(exe)}\n"
     if agente_vivo:
         abrir += f"Start-Process -FilePath {q(exe)} -ArgumentList @('--agente')\n"
+    nombres = " or ".join(f"Name='{n}'" for n in EXES)
+    de_aqui = " -or ".join(f"$_.ExecutablePath -eq {q(exe[:-len(os.path.basename(exe))] + n)}" for n in EXES)
     anterior = os.path.join(os.path.dirname(raiz_nueva.rstrip("\\/")), "anterior")
     return f"""$ErrorActionPreference = 'SilentlyContinue'
 function Nota($t) {{ Add-Content -LiteralPath {q(log or LOG_F)} -Encoding UTF8 -Value ((Get-Date -Format 'yyyy-MM-dd HH:mm:ss') + '  ' + $t) }}
 # robocopy: 8 o mas = fallo
 function Copiar($de, $a) {{ robocopy $de $a /MIR /R:10 /W:1 /NFL /NDL /NJH /NJS | Out-Null; return $LASTEXITCODE -lt 8 }}
-# todo BlockHost.exe de esta carpeta (agente, vigilante, otra ventana) tiene los archivos abiertos: se cierra
+# todo BlockDeck.exe de esta carpeta (agente, vigilante, otra ventana) tiene los archivos abiertos: se cierra
 function Parar {{
-  Get-CimInstance Win32_Process -Filter "Name='BlockHost.exe'" | Where-Object {{ $_.ExecutablePath -eq {q(exe)} }} | ForEach-Object {{ Stop-Process -Id $_.ProcessId -Force }}
+  Get-CimInstance Win32_Process -Filter "{nombres}" | Where-Object {{ {de_aqui} }} | ForEach-Object {{ Stop-Process -Id $_.ProcessId -Force }}
   Start-Sleep -Seconds 1
 }}
 function Arranca {{
@@ -108,7 +112,7 @@ Wait-Process -Id {pid} -Timeout 60
 Start-Sleep -Seconds 1
 # un respaldo o una instalacion a la mitad: se les deja terminar, hasta 10 minutos
 $limite = (Get-Date).AddMinutes(10)
-while ((Get-Date) -lt $limite -and (Get-CimInstance Win32_Process -Filter "Name='BlockHost.exe'" | Where-Object {{ $_.ExecutablePath -eq {q(exe)} -and $_.CommandLine -match '--script\\W+(respaldo|instalar_servidor|mundos_mods)\\.py' }})) {{ Start-Sleep -Seconds 2 }}
+while ((Get-Date) -lt $limite -and (Get-CimInstance Win32_Process -Filter "{nombres}" | Where-Object {{ ({de_aqui}) -and $_.CommandLine -match '--script\\W+(respaldo|instalar_servidor|mundos_mods)\\.py' }})) {{ Start-Sleep -Seconds 2 }}
 Parar
 $bien = $false
 if (-not (Copiar {q(base)} {q(anterior)})) {{ Nota 'la actualizacion no se aplico: no se pudo guardar la version anterior' }}
@@ -120,7 +124,7 @@ else {{
   if (-not $bien) {{
     Parar
     if (Copiar {q(anterior)} {q(base)}) {{ Nota 'la actualizacion fallo: se dejo la version anterior' }}
-    else {{ Nota 'la actualizacion fallo y no se pudo dejar la version anterior: reinstala BlockHost'; exit 1 }}
+    else {{ Nota 'la actualizacion fallo y no se pudo dejar la version anterior: reinstala BlockDeck'; exit 1 }}
   }}
 }}
 Remove-Item -LiteralPath {q(anterior)} -Recurse -Force
@@ -129,7 +133,7 @@ Remove-Item -LiteralPath {q(anterior)} -Recurse -Force
 
 
 # La ventana baja la version nueva sola (segundo plano) y la deja en DATOS/actualizacion con listo.json.
-# Se aplica con "Reiniciar para actualizar" o la proxima vez que se abre BlockHost. El agente sigue con
+# Se aplica con "Reiniciar para actualizar" o la proxima vez que se abre BlockDeck. El agente sigue con
 # instalar_actualizacion (usa el paquete ya bajado si es el mismo). Un cerrojo evita que dos procesos lo toquen a la vez.
 _DESC = {"descargando": False, "lista": False, "error": None, "intentado": None}
 _DESC_LOCK = threading.Lock()
@@ -152,7 +156,7 @@ def poner_actualiza_sola(si):
     if not isinstance(si, bool):
         raise ValueError("Falta decir si se actualiza sola o no.")
     guardar(_auto_f(), {"sola": si})
-    return 0, "BlockHost se actualiza solo." if si else "BlockHost ya no se actualiza solo. Te avisa cuando haya una versión nueva."
+    return 0, "BlockDeck se actualiza solo." if si else "BlockDeck ya no se actualiza solo. Te avisa cuando haya una versión nueva."
 
 
 def _carpeta_act():
@@ -220,7 +224,7 @@ def _paquete_actual():
 
 
 def _se_puede_escribir():
-    """Hay que poder escribir donde esta instalado BlockHost (en Linux se cambia la carpeta entera)."""
+    """Hay que poder escribir donde esta instalado BlockDeck (en Linux se cambia la carpeta entera)."""
     try:
         destino = _destino_linux() if SISTEMA == "linux" else RAIZ
         prueba = os.path.join(destino, ".blockhost-prueba")
@@ -270,15 +274,15 @@ def _descargar_paquete(info):
     assets = info.get("assets") or _ACT.get("assets") or {}
     paquete = _paquete_actual()
     url, url_firma = assets.get(paquete), assets.get(firma.ARCHIVO)
-    if not all(str(u).startswith(f"https://github.com/{REPO}/releases/download/") for u in (url, url_firma)):
-        raise RuntimeError("La descarga no viene de la página de BlockHost. No se cambió nada.")
+    if not all(str(u).startswith(tuple(f"https://github.com/{r}/releases/download/" for r in REPOS)) for u in (url, url_firma)):
+        raise RuntimeError("La descarga no viene de la página de BlockDeck. No se cambió nada.")
     carpeta = _carpeta_act()
     shutil.rmtree(carpeta, ignore_errors=True)
     os.makedirs(carpeta)
     firmado = _github(url_firma, binario=True, maximo=firma.MAX_BYTES)
     esperado = firma.comprobar(firmado, info["nueva"]).get(paquete)      # antes de bajar 40 MB
     if not esperado:
-        raise firma.FirmaMala("La versión nueva no tiene la firma de BlockHost. No se instaló.")
+        raise firma.FirmaMala("La versión nueva no tiene la firma de BlockDeck. No se instaló.")
     parar = _mantener_cerrojo_act()       # una descarga lenta no debe parecer un cerrojo abandonado
     try:
         datos = _github(url, binario=True, timeout=300, maximo=MAX_PAQUETE)
@@ -364,14 +368,14 @@ def info_actualizacion(forzar):
 
 
 def instalar_actualizacion(relanzar=None):
-    """Baja la version nueva (o usa la ya bajada), comprueba su huella (sha256) y cierra BlockHost para cambiar los archivos."""
+    """Baja la version nueva (o usa la ya bajada), comprueba su huella (sha256) y cierra BlockDeck para cambiar los archivos."""
     info = buscar_actualizacion(forzar=True)
     if not info["hay"]:
         raise ValueError("Ya tienes la versión más nueva.")
     if not info["puede_instalar"]:
-        raise ValueError("Esta versión se actualiza a mano: descárgala desde la página de BlockHost.")
+        raise ValueError("Esta versión se actualiza a mano: descárgala desde la página de BlockDeck.")
     if not _se_puede_escribir():
-        raise RuntimeError("BlockHost está en una carpeta protegida y no se puede actualizar solo. Descarga la versión nueva a mano.")
+        raise RuntimeError("BlockDeck está en una carpeta protegida y no se puede actualizar solo. Descarga la versión nueva a mano.")
     if not _tomar_cerrojo_act():
         raise RuntimeError("Ya se está preparando una actualización. Prueba otra vez en unos minutos.")
     try:
@@ -448,10 +452,10 @@ def _preparar_windows(listo, relanzar, args_ventana):
                 raise RuntimeError("La actualización llegó dañada. Prueba otra vez más tarde.")
         z.extractall(nuevo)
     raiz_nueva = next((os.path.join(nuevo, d) for d in [""] + os.listdir(nuevo)
-                       if os.path.isfile(os.path.join(nuevo, d, "app", "BlockHost.exe"))), None)
+                       if os.path.isfile(os.path.join(nuevo, d, "app", "BlockDeck.exe"))), None)
     if not raiz_nueva:
-        raise RuntimeError("A la actualización le falta BlockHost.exe. Prueba otra vez más tarde.")
-    exe = os.path.join(BASE, "BlockHost.exe")
+        raise RuntimeError("A la actualización le falta BlockDeck.exe. Prueba otra vez más tarde.")
+    exe = os.path.join(BASE, next((n for n in EXES if n.lower() == os.path.basename(sys.executable).lower()), EXES[0]))          # el que ya usaba
     script = os.path.join(carpeta, "actualizar.ps1")
     agente_vivo = relanzar is None and _agente_local() is not None
     with open(script, "w", encoding="utf-8-sig") as f:
@@ -461,9 +465,9 @@ def _preparar_windows(listo, relanzar, args_ventana):
 
 
 def _aplicar_paquete(listo, relanzar=None, seccion=None, al_abrir=False):
-    """Lanza el script que cambia los archivos con el paquete `listo` (ya verificado) y cierra este BlockHost.
+    """Lanza el script que cambia los archivos con el paquete `listo` (ya verificado) y cierra este BlockDeck.
     relanzar: argumentos del agente (None = es la ventana). al_abrir: la ventana aun no se abrio; quien llama sale.
-    El cambio de archivos cierra a la fuerza todo BlockHost: con un cambio del servidor en curso no se empieza."""
+    El cambio de archivos cierra a la fuerza todo BlockDeck: con un cambio del servidor en curso no se empieza."""
     with diario.operacion():
         return _lanzar_cambio_de_archivos(listo, relanzar, seccion, al_abrir)
 
@@ -474,18 +478,18 @@ def _lanzar_cambio_de_archivos(listo, relanzar, seccion, al_abrir):
     if SISTEMA == "linux":
         return _instalar_linux(listo["ruta"], listo["sha256"], listo["version"], relanzar, args_ventana, al_abrir)
     script = _preparar_windows(listo, relanzar, args_ventana)
-    anotar(f"actualizando BlockHost {VERSION} -> {listo['version']}")
+    anotar(f"actualizando BlockDeck {VERSION} -> {listo['version']}")
     try:
         w = _winsrv()
         for p in perfil.todos():
-            w.parar_guardian(p)           # usan BlockHost.exe: hay que soltarlo para poder cambiarlo
+            w.parar_guardian(p)           # usan BlockDeck.exe: hay que soltarlo para poder cambiarlo
     except Exception:
         pass
     subprocess.Popen(["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-WindowStyle", "Hidden", "-File", script],
                      creationflags=0x00000008 | 0x00000200 | 0x08000000, close_fds=True)
     if not al_abrir:
         _salir_pronto(relanzar)
-    return 0, f"Actualizando a la versión {listo['version']}. BlockHost se cierra y se vuelve a abrir solo."
+    return 0, f"Actualizando a la versión {listo['version']}. BlockDeck se cierra y se vuelve a abrir solo."
 
 
 def _salir_pronto(relanzar):
@@ -501,7 +505,7 @@ def _salir_pronto(relanzar):
 
 
 def _destino_linux():
-    """Carpeta que se actualiza: la copia fija (~/.local/share/BlockHost) si existe; si no, donde corre BlockHost."""
+    """Carpeta que se actualiza: la copia fija (~/.local/share/BlockDeck) si existe; si no, donde corre BlockDeck."""
     import actualizar_linux
     return actualizar_linux.CASA_APP if os.path.isdir(actualizar_linux.CASA_APP) else RAIZ
 
@@ -513,10 +517,10 @@ def _instalar_linux(tar, sha, nueva, relanzar, args_ventana=(), al_abrir=False):
     script = os.path.join(os.path.dirname(tar), "actualizar.sh")
     with open(script, "w", encoding="utf-8", newline="\n") as f:
         f.write(actualizar_linux.script(tar, sha, _destino_linux(), relanzar is None, agente, LOG_F, args_ventana))
-    anotar(f"actualizando BlockHost {VERSION} -> {nueva}")
+    anotar(f"actualizando BlockDeck {VERSION} -> {nueva}")
     if not actualizar_linux.lanzar(script):
         anotar("no se pudo iniciar el script de actualizacion")
         raise RuntimeError("No se pudo empezar la actualización. Prueba otra vez más tarde.")
     if not al_abrir:
         _salir_pronto(relanzar)
-    return 0, f"Actualizando a la versión {nueva}. BlockHost se cierra y se vuelve a abrir solo."
+    return 0, f"Actualizando a la versión {nueva}. BlockDeck se cierra y se vuelve a abrir solo."

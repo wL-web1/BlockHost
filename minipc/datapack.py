@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""BlockHost - datapacks de cada mundo: verlos, agregarlos, activarlos, desactivarlos y quitarlos.
+"""BlockDeck - datapacks de cada mundo: verlos, agregarlos, activarlos, desactivarlos y quitarlos.
 
   formato                       que numero de datapack pide este servidor (JSON)
   ver MUNDO                     los de ese mundo, y los que trae el servidor
@@ -482,7 +482,7 @@ def main(a):
         return {"mensaje": estado(srv, a[1], a[2], a[3] == "si")}
     if len(a) == 3 and a[0] == "quitar":
         return {"mensaje": quitar(srv, a[1], a[2])}
-    raise ValueError("BlockHost no conoce esa opción. Actualízalo en todas tus PCs.")
+    raise ValueError("BlockDeck no conoce esa opción. Actualízalo en todas tus PCs.")
 
 
 if __name__ == "__main__":

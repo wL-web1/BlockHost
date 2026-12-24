@@ -1,4 +1,4 @@
-"""Descubrimiento de PCs con BlockHost en la red local (UDP).
+"""Descubrimiento de PCs con BlockDeck en la red local (UDP).
 
 No importa `servidor`: quien lo usa le pasa lo que necesita.
 """

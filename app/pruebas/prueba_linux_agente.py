@@ -42,7 +42,7 @@ class FalsaApp:
 
 
 def paquete(base):
-    for sub, nombre in (("app", "BlockHost"), ("app", "icono.png"), ("minipc", "instalar_agente.py")):
+    for sub, nombre in (("app", "BlockDeck"), ("app", "icono.png"), ("minipc", "instalar_agente.py")):
         os.makedirs(os.path.join(base, sub), exist_ok=True)
         with open(os.path.join(base, sub, nombre), "w") as f:
             f.write("x")
@@ -53,7 +53,7 @@ class Base(unittest.TestCase):
     def setUp(self):
         self.d = tempfile.TemporaryDirectory()
         self.addCleanup(self.d.cleanup)
-        self.casa = os.path.join(self.d.name, "casa", "BlockHost")
+        self.casa = os.path.join(self.d.name, "casa", "BlockDeck")
         os.makedirs(os.path.dirname(self.casa))
         self.pm = mock.patch.object(L, "CASA_APP", self.casa)
         self.pm.start()
@@ -61,13 +61,13 @@ class Base(unittest.TestCase):
         env = mock.patch.dict(os.environ, {"HOME": os.path.join(self.d.name, "casa"), "USERPROFILE": os.path.join(self.d.name, "casa")})
         env.start()
         self.addCleanup(env.stop)
-        self.origen = paquete(os.path.join(self.d.name, "Descargas", "Mis cosas ñ", "BlockHost"))
+        self.origen = paquete(os.path.join(self.d.name, "Descargas", "Mis cosas ñ", "BlockDeck"))
 
 
 class PruebaCopia(Base):
     def test_copiar_a_fijo_atomico(self):
         exe = L.copiar_a_fijo(self.origen)
-        self.assertEqual(exe, os.path.join(self.casa, "app", "BlockHost"))
+        self.assertEqual(exe, os.path.join(self.casa, "app", "BlockDeck"))
         self.assertTrue(os.path.isfile(exe))
         self.assertTrue(os.path.isfile(os.path.join(self.casa, "minipc", "instalar_agente.py")))
         # una copia que falla a la mitad no toca la que ya estaba ni deja restos
@@ -77,7 +77,7 @@ class PruebaCopia(Base):
             with self.assertRaises(OSError):
                 L.copiar_a_fijo(self.origen)
         self.assertTrue(os.path.isfile(os.path.join(self.casa, "marca")))
-        self.assertEqual(os.listdir(os.path.dirname(self.casa)), ["BlockHost"])
+        self.assertEqual(os.listdir(os.path.dirname(self.casa)), ["BlockDeck"])
 
     def test_copiar_a_fijo_reemplaza_y_no_copia_si_ya_es_la_fija(self):
         L.copiar_a_fijo(self.origen)
@@ -86,11 +86,11 @@ class PruebaCopia(Base):
         L.copiar_a_fijo(self.origen)
         self.assertFalse(os.path.exists(os.path.join(self.casa, "marca")))
         with mock.patch.object(L.shutil, "copytree", side_effect=AssertionError("no debia copiar")):
-            self.assertEqual(L.copiar_a_fijo(self.casa), os.path.join(self.casa, "app", "BlockHost"))
+            self.assertEqual(L.copiar_a_fijo(self.casa), os.path.join(self.casa, "app", "BlockDeck"))
 
     def test_desktop_ruta_con_espacios(self):
         exe = L.copiar_a_fijo(self.origen)
-        casa_rara = os.path.join(self.d.name, "casa", "Mis cosas ñ", "BlockHost")
+        casa_rara = os.path.join(self.d.name, "casa", "Mis cosas ñ", "BlockDeck")
         with mock.patch.object(L, "CASA_APP", casa_rara):
             L.copiar_a_fijo(self.origen)
             exe = L.exe_fijo()
@@ -145,7 +145,7 @@ class PruebaActivar(Base):
         self.assertEqual(r["expira_s"], 300)
         self.assertTrue(r["nombre"])
         argv, kw = next(c for c in sudo.llamadas if "--instalar" in c[0])
-        exe = os.path.join(self.casa, "app", "BlockHost")
+        exe = os.path.join(self.casa, "app", "BlockDeck")
         self.assertEqual(argv[:6], ["sudo", "-k", "-S", "-p", "", "/usr/bin/python3"])
         self.assertEqual(argv[6], "-I")
         self.assertEqual(argv[7], os.path.join(self.casa, "minipc", "instalar_agente.py"))
@@ -332,7 +332,7 @@ class PruebaCli(Base):
                 redirect_stdout(out), mock.patch("sys.stderr", new_callable=io.StringIO) as err:
             rc = L.cli(["--servidor"], FalsaApp(self.origen))
         self.assertEqual(rc, 1)
-        self.assertIn("No uses sudo: escribe solo  BlockHost --servidor", err.getvalue())
+        self.assertIn("No uses sudo: escribe solo  BlockDeck --servidor", err.getvalue())
 
     def test_activar_como_root_se_niega(self):
         app = FalsaApp(self.origen)

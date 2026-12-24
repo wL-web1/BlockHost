@@ -129,7 +129,7 @@ class PruebaGuardar(ConMods):
 
     def test_con_codigo_la_lista_la_hace_la_pc_del_servidor(self):
         sesion = mock.Mock(modo="agente")
-        for codigo, cuerpo, dice in ((200, self.r, None), (404, {"error": "no encontrado"}, "Actualiza BlockHost"), (500, {"error": "Sin internet en esa PC."}, "Sin internet en esa PC."), (500, [], "No se pudo")):
+        for codigo, cuerpo, dice in ((200, self.r, None), (404, {"error": "no encontrado"}, "Actualiza BlockDeck"), (500, {"error": "Sin internet en esa PC."}, "Sin internet en esa PC."), (500, [], "No se pudo")):
             sesion.pedir.return_value = (codigo, "", json.dumps(cuerpo).encode())
             with self.subTest(codigo), mock.patch.object(paquete, "SESION", sesion):
                 if not dice:

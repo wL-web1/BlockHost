@@ -37,7 +37,7 @@ class PruebaInstalarAgente(unittest.TestCase):
         r = I.cmd_instalar("walid", "/home/walid/app", self.raiz, validar_sudoers=visudo_ok)
         self.assertTrue(r["ok"], r)
         self.assertEqual(self.leer(self.unidad), (
-            "[Unit]\nDescription=BlockHost agente (acceso desde otras PCs)\n"
+            "[Unit]\nDescription=BlockDeck agente (acceso desde otras PCs)\n"
             "After=network-online.target\nWants=network-online.target\n\n"
             "[Service]\nUser=walid\nExecStart=/usr/bin/python3 \"/home/walid/app/servidor.py\" --agente\n"
             "Restart=always\nKillMode=process\nRestartSec=5\nPrivateTmp=yes\n\n[Install]\nWantedBy=multi-user.target\n"))
@@ -241,16 +241,16 @@ class PruebaInstalarAgente(unittest.TestCase):
             self.assertEqual(I.main(["--instalar", "x"]), 1)
 
     # ---- paquete (ejecutable), rutas con espacios, firewalld, sin firewall
-    EXE = "/home/a/.local/share/BlockHost/app/BlockHost"
+    EXE = "/home/a/.local/share/BlockDeck/app/BlockDeck"
 
     def test_unidad_con_ejecutable(self):
         r = I.cmd_instalar("a", self.EXE, self.raiz, validar_sudoers=visudo_ok)
         self.assertTrue(r["ok"], r)
-        self.assertIn('ExecStart="/home/a/.local/share/BlockHost/app/BlockHost" --agente\n', self.leer(self.unidad))
+        self.assertIn('ExecStart="/home/a/.local/share/BlockDeck/app/BlockDeck" --agente\n', self.leer(self.unidad))
         self.assertNotIn("python3 ", self.leer(self.unidad).split("ExecStart=")[1].split("\n")[0])
 
     def test_unidad_ruta_con_espacios(self):
-        for ruta in ("/home/a/Descargas/Mis cosas/BlockHost/app/BlockHost", "/home/a/Descargas/Música ñ/BlockHost/app/BlockHost"):
+        for ruta in ("/home/a/Descargas/Mis cosas/BlockDeck/app/BlockDeck", "/home/a/Descargas/Música ñ/BlockDeck/app/BlockDeck"):
             self.assertTrue(I.cmd_instalar("a", ruta, self.raiz, validar_sudoers=visudo_ok)["ok"], ruta)
             self.assertIn('ExecStart="%s" --agente\n' % ruta, self.leer(self.unidad))
         carpeta = "/home/a/Mis cosas/app"

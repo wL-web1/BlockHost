@@ -1,4 +1,4 @@
-"""Revisa todo BlockHost con un solo comando: linter, JavaScript y todas las pruebas a la vez.
+"""Revisa todo BlockDeck con un solo comando: linter, JavaScript y todas las pruebas a la vez.
 
     python build/revisar.py                 todo
     python build/revisar.py pareo motor     solo las pruebas cuyo archivo contenga esas palabras (mas el linter)

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""BlockHost - lugares de respaldo que no son una carpeta: Nextcloud y parecidos (WebDAV), un servidor propio (SFTP) o uno tipo S3,
+"""BlockDeck - lugares de respaldo que no son una carpeta: Nextcloud y parecidos (WebDAV), un servidor propio (SFTP) o uno tipo S3,
 y el candado: lo que se copia va cifrado con una contrasena de la persona.
 
 De mover los archivos se encarga rclone, un programa libre. Se baja una sola vez, de su pagina y con su huella escrita aqui.
@@ -187,7 +187,7 @@ def revisar(d):
             raise Fallo("Hay un dato que no sirve. Revísalo y prueba otra vez.")
         return ({"clase": clase, "ruta": f"sftp://{servidor}:{puerto or 22}/{carpeta.lstrip('/')}", "nombre": servidor},
                 {"direccion": servidor, "puerto": int(puerto or 22), "usuario": usuario, "clave": clave, "carpeta": carpeta})
-    raise Fallo("BlockHost no conoce esa opción. Actualízalo en todas tus PCs.")
+    raise Fallo("BlockDeck no conoce esa opción. Actualízalo en todas tus PCs.")
 
 
 def anotar_servidor(secreto, ruta):

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""BlockHost - a que hora se hace el respaldo diario en Linux (systemd). En Windows lo hace winsrv.py.
+"""BlockDeck - a que hora se hace el respaldo diario en Linux (systemd). En Windows lo hace winsrv.py.
 
   respaldo_diario.py ver [SERVICIO]                    {"respaldo_diario": true, "hora_respaldo": "04:00"}
   respaldo_diario.py poner USUARIO HH:MM [SERVICIO]    (root) lo programa y lo activa
@@ -68,14 +68,14 @@ def _systemctl(*args):
 def poner(usuario, casa, hora, systemd=SYSTEMD, systemctl=_systemctl, servicio=MINECRAFT):
     """-> "" si quedo programado, o que fallo."""
     if not (RE_USUARIO.fullmatch(usuario) and RE_CASA.fullmatch(casa)) or usuario == "root":
-        return "BlockHost no puede usar ese nombre de usuario de Linux."
+        return "BlockDeck no puede usar ese nombre de usuario de Linux."
     if not RE_HORA.fullmatch(hora):
         return "Esa hora no es válida. Escríbela así: 04:00."
     unidad, reloj = unidades(servicio)
     de_quien = f"Environment=BLOCKHOST_SERVIDOR={_ident(servicio)}\n" if _ident(servicio) else ""
-    _escribir(os.path.join(systemd, unidad), f"[Unit]\nDescription=BlockHost - respaldo del mundo\nAfter={servicio}.service\n\n[Service]\nType=oneshot\n"
+    _escribir(os.path.join(systemd, unidad), f"[Unit]\nDescription=BlockDeck - respaldo del mundo\nAfter={servicio}.service\n\n[Service]\nType=oneshot\n"
                                              f"User={usuario}\n{de_quien}ExecStart=/usr/bin/python3 {casa}/BlockHost/respaldo.py --diario\n")
-    _escribir(os.path.join(systemd, reloj), f"[Unit]\nDescription=BlockHost - respaldo diario\n\n[Timer]\nOnCalendar=*-*-* {hora}:00\nPersistent=true\n\n"
+    _escribir(os.path.join(systemd, reloj), f"[Unit]\nDescription=BlockDeck - respaldo diario\n\n[Timer]\nOnCalendar=*-*-* {hora}:00\nPersistent=true\n\n"
                                             "[Install]\nWantedBy=timers.target\n")
     # restart: un reloj que ya corria seguiria con la hora de antes
     mal = systemctl("daemon-reload") or systemctl("enable", reloj) or systemctl("restart", reloj)
@@ -101,7 +101,7 @@ def main(args):
         try:
             error = poner(args[1], pwd.getpwnam(args[1]).pw_dir, args[2], servicio=servicio)
         except KeyError:
-            error = "BlockHost no puede usar ese nombre de usuario de Linux."
+            error = "BlockDeck no puede usar ese nombre de usuario de Linux."
     elif args == ["quitar"]:
         error = quitar(servicio=servicio)
     else:

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""BlockHost en Windows - Minecraft encerrado: ni el ni sus mods pueden leer los archivos de la persona ni las llaves de BlockHost.
+"""BlockDeck en Windows - Minecraft encerrado: ni el ni sus mods pueden leer los archivos de la persona ni las llaves de BlockDeck.
 
 En Linux esto lo hace systemd. Aqui Java se lanza con un permiso recortado (un "restricted token" de integridad baja, como las
 pestañas de un navegador), que no pide administrador. Windows revisa dos veces cada archivo: si la persona puede abrirlo y si puede
@@ -235,7 +235,7 @@ def preparar(carpeta, java, temporal, sid, anotar=None):
     for ruta in dict.fromkeys(r for x in (carpeta, temporal, de_java) if x for r in _arriba(x)):
         if not _de_todos(ruta):
             _dar(k, a, ruta, (_bytes_sid(sid), _bytes_sid(_yo(k, a))), VER_NOMBRES, 0, ya=_ve_nombres)          # Java mira los nombres de cada
-            # carpeta de arriba (toRealPath): una privada de Python, o de un BlockHost abierto como administrador, solo deja a sus duenios
+            # carpeta de arriba (toRealPath): una privada de Python, o de un BlockDeck abierto como administrador, solo deja a sus duenios
 
 
 def olvidar(carpetas, sid):

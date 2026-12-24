@@ -99,8 +99,8 @@ class DeCadaArranque(unittest.TestCase):
         with mock.patch.object(S, "SESION", sesion):
             return S.diagnostico()
 
-    JOURNAL = ("java.net.BindException: Address already in use\nStopped minecraft.service - Servidor de Minecraft Paper 1.21.11 (BlockHost).\n"
-               "Started minecraft.service - Servidor de Minecraft Paper 1.21.11 (BlockHost).\nTodo bien\n")
+    JOURNAL = ("java.net.BindException: Address already in use\nStopped minecraft.service - Servidor de Minecraft Paper 1.21.11 (BlockDeck).\n"
+               "Started minecraft.service - Servidor de Minecraft Paper 1.21.11 (BlockDeck).\nTodo bien\n")
 
     def test_el_journal_empieza_en_este_arranque(self):
         a = {"inicio": 100, "desde": 100}

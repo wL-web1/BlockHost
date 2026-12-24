@@ -1,5 +1,5 @@
 # revisar: 4 por proceso
-"""Desinstalar BlockHost en una casa de mentira: que se quita, que se queda y que se le pregunta a la persona.
+"""Desinstalar BlockDeck en una casa de mentira: que se quita, que se queda y que se le pregunta a la persona.
 
 Nada de aqui sale de la casa: el borrado de verdad se niega con cualquier ruta de afuera, y el registro de Windows, el
 Firewall y los demas procesos estan simulados.
@@ -94,7 +94,7 @@ class Base(unittest.TestCase):
         return sorted(r for r in rutas if not r.endswith("cambio.lock"))
 
     def quitar(self, conservar):
-        os.makedirs(self.datos, exist_ok=True)          # cada BlockHost que se abre la crea
+        os.makedirs(self.datos, exist_ok=True)          # cada BlockDeck que se abre la crea
         self.assertEqual(D.quitar(conservar), [])
 
     def lista(self, *fichas):
@@ -115,10 +115,10 @@ class QueSeQuita(Base):
         self.quitar(conservar=False)
         for ruta in (CASA.srv, CASA.nova, self.datos, CASA.srv + "-anterior-2026-01-01_000000"):
             self.assertFalse(os.path.exists(ruta), ruta)
-        self.assertEqual(self.quedan("respaldos"), ["mis fotos.zip"])          # eso no es de BlockHost
+        self.assertEqual(self.quedan("respaldos"), ["mis fotos.zip"])          # eso no es de BlockDeck
 
     def test_la_segunda_copia_nunca_se_borra(self):
-        for usb in (os.path.join(self.hogar, "usb"), os.path.join(CASA.nova, "copias")):          # aunque la pusiera dentro de BlockHost
+        for usb in (os.path.join(self.hogar, "usb"), os.path.join(CASA.nova, "copias")):          # aunque la pusiera dentro de BlockDeck
             with self.subTest(usb):
                 copia = poner(usb, "novamc-respaldos", RESPALDO)
                 poner(CASA.nova, "config.json", texto=json.dumps({"respaldos": {"carpeta": usb}}))
@@ -221,7 +221,7 @@ class ConCuidado(Base):
     def test_solo_cierra_los_de_esta_persona(self):
         def falso(pid, nombre, casa):
             return mock.Mock(pid=pid, info={"name": nombre}, environ=lambda: {"USERPROFILE": casa, "HOME": casa})
-        lista = [falso(-1, "BlockHost.exe", CASA.raiz), falso(-2, "BlockHost.exe", "C:\\Users\\otra"), falso(-3, "BlockHost-instalar.exe", CASA.raiz)]
+        lista = [falso(-1, "BlockDeck.exe", CASA.raiz), falso(-2, "BlockDeck.exe", "C:\\Users\\otra"), falso(-3, "BlockDeck-instalar.exe", CASA.raiz)]
         with mock.patch("psutil.process_iter", return_value=lista):
             self.assertEqual([p.pid for p in PROCESOS()], [-1])
 
@@ -356,9 +356,9 @@ class AccesosDeLinux(unittest.TestCase):
     def test_instalar_pone_los_dos(self):
         import linux_agente
         with tempfile.TemporaryDirectory() as casa, mock.patch.dict(os.environ, {"HOME": casa, "USERPROFILE": casa, "LC_ALL": "en_US.UTF-8"}):
-            linux_agente.crear_acceso_menu("/x/app/BlockHost")
+            linux_agente.crear_acceso_menu("/x/app/BlockDeck")
             with open(os.path.join(casa, ".local/share/applications/blockhost-desinstalar.desktop"), encoding="utf-8") as f:
-                self.assertRegex(f.read(), r'(?s)Name=Uninstall BlockHost\nExec="/x/app/BlockHost" --desinstalar --menu\n.*Terminal=true')
+                self.assertRegex(f.read(), r'(?s)Name=Uninstall BlockDeck\nExec="/x/app/BlockDeck" --desinstalar --menu\n.*Terminal=true')
 
 
 if __name__ == "__main__":

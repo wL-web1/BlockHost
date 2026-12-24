@@ -2,6 +2,7 @@
 import contextlib
 import hashlib
 import io
+import json
 import os
 import shutil
 import sys
@@ -25,7 +26,7 @@ class PruebaFirmar(unittest.TestCase):
         p = mock.patch.object(firma, "LLAVES", tuple(self.publicas))
         p.start()
         self.addCleanup(p.stop)
-        for n in firmar.PAQUETES:
+        for n in [n for _, paquetes in firmar.FIRMAS.values() for n in paquetes]:
             self._poner(n, n.encode())
 
     def _poner(self, nombre, datos, sha=None):
@@ -40,10 +41,21 @@ class PruebaFirmar(unittest.TestCase):
         return str(e.exception)
 
     def test_firma_que_la_app_acepta(self):
-        ruta = firmar.firmar_carpeta(self.tmp, "9.9.9", firmar.leer_llave(self.llaves))
+        ruta, de_antes = firmar.firmar_carpeta(self.tmp, "9.9.9", firmar.leer_llave(self.llaves))
         with open(ruta, "rb") as f:
             huellas = firma.comprobar(f.read(), "9.9.9")
+        self.assertEqual(os.path.basename(ruta), firma.ARCHIVO)
+        with open(de_antes, "rb") as f, self.assertRaises(firma.FirmaMala):          # la app nueva solo vale con la suya
+            firma.comprobar(f.read(), "9.9.9")
         self.assertEqual(huellas, {n: hashlib.sha256(n.encode()).hexdigest() for n in firmar.PAQUETES})
+
+    def test_las_copias_de_antes_aceptan_la_suya(self):
+        """Lo que revisan las copias instaladas hasta la 1.6: ese archivo, ese proyecto y esos nombres."""
+        firmar.firmar_carpeta(self.tmp, "9.9.9", firmar.leer_llave(self.llaves))
+        with open(os.path.join(self.tmp, "BlockHost-firmas.json"), "rb") as f:
+            m = json.loads(json.loads(f.read())["mensaje"])
+        self.assertEqual((m["proyecto"], m["version"]), ("BlockHost", "9.9.9"))
+        self.assertEqual(set(m["archivos"]), {"BlockHost-windows.zip", "BlockHost-linux-x86_64.tar.gz", "BlockHost-linux-arm64.tar.gz"})
 
     def test_la_segunda_llave_tambien_sirve(self):
         os.remove(os.path.join(self.llaves, "firma-1.llave"))

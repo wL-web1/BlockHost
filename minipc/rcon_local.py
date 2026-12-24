@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-BlockHost - la consola interna de Minecraft (RCON) solo se puede usar desde la misma PC.
+BlockDeck - la consola interna de Minecraft (RCON) solo se puede usar desde la misma PC.
 
 Minecraft abre RCON en todas las redes y no tiene un ajuste para evitarlo (solo Paper). Aqui se corta con el
 firewall del sistema antes de que el servidor prenda: un drop-in de systemd que pone la regla cada vez.
@@ -46,7 +46,7 @@ def regla(puerto):
 
 def dropin(puerto):
     # "+" = con permisos de administrador; "-" = si no hay iptables el servidor prende igual; $$ = un $ para sh
-    return ("# BlockHost: la consola interna (RCON) solo desde esta PC\n[Service]\n"
+    return ("# BlockDeck: la consola interna (RCON) solo desde esta PC\n[Service]\n"
             "ExecStartPre=-+/bin/sh -c '%s'\n" % regla(puerto).replace("$", "$$"))
 
 

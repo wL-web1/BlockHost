@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-BlockHost - ayudante de root del agente (Linux).
+BlockDeck - ayudante de root del agente (Linux).
 
 Se instala en /usr/local/lib/blockhost/ (de root, que el usuario no puede cambiar) y es lo UNICO que el
 agente puede correr con `sudo -n` sin contrasena. Acepta solo estas ordenes, las valida y nunca usa una shell:
@@ -125,7 +125,7 @@ def _en_servicio_permitido(texto):
 
 
 def _pid(txt, env, sis):
-    """PID permitido: con los tres UID (real, efectivo y guardado) del usuario que llamo, o de un servicio de BlockHost. Nunca el 1 ni procesos de root ajenos."""
+    """PID permitido: con los tres UID (real, efectivo y guardado) del usuario que llamo, o de un servicio de BlockDeck. Nunca el 1 ni procesos de root ajenos."""
     pid = _entero(txt, RE_NUM, 2, 4194304, "programa")
     uids = sis.uids_de(pid)
     if uids is None:
@@ -133,7 +133,7 @@ def _pid(txt, env, sis):
     _, uid, _, _ = _quien_llama(env, sis)
     if set(uids) == {uid} or _en_servicio_permitido(sis.cgroup_de(pid)):
         return pid
-    raise Rechazo("Ese programa no es tuyo ni de BlockHost.")
+    raise Rechazo("Ese programa no es tuyo ni de BlockDeck.")
 
 
 def _unidad(txt):

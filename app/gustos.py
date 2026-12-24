@@ -17,7 +17,7 @@ MAX_CUERPO = MAX_BYTES + 200_000     # lo que puede medir la llamada entera (ser
 VERSION = 2
 MAX_NOMBRE, MAX_AUTOR, MAX_BOTONES, MAX_BOTON, MAX_COMANDO, MAX_PIEZAS = 40, 30, 24, 30, 300, 60
 MAX_LADO = 1920                      # px: la ventana ya la reduce a esto
-CLAVES = {"blockhost", "version", "nombre", "autor", "apariencia", "gustos", "piezas", "imagen", "botones"}
+CLAVES = {"blockdeck", "blockhost", "version", "nombre", "autor", "apariencia", "gustos", "piezas", "imagen", "botones"}
 IMAGEN_OK = re.compile(r"data:image/(webp|jpeg|png);base64,([A-Za-z0-9+/]+=*)\Z")          # la misma que IMAGEN_FONDO en js/personalizar.js
 COLOR = re.compile(r"#[0-9a-f]{6}\Z")
 PIEZA = re.compile(r"[a-z0-9-]{1,40}\Z")
@@ -119,10 +119,10 @@ def _partes(d, clave, sirve):
 
 def revisar(d):
     """ValueError si no es un tema, o si trae algo fuera de la lista."""
-    if not _es(d, dict) or d.get("blockhost") != "tema":
-        raise ValueError("Ese archivo no es un tema de BlockHost.")
+    if not _es(d, dict) or "tema" not in (d.get("blockdeck"), d.get("blockhost")):
+        raise ValueError("Ese archivo no es un tema de BlockDeck.")
     if not _es(d.get("version"), int) or d["version"] != VERSION:
-        raise ValueError("Ese tema es de otra versión de BlockHost.")
+        raise ValueError("Ese tema es de otra versión de BlockDeck.")
     sobra = sorted(set(d) - CLAVES)
     if sobra:
         raise ValueError(f"El tema trae algo que no se permite: {sobra[0][:40]}.")

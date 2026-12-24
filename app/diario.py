@@ -1,6 +1,6 @@
 """El diario del cambio en curso: como volver atras, escrito en el disco ANTES de cada paso.
 
-Si BlockHost se cierra o se va la luz a mitad, al abrirlo otra vez (o al arrancar el agente) cambios.recuperar() lo lee
+Si BlockDeck se cierra o se va la luz a mitad, al abrirlo otra vez (o al arrancar el agente) cambios.recuperar() lo lee
 y deja el servidor como estaba. Es un archivo por servidor: cambio_en_curso.json el de esta PC, y uno por cada PC a la
 que se entra por SSH.
 
@@ -21,7 +21,7 @@ import perfil          # despues de nucleo, que pone minipc/ en la ruta
 import reemplazo
 
 VERSION_DIARIO = 1
-ESPERA_CIERRE_S = 900              # cerrar BlockHost espera a que termine el cambio, pero no para siempre
+ESPERA_CIERRE_S = 900              # cerrar BlockDeck espera a que termine el cambio, pero no para siempre
 YA_HAY = "Ya se están aplicando cambios. Espera a que terminen."
 INSTALANDO = "Ya se está instalando. Espera a que termine."
 OCUPADO = (YA_HAY, INSTALANDO)          # otro lo esta haciendo: no es un error
@@ -103,7 +103,7 @@ def leer():
     d = Diario(_ruta(), datos)
     if _entendible(datos):
         return d
-    anotar("el diario del cambio en curso es de otra version de BlockHost: se aparto")
+    anotar("el diario del cambio en curso es de otra version de BlockDeck: se aparto")
     d.apartar()
     return None
 
@@ -180,7 +180,7 @@ def _sin_horarios_linux():
 
 
 def esperar(limite_s=ESPERA_CIERRE_S):
-    """Antes de cerrar BlockHost: espera a que termine el cambio en curso. False si no termino a tiempo."""
+    """Antes de cerrar BlockDeck: espera a que termine el cambio en curso. False si no termino a tiempo."""
     if not OPERACION.acquire(timeout=limite_s):
         return False
     OPERACION.release()

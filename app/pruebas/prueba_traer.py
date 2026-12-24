@@ -59,7 +59,7 @@ class ConEjemplos(unittest.TestCase):
             f.write(jar(archivos))
         return ruta
 
-    def respaldo(self, archivos, nombre="traer.zip"):          # como lo hace BlockHost; lo que se sube se llama asi
+    def respaldo(self, archivos, nombre="traer.zip"):          # como lo hace BlockDeck; lo que se sube se llama asi
         ruta = os.path.join(self.tmp, nombre)
         with tarfile.open(ruta, "w:gz") as t:
             for r, datos in archivos.items():
@@ -221,7 +221,7 @@ class Instalar(ConEjemplos):
         self.assertNotEqual((props["server-port"], props["rcon.password"]), ("40123", "secreta"))
         with open(os.path.join(self.dir, "whitelist.json"), encoding="utf-8") as f:
             self.assertEqual([x["name"] for x in json.load(f)], ["Ana", "Beto"])
-        self.assertFalse(os.path.exists(ruta))          # era la copia que mando BlockHost
+        self.assertFalse(os.path.exists(ruta))          # era la copia que mando BlockDeck
 
     def test_el_nombre_que_escribe_la_persona_manda_y_lleva_acentos(self):
         origen = self.carpeta(self.vanilla())
@@ -236,7 +236,7 @@ class Instalar(ConEjemplos):
             self.assertIn("no se puede bajar de versión", json.load(f)["error"])
 
 
-@unittest.skipUnless(WINDOWS, "usa el Minecraft de mentira como proceso, y eso lo maneja BlockHost solo en Windows")
+@unittest.skipUnless(WINDOWS, "usa el Minecraft de mentira como proceso, y eso lo maneja BlockDeck solo en Windows")
 class UnMundoMas(ConEjemplos):
     @classmethod
     def setUpClass(cls):
@@ -349,7 +349,7 @@ class Pantallas(pi.ConNavegador):
 
 
 class PruebaRespaldo(ConEjemplos):
-    """Crear un servidor desde un respaldo de BlockHost, en otra PC."""
+    """Crear un servidor desde un respaldo de BlockDeck, en otra PC."""
 
     def test_se_reconoce_y_se_copia_completo(self):
         for hacer, tipo, version in ((self.vanilla, "vanilla", "1.21.1"), (self.paper, "paper", "1.20.4")):

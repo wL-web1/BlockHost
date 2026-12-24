@@ -30,12 +30,12 @@ definir("ajustes", {
         control("Servidor abierto", el("span", { class: "ctl-dato" }, local ? "Esta PC" : (s.host || "—")), "div"),
         s.windows || s.agente ? null : control("Usuario de Linux", el("span", { class: "ctl-dato" }, s.usuario || "—"), "div"),
         s.windows || s.agente ? null : control("Cierre automático", el("span", { class: "ctl-dato" }, "20 min sin uso"), "div"),
-        control("Versión de BlockHost", el("span", { class: "ctl-dato" }, Actualizacion && Actualizacion.info ? Actualizacion.info.actual : "—",
+        control("Versión de BlockDeck", el("span", { class: "ctl-dato" }, Actualizacion && Actualizacion.info ? Actualizacion.info.actual : "—",
           botonIco("reiniciar", "mini gris", "Buscar actualizaciones", () => Actualizacion.revisar(true))), "div"),
-        control("Actualizar BlockHost solo", Actualizacion.interruptor())),
+        control("Actualizar BlockDeck solo", Actualizacion.interruptor())),
       miAcceso(),
       el("div", { class: "pie-cat" }, boton("Cambiar de servidor", "servidor", "gris", cambiarServidor), el("span", { class: "espacio" }),
         boton("Cerrar sesión", "salir", "rojo", cerrarSesion)),
-      el("p", { class: "muted peq aviso-mojang" }, "BlockHost no es un producto oficial de Minecraft. No está aprobado ni asociado con Mojang ni Microsoft."));
+      el("p", { class: "muted peq aviso-mojang" }, "BlockDeck no es un producto oficial de Minecraft. No está aprobado ni asociado con Mojang ni Microsoft."));
   }
 });

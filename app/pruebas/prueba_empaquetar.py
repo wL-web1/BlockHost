@@ -10,13 +10,13 @@ _spec.loader.exec_module(empaquetar)
 
 
 def carpeta_falsa(base):
-    raiz = os.path.join(base, "BlockHost")
+    raiz = os.path.join(base, "BlockDeck")
     os.makedirs(os.path.join(raiz, "app", "web"))
     os.makedirs(os.path.join(raiz, "minipc"))
-    for ruta in ("app/BlockHost", "app/web/index.html", "minipc/x.py", "LEEME.txt", "LICENSE"):
+    for ruta in ("app/BlockDeck", "app/web/index.html", "minipc/x.py", "LEEME.txt", "LICENSE"):
         with open(os.path.join(raiz, ruta), "w") as f:
             f.write("x")
-    os.chmod(os.path.join(raiz, "app", "BlockHost"), 0o644)
+    os.chmod(os.path.join(raiz, "app", "BlockDeck"), 0o644)
     return raiz
 
 
@@ -54,11 +54,12 @@ class PruebaEmpaquetar(unittest.TestCase):
         self.assertTrue(crudo.startswith(b"\xef\xbb\xbf"))          # sin la marca, Inno Setup rompe los acentos
         texto = crudo.decode("utf-8-sig")
         self.assertIn("PrivilegesRequired=lowest", texto)          # sin permiso de administrador
-        self.assertRegex(texto, r"DefaultDirName=\{localappdata\}\\Programs\\BlockHost\s")          # nunca donde estan los datos
+        self.assertRegex(texto, r"DefaultDirName=\{localappdata\}\\Programs\\BlockDeck\s")          # nunca donde estan los datos
         self.assertIn("OutputBaseFilename=" + empaquetar.INSTALADOR[:-4], texto)
         borra = re.findall(r'^Type: \w+; Name: "(.+?)"', texto, re.M)
-        self.assertEqual(len(borra), 6)
-        self.assertTrue(all(r.startswith("{app}\\") for r in borra), borra)          # solo del programa: los mundos los ve desinstalar.py
+        accesos = [r for r in borra if not r.startswith("{app}\\")]
+        self.assertEqual(len(borra), 8)
+        self.assertEqual(accesos, ["{userprograms}\\BlockHost.lnk", "{userdesktop}\\BlockHost.lnk"])          # solo del programa: los mundos los ve desinstalar.py
         for orden in ("--soltar", "--estrenar", "--desinstalar", "--silencio", "--mundos borrar"):
             self.assertIn(orden, texto)
         idiomas = set(re.findall(r'^Name: "(\w\w)"; MessagesFile:', texto, re.M))
@@ -85,28 +86,28 @@ class PruebaEmpaquetar(unittest.TestCase):
             destino = os.path.join(t, "x.tar.gz")
             empaquetar.armar_tar(raiz, destino)
             with tarfile.open(destino) as tar:
-                self.assertEqual(tar.getmember("BlockHost/instalar.sh").mode & 0o777, 0o755)
+                self.assertEqual(tar.getmember("BlockDeck/instalar.sh").mode & 0o777, 0o755)
 
     def test_nombres(self):
         n = empaquetar.nombre_paquete
-        self.assertEqual(n("windows", "AMD64"), "BlockHost-windows.zip")
-        self.assertEqual(n("linux", "x86_64"), "BlockHost-linux-x86_64.tar.gz")
-        self.assertEqual(n("linux", "aarch64"), "BlockHost-linux-arm64.tar.gz")
-        self.assertEqual(n("linux", "arm64"), "BlockHost-linux-arm64.tar.gz")
+        self.assertEqual(n("windows", "AMD64"), "BlockDeck-windows.zip")
+        self.assertEqual(n("linux", "x86_64"), "BlockDeck-linux-x86_64.tar.gz")
+        self.assertEqual(n("linux", "aarch64"), "BlockDeck-linux-arm64.tar.gz")
+        self.assertEqual(n("linux", "arm64"), "BlockDeck-linux-arm64.tar.gz")
         with self.assertRaises(ValueError):
             n("linux", "riscv64")
 
     def test_tar_tiene_estructura(self):
         with tempfile.TemporaryDirectory() as t:
             raiz = carpeta_falsa(t)
-            destino = os.path.join(t, "BlockHost-linux-x86_64.tar.gz")
+            destino = os.path.join(t, "BlockDeck-linux-x86_64.tar.gz")
             empaquetar.armar_tar(raiz, destino)
             with tarfile.open(destino) as tar:
                 miembros = {m.name: m for m in tar.getmembers()}
-            self.assertTrue(all(n == "BlockHost" or n.startswith("BlockHost/") for n in miembros))
-            self.assertIn("BlockHost/app/web/index.html", miembros)
-            self.assertIn("BlockHost/LICENSE", miembros)
-            self.assertEqual(miembros["BlockHost/app/BlockHost"].mode & 0o777, 0o755)
+            self.assertTrue(all(n == "BlockDeck" or n.startswith("BlockDeck/") for n in miembros))
+            self.assertIn("BlockDeck/app/web/index.html", miembros)
+            self.assertIn("BlockDeck/LICENSE", miembros)
+            self.assertEqual(miembros["BlockDeck/app/BlockDeck"].mode & 0o777, 0o755)
 
     def test_sha256_formato(self):
         with tempfile.TemporaryDirectory() as t:

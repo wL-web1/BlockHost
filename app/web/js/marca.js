@@ -34,7 +34,7 @@ const Marca = {
       OPCIONES_APARIENCIA.acento.map(([v, t]) => muestraColor(v, t, () => { this.poner(v); marcar(); })));
     const marcar = () => { marcarUno(caja, [...caja.children].find(b => b.dataset.valor === this.color())); quitar.classList.toggle("oculto", !this.color()); };
     marcar();
-    return control("Color para reconocerlo en BlockHost", [quitar, caja], "div", "ancho");
+    return control("Color para reconocerlo en BlockDeck", [quitar, caja], "div", "ancho");
   }
 };
 

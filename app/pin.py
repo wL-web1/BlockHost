@@ -87,5 +87,5 @@ def usar_pin(d, ahora=None):
                 anotar("PIN quitado")
             _bloqueada[0] = False
         else:
-            raise ValueError("BlockHost no conoce esa opción. Actualízalo en todas tus PCs.")
+            raise ValueError("BlockDeck no conoce esa opción. Actualízalo en todas tus PCs.")
         return estado_pin()
