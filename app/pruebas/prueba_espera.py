@@ -58,6 +58,7 @@ class PruebaEspera(pi.ConNavegador):
 
     def test_inicio_dice_que_no_responde_y_se_recupera_solo(self):
         with Panel(modo="remoto") as p, self.navegador.abrir(p) as g:
+            g.p.evaluate("Piezas.poner('abajo', ['ram'])")          # vacia, la franja se quita al recuperarse
             g.p.evaluate("window.deVerdad = window.fetch; 0")          # el 0: si termina en una funcion, evaluate la llama
             g.p.evaluate(LENTO)
             g.p.evaluate("PAGINAS.inicio.cargar().catch(() => {})")

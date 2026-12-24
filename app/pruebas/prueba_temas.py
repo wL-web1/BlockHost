@@ -148,6 +148,7 @@ class ConTemas(pi.ConNavegador):
 class PruebaTraer(ConTemas):
     def test_se_ve_antes_de_cambiar_y_cancelar_no_toca_nada(self):
         with Panel() as p, self.navegador.abrir(p) as g:
+            g.p.evaluate("Piezas.quitar('inicio', 'ir-consola')")          # el tema la trae y esta persona no la tiene
             self.abrir(g)
             mira = "() => [document.body.className, JSON.stringify(document.body.dataset), document.body.style.cssText, document.querySelector('#menu').innerHTML, document.querySelector('.inicio-tarjetas').children.length]"
             antes = g.p.evaluate(GUARDADO), g.p.evaluate(mira)
@@ -179,7 +180,7 @@ class PruebaTraer(ConTemas):
             self.assertEqual(g.p.evaluate(FIJO), {"logo": True, "inicio": True, "ajustes": True, "titulo": True, "avisos": True})
             self.assertEqual(g.p.locator("[data-tema=puesto]").inner_text().strip(), "Fortaleza")
             for i in range(2):          # cada tema de la lista tiene su dibujo
-                g.p.frame_locator(f".tema-op iframe >> nth={i}").locator("[data-pieza='inicio/cpu']").wait_for(state="attached")
+                g.p.frame_locator(f".tema-op iframe >> nth={i}").locator("[data-pieza='inicio/entrar']").wait_for(state="attached")
             g.tocar("#avisos .btn:has-text('Deshacer')")
             self.assertEqual(g.p.evaluate(GUARDADO), antes)
             self.assertEqual(g.p.evaluate("Temas.porRevisar().length"), 0)
