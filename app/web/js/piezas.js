@@ -123,7 +123,7 @@ const Piezas = {
   acceso(zona, id) {
     const [nombre, icono, , , , clase] = PIEZAS[id], ir = () => irA(seccionDe(id)), corto = SECCIONES.find(s => s && s[0] === seccionDe(id))[2];
     return zona === "inicio"
-      ? el("button", { type: "button", class: ("ctl ctl-boton " + (clase || "")).trim(), onclick: ir, "aria-label": nombre }, el("span", { class: "ctl-etq" }, ico(icono), el("span", {}, el("b", {}, corto), id === "ir-consola" ? el("span", { class: "muted peq" }, "Lo que va pasando en el servidor") : null)), ico("flecha", "categoria-flecha"))
+      ? el("button", { type: "button", class: ("ctl ctl-boton " + (clase || "")).trim(), onclick: ir }, el("span", { class: "ctl-etq" }, ico(icono), el("span", {}, el("b", {}, corto), id === "ir-consola" ? el("span", { class: "muted peq" }, "Lo que va pasando en el servidor") : null)), ico("flecha", "categoria-flecha"))
       : el("button", { type: "button", class: ("info info-btn " + (clase || "")).trim(), onclick: ir, "aria-label": nombre }, ico(icono), corto);
   },
   nodoArriba(id) {

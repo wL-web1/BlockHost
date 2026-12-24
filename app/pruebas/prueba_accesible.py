@@ -317,7 +317,7 @@ class PruebaMismoSitio(ConNavegador):
         with Panel() as panel, self.navegador.abrir(panel) as g:
             andar(g, ajuste("mundo"))
             self.assertEqual(g.p.locator("[data-cat=mundo]:visible input[aria-label*='BlockDeck']").count(), 0)
-            andar(g, (menu("inicio"), "#pag-inicio .tarjeta-cab .btn:has-text('Edit')"))
+            andar(g, (menu("inicio"), ".tarjeta-entrar summary", ".tarjeta-entrar .pie-cat .btn"))
             self.assertEqual(g.p.locator("#modal >> text=Nombre del servidor").count(), 0)
 
     def test_permiso_y_quitar_acceso_van_en_la_misma_linea(self):

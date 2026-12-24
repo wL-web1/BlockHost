@@ -1,7 +1,7 @@
 /* El tunel de playit.gg: uno para PC y otro para celular o consola. Que pasos ya estan los dice la PC del servidor (minipc/tunel.py) */
 "use strict";
 
-const MIRAR_TUNEL_MS = 5000;
+const MIRAR_TUNEL_MS = 5000, TUNEL_SIN_PONER = 2;          // vueltas que se espera a que la guia llegue a la pantalla
 const Tunel = {
   nota: "Túnel de playit.gg",
   para: cel => cel ? "Bedrock (por internet)" : "Java (por internet)",
@@ -26,7 +26,7 @@ const Tunel = {
   // los pasos se marcan solos mientras se ven; lo que ya se escribio no se borra
   guia(cel, e) {
     const lista = el("ol", { class: "pasos-tunel" }), avance = el("div", { class: "columna" }), campo = this.campo(cel);
-    let visto = null, montada = false;
+    let visto = null, montada = false, sinPoner = 0;
     const poner = d => {
       if (JSON.stringify(d) === visto) return;
       visto = JSON.stringify(d);
@@ -36,7 +36,7 @@ const Tunel = {
     };
     const mirar = async () => poner(await api("/api/tunel").catch(() => JSON.parse(visto)));
     const vuelta = async () => {
-      if (montada && !lista.isConnected) return;          // ya se cambio de pantalla
+      if (!lista.isConnected && (montada || ++sinPoner >= TUNEL_SIN_PONER)) return;          // ya se cambio de pantalla, o nunca se llego a ver
       montada = montada || lista.isConnected;
       if (lista.checkVisibility() && !document.hidden) await mirar();
       setTimeout(vuelta, MIRAR_TUNEL_MS);
