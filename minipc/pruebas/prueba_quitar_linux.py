@@ -1,6 +1,8 @@
 """Lo que root quita al desinstalar, en un Linux de mentira (una carpeta que hace de raiz y un systemctl que solo anota)."""
 import json
 import os
+import shutil
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -83,6 +85,13 @@ class QuitarLinux(unittest.TestCase):
         self.assertTrue(Q.quitar(self.hogar, True, self.raiz, self.correr))
         self.assertIn("systemctl disable --now minecraft", self.ordenes)          # va a borrar ese mundo: se apaga, pero el servicio se queda
         self.assertTrue(os.path.exists(a_mano))
+
+    def test_root_no_deja_nada_en_la_carpeta_de_blockdeck(self):
+        with tempfile.TemporaryDirectory() as d:
+            shutil.copytree(Q.AQUI, os.path.join(d, "minipc"), ignore=shutil.ignore_patterns("__pycache__", "pruebas"))
+            r = subprocess.run([sys.executable, "-I", os.path.join(d, "minipc", "quitar_linux.py")], capture_output=True, timeout=60)
+            self.assertEqual(r.returncode, 2, r.stderr)
+            self.assertFalse(os.path.exists(os.path.join(d, "minipc", "__pycache__")))
 
     def test_argumentos_raros(self):
         for args in ([], ["root"], ["ana; rm"], ["ana", "--otra"], ["ana", "--borrar", "x"]):

@@ -13,7 +13,9 @@ import shutil
 import subprocess
 import sys
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+sys.dont_write_bytecode = True          # lo que root deje en la carpeta de BlockDeck, la persona no lo puede borrar
+AQUI = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, AQUI)
 import alerta_discord  # noqa: E402
 import despertador  # noqa: E402
 import bedrock_puertos  # noqa: E402
@@ -128,7 +130,10 @@ def main(args):
     except KeyError:
         print("BlockDeck no puede usar ese nombre de usuario de Linux.")
         return 1
-    return 0 if quitar(hogar, args[1:] == ["--borrar"]) else 1
+    if not quitar(hogar, args[1:] == ["--borrar"]):
+        return 1
+    shutil.rmtree(os.path.join(AQUI, "__pycache__"), ignore_errors=True)          # el que dejo root con una version anterior
+    return 0
 
 
 if __name__ == "__main__":
