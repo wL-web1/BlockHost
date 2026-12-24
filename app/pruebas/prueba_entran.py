@@ -22,7 +22,7 @@ class PruebaEntran(pi.ConNavegador):
 
     def test_se_copia_de_un_toque_la_que_se_comparte(self):
         with Panel() as p, self.navegador.abrir(p) as g:
-            g.p.evaluate("window.copiado = null; alPortapapeles = async t => { window.copiado = t; }")
+            g.p.evaluate("navigator.clipboard.writeText = t => { window.copiado = t; return Promise.resolve(); }")
             g.tocar(".copiar-ip")
             self.assertEqual(g.p.evaluate("copiado"), g.p.locator(".dir-principal .dir-valor").inner_text())
             self.assertFalse(g.p.locator(".tarjeta-entrar .lista-dirs").is_visible())          # las demas, plegadas
@@ -74,7 +74,7 @@ class PruebaEntran(pi.ConNavegador):
                 g.p.evaluate(PONER, [DEL_ROUTER])
                 self.dice(g, texto)
                 g.quieta()
-                self.assertEqual(len(p.enviadas("/api/afuera")), veces)
+                self.assertEqual(len([x for x in p.enviadas("/api/afuera") if (x or {}).get("direccion")]), veces)
 
     def test_quien_solo_mira_no_lanza_pruebas(self):
         with Panel(modo="agente", permiso="mirar") as p, self.navegador.abrir(p) as g:

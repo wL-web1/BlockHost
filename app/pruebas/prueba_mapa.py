@@ -165,7 +165,7 @@ class PruebaMapa(pi.ConNavegador):
     def test_lo_que_se_estaba_escribiendo_no_se_borra(self):
         """En ese grupo Horarios se lee solo cada poco: la otra parte no se vuelve a pintar encima de lo que uno escribe."""
         with Panel() as panel, self.navegador.abrir(panel) as g:
-            andar(g, ajuste("rendimiento"))
+            andar(g, ajuste("ram"))
             campo = g.p.locator("[data-cat=ram] input").first
             campo.fill("5")
             g.p.evaluate("() => programar()")

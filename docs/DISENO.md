@@ -13,8 +13,9 @@ en `app/web/app.css` (`:root` = tema claro, `body.oscuro` = tema oscuro). Regla 
 - **El logo es la identidad; el mineral, el estado**: el logo oficial de BlockDeck va siempre en la cabecera. El bloque de mineral
   (`js/mineral.js`) sale una sola vez, en Inicio, y solo dice la conexion con el servidor: esmeralda (prendido), oro (prendiendo o con
   tirones), amatista (durmiendo), redstone roto (se cayo), piedra sola (apagado) y un contorno vacio (sin conexion). No usarlo de adorno.
-- **Inicio en una sola vista** (`prueba_una_vista`): el estado es lo unico grande; debajo las cuatro medidas con su grafica, como entrar,
-  quien juega y el ultimo respaldo. A 1280x800 no hay que bajar, salvo con letra grande o con un aviso. Si se cayo, la causa va primero.
+- **Inicio en una sola vista** (`prueba_una_vista`): el estado y su boton gigante (`.btn-gigante`, solo ahi); debajo la direccion para
+  copiar con si tus amigos ya pueden entrar, tres datos (Jugadores, Memoria, Rendimiento) y dos botones (Respaldar ahora, Consola). La franja de
+  abajo viene vacia y solo sale con un aviso. "Tus amigos ya pueden entrar" (`js/entran.js`) se dice solo si una prueba contesto. A 1280x800 no hay que bajar, salvo con letra grande o con un aviso. Si se cayo, la causa va primero.
 - **Cifras, direcciones y consola** en JetBrains Mono.
 - **El estilo de antes sigue** como el tema "Cielo y pasto" en Ajustes > Personalizar > Temas: `data-estilo="cielo"` en `<body>` le devuelve sus
   colores, el cielo, el vidrio, el pasto de Inicio y el brillo. Las tablas de este documento son las del estilo nuevo; `prueba_css` mide los dos.
@@ -325,6 +326,8 @@ Asi no hacen falta reglas especiales por tema para cada caso.
   revisan lo mismo (`prueba_temas`). Una opcion nueva de `OPCIONES_GUSTOS` va tambien en `gustos.OPCIONES`. Nunca lleva CSS, enlaces, idioma ni
   datos de la persona. Se ve antes de ponerlo (`Temas.probar`), siempre hay Deshacer, y sus botones con comandos esperan a que el dueño acepte cada uno.
 - **Temas listos** (`TEMAS_LISTOS`): los que vienen con BlockDeck. Solo cambian como se ve; el menu y las piezas de cada quien se quedan.
+- **Avanzado** (Ajustes, el ultimo grupo): lo tecnico va solo ahi (cargador de mods, distancias, todos los ajustes, archivos, rendimiento) junto con
+  editar Inicio, el menu y las barras. Los demas grupos se quedan con lo de todos los dias.
 - **Opciones** (`botonOpciones` en `js/grupos.js`): lo que se hace poco con una cosa de una lista va detras de un solo boton, cada accion con su nombre. Nada de filas de iconos sin texto.
 - **Menu a la izquierda, arriba o abajo** (`body[data-menu]`): acostado mide `--riel-alto`; lo que use `100vh` tiene que restarlo.
 - **Botones, tarjetas, iconos y letra** (`js/aspecto.js`): cada opcion es un `data-...` en `<body>` que solo cambia reglas de `app.css`. Los

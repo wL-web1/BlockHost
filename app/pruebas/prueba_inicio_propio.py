@@ -98,6 +98,7 @@ class PruebaOrden(pi.ConNavegador):
 
     def test_una_tarjeta_sola_ocupa_el_renglon(self):
         with Panel() as panel, self.navegador.abrir(panel) as g:
+            pi.como_antes(g)
             ancho = lambda: g.p.locator(".inicio-tarjetas > .tarjeta-entrar").bounding_box()["width"]
             todo = g.p.locator(".inicio-tarjetas").bounding_box()["width"]
             self.assertLess(ancho(), todo * .7)

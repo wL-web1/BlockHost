@@ -81,7 +81,16 @@ definir("inicio", {
     this.pintarMc(e);
     vaciar(this.alertas, (e.alertas || []).filter(a => a.nivel !== "OK").map(a => alerta(a.nivel, a.mensaje)));
   },
-  pintarMedidas(m) { for (const [id, n] of Object.entries(m)) vaciar(this.medidas[id], n); },
+  // la de jugadores lleva a su pantalla: el boton la tapa entera y no se vuelve a crear, para que el foco no se pierda
+  pintarMedidas(m) {
+    this.verGente = this.verGente || el("button", { class: "stat-ir", type: "button", title: tr("Ver jugadores"), "aria-label": tr("Ver jugadores"), onclick: () => irA("jugadores") });
+    for (const [id, n] of Object.entries(m)) {
+      if (id !== "gente") { vaciar(this.medidas[id], n); continue; }
+      if (this.medidas.gente.lastChild !== this.verGente) this.medidas.gente.append(this.verGente);
+      while (this.medidas.gente.firstChild !== this.verGente) this.medidas.gente.firstChild.remove();
+      this.verGente.before(n);
+    }
+  },
   // cada cifra pasa a "—". Las direcciones se quedan: no dependen de esa PC
   pintarSinConexion() {
     if (this.sinConexion) return;
