@@ -415,71 +415,150 @@ class ConNavegador(unittest.TestCase):
                     self.assertEqual(palabras_tecnicas(g.texto()), [], "en modo simple no se habla asi: docs/TEXTOS.md")
 
 
+# las zonas largas van en tandas: en una PC lenta (las de GitHub) una sola prueba con todas pasa del limite de tiempo
+TANDAS = {"inicio": 3, "contenido": 3, "ajustes": 5, "invitar": 2, "angosta": 6}
+
+
+def tanda(zona, n):
+    """La parte `n` (desde 1) de las pantallas de una zona; "angosta" son las que tambien se ven en la ventana chica."""
+    return [x for x in PANTALLAS if (x.angosta if zona == "angosta" else x.zona == zona)][n - 1::TANDAS.get(zona, 1)]
+
+
+def pruebas_de(zona):
+    return [f"{zona}_{n}" for n in range(1, TANDAS[zona] + 1)] if zona in TANDAS else [zona]
+
+
 class PruebaPantallas(ConNavegador):
     """Una prueba por tema, idioma y zona: `revisar.py` corre cada una en su proceso."""
 
-    def zona(self, tema, idioma, zona):
-        self.revisar([x for x in PANTALLAS if x.zona == zona], f"{tema}-{idioma}", tema, idioma)
+    def zona(self, tema, idioma, zona, n=1):
+        self.revisar(tanda(zona, n), f"{tema}-{idioma}", tema, idioma)
 
     def test_oscuro_es_entrada(self): self.zona("oscuro", "es", "entrada")
-    def test_oscuro_es_inicio(self): self.zona("oscuro", "es", "inicio")
-    def test_oscuro_es_contenido(self): self.zona("oscuro", "es", "contenido")
-    def test_oscuro_es_ajustes(self): self.zona("oscuro", "es", "ajustes")
+    def test_oscuro_es_inicio_1(self): self.zona("oscuro", "es", "inicio", 1)
+    def test_oscuro_es_inicio_2(self): self.zona("oscuro", "es", "inicio", 2)
+    def test_oscuro_es_inicio_3(self): self.zona("oscuro", "es", "inicio", 3)
+    def test_oscuro_es_contenido_1(self): self.zona("oscuro", "es", "contenido", 1)
+    def test_oscuro_es_contenido_2(self): self.zona("oscuro", "es", "contenido", 2)
+    def test_oscuro_es_contenido_3(self): self.zona("oscuro", "es", "contenido", 3)
+    def test_oscuro_es_ajustes_1(self): self.zona("oscuro", "es", "ajustes", 1)
+    def test_oscuro_es_ajustes_2(self): self.zona("oscuro", "es", "ajustes", 2)
+    def test_oscuro_es_ajustes_3(self): self.zona("oscuro", "es", "ajustes", 3)
+    def test_oscuro_es_ajustes_4(self): self.zona("oscuro", "es", "ajustes", 4)
+    def test_oscuro_es_ajustes_5(self): self.zona("oscuro", "es", "ajustes", 5)
     def test_oscuro_es_crear(self): self.zona("oscuro", "es", "crear")
     def test_claro_es_entrada(self): self.zona("claro", "es", "entrada")
-    def test_claro_es_inicio(self): self.zona("claro", "es", "inicio")
-    def test_claro_es_contenido(self): self.zona("claro", "es", "contenido")
-    def test_claro_es_ajustes(self): self.zona("claro", "es", "ajustes")
+    def test_claro_es_inicio_1(self): self.zona("claro", "es", "inicio", 1)
+    def test_claro_es_inicio_2(self): self.zona("claro", "es", "inicio", 2)
+    def test_claro_es_inicio_3(self): self.zona("claro", "es", "inicio", 3)
+    def test_claro_es_contenido_1(self): self.zona("claro", "es", "contenido", 1)
+    def test_claro_es_contenido_2(self): self.zona("claro", "es", "contenido", 2)
+    def test_claro_es_contenido_3(self): self.zona("claro", "es", "contenido", 3)
+    def test_claro_es_ajustes_1(self): self.zona("claro", "es", "ajustes", 1)
+    def test_claro_es_ajustes_2(self): self.zona("claro", "es", "ajustes", 2)
+    def test_claro_es_ajustes_3(self): self.zona("claro", "es", "ajustes", 3)
+    def test_claro_es_ajustes_4(self): self.zona("claro", "es", "ajustes", 4)
+    def test_claro_es_ajustes_5(self): self.zona("claro", "es", "ajustes", 5)
     def test_claro_es_crear(self): self.zona("claro", "es", "crear")
     def test_oscuro_en_entrada(self): self.zona("oscuro", "en", "entrada")
-    def test_oscuro_en_inicio(self): self.zona("oscuro", "en", "inicio")
-    def test_oscuro_en_contenido(self): self.zona("oscuro", "en", "contenido")
-    def test_oscuro_en_ajustes(self): self.zona("oscuro", "en", "ajustes")
+    def test_oscuro_en_inicio_1(self): self.zona("oscuro", "en", "inicio", 1)
+    def test_oscuro_en_inicio_2(self): self.zona("oscuro", "en", "inicio", 2)
+    def test_oscuro_en_inicio_3(self): self.zona("oscuro", "en", "inicio", 3)
+    def test_oscuro_en_contenido_1(self): self.zona("oscuro", "en", "contenido", 1)
+    def test_oscuro_en_contenido_2(self): self.zona("oscuro", "en", "contenido", 2)
+    def test_oscuro_en_contenido_3(self): self.zona("oscuro", "en", "contenido", 3)
+    def test_oscuro_en_ajustes_1(self): self.zona("oscuro", "en", "ajustes", 1)
+    def test_oscuro_en_ajustes_2(self): self.zona("oscuro", "en", "ajustes", 2)
+    def test_oscuro_en_ajustes_3(self): self.zona("oscuro", "en", "ajustes", 3)
+    def test_oscuro_en_ajustes_4(self): self.zona("oscuro", "en", "ajustes", 4)
+    def test_oscuro_en_ajustes_5(self): self.zona("oscuro", "en", "ajustes", 5)
     def test_oscuro_en_crear(self): self.zona("oscuro", "en", "crear")
     def test_claro_en_entrada(self): self.zona("claro", "en", "entrada")
-    def test_claro_en_inicio(self): self.zona("claro", "en", "inicio")
-    def test_claro_en_contenido(self): self.zona("claro", "en", "contenido")
-    def test_claro_en_ajustes(self): self.zona("claro", "en", "ajustes")
+    def test_claro_en_inicio_1(self): self.zona("claro", "en", "inicio", 1)
+    def test_claro_en_inicio_2(self): self.zona("claro", "en", "inicio", 2)
+    def test_claro_en_inicio_3(self): self.zona("claro", "en", "inicio", 3)
+    def test_claro_en_contenido_1(self): self.zona("claro", "en", "contenido", 1)
+    def test_claro_en_contenido_2(self): self.zona("claro", "en", "contenido", 2)
+    def test_claro_en_contenido_3(self): self.zona("claro", "en", "contenido", 3)
+    def test_claro_en_ajustes_1(self): self.zona("claro", "en", "ajustes", 1)
+    def test_claro_en_ajustes_2(self): self.zona("claro", "en", "ajustes", 2)
+    def test_claro_en_ajustes_3(self): self.zona("claro", "en", "ajustes", 3)
+    def test_claro_en_ajustes_4(self): self.zona("claro", "en", "ajustes", 4)
+    def test_claro_en_ajustes_5(self): self.zona("claro", "en", "ajustes", 5)
     def test_claro_en_crear(self): self.zona("claro", "en", "crear")
 
-    def test_oscuro_es_invitar(self): self.zona("oscuro", "es", "invitar")
-    def test_claro_es_invitar(self): self.zona("claro", "es", "invitar")
-    def test_oscuro_en_invitar(self): self.zona("oscuro", "en", "invitar")
-    def test_claro_en_invitar(self): self.zona("claro", "en", "invitar")
+    def test_oscuro_es_invitar_1(self): self.zona("oscuro", "es", "invitar", 1)
+    def test_oscuro_es_invitar_2(self): self.zona("oscuro", "es", "invitar", 2)
+    def test_claro_es_invitar_1(self): self.zona("claro", "es", "invitar", 1)
+    def test_claro_es_invitar_2(self): self.zona("claro", "es", "invitar", 2)
+    def test_oscuro_en_invitar_1(self): self.zona("oscuro", "en", "invitar", 1)
+    def test_oscuro_en_invitar_2(self): self.zona("oscuro", "en", "invitar", 2)
+    def test_claro_en_invitar_1(self): self.zona("claro", "en", "invitar", 1)
+    def test_claro_en_invitar_2(self): self.zona("claro", "en", "invitar", 2)
 
-    def test_ventana_angosta_es(self): self.angosta("es")
-    def test_ventana_angosta_en(self): self.angosta("en")
+    def test_ventana_angosta_es_1(self): self.angosta("es", 1)
+    def test_ventana_angosta_es_2(self): self.angosta("es", 2)
+    def test_ventana_angosta_es_3(self): self.angosta("es", 3)
+    def test_ventana_angosta_es_4(self): self.angosta("es", 4)
+    def test_ventana_angosta_es_5(self): self.angosta("es", 5)
+    def test_ventana_angosta_es_6(self): self.angosta("es", 6)
+    def test_ventana_angosta_en_1(self): self.angosta("en", 1)
+    def test_ventana_angosta_en_2(self): self.angosta("en", 2)
+    def test_ventana_angosta_en_3(self): self.angosta("en", 3)
+    def test_ventana_angosta_en_4(self): self.angosta("en", 4)
+    def test_ventana_angosta_en_5(self): self.angosta("en", 5)
+    def test_ventana_angosta_en_6(self): self.angosta("en", 6)
 
-    def angosta(self, idioma):
-        self.revisar([x for x in PANTALLAS if x.angosta], f"angosta-{idioma}", "oscuro", idioma, tamano=ANGOSTA)
+    def angosta(self, idioma, n):
+        self.revisar(tanda("angosta", n), f"angosta-{idioma}", "oscuro", idioma, tamano=ANGOSTA)
 
 
 class PruebaMasIdiomas(ConNavegador):
     """Los demas idiomas de la LISTA de idiomas.js, en un solo tema: aqui importa que nada se desborde."""
 
-    def zona(self, zona):
+    def zona(self, zona, n=1):
         for idioma in MAS_IDIOMAS:
-            self.revisar([x for x in PANTALLAS if x.zona == zona], f"oscuro-{idioma}", "oscuro", idioma)
+            self.revisar(tanda(zona, n), f"oscuro-{idioma}", "oscuro", idioma)
 
     def test_entrada(self): self.zona("entrada")
-    def test_inicio(self): self.zona("inicio")
-    def test_contenido(self): self.zona("contenido")
-    def test_ajustes(self): self.zona("ajustes")
+    def test_inicio_1(self): self.zona("inicio", 1)
+    def test_inicio_2(self): self.zona("inicio", 2)
+    def test_inicio_3(self): self.zona("inicio", 3)
+    def test_contenido_1(self): self.zona("contenido", 1)
+    def test_contenido_2(self): self.zona("contenido", 2)
+    def test_contenido_3(self): self.zona("contenido", 3)
+    def test_ajustes_1(self): self.zona("ajustes", 1)
+    def test_ajustes_2(self): self.zona("ajustes", 2)
+    def test_ajustes_3(self): self.zona("ajustes", 3)
+    def test_ajustes_4(self): self.zona("ajustes", 4)
+    def test_ajustes_5(self): self.zona("ajustes", 5)
     def test_crear(self): self.zona("crear")
-    def test_invitar(self): self.zona("invitar")
+    def test_invitar_1(self): self.zona("invitar", 1)
+    def test_invitar_2(self): self.zona("invitar", 2)
 
-    def test_ventana_angosta(self):
+    def test_ventana_angosta_1(self): self.angosta(1)
+    def test_ventana_angosta_2(self): self.angosta(2)
+    def test_ventana_angosta_3(self): self.angosta(3)
+    def test_ventana_angosta_4(self): self.angosta(4)
+    def test_ventana_angosta_5(self): self.angosta(5)
+    def test_ventana_angosta_6(self): self.angosta(6)
+
+    def angosta(self, n):
         for idioma in MAS_IDIOMAS:
-            self.revisar([x for x in PANTALLAS if x.angosta], f"angosta-{idioma}", "oscuro", idioma, tamano=ANGOSTA)
+            self.revisar(tanda("angosta", n), f"angosta-{idioma}", "oscuro", idioma, tamano=ANGOSTA)
 
 
 class PruebaTabla(unittest.TestCase):
     def test_ninguna_pantalla_se_queda_sin_abrir(self):
-        for zona in {x.zona for x in PANTALLAS}:
-            self.assertTrue(hasattr(PruebaMasIdiomas, f"test_{zona}"), f"falta test_{zona}")
-            for tema in ("oscuro", "claro"):
-                for idioma in CON_DOS_TEMAS:
-                    self.assertTrue(hasattr(PruebaPantallas, f"test_{tema}_{idioma}_{zona}"), f"falta test_{tema}_{idioma}_{zona}")
+        for zona in {x.zona for x in PANTALLAS} | {"angosta"}:
+            partes = [x for n in range(1, TANDAS.get(zona, 1) + 1) for x in tanda(zona, n)]
+            self.assertCountEqual(partes, [x for x in PANTALLAS if zona in (x.zona, "angosta" if x.angosta else "")])
+            for nombre in pruebas_de(zona):
+                hay = [(PruebaMasIdiomas, nombre), *((PruebaPantallas, f"{t}_{i}_{nombre}") for t in ("oscuro", "claro") for i in CON_DOS_TEMAS)]
+                if zona == "angosta":
+                    hay = [(PruebaMasIdiomas, f"ventana_{nombre}"), *((PruebaPantallas, f"ventana_angosta_{i}_{nombre.split('_')[1]}") for i in CON_DOS_TEMAS)]
+                for clase, prueba in hay:
+                    self.assertTrue(hasattr(clase, f"test_{prueba}"), f"falta test_{prueba}")
         nombres = [x.nombre for x in PANTALLAS]
         self.assertEqual(len(nombres), len(set(nombres)), "dos pantallas con el mismo nombre se pisan la captura")
 
