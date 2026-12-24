@@ -84,7 +84,7 @@ class Guion(unittest.TestCase):
     def test_dos_puertos_que_no_son_los_de_siempre(self):
         n = P.dos_puertos_libres()
         self.assertTrue(P.puerto_cerrado(n) and P.puerto_cerrado(n + 1))
-        self.assertGreater(n, 1024)
+        self.assertTrue(26000 <= n < 32000, n)          # el sistema no reparte esos a otros programas
 
     def test_habla_con_un_servidor(self):
         CASA.entrar(self)

@@ -12,6 +12,7 @@ import argparse
 import getpass
 import json
 import os
+import random
 import re
 import shutil
 import socket
@@ -89,15 +90,19 @@ def puerto_cerrado(puerto):
         return s.connect_ex(("127.0.0.1", puerto)) != 0
 
 
+PUERTOS_DE_PRUEBA = (26000, 32000)
+
+
 def dos_puertos_libres():
-    """El primero de dos seguidos: juego y consola."""
+    """El primero de dos seguidos: juego y consola. Por debajo de los que Windows (49152) y Linux (32768) reparten a cualquier
+    programa que se conecta: uno de esos puede ocuparse mientras se descarga el servidor."""
     for _ in range(50):
         with socket.socket() as a, socket.socket() as b:
-            a.bind(("127.0.0.1", 0))
-            n = a.getsockname()[1]
+            n = random.randrange(*PUERTOS_DE_PRUEBA)
             try:
+                a.bind(("127.0.0.1", n))
                 b.bind(("127.0.0.1", n + 1))
-            except (OSError, OverflowError):
+            except OSError:
                 continue
             return n
     raise Fallo("no hay puertos libres")
