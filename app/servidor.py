@@ -297,82 +297,37 @@ class Manejador(BaseHTTPRequestHandler):
         if self._de_otro_servidor(ruta):
             return None
         try:
-            if ruta == "/api/ping":
-                return self._json({"ok": True})
-            if ruta == "/api/avance":             # por donde va el trabajo largo de ahora
-                return self._json(progreso.ver())
-            if ruta == "/api/avisos/pc" and self._ventana():
-                return self._json(ver_avisos_pc())
-            if ruta == "/api/avisos/eventos":
-                return self._json(ver_eventos())
-            if ruta == "/api/afuera":
-                return self._json(afuera.ver_afuera())
-            if ruta == "/api/paquete":
-                return self._json(paquete.armar()) if SESION._pw is not None else self._json({"error": "sin_sesion"}, 401)
-            if ruta == "/api/avisos":
-                return self._json(ver_avisos())
-            if ruta == "/api/botones":
-                return self._json(ver_botones())
-            if ruta == "/api/actualizacion":
-                return self._json(info_actualizacion("forzar=1" in self.path))
-            if ruta == "/api/sesion":
-                conectado = SESION._pw is not None
-                return self._json({"conectado": conectado, "modo": SESION.modo if conectado else None,
-                                   "puede_local": PUEDE_LOCAL, "puede_windows": PUEDE_WINDOWS, "guia": bool(GUIA_URL), "host": CONFIG["host"], "usuario": CONFIG["usuario"],
-                                   "usuario_local": USUARIO_LOCAL, "nombre_mensajes": CONFIG["nombre_mensajes"],
-                                   "macs": CONFIG.get("macs") or [], "sistema": SISTEMA, "protocolo": PROTOCOLO,
-                                   "ultimo_modo": CONFIG.get("modo") if CONFIG.get("modo") in ("remoto", "local", "windows") else "remoto",
-                                   **self._info_sesion(conectado), **_aviso_ayudante_viejo()})
-            if ruta == "/api/proyecto":
-                return self._json(proyecto())
-            if ruta == "/api/registro":
-                lineas = (open(LOG_F, encoding="utf-8").read().splitlines() if os.path.exists(LOG_F) else [])[-80:]
-                return self._json({"lineas": lineas[::-1]})
+            if ruta in LIBRES_GET and (ruta != "/api/avisos/pc" or self._ventana()):
+                return self._json(LIBRES_GET[ruta](self))
             if SESION._pw is None:
                 return self._json({"error": "sin_sesion"}, 401)
-            if ruta == "/api/servidores":
-                return self._json(ver_servidores())
-            if ruta == "/api/estado":
-                return self._json(espera_lista.sin_los_que_esperan(SESION.json_remoto("--json")))
-            if ruta == "/api/procesos":
-                return self._json(SESION.json_remoto("--procesos"))
-            if ruta == "/api/jugadores":
-                return self._json({**SESION.json_remoto("--jugadores --json"), "en_espera": espera_lista.ver()})
-            if ruta == "/api/respaldos":
-                return self._json(ver_respaldos())
-            if ruta == "/api/mundos":
-                return self._json(_gm("info", timeout=180))
-            if ruta == "/api/ajustes_todos":
-                return self._json(_gm("props-todos"))
-            if ruta == "/api/seguridad":
-                return self._json({"revisiones": seguridad_completa()})
-            if ruta == "/api/paso":
-                return self._json(ver_paso())
-            if ruta == "/api/tunel":
-                return self._json(ver_tunel())
-            if ruta == "/api/fluidez":            # "¿Por que va lento?": mide unos segundos en la PC del servidor
-                codigo, out, err = SESION.ejecutar("python3 ~/BlockHost/fluidez.py", timeout=40)
-                try:
-                    return self._json(json.loads(out))
-                except ValueError:
-                    anotar(f"fluidez: no se pudo medir ({codigo}) {(err or out).strip()[-200:]}")
-                    return self._json({"error": "No se pudo medir cómo va el servidor. Prueba otra vez."}, 500)
-            if ruta == "/api/diagnostico":
-                return self._json(diagnostico())
-            if ruta == "/api/horarios":
-                return self._json(ver_horarios())
-            if ruta == "/api/bedrock":
-                return self._json(ver_bedrock())
-            if ruta == "/api/despertador":
-                return self._json(despertador_estado())
-            if ruta == "/api/windows":
-                if SESION.modo != "windows":
-                    return self._json({"error": "Esto solo se puede cuando el servidor está en esta PC."}, 400)
-                w = _winsrv()
-                return self._json({"opciones": w.opciones(), "firewall": w.estado_firewall(), "vigilante": bool(w.guardian_vivo()), "encierro": _encierro(w)})
+            if ruta == "/api/fluidez":
+                return self._fluidez()
+            if ruta == "/api/windows" and SESION.modo != "windows":
+                return self._json({"error": "Esto solo se puede cuando el servidor está en esta PC."}, 400)
+            if ruta in CON_SESION_GET:
+                return self._json(CON_SESION_GET[ruta]())
             return self._json({"error": "BlockDeck no encontró eso. Actualízalo en todas tus PCs."}, 404)
         except Exception as e:
             return self._json({"error": para_la_persona(e)}, 500)
+
+    def _sesion(self):
+        conectado = SESION._pw is not None
+        return {"conectado": conectado, "modo": SESION.modo if conectado else None,
+                "puede_local": PUEDE_LOCAL, "puede_windows": PUEDE_WINDOWS, "guia": bool(GUIA_URL), "host": CONFIG["host"], "usuario": CONFIG["usuario"],
+                "usuario_local": USUARIO_LOCAL, "nombre_mensajes": CONFIG["nombre_mensajes"],
+                "macs": CONFIG.get("macs") or [], "sistema": SISTEMA, "protocolo": PROTOCOLO,
+                "ultimo_modo": CONFIG.get("modo") if CONFIG.get("modo") in ("remoto", "local", "windows") else "remoto",
+                **self._info_sesion(conectado), **_aviso_ayudante_viejo()}
+
+    def _fluidez(self):
+        """"¿Por que va lento?": mide unos segundos en la PC del servidor."""
+        codigo, out, err = SESION.ejecutar("python3 ~/BlockHost/fluidez.py", timeout=40)
+        try:
+            return self._json(json.loads(out))
+        except ValueError:
+            anotar(f"fluidez: no se pudo medir ({codigo}) {(err or out).strip()[-200:]}")
+            return self._json({"error": "No se pudo medir cómo va el servidor. Prueba otra vez."}, 500)
 
     def _largo(self):
         """Content-Length como numero, o None si es negativo o no es un numero: leer -1 bytes esperaria hasta que la otra punta cierre."""
@@ -460,241 +415,268 @@ class Manejador(BaseHTTPRequestHandler):
         if self._de_otro_servidor(ruta):
             return None
         try:
-            if ruta.startswith("/api/agente/") and ruta in RUTAS_LOCALES and not self._ventana():
+            if ruta in SOLO_VENTANA and not self._ventana():
                 return self._json({"error": "BlockDeck no encontró eso. Actualízalo en todas tus PCs."}, 404)
-            if ruta == "/api/agente/emparejar":
-                codigo, r = emparejar_agente(d)
-                return self._json(r, codigo)
-            if ruta == "/api/agente/buscar":
-                return self._json({"agentes": [{"id": a["id"], "nombre": a.get("nombre"), "ip": a.get("ip"), "puerto": a.get("puerto"),
-                                                "version": a.get("version"), "codigo_abierto": bool(a.get("codigo_abierto")),
-                                                "emparejado": CONOCIDOS.obtener(a["id"]) is not None} for a in buscar_agentes()]})
-            if ruta == "/api/agente/prender":
-                return self._json(prender_agente(d.get("id")))
-            if ruta == "/api/agente/olvidar":
-                id_ag = d.get("id")
-                ok = isinstance(id_ag, str) and CONOCIDOS.quitar(id_ag)
-                if ok:
-                    if SESION.modo == "agente" and SESION.id == id_ag:
-                        SESION.cerrar()
-                    _olvidar_ultimo(id_ag)
-                    anotar(f"PC olvidada: {id_ag}")
-                return self._json({"ok": bool(ok)})
-            if ruta == "/api/agente/activar":
-                return self._json(activar_agente(d))
-            if ruta == "/api/pin":
-                if not self._ventana():
-                    return self._json({"error": "BlockDeck no encontró eso. Actualízalo en todas tus PCs."}, 404)
-                return self._json(usar_pin(d))
-            if ruta == "/api/avisos/pc" and self._ventana():
-                return self._json(usar_avisos_pc(d))
-            if ruta == "/api/paquete/guardar" and self._ventana():          # los mods para los amigos, en Descargas de esta PC
-                if SESION._pw is None:
-                    return self._json({"error": "sin_sesion"}, 401)
-                return self._json({"ok": True, **paquete.guardar()})
-            if ruta in ("/api/gustos/guardar", "/api/gustos/revisar"):      # Ajustes > Personalizar > Temas: guardar uno en Descargas de esta PC, o revisar uno traido
-                if not self._ventana():
-                    return self._json({"error": "BlockDeck no encontró eso. Actualízalo en todas tus PCs."}, 404)
-                try:
-                    return self._json({"ok": True, **(gustos.guardar(d.get("datos")) if ruta.endswith("guardar") else gustos.revisar(d.get("datos")) or {})})
-                except ValueError as e:
-                    return self._json({"error": str(e)}, 400)
-            if ruta == "/api/reporte":             # "Reportar un problema": primero se ve, y luego se guarda ese mismo texto
-                if not self._ventana():
-                    return self._json({"error": "BlockDeck no encontró eso. Actualízalo en todas tus PCs."}, 404)
-                if d.get("guardar") is not True:
-                    REPORTE[0] = armar()
-                    return self._json({"ok": True, "texto": REPORTE[0]})
-                if not REPORTE[0]:
-                    return self._json({"ok": False, "error": "Primero crea el reporte."})
-                return self._json({"ok": True, "ruta": guardar_reporte(REPORTE[0])})
-            if ruta == "/api/abrir_descargas":     # inicio: "Instala BlockDeck en esa PC" (direccion fija, sin datos del usuario)
-                abrir_url(DESCARGAS_URL)
-                return self._json({"ok": True})
-            if ruta == "/api/abrir_privada":       # las paginas de la red privada: solo estas dos direcciones
-                if d.get("pagina") not in ("bajar", "compartir"):
-                    return self._json({"error": "Faltan datos o están mal escritos. Revísalos y prueba otra vez."}, 400)
-                abrir_url(PAGINAS_PRIVADA[d["pagina"]])
-                return self._json({"ok": True})
-            if ruta == "/api/abrir_guia":
-                return self._json(abrir_guia(d))
-            if ruta == "/api/agente/activar_remoto":
-                return self._json(activar_remoto_ssh())
-            if ruta == "/api/agente/estado_local":
-                return self._json({"activo": _agente_local() is not None})
-            if ruta == "/api/login":
-                modo = d.get("modo") or "remoto"
-                if modo == "agente":
-                    if not self._ventana():
-                        return self._json({"error": OPCION_RARA}, 400)
-                    codigo, r = entrar_agente(d.get("id"))
-                    return self._json(r or self._despues_de_entrar(), codigo)
-                if modo in ("local", "windows") and self._ventana():
-                    s = elegir_sesion_inicial()          # un solo cerebro: si el agente de esta PC vive, se usa el
-                    if s:
-                        SESION.usar(s)
-                        poner_config(modo=modo)
-                        anotar("sesion en esta PC (a traves del agente)")
-                        return self._json(self._despues_de_entrar())
-                if modo == "local":
-                    return self._login_local(d)
-                if modo == "windows":
-                    if not PUEDE_WINDOWS:
-                        return self._json({"error": "Esto solo funciona en Windows."}, 400)
-                    SESION.usar(SesionWindows())
-                    poner_config(modo="windows")
-                    anotar("sesion en esta PC (Windows)")
-                    return self._json(self._despues_de_entrar())
-                if modo != "remoto":
-                    return self._json({"error": OPCION_RARA}, 400)
-                host, usuario, pw = d.get("host", ""), d.get("usuario", ""), d.get("password") or d.get("pw") or ""
-                if not isinstance(host, str) or not isinstance(usuario, str) or not HOST_OK.match(host) \
-                        or not USER_OK.match(usuario) or not isinstance(pw, str) or not pw:
-                    return self._json({"error": "Revisa la IP, el usuario y la contraseña."}, 400)
-                try:
-                    REMOTA.conectar(host, usuario, pw, d.get("huella"))
-                except HuellaNueva as h:
-                    return self._json({"huella_nueva": h.huella})
-                except paramiko.BadHostKeyException:
-                    anotar(f"ALERTA: llave de {host} cambio; conexion rechazada")
-                    return self._json({"error": "Peligro: la PC del servidor no es la misma de antes. Podría ser otra "
-                                                "haciéndose pasar por ella, y no me conecté."}, 400)
-                except paramiko.AuthenticationException:
-                    anotar(f"intento de entrada fallido a {usuario}@{host}")
-                    return self._json({"error": "El usuario o la contraseña no son correctos."}, 401)
-                except (OSError, paramiko.SSHException) as e:
-                    anotar(f"no se pudo conectar con {host}: {type(e).__name__}: {str(e)[:200]}")
-                    return self._json({"error": f"No se pudo conectar con {host}. Revisa que esté prendida y en tu misma red."}, 502)
-                SESION.usar(REMOTA)
-                poner_config(host=host, usuario=usuario, modo="remoto")
-                anotar(f"sesion iniciada en {usuario}@{host}")
-                return self._json(self._despues_de_entrar())
-            if ruta == "/api/buscar":
-                return self._json({"encontrados": buscar_pcs()})
-            if ruta == "/api/prender":
-                ok, msg = prender()
-                return self._json({"ok": ok, "mensaje": msg})
-            if ruta == "/api/logout":
-                if (SESION.modo == "windows" or getattr(SESION, "id", None) == "local") and not d.get("inactividad"):
-                    poner_config(modo="remoto")          # salio a proposito: la proxima vez no entra solo a esta PC
-                if SESION.modo == "agente" and not d.get("inactividad"):
-                    _olvidar_ultimo()
-                SESION.cerrar()
-                anotar("sesion cerrada" + (" (por inactividad)" if d.get("inactividad") else ""))
-                return self._json({"ok": True})
-            if ruta == "/api/proyecto/guardar":
-                return self._json(guardar_proyecto(d))
-            if ruta == "/api/pendientes":
-                return self._json({"lista": _pendientes(), "aplicando": ESTADO_CAMBIOS["aplicando"],
-                                   "ultimo": ESTADO_CAMBIOS["ultimo"]})
-            if ruta in DEL_SERVIDOR:
-                if SESION._pw is None:
-                    return self._json({"error": "sin_sesion"}, 401)
-                return self._json(DEL_SERVIDOR[ruta](d))
-            if ruta == "/api/mundos/lista":
-                if SESION._pw is None:
-                    return self._json({"error": "sin_sesion"}, 401)
-                return self._json(_gm("lista-ver", _nombre_mundo(d.get("nombre"))))
-            if ruta in ("/api/instalado", "/api/instalar/versiones", "/api/instalar/detalle", "/api/instalar/eula", "/api/modpack/buscar", "/api/modpack/versiones", "/api/traer/carpeta"):
-                if SESION._pw is None:
-                    return self._json({"error": "sin_sesion"}, 401)
-                if ruta == "/api/instalado":
-                    return self._json(estado_instalacion())
-                if ruta == "/api/instalar/eula":
-                    return self._json(abrir_eula())
-                try:
-                    if ruta == "/api/traer/carpeta":
-                        return self._json(traidos.carpeta())
-                    if ruta == "/api/modpack/buscar":
-                        return self._json(modpacks.buscar_modpacks(d.get("texto", "")))
-                    if ruta == "/api/modpack/versiones":
-                        return self._json(modpacks.versiones_modpack(d.get("slug")))
-                    if ruta == "/api/instalar/detalle":
-                        return self._json(detalle_version(d.get("tipo"), d.get("version")))
-                    return self._json(versiones_minecraft(d.get("tipo") or "vanilla", d.get("snapshots") is True))
-                except (OSError, KeyError, IndexError, TypeError) as e:
-                    anotar(f"versiones: {type(e).__name__}: {str(e)[:200]}")
-                    return self._json({"error": internet.motivo(e, "La página de versiones contestó algo raro. Prueba otra vez.")}, 502)
-            if ruta == "/api/version/revisar":
-                if SESION._pw is None:
-                    return self._json({"error": "sin_sesion"}, 401)
-                return self._json(revisar_cambio(d))
-            if ruta == "/api/memoria":
-                if SESION._pw is None:
-                    return self._json({"error": "sin_sesion"}, 401)
-                return self._json(_memoria("ver"))
-            if ruta in ("/api/loader", "/api/icono"):
-                if SESION._pw is None:
-                    return self._json({"error": "sin_sesion"}, 401)
-                if ruta == "/api/loader":
-                    return self._json(_gm("loader", timeout=60))
-                return self._json(icono_servidor())
-            if ruta == "/api/afuera":
-                return self._json(afuera.comprobar(d)) if SESION._pw is not None else self._json({"error": "sin_sesion"}, 401)
-            if ruta == "/api/tunel/probar":
-                if SESION._pw is None:
-                    return self._json({"error": "sin_sesion"}, 401)
-                return self._json(probar_tunel(d))
-            if ruta == "/api/amigo":
-                if SESION._pw is None:
-                    return self._json({"error": "sin_sesion"}, 401)
-                return self._json(por_que_no_entra(d))
-            if ruta in ("/api/mundos/detalle", "/api/roles", "/api/reglas"):
-                if SESION._pw is None:
-                    return self._json({"error": "sin_sesion"}, 401)
-                if ruta == "/api/roles":
-                    return self._json(_gm("roles"))
-                if ruta == "/api/reglas":
-                    return self._json(_gm("reglas"))
-                nombre = d.get("nombre")
-                if not (isinstance(nombre, str) and MUNDO_OK.match(nombre)):
-                    raise ValueError("Ese mundo no es válido. Elige otro de la lista.")
-                return self._json(_gm("detalle", nombre))
-            if ruta in ("/api/texturas/buscar", "/api/texturas/elegir"):
-                if SESION._pw is None:
-                    return self._json({"error": "sin_sesion"}, 401)
-                if ruta == "/api/texturas/buscar":
-                    q = d.get("q") or ""
-                    if not isinstance(q, str) or len(q) > 60 or "\n" in q:
-                        raise ValueError("Busca con menos palabras (hasta 60 letras).")
-                    return self._json(_gm("buscar-texturas", q, timeout=60))
-                slug = d.get("slug")
-                if not (isinstance(slug, str) and re.fullmatch(r"[a-z0-9\-_]{2,64}", slug)):
-                    raise ValueError("Ese paquete no es válido. Elige otro de la lista.")
-                return self._json(_gm("textura", slug, timeout=60))
-            if ruta == "/api/cabeza":     # cabeza de la skin del jugador (Java)
-                return self._json({"img": cabeza_jugador(d.get("nombre"))})
-            if ruta == "/api/iconos_mods":
-                if SESION._pw is None:
-                    return self._json({"error": "sin_sesion"}, 401)
-                return self._json(iconos_mods())
-            if ruta == "/api/para_jugar":
-                if SESION._pw is None:
-                    return self._json({"error": "sin_sesion"}, 401)
-                return self._json(para_jugar())
-            if ruta == "/api/imagen":     # iconos de Modrinth (la pagina no puede cargar imagenes de afuera)
-                return self._json({"img": imagen_modrinth(d.get("url"))})
-            if ruta == "/api/mods/buscar":
-                if SESION._pw is None:
-                    return self._json({"error": "sin_sesion"}, 401)
-                q, c = d.get("q") or "", d.get("categoria") or ""
-                if not isinstance(q, str) or len(q) > 60 or "\n" in q or c not in ("",) + CATEGORIAS_MODS:
-                    raise ValueError("Busca con menos palabras (hasta 60 letras).")
-                return self._json(_gm("buscar", q, c, timeout=60))
-            if ruta == "/api/mods/novedades":
-                if SESION._pw is None:
-                    return self._json({"error": "sin_sesion"}, 401)
-                return self._json(_gm("novedades", timeout=120))
-            if ruta == "/api/accion":
-                if SESION._pw is None:
-                    return self._json({"error": "sin_sesion"}, 401)
-                codigo, msg = accion(d)
-                return self._json({"ok": codigo == 0, "mensaje": msg or ("Hecho." if codigo == 0 else "No se pudo hacer. Prueba otra vez.")})
-            return self._json({"error": "BlockDeck no encontró eso. Actualízalo en todas tus PCs."}, 404)
+            if ruta in PASOS_POST:                # contestan ellas: con su propio codigo
+                return getattr(self, PASOS_POST[ruta])(d)
+            if ruta in LIBRES_POST:
+                return self._json(LIBRES_POST[ruta](d))
+            if ruta not in CON_SESION_POST:
+                return self._json({"error": "BlockDeck no encontró eso. Actualízalo en todas tus PCs."}, 404)
+            if SESION._pw is None:
+                return self._json({"error": "sin_sesion"}, 401)
+            return self._con_internet(ruta, d) if ruta in DE_INTERNET else self._json(CON_SESION_POST[ruta](d))
         except ValueError as e:
             return self._json({"error": para_la_persona(e) if str(e) else "Faltan datos o están mal escritos. Revísalos y prueba otra vez."}, 400)
         except Exception as e:
             return self._json({"error": para_la_persona(e)}, 500)
+
+    def _con_internet(self, ruta, d):
+        try:
+            return self._json(CON_SESION_POST[ruta](d))
+        except (OSError, KeyError, IndexError, TypeError) as e:
+            anotar(f"versiones: {type(e).__name__}: {str(e)[:200]}")
+            return self._json({"error": internet.motivo(e, "La página de versiones contestó algo raro. Prueba otra vez.")}, 502)
+
+    def _emparejar(self, d):
+        codigo, r = emparejar_agente(d)
+        return self._json(r, codigo)
+
+    def _olvidar(self, d):
+        id_ag = d.get("id")
+        ok = isinstance(id_ag, str) and CONOCIDOS.quitar(id_ag)
+        if ok:
+            if SESION.modo == "agente" and SESION.id == id_ag:
+                SESION.cerrar()
+            _olvidar_ultimo(id_ag)
+            anotar(f"PC olvidada: {id_ag}")
+        return self._json({"ok": bool(ok)})
+
+    def _tema(self, d):
+        """Ajustes > Personalizar > Temas: guardar uno en Descargas de esta PC, o revisar uno traido."""
+        try:
+            return self._json({"ok": True, **(gustos.guardar(d.get("datos")) if self.path.endswith("guardar") else gustos.revisar(d.get("datos")) or {})})
+        except ValueError as e:
+            return self._json({"error": str(e)}, 400)
+
+    def _reportar(self, d):
+        """"Reportar un problema": primero se ve, y luego se guarda ese mismo texto."""
+        if d.get("guardar") is not True:
+            REPORTE[0] = armar()
+            return self._json({"ok": True, "texto": REPORTE[0]})
+        if not REPORTE[0]:
+            return self._json({"ok": False, "error": "Primero crea el reporte."})
+        return self._json({"ok": True, "ruta": guardar_reporte(REPORTE[0])})
+
+    def _abrir_privada(self, d):
+        """Las paginas de la red privada: solo estas dos direcciones."""
+        if d.get("pagina") not in ("bajar", "compartir"):
+            return self._json({"error": "Faltan datos o están mal escritos. Revísalos y prueba otra vez."}, 400)
+        abrir_url(PAGINAS_PRIVADA[d["pagina"]])
+        return self._json({"ok": True})
+
+    def _entrar(self, d):
+        modo = d.get("modo") or "remoto"
+        if modo == "agente":
+            if not self._ventana():
+                return self._json({"error": OPCION_RARA}, 400)
+            codigo, r = entrar_agente(d.get("id"))
+            return self._json(r or self._despues_de_entrar(), codigo)
+        if modo in ("local", "windows") and self._ventana():
+            s = elegir_sesion_inicial()          # un solo cerebro: si el agente de esta PC vive, se usa el
+            if s:
+                SESION.usar(s)
+                poner_config(modo=modo)
+                anotar("sesion en esta PC (a traves del agente)")
+                return self._json(self._despues_de_entrar())
+        if modo == "local":
+            return self._login_local(d)
+        if modo == "windows":
+            if not PUEDE_WINDOWS:
+                return self._json({"error": "Esto solo funciona en Windows."}, 400)
+            SESION.usar(SesionWindows())
+            poner_config(modo="windows")
+            anotar("sesion en esta PC (Windows)")
+            return self._json(self._despues_de_entrar())
+        if modo != "remoto":
+            return self._json({"error": OPCION_RARA}, 400)
+        return self._login_remoto(d)
+
+    def _login_remoto(self, d):
+        host, usuario, pw = d.get("host", ""), d.get("usuario", ""), d.get("password") or d.get("pw") or ""
+        if not isinstance(host, str) or not isinstance(usuario, str) or not HOST_OK.match(host) \
+                or not USER_OK.match(usuario) or not isinstance(pw, str) or not pw:
+            return self._json({"error": "Revisa la IP, el usuario y la contraseña."}, 400)
+        try:
+            REMOTA.conectar(host, usuario, pw, d.get("huella"))
+        except HuellaNueva as h:
+            return self._json({"huella_nueva": h.huella})
+        except paramiko.BadHostKeyException:
+            anotar(f"ALERTA: llave de {host} cambio; conexion rechazada")
+            return self._json({"error": "Peligro: la PC del servidor no es la misma de antes. Podría ser otra "
+                                        "haciéndose pasar por ella, y no me conecté."}, 400)
+        except paramiko.AuthenticationException:
+            anotar(f"intento de entrada fallido a {usuario}@{host}")
+            return self._json({"error": "El usuario o la contraseña no son correctos."}, 401)
+        except (OSError, paramiko.SSHException) as e:
+            anotar(f"no se pudo conectar con {host}: {type(e).__name__}: {str(e)[:200]}")
+            return self._json({"error": f"No se pudo conectar con {host}. Revisa que esté prendida y en tu misma red."}, 502)
+        SESION.usar(REMOTA)
+        poner_config(host=host, usuario=usuario, modo="remoto")
+        anotar(f"sesion iniciada en {usuario}@{host}")
+        return self._json(self._despues_de_entrar())
+
+    def _cerrar_sesion(self, d):
+        if (SESION.modo == "windows" or getattr(SESION, "id", None) == "local") and not d.get("inactividad"):
+            poner_config(modo="remoto")          # salio a proposito: la proxima vez no entra solo a esta PC
+        if SESION.modo == "agente" and not d.get("inactividad"):
+            _olvidar_ultimo()
+        SESION.cerrar()
+        anotar("sesion cerrada" + (" (por inactividad)" if d.get("inactividad") else ""))
+        return self._json({"ok": True})
+
+
+def _agentes_cerca():
+    return {"agentes": [{"id": a["id"], "nombre": a.get("nombre"), "ip": a.get("ip"), "puerto": a.get("puerto"),
+                         "version": a.get("version"), "codigo_abierto": bool(a.get("codigo_abierto")),
+                         "emparejado": CONOCIDOS.obtener(a["id"]) is not None} for a in buscar_agentes()]}
+
+
+def _abrir_descargas():
+    """Inicio, "Instala BlockDeck en esa PC": direccion fija, sin datos del usuario."""
+    abrir_url(DESCARGAS_URL)
+    return {"ok": True}
+
+
+def _prender():
+    ok, msg = prender()
+    return {"ok": ok, "mensaje": msg}
+
+
+def _detalle_mundo(d):
+    nombre = d.get("nombre")
+    if not (isinstance(nombre, str) and MUNDO_OK.match(nombre)):
+        raise ValueError("Ese mundo no es válido. Elige otro de la lista.")
+    return _gm("detalle", nombre)
+
+
+def _busqueda(d, categorias=("",)):
+    q, c = d.get("q") or "", d.get("categoria") or ""
+    if not isinstance(q, str) or len(q) > 60 or "\n" in q or c not in categorias:
+        raise ValueError("Busca con menos palabras (hasta 60 letras).")
+    return q, c
+
+
+def _elegir_textura(d):
+    slug = d.get("slug")
+    if not (isinstance(slug, str) and re.fullmatch(r"[a-z0-9\-_]{2,64}", slug)):
+        raise ValueError("Ese paquete no es válido. Elige otro de la lista.")
+    return _gm("textura", slug, timeout=60)
+
+
+def _hacer_accion(d):
+    codigo, msg = accion(d)
+    return {"ok": codigo == 0, "mensaje": msg or ("Hecho." if codigo == 0 else "No se pudo hacer. Prueba otra vez.")}
+
+
+def _ultimas_lineas():
+    if not os.path.exists(LOG_F):
+        return {"lineas": []}
+    with open(LOG_F, encoding="utf-8") as f:
+        return {"lineas": f.read().splitlines()[-80:][::-1]}
+
+
+def _de_windows():
+    w = _winsrv()
+    return {"opciones": w.opciones(), "firewall": w.estado_firewall(), "vigilante": bool(w.guardian_vivo()), "encierro": _encierro(w)}
+
+
+# Las rutas de GET: las primeras no necesitan haber entrado a un servidor
+LIBRES_GET = {
+    "/api/ping": lambda m: {"ok": True},
+    "/api/avance": lambda m: progreso.ver(),             # por donde va el trabajo largo de ahora
+    "/api/avisos/pc": lambda m: ver_avisos_pc(),
+    "/api/avisos/eventos": lambda m: ver_eventos(),
+    "/api/avisos": lambda m: ver_avisos(),
+    "/api/afuera": lambda m: afuera.ver_afuera(),
+    "/api/botones": lambda m: ver_botones(),
+    "/api/actualizacion": lambda m: info_actualizacion("forzar=1" in m.path),
+    "/api/sesion": lambda m: m._sesion(),
+    "/api/proyecto": lambda m: proyecto(),
+    "/api/registro": lambda m: _ultimas_lineas(),
+}
+CON_SESION_GET = {
+    "/api/paquete": lambda: paquete.armar(),
+    "/api/servidores": lambda: ver_servidores(),
+    "/api/estado": lambda: espera_lista.sin_los_que_esperan(SESION.json_remoto("--json")),
+    "/api/procesos": lambda: SESION.json_remoto("--procesos"),
+    "/api/jugadores": lambda: {**SESION.json_remoto("--jugadores --json"), "en_espera": espera_lista.ver()},
+    "/api/respaldos": lambda: ver_respaldos(),
+    "/api/mundos": lambda: _gm("info", timeout=180),
+    "/api/ajustes_todos": lambda: _gm("props-todos"),
+    "/api/seguridad": lambda: {"revisiones": seguridad_completa()},
+    "/api/paso": lambda: ver_paso(),
+    "/api/tunel": lambda: ver_tunel(),
+    "/api/diagnostico": lambda: diagnostico(),
+    "/api/horarios": lambda: ver_horarios(),
+    "/api/bedrock": lambda: ver_bedrock(),
+    "/api/despertador": lambda: despertador_estado(),
+    "/api/windows": lambda: _de_windows(),
+}
+
+
+# Las rutas de POST. Las lambdas buscan el nombre al usarlo: asi las pruebas pueden cambiarlo por otro.
+SOLO_VENTANA = {r for r in RUTAS_LOCALES if r.startswith("/api/agente/")} | {
+    "/api/pin", "/api/avisos/pc", "/api/paquete/guardar", "/api/gustos/guardar", "/api/gustos/revisar", "/api/reporte"}
+PASOS_POST = {"/api/agente/emparejar": "_emparejar", "/api/agente/olvidar": "_olvidar", "/api/gustos/guardar": "_tema", "/api/gustos/revisar": "_tema",
+              "/api/reporte": "_reportar", "/api/abrir_privada": "_abrir_privada", "/api/login": "_entrar", "/api/logout": "_cerrar_sesion"}
+LIBRES_POST = {               # sin haber entrado a un servidor
+    "/api/agente/buscar": lambda d: _agentes_cerca(),
+    "/api/agente/prender": lambda d: prender_agente(d.get("id")),
+    "/api/agente/activar": lambda d: activar_agente(d),
+    "/api/agente/activar_remoto": lambda d: activar_remoto_ssh(),
+    "/api/agente/estado_local": lambda d: {"activo": _agente_local() is not None},
+    "/api/pin": lambda d: usar_pin(d),
+    "/api/avisos/pc": lambda d: usar_avisos_pc(d),
+    "/api/abrir_descargas": lambda d: _abrir_descargas(),
+    "/api/abrir_guia": lambda d: abrir_guia(d),
+    "/api/buscar": lambda d: {"encontrados": buscar_pcs()},
+    "/api/prender": lambda d: _prender(),
+    "/api/proyecto/guardar": lambda d: guardar_proyecto(d),
+    "/api/pendientes": lambda d: {"lista": _pendientes(), "aplicando": ESTADO_CAMBIOS["aplicando"], "ultimo": ESTADO_CAMBIOS["ultimo"]},
+    "/api/cabeza": lambda d: {"img": cabeza_jugador(d.get("nombre"))},          # la skin del jugador (Java)
+    "/api/imagen": lambda d: {"img": imagen_modrinth(d.get("url"))},            # la pagina no puede cargar imagenes de afuera
+}
+DE_INTERNET = {"/api/instalar/versiones", "/api/instalar/detalle", "/api/modpack/buscar", "/api/modpack/versiones", "/api/traer/carpeta"}
+CON_SESION_POST = {
+    **DEL_SERVIDOR,
+    "/api/accion": _hacer_accion,
+    "/api/paquete/guardar": lambda d: {"ok": True, **paquete.guardar()},          # los mods para los amigos, en Descargas de esta PC
+    "/api/mundos/lista": lambda d: _gm("lista-ver", _nombre_mundo(d.get("nombre"))),
+    "/api/mundos/detalle": _detalle_mundo,
+    "/api/roles": lambda d: _gm("roles"),
+    "/api/reglas": lambda d: _gm("reglas"),
+    "/api/instalado": lambda d: estado_instalacion(),
+    "/api/instalar/eula": lambda d: abrir_eula(),
+    "/api/instalar/versiones": lambda d: versiones_minecraft(d.get("tipo") or "vanilla", d.get("snapshots") is True),
+    "/api/instalar/detalle": lambda d: detalle_version(d.get("tipo"), d.get("version")),
+    "/api/modpack/buscar": lambda d: modpacks.buscar_modpacks(d.get("texto", "")),
+    "/api/modpack/versiones": lambda d: modpacks.versiones_modpack(d.get("slug")),
+    "/api/traer/carpeta": lambda d: traidos.carpeta(),
+    "/api/version/revisar": lambda d: revisar_cambio(d),
+    "/api/memoria": lambda d: _memoria("ver"),
+    "/api/loader": lambda d: _gm("loader", timeout=60),
+    "/api/icono": lambda d: icono_servidor(),
+    "/api/afuera": lambda d: afuera.comprobar(d),
+    "/api/tunel/probar": lambda d: probar_tunel(d),
+    "/api/amigo": lambda d: por_que_no_entra(d),
+    "/api/texturas/buscar": lambda d: _gm("buscar-texturas", _busqueda({"q": d.get("q")})[0], timeout=60),
+    "/api/texturas/elegir": _elegir_textura,
+    "/api/iconos_mods": lambda d: iconos_mods(),
+    "/api/para_jugar": lambda d: para_jugar(),
+    "/api/mods/buscar": lambda d: _gm("buscar", *_busqueda(d, ("",) + CATEGORIAS_MODS), timeout=60),
+    "/api/mods/novedades": lambda d: _gm("novedades", timeout=120),
+}
 
 
 def vigilante():
