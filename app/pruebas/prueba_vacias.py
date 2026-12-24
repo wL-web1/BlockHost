@@ -34,6 +34,8 @@ class PruebaVacias(pi.ConNavegador):
     def test_cada_pantalla_vacia_tiene_dibujo_y_un_boton_que_sirve(self):
         for nombre, pasos, donde, dibujo, despues, panel in VACIAS:
             with self.subTest(pantalla=nombre), Panel(**{"vacio": True, **panel}) as p, self.navegador.abrir(p) as g:
+                if "jugandoAhora" in donde:
+                    pi.como_antes(g)
                 pi.andar(g, pasos)
                 hueco = g.p.locator(donde).first.locator(".vacio:visible")
                 hueco.first.wait_for()
@@ -66,17 +68,16 @@ class PruebaVacias(pi.ConNavegador):
 class PruebaInicio(pi.ConNavegador):
     def test_primero_tu_servidor_y_luego_como_va_la_pc(self):
         with Panel() as p, self.navegador.abrir(p) as g:
-            alto = {k: g.p.locator(s).first.bounding_box()["y"] for k, s in (("servidor", ".hero"), ("entrar", ".lista-dirs"), ("juegan", "#jugandoAhora .chip-jug"),
-                                                                      ("tecnico", "#pag-inicio .stat"))}
-            self.assertLess(alto["servidor"], alto["tecnico"])
-            self.assertLess(alto["tecnico"], min(alto["entrar"], alto["juegan"]))
-            self.assertEqual(g.p.locator("#pag-inicio .stat:visible").count(), 4)
+            alto = {k: g.p.locator(s).first.bounding_box()["y"] for k, s in (("servidor", ".hero"), ("entrar", ".dir-principal"), ("datos", "#pag-inicio .stat"),
+                                                                      ("rapido", "[data-pieza='inicio/respaldar']"))}
+            self.assertEqual(sorted(alto, key=alto.get), ["servidor", "entrar", "datos", "rapido"])
+            self.assertEqual(g.p.locator("#pag-inicio .stat:visible").count(), 3)
             self.assertEqual(g.problemas(), [])
 
     def test_un_problema_grave_va_arriba_y_un_dato_suelto_abajo(self):
         for servidor, arriba in (("apagado", True), ("prendido", False)):
             with self.subTest(servidor=servidor), Panel(servidor=servidor) as p, self.navegador.abrir(p) as g:
-                aviso, entrar = (g.p.locator(s).bounding_box()["y"] for s in ("#pag-inicio .diag", ".lista-dirs"))
+                aviso, entrar = (g.p.locator(s).bounding_box()["y"] for s in ("#pag-inicio .diag", ".dir-principal"))
                 self.assertEqual(aviso < entrar, arriba)
 
     def test_quien_solo_mira_no_ve_botones_que_no_puede_usar(self):

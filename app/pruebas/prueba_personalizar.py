@@ -172,7 +172,6 @@ class PruebaFranjaYBarra(ConPersonalizar):
             for letra in ("normal", "enorme"):
                 with self.subTest(idioma=idioma, letra=letra), Panel() as p, self.navegador.abrir(p, idioma=idioma, tamano=MINIMA) as g:
                     g.p.evaluate("v => Apariencia.poner('letra', v)", letra)
-                    g.p.locator("#franja .franja-datos").wait_for()
                     for n in range(1, len(TODOS_FRANJA) + 1):
                         for si in itertools.combinations(TODOS_FRANJA, n):
                             g.p.evaluate("o => Piezas.poner('abajo', o)", list(si))

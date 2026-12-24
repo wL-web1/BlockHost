@@ -15,32 +15,32 @@ GUARDAR = "#modal .botones .btn:last-child"
 
 class PruebaOrden(pi.ConNavegador):
     PUESTAS = "[...Tarjetas.caja.children].map(e => e.dataset.pieza.split('/')[1])"
-    MEDIDAS = ["cpu", "ram", "temp", "disco"]
+    PRIMERO = ["entrar", "gente", "ram", "ritmo", "respaldar"]
 
     def test_el_orden_y_lo_escondido_se_guardan(self):
         with Panel(botones=BOTONES) as panel, self.navegador.abrir(panel) as g:
             puestas = lambda: g.p.evaluate(self.PUESTAS)
-            self.assertEqual(puestas(), [*self.MEDIDAS, "entrar", "jugando", "respaldo", "botones", "pasos"])
+            self.assertEqual(puestas(), [*self.PRIMERO, "ir-consola", "botones", "pasos"])
             g.p.evaluate("irA('ajustes/tarjetas')")
             g.tocar(FILA % "botones" + " .nombre")
-            for _ in range(7):
+            for _ in range(6):
                 g.tocar(FILA % "botones" + " .arriba")
             self.assertTrue(g.p.locator(FILA % "botones" + " .arriba").is_disabled())
             self.assertEqual(g.p.evaluate("document.activeElement.closest('li').dataset.id"), "botones")          # el foco no se pierde
-            g.tocar(FILA % "jugando" + " .nombre")
-            g.tocar(FILA % "jugando" + " .btn:has-text('Quitar')")
-            self.assertEqual(puestas(), ["botones", *self.MEDIDAS, "entrar", "respaldo", "pasos"])
+            g.tocar(FILA % "ir-consola" + " .nombre")
+            g.tocar(FILA % "ir-consola" + " .btn:has-text('Quitar')")
+            self.assertEqual(puestas(), ["botones", *self.PRIMERO, "pasos"])
             g.tocar("[data-cat=tarjetas] .btn:has-text('Ver Inicio')")
             self.assertEqual(g.p.evaluate("actual"), "inicio")
             with g.p.expect_navigation():
                 g.p.reload()
             g.p.locator(".botones-propios").wait_for()
-            self.assertEqual(puestas(), ["botones", *self.MEDIDAS, "entrar", "respaldo", "pasos"])
-            alto = [g.p.locator(s).bounding_box()["y"] for s in (".hero", ".botones-propios", ".lista-dirs")]
+            self.assertEqual(puestas(), ["botones", *self.PRIMERO, "pasos"])
+            alto = [g.p.locator(s).bounding_box()["y"] for s in (".hero", ".botones-propios", ".dir-principal")]
             self.assertEqual(alto, sorted(alto))
             g.p.evaluate("irA('ajustes/tarjetas')")
             g.tocar("[data-cat=tarjetas] .pie-cat .btn:first-child")
-            self.assertEqual(puestas(), [*self.MEDIDAS, "entrar", "jugando", "respaldo", "botones", "pasos"])
+            self.assertEqual(puestas(), [*self.PRIMERO, "ir-consola", "botones", "pasos"])
             self.assertEqual(g.problemas(), [])
 
     def test_inicio_solo_tiene_lo_que_se_usa(self):
@@ -52,6 +52,8 @@ class PruebaOrden(pi.ConNavegador):
                 self.assertEqual(dentro.locator(f".btn:text-is('{texto}')").count(), 0, texto)
             self.assertEqual(dentro.locator("[data-ocultar]").count(), 0)
             self.assertTrue(g.p.locator("#btnInvitar").is_visible())
+            self.assertFalse(dentro.locator(".tarjeta-entrar .btn:has-text('Editar')").is_visible())          # guardado con las demas direcciones
+            g.tocar(".tarjeta-entrar summary")
             self.assertTrue(dentro.locator(".tarjeta-entrar .btn:has-text('Editar')").is_visible())
 
     def test_sin_tarjetas_se_dice_donde_elegirlas(self):
@@ -79,12 +81,12 @@ class PruebaOrden(pi.ConNavegador):
             g.p.evaluate("irA('ajustes/tarjetas')")
             previa = g.p.frame_locator("[data-cat=tarjetas] iframe")
             previa.locator(".hero").wait_for()
-            self.assertEqual(previa.locator("#jugandoAhora").count(), 1)
+            self.assertEqual(previa.locator(".dir-principal").count(), 1)
             self.assertEqual(previa.locator("script").count(), 0)
-            g.tocar(FILA % "jugando" + " .nombre")
-            g.tocar(FILA % "jugando" + " .btn:has-text('Quitar')")
+            g.tocar(FILA % "entrar" + " .nombre")
+            g.tocar(FILA % "entrar" + " .btn:has-text('Quitar')")
             g.quieta()
-            self.assertEqual(previa.locator("#jugandoAhora").count(), 0)
+            self.assertEqual(previa.locator(".dir-principal").count(), 0)
             antes = previa.locator("body").evaluate("b => getComputedStyle(b).backgroundColor")
             g.p.evaluate("aplicarTema('claro')")
             g.quieta()

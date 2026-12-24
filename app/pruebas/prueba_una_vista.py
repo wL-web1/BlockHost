@@ -1,5 +1,5 @@
 # revisar: 180 s por prueba
-"""Inicio en una sola vista: el estado grande con su mineral, cuatro medidas con su grafica, como entrar, quien juega y el respaldo."""
+"""Inicio en una sola vista: el estado con su boton grande, la direccion para copiar, tres datos y dos botones rapidos."""
 import os
 import sys
 import unittest
@@ -22,15 +22,17 @@ class PruebaUnaVista(pi.ConNavegador):
                 with self.subTest(idioma=idioma, servidor=servidor), Panel(servidor=servidor) as p, self.navegador.abrir(p, idioma=idioma, tamano=(1280, 800)) as g:
                     g.p.evaluate(SIN_PASOS)
                     g.p.evaluate(SIN_AVISOS)          # un aviso si puede empujar lo de abajo
-                    g.p.locator(INICIO + " .tira-respaldo .btn").first.wait_for()
+                    g.p.locator(INICIO + " [data-pieza='inicio/respaldar']").wait_for()
                     self.assertLessEqual(g.p.evaluate(SOBRA), 0)
                     self.assertEqual(g.problemas(), [])
 
     def test_el_orden_es_el_de_la_maqueta(self):
         with Panel() as p, self.navegador.abrir(p) as g:
-            y = [g.p.locator(INICIO + " " + s).first.bounding_box()["y"] for s in (".srv-estado", ".stat", ".lista-dirs", ".tira-respaldo")]
+            y = [g.p.locator(INICIO + " " + s).first.bounding_box()["y"] for s in (".srv-estado", ".dir-principal", ".entran", ".stat", "[data-pieza='inicio/respaldar']")]
             self.assertEqual(y, sorted(y))
-            self.assertAlmostEqual(g.p.locator("#jugandoAhora").bounding_box()["y"], g.p.locator(".tarjeta:has(.lista-dirs)").bounding_box()["y"], delta=1)
+            self.assertEqual(g.p.locator(INICIO + " .stat-cab").all_inner_texts(), ["Jugadores", "Memoria", "Rendimiento"])
+            self.assertEqual(g.p.locator(INICIO + " .inicio-tarjetas > .ctl-boton b").all_inner_texts(), ["Respaldar ahora", "Consola"])
+            self.assertGreaterEqual(g.p.locator(".hero .btn-gigante").bounding_box()["height"], 60)
 
     def test_el_mineral_dice_el_estado_y_el_logo_no_cambia(self):
         for servidor, mineral in MINERAL.items():
@@ -42,6 +44,7 @@ class PruebaUnaVista(pi.ConNavegador):
 
     def test_cada_medida_lleva_su_grafica(self):
         with Panel(modo="remoto") as p, self.navegador.abrir(p) as g:
+            pi.como_antes(g)
             g.p.evaluate("PAGINAS.inicio.cargar()")
             g.quieta()
             self.assertEqual(g.p.locator(INICIO + " .stat").count(), 4)
@@ -54,7 +57,7 @@ class PruebaUnaVista(pi.ConNavegador):
     def test_si_se_cayo_lo_primero_es_arreglarlo(self):
         with Panel(servidor="caido") as p, self.navegador.abrir(p) as g:
             g.p.locator(INICIO + " .diag.grave").wait_for()
-            self.assertEqual(g.p.locator(".lista-dirs:visible, #jugandoAhora:visible").count(), 0)
+            self.assertEqual(g.p.locator(".tarjeta-entrar:visible").count(), 0)
             self.assertLess(g.p.locator(INICIO + " .diag").bounding_box()["y"], g.p.locator(INICIO + " .stat").first.bounding_box()["y"])
 
     def test_sin_conexion_ofrece_reintentar_y_prender_la_pc(self):
@@ -65,12 +68,12 @@ class PruebaUnaVista(pi.ConNavegador):
             g.p.locator(".hero", has_text="no contesta desde").wait_for()
             self.assertEqual([t.strip() for t in g.p.locator(".hero-acciones .btn").all_inner_texts()], ["Reintentar", "Prender la PC"])
             self.assertEqual(g.p.locator(".hero .mineral").get_attribute("data-estado"), "sinconexion")
-            self.assertTrue(g.p.locator(INICIO + " .tira-respaldo .pide-respaldos").is_disabled())
+            self.assertTrue(g.p.locator(INICIO + " .ctl-boton.pide-respaldos").is_disabled())
             self.assertEqual(g.problemas(), [])
             p.sanar("/api/estado")
             g.tocar(".hero-acciones .btn:has-text('Reintentar')")
             g.p.locator(".srv-estado", has_text="Prendido").wait_for()
-            self.assertFalse(g.p.locator(INICIO + " .tira-respaldo .pide-respaldos").is_disabled())
+            self.assertFalse(g.p.locator(INICIO + " .ctl-boton.pide-respaldos").is_disabled())
 
 
 if __name__ == "__main__":

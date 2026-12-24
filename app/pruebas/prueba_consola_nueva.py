@@ -62,6 +62,7 @@ class PruebaConsola(pi.ConNavegador):
         with Panel() as p, self.navegador.abrir(p, tamano=(1280, 800)) as g:
             g.tocar(menu("consola"))
             g.p.evaluate(LLENAR, 40)
+            g.p.evaluate("Piezas.poner('abajo', ['ram'])")
             caja, franja = g.p.locator(".consola-entrada").bounding_box(), g.p.locator(".franja").bounding_box()
             self.assertLessEqual(caja["y"] + caja["height"], franja["y"])          # donde se escribe, siempre a la vista
             g.tocar(".consola .acciones .btn")

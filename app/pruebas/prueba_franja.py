@@ -22,6 +22,7 @@ class PruebaFranja(pi.ConNavegador):
         casos = [(p, s) for p in ("dueno", "ayudante", "mirar") for s in ("prendido", "apagado")]
         for permiso, servidor in casos:
             with self.subTest(permiso=permiso, servidor=servidor), Panel(modo="agente", permiso=permiso, servidor=servidor) as p, self.navegador.abrir(p) as g:
+                pi.como_antes(g)
                 for s in SECCIONES:
                     if not g.p.locator(menu(s)[1] if isinstance(menu(s), tuple) else menu(s)).is_visible():
                         continue
@@ -35,12 +36,14 @@ class PruebaFranja(pi.ConNavegador):
 
     def test_no_tapa_lo_ultimo_de_la_pantalla(self):
         with Panel() as p, self.navegador.abrir(p) as g:
+            pi.como_antes(g)
             caja, franja = g.p.locator(".contenido").bounding_box(), g.p.locator(FRANJA).bounding_box()
             self.assertLessEqual(caja["y"] + caja["height"], franja["y"] + 1)
             self.assertLessEqual(franja["height"], 40)
 
     def test_amarillo_y_rojo_cuando_se_llena(self):
         with Panel() as p, self.navegador.abrir(p) as g:
+            pi.como_antes(g)
             clases = g.p.evaluate("[79, 80, 89, 90].map(v => Franja.color(v))")
             self.assertEqual(clases, ["", "aviso", "aviso", "critico"])
             g.p.evaluate("ultimoEstado = { ...ultimoEstado, disco: { ...ultimoEstado.disco, usado_pct: 93 } }; Franja.pintar()")
@@ -49,6 +52,7 @@ class PruebaFranja(pi.ConNavegador):
 
     def test_sin_conexion_lo_dice_y_no_muestra_numeros_viejos(self):
         with Panel(modo="remoto") as p, self.navegador.abrir(p) as g:
+            pi.como_antes(g)
             self.assertIn("23%", self.texto(g))
             g.esperados.add("/api/estado")
             p.fallar("/api/estado", 502, "sin conexion")
@@ -60,12 +64,13 @@ class PruebaFranja(pi.ConNavegador):
 
     def test_una_lectura_de_hace_rato_ya_no_vale(self):
         with Panel() as p, self.navegador.abrir(p) as g:
+            pi.como_antes(g)
             g.p.evaluate("Franja.hora = Date.now() - FRANJA_VIEJO_MS - 1000; Franja.pintar()")
             self.assertNotIn("%", self.texto(g))
 
     def test_dice_en_cuanto_se_duerme_y_deja_seguir_despierto(self):
         with Panel() as p, self.navegador.abrir(p) as g:
-            self.assertNotIn("Se duerme", self.texto(g))
+            self.assertFalse(g.p.locator(FRANJA).is_visible())          # sin nada que avisar no ocupa lugar
             p.dormir.update(activo=True, faltan_s=350)
             g.p.evaluate("PAGINAS.inicio.despHora = 0; PAGINAS.inicio.cargar()")
             g.p.locator(FRANJA, has_text="Se duerme en 6 min").wait_for()
@@ -86,24 +91,24 @@ class PruebaTarjetas(pi.ConNavegador):
     def test_se_quitan_y_vuelven_y_siguen_asi_al_recargar(self):
         with Panel(botones=BOTONES) as p, self.navegador.abrir(p) as g:
             medidas = g.p.locator("#pag-inicio .stat:visible")
-            self.assertEqual(medidas.count(), 4)
+            self.assertEqual(medidas.count(), 3)
             g.p.evaluate("irA('ajustes/tarjetas')")
-            for pieza in ("cpu", "ram", "temp", "disco", "entrar", "jugando", "botones"):
+            for pieza in ("gente", "ram", "ritmo", "entrar", "botones"):
                 g.tocar(f"[data-zona=inicio] [data-id={pieza}] .nombre")
                 g.tocar(f"[data-zona=inicio] [data-id={pieza}] .btn:has-text('Quitar')")
             with g.p.expect_navigation():
                 g.p.reload()
             g.p.evaluate("irA('inicio')")
             g.p.locator(".hero").wait_for()
-            self.assertEqual(g.p.locator(".lista-dirs:visible, #pag-inicio .stat:visible").count(), 0)          # siguen quitadas
+            self.assertEqual(g.p.locator(".dir-principal:visible, #pag-inicio .stat:visible").count(), 0)          # siguen quitadas
             g.p.evaluate("irA('ajustes/tarjetas')")
             g.tocar("[data-agregar=inicio]")
             self.assertEqual(g.p.locator("[data-pieza-nueva=ayudantes]:visible").count(), 0)     # esta PC no da codigos: no se ofrece
-            for pieza in ("cpu", "ram", "temp", "disco", "entrar", "mundo"):
+            for pieza in ("cpu", "ram", "gente", "disco", "entrar", "mundo"):
                 g.tocar(f"[data-pieza-nueva={pieza}]")
             g.tocar("#modal .botones .btn")
             g.p.evaluate("irA('inicio')")
-            self.assertTrue(g.p.locator(".lista-dirs").is_visible())
+            self.assertTrue(g.p.locator(".dir-principal").is_visible())
             self.assertEqual(medidas.count(), 4)
             g.p.evaluate("TarjetasNuevas.leidas = {}; TarjetasNuevas.cargar()")
             g.p.locator(".inicio-tarjetas .tarjeta:has(h2:text-is('Mundo')) .dato-grande").wait_for()

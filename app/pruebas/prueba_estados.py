@@ -36,6 +36,7 @@ class PruebaEstados(pi.ConNavegador):
     def test_sin_conexion_no_queda_ningun_numero(self):
         for modo in ("remoto", "agente"):
             with self.subTest(modo), Panel(modo=modo) as p, self.navegador.abrir(p) as g:
+                pi.como_antes(g)
                 self.assertIn("23%", g.p.locator("#pag-inicio").inner_text())
                 g.p.locator("#jugandoAhora .chip-jug").first.wait_for()
                 g.esperados.add("/api/estado")

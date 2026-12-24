@@ -5,7 +5,7 @@
 const PARADAS = [
   [".hero", "Tu servidor", "Aquí ves si está prendido, dormido o apagado, y desde cuándo."],
   [".hero .grupo-btn", "Prender y apagar", "Préndelo para jugar. Al apagarlo, el mundo se guarda solo."],
-  ["#pag-inicio .lista-dirs, #pag-inicio .tarjeta:has(#btnInvitar) .vacio", "Cómo entrar", "Aquí está la dirección que tus amigos escriben en Minecraft."],
+  ["#pag-inicio .dir-principal, #pag-inicio .tarjeta:has(#btnInvitar) .vacio", "Cómo entrar", "Aquí está la dirección que tus amigos escriben en Minecraft."],
   ["#btnInvitar", "Invitar", "Copia la invitación y mándala. Si alguien no puede entrar, aquí ves por qué."],
   ["#menu [data-pag=jugadores]", "Jugadores", "Quién puede entrar, qué rol tiene y cómo invitar a alguien."],
   ["#menu [data-pag=mundo]", "Mundo", "Tus mundos, cuál se juega y sus datapacks."],

@@ -61,7 +61,10 @@ const TarjetasNuevas = {
   nodos() {
     this.resp = el("p", { class: "tira-txt" }); this.respBtn = boton("Respaldar ahora", null, "gris mini pide-respaldos", () => this.respaldar()); this.respEstado = el("div");
     this.mundo = el("div", { class: "columna" }); this.ayud = el("div", { class: "columna" });
+    this.rapido = el("span", { class: "muted peq" });
+    this.rapidoBtn = conEspera(el("button", { type: "button", class: "ctl ctl-boton pide-respaldos" }, el("span", { class: "ctl-etq" }, ico("guardar"), el("span", {}, el("b", {}, "Respaldar ahora"), this.rapido))), () => this.respaldar(PAGINAS.inicio.estado));
     return {
+      respaldar: this.rapidoBtn,
       respaldo: el("section", { class: "tarjeta tira-respaldo" }, el("h2", { class: "visualmente-oculto" }, "Último respaldo"),
         el("div", { class: "tira-fila" }, ico("guardar"), this.resp, el("div", { class: "grupo-btn" }, boton("Ver respaldos", null, "gris mini", () => irA("deshacer")), this.respBtn)), this.respEstado),
       mundo: el("section", { class: "tarjeta" }, h3(0, 0, "Mundo"), this.mundo,
@@ -84,7 +87,8 @@ const TarjetasNuevas = {
   pintar() {
     if (!this.resp) return;
     const r = infoRespaldos, sin = !!(PAGINAS.inicio || {}).sinConexion;
-    this.respBtn.disabled = sin;
+    this.respBtn.disabled = this.rapidoBtn.disabled = sin;
+    vaciar(this.rapido, sin ? "No se puede respaldar sin conexión." : !r ? "Leyendo..." : r.n ? `El último: ${haceTxt(r.ultimo)}` : "Todavía no hay ningún respaldo.");
     vaciar(this.resp, sin ? "No se puede respaldar sin conexión." : !r ? "Leyendo..." : !r.n ? "Todavía no hay ningún respaldo."
       : [el("b", {}, "Último respaldo"), el("span", { class: "tira-dato" }, Respaldos.fecha(r.ultimo)), r.mb ? el("span", { class: "tira-dato muted" }, mbTxt(r.mb)) : null,
         r.diario ? el("span", { class: "muted" }, "Se hace solo cada día.") : null]);
@@ -102,8 +106,8 @@ const TarjetasNuevas = {
     // sin datos la tarjeta queda vacia y no se ve
     this.ayud.closest(".tarjeta").classList.toggle("oculto", !pcs.length);
   },
-  async respaldar() {
-    const r = await Respaldos.trabajar({ estado: this.respEstado }, "Creando el respaldo...", "El servidor sigue prendido.", { tipo: "respaldo_ahora" }, "Respaldo creado.");
+  async respaldar(estado = this.respEstado) {
+    const r = await Respaldos.trabajar({ estado }, "Creando el respaldo...", "El servidor sigue prendido.", { tipo: "respaldo_ahora" }, "Respaldo creado.");
     if (r && r.ok) await Respaldos.leer().then(() => this.pintar()).catch(() => {});
   }
 };

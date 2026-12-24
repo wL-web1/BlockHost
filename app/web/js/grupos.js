@@ -24,14 +24,12 @@ const PaginaGrupos = {
     this.estado = el("div"); this.salida = nuevaSalida(); this.leidas = new Set();
     this.lista = this.piezas(); this.grupos = GRUPOS[this.nombre];
     for (const [id, p] of Object.entries(this.lista)) p.nodo = el("section", { class: ("cat-panel pieza " + (p.clase || "")).trim(), "data-cat": id }, p.titulo ? el("h3", { class: "sub-seccion" }, p.titulo) : null, p.nodos);
-    const comunes = suyas => suyas.filter(p => !this.lista[p].avanzada), avanzadas = suyas => suyas.filter(p => this.lista[p].avanzada);
     this.pest = {}; this.filasPest = {};
     for (const [g, , titulo] of this.grupos) if (PESTANAS_GRUPO[g]) {
       this.filasPest[g] = pestanas(PESTANAS_GRUPO[g], v => { this.elegirPestana(g, v); programar(); }, titulo);
       this.elegirPestana(g, sessionStorage.getItem("pestana-grupo-" + g));
     }
-    this.cajas = Object.fromEntries(this.grupos.map(([g, , , , suyas]) => [g, el("div", { class: "vista-cat oculto", "data-grupo": g }, this.filasPest[g] ? barraPag(this.filasPest[g]) : null, comunes(suyas).map(p => this.lista[p].nodo),
-      avanzadas(suyas).length ? masOpciones(avanzadas(suyas).map(p => this.lista[p].nodo)) : null)]));
+    this.cajas = Object.fromEntries(this.grupos.map(([g, , , , suyas]) => [g, el("div", { class: "vista-cat oculto", "data-grupo": g }, this.filasPest[g] ? barraPag(this.filasPest[g]) : null, suyas.map(p => this.lista[p].nodo))]));
     this.rejilla = el("div", { class: "categorias" }, this.grupos.map(([g, icono, titulo, texto]) => el("button", { type: "button", class: "categoria", "data-cat": g, onclick: () => this.abrir(g) },
       el("span", { class: "categoria-ico" }, ico(icono)), el("span", { class: "categoria-txt" }, el("b", {}, titulo), el("span", {}, texto)), ico("flecha", "categoria-flecha"))));
     this.titulo = el("h2", { class: "sub-titulo" });
@@ -71,8 +69,6 @@ const PaginaGrupos = {
     for (const [g, , , , suyas] of this.grupos) {
       const vistas = this.visibles(g), quedan = vistas.length;
       for (const p of suyas) this.lista[p].nodo.classList.toggle("primera", p === vistas[0]);
-      const mas = this.cajas[g].querySelector(".mas-opciones");
-      if (mas) mas.classList.toggle("oculto", !vistas.some(p => this.lista[p].avanzada));
       this.rejilla.querySelector(`[data-cat=${g}]`).classList.toggle("oculto", !quedan && !this.todasVisibles(g).length);
       this.cajas[g].classList.toggle("una-pieza", quedan === 1);
     }
@@ -82,7 +78,6 @@ const PaginaGrupos = {
   abrir(v, sinCargar, alArmar) {
     const pieza = !this.cajas[v] && this.lista[v] ? v : null, g = pieza ? this.grupos.find(x => x[4].includes(pieza))[0] : this.cajas[v] ? v : null;
     const antes = this.cat; this.cat = g; this.leidas.clear();
-    if (pieza && this.lista[pieza].avanzada) this.lista[pieza].nodo.closest("details").open = true;
     for (const p of Object.values(this.lista)) p.nodo.classList.remove("oculto");
     const mostrar = pieza || (alArmar ? null : v);          // al entrar al grupo, la primera pestana; al abrir BlockDeck, la que estaba
     if (mostrar && PESTANAS_GRUPO[g]) this.elegirPestana(g, (PESTANAS_GRUPO[g].find(d => d[2].includes(mostrar)) || PESTANAS_GRUPO[g][0])[0]);

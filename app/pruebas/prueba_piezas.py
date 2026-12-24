@@ -15,8 +15,8 @@ from prueba_apariencia import CORTADOS, MINIMA  # noqa: E402
 from prueba_personalizar import FIJO, FRANJA_CORTA, HUECOS_INICIO, TITULO_CORTADO  # noqa: E402
 
 FRANJA, BARRA = "#franja", ".barra-sup"
-NORMAL = {"inicio": [["cpu", 1], ["ram", 1], ["temp", 1], ["disco", 1], ["entrar", 2], ["jugando", 2], ["respaldo", 4], ["botones", 4], ["pasos", 4]],
-          "arriba": ["buscar", "conexion", "hora", "estado", "prender"], "abajo": ["gente", "ritmo", "cpu", "ram", "disco", "hace"]}
+NORMAL = {"inicio": [["entrar", 4], ["gente", 1], ["ram", 1], ["ritmo", 1], ["respaldar", 2], ["ir-consola", 2], ["botones", 4], ["pasos", 4]],
+          "arriba": ["buscar", "conexion", "hora", "estado", "prender"], "abajo": []}
 VISTAS = "() => [...document.querySelector('.inicio-tarjetas').children].filter(c => c.checkVisibility()).map(c => c.dataset.pieza.split('/')[1])"
 ARRIBA = "() => [...document.querySelectorAll('.barra-sup [data-pieza]')].filter(c => c.checkVisibility()).map(c => c.dataset.pieza.split('/')[1])"
 
@@ -74,6 +74,7 @@ class PruebaGuardado(ConPiezas):
 class PruebaEditor(ConPiezas):
     def test_agregar_cambiar_tamano_mover_y_quitar_en_inicio(self):
         with Panel(botones=pi.BOTONES) as p, self.navegador.abrir(p) as g:
+            pi.como_antes(g)
             self.abrir(g, "tarjetas")
             g.tocar("[data-cat=tarjetas] .btn:has-text('Agregar')")
             self.assertTrue(g.p.locator("#modal [data-pieza-nueva=cpu]").is_disabled())
@@ -102,6 +103,7 @@ class PruebaEditor(ConPiezas):
 
     def test_con_el_teclado_y_arrastrando(self):
         with Panel() as p, self.navegador.abrir(p) as g:
+            pi.como_antes(g)
             self.abrir(g, "franja")
             ids = lambda z: g.p.evaluate("z => Piezas.ids(z)", z)
             asa = g.p.locator(fila("abajo", "ram") + " .asa")
@@ -126,6 +128,7 @@ class PruebaEditor(ConPiezas):
 
     def test_pasar_de_una_barra_a_otra(self):
         with Panel() as p, self.navegador.abrir(p) as g:
+            pi.como_antes(g)
             self.abrir(g, "barra")
             g.tocar(fila("abajo", "gente") + " .nombre")
             g.tocar(fila("abajo", "gente") + " [data-pasar=arriba]")
@@ -138,10 +141,10 @@ class PruebaEditor(ConPiezas):
         with Panel() as p, self.navegador.abrir(p) as g:
             self.abrir(g, "tarjetas")
             dibujo = g.p.frame_locator("[data-cat=tarjetas] iframe")
-            dibujo.locator("[data-pieza='inicio/jugando']").click(force=True)
+            dibujo.locator("[data-pieza='inicio/entrar']").click(force=True)
             g.quieta()
-            self.assertEqual(g.p.locator(fila("inicio", "jugando") + " .nombre").get_attribute("aria-expanded"), "true")
-            self.assertIn("elegida", dibujo.locator("[data-pieza='inicio/jugando']").get_attribute("class"))
+            self.assertEqual(g.p.locator(fila("inicio", "entrar") + " .nombre").get_attribute("aria-expanded"), "true")
+            self.assertIn("elegida", dibujo.locator("[data-pieza='inicio/entrar']").get_attribute("class"))
             self.assertEqual(g.p.evaluate("actual"), "ajustes")
             self.assertEqual(g.problemas(), [])
 
@@ -172,6 +175,8 @@ class PruebaEditor(ConPiezas):
 class PruebaBarras(ConPiezas):
     def test_sin_piezas_la_franja_no_ocupa_nada_pero_los_avisos_salen(self):
         with Panel(modo="remoto") as p, self.navegador.abrir(p) as g:
+            self.assertFalse(g.p.locator(FRANJA).is_visible())          # asi viene
+            self.poner(g, abajo=["ram"])
             self.assertTrue(g.p.locator(FRANJA).is_visible())
             self.poner(g, abajo=[])
             self.assertFalse(g.p.locator(FRANJA).is_visible())

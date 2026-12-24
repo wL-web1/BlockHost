@@ -1,5 +1,5 @@
 # revisar: 240 s por prueba
-"""Ya no hay modo simple ni experto: lo que se usa poco va plegado en "Más opciones" al final de su grupo, y la consola
+"""Ya no hay modo simple ni experto: lo tecnico va en Ajustes > Avanzado y en ningun otro grupo, y la consola
 esta en el menu. Tambien la pantalla "Todos los ajustes". (Que fuera de "Más opciones" no salga nada tecnico lo revisa
 prueba_interfaz.py; que el archivo no pierda nada, minipc/pruebas/prueba_mundos_mods.py.)
 
@@ -27,11 +27,16 @@ class PruebaMasOpciones(ConNavegador):
             self.assertEqual(g.p.locator(".modo-ver, [data-valor=experto], [data-valor=simple]").count(), 0)
             self.assertEqual(g.p.evaluate("document.body.classList.contains('simple')"), False)
 
-    def test_lo_poco_usado_esta_plegado_y_se_abre(self):
+    def test_lo_tecnico_solo_esta_en_avanzado_que_va_al_ultimo(self):
         with Panel() as panel, self.navegador.abrir(panel) as g:
-            andar(g, ajuste("todos")[:2])
-            self.assertFalse(self.ve(g, TODOS))
-            g.tocar("#pag-ajustes [data-grupo=version] .mas-opciones > summary")
+            grupos = g.p.evaluate("GRUPOS.ajustes.map(x => [x[0], x[4]])")
+            self.assertEqual(grupos[-1][0], "avanzado")
+            self.assertLessEqual(AVANZADAS | {"tarjetas", "botones", "barras"}, set(grupos[-1][1]))
+            for grupo, _ in grupos[:-1]:
+                g.p.evaluate("p => irA('ajustes/' + p)", grupo)
+                g.quieta()
+                self.assertFalse(self.ve(g, TODOS), grupo)
+            andar(g, ajuste("todos"))
             self.assertTrue(self.ve(g, TODOS))
 
     def test_cada_pieza_avanzada_se_alcanza(self):

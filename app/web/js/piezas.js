@@ -11,12 +11,13 @@ const PIEZAS = {
   ram: ["Memoria", "ram", ["inicio", "arriba", "abajo"], [1, 2], "Medidas"],
   temp: ["Temperatura", "temp", ["inicio", "arriba", "abajo"], [1, 2], "Medidas"],
   disco: ["Disco", "disco", ["inicio", "arriba", "abajo"], [1, 2], "Medidas"],
-  gente: ["Jugadores", "jugadores", ["arriba", "abajo"], [], "Medidas"],
-  ritmo: ["Cómo va el juego", "grafica", ["arriba", "abajo"], [], "Medidas"],
+  gente: ["Jugadores", "jugadores", ["inicio", "arriba", "abajo"], [1, 2], "Medidas"],
+  ritmo: ["Rendimiento", "grafica", ["inicio", "arriba", "abajo"], [1, 2], "Medidas"],
   hace: ["Último respaldo", "guardar", ["arriba", "abajo"], [], "Medidas"],
-  entrar: ["Cómo entrar", "puerta", ["inicio"], [2, 4], "Tarjetas"],
+  entrar: ["Cómo entrar", "puerta", ["inicio"], [4, 2], "Tarjetas"],
   jugando: ["Jugando ahora", "jugadores", ["inicio"], [2, 4], "Tarjetas"],
   respaldo: ["Último respaldo", "guardar", ["inicio"], [4, 2], "Tarjetas"],
+  respaldar: ["Respaldar ahora", "guardar", ["inicio"], [2, 1, 4], "Accesos rápidos", "pide-respaldos"],
   botones: ["Tus botones", "enviar", ["inicio"], [4, 2], "Tarjetas"],
   pasos: ["Primeros pasos", "lista", ["inicio"], [4, 2], "Tarjetas"],
   mundo: ["Mundo", "red", ["inicio"], [2, 4], "Tarjetas"],
@@ -34,9 +35,9 @@ const PIEZAS = {
   "ir-ayudantes": ["Ir a Ayudantes", "llave", ["inicio", "arriba"], [1, 2], "Accesos rápidos", "solo-dueno"]
 };
 const PIEZAS_NORMAL = {
-  inicio: [["cpu", 1], ["ram", 1], ["temp", 1], ["disco", 1], ["entrar", 2], ["jugando", 2], ["respaldo", 4], ["botones", 4], ["pasos", 4]],
+  inicio: [["entrar", 4], ["gente", 1], ["ram", 1], ["ritmo", 1], ["respaldar", 2], ["ir-consola", 2], ["botones", 4], ["pasos", 4]],
   arriba: ["buscar", "conexion", "hora", "estado", "prender"],
-  abajo: ["gente", "ritmo", "cpu", "ram", "disco", "hace"]
+  abajo: []          // vacia: solo sale cuando hay algo que avisar
 };
 // las que ya estan escritas en index.html; las demas se crean al ponerlas
 const PIEZAS_DE_LA_BARRA = { buscar: "#buscarTodo", conexion: "#infoConexion", hora: "#infoHora", estado: "#estadoSrv", prender: "#accionSrv" };
@@ -122,7 +123,7 @@ const Piezas = {
   acceso(zona, id) {
     const [nombre, icono, , , , clase] = PIEZAS[id], ir = () => irA(seccionDe(id)), corto = SECCIONES.find(s => s && s[0] === seccionDe(id))[2];
     return zona === "inicio"
-      ? el("button", { type: "button", class: ("ctl ctl-boton " + (clase || "")).trim(), onclick: ir, "aria-label": nombre }, el("span", { class: "ctl-etq" }, ico(icono), el("span", {}, el("b", {}, corto))), ico("flecha", "categoria-flecha"))
+      ? el("button", { type: "button", class: ("ctl ctl-boton " + (clase || "")).trim(), onclick: ir, "aria-label": nombre }, el("span", { class: "ctl-etq" }, ico(icono), el("span", {}, el("b", {}, corto), id === "ir-consola" ? el("span", { class: "muted peq" }, "Lo que va pasando en el servidor") : null)), ico("flecha", "categoria-flecha"))
       : el("button", { type: "button", class: ("info info-btn " + (clase || "")).trim(), onclick: ir, "aria-label": nombre }, ico(icono), corto);
   },
   nodoArriba(id) {

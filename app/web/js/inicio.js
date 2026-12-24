@@ -19,10 +19,11 @@ definir("inicio", {
     this.datosSrv = el("div", { class: "srv-datos" });
     this.accionesSrv = el("div", { class: "grupo-btn pide-prender" });
     this.notaSrv = el("div");
-    this.medidas = Object.fromEntries(["cpu", "ram", "temp", "disco"].map(i => [i, el("div", { class: "pieza-medida" })]));
+    this.medidas = Object.fromEntries(["gente", "ritmo", "cpu", "ram", "temp", "disco"].map(i => [i, el("div", { class: "pieza-medida" })]));
     this.dirs = el("div");
     this.btnEditar = boton("Editar", "lapiz", "gris mini", () => this.editarDirs());
-    const invitar = boton("Invitar", "jugadores", "mini", () => irA("invitar")); invitar.id = "btnInvitar";
+    this.entranCaja = el("div", { class: "entran" }); this.masDirs = el("div");
+    const invitar = boton("Invitar", "jugadores", "gris mini", () => irA("invitar")); invitar.id = "btnInvitar";
     this.jug = el("div");
     this.alertas = el("div", { class: "columna" });
     this.lento = el("div"); this.fabric = el("div");
@@ -33,7 +34,7 @@ definir("inicio", {
     this.pasos = el("div"); this.alFinal = el("div");
     this.hero = el("section", { class: "tarjeta hero" },
       el("div", { class: "hero-fila" }, this.mineral, el("div", { class: "hero-txt" }, this.cajaNombre, this.estadoSrv, this.datosSrv, this.notaSrv), el("span", { class: "espacio" }), el("div", { class: "hero-acciones" }, this.accionesSrv)));
-    this.tarjetaDirs = el("section", { class: "tarjeta tarjeta-entrar" }, h3(0, 0, "Cómo entrar", el("span", { class: "acciones" }, this.btnEditar, invitar)), this.dirs);
+    this.tarjetaDirs = el("section", { class: "tarjeta tarjeta-entrar" }, h3(0, 0, "Cómo entrar", el("span", { class: "acciones" }, invitar)), this.dirs, this.entranCaja, this.masDirs);
     vaciar(r,
       this.sinServidor,
       this.hero,
@@ -77,8 +78,8 @@ definir("inicio", {
       ram: medida("Memoria", num(mem.usada_pct, 0), "%", `${mbTxt(mem.usada_mb)} de ${mbTxt(mem.total_mb)}`, barritas(histRAM), Franja.color(mem.usada_pct)),
       temp: medida("Temperatura", temp ? num(temp, 0) : "—", temp ? " °C" : "", !temp ? "Esta PC no la dice" : temp >= FRANJA_CALIENTE ? "Caliente" : "Normal", temp ? barritas(histTemp) : null, temp >= FRANJA_CALIENTE ? "aviso" : ""),
       disco: medida("Disco", num(disco, 0), "%", `${num(e.disco.libre_gb)} GB libres`, barra(disco, undefined, "inicio-disco"), Franja.color(disco)) });
-    vaciar(this.alertas, (e.alertas || []).filter(a => a.nivel !== "OK").map(a => alerta(a.nivel, a.mensaje)));
     this.pintarMc(e);
+    vaciar(this.alertas, (e.alertas || []).filter(a => a.nivel !== "OK").map(a => alerta(a.nivel, a.mensaje)));
   },
   pintarMedidas(m) { for (const [id, n] of Object.entries(m)) vaciar(this.medidas[id], n); },
   // cada cifra pasa a "—". Las direcciones se quedan: no dependen de esa PC
@@ -96,6 +97,7 @@ definir("inicio", {
     vaciar(this.accionesSrv, boton("Reintentar", "reiniciar", local ? "" : "gris", () => programar()), local ? null : boton("Prender la PC", "energia", "", () => Guia.prenderPC())); vaciar(this.lento); vaciar(this.alertas); vaciar(this.diag);
     this.pintarMedidas(Object.fromEntries(Object.keys(this.medidas).map(id => [id, medida(PIEZAS[id][0], "—", "", "Sin lectura")])));
     vaciar(this.jug, vacioBonito("fogata-apagada", "No se sabe quién juega", "Sale aquí cuando la PC del servidor conteste."));
+    Entran.pintar(this);
     this.hero.dataset.cielo = "gris"; this.diagFirma = null; this.arreglarPrimero(); TarjetasNuevas.pintar();
   },
   // si se cayo y ya se sabe por que, como entrar y quien juega no sirven de nada: su lugar es de la causa
@@ -205,18 +207,21 @@ definir("inicio", {
     vaciar($("#accionSrv"), sinBotones ? null : prendido ? deEncender(boton("Apagar", "stop", "gris", () => servicio("minecraft", "stop"))) : prender());
     // tarjeta del servidor
     const partes = [est.version ? `Minecraft ${est.version}` : null,
-      est.en_linea ? `${est.jugadores} / ${est.max_jugadores} jugadores` : null,
       prendido && sv.activo_s != null ? `prendido hace ${dur(sv.activo_s)}` : null].filter(Boolean);
     const pintarFluidez = () => vaciar(this.lento, this.st === "linea" ? Fluidez.causa(this, pintarFluidez) : null);
     if (st === "linea") Fluidez.medir(120, () => { if (ultimoEstado) this.pintarMc(ultimoEstado); });
     pintarFluidez();
     if (this.mineralDe !== st || !this.mineral.firstChild || sinServidor) vaciar(this.mineral, mineral(sinServidor ? "nada" : st));
     this.mineralDe = st; vaciar(this.estadoSrv, txt); this.arreglarPrimero();
-    vaciar(this.datosSrv, st === "linea" && Fluidez.hay() ? Fluidez.pastilla() : null, partes.map(t => el("span", { class: "muted" }, t)));
-    const revisarBtn = botonIco("seguridad", "gris", "Buscar problemas", () => this.revisar(true));
-    vaciar(this.accionesSrv, sinBotones ? null : prendido
-      ? [revisarBtn, boton("Reiniciar", "reiniciar", "gris", () => servicio("minecraft", "restart")), deEncender(boton("Apagar", "stop", "rojo", () => servicio("minecraft", "stop")))]
-      : [revisarBtn, prender()]);
+    vaciar(this.datosSrv, partes.map(t => el("span", { class: "muted" }, t)));
+    const mas = botonOpciones(this.nombreSrv.textContent, [
+      prendido ? ["reiniciar", "Reiniciar", "Se apaga y se prende solo", "", () => servicio("minecraft", "restart")] : null,
+      ["seguridad", "Buscar problemas", "Revisa el servidor y dice qué arreglar", "", () => this.revisar(true)]]);
+    const grande = deEncender(prendido ? boton("Apagar", "stop", "rojo", () => servicio("minecraft", "stop")) : prender());
+    grande.classList.add("btn-gigante");
+    vaciar(this.accionesSrv, sinBotones ? null : [mas, grande]);
+    this.pintarGente(est);
+    Entran.pintar(this); Entran.revisar(this);
     // diagnostico: al entrar, cuando cambia el estado y cada 2 min (si hay problema, cada 30 s)
     const firma = st + "|" + (sv.estado || "") + "|" + (sv.reinicios || 0);
     const problema = /failed/.test(sv.estado || "") || st === "lento";
@@ -234,6 +239,14 @@ definir("inicio", {
     this.listoParaRecorrido = !sinServidor && this.instalado !== undefined;
     this.recorrido();
   },
+  // quien juega y como va el juego: con el servidor apagado no hay cifra que dar
+  pintarGente(est) {
+    const nombres = est.nombres || [], va = est.en_linea && Fluidez.hay() ? NIVELES_FLUIDEZ[Fluidez.datos.estado] : null;
+    this.pintarMedidas({
+      gente: medida("Jugadores", est.en_linea ? num(est.jugadores ?? 0, 0) : "—", est.en_linea && est.max_jugadores ? ` / ${est.max_jugadores}` : "",
+        !est.en_linea ? "Servidor apagado" : nombres.length ? crudo(nombres.join(", ")) : "Nadie está jugando"),
+      ritmo: medida("Rendimiento", va ? va[1] : "—", "", va ? { ok: "Sin tirones", aviso: "Puede haber tirones", critico: "El juego se traba" }[va[0]] : est.en_linea ? "Midiendo..." : "Servidor apagado", null, va && va[0] !== "ok" ? va[0] : "") });
+  },
   // con las direcciones ya puestas: si no, el recorrido se saltaria "Cómo entrar"
   recorrido() { if (this.listoParaRecorrido && this.p) Recorrido.primeraVez(); },
   pintarDirs() {
@@ -241,14 +254,21 @@ definir("inicio", {
     Guia.pintar(this);
     if (!this.editandoNombre) this.nombreSrv.textContent = !p.nombre || p.nombre === "Mi servidor" ? tr("Mi servidor") : p.nombre;
     const lista = p.direcciones || [];
-    if (!lista.length) return vaciar(this.dirs, vacioBonito("letrero", "Sin direcciones", "Agrega lo que tus amigos escriben en Minecraft para entrar.",
-      boton("Agregar direcciones", "mas", "mini", () => this.editarDirs(true))));
-    vaciar(this.dirs, el("div", { class: "lista-dirs" }, lista.map(d => {
-      const completa = d.direccion + (d.puerto ? ":" + d.puerto : "");
-      return el("div", { class: "fila-dir" },
-        el("div", { class: "dir-txt" }, el("b", { "data-no-tr": "" }, nombreDir(d)), d.nota ? crudo(notaDir(d), "muted peq") : null),
-        el("code", { class: "dir-valor" }, completa), botonCopiar(completa));
-    })));
+    if (!lista.length) {
+      vaciar(this.entranCaja); vaciar(this.masDirs);
+      return vaciar(this.dirs, vacioBonito("letrero", "Sin direcciones", "Agrega lo que tus amigos escriben en Minecraft para entrar.",
+        boton("Agregar direcciones", "mas", "mini", () => this.editarDirs(true))));
+    }
+    const completa = d => d.direccion + (d.puerto ? ":" + d.puerto : ""), primera = Entran.principal(lista), otras = lista.filter(d => d !== primera);
+    const abiertas = !!(this.masDirs.firstChild || {}).open;          // se vuelve a pintar sola: lo que estaba abierto sigue abierto
+    const resto = masDetalles(otras.length ? "Más direcciones" : "Cambiar la dirección", el("div", { class: "lista-dirs" }, otras.map(d => el("div", { class: "fila-dir" },
+      el("div", { class: "dir-txt" }, el("b", { "data-no-tr": "" }, nombreDir(d)), d.nota ? crudo(notaDir(d), "muted peq") : null),
+      el("code", { class: "dir-valor" }, completa(d)), botonCopiar(completa(d))))), pie(this.btnEditar));
+    resto.open = abiertas;
+    const copiar = boton("Copiar", "copiar", "copiar-ip", () => alPortapapeles(completa(primera), "Copiado: " + completa(primera)));
+    copiar.setAttribute("aria-label", `${tr("Copiar")} ${completa(primera)}`);
+    vaciar(this.dirs, el("div", { class: "dir-principal" }, el("code", { class: "dir-valor", title: nombreDir(primera), "data-no-tr": "" }, completa(primera)), copiar)); vaciar(this.masDirs, resto);
+    Entran.pintar(this); Entran.revisar(this);
   },
   // cambiar el nombre en la misma tarjeta: Enter guarda, Escape cancela
   editarNombre() {

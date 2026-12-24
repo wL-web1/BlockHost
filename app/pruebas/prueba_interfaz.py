@@ -51,8 +51,9 @@ def menu(pagina):
 
 
 # en que seccion y en que grupo esta cada pieza (js/mapa.js)
-GRUPOS = {"ajustes": {"apariencia": ("letra", "colores", "formas", "fondo", "tarjetas", "botones", "barras", "temas"), "version": ("version", "loader", "identidad", "chat", "todos", "archivos"), "juego": ("reglas",),
-                      "memoria": ("ram", "distancias", "horarios", "dormido", "rendimiento"), "pc": ("pc", "energia", "password", "sesion"), "avisos": ("avisos", "seguridad")}}
+GRUPOS = {"ajustes": {"apariencia": ("letra", "colores", "formas", "fondo", "temas"), "version": ("version", "identidad", "chat"), "juego": ("reglas",),
+                      "memoria": ("ram", "horarios", "dormido"), "pc": ("pc", "energia", "password", "sesion"), "avisos": ("avisos", "seguridad"),
+                      "avanzado": ("tarjetas", "botones", "barras", "loader", "distancias", "todos", "archivos", "rendimiento")}}
 
 
 # lo que no va en grupos: con que se llega
@@ -60,21 +61,21 @@ SUELTAS = {"mundo": (menu("ajustes"), "#pag-ajustes .categoria[data-cat=juego]")
            "recorrido": (menu("ayuda"), ".buscar-ayuda .btn")}
 
 
-# las que van plegadas en "Más opciones" al final de su grupo
+# lo tecnico: solo en Ajustes > Avanzado
 AVANZADAS = {"loader", "distancias", "rendimiento", "todos", "archivos"}
 
 
-# Personalizar va en pestañas (js/mapa.js)
-PESTANAS = {**dict.fromkeys(("letra", "colores", "formas", "fondo"), "colores"), "tarjetas": "inicio", "botones": "inicio", "barras": "barras", "temas": "temas"}
+# Personalizar y Avanzado van en pestañas (js/mapa.js)
+PESTANAS = {**dict.fromkeys(("letra", "colores", "formas", "fondo"), "gusto-colores"), "tarjetas": "gusto-inicio", "botones": "gusto-inicio", "barras": "gusto-barras", "temas": "gusto-temas",
+            **dict.fromkeys(("loader", "distancias", "todos"), "avz-servidor"), "archivos": "avz-archivos", "rendimiento": "avz-pc"}
 
 
 def ajuste(pieza):
     if pieza in SUELTAS:
         return SUELTAS[pieza]
     seccion, grupo = next((s, g) for s, grupos in GRUPOS.items() for g, piezas in grupos.items() if pieza in piezas)
-    mas = (f"#pag-{seccion} [data-grupo={grupo}] .mas-opciones > summary",) if pieza in AVANZADAS else ()
-    pestana = (f"#tab-gusto-{PESTANAS[pieza]}",) if pieza in PESTANAS else ()
-    return (menu(seccion), f"#pag-{seccion} .categoria[data-cat={grupo}]", *pestana, *mas)
+    pestana = (f"#tab-{PESTANAS[pieza]}",) if pieza in PESTANAS else ()
+    return (menu(seccion), f"#pag-{seccion} .categoria[data-cat={grupo}]", *pestana)
 
 
 # Ajustes > Personalizar: lo de esta PC puesto antes de llegar, y un archivo elegido en una parte
@@ -100,6 +101,23 @@ def pc_de_uno_solo(g):
     """La PC del servidor tiene un BlockDeck de antes, que no sabe tener varios servidores."""
     g.panel.fallar("/api/servidores", 404, "No existe")
     g.esperados.add("/api/servidores")
+
+
+# Inicio y la franja como venian hasta la 1.7.0: quien los tenga asi los sigue viendo bien
+DE_ANTES = {"inicio": [["cpu", 1], ["ram", 1], ["temp", 1], ["disco", 1], ["entrar", 2], ["jugando", 2], ["respaldo", 4], ["botones", 4], ["pasos", 4]],
+            "abajo": ["gente", "ritmo", "cpu", "ram", "disco", "hace"]}
+
+
+def como_antes(g):
+    g.p.evaluate("d => { for (const [z, l] of Object.entries(d)) Piezas.poner(z, l); }", DE_ANTES)
+    g.quieta()
+
+
+def no_contesta(g):
+    """La prueba de la direccion dice que desde internet no se llega."""
+    g.panel.tunel_contesta = False
+    g.p.evaluate("Entran.hora = 0; Entran.resultado = null; Entran.revisar(PAGINAS.inicio)")
+    g.quieta()
 
 
 def poner_tema(g):
@@ -176,10 +194,14 @@ PANTALLAS = (
     Pantalla("entrada", "entrada-pc-dormida", "#cajaConectar .orbe.morado", ".bv-entrar", modo="entrada", guardados=("dormida",)),
     Pantalla("entrada", "entrada-peligro", "#cajaConectar .alerta.CRITICO", ".bv-entrar", modo="entrada", guardados=("huella",)),
     # ---- Inicio y lo que se abre desde cualquier parte
-    Pantalla("inicio", "inicio", ".lista-dirs", angosta=True),
+    Pantalla("inicio", "inicio", ".dir-principal", angosta=True),
+    Pantalla("inicio", "inicio-mas-direcciones", ".lista-dirs", ".tarjeta-entrar summary", angosta=True),
+    Pantalla("inicio", "inicio-opciones", "#modal .ctl-boton", ".hero-acciones .btn:first-child", angosta=True),
+    Pantalla("inicio", "inicio-no-pueden-entrar", ".entran .pill.critico", no_contesta, angosta=True),
+    Pantalla("inicio", "inicio-de-antes", ".tira-respaldo", piezas(**DE_ANTES), angosta=True),
     Pantalla("inicio", "inicio-apagado", ".diag.grave", servidor="apagado"),
     Pantalla("inicio", "inicio-vacio", ".pasos", vacio=True, angosta=True),
-    Pantalla("inicio", "inicio-linux", ".lista-dirs", modo="remoto"),
+    Pantalla("inicio", "inicio-linux", ".dir-principal", modo="remoto"),
     Pantalla("inicio", "inicio-tarjetas-nuevas", ".inicio-tarjetas .dato-grande", piezas(inicio=[["respaldo", 2], ["mundo", 2], ["ayudantes", 2], ["ir-consola", 1], ["cpu", 2], ["ir-mundo", 2]]), modo="agente"),
     Pantalla("inicio", "inicio-sin-tarjetas", ".inicio-solo .btn", piezas(inicio=[]), angosta=True),
     Pantalla("inicio", "inicio-por-dormirse", "#franja .btn", modo="local", dormir_en=350),
@@ -187,11 +209,11 @@ PANTALLAS = (
     Pantalla("inicio", "buscador-nada", ".buscador-lista .btn", "#buscarTodo", ("#modal .buscador input", "zzqq")),
     Pantalla("inicio", "inicio-quieren", "#bannerQuieren", quieren=("Leo_22", ".Mateo2011x", "NombreMuyLargo17", "Bot_1", "Bot_2"), angosta=True),
     Pantalla("inicio", "inicio-dormido", ".nota-dormido", modo="local", servidor="durmiendo"),
-    Pantalla("inicio", "inicio-con-codigo", ".lista-dirs", modo="agente"),
+    Pantalla("inicio", "inicio-con-codigo", ".dir-principal", modo="agente"),
     Pantalla("inicio", "inicio-pendientes", ".pend-caja", pendientes=PENDIENTES, actualizacion="lista", angosta=True),
     Pantalla("inicio", "inicio-fabric", "#pag-inicio [data-version] .alerta", fabric_viejo=True, angosta=True),
     Pantalla("inicio", "inicio-version-nueva", "#bannerActualizacion", actualizacion="manual"),
-    Pantalla("inicio", "inicio-direcciones", ".editor-dirs", "#pag-inicio .tarjeta-cab .btn:has-text('Edit')"),
+    Pantalla("inicio", "inicio-direcciones", ".editor-dirs", ".tarjeta-entrar summary", ".tarjeta-entrar .pie-cat .btn"),
     Pantalla("inicio", "inicio-botones", ".botones-propios", botones=BOTONES, angosta=True),
     Pantalla("inicio", "inicio-registro", ".registro-diag", "#pag-inicio .diag .acciones .btn:last-child"),
     Pantalla("inicio", "inicio-cayo", "#pag-inicio .diag.grave", servidor="caido", angosta=True),
@@ -282,10 +304,10 @@ PANTALLAS = (
     Pantalla("ajustes", "ajustes-fondo-liso-rectas", "[data-cat=fondo] .segmentos", gustos({"fondo": "liso", "esquinas": "rectas", "ancho": "amplio"}), *ajuste("fondo")),
     Pantalla("ajustes", "ajustes-barras", "[data-cat=barras] .piezas", *ajuste("barras"), angosta=True),
     Pantalla("ajustes", "ajustes-menu-con-nombres", "[data-cat=barras] .piezas", gustos({"menuNombres": "siempre", "menuOcultas": ["consola", "ayuda"], "menuOrden": ["ayudantes"]}), *ajuste("barras")),
-    Pantalla("ajustes", "ajustes-menu-abajo", "[data-cat=barras] .elegida", gustos({"menuLugar": "abajo"}), *ajuste("barras"), "[data-zona=abajo] [data-id=cpu] .nombre", angosta=True),
+    Pantalla("ajustes", "ajustes-menu-abajo", "[data-cat=barras] .elegida", gustos({"menuLugar": "abajo"}), piezas(abajo=["cpu"]), *ajuste("barras"), "[data-zona=abajo] [data-id=cpu] .nombre", angosta=True),
     Pantalla("ajustes", "ajustes-menu-arriba", "[data-cat=barras] .piezas", gustos({"menuLugar": "arriba", "menuNombres": "siempre"}), *ajuste("barras"), angosta=True),
     Pantalla("ajustes", "ajustes-tarjetas", "[data-cat=tarjetas] .piezas", *ajuste("tarjetas"), angosta=True),
-    Pantalla("ajustes", "ajustes-pieza-abierta", "[data-cat=tarjetas] .elegida", *ajuste("tarjetas"), "[data-zona=inicio] [data-id=cpu] .nombre", angosta=True),
+    Pantalla("ajustes", "ajustes-pieza-abierta", "[data-cat=tarjetas] .elegida", *ajuste("tarjetas"), "[data-zona=inicio] [data-id=ram] .nombre", angosta=True),
     Pantalla("ajustes", "ajustes-agregar-pieza", "#modal .catalogo", *ajuste("tarjetas"), "[data-agregar=inicio]", angosta=True),
     Pantalla("ajustes", "ajustes-agregar-arriba", "#modal .catalogo", *ajuste("barras"), "[data-agregar=arriba]"),
     Pantalla("ajustes", "ajustes-botones", "[data-cat=botones] .fila-item", *ajuste("botones"), botones=BOTONES, angosta=True),

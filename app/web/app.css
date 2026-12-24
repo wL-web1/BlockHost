@@ -1594,3 +1594,20 @@ body:not([data-estilo=cielo]) :is(td.num, .fila-item-tam) { font-size: var(--t-1
 .lista-corregir { max-height: 46vh; overflow-y: auto; padding-right: var(--e-2); }
 .mod-jugador { display: grid; grid-template-columns: minmax(0, 1fr) auto 160px; gap: var(--e-2) var(--e-3); align-items: center; padding: var(--e-2) 0; border-bottom: 1px solid var(--borde); }
 .mod-jugador:last-child { border-bottom: 0; }
+
+/* ================================================================ Inicio directo: el boton grande, la direccion y si ya pueden entrar */
+.btn-gigante { min-height: 64px; padding: 0 var(--e-6); font-size: var(--t-20); font-weight: var(--p-negrita); }
+.btn-gigante .icono { width: 24px; height: 24px; }
+.hero-acciones .grupo-btn { align-items: center; gap: var(--e-4); }
+.dir-principal { display: flex; align-items: center; gap: var(--e-3); flex-wrap: wrap; }
+.dir-principal .dir-valor { flex: 1 1 260px; max-width: none; margin: 0; padding: var(--e-3) var(--e-4); font-size: var(--t-20); }
+.dir-principal .copiar-ip { min-height: 48px; padding-inline: var(--e-5); font-size: var(--t-16); }
+.entran { display: flex; flex-wrap: wrap; align-items: center; gap: var(--e-2) var(--e-3); }
+.entran:empty { display: none; }
+#pag-inicio .stat-det { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tarjeta-entrar .mas-detalles { border: 0; background: none; }
+.tarjeta-entrar .mas-detalles > summary { padding: var(--e-1) 0; color: var(--suave); font-size: var(--t-13); }
+.tarjeta-entrar .mas-cuerpo { padding-inline: 0; }
+#pag-inicio .stat { position: relative; padding-bottom: var(--e-3); }
+#pag-inicio .stat .barritas { position: absolute; right: var(--e-4); bottom: var(--e-3); width: 40%; margin: 0; opacity: .8; }
+#pag-inicio .stat:has(.barritas) .stat-det { max-width: 58%; }
