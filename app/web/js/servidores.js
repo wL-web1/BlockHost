@@ -72,13 +72,20 @@ const Servidores = {
     if (e.abrir) return this.mandar({ tipo: "servidor_abrir", servidor: e.abrir });
     if (e.crear) {
       const nombre = await pedir("Crear otro servidor", "¿Cómo se llama?", "", "Puedes tener los dos prendidos a la vez. Cada uno usa su propia RAM.", "Siguiente");
-      if (nombre) await this.mandar({ tipo: "servidor_crear", nombre });
+      if (nombre) { sessionStorage.setItem("servidorAntes", servidorAbierto); await this.mandar({ tipo: "servidor_crear", nombre }); }
       return undefined;
     }
     const x = this.lista.find(s => s.id === e.borrar), nombre = this.nombre(x);
     if (!await confirmar(`Borrar ${nombre}`, "Se apaga y se borran su mundo, sus mods y sus ajustes. Antes se guarda un último respaldo.", true, "Borrar servidor")) return undefined;
     aviso("Borrando el servidor. Puede tardar unos minutos.");
     return this.mandar({ tipo: "servidor_borrar", servidor: x.id }, () => Marca.olvidar(this.clave(x)));
+  },
+  // "Atras" en la primera pantalla de crear: el que estaba abierto antes, o Inicio si no hay otro. El nuevo sigue en la lista: "Falta crearlo"
+  async dejarDeCrear() {
+    await this.cargar();
+    const otros = this.lista.filter(x => x.instalado && x.id !== servidorAbierto);
+    const x = otros.find(o => o.id === sessionStorage.getItem("servidorAntes")) || otros[0];
+    return x ? this.mandar({ tipo: "servidor_abrir", servidor: x.id }) : irA("inicio");
   },
   async mandar(datos, alTerminar) {
     let r;

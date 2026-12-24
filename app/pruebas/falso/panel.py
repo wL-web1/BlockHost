@@ -686,10 +686,13 @@ class Panel:
         return {"abierto": self.abierto, "servidores": self.servidores}
 
     def _a_servidor_abrir(self, d):
+        if self.servidor == "sin crear" and d["servidor"] != "nuevo":
+            self.servidor = self.antes_de_crear
         self.abierto = d["servidor"]
 
     def _a_servidor_crear(self, d):
         self.servidores.append({"id": "nuevo", "nombre": d["nombre"], "instalado": False, "prendido": False, "puerto": 25567, "pendientes": 0})
+        self.antes_de_crear = self.servidor
         self.abierto, self.servidor = "nuevo", "sin crear"
 
     def _a_servidor_borrar(self, d):

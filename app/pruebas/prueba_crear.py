@@ -76,6 +76,21 @@ class PruebaCrear(pi.ConNavegador):
             g.tocar(".inst-pie .btn:has-text('Atrás')")
             g.p.locator(".inst-jugar").wait_for()
 
+    def test_la_primera_pantalla_tambien_tiene_atras(self):
+        atras = ".inst-pie .btn:has-text('Atrás')"
+        with Panel() as p, self.navegador.abrir(p) as g:      # desde Ajustes, con un servidor que ya funciona
+            g.p.evaluate("irA('ajustes/version')")
+            g.p.locator(".btn-grande:visible, button:visible", has_text="Crear otro servidor").first.click()
+            pi.andar(g, (jugar("normal"), atras, atras))
+            self.assertEqual(g.p.evaluate("seccionActual()"), "ajustes/version")
+            self.assertEqual(p.enviadas("/api/accion"), [])
+            self.assertEqual(g.problemas(), [])
+        with Panel(**NUEVO) as p, self.navegador.abrir(p) as g:      # el primero: no hay otro al que volver
+            g.tocar(atras)
+            g.p.locator(".sin-servidor").wait_for()
+            self.assertEqual(p.enviadas("/api/accion"), [])
+            self.assertEqual(g.problemas(), [])
+
     def test_la_licencia_nunca_se_acepta_sola(self):
         with Panel(**NUEVO) as p, self.navegador.abrir(p) as g:
             g.tocar(jugar("normal"))

@@ -298,6 +298,21 @@ class Pantalla(ConNavegador):
             g.p.wait_for_selector(".inst-tarjeta")          # llega solo al asistente de siempre
             self.assertEqual(g.problemas(), [])
 
+    def test_arrepentirse_de_crear_otro_vuelve_al_que_estaba_abierto(self):
+        with Panel(varios=True) as panel, self.navegador.abrir(panel) as g:
+            g.tocar("#infoConexion")
+            g.p.click("#modal .bv-opcion:has-text('Creativo')")          # no es el primero de la lista
+            g.p.wait_for_selector("#infoConexion:has-text('Creativo')")
+            andar(g, ("#infoConexion", "#modal .bv-opcion:has-text('Crear otro servidor')"))
+            g.p.fill("#modal input", "Aldea")
+            g.p.click(CONFIRMAR)
+            g.p.wait_for_selector(".inst-tarjeta")
+            g.p.click(".inst-pie .btn:has-text('Atrás')")
+            g.p.wait_for_selector("#infoConexion:has-text('Creativo')")
+            self.assertEqual(panel.enviadas("/api/accion")[-1], {"tipo": "servidor_abrir", "servidor": "creativo"})
+            self.assertEqual([s["id"] for s in panel.servidores], ["principal", "creativo", "nuevo"])      # no se borra nada
+            self.assertEqual(g.problemas(), [])
+
     def test_si_otra_pc_abrio_otro_no_se_manda_nada_al_que_no_es(self):
         with Panel(modo="agente", varios=True) as panel, self.navegador.abrir(panel) as g:
             panel.abierto = "creativo"
