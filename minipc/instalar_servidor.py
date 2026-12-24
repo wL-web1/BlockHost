@@ -847,11 +847,8 @@ def _ram_de_antes():
         return 0
 
 
-def main():
-    with open(OPCIONES, encoding="utf-8") as f:
-        op = json.load(f)
-    if not SIMULAR:
-        os.remove(OPCIONES)
+def _lo_pedido(op):
+    """(tipo, version, loader, cambiar, jugador, mods) de las opciones, ya revisados."""
     tipo = op.get("tipo") or "fabric"
     version = op.get("version") or ""
     loader = op.get("loader") or ""
@@ -870,37 +867,22 @@ def main():
     if jugador and not re.fullmatch(r"[A-Za-z0-9_]{3,16}", jugador):
         fallar(1, "Ese nombre de jugador no es válido. Revisa cómo se escribe.")
     mods = [m for m in op.get("mods", []) if re.fullmatch(r"[a-z0-9\-]{2,40}", m)][:20] if tipo == "fabric" else []
+    return tipo, version, loader, cambiar, jugador, mods
 
-    # 1. revisar
-    estado(1, "Revisando la PC...")
-    reemplazo().volver()          # si el intento anterior se corto, primero se arregla
-    if not SIMULAR and not WINDOWS:
-        if not shutil.which("systemctl"):
-            fallar(1, "Esta PC no usa systemd y no puedo crear el servidor en ella.")
-    traigo = op.get("traer") if isinstance(op.get("traer"), dict) else None
-    if traigo:
-        donde_traer(traigo)
-    pack, mrpack = None, op.get("modpack")
-    if isinstance(mrpack, dict):          # el modpack manda: dice el tipo, la version y el cargador
-        ruta_pack, pack = abrir_modpack(mrpack)
-        tipo, version, loader, mods = pack["tipo"], pack["minecraft"], pack["loader"], []
-    hay_carpeta = os.path.isdir(DIR) and bool(os.listdir(DIR))
-    hay_servicio = os.path.isfile(os.path.join(SYSTEMD, PERFIL.servicio + ".service"))
-    anterior = ""
-    if hay_carpeta or hay_servicio:
-        if op.get("reemplazar") is not True:
-            fallar(1, f"Ya hay un servidor en {DIR}. No se tocó nada.")
+
+def _hay_servidor(op):
+    """True si ya hay uno y la persona acepto reemplazarlo. Tambien mira que quepa el nuevo."""
+    hay = os.path.isdir(DIR) and bool(os.listdir(DIR)) or os.path.isfile(os.path.join(SYSTEMD, PERFIL.servicio + ".service"))
+    if hay and op.get("reemplazar") is not True:
+        fallar(1, f"Ya hay un servidor en {DIR}. No se tocó nada.")
     libre = shutil.disk_usage(HOME).free // (1024 ** 3)
     if libre < 3:
         fallar(1, f"Hay muy poco espacio libre ({libre} GB). Se necesitan al menos 3 GB.")
+    return hay
 
-    ram = op.get("ram_mb")
-    if cambiar:
-        cambio, ram = preparar_cambio(tipo, version), _ram_de_antes()
-    else:
-        cambio = None
 
-    # 2. java (la version la dice Mojang: javaVersion.majorVersion)
+def _java_para(tipo, version):
+    """(java, su version, lo que dice Mojang). La version la dice Mojang: javaVersion.majorVersion."""
     estado(2, f"Viendo qué Java necesita Minecraft {version}...")
     try:
         java_n, info = java_necesario(tipo, version)
@@ -910,39 +892,26 @@ def main():
     if info is None and tipo in ("vanilla", "fabric"):
         fallar(2, f"Minecraft {version} no existe.")
     log(f"Java necesario: {java_n}")
-    java, java_n = preparar_java(java_n)
+    return (*preparar_java(java_n), info)
 
-    if hay_carpeta or hay_servicio:          # hasta aqui el de antes siguio prendido
-        estado(3, "Guardando el servidor anterior...")
-        anterior = reemplazo().apartar()
 
-    # 3. descargar
-    estado(3, f"Descargando {NOMBRES[tipo]} para Minecraft {version}...")
-    os.makedirs(DIR, exist_ok=True)
-    de_usuario(DIR)
+def _descargar(tipo, version, loader, info, java):
+    """(como arranca, version del cargador)."""
     if tipo == "vanilla":
-        arranque, loader = descargar_vanilla(version, info)
-    elif tipo == "paper":
-        arranque, loader = descargar_paper(version, loader)
-    elif tipo == "purpur":
-        arranque, loader = descargar_purpur(version, loader)
-    elif tipo == "fabric":
-        arranque, loader = descargar_fabric(version, loader, info, java)
-    elif tipo == "quilt":
-        arranque, loader = descargar_quilt(version, loader, java)
-    else:
-        arranque, loader = descargar_forge(tipo, version, loader, java)
+        return descargar_vanilla(version, info)
+    if tipo == "paper":
+        return descargar_paper(version, loader)
+    if tipo == "purpur":
+        return descargar_purpur(version, loader)
+    if tipo == "fabric":
+        return descargar_fabric(version, loader, info, java)
+    if tipo == "quilt":
+        return descargar_quilt(version, loader, java)
+    return descargar_forge(tipo, version, loader, java)
 
-    # 4. configurar
-    estado(4, "Configurando el servidor...")
-    if cambio:
-        puerto, traido = cambiar_de_version(anterior, tipo, version), None
-    else:
-        puerto, traido = configurar_nuevo(op, tipo, version, jugador, pack)
-    todo_del_usuario(DIR)
-    guardar_config(tipo, version, loader, {"nombre": pack["nombre"], "version": pack["version"], "slug": mrpack.get("slug") or ""} if pack else None)
 
-    # 5. mods (solo Fabric: los demas tipos empiezan sin mods)
+def _poner_mods(tipo, mods, pack, ruta_pack, traido, cambio):
+    """Los de un modpack, los que ya traia, los que tenia antes de cambiar de version o los elegidos (solo Fabric). -> (instalados, fallidos)"""
     instalados, fallidos = [], []
     if pack:
         fallidos = poner_modpack(ruta_pack, pack)
@@ -963,22 +932,12 @@ def main():
         estado(5, f"Instalando mods ({i} de {len(mods)}): {m}...")
         c, _ = correr(_script("instalar_mod.py", m), como_usuario=True, timeout=600)
         (instalados if c == 0 else fallidos).append(m)
+    return instalados, fallidos
 
-    # 6. servicio (ExecStart lleva "java ... -Xmx": asi lo entiende Ajustes > Memoria RAM)
-    xmx = ram_mb(ram)
-    xms = max(512, xmx // 2 // 256 * 256)
-    if WINDOWS:
-        estado(6, "Dejándolo listo para prender...")
-        estado(7, "Minecraft está creando el mundo. Puede tardar unos minutos...")
-        _arranque_windows(java, xms, xmx, arranque, tipo, version, loader)
-        _esperar_windows()
-        reemplazo().terminar()
-        _borrar_traido(op)
-        java_propio.limpiar()          # el del servidor de antes, si ya no lo usa nadie
-        return _terminar(tipo, version, loader, java_n, xmx, instalados, fallidos, anterior, jugador)
-    estado(6, "Haciendo que el servidor se prenda solo...")
-    os.makedirs(SYSTEMD, exist_ok=True)
-    perfil.escribir_texto(os.path.join(SYSTEMD, PERFIL.servicio + ".service"), f"""[Unit]
+
+def _unidad(tipo, version, java, xms, xmx, arranque):
+    """ExecStart lleva "java ... -Xmx": asi lo entiende Ajustes > Memoria RAM."""
+    return f"""[Unit]
 Description=Servidor de Minecraft {NOMBRES[tipo]} {version} (BlockDeck)
 After=network-online.target
 Wants=network-online.target
@@ -1013,7 +972,12 @@ RestrictRealtime=yes
 
 [Install]
 WantedBy=multi-user.target
-""", 0o644)
+"""
+
+
+def _prender_linux(tipo, version, java, xms, xmx, arranque):
+    os.makedirs(SYSTEMD, exist_ok=True)
+    perfil.escribir_texto(os.path.join(SYSTEMD, PERFIL.servicio + ".service"), _unidad(tipo, version, java, xms, xmx, arranque), 0o644)
     try:                                # la consola interna, solo desde esta PC
         sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
         import rcon_local
@@ -1024,31 +988,85 @@ WantedBy=multi-user.target
     correr(["systemctl", "daemon-reload"])
     correr(["systemctl", "enable", "--now", PERFIL.servicio])
 
-    # 7. primer arranque
+
+def _esperar_linux(puerto):
+    listo, desde = False, None
+    for _ in range(180):
+        time.sleep(5)
+        with socket.socket() as s:
+            s.settimeout(2)
+            listo, desde = _listo(s.connect_ex(("127.0.0.1", puerto)) == 0, _dijo_done(), desde)
+        if listo:
+            break
+        if subprocess.run(["systemctl", "is-failed", "--quiet", PERFIL.servicio]).returncode == 0:
+            break
+    if not listo:
+        _, j = correr(["journalctl", "-u", PERFIL.servicio, "-n", "25", "--no-pager", "-o", "cat"])
+        fallar(7, "El servidor no prendió. Últimas líneas:\n" + j[-1200:])
+
+
+def _programar_respaldo():
+    if respaldo_diario.programado(SYSTEMD, PERFIL.servicio):          # si ya estaba, se queda con la hora que eligio la persona
+        return
+    estado(8, "Programando un respaldo diario a las 4:00...")
+    error = respaldo_diario.poner(USUARIO, HOME, respaldo_diario.HORA_NORMAL, SYSTEMD, lambda *a: correr(["systemctl", *a])[0], PERFIL.servicio)
+    if error:
+        log(error)
+
+
+def main():
+    with open(OPCIONES, encoding="utf-8") as f:
+        op = json.load(f)
+    if not SIMULAR:
+        os.remove(OPCIONES)
+    tipo, version, loader, cambiar, jugador, mods = _lo_pedido(op)
+
+    estado(1, "Revisando la PC...")
+    reemplazo().volver()          # si el intento anterior se corto, primero se arregla
+    if not SIMULAR and not WINDOWS and not shutil.which("systemctl"):
+        fallar(1, "Esta PC no usa systemd y no puedo crear el servidor en ella.")
+    if isinstance(op.get("traer"), dict) and op["traer"]:
+        donde_traer(op["traer"])
+    ruta_pack, pack, mrpack = None, None, op.get("modpack")
+    if isinstance(mrpack, dict):          # el modpack manda: dice el tipo, la version y el cargador
+        ruta_pack, pack = abrir_modpack(mrpack)
+        tipo, version, loader, mods = pack["tipo"], pack["minecraft"], pack["loader"], []
+    hay, anterior = _hay_servidor(op), ""
+    cambio, ram = (preparar_cambio(tipo, version), _ram_de_antes()) if cambiar else (None, op.get("ram_mb"))
+    java, java_n, info = _java_para(tipo, version)
+
+    if hay:                               # hasta aqui el de antes siguio prendido
+        estado(3, "Guardando el servidor anterior...")
+        anterior = reemplazo().apartar()
+    estado(3, f"Descargando {NOMBRES[tipo]} para Minecraft {version}...")
+    os.makedirs(DIR, exist_ok=True)
+    de_usuario(DIR)
+    arranque, loader = _descargar(tipo, version, loader, info, java)
+
+    estado(4, "Configurando el servidor...")
+    puerto, traido = (cambiar_de_version(anterior, tipo, version), None) if cambio else configurar_nuevo(op, tipo, version, jugador, pack)
+    todo_del_usuario(DIR)
+    guardar_config(tipo, version, loader, {"nombre": pack["nombre"], "version": pack["version"], "slug": mrpack.get("slug") or ""} if pack else None)
+    instalados, fallidos = _poner_mods(tipo, mods, pack, ruta_pack, traido, cambio)
+
+    xmx = ram_mb(ram)
+    xms = max(512, xmx // 2 // 256 * 256)
+    if WINDOWS:
+        estado(6, "Dejándolo listo para prender...")
+        estado(7, "Minecraft está creando el mundo. Puede tardar unos minutos...")
+        _arranque_windows(java, xms, xmx, arranque, tipo, version, loader)
+        _esperar_windows()
+        reemplazo().terminar()
+        _borrar_traido(op)
+        java_propio.limpiar()          # el del servidor de antes, si ya no lo usa nadie
+        return _terminar(tipo, version, loader, java_n, xmx, instalados, fallidos, anterior, jugador)
+    estado(6, "Haciendo que el servidor se prenda solo...")
+    _prender_linux(tipo, version, java, xms, xmx, arranque)
     estado(7, "Minecraft está creando el mundo. En PCs lentas tarda hasta 10 minutos...")
     if not SIMULAR:
-        listo, desde = False, None
-        for _ in range(180):
-            time.sleep(5)
-            with socket.socket() as s:
-                s.settimeout(2)
-                listo, desde = _listo(s.connect_ex(("127.0.0.1", puerto)) == 0, _dijo_done(), desde)
-            if listo:
-                break
-            if subprocess.run(["systemctl", "is-failed", "--quiet", PERFIL.servicio]).returncode == 0:
-                break
-        if not listo:
-            _, j = correr(["journalctl", "-u", PERFIL.servicio, "-n", "25", "--no-pager", "-o", "cat"])
-            fallar(7, "El servidor no prendió. Últimas líneas:\n" + j[-1200:])
+        _esperar_linux(puerto)
     reemplazo().terminar()
-
-    # 8. respaldos
-    if not respaldo_diario.programado(SYSTEMD, PERFIL.servicio):          # si ya estaba, se queda con la hora que eligio la persona
-        estado(8, "Programando un respaldo diario a las 4:00...")
-        error = respaldo_diario.poner(USUARIO, HOME, respaldo_diario.HORA_NORMAL, SYSTEMD, lambda *a: correr(["systemctl", *a])[0], PERFIL.servicio)
-        if error:
-            log(error)
-
+    _programar_respaldo()
     _borrar_traido(op)
     _terminar(tipo, version, loader, java_n, xmx, instalados, fallidos, anterior, jugador)
 
