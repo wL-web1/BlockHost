@@ -397,7 +397,7 @@ def _rcon(cmd):
 
 def detener(espera=90, a_proposito=True):
     """Apaga el servidor guardando el mundo (comando stop). Si no responde, lo cierra a la fuerza."""
-    if a_proposito:
+    if a_proposito and os.path.isdir(NOVA):          # sin carpeta nunca se creo un servidor: no hay nada que marcar
         with open(PARADO_F, "w") as f:
             f.write(time.strftime("%Y-%m-%d %H:%M:%S"))
     p = proceso()
@@ -643,14 +643,15 @@ def _run_leer(nombre):
 def _run_escribir(nombre, valor):
     """valor=None borra la entrada."""
     import winreg
-    with winreg.OpenKey(winreg.HKEY_CURRENT_USER, RUN_KEY, 0, winreg.KEY_SET_VALUE) as k:
-        if valor is None:
-            try:
+    if valor is None:
+        try:
+            with winreg.OpenKey(winreg.HKEY_CURRENT_USER, RUN_KEY, 0, winreg.KEY_SET_VALUE) as k:
                 winreg.DeleteValue(k, nombre)
-            except OSError:
-                pass
-        else:
-            winreg.SetValueEx(k, nombre, 0, winreg.REG_SZ, valor)
+        except FileNotFoundError:          # no estaba, o en este Windows nada se prende solo todavia
+            pass
+        return
+    with winreg.CreateKeyEx(winreg.HKEY_CURRENT_USER, RUN_KEY, 0, winreg.KEY_SET_VALUE) as k:
+        winreg.SetValueEx(k, nombre, 0, winreg.REG_SZ, valor)
 
 
 def inicio_agente_activado(leer=None):

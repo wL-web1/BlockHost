@@ -22,6 +22,7 @@ CASA = Casa()
 S, W = CASA.S, CASA.W
 D, I = S.modulos["desinstalar"], S.modulos["instalado"]
 RESPALDO = "novamc-2026-01-01_0400.tar.gz"
+ESCRIBIR, LEER = W._run_escribir, W._run_leer
 BORRAR, PROCESOS = D._borrar_de_verdad, D.procesos          # las de verdad, antes de que setUp las cambie
 
 
@@ -175,6 +176,29 @@ class QueSeQuita(Base):
         os.chmod(poner(CASA.nova, "java", "21", "legal", "aviso.txt"), 0o400)
         self.quitar(conservar=True)
         self.assertFalse(os.path.exists(os.path.join(CASA.nova, "java")))
+
+
+class SinServidor(Base):
+    """Quien instalo BlockDeck y nunca creo un servidor: no existe ni su carpeta."""
+    def test_se_quita_igual(self):
+        import shutil
+        shutil.rmtree(CASA.nova)
+        self.assertFalse(os.path.exists(CASA.nova))
+        self.quitar(True)
+        self.assertTrue(os.path.exists(self.mundo))
+
+    @unittest.skipUnless(os.name == "nt", "el registro de Windows")
+    def test_un_windows_donde_nada_se_prende_solo(self):
+        import winreg
+        clave = r"Software\BlockDeckPruebas-%d" % os.getpid()
+        with mock.patch.object(W, "RUN_KEY", clave):          # una clave que no existe, nunca la de verdad
+            ESCRIBIR("BlockHost", None)
+            self.assertIsNone(LEER("BlockHost"))
+            self.addCleanup(winreg.DeleteKey, winreg.HKEY_CURRENT_USER, clave)
+            ESCRIBIR("BlockHost", "algo.exe")
+            self.assertEqual(LEER("BlockHost"), "algo.exe")
+            ESCRIBIR("BlockHost", None)
+            self.assertIsNone(LEER("BlockHost"))
 
 
 class ConCuidado(Base):
