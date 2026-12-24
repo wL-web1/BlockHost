@@ -29,6 +29,7 @@ jobs:
         if: startsWith(github.ref, 'refs/tags/v')
         env:
           ETIQUETA: ${{ github.ref_name }}          # por env: el nombre de la etiqueta nunca se lee como comando
+        shell: bash          # en Windows, PowerShell leeria "$ETIQUETA" como una variable suya, vacia
         run: python build/empaquetar.py --revisar-etiqueta "$ETIQUETA"
       - name: Dependencias
         run: pip install --require-hashes -r build/piezas.txt
