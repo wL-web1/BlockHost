@@ -13,7 +13,7 @@ RUTA = re.compile(r"/api/[a-z_]+(?:/[a-z_]+)*")
 ACCION = re.compile(r"[a-z]+(?:_[a-z]+)*")
 JS = [f for f in glob.glob(os.path.join(APP, "web", "js", "*.js"))]
 # lo que se llama "tipo" y no es una accion: los tipos de servidor (versiones.py), los avisos y los campos de la pantalla
-OTROS_TIPOS = {"vanilla", "paper", "purpur", "fabric", "quilt", "forge", "neoforge", "cayo", "coords", "jugador", "numero", "objeto", "opcion", "texto", "bool"}
+OTROS_TIPOS = {"consola", "vanilla", "paper", "purpur", "fabric", "quilt", "forge", "neoforge", "cayo", "coords", "jugador", "numero", "objeto", "opcion", "texto", "bool"}
 
 
 def leer(ruta):
