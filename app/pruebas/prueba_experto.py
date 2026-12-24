@@ -31,13 +31,27 @@ class PruebaMasOpciones(ConNavegador):
         with Panel() as panel, self.navegador.abrir(panel) as g:
             grupos = g.p.evaluate("GRUPOS.ajustes.map(x => [x[0], x[4]])")
             self.assertEqual(grupos[-1][0], "avanzado")
-            self.assertLessEqual(AVANZADAS | {"tarjetas", "botones", "barras"}, set(grupos[-1][1]))
+            self.assertEqual(AVANZADAS, set(grupos[-1][1]))
             for grupo, _ in grupos[:-1]:
                 g.p.evaluate("p => irA('ajustes/' + p)", grupo)
                 g.quieta()
                 self.assertFalse(self.ve(g, TODOS), grupo)
             andar(g, ajuste("todos"))
             self.assertTrue(self.ve(g, TODOS))
+
+    def test_como_se_ve_blockdeck_esta_entero_en_personalizar(self):
+        """La 1.8.0 mando el lugar del menu a Avanzado y nadie lo encontraba."""
+        with Panel() as panel, self.navegador.abrir(panel) as g:
+            g.tocar(menu("ajustes"))
+            g.tocar("#pag-ajustes .categoria[data-cat=apariencia]")
+            for pestana, pieza in (("gusto-temas", "temas"), ("gusto-colores", "colores"), ("gusto-inicio", "tarjetas"), ("gusto-inicio", "botones"), ("gusto-barras", "barras")):
+                g.tocar("#tab-" + pestana)
+                g.quieta()
+                self.assertTrue(self.ve(g, f".cat-panel[data-cat={pieza}]"), pieza)
+            for lugar in ("Arriba", "Abajo", "A la izquierda"):
+                g.tocar(f"[data-cat=barras] button:has-text('{lugar}')")
+                g.quieta()
+                self.assertEqual(g.p.evaluate("document.body.dataset.menu || 'izquierda'"), {"Arriba": "arriba", "Abajo": "abajo"}.get(lugar, "izquierda"))
 
     def test_cada_pieza_avanzada_se_alcanza(self):
         with Panel(modo="remoto", fabric_viejo=True) as panel, self.navegador.abrir(panel) as g:

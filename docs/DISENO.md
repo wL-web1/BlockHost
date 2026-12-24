@@ -326,8 +326,8 @@ Asi no hacen falta reglas especiales por tema para cada caso.
   revisan lo mismo (`prueba_temas`). Una opcion nueva de `OPCIONES_GUSTOS` va tambien en `gustos.OPCIONES`. Nunca lleva CSS, enlaces, idioma ni
   datos de la persona. Se ve antes de ponerlo (`Temas.probar`), siempre hay Deshacer, y sus botones con comandos esperan a que el dueño acepte cada uno.
 - **Temas listos** (`TEMAS_LISTOS`): los que vienen con BlockDeck. Solo cambian como se ve; el menu y las piezas de cada quien se quedan.
-- **Avanzado** (Ajustes, el ultimo grupo): lo tecnico va solo ahi (cargador de mods, distancias, todos los ajustes, archivos, rendimiento) junto con
-  editar Inicio, el menu y las barras. Los demas grupos se quedan con lo de todos los dias.
+- **Avanzado** (Ajustes, el ultimo grupo): lo tecnico va solo ahi (cargador de mods, distancias, todos los ajustes, archivos, rendimiento).
+  Como se ve BlockDeck (Inicio, el menu y las barras tambien) va entero en Personalizar: no se manda a Avanzado.
 - **Opciones** (`botonOpciones` en `js/grupos.js`): lo que se hace poco con una cosa de una lista va detras de un solo boton, cada accion con su nombre. Nada de filas de iconos sin texto.
 - **Menu a la izquierda, arriba o abajo** (`body[data-menu]`): acostado mide `--riel-alto`; lo que use `100vh` tiene que restarlo.
 - **Botones, tarjetas, iconos y letra** (`js/aspecto.js`): cada opcion es un `data-...` en `<body>` que solo cambia reglas de `app.css`. Los

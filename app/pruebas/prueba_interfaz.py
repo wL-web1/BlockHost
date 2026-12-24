@@ -51,9 +51,9 @@ def menu(pagina):
 
 
 # en que seccion y en que grupo esta cada pieza (js/mapa.js)
-GRUPOS = {"ajustes": {"apariencia": ("letra", "colores", "formas", "fondo", "temas"), "version": ("version", "identidad", "chat"), "juego": ("reglas",),
+GRUPOS = {"ajustes": {"apariencia": ("letra", "colores", "formas", "fondo", "tarjetas", "botones", "barras", "temas"), "version": ("version", "identidad", "chat"), "juego": ("reglas",),
                       "memoria": ("ram", "horarios", "dormido"), "pc": ("pc", "energia", "password", "sesion"), "avisos": ("avisos", "seguridad"),
-                      "avanzado": ("tarjetas", "botones", "barras", "loader", "distancias", "todos", "archivos", "rendimiento")}}
+                      "avanzado": ("loader", "distancias", "todos", "archivos", "rendimiento")}}
 
 
 # lo que no va en grupos: con que se llega

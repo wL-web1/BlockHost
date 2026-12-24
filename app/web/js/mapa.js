@@ -18,21 +18,21 @@ const SECCIONES = [
 // que ya no es una seccion: solo arma esas piezas. Todo lo que se ajusta esta en Ajustes, de 4 a 9 cosas por grupo
 const GRUPOS = {
   ajustes: [
-    ["apariencia", "pincel", "Personalizar", "Temas, colores, letra e idioma", ["letra", "colores", "formas", "fondo", "temas"]],
+    ["apariencia", "pincel", "Personalizar", "Temas, colores, Inicio y posición del menú", ["letra", "colores", "formas", "fondo", "tarjetas", "botones", "barras", "temas"]],
     ["version", "servidor", "Servidor de Minecraft", "Versión, nombre e imagen", ["version", "identidad", "chat"]],
     ["juego", "juego", "Juego y mundo", "Dificultad, modo de juego y reglas", ["reglas"]],
     ["memoria", "ram", "Rendimiento y horarios", "Memoria y cuándo se reinicia o duerme", ["ram", "horarios", "dormido"]],
     ["pc", "monitor", "La PC y la conexión", "Cuándo prende, energía y a qué servidor entras", ["pc", "energia", "password", "sesion"]],
     ["avisos", "campana", "Avisos y seguridad", "En Discord o en esta PC, revisión y PIN", ["avisos", "seguridad"]],
-    // lo tecnico y lo que casi nadie cambia: aqui y en ningun otro lado
-    ["avanzado", "engranaje", "Avanzado", "Para quien quiere cambiarlo todo", ["tarjetas", "botones", "barras", "loader", "distancias", "todos", "archivos", "rendimiento"]]]
+    // lo tecnico: aqui y en ningun otro lado. Como se ve BlockDeck va entero en Personalizar, nunca aqui
+    ["avanzado", "engranaje", "Avanzado", "Lo técnico del servidor y de la PC", ["loader", "distancias", "todos", "archivos", "rendimiento"]]]
 };
 
 // un grupo con mucho dentro se parte en pestanas: grupo -> (id, nombre, piezas)
 const PESTANAS_GRUPO = {
-  apariencia: [["gusto-temas", "Temas", ["temas"]], ["gusto-colores", "Colores y letra", ["letra", "colores", "formas", "fondo"]]],
-  avanzado: [["avz-servidor", "Servidor", ["loader", "distancias", "todos"]], ["avz-archivos", "Archivos", ["archivos"]], ["avz-pc", "La PC", ["rendimiento"]],
-    ["gusto-inicio", "Inicio", ["tarjetas", "botones"]], ["gusto-barras", "Menú y barras", ["barras"]]]
+  apariencia: [["gusto-temas", "Temas", ["temas"]], ["gusto-colores", "Colores y letra", ["letra", "colores", "formas", "fondo"]],
+    ["gusto-inicio", "Inicio", ["tarjetas", "botones"]], ["gusto-barras", "Menú y barras", ["barras"]]],
+  avanzado: [["avz-servidor", "Servidor", ["loader", "distancias", "todos"]], ["avz-archivos", "Archivos", ["archivos"]], ["avz-pc", "La PC", ["rendimiento"]]]
 };
 
 // nombres de antes -> donde esta ahora. Los usan los botones "Arreglar", el lugar guardado y las PCs con otra version
