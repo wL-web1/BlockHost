@@ -112,6 +112,7 @@ class PruebaTarjetas(pi.ConNavegador):
             self.assertEqual(medidas.count(), 4)
             g.p.evaluate("TarjetasNuevas.leidas = {}; TarjetasNuevas.cargar()")
             g.p.locator(".inicio-tarjetas .tarjeta:has(h2:text-is('Mundo')) .dato-grande").wait_for()
+            g.quieta()
             self.assertEqual(g.problemas(), [])
 
 

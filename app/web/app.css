@@ -1615,3 +1615,7 @@ body:not([data-letra]) #pag-inicio .stat:has(.barritas) .stat-det { max-width: 5
 .stat-ir { position: absolute; inset: 0; border: 0; border-radius: inherit; background: none; cursor: pointer; }
 .stat-ir:hover { box-shadow: inset 0 0 0 1px var(--acento); }
 .pieza-medida { position: relative; }
+@media (max-width: 1000px) {
+  #pag-inicio .stat .barritas { display: none; }
+  body:not([data-letra]) #pag-inicio .stat:has(.barritas) .stat-det { max-width: none; }
+}

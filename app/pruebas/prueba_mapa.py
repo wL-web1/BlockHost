@@ -163,12 +163,12 @@ class PruebaMapa(pi.ConNavegador):
             g.p.locator("#panelInvitar .btn", has_text="Copiar invitación").wait_for()
 
     def test_lo_que_se_estaba_escribiendo_no_se_borra(self):
-        """En ese grupo Horarios se lee solo cada poco: la otra parte no se vuelve a pintar encima de lo que uno escribe."""
+        """Donde se escribe no hay nada que se lea solo cada poco: volveria a pintar encima de lo que uno escribe."""
         with Panel() as panel, self.navegador.abrir(panel) as g:
             andar(g, ajuste("ram"))
             campo = g.p.locator("[data-cat=ram] input").first
             campo.fill("5")
-            g.p.evaluate("() => programar()")
+            self.assertIsNone(g.p.evaluate("PAGINAS.ajustes.cada()"))
             g.quieta()
             self.assertEqual(campo.input_value(), "5")
 
