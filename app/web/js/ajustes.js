@@ -14,7 +14,7 @@ definir("ajustes", {
     const marcarTema = t => { for (const [k, b] of Object.entries(this.temaBtns)) { b.classList.toggle("activo", k === t); b.setAttribute("aria-pressed", String(k === t)); } };
     alCambiarTema.push(marcarTema); marcarTema(document.body.classList.contains("oscuro") ? "oscuro" : "claro");    this.sesion = el("div", { class: "columna" });
     return {
-      apariencia: { titulo: "Colores y letra", nodos: panelApariencia(tema) },
+      letra: { titulo: "Colores y letra", nodos: panelApariencia(tema) },
       ...PiezasPersonalizar.piezas(),
       avisos: { nodos: PanelAvisos.crear(), cargar: () => PanelAvisos.cargar() },
       seguridad: { clase: "pide-revisar", nodos: $("#pag-seguridad"), cargar: () => PAGINAS.seguridad.cargar() },

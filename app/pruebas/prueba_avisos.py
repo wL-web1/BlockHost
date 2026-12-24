@@ -59,7 +59,7 @@ ACCIONES_ROTAS = (
     ("apagar", "/api/accion", (".hero [data-foco=prender-apagar]", "#modal .botones .btn:last-child"), {}),
     ("reporte", "/api/reporte", (menu("ayuda"), *REPORTAR), {}),
     ("paquete para amigos", "/api/paquete/guardar", (pi.INVITAR, "#paqueteAmigos .btn"), {}),
-    ("datos de un mundo", "/api/mundos/detalle", (menu("mundo"), ".c-mundo .carta-acciones .btn-solo"), {}),
+    ("datos de un mundo", "/api/mundos/detalle", (menu("mundo"), ".c-mundo .carta-acciones .btn.gris", "#modal .ctl-boton"), {}),
     ("elegir texturas", "/api/texturas/elegir", (menu("contenido"), "#tab-texturas", TIENDA.format("texturas"), "#pag-texturas .c-tienda .carta-acciones .btn"), {}),
     ("invitar", "/api/agente/invitar", (*ajuste("otras"), "[data-cat=otras] .pie-cat .btn:last-child", "#modal .botones .btn:last-child"), {"modo": "agente"}),
     ("probar Discord", "/api/accion", (*ajuste("avisos"), ".cat-panel[data-cat=avisos] .tarjeta-cab .btn:last-child"), {"discord": True}),

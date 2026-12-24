@@ -51,7 +51,7 @@ def menu(pagina):
 
 
 # en que seccion y en que grupo esta cada pieza (js/mapa.js)
-GRUPOS = {"ajustes": {"apariencia": ("apariencia", "colores", "formas", "fondo", "tarjetas", "botones", "barras", "temas"), "version": ("version", "loader", "identidad", "chat", "todos", "archivos"), "juego": ("reglas",),
+GRUPOS = {"ajustes": {"apariencia": ("letra", "colores", "formas", "fondo", "tarjetas", "botones", "barras", "temas"), "version": ("version", "loader", "identidad", "chat", "todos", "archivos"), "juego": ("reglas",),
                       "memoria": ("ram", "distancias", "horarios", "dormido", "rendimiento"), "pc": ("pc", "energia", "password", "sesion"), "avisos": ("avisos", "seguridad")}}
 
 
@@ -65,7 +65,7 @@ AVANZADAS = {"loader", "distancias", "rendimiento", "todos", "archivos"}
 
 
 # Personalizar va en pestañas (js/mapa.js)
-PESTANAS = {"tarjetas": "inicio", "botones": "inicio", "barras": "barras", "temas": "temas"}
+PESTANAS = {**dict.fromkeys(("letra", "colores", "formas", "fondo"), "colores"), "tarjetas": "inicio", "botones": "inicio", "barras": "barras", "temas": "temas"}
 
 
 def ajuste(pieza):
@@ -94,6 +94,12 @@ def subir(parte, nombre, tipo, datos):
 TEMA_DE_OTRO = json.dumps({"blockdeck": "tema", "version": 2, "nombre": "Fortaleza", "autor": "Sofi_99", "gustos": {"menuLugar": "abajo", "menuOcultas": ["ayudantes"], "botonForma": "relieve",
     "iconos": "bloques", "colores": {"oscuro": {"fondo": "#150a0b", "acento": "#ff9d4d"}, "claro": {"acento": "#a34a00"}}}, "piezas": {"inicio": [["jugando", 2], ["entrar", 2], ["cpu", 1], ["ram", 1], ["ir-consola", 1], ["pieza-nueva", 1]]},
     "botones": [{"nombre": "Hacer de noche", "comando": "time set night"}, {"nombre": "Regalo", "comando": "op Sofi_99"}]}).encode()
+
+
+def pc_de_uno_solo(g):
+    """La PC del servidor tiene un BlockDeck de antes, que no sabe tener varios servidores."""
+    g.panel.fallar("/api/servidores", 404, "No existe")
+    g.esperados.add("/api/servidores")
 
 
 def poner_tema(g):
@@ -225,7 +231,9 @@ PANTALLAS = (
     Pantalla("contenido", "contenido-texturas", "#pag-texturas .carta", menu("contenido"), "#tab-texturas", "#pag-texturas summary"),
     Pantalla("contenido", "contenido-texturas-buscar", "#pag-texturas .c-tienda", menu("contenido"), "#tab-texturas", "#pag-texturas .buscador .btn"),
     Pantalla("contenido", "contenido-mundos", ".c-mundo", menu("mundo"), angosta=True),
-    Pantalla("contenido", "contenido-mundo-datos", ".detalle-mundo", menu("mundo"), ".c-mundo .carta-acciones .btn-solo"),
+    Pantalla("contenido", "contenido-mundo-opciones", "#modal .ctl-boton", menu("mundo"), ".c-mundo .carta:nth-child(2) .carta-acciones .btn.gris", angosta=True),
+    Pantalla("contenido", "respaldo-opciones", "#modal .ctl-boton", menu("deshacer"), "#pag-deshacer .fila-item .grupo-btn .btn:nth-child(2)", angosta=True),
+    Pantalla("contenido", "contenido-mundo-datos", ".detalle-mundo", menu("mundo"), ".c-mundo .carta-acciones .btn.gris", "#modal .ctl-boton"),
     Pantalla("contenido", "contenido-mundo-malo", ".error-campo", menu("mundo"), "#pag-mundos .barra-pag .btn:last-child", ("#modal input", "mal nombre"), "#modal .botones .btn:last-child", angosta=True),
     Pantalla("contenido", "contenido-mundo-nuevo", VENTANA, menu("mundo"), "#pag-mundos .barra-pag .btn:last-child"),
     Pantalla("contenido", "contenido-preparar-elegir", "#tamanosPreparar", menu("mundo"), "#prepararMundo .grupo-btn .btn", angosta=True),
@@ -262,8 +270,8 @@ PANTALLAS = (
     Pantalla("contenido", "contenido-modpacks", "#pag-modpacks .btn", menu("contenido"), "#tab-modpacks"),
     Pantalla("ajustes", "ayudantes", "#pag-ayudantes .btn", menu("ayudantes"), angosta=True),
     Pantalla("ajustes", "ajustes-linux", "#pag-ajustes .categorias", menu("ajustes"), modo="remoto"),
-    Pantalla("ajustes", "ajustes-apariencia", "[data-cat=apariencia] .segmentos", *ajuste("apariencia")),
-    Pantalla("ajustes", "ajustes-color-propio", ".nota-color:not(:empty)", gustos({"color": "#777777"}), *ajuste("apariencia")),
+    Pantalla("ajustes", "ajustes-apariencia", "[data-cat=letra] .segmentos", *ajuste("letra")),
+    Pantalla("ajustes", "ajustes-color-propio", ".nota-color:not(:empty)", gustos({"color": "#777777"}), *ajuste("letra")),
     Pantalla("ajustes", "ajustes-colores", "[data-cat=colores] .color-fila", *ajuste("colores"), angosta=True),
     Pantalla("ajustes", "ajustes-colores-ajustados", "[data-cat=colores] .color-nota:not(:empty)", gustos({"colores": {"oscuro": {"fondo": "#8a5a2b", "texto": "#333333"}, "claro": {"fondo": "#333333", "texto": "#dddddd"}}}), *ajuste("colores")),
     Pantalla("ajustes", "ajustes-formas", "[data-cat=formas] .segmentos", *ajuste("formas"), angosta=True),
@@ -373,7 +381,7 @@ PANTALLAS = (
     Pantalla("crear", "crear-sin-internet", ".alerta.AVISO .btn", *CON_PLUGINS, servidor="sin crear", vacio=True, sin_internet=True),
     Pantalla("crear", "crear-version-fabric", ".inst-dos select", *CON_MODS, "#pag-instalar summary", servidor="sin crear", vacio=True),
     Pantalla("crear", "crear-opciones", ".ram-numero", *CON_PLUGINS, "#pag-instalar details:last-of-type summary", servidor="sin crear", vacio=True, angosta=True),
-    Pantalla("crear", "crear-otro", ".inst-eula", *ajuste("version"), "[data-cat=version] .ctl-boton:nth-child(2)", *CON_PLUGINS),
+    Pantalla("crear", "crear-otro", ".inst-eula", *ajuste("version"), pc_de_uno_solo, "[data-cat=version] .ctl-boton:nth-child(2)", *CON_PLUGINS),
     Pantalla("crear", "crear-progreso", ".barra-instalar", servidor="creando", vacio=True),
 )
 

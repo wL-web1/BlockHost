@@ -147,7 +147,7 @@ class PruebaLetraGrande(ConNavegador):
 
 # ---------------------------------------------------------------- la pantalla
 def elegir(clave, valor):
-    return f"[data-cat=apariencia] [data-clave={clave}] [data-valor={valor}]"
+    return f"[data-cat=letra] [data-clave={clave}] [data-valor={valor}]"
 
 
 class PruebaPantalla(ConNavegador):
@@ -157,9 +157,11 @@ class PruebaPantalla(ConNavegador):
     def test_se_aplica_al_instante_se_guarda_y_se_puede_volver(self):
         with Panel() as panel, self.navegador.abrir(panel, tamano=MINIMA) as g:
             self.assertEqual(self.puesto(g), [None] * 5)                  # sin tocar nada, se ve como siempre
-            andar(g, ajuste("apariencia"))
+            andar(g, ajuste("letra"))
             antes = g.p.evaluate("getComputedStyle(document.querySelector('.sub-cab .btn')).fontSize")
-            andar(g, [elegir("acento", "rosa"), elegir("letra", "grande"), elegir("espacio", "amplio"), elegir("estilo", "cielo"), elegir("aero", "nada")])
+            andar(g, [elegir("acento", "rosa"), elegir("letra", "grande"), elegir("espacio", "amplio")])
+            g.p.evaluate("Apariencia.poner('estilo', 'cielo')")            # el estilo lo pone un tema; el brillo es solo del de antes
+            andar(g, [elegir("aero", "nada")])
             self.assertEqual(self.puesto(g), ["rosa", "grande", "amplio", "nada", "cielo"])
             self.assertNotEqual(g.p.evaluate("getComputedStyle(document.querySelector('.sub-cab .btn')).fontSize"), antes)
             self.assertEqual(g.p.locator(elegir("acento", "rosa")).get_attribute("aria-pressed"), "true")
@@ -167,11 +169,11 @@ class PruebaPantalla(ConNavegador):
             g.p.reload()
             g.quieta()
             self.assertEqual(self.puesto(g), ["rosa", "grande", "amplio", "nada", "cielo"])
-            andar(g, (*ajuste("apariencia"), "[data-cat=apariencia] .pie-cat .btn"))
-            self.assertEqual(self.puesto(g), [None] * 5)
-            self.assertEqual(g.p.evaluate("cs => cs.filter(c => localStorage.getItem(c))", list(CLAVES)), [])
+            andar(g, (*ajuste("letra"), "[data-cat=letra] .pie-cat .btn"))
+            self.assertEqual(self.puesto(g), [None] * 4 + ["cielo"])       # el estilo se queda: se cambia en Temas
+            self.assertEqual(g.p.evaluate("cs => cs.filter(c => localStorage.getItem(c))", list(CLAVES)), ["estilo"])
             self.assertEqual(g.p.locator(elegir("acento", "celeste")).get_attribute("aria-pressed"), "true")
-            self.assertTrue(g.p.locator("[data-cat=apariencia] .pie-cat .btn").is_disabled())
+            self.assertTrue(g.p.locator("[data-cat=letra] .pie-cat .btn").is_disabled())
             self.assertEqual(g.problemas(), [])
 
     def test_un_valor_raro_guardado_no_rompe_nada(self):
@@ -230,12 +232,12 @@ class PruebaElegirIdioma(ConNavegador):
 
     def test_se_cambia_en_ajustes(self):
         with Panel() as panel, self.navegador.abrir(panel) as g:
-            andar(g, ajuste("apariencia"))
-            self.assertEqual(self.nombres(g, "[data-cat=apariencia]"), ["Automático", *extraer_textos.lista().values()])
-            g.tocar("[data-cat=apariencia] .segmento[lang=pt]")
+            andar(g, ajuste("letra"))
+            self.assertEqual(self.nombres(g, "[data-cat=letra]"), ["Automático", *extraer_textos.lista().values()])
+            g.tocar("[data-cat=letra] .segmento[lang=pt]")
             g.p.wait_for_function("IDIOMAS.actual === 'pt'")
             g.quieta()
-            self.assertEqual(g.p.locator("[data-cat=apariencia] .segmento[lang=pt]").get_attribute("aria-pressed"), "true")
+            self.assertEqual(g.p.locator("[data-cat=letra] .segmento[lang=pt]").get_attribute("aria-pressed"), "true")
             self.assertEqual(g.problemas(), [])
 
 

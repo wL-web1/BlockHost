@@ -42,6 +42,15 @@ definir("instalar", {
       return this.progreso(e.progreso || { paso: 0, total: 8, pasos: [], texto: "Empezando..." }, e.instalando);
     }
     if (this.vista !== "asistente") { this.vista = "asistente"; this.pintar(); }
+    this.seguirNuevo();
+  },
+  // el nombre y el paso que se eligieron antes de que la pantalla se cargara otra vez (servidores.js)
+  seguirNuevo() {
+    const n = JSON.parse(sessionStorage.getItem("servidorNuevo") || "null");
+    if (!n || this.hayServidor()) return;
+    sessionStorage.removeItem("servidorNuevo");
+    this.sel.motd = n.nombre;
+    if (n.paso === 3) this.elegir(PARA_JUGAR.find(j => j.id === "modpack")); else if (n.paso > 1) this.ir(n.paso);
   },
   hayServidor() { return !!(this.est && (this.est.carpeta || this.est.servicio)); },
   esPack() { return !!this.sel.para && this.sel.para.id === "modpack"; },

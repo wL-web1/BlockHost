@@ -50,7 +50,7 @@ class PruebaBuscador(pi.ConNavegador):
             self.assertEqual(g.problemas(), [])
 
     def test_sin_acentos_y_por_otras_palabras(self):
-        casos = {"expulsar": "jugadores/conectados", "oscuro": "ajustes/apariencia", "xbox": "jugadores/invitar/celular", "keep": None, "dificultad": "ajustes/reglas",
+        casos = {"expulsar": "jugadores/conectados", "oscuro": "ajustes/letra", "xbox": "jugadores/invitar/celular", "keep": None, "dificultad": "ajustes/reglas",
                  "copia de seguridad": "deshacer", "TUNEL": "jugadores/invitar/pc", "conservar el inventario": "ajustes/reglas"}
         with Panel() as p, self.navegador.abrir(p) as g:
             for texto, ruta in casos.items():

@@ -7,6 +7,15 @@
 const ARCHIVO_TEMA_MAX = 4 * 1024 * 1024, TEMAS_MAX = 12, TEMA_FABRICA = "BlockDeck";
 const CLAVES_TEMA_APARIENCIA = ["estilo", "acento", "espacio", "aero"];
 const CLAVES_TEMA = ["blockdeck", "blockhost", "version", "nombre", "autor", "apariencia", "gustos", "piezas", "imagen", "botones"];
+// los que vienen con BlockDeck: [nombre, apariencia, gustos]. Solo cambian como se ve; las piezas y el menu se quedan como los tiene cada quien
+const coloresTema = (oscuro, claro) => Object.fromEntries([["oscuro", oscuro], ["claro", claro]].map(([t, [fondo, tarjetas, acento]]) => [t, { fondo, tarjetas, acento }]));
+const TEMAS_LISTOS = [
+  ["Cielo y pasto", { estilo: "cielo" }, {}],
+  ["Nether", {}, { colores: coloresTema(["#170b0c", "#251315", "#ff8a4c"], ["#fbf0ea", "#ffffff", "#ad3d10"]), botonForma: "relieve", botonEsquinas: "rectas", iconos: "bloques" }],
+  ["Océano", {}, { colores: coloresTema(["#07151e", "#0e2431", "#43d1cb"], ["#eaf5f8", "#ffffff", "#0a6b78"]), botonEsquinas: "suaves", tarjeta: "elevada" }],
+  ["Bosque", {}, { colores: coloresTema(["#0c140e", "#16221a", "#86d472"], ["#f0f6ec", "#ffffff", "#2f6b22"]), botonEsquinas: "suaves", iconos: "bloques" }],
+  ["El End", {}, { colores: coloresTema(["#110d1b", "#1c162d", "#c9a0ff"], ["#f5f1fb", "#ffffff", "#6d3bb0"]), botonEsquinas: "pildora", iconos: "clasico" }],
+  ["Terminal", {}, { colores: coloresTema(["#050805", "#0c130d", "#63e08c"], ["#f3f6f2", "#ffffff", "#1c6a35"]), botonForma: "contorno", botonEsquinas: "rectas", tipo: "consola", fondo: "cuadricula" }]];
 const REGLAS_TEMA = Object.fromEntries(Object.entries(REGLAS_GUSTOS).filter(([k]) => k !== "movimiento"));
 // lo que cambia un tema al ponerse, para poder dejarlo como estaba
 const GUARDADO_TEMA = ["tema", "acento", "letra", "espacio", "aero", "estilo", "piezas", "gustos", "fondoImagen", "temas", "temaAntes", "botonesPorRevisar"];
@@ -56,15 +65,21 @@ const Temas = {
   },
   ahora() { return this.datosDe({ apariencia: Object.fromEntries(CLAVES_TEMA_APARIENCIA.map(c => [c, Apariencia.de(c)])), gustos: Gustos.todos(), piezas: Piezas.leer(), imagen: Gustos.imagen() }); },
   fabrica() { return { nombre: TEMA_FABRICA, fabrica: true, datos: this.datosDe({}) }; },
+  listos() {
+    const suyo = Object.fromEntries(["menuLugar", "menuOrden", "menuOcultas", "menuNombres", "ancho"].map(k => [k, Gustos.de(k)])), piezas = Piezas.leer();
+    return TEMAS_LISTOS.map(([nombre, apariencia, gustos]) => ({ nombre, listo: true, datos: this.datosDe({ apariencia, gustos: { ...suyo, ...gustos }, piezas }) }));
+  },
+  // de quien no es: los de fabrica se traducen, el nombre que puso alguien no
+  nombre: t => t.listo ? tr(t.nombre) : t.nombre,
   lista() {
     const l = this.leerGuardado("temas");
-    return [this.fabrica(), ...(Array.isArray(l) ? l.filter(t => esObjeto(t) && esObjeto(t.datos) && !problemasTema(this.archivo(t)).length) : [])];
+    return [this.fabrica(), ...(Array.isArray(l) ? l.filter(t => esObjeto(t) && esObjeto(t.datos) && !problemasTema(this.archivo(t)).length) : []), ...this.listos()];
   },
   puesto() { const a = JSON.stringify(this.ahora()); return this.lista().find(t => JSON.stringify(t.datos) === a); },
   archivo(t, botones = []) { return { blockdeck: "tema", version: 2, nombre: t.nombre, ...(t.autor ? { autor: t.autor } : {}), ...t.datos, ...(botones.length ? { botones } : {}) }; },
   // si no caben todas las imagenes de fondo se sueltan las de los temas mas viejos, nunca el tema
   anotarLista(lista) {
-    let l = lista.filter(t => !t.fabrica).slice(-TEMAS_MAX);
+    let l = lista.filter(t => !t.fabrica && !t.listo).slice(-TEMAS_MAX);
     for (;;) {
       try { if (l.length) localStorage.setItem("temas", JSON.stringify(l)); else localStorage.removeItem("temas"); return; }
       catch (e) {
@@ -74,7 +89,7 @@ const Temas = {
       }
     }
   },
-  sumar(t) { this.anotarLista([...this.lista().filter(x => x.fabrica || x.nombre !== t.nombre || (x.autor || "") !== (t.autor || "")), t]); },
+  sumar(t) { this.anotarLista([...this.lista().filter(x => x.fabrica || x.listo || x.nombre !== t.nombre || (x.autor || "") !== (t.autor || "")), t]); },
   // ---------------------------------------------------------- poner uno y volver
   foto: () => Object.fromEntries(GUARDADO_TEMA.map(k => [k, localStorage.getItem(k)])),
   revelar(foto) { for (const [k, v] of Object.entries(foto)) if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); },
@@ -94,14 +109,15 @@ const Temas = {
   usar(t, { suyos, botones = [], anotarlo = true } = {}) {
     const foto = this.foto(), antes = this.puesto(), imagen = Gustos.imagen();
     try {
-      const volver = { nombre: antes ? antes.nombre : "", datos: { ...this.ahora(), ...(imagen ? { imagen } : {}) } };
+      const volver = { nombre: antes ? this.nombre(antes) : "", datos: { ...this.ahora(), ...(imagen ? { imagen } : {}) } };
       this.escribir(t.datos, suyos);
       if (anotarlo) this.sumar(t);
       try { localStorage.setItem("temaAntes", JSON.stringify(volver)); } catch { localStorage.removeItem("temaAntes"); }          // no cupo: queda Deshacer
       if (botones.length && soyDueno()) this.anotarBotones([...this.porRevisar(), ...botones.map(b => ({ ...b, tema: t.nombre }))]);
     } catch (e) { this.revelar(foto); this.refrescar(); throw e; }
     this.refrescar();
-    const a = aviso(el("span", {}, "Tema puesto", ": ", crudo(t.nombre)));
+    if (this.avisoPuesto) cerrarAviso(this.avisoPuesto);          // al probar varios, solo se deshace el ultimo
+    const a = this.avisoPuesto = aviso(el("span", {}, "Tema puesto", ": ", crudo(this.nombre(t))));
     a.append(boton("Deshacer", "deshacer", "mini gris", () => { cerrarAviso(a); this.revelar(foto); this.refrescar(); }));
   },
   antes() {
@@ -184,7 +200,7 @@ const Temas = {
   // ---------------------------------------------------------- guardar el de ahora en un archivo
   async guardar() {
     if (soyDueno()) await Botones.cargar();
-    const suyos = soyDueno() ? Botones.lista : [], p = this.puesto(), mio = p && !p.fabrica && !p.autor;
+    const suyos = soyDueno() ? Botones.lista : [], p = this.puesto(), mio = p && !p.fabrica && !p.listo && !p.autor;
     const nombre = el("input", { type: "text", maxlength: "40", value: mio ? p.nombre : tr("Mi tema") }), autor = el("input", { type: "text", maxlength: "30", placeholder: "Un apodo, no tu nombre" });
     const con = interruptor(false, { "aria-label": "Incluir tus botones" });
     const comandos = el("div", { class: "columna apretada oculto" }, suyos.map(b => el("code", { class: "comando-tema", "data-no-tr": "" }, b.comando)),
@@ -206,7 +222,7 @@ const Temas = {
     } catch (e) { if (e.message !== "Sin sesion") aviso(e.message, "mal"); }
   },
   async quitar(t) {
-    if (!await confirmar("Quitar el tema", "Deja de salir en Tus temas. Tu pantalla no cambia y el archivo que tengas tampoco.", true)) return;
-    this.anotarLista(this.lista().filter(x => x.fabrica || x.nombre !== t.nombre || x.autor !== t.autor)); this.alCambiar();
+    if (!await confirmar("Quitar el tema", "Deja de salir en la lista. Tu pantalla no cambia y el archivo que tengas tampoco.", true)) return;
+    this.anotarLista(this.lista().filter(x => x.fabrica || x.listo || x.nombre !== t.nombre || x.autor !== t.autor)); this.alCambiar();
   }
 };

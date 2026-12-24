@@ -107,7 +107,7 @@ class PruebaFormas(pi.ConNavegador):
             for idioma in ("es", "pt"):
                 with self.subTest(tipo=tipo, idioma=idioma), Panel(botones=pi.BOTONES) as p, self.navegador.abrir(p, idioma=idioma, tamano=MINIMA) as g:
                     g.p.evaluate("t => Gustos.poner({ tipo: t, botonForma: 'relieve', botonEsquinas: 'pildora', tarjeta: 'compacta' })", tipo)
-                    for lugar in ("inicio", "jugadores", "mundo", "contenido", "deshacer", "ayudantes", "consola", "ayuda", "ajustes/apariencia", "ajustes/formas", "ajustes/colores"):
+                    for lugar in ("inicio", "jugadores", "mundo", "contenido", "deshacer", "ayudantes", "consola", "ayuda", "ajustes/letra", "ajustes/formas", "ajustes/colores"):
                         g.p.evaluate("r => irA(r)", lugar)
                         g.quieta()
                         self.assertEqual(g.p.evaluate(CORTADOS), [], lugar)

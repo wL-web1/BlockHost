@@ -68,9 +68,10 @@ definir("copias", {
       el("span", { class: "fila-item-tam muted num" }, b.mb + " MB"),
       el("div", { class: "grupo-btn" },
         boton("Restaurar", "historial", "mini gris solo-dueno", () => this.restaurar(b)),
-        this.varios ? botonIco("candado", "mini solo-dueno " + (fijo ? "" : "gris"), fijo ? "Dejar que se borre solo" : "Guardar para siempre", () => this.fijar(b, !fijo)) : null,
-        b.aqui ? botonIco("descarga", "mini gris solo-dueno", "Copiar a esta PC", () => this.copiar(b)) : null,
-        b.aqui ? botonIco("basura", "mini rojo solo-dueno", "Borrar respaldo", () => this.borrar(b)) : null));
+        this.varios || b.aqui ? botonOpciones(f.toLocaleDateString(IDIOMAS.local, { weekday: "long", day: "numeric", month: "long" }), [
+          this.varios ? ["candado", fijo ? "Dejar que se borre solo" : "Guardar para siempre", fijo ? "Se borra cuando le toque" : "BlockDeck no lo borra solo", "", () => this.fijar(b, !fijo)] : null,
+          b.aqui ? ["descarga", "Copiar a esta PC", "Una copia más, por si acaso", "", () => this.copiar(b)] : null,
+          b.aqui ? ["basura", "Borrar respaldo", "Te pregunta antes", "peligro", () => this.borrar(b)] : null], "solo-dueno") : null));
   },
   async respaldoAhora() {
     const r = await Respaldos.trabajar(this, "Creando el respaldo...", "El servidor sigue prendido.", { tipo: "respaldo_ahora" }, "Respaldo creado.");

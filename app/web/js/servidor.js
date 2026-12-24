@@ -18,7 +18,7 @@ const PiezasServidor = {
           botonGrande("mas", "Crear otro servidor", "Normal, con plugins o con mods", "", () => this.crearOtro(1)),
           botonGrande("cubo", "Crear uno con un modpack", "Muchos mods ya juntos", "", () => this.crearOtro(3)),
           botonGrande("carpeta", "Traer uno que ya tengo", "Una carpeta de servidor o un mundo en zip", "solo-aqui", () => this.crearOtro(4))),
-        nota("Al crear o traer otro, el que ya tienes se guarda aparte. No se borra.")], cargar: () => this.pintarVersion() },
+        nota("El que ya tienes no se borra.")], cargar: () => this.pintarVersion() },
       loader: { titulo: "Fabric Loader", clase: "solo-dueno", avanzada: true, nodos: this.loader, cargar: () => this.cargarLoader() },
       ram: { titulo: "Memoria RAM", clase: "solo-dueno", nodos: [alerta("INFO", "Este cambio reinicia el servidor", "Tú eliges: ahora, cuando no haya nadie o más tarde."), this.ram], cargar: () => this.cargarRam() },
       distancias: { titulo: "Hasta dónde se ve", clase: "pide-ajustes", avanzada: true, nodos: [this.distancias.caja, nota("Menos distancia es menos trabajo para la PC.")], cargar: () => this.distancias.cargar() },
@@ -41,7 +41,8 @@ const PiezasServidor = {
   },
   // 1: que quieres jugar, 3: elegir el modpack, 4: traer lo que ya tienes (crear.js)
   async crearOtro(paso) {
-    const p = PAGINAS.instalar;
+    if (await Servidores.cargar() && Servidores.lista.some(x => x.id === servidorAbierto && x.instalado)) return Servidores.crearOtro(paso);
+    const p = PAGINAS.instalar;          // el primero, o una PC con un BlockDeck que solo sabe tener uno
     if (p.sel.cambio) p.olvidar();
     irA("instalar");
     if (paso === 1) return;

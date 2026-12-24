@@ -16,7 +16,8 @@ const Apariencia = {
     const v = localStorage.getItem(clave);
     return OPCIONES_APARIENCIA[clave].some(([x]) => x === v) ? v : this.normal[clave];
   },
-  esNormal() { return Object.keys(this.normal).every(c => this.de(c) === this.normal[c]) && Gustos.esNormal("apariencia"); },
+  // el estilo no cuenta: lo pone el tema (temas.js)
+  esNormal() { return Object.keys(this.normal).every(c => c === "estilo" || this.de(c) === this.normal[c]) && Gustos.esNormal("apariencia"); },
   aplicarCuerpo() {
     for (const c of Object.keys(this.normal)) {
       const v = this.de(c);
@@ -28,7 +29,7 @@ const Apariencia = {
     if (v === this.normal[clave]) localStorage.removeItem(clave); else localStorage.setItem(clave, v);
     this.aplicar();
   },
-  volver() { for (const c of Object.keys(this.normal)) localStorage.removeItem(c); Gustos.volver("apariencia"); this.aplicar(); }
+  volver() { for (const c of Object.keys(this.normal)) if (c !== "estilo") localStorage.removeItem(c); Gustos.volver("apariencia"); this.aplicar(); }
 };
 Apariencia.aplicar();
 
@@ -36,22 +37,12 @@ Apariencia.aplicar();
 const muestraColor = (v, nombre, alTocar) => el("button", { type: "button", class: "muestra", "data-valor": v, "data-acento": v, title: nombre, "aria-label": nombre, onclick: alTocar }, ico("check"));
 function grupoApariencia(clave, etiqueta) {
   if (clave === "acento") return grupoColor(etiqueta);
-  if (clave === "estilo") return grupoEstilo(etiqueta);
   const lista = OPCIONES_APARIENCIA[clave], tocar = v => () => Apariencia.poner(clave, v);
   const caja = el("div", { class: "segmentos", role: "group", "aria-label": etiqueta, "data-clave": clave },
     lista.map(([v, t]) => el("button", { type: "button", class: "segmento", "data-valor": v, onclick: tocar(v) }, t)));
   const marcar = () => marcarUno(caja, [...caja.children].find(b => b.dataset.valor === Apariencia.de(clave)));
   Apariencia.alCambiar.push(marcar); marcar();
   return control(etiqueta, caja, "div");
-}
-const DICE_ESTILO = { pizarra: "Bordes nítidos y mucho contraste.", cielo: "El de antes, con cielo, vidrio y brillo suave." };
-function grupoEstilo(etiqueta) {
-  const caja = el("div", { class: "estilos", role: "group", "aria-label": etiqueta, "data-clave": "estilo" }, OPCIONES_APARIENCIA.estilo.map(([v, t]) =>
-    el("button", { type: "button", class: "estilo-op", "data-valor": v, onclick: () => Apariencia.poner("estilo", v) },
-      el("span", { class: "estilo-dibujo", "aria-hidden": "true" }), el("b", {}, t), el("span", { class: "muted peq" }, DICE_ESTILO[v]))));
-  const marcar = () => marcarUno(caja, [...caja.children].find(b => b.dataset.valor === Apariencia.de("estilo")));
-  Apariencia.alCambiar.push(marcar); marcar();
-  return caja;
 }
 // una sola vez, a quien ya usaba BlockDeck con el estilo de antes
 const ESTILO_VISTO = "estiloVisto", YA_LO_USABA = ["recorridoVisto", "bienvenidaVista"];
@@ -96,7 +87,7 @@ function panelApariencia(tema) {
   const marcar = () => { volver.disabled = Apariencia.esNormal(); };
   Apariencia.alCambiar.push(marcar); Gustos.alCambiar.push(marcar); marcar();
   const soloCielo = c => { c.classList.add("solo-cielo"); return c; };          // en el nuevo no hay brillo, y sus esquinas ya son rectas
-  return [grupoApariencia("estilo", "Estilo"), el("div", { class: "ajustes-rejilla" }, control("Tema", tema, "div"), control("Idioma / Language", selectorIdioma(), "div"),
+  return [el("div", { class: "ajustes-rejilla" }, control("Tema", tema, "div"), control("Idioma / Language", selectorIdioma(), "div"),
       grupoApariencia("letra", "Tamaño de letra"), grupoApariencia("espacio", "Densidad"),
       soloCielo(grupoApariencia("aero", "Brillo y cielo")), soloCielo(segGustos("esquinas", "Esquinas")), grupoApariencia("acento", "Color")),
     muestraApariencia(),

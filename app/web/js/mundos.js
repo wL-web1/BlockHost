@@ -112,11 +112,12 @@ definir("mundos", {
       el("div", { class: "carta-acciones" },
         m.activo ? null : boton("Jugar", "play", "mini pide-mundos", () => this.cambiar(m)),
         el("span", { class: "espacio" }),
-        botonIco("info", "mini gris", "Ver todos los datos del mundo", () => this.detalles(m)),
-        botonIco("lista", "mini gris pide-jugadores", "Lista blanca de este mundo", () => this.listaBlanca(m)),
-        botonIco("lapiz", "mini gris pide-mundos", "Cambiar nombre", () => this.renombrar(m)),
-        botonIco("copiar", "mini gris pide-mundos", "Hacer una copia", () => this.duplicar(m)),
-        m.activo ? null : botonIco("basura", "mini rojo solo-dueno", "Borrar mundo", () => this.borrar(m))))),
+        botonOpciones(m.nombre, [
+          ["info", "Ver todos los datos del mundo", "Semilla, tamaño y reglas", "", () => this.detalles(m)],
+          ["lista", "Lista blanca de este mundo", "Quién puede entrar cuando se juega", "pide-jugadores", () => this.listaBlanca(m)],
+          ["lapiz", "Cambiar nombre", "Solo cambia cómo se llama", "pide-mundos", () => this.renombrar(m)],
+          ["copiar", "Hacer una copia", "Para probar algo sin tocar este", "pide-mundos", () => this.duplicar(m)],
+          m.activo ? null : ["basura", "Borrar mundo", "Te pregunta antes", "peligro solo-dueno", () => this.borrar(m)]])))),
       ["terreno", "Aquí falta un mundo", "Crea uno normal, plano o con la semilla que quieras.", boton("Crear el primero", "mas", "mini pide-mundos", () => this.nuevo())], "c-mundo"));
   },
   async nuevo() {

@@ -4,6 +4,19 @@
 const botonGrande = (icono, titulo, detalle, clase, fn) => el("button", { type: "button", class: "ctl ctl-boton " + (clase || ""), onclick: fn },
   el("span", { class: "ctl-etq" }, ico(icono), el("span", {}, el("b", {}, titulo), el("span", { class: "muted peq" }, detalle))), ico("flecha", "categoria-flecha"));
 
+// Lo que se hace poco con una cosa (un mundo, un respaldo): un solo boton "Opciones" y adentro cada una con su nombre, en vez de una fila de
+// iconos. `opciones`: [icono, titulo, detalle, clase, fn]; null no sale
+function botonOpciones(nombre, opciones, clase) {
+  const b = boton("Opciones", "puntos", "mini gris " + (clase || ""), async () => {
+    const hay = opciones.filter(Boolean);
+    const cual = await modal(crudo(nombre), el("div", { class: "columna" }, hay.map(([icono, titulo, detalle, suya], i) => botonGrande(icono, titulo, detalle, suya, () => $("#modal").cerrar(i)))),
+      [{ texto: "Cerrar", clase: "gris", valor: null }]);
+    if (typeof cual === "number") await hay[cual][4]();
+  });
+  b.setAttribute("aria-label", `${tr("Opciones")}: ${nombre}`);
+  return b;
+}
+
 // La pagina da `piezas()`: id -> { titulo, clase, nodos, cargar, cada }. En que grupo va cada una lo dice GRUPOS (mapa.js).
 const PaginaGrupos = {
   cat: null,

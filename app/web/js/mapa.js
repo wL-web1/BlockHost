@@ -18,7 +18,7 @@ const SECCIONES = [
 // que ya no es una seccion: solo arma esas piezas. Todo lo que se ajusta esta en Ajustes, de 4 a 9 cosas por grupo
 const GRUPOS = {
   ajustes: [
-    ["apariencia", "pincel", "Personalizar", "Colores, fondo, menú, Inicio e idioma", ["apariencia", "colores", "formas", "fondo", "tarjetas", "botones", "barras", "temas"]],
+    ["apariencia", "pincel", "Personalizar", "Temas, colores, letra e idioma", ["letra", "colores", "formas", "fondo", "tarjetas", "botones", "barras", "temas"]],
     ["version", "servidor", "Servidor de Minecraft", "Versión, nombre e imagen, y todos sus ajustes", ["version", "loader", "identidad", "chat", "todos", "archivos"]],
     ["juego", "juego", "Juego y mundo", "Dificultad, modo de juego y reglas", ["reglas"]],
     ["memoria", "ram", "Rendimiento y horarios", "Memoria, distancia y cuándo se reinicia o duerme", ["ram", "distancias", "horarios", "dormido", "rendimiento"]],
@@ -28,8 +28,8 @@ const GRUPOS = {
 
 // un grupo con mucho dentro se parte en pestanas: grupo -> (id, nombre, piezas)
 const PESTANAS_GRUPO = {
-  apariencia: [["gusto-colores", "Colores y letra", ["apariencia", "colores", "formas", "fondo"]], ["gusto-inicio", "Inicio", ["tarjetas", "botones"]],
-    ["gusto-barras", "Menú y barras", ["barras"]], ["gusto-temas", "Temas", ["temas"]]]
+  apariencia: [["gusto-temas", "Temas", ["temas"]], ["gusto-colores", "Colores y letra", ["letra", "colores", "formas", "fondo"]],
+    ["gusto-inicio", "Inicio", ["tarjetas", "botones"]], ["gusto-barras", "Menú y barras", ["barras"]]]
 };
 
 // nombres de antes -> donde esta ahora. Los usan los botones "Arreglar", el lugar guardado y las PCs con otra version

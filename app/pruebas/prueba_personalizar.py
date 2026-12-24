@@ -17,7 +17,7 @@ from prueba_apariencia import CORTADOS, MINIMA  # noqa: E402
 from prueba_css import contraste, encima, rgb  # noqa: E402
 
 TEXTO, ICONO = 4.5, 3
-PERSONALIZAR = "ajustes/apariencia"
+PERSONALIZAR = "ajustes/letra"
 MENU_VISIBLE = "() => [...document.querySelectorAll('#menu button[data-pag]')].filter(b => b.checkVisibility()).map(b => b.dataset.pag)"
 # lo que nunca se puede quitar: el logo y el nombre de la app, Inicio y Ajustes en el menu, el titulo
 FIJO = """() => ({ logo: document.querySelector('.riel-logo[alt=BlockDeck]').checkVisibility(),
@@ -78,7 +78,7 @@ def pixeles(pagina, png):
     return [(tuple(p), tuple(c)) for p, c in pagina.evaluate(PIXELES, base64.b64encode(png).decode())]
 
 class ConPersonalizar(pi.ConNavegador):
-    def abrir_personalizar(self, g, pieza="apariencia"):
+    def abrir_personalizar(self, g, pieza="letra"):
         g.p.evaluate("r => irA(r)", "ajustes/" + pieza)
         g.quieta()
 
@@ -230,10 +230,10 @@ class PruebaColores(ConPersonalizar):
     def test_elegir_un_color_avisa_si_se_ajusto_y_un_color_de_la_lista_lo_quita(self):
         with Panel() as p, self.navegador.abrir(p, "claro") as g:
             self.abrir_personalizar(g)
-            g.p.locator("[data-cat=apariencia] input[type=color]").evaluate("(e, v) => { e.value = v; e.dispatchEvent(new Event('change')); }", "#ffff00")
+            g.p.locator("[data-cat=letra] input[type=color]").evaluate("(e, v) => { e.value = v; e.dispatchEvent(new Event('change')); }", "#ffff00")
             self.assertIn("oscurecí", g.p.locator(".nota-color").text_content())
             self.assertEqual(g.p.locator(".muestra-propia.activo").count(), 1)
-            g.tocar("[data-cat=apariencia] .muestras button[data-valor=verde]")
+            g.tocar("[data-cat=letra] .muestras button[data-valor=verde]")
             self.assertEqual(g.p.evaluate("[Gustos.de('color'), document.body.dataset.acento]"), ["", "verde"])
             self.assertEqual(g.p.locator(".nota-color").text_content(), "")
 
@@ -290,7 +290,7 @@ class PruebaColores(ConPersonalizar):
         with Panel() as p, self.navegador.abrir(p) as g:
             g.p.evaluate("Gustos.poner({ fondo: 'liso', ancho: 'amplio', menuNombres: 'nunca', menuOcultas: ['consola'], esquinas: 'rectas', color: '#ff0000' })")
             self.abrir_personalizar(g)
-            for parte in ("fondo", "barras", "apariencia"):
+            for parte in ("fondo", "barras", "letra"):
                 with self.subTest(parte):
                     self.abrir_personalizar(g, parte)
                     b = g.p.locator(f"[data-cat={parte}] .pie-cat .btn").first

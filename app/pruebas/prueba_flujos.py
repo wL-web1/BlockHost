@@ -223,9 +223,12 @@ class PruebaFlujos(pi.ConNavegador):
         for permiso, ve in (("ayudante", 0), ("dueno", 1)):
             with self.subTest(permiso), Panel(modo="agente", permiso=permiso) as panel, self.navegador.abrir(panel) as g:
                 g.tocar(pi.menu("deshacer"))
-                copiar = g.p.locator("#pag-deshacer [aria-label='Copiar a esta PC']")
-                self.assertGreater(copiar.count(), 0)
-                self.assertEqual((copiar.first.is_visible(), g.p.locator("#pag-deshacer .btn.pide-respaldos:visible").count() > 0), (bool(ve), True))
+                opciones = g.p.locator("#pag-deshacer .btn[aria-label^=Opciones]")
+                self.assertGreater(opciones.count(), 0)
+                self.assertEqual((opciones.first.is_visible(), g.p.locator("#pag-deshacer .btn.pide-respaldos:visible").count() > 0), (bool(ve), True))
+                if ve:
+                    opciones.first.click()
+                    self.assertTrue(g.p.locator("#modal .ctl-boton", has_text="Copiar a esta PC").is_visible())
 
     def test_como_va_la_pc_a_fondo_segun_el_permiso(self):
         """Solo mirar no lo ve ni lo pide; un Ayudante lo ve, pero prender y apagar es solo Minecraft."""
@@ -335,7 +338,8 @@ class PruebaFlujos(pi.ConNavegador):
             g.p.locator("#modal input").fill("RESTAURAR")
             g.tocar(CONFIRMAR)
             self.assertEqual(panel.enviadas("/api/accion"), [{"tipo": "restaurar", "archivo": "novamc-2025-12-28_0400.tar.gz", "lugar": "aaaaaaa1"}])
-            g.tocar("#pag-copias .fila-item:nth-child(4) [aria-label='Dejar que se borre solo']")
+            g.tocar("#pag-copias .fila-item:nth-child(4) .btn[aria-label^=Opciones]")
+            g.tocar("#modal .ctl-boton:has-text('Dejar que se borre solo')")
             self.assertEqual(panel.fijados, [])
             self.assertEqual(g.problemas(), [])
 

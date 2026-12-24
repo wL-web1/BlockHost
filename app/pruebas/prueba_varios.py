@@ -15,7 +15,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from falso.panel import Panel  # noqa: E402
 from pruebas.falso.casa import WINDOWS, Casa  # noqa: E402
 from pruebas.programa import S  # noqa: E402
-from prueba_interfaz import ConNavegador, andar  # noqa: E402
+from prueba_interfaz import ConNavegador, ajuste, andar  # noqa: E402
 import despertador  # noqa: E402
 import perfil  # noqa: E402
 import router  # noqa: E402
@@ -297,6 +297,17 @@ class Pantalla(ConNavegador):
             g.p.click(CONFIRMAR)
             g.p.wait_for_selector(".inst-tarjeta")          # llega solo al asistente de siempre
             self.assertEqual(g.problemas(), [])
+
+    def test_desde_ajustes_tambien_se_quedan_los_dos(self):
+        for boton, llega in ((2, ".inst-tarjeta"), (3, ".c-tienda"), (4, "#pag-instalar input[type=file]")):
+            with self.subTest(boton), Panel() as panel, self.navegador.abrir(panel) as g:
+                andar(g, (*ajuste("version"), f"[data-cat=version] .ctl-boton:nth-child({boton})"))
+                g.p.fill("#modal input", "Aldea")
+                g.p.click(CONFIRMAR)
+                g.p.locator(llega).first.wait_for(state="attached")
+                self.assertEqual(panel.enviadas("/api/accion"), [{"tipo": "servidor_crear", "nombre": "Aldea"}])
+                self.assertEqual(g.p.evaluate("[PAGINAS.instalar.sel.motd, sessionStorage.getItem('servidorNuevo')]"), ["Aldea", None])
+                self.assertEqual(g.problemas(), [])
 
     def test_arrepentirse_de_crear_otro_vuelve_al_que_estaba_abierto(self):
         with Panel(varios=True) as panel, self.navegador.abrir(panel) as g:

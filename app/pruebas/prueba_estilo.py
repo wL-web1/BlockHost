@@ -1,5 +1,5 @@
 # revisar: 120 s por prueba
-"""El estilo nuevo (Panel de pizarra) viene puesto, avisa una sola vez y el de antes se queda en Personalizar > Apariencia."""
+"""El estilo nuevo (Panel de pizarra) viene puesto, avisa una sola vez y el de antes es un tema mas de Personalizar > Temas."""
 import os
 import sys
 import unittest
@@ -9,7 +9,7 @@ from falso.panel import Panel  # noqa: E402
 import prueba_interfaz as pi  # noqa: E402
 
 AVISO = "#bannerEstilo"
-ELEGIR = "[data-cat=apariencia] [data-clave=estilo] [data-valor=%s]"
+USAR = ".tema-op:has-text('%s') .btn:has-text('Usar')"
 
 
 class PruebaEstilo(pi.ConNavegador):
@@ -48,21 +48,22 @@ class PruebaEstilo(pi.ConNavegador):
             g.p.evaluate("localStorage.setItem('recorridoVisto', '1'); avisarEstilo()")          # la segunda vez que abre tampoco
             self.assertEqual(g.p.locator(AVISO).count(), 0)
 
-    def test_se_elige_en_apariencia(self):
+    def test_es_un_tema_mas(self):
         with Panel() as p, self.navegador.abrir(p) as g:
-            pi.andar(g, pi.ajuste("apariencia"))
-            brillo = g.p.locator("[data-cat=apariencia] [data-clave=aero]")
+            pi.andar(g, pi.ajuste("letra"))
+            self.assertEqual(g.p.locator("[data-clave=estilo]").count(), 0)          # no se pregunta dos veces lo mismo
+            brillo = g.p.locator("[data-cat=letra] [data-clave=aero]")
             self.assertFalse(brillo.is_visible())                 # el nuevo no tiene brillo ni cielo que cambiar
-            g.tocar(ELEGIR % "cielo")
+            pi.andar(g, ("#tab-gusto-temas", USAR % "Cielo y pasto"))
             self.assertEqual(self.estilo(g)[0], "cielo")
+            self.assertEqual(g.p.locator("[data-tema=puesto]").inner_text().strip(), "Cielo y pasto")
+            g.tocar("#tab-gusto-colores")
             self.assertTrue(brillo.is_visible())
-            self.assertEqual(g.p.locator(ELEGIR % "cielo").get_attribute("aria-pressed"), "true")
             self.assertEqual(g.problemas(), [])
             g.p.reload()
             g.quieta()
             self.assertEqual(self.estilo(g)[0], "cielo")
-            pi.andar(g, pi.ajuste("apariencia"))
-            g.tocar(ELEGIR % "pizarra")
+            pi.andar(g, (*pi.ajuste("temas"), USAR % "Como viene de fábrica"))
             self.assertEqual(self.estilo(g), ["pizarra", "none"])
 
     def test_las_tarjetas_que_se_tocan_se_distinguen(self):

@@ -31,6 +31,9 @@ def url(datos, tipo="png"):
     return f"data:image/{tipo};base64," + base64.b64encode(datos).decode()
 
 
+LISTOS = ["Cielo y pasto", "Nether", "Océano", "Bosque", "El End", "Terminal"]
+
+
 def tema(**cambios):
     d = {"blockhost": "tema", "version": 2, "nombre": "Fortaleza", "autor": "Sofi_99", "apariencia": {"espacio": "junto"},
          "gustos": {"menuLugar": "abajo", "menuOcultas": ["ayudantes"], "botonForma": "relieve", "iconos": "bloques", "colores": {"oscuro": {"fondo": "#150a0b", "acento": "#ff9d4d"}}},
@@ -182,6 +185,21 @@ class PruebaTraer(ConTemas):
             self.assertEqual(g.p.evaluate("Temas.porRevisar().length"), 0)
             self.assertEqual(g.problemas(), [])
 
+    def test_los_que_vienen_listos_son_temas_buenos_y_no_tocan_tus_piezas(self):
+        for modo in ("oscuro", "claro"):
+            with self.subTest(modo), Panel() as p, self.navegador.abrir(p, modo) as g:
+                g.p.evaluate("Piezas.poner('inicio', [['mundo', 4]]); Gustos.poner({ menuLugar: 'arriba' })")
+                for d in g.p.evaluate("Temas.listos().map(t => Temas.archivo(t))"):
+                    gustos.revisar(d)
+                self.abrir(g)
+                for nombre in LISTOS:
+                    g.tocar(f".tema-op:has-text('{nombre}') .btn:has-text('Usar')")
+                    self.assertEqual(g.p.locator("[data-tema=puesto]").inner_text().strip(), nombre)
+                    self.assertEqual(g.p.evaluate("[Piezas.leer().inicio, Gustos.de('menuLugar')]"), [[["mundo", 4]], "arriba"])
+                    self.assertEqual(g.problemas(), [], nombre)
+                    self.assertEqual(g.p.locator("#avisos .aviso:has-text('Tema puesto'):not(.saliendo)").count(), 1)
+                self.assertEqual(g.p.evaluate("localStorage.getItem('temas')"), None)          # no ocupan lugar
+
     def test_volver_al_de_antes_otro_dia(self):
         with Panel() as p, self.navegador.abrir(p) as g:
             g.p.evaluate("Gustos.poner({ fondo: 'puntos' })")
@@ -197,10 +215,10 @@ class PruebaTraer(ConTemas):
             self.assertEqual(g.p.evaluate("[Gustos.de('fondo'), Gustos.de('menuLugar')]"), ["puntos", "izquierda"])
             self.assertEqual(g.p.locator("[data-cat=temas] .btn:has-text('Volver a')").count(), 0)
             # sigue en la lista: se puede usar otra vez, o quitarlo
-            self.assertEqual(g.p.locator(".tema-op b").all_inner_texts(), ["BlockDeck", "Fortaleza"])
+            self.assertEqual(g.p.locator(".tema-op b").all_inner_texts(), ["BlockDeck", "Fortaleza", *LISTOS])
             g.tocar("[aria-label='Quitar el tema: Fortaleza']")
             g.tocar("#modal .botones .btn:last-child")
-            self.assertEqual(g.p.locator(".tema-op").count(), 1)
+            self.assertEqual(g.p.locator(".tema-op").count(), 1 + len(LISTOS))
             self.assertEqual(g.problemas(), [])
 
     def test_volver_a_como_viene_de_fabrica(self):

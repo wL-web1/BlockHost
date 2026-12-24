@@ -65,8 +65,6 @@
   /* iconos */
   --trazo: 2;
   /* Ajustes > Personalizar (js/personalizar.js): ancho del contenido y fondo. La imagen la pone personalizar.js; el velo la deja leer */
-  --muestra-pizarra: linear-gradient(#076bab, #076bab) 44px 16px / 30% 14px no-repeat, linear-gradient(#ffffff, #ffffff) 44px 42px / 70% 60px no-repeat, linear-gradient(90deg, #ffffff 26px, #d3d8de 26px 27px, #f6f7f8 27px);
-  --muestra-cielo: linear-gradient(rgba(255, 255, 255, .6), rgba(255, 255, 255, .6)) 0 0 / 26px 100% no-repeat, linear-gradient(#ffffff, #ffffff) 44px 16px / 70% 50px no-repeat, linear-gradient(#8fd0f7, #dff2fd 66%, #8fce63 66%, #4d9130);
   --ancho-pag: 1100px; --fondo-imagen: none; --trama: 28px;
   /* formas de los botones y sombra del relieve */
   --r-suave: 10px; --r-redondo: 999px; --sombra-relieve: rgba(0, 0, 0, .26);
@@ -99,8 +97,6 @@ body.oscuro {
   --anillo-logo-suave: 0 0 transparent;
   --sombra-relieve: rgba(0, 0, 0, .34);
   color-scheme: dark;
-  --muestra-pizarra: linear-gradient(#4cb4f5, #4cb4f5) 44px 16px / 30% 14px no-repeat, linear-gradient(#262d36, #262d36) 44px 42px / 70% 60px no-repeat, linear-gradient(90deg, #12161b 26px, #262d36 26px 27px, #0b0d10 27px);
-  --muestra-cielo: linear-gradient(rgba(22, 30, 40, .6), rgba(22, 30, 40, .6)) 0 0 / 26px 100% no-repeat, linear-gradient(#212833, #212833) 44px 16px / 70% 50px no-repeat, linear-gradient(#17456a, #14202b 66%, #528a35 66%, #35581f);
 }
 /* el estilo de antes, "Cielo y pasto" (Ajustes > Personalizar > Apariencia): el cielo de fondo, vidrio en el riel y brillo en los botones.
    El brillo acaba antes de la letra: asi se lee */
@@ -1311,13 +1307,6 @@ body[data-tipo] :is(.carta-titulo, .stat-det), [data-letra] :is(.carta-titulo, .
   --brillo-btn: linear-gradient(180deg, rgba(255, 255, 255, .42), rgba(255, 255, 255, 0) 45%);
   --vidrio: rgba(22, 34, 48, .5); --filo: inset 0 1px 0 rgba(255, 255, 255, .14), inset 0 0 0 1px rgba(255, 255, 255, .03); }
 /* elegir el estilo: dos dibujos con sus colores, siempre los mismos aunque este puesto el otro */
-.estilos { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: var(--e-3); width: 100%; }
-.estilo-op { display: flex; flex-direction: column; gap: 2px; padding: var(--e-3); text-align: left; background: var(--ctl); border: 1px solid var(--borde-fuerte); border-radius: var(--r-item); cursor: pointer; }
-.estilo-op:hover { border-color: var(--texto); }
-.estilo-op.activo { border-color: var(--acento); box-shadow: inset 0 0 0 2px var(--acento); }
-.estilo-dibujo { height: 96px; margin-bottom: var(--e-2); border: 1px solid var(--borde); border-radius: var(--r-chico); }
-[data-valor=pizarra] > .estilo-dibujo { background: var(--muestra-pizarra); }
-[data-valor=cielo] > .estilo-dibujo { background: var(--muestra-cielo); }
 body:not([data-estilo=cielo]) .solo-cielo { display: none; }
 /* la pantalla: circulos de color y un pedacito de la app para ver el cambio */
 .muestras { display: flex; flex-wrap: wrap; gap: var(--e-2); }

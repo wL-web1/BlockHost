@@ -29,7 +29,7 @@ CUENTA = """raiz => { const ok = e => e.checkVisibility({ visibilityProperty: tr
 LUGARES = ["inicio", *(f"jugadores/{t}" for t in ("conectados", "lista", "roles", "estadisticas", "invitar/pc", "invitar/celular")), "mundo/mundos", "mundo/datapacks",
            "contenido/mods", "contenido/modpacks", "contenido/texturas", "deshacer", "deshacer/lugares", "deshacer/diario", "ayudantes", "consola", "ayuda", "ajustes"]
 # lo que cambio de nombre a proposito (antes -> ahora)
-CAMBIO = {"Ajustes del servidor": "Volver a leer las reglas", "Reglas de juego": "Volver a leer las reglas", "Activar consola y celular": "Entrar desde consola y celular",
+CAMBIO = {"Panel de pizarra": "Usar", "Cielo y pasto": "Usar", "Ajustes del servidor": "Volver a leer las reglas", "Reglas de juego": "Volver a leer las reglas", "Activar consola y celular": "Entrar desde consola y celular",
           "Carpeta de la segunda copia": "Agregar lugar", "Cuántos respaldos guardar": "Cuántos guardar", "Ordenar Inicio": "Ver Inicio", "Poco": "Compacta", "Mucho": "Espaciosa",
           "Volver a lo normal": "Volver a como venía", "Fabric Loader": "Cargador de mods", "Firma SHA-1 (opcional)": "Huella del archivo (opcional)"}
 
@@ -54,8 +54,17 @@ class PruebaMapa(pi.ConNavegador):
                 self.ir(g, lugar)
                 for n in g.p.evaluate(NOMBRES, ".pagina.visible"):
                     hay.setdefault(n, set()).add(lugar)
+                opciones = g.p.locator(".pagina.visible .btn[aria-label^='Opciones: ']")          # lo que hay detras de cada boton "Opciones"
+                for i in range(opciones.count()):
+                    if not opciones.nth(i).is_visible():
+                        continue
+                    opciones.nth(i).click()
+                    for n in g.p.evaluate(NOMBRES, "#modal"):
+                        hay.setdefault(n, set()).add(lugar)
+                    g.p.keyboard.press("Escape")
+                    g.p.locator("#cubiertaModal").wait_for(state="hidden")
             g.p.evaluate("Apariencia.poner('estilo', 'cielo')")          # Nada, Suave y Mas son del estilo de antes
-            self.ir(g, "ajustes/apariencia")
+            self.ir(g, "ajustes/letra")
             for n in g.p.evaluate(NOMBRES, ".pagina.visible"):
                 hay.setdefault(n, set()).add("ajustes/apariencia")
             faltan = [n for n in antes if CAMBIO.get(n, n) not in hay]

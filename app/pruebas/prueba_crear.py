@@ -78,7 +78,8 @@ class PruebaCrear(pi.ConNavegador):
 
     def test_la_primera_pantalla_tambien_tiene_atras(self):
         atras = ".inst-pie .btn:has-text('Atrás')"
-        with Panel() as p, self.navegador.abrir(p) as g:      # desde Ajustes, con un servidor que ya funciona
+        with Panel() as p, self.navegador.abrir(p) as g:      # desde Ajustes, en una PC que solo sabe tener uno
+            pi.pc_de_uno_solo(g)
             g.p.evaluate("irA('ajustes/version')")
             g.p.locator(".btn-grande:visible, button:visible", has_text="Crear otro servidor").first.click()
             pi.andar(g, (jugar("normal"), atras, atras))
@@ -153,7 +154,7 @@ class PruebaCrear(pi.ConNavegador):
 
     def test_si_ya_hay_uno_se_pregunta_antes_de_guardarlo_aparte(self):
         with Panel() as p, self.navegador.abrir(p) as g:
-            pi.andar(g, (*pi.ajuste("version"), "[data-cat=version] .ctl-boton:nth-child(2)", jugar("normal"), "#instEula"))
+            pi.andar(g, (*pi.ajuste("version"), pi.pc_de_uno_solo, "[data-cat=version] .ctl-boton:nth-child(2)", jugar("normal"), "#instEula"))
             self.assertTrue(g.p.locator(CREAR).is_disabled())
             pi.andar(g, ("#instReemplazar", CREAR))
             self.assertTrue(self.pedido(p)[0]["reemplazar"])
