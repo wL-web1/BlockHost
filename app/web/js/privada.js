@@ -8,7 +8,7 @@ const Privada = {
     const d = hay ? await api("/api/agente/privada").catch(() => null) : { activa: false };
     if (!d) return null;
     const sw = interruptor(d.activa, { id: "otraCasaSw", onchange: () => this.poner(sw) });
-    return el("div", { class: "columna apretada", id: "desdeOtraCasa" },
+    return el("div", { class: "columna", id: "desdeOtraCasa" },
       control([el("b", {}, "Desde otra casa"), el("span", { class: "muted peq" }, "Por una red privada entre ustedes. Nada queda abierto a internet.")], sw),
       el("div", {}, boton("Cómo se hace", "ayuda", "mini gris", () => this.pasos())),
       d.activa && !d.conectado ? alerta("AVISO", "Falta un paso en la PC del servidor", "Mientras tanto nadie entra desde otra casa.") : null);
