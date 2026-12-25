@@ -34,21 +34,21 @@ class PruebaInstalarAgente(unittest.TestCase):
             return f.read()
 
     def test_genera_unidad_exacta(self):
-        r = I.cmd_instalar("walid", "/home/walid/app", self.raiz, validar_sudoers=visudo_ok)
+        r = I.cmd_instalar("ana", "/home/ana/app", self.raiz, validar_sudoers=visudo_ok)
         self.assertTrue(r["ok"], r)
         self.assertEqual(self.leer(self.unidad), (
             "[Unit]\nDescription=BlockDeck agente (acceso desde otras PCs)\n"
             "After=network-online.target\nWants=network-online.target\n\n"
-            "[Service]\nUser=walid\nExecStart=/usr/bin/python3 \"/home/walid/app/servidor.py\" --agente\n"
+            "[Service]\nUser=ana\nExecStart=/usr/bin/python3 \"/home/ana/app/servidor.py\" --agente\n"
             "Restart=always\nKillMode=process\nRestartSec=5\nPrivateTmp=yes\n\n[Install]\nWantedBy=multi-user.target\n"))
 
     def test_genera_sudoers_exacto(self):
-        I.cmd_instalar("walid", "/home/walid/app", self.raiz, validar_sudoers=visudo_ok)
+        I.cmd_instalar("ana", "/home/ana/app", self.raiz, validar_sudoers=visudo_ok)
         self.assertEqual(self.leer(self.sudoers),
-                         "walid ALL=(root) NOPASSWD: /usr/bin/python3 -I /usr/local/lib/blockhost/raiz_agente.py *\n")
+                         "ana ALL=(root) NOPASSWD: /usr/bin/python3 -I /usr/local/lib/blockhost/raiz_agente.py *\n")
 
     def test_copia_el_ayudante_y_lo_que_corre_root(self):
-        I.cmd_instalar("walid", "/home/walid/app", self.raiz, validar_sudoers=visudo_ok)
+        I.cmd_instalar("ana", "/home/ana/app", self.raiz, validar_sudoers=visudo_ok)
         lib = os.path.join(self.raiz, "usr/local/lib/blockhost")
         self.assertEqual(sorted(os.listdir(lib)), ["bedrock_puertos.py", "entrada_systemd.py", "horarios_systemd.py", "memoria.py", "raiz_agente.py", "respaldo_diario.py"])
         for n in os.listdir(lib):
@@ -61,9 +61,9 @@ class PruebaInstalarAgente(unittest.TestCase):
         def visudo(ruta):
             vistos.append(self.leer(ruta))
             return False, "error de sintaxis"
-        r = I.cmd_instalar("walid", "/home/walid/app", self.raiz, validar_sudoers=visudo)
+        r = I.cmd_instalar("ana", "/home/ana/app", self.raiz, validar_sudoers=visudo)
         self.assertFalse(r["ok"])
-        self.assertEqual(vistos, [I.sudoers("walid")])
+        self.assertEqual(vistos, [I.sudoers("ana")])
         self.assertFalse(os.path.exists(self.sudoers))
         self.assertFalse(os.path.exists(self.unidad))
         self.assertEqual(os.listdir(os.path.dirname(self.sudoers)), [])
@@ -83,17 +83,17 @@ class PruebaInstalarAgente(unittest.TestCase):
         self.assertFalse(os.path.exists(self.sudoers))
 
     def test_acepta_usuarios_validos(self):
-        for u in ("_a", "walid", "a-b_c9", "a" * 32):
+        for u in ("_a", "ana", "a-b_c9", "a" * 32):
             self.assertTrue(I.cmd_instalar(u, "/home/x/app", self.raiz, validar_sudoers=visudo_ok)["ok"], u)
 
     def test_rechaza_rutas_invalidas(self):
         for ruta in ("", "app", "/home/x/a\nExecStart=/bin/sh", "/home/x\n", '/home/x/a"b', "/home/x/a\\b", "/home/x/a%h", "/home/x/$HOME", "/home/../etc", "/a;b"):
-            r = I.cmd_instalar("walid", ruta, self.raiz, validar_sudoers=visudo_ok)
+            r = I.cmd_instalar("ana", ruta, self.raiz, validar_sudoers=visudo_ok)
             self.assertFalse(r["ok"], ruta)
         self.assertFalse(os.path.exists(self.unidad))
 
     def test_quitar_borra_ambos(self):
-        I.cmd_instalar("walid", "/home/walid/app", self.raiz, validar_sudoers=visudo_ok)
+        I.cmd_instalar("ana", "/home/ana/app", self.raiz, validar_sudoers=visudo_ok)
         self.assertTrue(os.path.exists(self.unidad) and os.path.exists(self.sudoers))
         self.assertTrue(I.cmd_quitar(self.raiz)["ok"])
         self.assertFalse(os.path.exists(os.path.join(self.raiz, "usr/local/lib/blockhost")))
@@ -141,13 +141,13 @@ class PruebaInstalarAgente(unittest.TestCase):
         return ejecutar
 
     def test_instalacion_completa_con_ufw_y_systemd(self):
-        r = I.cmd_instalar("walid", "/home/walid/app", self.raiz, ejecutar=self.ejecutor(), validar_sudoers=visudo_ok)
+        r = I.cmd_instalar("ana", "/home/ana/app", self.raiz, ejecutar=self.ejecutor(), validar_sudoers=visudo_ok)
         self.assertTrue(r["ok"], r)
         self.assertEqual(sum(1 for a in self.llamadas if a[:2] == ("ufw", "allow")), 8)
         self.assertIn(("/usr/bin/systemctl", "restart", "blockhost-agente.service"), self.llamadas)
 
     def test_si_ufw_falla_se_deshace_todo(self):
-        r = I.cmd_instalar("walid", "/home/walid/app", self.raiz, validar_sudoers=visudo_ok,
+        r = I.cmd_instalar("ana", "/home/ana/app", self.raiz, validar_sudoers=visudo_ok,
                            ejecutar=self.ejecutor(fallan=[("ufw", "allow", "from", "172.16.0.0/12")]))
         self.assertFalse(r["ok"])
         for ruta in (self.unidad, self.sudoers, os.path.join(self.raiz, "usr/local/lib/blockhost")):
@@ -156,7 +156,7 @@ class PruebaInstalarAgente(unittest.TestCase):
         self.assertEqual(len(borradas), 2)      # las dos reglas que si se pusieron
 
     def test_si_no_inicia_se_deshace_todo(self):
-        r = I.cmd_instalar("walid", "/home/walid/app", self.raiz, validar_sudoers=visudo_ok,
+        r = I.cmd_instalar("ana", "/home/ana/app", self.raiz, validar_sudoers=visudo_ok,
                            ejecutar=self.ejecutor(fallan=[("/usr/bin/systemctl", "restart"), ("/usr/bin/systemctl", "is-enabled")]))
         self.assertFalse(r["ok"])
         self.assertFalse(os.path.exists(self.unidad))
@@ -164,7 +164,7 @@ class PruebaInstalarAgente(unittest.TestCase):
         self.assertIn(("/usr/bin/systemctl", "disable", "--now", "blockhost-agente.service"), self.llamadas)
 
     def test_quitar_no_toca_la_copia_del_despertador_y_borra_restaurar_viejo(self):
-        I.cmd_instalar("walid", "/home/walid/app", self.raiz, validar_sudoers=visudo_ok)
+        I.cmd_instalar("ana", "/home/ana/app", self.raiz, validar_sudoers=visudo_ok)
         lib = os.path.join(self.raiz, "usr/local/lib/blockhost")
         for n in ("despertador.py", "restaurar.sh"):
             with open(os.path.join(lib, n), "w") as f:
@@ -177,11 +177,11 @@ class PruebaInstalarAgente(unittest.TestCase):
         os.makedirs(lib)
         with open(os.path.join(lib, "restaurar.sh"), "w") as f:
             f.write("viejo")
-        I.cmd_instalar("walid", "/home/walid/app", self.raiz, validar_sudoers=visudo_ok)
+        I.cmd_instalar("ana", "/home/ana/app", self.raiz, validar_sudoers=visudo_ok)
         self.assertNotIn("restaurar.sh", os.listdir(lib))
 
     def test_al_fallar_se_restauran_archivos_antes_de_recargar_y_se_reinicia_el_agente_anterior(self):
-        I.cmd_instalar("walid", "/home/walid/app", self.raiz, validar_sudoers=visudo_ok)
+        I.cmd_instalar("ana", "/home/ana/app", self.raiz, validar_sudoers=visudo_ok)
         ayud = os.path.join(self.raiz, "usr/local/lib/blockhost/raiz_agente.py")
         with open(ayud, "w") as f:
             f.write("version buena")
@@ -192,22 +192,22 @@ class PruebaInstalarAgente(unittest.TestCase):
             if args[:2] == ("/usr/bin/systemctl", "daemon-reload") and len(self.llamadas) > 8:
                 visto.append(self.leer(ayud))       # contenido del ayudante cuando se recarga al deshacer
             return ej(*args, timeout=timeout)
-        r = I.cmd_instalar("walid", "/home/walid/app", self.raiz, ejecutar=ejecutar, validar_sudoers=visudo_ok)
+        r = I.cmd_instalar("ana", "/home/ana/app", self.raiz, ejecutar=ejecutar, validar_sudoers=visudo_ok)
         self.assertFalse(r["ok"])
         self.assertEqual(visto[-1], "version buena")
         self.assertEqual(self.llamadas[-2:], [("/usr/bin/systemctl", "daemon-reload"), ("/usr/bin/systemctl", "restart", "blockhost-agente.service")])
 
     def test_reinstalacion_fallida_no_pierde_las_copias_anteriores(self):
-        I.cmd_instalar("walid", "/home/walid/app", self.raiz, validar_sudoers=visudo_ok)
+        I.cmd_instalar("ana", "/home/ana/app", self.raiz, validar_sudoers=visudo_ok)
         ayud = os.path.join(self.raiz, "usr/local/lib/blockhost/raiz_agente.py")
         with open(ayud, "w") as f:
             f.write("version buena")
         os.chmod(ayud, 0o755)
-        r = I.cmd_instalar("walid", "/home/walid/app", self.raiz, validar_sudoers=lambda r: (False, "mal"))
+        r = I.cmd_instalar("ana", "/home/ana/app", self.raiz, validar_sudoers=lambda r: (False, "mal"))
         self.assertFalse(r["ok"])
         self.assertEqual(self.leer(ayud), "version buena")
         self.assertTrue(os.path.exists(self.unidad) and os.path.exists(self.sudoers))
-        self.assertEqual(self.leer(self.sudoers), I.sudoers("walid"))
+        self.assertEqual(self.leer(self.sudoers), I.sudoers("ana"))
 
     def test_ufw_ya_existente_no_se_borra_al_deshacer(self):
         llamadas = []
@@ -221,12 +221,12 @@ class PruebaInstalarAgente(unittest.TestCase):
             if args[1:2] == ("restart",):
                 return 1, "no"
             return 0, ""
-        r = I.cmd_instalar("walid", "/home/walid/app", self.raiz, ejecutar=ejecutar, validar_sudoers=visudo_ok)
+        r = I.cmd_instalar("ana", "/home/ana/app", self.raiz, ejecutar=ejecutar, validar_sudoers=visudo_ok)
         self.assertFalse(r["ok"])
         self.assertFalse([a for a in llamadas if a[:3] == ("ufw", "delete", "allow")])
 
     def test_daemon_reload_fallido_deshace(self):
-        r = I.cmd_instalar("walid", "/home/walid/app", self.raiz, validar_sudoers=visudo_ok,
+        r = I.cmd_instalar("ana", "/home/ana/app", self.raiz, validar_sudoers=visudo_ok,
                            ejecutar=self.ejecutor(fallan=[("/usr/bin/systemctl", "daemon-reload")]))
         self.assertFalse(r["ok"])
         self.assertFalse(os.path.exists(self.unidad))
