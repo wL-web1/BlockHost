@@ -93,8 +93,9 @@ class PruebaFormas(pi.ConNavegador):
             for clave, opciones in self.FORMAS.items():
                 vistas = set()
                 for v in opciones:
-                    g.p.evaluate("irA('ajustes/formas')")
-                    g.tocar(f"[data-cat=formas] [data-clave={clave}] [data-valor={v}]")
+                    parte = "letra" if clave == "tipo" else "formas"
+                    g.p.evaluate("p => irA('ajustes/' + p)", parte)
+                    g.tocar(f"[data-cat={parte}] [data-clave={clave}] [data-valor={v}]")
                     self.assertEqual(g.p.evaluate("c => Gustos.de(c)", clave), v)
                     g.p.evaluate("irA('inicio')")
                     vistas.add(g.p.evaluate(ver, MIRA[clave]))
