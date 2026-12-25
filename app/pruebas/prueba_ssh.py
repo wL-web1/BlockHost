@@ -222,7 +222,7 @@ class PruebaSsh(unittest.TestCase):
         with open(destino, "rb") as f:
             self.assertEqual(f.read(), datos)
         self.pc.estropear = True          # llega del mismo tamano, pero no es igual
-        with self.assertRaisesRegex(RuntimeError, "No se pudo copiar el respaldo"):
+        with self.assertRaisesRegex(RuntimeError, "no llegó completa"):
             self.s.bajar("respaldos/r.tar.gz", destino)
 
     def test_subir_un_programa_lo_cambia_de_golpe(self):
