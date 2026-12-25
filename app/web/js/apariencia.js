@@ -49,7 +49,7 @@ function avisarEstilo() {
   const cerrar = estilo => () => { if (estilo) Apariencia.poner("estilo", estilo); caja.remove(); };
   const caja = el("div", { id: "bannerEstilo", class: "banner-act", role: "status" }, orbe("pincel", ""),
     el("div", { class: "fila-item-txt" }, el("b", {}, "BlockDeck tiene un estilo nuevo"), el("span", { class: "muted peq" }, "Tus servidores y ajustes son los mismos. Puedes cambiarlo en Ajustes, en Personalizar.")),
-    el("div", { class: "grupo-btn" }, boton("Volver al estilo anterior", null, "mini gris", cerrar("cielo")), boton("Entendido", null, "mini", cerrar())));
+    el("div", { class: "grupo-btn" }, boton("Volver al estilo anterior", null, "mini gris", cerrar("cielo")), botonIco("x", "mini cerrar", "Cerrar", cerrar())));
   $("#esquina").append(caja);
 }
 setTimeout(avisarEstilo, 0);

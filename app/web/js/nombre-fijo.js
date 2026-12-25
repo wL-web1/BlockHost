@@ -31,7 +31,7 @@ const Cambio = {
         el("span", { class: "grupo-btn" }, boton("Copiar", "copiar", "mini", () => alPortapapeles(completa(d), "Copiado: " + completa(d)))))),
       dicho.aMano ? el("span", { class: "muted peq" }, "La que escribiste a mano no se tocó. Cámbiala en Inicio.") : null,
       el("div", { class: "grupo-btn" }, soyDueno() ? boton("Usar un nombre fijo gratis", "enlace", "mini", () => Fijo.verPasos()) : null,
-        boton("Cerrar", "x", "mini gris", () => this.cerrar())))));
+        botonIco("x", "mini cerrar", "Cerrar", () => this.cerrar())))));
   },
   cerrar() { this.guardar({ ...this.leer(), aviso: null }); this.pintar(); }
 };

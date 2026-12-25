@@ -188,7 +188,7 @@ const PCNueva = {
       el("div", { class: "fila-item-txt" }, el("b", {}, `Entró una PC nueva: ${x.pc || "PC sin nombre"}`),
         el("span", { class: "muted peq" }, "Si no la conoces, quítale el acceso.")),
       el("div", { class: "grupo-btn" }, boton("Ver PCs", "pcs", "mini", () => { caja.remove(); irA("ayudantes"); }),
-        botonIco("x", "mini gris", "Cerrar", () => caja.remove())));
+        botonIco("x", "mini cerrar", "Cerrar", () => caja.remove())));
     $("#esquina").append(caja);
   }
 };

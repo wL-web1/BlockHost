@@ -51,7 +51,8 @@ function mostrarApp(info) {
   localStorage.setItem("bienvenidaVista", "1");
   Conectar.parar();
   // hasta que Inicio se haya leido y se sepa si hay servidor, se ve el logo: asi nunca parece que empiezas de cero
-  Arranque.esperar(actual === "inicio" ? ["instalado", ...LECTURAS_INICIO] : ["instalado"]);
+  const falta = LECTURAS_INICIO.filter(l => !PAGINAS.inicio.leidas.has(l));          // al volver a entrar ya se sabe: no se espera otra vez
+  Arranque.esperar(actual === "inicio" ? ["instalado", ...falta] : ["instalado"]);
   $("#pantallaBienvenida").classList.add("oculto"); $("#pantallaLogin").classList.add("oculto"); $("#app").classList.remove("oculto");
   vaciar($("#infoConexion"), ico(sesionInfo.modo === "local" ? "monitor" : "enlace"),
     sesionInfo.modo === "local" ? "Esta PC" : sesionInfo.host || "conectado", ico("abajo"));

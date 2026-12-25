@@ -30,9 +30,9 @@ class PruebaMasOpciones(ConNavegador):
     def test_lo_tecnico_solo_esta_en_avanzado_que_va_al_ultimo(self):
         with Panel() as panel, self.navegador.abrir(panel) as g:
             grupos = g.p.evaluate("GRUPOS.ajustes.map(x => [x[0], x[4]])")
-            self.assertEqual(grupos[-1][0], "avanzado")
-            self.assertEqual(AVANZADAS, set(grupos[-1][1]))
-            for grupo, _ in grupos[:-1]:
+            self.assertEqual([x[0] for x in grupos[-2:]], ["avanzado", "acerca"])          # Acerca de cierra la lista, como en cualquier programa
+            self.assertEqual(AVANZADAS, set(grupos[-2][1]))
+            for grupo, _ in [*grupos[:-2], grupos[-1]]:
                 g.p.evaluate("p => irA('ajustes/' + p)", grupo)
                 g.quieta()
                 self.assertFalse(self.ve(g, TODOS), grupo)

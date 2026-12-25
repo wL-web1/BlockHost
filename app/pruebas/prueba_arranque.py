@@ -80,6 +80,13 @@ class AlAbrir(pi.ConNavegador):
         self.nunca(c, "pasos", "nada", "crear", "pregunta")
         self.assertEqual({x["estado"] for x in c if x["app"]}, {"Sin conexión"})
 
+    def test_al_volver_a_entrar_el_logo_no_se_queda(self):
+        with Panel() as p, self.navegador.abrir(p) as g:
+            info = g.p.evaluate("() => api('/api/sesion')")
+            g.p.evaluate("info => { mostrarLogin(); mostrarApp(info); }", info)
+            self.assertTrue(g.p.evaluate("Arranque.puesto"))
+            g.p.locator("#arranque").wait_for(state="hidden", timeout=4000)          # muy lejos del limite de 15 s
+
     def test_con_el_tema_claro_no_hay_un_destello_oscuro(self):
         c = self.cuadros("#app .srv-estado", tema="claro", modo="windows")
         self.assertTrue(all(x["claro"] for x in c), c)
