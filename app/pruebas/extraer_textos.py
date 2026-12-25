@@ -28,6 +28,7 @@ IGNORAR = {
     "time set day", "time set night", "time set noon", "weather clear", "weather rain", "weather thunder",
     "whitelist list", "tick query", "time set", "effect give", "effect clear", "xp add", "whitelist add",
     "whitelist remove", "worldborder set", "locate structure", "NetworkManager", "ViaProxy", "Playit",
+    "Ctrl+Z", "Ctrl+Y", "0 7 7 rgba(0, 0, 0, 7)", "audio/wav,audio/ogg,audio/mpeg,.wav,.ogg,.mp3",
     "QuotaExceededError", "image/png,image/jpeg,image/webp,image/gif,image/bmp", "button[data-pag=7]",
 }
 SELECTOR = r"""(?:button|input|select|textarea|summary|a\[href\]|\[[a-z-]+(?:=['"\w]+)?\])"""

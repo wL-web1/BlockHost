@@ -26,7 +26,7 @@ Object.assign(Temas, {
     this.previas.forEach(p => Previas.soltar(p));
     this.previas = lista.map(t => Previas.crear(null, { tema: t.datos }));
     vaciar(this.cajaLista, lista.map((t, i) => el("div", { class: "tema-op" + (i === cual ? " puesto" : "") }, this.previas[i],
-      el("div", { class: "fila-item-txt" }, el("b", { "data-no-tr": "" }, this.nombre(t)), el("span", { class: "muted peq" }, t.fabrica ? "Como viene de fábrica" : t.listo ? "Viene con BlockDeck" : t.autor ? el("span", {}, "De", " ", crudo(t.autor)) : "Tuyo")),
+      el("div", { class: "fila-item-txt" }, el("b", { "data-no-tr": "" }, this.nombre(t)), el("span", { class: "muted peq" }, t.fabrica ? "Como viene de fábrica, igual que la 1.8" : t.listo ? "Viene con BlockDeck" : t.autor ? el("span", {}, "De", " ", crudo(t.autor)) : "Tuyo")),
       el("div", { class: "pie-cat" }, t.fabrica || t.listo ? null : botonIco("basura", "mini rojo", `${tr("Quitar el tema")}: ${t.nombre}`, () => this.quitar(t)), el("span", { class: "espacio" }),
         i === cual ? el("span", { class: "pill ok" }, "Puesto") : boton("Usar", null, "gris mini", () => this.usarDeLaLista(t))))));
     Previas.pedir();

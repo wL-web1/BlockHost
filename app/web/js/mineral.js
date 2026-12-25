@@ -29,5 +29,7 @@ function barritas(valores) {
   });
   return svg;
 }
+// las dos formas de ver una medida: sus ultimas lecturas o una barra. app.css ensena la que la persona eligio
+const conBarra = (historia, ahora, id) => [barritas(historia), barra(ahora, undefined, id)];
 const medida = (nombre, valor, unidad, detalle, grafica, nivel) => el("div", { class: "stat " + (nivel || "") }, el("div", { class: "stat-cab" }, nombre),
   el("div", { class: "stat-valor" }, el("span", {}, valor), unidad ? el("i", {}, unidad) : null), el("div", { class: "stat-det" }, detalle), grafica);

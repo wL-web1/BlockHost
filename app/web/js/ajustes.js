@@ -4,7 +4,10 @@
 definir("ajustes", {
   ...PaginaGrupos,
   ...PiezasServidor,
-  crear(r) { this.armar(r); },
+  crear(r) {
+    this.armar(r);
+    this.filasPest.apariencia.parentNode.classList.add("barra-gustos"); this.filasPest.apariencia.after(CambiosGusto.botones());
+  },
   piezas() {
     // apariencia
     this.temaBtns = {};

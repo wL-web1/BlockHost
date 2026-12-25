@@ -42,11 +42,12 @@ const PiezasPersonalizar = {
   piezas() {
     return {
       colores: { titulo: "Colores", nodos: panelColores(), cargar: async () => Previas.pedir() },
-      formas: { titulo: "Botones, tarjetas y letra", nodos: panelFormas() },
+      formas: { titulo: "Botones, tarjetas y letra", nodos: panelFormas(), cargar: async () => Previas.pedir() },
       fondo: { titulo: "Fondo y movimiento", nodos: this.fondo() },
       tarjetas: { nodos: this.tarjetas(), cargar: async () => Previas.pedir() },
       botones: { titulo: "Tus botones", clase: "solo-dueno", nodos: [Temas.cajaRevisar(), ...Botones.panel()], cargar: () => Botones.cargar() },
       barras: { nodos: this.barras(), cargar: async () => Previas.pedir() },
+      sonidos: { nodos: PanelSonidos.crear() },
       temas: { nodos: Temas.panel(), cargar: async () => Temas.pintar() }
     };
   },
@@ -69,9 +70,23 @@ const PiezasPersonalizar = {
   },
   // ---------------------------------------------------------- Inicio
   tarjetas() {
-    return el("div", { class: "editor" }, Previas.crear("Toca una pieza en el dibujo o en la lista para cambiarla. Tu servidor va siempre arriba.", { zonas: ["inicio"] }),
+    return el("div", { class: "editor" }, Previas.crear("Toca una pieza en el dibujo o en la lista para cambiarla. Si algo falla, tu servidor sale aunque lo ocultes.", { zonas: ["inicio"] }),
       el("div", { class: "columna" }, h3(0, 0, "Piezas de Inicio", el("span", { class: "acciones" }, EditorPiezas.botonAgregar("inicio"))), EditorPiezas.lista("inicio"),
-        pieGustos(volverGustos(() => Piezas.esNormal("inicio"), () => Piezas.volver("inicio")), boton("Ver Inicio", "inicio", "gris", () => irA("inicio")))));
+        h3(0, 0, "Forma de Inicio"), el("div", { class: "columna apretada" }, segGustos("encabezado", "Tu servidor"), segGustos("encabezadoLugar", "Dónde va tu servidor"),
+          segGustos("comoEntrar", "Direcciones"), segGustos("medidas", "Medidas"), segGustos("sepasLugar", "Avisos que solo informan")),
+        masDetalles("Qué se ve en Inicio", this.partes()),
+        pieGustos(volverGustos(() => Piezas.esNormal("inicio") && Gustos.esNormal("inicio"), () => { Piezas.volver("inicio"); Gustos.volver("inicio"); }), boton("Ver Inicio", "inicio", "gris", () => irA("inicio")))));
+  },
+  // un interruptor por cada parte de Inicio que se puede ocultar (opciones.js)
+  partes() {
+    const filas = LISTA_OPCIONES.partes.map(([id, nombre]) => {
+      const i = interruptorGusto(true, nombre, si => { const o = Gustos.de("partesOcultas"); Gustos.poner({ partesOcultas: si ? o.filter(x => x !== id) : [...o, id] }); });
+      i.dataset.parte = id;
+      return [id, i, control(nombre, i)];
+    });
+    const marcar = () => { const o = Gustos.de("partesOcultas"); filas.forEach(([id, i]) => { i.checked = !o.includes(id); }); };
+    Gustos.alCambiar.push(marcar); marcar();
+    return el("div", { class: "columna apretada" }, filas.map(f => f[2]));
   },
   // ---------------------------------------------------------- menu, barra de arriba y franja de abajo
   barras() {

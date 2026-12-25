@@ -18,7 +18,7 @@ const SECCIONES = [
 // que ya no es una seccion: solo arma esas piezas. Todo lo que se ajusta esta en Ajustes, de 4 a 9 cosas por grupo
 const GRUPOS = {
   ajustes: [
-    ["apariencia", "pincel", "Personalizar", "Temas, colores, Inicio y posición del menú", ["letra", "colores", "formas", "fondo", "tarjetas", "botones", "barras", "temas"]],
+    ["apariencia", "pincel", "Personalizar", "Temas, colores, formas, Inicio, menú y sonidos", ["letra", "colores", "formas", "fondo", "tarjetas", "botones", "barras", "sonidos", "temas"]],
     ["version", "servidor", "Servidor de Minecraft", "Versión, nombre e imagen", ["version", "identidad", "chat"]],
     ["juego", "juego", "Juego y mundo", "Dificultad, modo de juego y reglas", ["reglas"]],
     ["memoria", "ram", "Rendimiento y horarios", "Memoria y cuándo se reinicia o duerme", ["ram", "horarios", "dormido"]],
@@ -30,8 +30,8 @@ const GRUPOS = {
 
 // un grupo con mucho dentro se parte en pestanas: grupo -> (id, nombre, piezas)
 const PESTANAS_GRUPO = {
-  apariencia: [["gusto-temas", "Temas", ["temas"]], ["gusto-colores", "Colores y letra", ["letra", "colores", "formas", "fondo"]],
-    ["gusto-inicio", "Inicio", ["tarjetas", "botones"]], ["gusto-barras", "Menú y barras", ["barras"]]],
+  apariencia: [["gusto-temas", "Temas", ["temas"]], ["gusto-colores", "Colores y letra", ["letra", "colores"]], ["gusto-formas", "Formas y fondo", ["formas", "fondo"]],
+    ["gusto-inicio", "Inicio", ["tarjetas", "botones"]], ["gusto-barras", "Menú y barras", ["barras"]], ["gusto-sonidos", "Sonidos", ["sonidos"]]],
   avanzado: [["avz-servidor", "Servidor", ["loader", "distancias", "todos"]], ["avz-archivos", "Archivos", ["archivos"]], ["avz-pc", "La PC", ["rendimiento"]]]
 };
 

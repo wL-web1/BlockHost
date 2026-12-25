@@ -5,6 +5,7 @@ import base64, os, re, sys, unittest
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import extraer_textos  # noqa: E402
+import gustos  # noqa: E402
 from falso.panel import Panel, S  # noqa: E402
 from prueba_css import contraste, encima, leer, rgb, tokens  # noqa: E402
 from prueba_interfaz import MAS_IDIOMAS, PANTALLAS, ConNavegador, ajuste, andar  # noqa: E402
@@ -18,6 +19,8 @@ CLAVES = ("acento", "letra", "espacio", "aero", "estilo")
 
 def opciones(clave):
     """Las que ofrece la pantalla: [["celeste", "Celeste"], ...] -> ["celeste", ...]"""
+    if clave in gustos.APARIENCIA:
+        return list(gustos.APARIENCIA[clave])
     with open(JS, encoding="utf-8") as f:
         lista = re.search(rf"{clave}: \[(.+?)\]\]", f.read(), re.S).group(1)
     return re.findall(r'\["(\w+)", "', lista)

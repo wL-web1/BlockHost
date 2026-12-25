@@ -16,6 +16,12 @@ const TEMAS_LISTOS = [
   ["Bosque", {}, { colores: coloresTema(["#0c140e", "#16221a", "#86d472"], ["#f0f6ec", "#ffffff", "#2f6b22"]), botonEsquinas: "suaves", iconos: "bloques" }],
   ["El End", {}, { colores: coloresTema(["#110d1b", "#1c162d", "#c9a0ff"], ["#f5f1fb", "#ffffff", "#6d3bb0"]), botonEsquinas: "pildora", iconos: "clasico" }],
   ["Terminal", {}, { colores: coloresTema(["#050805", "#0c130d", "#63e08c"], ["#f3f6f2", "#ffffff", "#1c6a35"]), botonForma: "contorno", botonEsquinas: "rectas", tipo: "consola", fondo: "cuadricula" }]];
+// como se veia BlockDeck antes: estos si traen sus piezas, porque el cambio era el acomodo. [nombre, apariencia, gustos, piezas]
+const MEDIDAS_DE_ANTES = [["cpu", 1], ["ram", 1], ["temp", 1], ["disco", 1]], RESTO_DE_ANTES = [["entrar", 2], ["jugando", 2], ["respaldo", 4], ["botones", 4], ["pasos", 4]], FRANJA_LLENA = ["gente", "ritmo", "cpu", "ram", "disco", "hace"];
+const TEMAS_DE_ANTES = [
+  ["Como la 1.7", {}, { encabezado: "botones", comoEntrar: "lista" }, { inicio: [...MEDIDAS_DE_ANTES, ...RESTO_DE_ANTES], abajo: FRANJA_LLENA }],
+  ["Como la 1.6", {}, { encabezado: "botones", comoEntrar: "lista", medidas: "juntas" }, { inicio: [...MEDIDAS_DE_ANTES, ...RESTO_DE_ANTES], abajo: FRANJA_LLENA }],
+  ["Como la 1.5", { estilo: "cielo" }, { encabezado: "nombre", comoEntrar: "lista", medidas: "barra" }, { inicio: [...MEDIDAS_DE_ANTES, ...RESTO_DE_ANTES.filter(([id]) => id !== "respaldo")], abajo: FRANJA_LLENA }]];
 const REGLAS_TEMA = Object.fromEntries(Object.entries(REGLAS_GUSTOS).filter(([k]) => k !== "movimiento"));
 // lo que cambia un tema al ponerse, para poder dejarlo como estaba
 const GUARDADO_TEMA = ["tema", "acento", "letra", "espacio", "aero", "estilo", "piezas", "gustos", "fondoImagen", "temas", "temaAntes", "botonesPorRevisar"];
@@ -32,7 +38,7 @@ const tipoDeArchivo = d => d.blockdeck || d.blockhost;
 // lo que esta mal en un tema traido de afuera. Todo o nada
 function problemasTema(d) {
   if (!esObjeto(d) || tipoDeArchivo(d) !== "tema") return ["Ese archivo no es un tema de BlockDeck."];
-  if (d.version !== 2) return ["Ese tema es de otra versión de BlockDeck."];
+  if (!LISTA_OPCIONES.versiones.includes(d.version)) return ["Ese tema es de otra versión de BlockDeck."];
   const mal = noConoce(Object.keys(d).filter(k => !CLAVES_TEMA.includes(k)));
   if (!esLinea(d.nombre, 40) || Object.hasOwn(d, "autor") && !esLinea(d.autor, 30)) mal.push("El nombre del tema o de quien lo hizo no se puede leer.");
   if (Object.hasOwn(d, "apariencia")) mal.push(...problemasApariencia(d.apariencia, CLAVES_TEMA_APARIENCIA));
@@ -67,7 +73,8 @@ const Temas = {
   fabrica() { return { nombre: TEMA_FABRICA, fabrica: true, datos: this.datosDe({}) }; },
   listos() {
     const suyo = Object.fromEntries(["menuLugar", "menuOrden", "menuOcultas", "menuNombres", "ancho"].map(k => [k, Gustos.de(k)])), piezas = Piezas.leer();
-    return TEMAS_LISTOS.map(([nombre, apariencia, gustos]) => ({ nombre, listo: true, datos: this.datosDe({ apariencia, gustos: { ...suyo, ...gustos }, piezas }) }));
+    return [...TEMAS_LISTOS.map(t => [...t, piezas]), ...TEMAS_DE_ANTES.map(([nombre, apariencia, gustos, suyas]) => [nombre, apariencia, gustos, { arriba: piezas.arriba, ...suyas }])]
+      .map(([nombre, apariencia, gustos, puestas]) => ({ nombre, listo: true, datos: this.datosDe({ apariencia, gustos: { ...suyo, ...gustos }, piezas: puestas }) }));
   },
   // de quien no es: los de fabrica se traducen, el nombre que puso alguien no
   nombre: t => t.listo ? tr(t.nombre) : t.nombre,
@@ -76,7 +83,12 @@ const Temas = {
     return [this.fabrica(), ...(Array.isArray(l) ? l.filter(t => esObjeto(t) && esObjeto(t.datos) && !problemasTema(this.archivo(t)).length) : []), ...this.listos()];
   },
   puesto() { const a = JSON.stringify(this.ahora()); return this.lista().find(t => JSON.stringify(t.datos) === a); },
-  archivo(t, botones = []) { return { blockdeck: "tema", version: 2, nombre: t.nombre, ...(t.autor ? { autor: t.autor } : {}), ...t.datos, ...(botones.length ? { botones } : {}) }; },
+  // con la version mas vieja que lo entiende: asi una PC con la 1.8 puede usar los que no llevan nada nuevo
+  versionDe({ gustos = {} }) {
+    const { claves, valores } = LISTA_OPCIONES.nuevo;
+    return Object.entries(gustos).some(([k, v]) => claves.includes(k) || (valores[k] || []).includes(v)) ? LISTA_OPCIONES.version : LISTA_OPCIONES.versiones[0];
+  },
+  archivo(t, botones = []) { return { blockdeck: "tema", version: this.versionDe(t.datos), nombre: t.nombre, ...(t.autor ? { autor: t.autor } : {}), ...t.datos, ...(botones.length ? { botones } : {}) }; },
   // si no caben todas las imagenes de fondo se sueltan las de los temas mas viejos, nunca el tema
   anotarLista(lista) {
     let l = lista.filter(t => !t.fabrica && !t.listo).slice(-TEMAS_MAX);

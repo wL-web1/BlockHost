@@ -51,7 +51,7 @@ def menu(pagina):
 
 
 # en que seccion y en que grupo esta cada pieza (js/mapa.js)
-GRUPOS = {"ajustes": {"apariencia": ("letra", "colores", "formas", "fondo", "tarjetas", "botones", "barras", "temas"), "version": ("version", "identidad", "chat"), "juego": ("reglas",),
+GRUPOS = {"ajustes": {"apariencia": ("letra", "colores", "formas", "fondo", "tarjetas", "botones", "barras", "sonidos", "temas"), "version": ("version", "identidad", "chat"), "juego": ("reglas",),
                       "memoria": ("ram", "horarios", "dormido"), "pc": ("pc", "energia", "password", "sesion"), "avisos": ("avisos", "seguridad"),
                       "avanzado": ("loader", "distancias", "todos", "archivos", "rendimiento")}}
 
@@ -66,7 +66,7 @@ AVANZADAS = {"loader", "distancias", "rendimiento", "todos", "archivos"}
 
 
 # Personalizar y Avanzado van en pestañas (js/mapa.js)
-PESTANAS = {**dict.fromkeys(("letra", "colores", "formas", "fondo"), "gusto-colores"), "tarjetas": "gusto-inicio", "botones": "gusto-inicio", "barras": "gusto-barras", "temas": "gusto-temas",
+PESTANAS = {**dict.fromkeys(("letra", "colores"), "gusto-colores"), **dict.fromkeys(("formas", "fondo"), "gusto-formas"), "sonidos": "gusto-sonidos", "tarjetas": "gusto-inicio", "botones": "gusto-inicio", "barras": "gusto-barras", "temas": "gusto-temas",
             **dict.fromkeys(("loader", "distancias", "todos"), "avz-servidor"), "archivos": "avz-archivos", "rendimiento": "avz-pc"}
 
 
@@ -299,6 +299,13 @@ PANTALLAS = (
     Pantalla("ajustes", "ajustes-formas", "[data-cat=formas] .segmentos", *ajuste("formas"), angosta=True),
     Pantalla("ajustes", "ajustes-formas-relieve", "[data-cat=formas] .segmentos", gustos({"botonForma": "relieve", "botonEsquinas": "pildora", "tarjeta": "elevada", "iconos": "bloques", "tipo": "consola", "fondo": "cuadricula"}), *ajuste("formas")),
     Pantalla("ajustes", "ajustes-formas-contorno", "[data-cat=formas] .segmentos", gustos({"botonForma": "contorno", "botonEsquinas": "rectas", "tarjeta": "cristal", "iconos": "clasico", "tipo": "pc", "fondo": "puntos"}), *ajuste("formas")),
+    Pantalla("ajustes", "ajustes-formas-medidas", "[data-cat=formas] .deslizador", gustos({"redondeo": 28, "borde": 4, "sombra": 100, "transparencia": 60, "aire": 40, "iconos": "minerales", "tipo": "redonda", "cursor": "bloques"}), *ajuste("formas"), angosta=True),
+    Pantalla("ajustes", "ajustes-formas-terminal", "[data-cat=formas] .deslizador", gustos({"redondeo": 0, "borde": 0, "sombra": 0, "aire": 4, "iconos": "terminal", "tipo": "bloques"}), *ajuste("formas")),
+    Pantalla("ajustes", "ajustes-letra-clara", "[data-cat=letra] .segmentos", gustos({"tipo": "clara"}), *ajuste("letra")),
+    Pantalla("ajustes", "ajustes-letra-moderna", "[data-cat=letra] .segmentos", gustos({"tipo": "moderna"}), *ajuste("letra")),
+    Pantalla("ajustes", "ajustes-partes-de-inicio", "[data-parte=mineral]", *ajuste("tarjetas"), "[data-cat=tarjetas] .mas-detalles summary", angosta=True),
+    Pantalla("ajustes", "ajustes-sonidos", "[data-cat=sonidos] [data-evento]", *ajuste("sonidos"), angosta=True),
+    Pantalla("ajustes", "ajustes-sonido-malo", "[data-cat=sonidos] .error-campo", *ajuste("sonidos"), subir("sonidos", "notas.txt", "text/plain", b"hola")),
     Pantalla("ajustes", "ajustes-fondo", "[data-cat=fondo] .segmentos", *ajuste("fondo"), angosta=True),
     Pantalla("ajustes", "ajustes-fondo-imagen-mala", "[data-cat=fondo] .error-campo", *ajuste("fondo"), subir("fondo", "notas.txt", "text/plain", b"hola")),
     Pantalla("ajustes", "ajustes-fondo-liso-rectas", "[data-cat=fondo] .segmentos", gustos({"fondo": "liso", "esquinas": "rectas", "ancho": "amplio"}), *ajuste("fondo")),

@@ -118,18 +118,24 @@ const ICONOS = {
   engranaje: ["M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915", "M9 12a3 3 0 1 0 6 0a3 3 0 1 0 -6 0"],
   x: ["M18 6 6 18", "m6 6 12 12"],
   volver: ["m12 19-7-7 7-7", "M19 12H5"],
+  sonido: ["M11 4.702a.705.705 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.705.705 0 0 0 11 19.298z", "M16 9a5 5 0 0 1 0 6", "M19.364 18.364a9 9 0 0 0 0-12.728"],
+  silencio: ["M11 4.702a.705.705 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.705.705 0 0 0 11 19.298z", "M22 9l-6 6", "M16 9l6 6"],
   pincel: ["m14.622 17.897-10.68-2.913", "M18.376 2.622a1 1 0 1 1 3.002 3.002L17.36 9.643a.5.5 0 0 0 0 .707l.944.944a2.41 2.41 0 0 1 0 3.408l-.944.944a.5.5 0 0 1-.707 0L8.354 7.348a.5.5 0 0 1 0-.707l.944-.944a2.41 2.41 0 0 1 3.408 0l.944.944a.5.5 0 0 0 .707 0z", "M9 8c-1.804 2.71-3.97 3.46-6.583 3.948a.507.507 0 0 0-.302.819l7.32 8.883a1 1 0 0 0 1.185.204C12.735 20.405 16 16.792 16 15"],
   pcs: ["M4 4h9a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z", "M8.5 14v4", "M5.5 18h6", "M18 4h3a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1h-3a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1z", "M19.5 16h.01", "M19 8h1"],
   ayuda: ["M2 12a10 10 0 1 0 20 0a10 10 0 1 0 -20 0", "M9 9.5a3 2.5 0 0 1 6 0c0 2-2 2-3 3.5", "M12 17h.01"],
 };
 // en "Clásicos" van rellenos; estos son solo lineas y el relleno les quedaria mal
 const ICONOS_ABIERTOS = new Set(["check", "flecha", "abajo", "arriba", "volver", "x", "mas", "lista", "deshacer", "rehacer", "reiniciar", "historial", "tareas", "grafica", "energia", "salir", "descarga", "enlace", "usb"]);
+// en "Minerales" cada icono lleva el color de un mineral (app.css); los demas se quedan con el de su texto
+const MINERAL_DE = { inicio: "diamante", jugadores: "esmeralda", usuario: "esmeralda", red: "esmeralda", cubo: "oro", guardar: "diamante", consola: "amatista", llave: "oro", ayuda: "diamante", engranaje: "amatista",
+  cpu: "diamante", ram: "esmeralda", temp: "redstone", disco: "oro", monitor: "diamante", servidor: "esmeralda", reloj: "oro", carpeta: "oro", candado: "amatista", corazon: "redstone", grafica: "esmeralda", campana: "oro", pincel: "amatista", puerta: "oro" };
 function ico(nombre, clase) {
   const svg = document.createElementNS(NS, "svg");
   svg.setAttribute("viewBox", "0 0 24 24"); svg.setAttribute("class", "icono " + (clase || ""));
   svg.setAttribute("aria-hidden", "true");
   if (!ICONOS[nombre]) svg.setAttribute("data-falta", String(nombre));        // sale el de info; las pruebas lo notan (falso/navegador.py)
   if (ICONOS_ABIERTOS.has(nombre)) svg.classList.add("sin-relleno-ico");
+  if (MINERAL_DE[nombre]) svg.dataset.mineral = MINERAL_DE[nombre];
   const trazo = (d, clase) => { const p = document.createElementNS(NS, "path"); p.setAttribute("d", d); if (clase) p.setAttribute("class", clase); svg.append(p); };
   for (const d of ICONOS[nombre] || ICONOS.info) trazo(d);
   const bloques = Object.hasOwn(ICONOS_BLOQUES, nombre) && ICONOS_BLOQUES[nombre];          // app.css ensena unos u otros

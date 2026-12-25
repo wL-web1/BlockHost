@@ -2,13 +2,8 @@
    Cada una es un data-... en <body> que cambia tokens de app.css; lo normal no pone nada, asi se ve como siempre. */
 "use strict";
 
-const OPCIONES_APARIENCIA = {
-  estilo: [["pizarra", "Panel de pizarra"], ["cielo", "Cielo y pasto"]],
-  acento: [["celeste", "Celeste"], ["turquesa", "Turquesa"], ["verde", "Verde"], ["morado", "Morado"], ["rosa", "Rosa"], ["naranja", "Naranja"], ["azul", "Azul"], ["rojo", "Rojo"], ["oro", "Oro"]],
-  letra: [["normal", "Normal"], ["grande", "Grande"], ["enorme", "Muy grande"]],
-  espacio: [["junto", "Compacta"], ["normal", "Equilibrada"], ["amplio", "Espaciosa"]],
-  aero: [["nada", "Nada"], ["suave", "Suave"], ["mas", "Más"]]
-};
+// el tamaño de la letra es de cada persona: no va en los temas, por eso no esta en opciones.js
+const OPCIONES_APARIENCIA = { ...LISTA_OPCIONES.apariencia, letra: [["normal", "Normal"], ["grande", "Grande"], ["enorme", "Muy grande"]] };
 const Apariencia = {
   normal: { estilo: "pizarra", acento: "celeste", letra: "normal", espacio: "normal", aero: "suave" },
   alCambiar: [],

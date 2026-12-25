@@ -1,36 +1,40 @@
 """Ajustes > Personalizar > Temas: un tema en un archivo .blocktheme, que se puede compartir.
 
-Un tema solo lleva valores de una lista cerrada: nada de CSS, HTML, enlaces ni codigo. La ventana lo revisa (js/temas.js) y aqui se revisa otra vez,
-al guardarlo y al traerlo: `prueba_temas` cuida que las dos listas sean la misma. Una pieza desconocida no es un error (puede ser de una version
-mas nueva): la ventana la ignora y lo dice. La imagen se mide sin abrirla, para que una enorme no llene la memoria.
+Un tema solo lleva valores de una lista cerrada (js/opciones.js): nada de CSS, HTML, enlaces ni codigo. La ventana lo revisa (js/temas.js) y aqui se
+revisa otra vez, al guardarlo y al traerlo. Una pieza desconocida no es un error (puede ser de una version mas nueva): la ventana la ignora y lo dice. La imagen se mide sin abrirla, para que una enorme no llene la memoria.
 """
 import base64
 import json
 import os
 import re
 
-from nucleo import anotar
+from nucleo import WEB, anotar
 from reporte import carpeta_descargas
 
 MAX_BYTES = 4 * 1024 * 1024          # con la imagen de fondo ya reducida cabe de sobra
 MAX_CUERPO = MAX_BYTES + 200_000     # lo que puede medir la llamada entera (servidor.py)
-VERSION = 2
 MAX_NOMBRE, MAX_AUTOR, MAX_BOTONES, MAX_BOTON, MAX_COMANDO, MAX_PIEZAS = 40, 30, 24, 30, 300, 60
 MAX_LADO = 1920                      # px: la ventana ya la reduce a esto
 CLAVES = {"blockdeck", "blockhost", "version", "nombre", "autor", "apariencia", "gustos", "piezas", "imagen", "botones"}
 IMAGEN_OK = re.compile(r"data:image/(webp|jpeg|png);base64,([A-Za-z0-9+/]+=*)\Z")          # la misma que IMAGEN_FONDO en js/personalizar.js
 COLOR = re.compile(r"#[0-9a-f]{6}\Z")
 PIEZA = re.compile(r"[a-z0-9-]{1,40}\Z")
-APARIENCIA = {"estilo": ("pizarra", "cielo"), "acento": ("celeste", "turquesa", "verde", "morado", "rosa", "naranja", "azul", "rojo", "oro"),
-              "espacio": ("junto", "normal", "amplio"), "aero": ("nada", "suave", "mas")}
-OPCIONES = {"menuLugar": ("izquierda", "arriba", "abajo"), "menuNombres": ("auto", "siempre", "nunca"),
-            "fondo": ("cielo", "liso", "degradado", "cuadricula", "puntos", "imagen"), "botonForma": ("solido", "contorno", "relieve"),
-            "botonEsquinas": ("normal", "rectas", "suaves", "pildora"), "tarjeta": ("plana", "elevada", "cristal", "compacta"),
-            "iconos": ("tecnico", "bloques", "clasico"), "tipo": ("onest", "consola", "pc"), "esquinas": ("redondas", "rectas"), "ancho": ("normal", "amplio")}
-MENU = ("jugadores", "mundo", "contenido", "deshacer", "consola", "ayudantes")
-ROLES = ("fondo", "tarjetas", "texto", "acento", "ok", "aviso", "peligro")
-ZONAS = ("inicio", "arriba", "abajo")
-TAMANOS = (1, 2, 4)
+
+
+def _la_lista():
+    """js/opciones.js: la misma lista que usa la ventana. Es JSON entre la primera llave y la ultima."""
+    with open(os.path.join(WEB, "js", "opciones.js"), encoding="utf-8") as f:
+        texto = f.read()
+    texto = texto[texto.index("LISTA_OPCIONES"):]
+    return json.loads(texto[texto.index("{"):texto.rindex("}") + 1])
+
+
+LISTA = _la_lista()
+VERSION, VERSIONES = LISTA["version"], tuple(LISTA["versiones"])
+APARIENCIA, OPCIONES = ({k: tuple(v for v, _ in lista) for k, lista in LISTA[parte].items()} for parte in ("apariencia", "gustos"))
+DESLIZADORES = {k: (minimo, maximo) for k, (_, minimo, maximo, _, _) in LISTA["deslizadores"].items()}
+PARTES = tuple(p for p, _ in LISTA["partes"])
+MENU, ROLES, ZONAS, TAMANOS = (tuple(LISTA[k]) for k in ("menu", "roles", "zonas", "tamanos"))
 NO_VALEN = {"CON", "PRN", "AUX", "NUL", *(f"{x}{i}" for x in ("COM", "LPT") for i in range(1, 10))}          # nombres que Windows no deja usar
 
 
@@ -53,9 +57,11 @@ def _colores(v):
 def _gusto(clave, v):
     if clave in OPCIONES:
         return _es(v, str) and v in OPCIONES[clave]
+    if clave in DESLIZADORES:
+        return v == "" or _es(v, int) and DESLIZADORES[clave][0] <= v <= DESLIZADORES[clave][1]
     if clave == "color":
         return _es(v, str) and (v == "" or bool(COLOR.match(v)))
-    return {"colores": _colores, "menuOrden": lambda x: _lista(x, MENU), "menuOcultas": lambda x: _lista(x, (*MENU, "ayuda"))}.get(clave, lambda x: False)(v)
+    return {"colores": _colores, "menuOrden": lambda x: _lista(x, MENU), "menuOcultas": lambda x: _lista(x, (*MENU, "ayuda")), "partesOcultas": lambda x: _lista(x, PARTES)}.get(clave, lambda x: False)(v)
 
 
 def _piezas(zona, v):
@@ -121,7 +127,7 @@ def revisar(d):
     """ValueError si no es un tema, o si trae algo fuera de la lista."""
     if not _es(d, dict) or "tema" not in (d.get("blockdeck"), d.get("blockhost")):
         raise ValueError("Ese archivo no es un tema de BlockDeck.")
-    if not _es(d.get("version"), int) or d["version"] != VERSION:
+    if not _es(d.get("version"), int) or d["version"] not in VERSIONES:
         raise ValueError("Ese tema es de otra versión de BlockDeck.")
     sobra = sorted(set(d) - CLAVES)
     if sobra:

@@ -24,7 +24,11 @@ const Respaldos = {
   async trabajar(pag, titulo, nota, datos, exito) {
     if (this.ocupado) { aviso("Ya hay un trabajo en marcha. Espera a que termine.", "mal"); return null; }
     this.ocupado = true;
-    try { return await conAvance(pag.estado, titulo, nota, hacer(datos, exito)); } finally { this.ocupado = false; }
+    try {
+      const r = await conAvance(pag.estado, titulo, nota, hacer(datos, exito));
+      if (r && r.ok === false) Sonidos.tocar("fallo");
+      return r;
+    } finally { this.ocupado = false; }
   },
   sinLugares: () => alerta("INFO", "Actualiza BlockDeck en la PC del servidor", "La que tiene no sabe copiar en varios lugares.")
 };

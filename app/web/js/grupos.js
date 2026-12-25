@@ -26,7 +26,7 @@ const PaginaGrupos = {
     for (const [id, p] of Object.entries(this.lista)) p.nodo = el("section", { class: ("cat-panel pieza " + (p.clase || "")).trim(), "data-cat": id }, p.titulo ? el("h3", { class: "sub-seccion" }, p.titulo) : null, p.nodos);
     this.pest = {}; this.filasPest = {};
     for (const [g, , titulo] of this.grupos) if (PESTANAS_GRUPO[g]) {
-      this.filasPest[g] = pestanas(PESTANAS_GRUPO[g], v => { this.elegirPestana(g, v); programar(); }, titulo);
+      this.filasPest[g] = pestanas(PESTANAS_GRUPO[g], v => { this.elegirPestana(g, v); $(".contenido").scrollTop = 0; programar(); }, titulo);
       this.elegirPestana(g, sessionStorage.getItem("pestana-grupo-" + g));
     }
     this.cajas = Object.fromEntries(this.grupos.map(([g, , , , suyas]) => [g, el("div", { class: "vista-cat oculto", "data-grupo": g }, this.filasPest[g] ? barraPag(this.filasPest[g]) : null, suyas.map(p => this.lista[p].nodo))]));

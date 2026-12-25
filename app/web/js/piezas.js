@@ -27,6 +27,7 @@ const PIEZAS = {
   hora: ["Hora", "reloj", ["arriba", "abajo"], [], "Botones y hora"],
   estado: ["Estado del servidor", "servidor", ["arriba"], [], "Botones y hora"],
   prender: ["Prender y apagar", "energia", ["arriba"], [], "Botones y hora"],
+  sonido: ["Silenciar los sonidos", "sonido", ["arriba"], [], "Botones y hora"],
   "ir-jugadores": ["Ir a Jugadores", "jugadores", ["inicio", "arriba"], [1, 2], "Accesos rápidos"],
   "ir-mundo": ["Ir a Mundo", "red", ["inicio", "arriba"], [1, 2], "Accesos rápidos"],
   "ir-contenido": ["Ir a Contenido", "cubo", ["inicio", "arriba"], [1, 2], "Accesos rápidos"],
@@ -128,7 +129,7 @@ const Piezas = {
   },
   nodoArriba(id) {
     if (PIEZAS_DE_LA_BARRA[id]) return $(PIEZAS_DE_LA_BARRA[id]);
-    return this.nodos[id] ??= id.startsWith("ir-") ? this.acceso("arriba", id) : el("span", { class: "info pieza-dato" });
+    return this.nodos[id] ??= id.startsWith("ir-") ? this.acceso("arriba", id) : id === "sonido" ? Sonidos.boton() : el("span", { class: "info pieza-dato" });
   },
   aplicarBarra() {
     const barra = $(".barra-sup"), puestas = this.ids("arriba"), permiso = $("#miPermiso");

@@ -323,8 +323,12 @@ Asi no hacen falta reglas especiales por tema para cada caso.
   agrega a `PIEZAS` y a `Tarjetas.crear()` (o a `Franja.dato()` si es un dato). Los avisos (calor, se duerme, sin conexion) no son piezas:
   salen siempre. La lista para ordenarlas es `EditorPiezas.lista(zona)`: raton, flechas y botones.
 - **Temas** (`js/temas.js`, `js/temas-panel.js`, `app/gustos.py`): un `.blocktheme` es JSON con valores de una lista cerrada; la ventana y Python
-  revisan lo mismo (`prueba_temas`). Una opcion nueva de `OPCIONES_GUSTOS` va tambien en `gustos.OPCIONES`. Nunca lleva CSS, enlaces, idioma ni
+  revisan lo mismo (`prueba_temas`). Las opciones estan una sola vez, en `js/opciones.js`, y las leen los dos. Nunca lleva CSS, enlaces, idioma ni
   datos de la persona. Se ve antes de ponerlo (`Temas.probar`), siempre hay Deshacer, y sus botones con comandos esperan a que el dueño acepte cada uno.
+- **Medidas propias** (los deslizadores de Formas y fondo): cambian los tokens `--r-*`, `--ancho-borde`, `--sombra-propia`, `--opaco` y `--aire`; vacias, manda el estilo.
+- **Partes ocultas** (`data-sin` en `<body>`): cada una lleva su regla en `app.css`. Un error grave o la falta de conexion salen siempre, aunque el encabezado este oculto.
+- **Deshacer y Rehacer** (`js/cambios-gusto.js`) valen para todo Personalizar, con botones y con Ctrl+Z y Ctrl+Y.
+- **Sonidos** (`js/sonidos.js`): apagados de fabrica; nunca son el unico aviso de algo.
 - **Temas listos** (`TEMAS_LISTOS`): los que vienen con BlockDeck. Solo cambian como se ve; el menu y las piezas de cada quien se quedan.
 - **Avanzado** (Ajustes, el ultimo grupo): lo tecnico va solo ahi (cargador de mods, distancias, todos los ajustes, archivos, rendimiento).
   Como se ve BlockDeck (Inicio, el menu y las barras tambien) va entero en Personalizar: no se manda a Avanzado.

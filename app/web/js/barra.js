@@ -16,7 +16,7 @@ const BarraSup = {
   },
   // los datos que la persona puso arriba (piezas.js). Sin una lectura buena no se ensena ninguno
   datos(hay) {
-    for (const [id, n] of Object.entries(Piezas.nodos)) if (!id.startsWith("ir-")) {
+    for (const [id, n] of Object.entries(Piezas.nodos)) if (!id.startsWith("ir-") && id !== "sonido") {
       const d = hay ? Franja.dato(id) : null;
       if (d) d.classList.add("en-barra");
       if (n.textContent !== (d ? d.textContent : "")) vaciar(n, d);

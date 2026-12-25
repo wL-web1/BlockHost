@@ -1,0 +1,54 @@
+/* La UNICA lista de lo que se puede personalizar. La usan la ventana (apariencia.js, personalizar.js, temas.js), Python (gustos.py revisa con ella
+   los archivos .blocktheme) y el estudio de la pagina web. Agregar una opcion es agregar una linea aqui, su CSS en app.css y sus traducciones.
+   Lo de adentro es JSON puro (comillas dobles, sin comentarios): Python lo lee asi.
+   - apariencia y gustos: clave -> [valor, nombre]. En gustos, el primero es el de fabrica.
+   - deslizadores: clave -> [nombre, minimo, maximo, paso, unidad]. Sin mover vale "": manda el estilo.
+   - partes: lo que se puede ocultar dentro de Inicio. Lo que no esta aqui no se puede ocultar (los errores graves, por ejemplo).
+   - nuevo: lo que no conocen las versiones de antes de la 1.9. Un tema que lo use se escribe con la version 3; los demas, con la 2. */
+"use strict";
+const LISTA_OPCIONES = {
+  "version": 3,
+  "versiones": [2, 3],
+  "apariencia": {
+    "estilo": [["pizarra", "Panel de pizarra"], ["cielo", "Cielo y pasto"]],
+    "acento": [["celeste", "Celeste"], ["turquesa", "Turquesa"], ["verde", "Verde"], ["morado", "Morado"], ["rosa", "Rosa"], ["naranja", "Naranja"], ["azul", "Azul"], ["rojo", "Rojo"], ["oro", "Oro"]],
+    "espacio": [["junto", "Compacta"], ["normal", "Equilibrada"], ["amplio", "Espaciosa"]],
+    "aero": [["nada", "Nada"], ["suave", "Suave"], ["mas", "Más"]]
+  },
+  "gustos": {
+    "menuLugar": [["izquierda", "A la izquierda"], ["arriba", "Arriba"], ["abajo", "Abajo"]],
+    "menuNombres": [["auto", "Automático"], ["siempre", "Siempre"], ["nunca", "Nunca"]],
+    "fondo": [["cielo", "Normal"], ["liso", "Liso"], ["degradado", "Degradado"], ["cuadricula", "Cuadrícula"], ["puntos", "Puntos"], ["imagen", "Tu imagen"]],
+    "botonForma": [["solido", "Sólidos"], ["contorno", "Solo el borde"], ["relieve", "Con relieve"]],
+    "botonEsquinas": [["normal", "Normales"], ["rectas", "Rectas"], ["suaves", "Suaves"], ["pildora", "Redondas"]],
+    "tarjeta": [["plana", "Con borde"], ["elevada", "Con sombra"], ["cristal", "Cristal"], ["compacta", "Compactas"]],
+    "iconos": [["tecnico", "De línea"], ["bloques", "De bloques"], ["clasico", "Rellenos"], ["minerales", "Minerales"], ["terminal", "Terminal retro"]],
+    "tipo": [["onest", "Normal"], ["consola", "De consola"], ["pc", "La de tu PC"], ["redonda", "Redondeada"], ["clara", "Muy legible"], ["moderna", "Moderna"], ["bloques", "De bloques"]],
+    "esquinas": [["redondas", "Redondas"], ["rectas", "Rectas"]],
+    "ancho": [["normal", "Normal"], ["amplio", "Amplio"]],
+    "cursor": [["normal", "El de siempre"], ["bloques", "De bloques"]],
+    "encabezado": [["gigante", "Botón grande"], ["botones", "Mineral y botones"], ["nombre", "Nombre grande"]],
+    "encabezadoLugar": [["arriba", "Arriba"], ["abajo", "Abajo"], ["oculto", "Oculto"]],
+    "comoEntrar": [["grande", "Una, en grande"], ["lista", "Todas, en lista"]],
+    "medidas": [["grafica", "Con gráfica"], ["barra", "Con barra"], ["juntas", "Juntas en una tarjeta"], ["compacta", "Solo el número"]],
+    "sepasLugar": [["abajo", "Al final"], ["arriba", "Al principio"], ["oculto", "No mostrar"]],
+    "sonido": [["suave", "Suave"], ["bloques", "Bloques"], ["retro", "Retro"]]
+  },
+  "deslizadores": {
+    "redondeo": ["Redondeo", 0, 28, 1, "px"],
+    "borde": ["Grosor del borde", 0, 4, 1, "px"],
+    "sombra": ["Sombra", 0, 100, 5, "%"],
+    "transparencia": ["Transparencia", 0, 60, 5, "%"],
+    "aire": ["Espacio entre tarjetas", 4, 40, 2, "px"]
+  },
+  "partes": [["mineral", "El dibujo de tu servidor"], ["nombre", "Nombre del servidor"], ["datos", "Versión y tiempo prendido"], ["quienes", "Si tus amigos pueden entrar"], ["direcciones", "Las otras direcciones"],
+    ["invitar", "Botón Invitar"], ["ver-jugadores", "Botón Ver jugadores"], ["ver-respaldos", "Botón Ver respaldos"], ["ver-mundos", "Botón Ver mundos"], ["ver-ayudantes", "Botón Ver ayudantes"]],
+  "menu": ["jugadores", "mundo", "contenido", "deshacer", "consola", "ayudantes"],
+  "roles": ["fondo", "tarjetas", "texto", "acento", "ok", "aviso", "peligro"],
+  "zonas": ["inicio", "arriba", "abajo"],
+  "tamanos": [1, 2, 4],
+  "nuevo": {
+    "claves": ["cursor", "encabezado", "encabezadoLugar", "comoEntrar", "medidas", "sepasLugar", "sonido", "partesOcultas", "redondeo", "borde", "sombra", "transparencia", "aire"],
+    "valores": { "iconos": ["minerales", "terminal"], "tipo": ["redonda", "clara", "moderna", "bloques"] }
+  }
+};

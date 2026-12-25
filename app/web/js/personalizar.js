@@ -6,19 +6,9 @@
 
 const MENU_FIJAS = ["inicio", "ajustes"];          // ni se ocultan ni se mueven
 const MENU_ABAJO = ["ayuda", "ajustes"];           // siempre al final; Ayuda si se puede ocultar
-const OPCIONES_GUSTOS = {
-  menuLugar: [["izquierda", "A la izquierda"], ["arriba", "Arriba"], ["abajo", "Abajo"]],
-  menuNombres: [["auto", "Automático"], ["siempre", "Siempre"], ["nunca", "Nunca"]],
-  fondo: [["cielo", "Normal"], ["liso", "Liso"], ["degradado", "Degradado"], ["cuadricula", "Cuadrícula"], ["puntos", "Puntos"], ["imagen", "Tu imagen"]],
-  botonForma: [["solido", "Sólidos"], ["contorno", "Solo el borde"], ["relieve", "Con relieve"]],
-  botonEsquinas: [["normal", "Normales"], ["rectas", "Rectas"], ["suaves", "Suaves"], ["pildora", "Redondas"]],
-  tarjeta: [["plana", "Con borde"], ["elevada", "Con sombra"], ["cristal", "Cristal"], ["compacta", "Compactas"]],
-  iconos: [["tecnico", "De línea"], ["bloques", "De bloques"], ["clasico", "Rellenos"]],
-  tipo: [["onest", "Normal"], ["consola", "De consola"], ["pc", "La de tu PC"]],
-  esquinas: [["redondas", "Redondas"], ["rectas", "Rectas"]],
-  movimiento: [["normal", "Normal"], ["menos", "Menos"]],
-  ancho: [["normal", "Normal"], ["amplio", "Amplio"]]
-};
+// el movimiento es de cada persona: no va en los temas, por eso no esta en opciones.js
+const OPCIONES_GUSTOS = { ...LISTA_OPCIONES.gustos, movimiento: [["normal", "Normal"], ["menos", "Menos"]] };
+const PARTES_INICIO = LISTA_OPCIONES.partes.map(p => p[0]);
 const COLOR_PROPIO = /^#[0-9a-f]{6}$/;
 // la imagen ya reducida (personalizar-panel.js): solo estos formatos y solo base64, asi no puede llevar nada mas dentro del CSS
 const IMAGEN_FONDO = /^data:image\/(webp|jpeg|png);base64,[A-Za-z0-9+/]+=*$/;
@@ -32,25 +22,22 @@ const esObjeto = v => !!v && typeof v === "object" && !Array.isArray(v);
 // { tema: { rol: "#rrggbb" } }, solo temas y roles que existen
 const sonColores = v => esObjeto(v) && Object.entries(v).every(([tema, c]) => ["oscuro", "claro"].includes(tema) && esObjeto(c)
   && Object.entries(c).every(([rol, x]) => ROLES_COLOR.some(r => r[0] === rol) && typeof x === "string" && COLOR_PROPIO.test(x)));
+const enRango = clave => v => v === "" || Number.isInteger(v) && v >= LISTA_OPCIONES.deslizadores[clave][1] && v <= LISTA_OPCIONES.deslizadores[clave][2];
 const deOpciones = clave => v => OPCIONES_GUSTOS[clave].some(([x]) => x === v);
 
 // clave -> [lo de fabrica, si un valor sirve, que decir si no]
+const MAL_GUSTOS = { menuNombres: "La forma del menú no es ninguna de las que hay.", menuLugar: "El lugar del menú no es ninguno de los que hay.", fondo: "El fondo no es ninguno de los que hay.",
+  esquinas: "Las esquinas no son ninguna de las que hay.", movimiento: "El movimiento no es ninguno de los que hay.", ancho: "El ancho no es ninguno de los que hay.",
+  botonForma: "La forma de los botones no es ninguna de las que hay.", botonEsquinas: "Las esquinas de los botones no son ninguna de las que hay.", tarjeta: "El estilo de las tarjetas no es ninguno de los que hay.",
+  iconos: "Los iconos no son ninguno de los que hay.", tipo: "La letra no es ninguna de las que hay." };
 const REGLAS_GUSTOS = {
   menuOrden: [[], v => listaDe(v, menuMovibles()), "El orden del menú trae secciones que no existen."],
   menuOcultas: [[], v => listaDe(v, menuOcultables()), "Inicio y Ajustes siempre están en el menú."],
-  menuNombres: ["auto", deOpciones("menuNombres"), "La forma del menú no es ninguna de las que hay."],
-  menuLugar: ["izquierda", deOpciones("menuLugar"), "El lugar del menú no es ninguno de los que hay."],
-  fondo: ["cielo", deOpciones("fondo"), "El fondo no es ninguno de los que hay."],
-  esquinas: ["redondas", deOpciones("esquinas"), "Las esquinas no son ninguna de las que hay."],
-  movimiento: ["normal", deOpciones("movimiento"), "El movimiento no es ninguno de los que hay."],
-  ancho: ["normal", deOpciones("ancho"), "El ancho no es ninguno de los que hay."],
+  partesOcultas: [[], v => listaDe(v, PARTES_INICIO), "Oculta una parte de Inicio que no existe o que siempre se ve."],
   color: ["", v => v === "" || typeof v === "string" && COLOR_PROPIO.test(v), "El color propio no es un color."],
   colores: [{}, sonColores, "Los colores traen algo que no es un color."],
-  botonForma: ["solido", deOpciones("botonForma"), "La forma de los botones no es ninguna de las que hay."],
-  botonEsquinas: ["normal", deOpciones("botonEsquinas"), "Las esquinas de los botones no son ninguna de las que hay."],
-  tarjeta: ["plana", deOpciones("tarjeta"), "El estilo de las tarjetas no es ninguno de los que hay."],
-  iconos: ["tecnico", deOpciones("iconos"), "Los iconos no son ninguno de los que hay."],
-  tipo: ["onest", deOpciones("tipo"), "La letra no es ninguna de las que hay."]
+  ...Object.fromEntries(Object.entries(OPCIONES_GUSTOS).map(([k, lista]) => [k, [lista[0][0], deOpciones(k), MAL_GUSTOS[k] || "Trae una opción que no es ninguna de las que hay."]])),
+  ...Object.fromEntries(Object.keys(LISTA_OPCIONES.deslizadores).map(k => [k, ["", enRango(k), "Una medida de las formas se sale de lo que se puede."]]))
 };
 // lo que se guardaba hasta la 1.6 (hoy son piezas, piezas.js). Se sigue leyendo de los archivos de esas versiones
 const BARRA_DE_ANTES = ["buscar", "conexion", "hora", "estado", "prender"], FRANJA_DE_ANTES = ["jugadores", "estado", "procesador", "memoria", "disco", "respaldo"];
@@ -60,7 +47,11 @@ const REGLAS_DE_ANTES = {
   franjaOcultas: [[], v => listaDe(v, FRANJA_DE_ANTES) && v.length < FRANJA_DE_ANTES.length, "La franja de abajo necesita al menos un dato."]
 };
 // lo de cada parte de la pantalla, para su boton "Volver a como venía"
-const PARTES_GUSTOS = { apariencia: ["color", "esquinas"], colores: ["colores"], formas: ["botonForma", "botonEsquinas", "tarjeta", "iconos", "tipo"], fondo: ["fondo", "movimiento", "ancho"], menu: ["menuLugar", "menuOrden", "menuOcultas", "menuNombres"] };
+const PARTES_GUSTOS = { apariencia: ["color", "esquinas"], colores: ["colores"], formas: ["botonForma", "botonEsquinas", "tarjeta", "iconos", "tipo", "cursor", ...Object.keys(LISTA_OPCIONES.deslizadores)],
+  inicio: ["encabezado", "encabezadoLugar", "comoEntrar", "medidas", "sepasLugar", "partesOcultas"], sonido: ["sonido"], fondo: ["fondo", "movimiento", "ancho"], menu: ["menuLugar", "menuOrden", "menuOcultas", "menuNombres"] };
+
+// los que van tal cual en un data-... de <body>
+const EN_EL_CUERPO = ["esquinas", "movimiento", "ancho", "botonForma", "botonEsquinas", "tarjeta", "iconos", "tipo", "cursor", "encabezado", "encabezadoLugar", "comoEntrar", "medidas", "sepasLugar"];
 
 const Gustos = {
   alCambiar: [],
@@ -110,10 +101,27 @@ const Gustos = {
   aplicarCuerpo() {
     const d = this.todos(), b = document.body, imagen = d.fondo === "imagen" ? this.imagen() : "";
     const datos = { fondo: imagen || d.fondo !== "imagen" ? d.fondo : "cielo", nombres: d.menuNombres, menu: d.menuLugar,
-      ...Object.fromEntries(["esquinas", "movimiento", "ancho", "botonForma", "botonEsquinas", "tarjeta", "iconos", "tipo"].map(k => [k, d[k]])) };
+      ...Object.fromEntries(EN_EL_CUERPO.map(k => [k, d[k]])) };
     for (const [k, v] of Object.entries(datos)) if (v === REGLAS_GUSTOS[{ nombres: "menuNombres", menu: "menuLugar" }[k] || k][0]) delete b.dataset[k]; else b.dataset[k] = v;
+    if (d.partesOcultas.length) b.dataset.sin = d.partesOcultas.join(" "); else delete b.dataset.sin;
+    this.aplicarFormas(d);
+    if (typeof PAGINAS !== "undefined" && PAGINAS.inicio) PAGINAS.inicio.colocar(d);
     if (imagen) b.style.setProperty("--fondo-imagen", `url("${imagen}")`); else b.style.removeProperty("--fondo-imagen");
     this.aplicarColor();
+  },
+  // lo de los deslizadores: cada uno cambia sus tokens, y un data-... dice cuales se movieron
+  aplicarFormas(d) {
+    const b = document.body, px = n => `${Math.round(n)}px`, tokens = {
+      redondeo: n => ({ "--r-chico": px(n * .4), "--r-ctl": px(n * .6), "--r-item": px(n * .75), "--r-tarjeta": px(n), "--r-modal": px(n * 1.2), "--r-pildora": px(n * 1.2) }),
+      borde: n => ({ "--ancho-borde": px(n) }),
+      sombra: n => ({ "--sombra-propia": `0 ${px(n * .08)} ${px(n * .3)} rgba(0, 0, 0, ${(n * .005).toFixed(3)})` }),
+      transparencia: n => ({ "--opaco": `${100 - n}%` }),
+      aire: n => ({ "--aire": px(n) }) };
+    for (const [k, hacer] of Object.entries(tokens)) {
+      const puesto = d[k] !== "";
+      for (const [t, v] of Object.entries(hacer(puesto ? d[k] : 0))) if (puesto) b.style.setProperty(t, v); else b.style.removeProperty(t);
+      if (puesto) b.dataset["mi" + k] = ""; else delete b.dataset["mi" + k];
+    }
   },
   aplicarMenu() {
     const menu = $("#menu"), boton = id => menu.querySelector(`button[data-pag=${id}]`), ocultas = this.de("menuOcultas");

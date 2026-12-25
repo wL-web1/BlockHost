@@ -260,7 +260,7 @@ class PruebaColores(ConPersonalizar):
 
     def test_una_imagen_se_reduce_y_una_mala_no_entra(self):
         with Panel() as p, self.navegador.abrir(p) as g:
-            self.abrir_personalizar(g)
+            self.abrir_personalizar(g, "fondo")
             campo = g.p.locator("[data-cat=fondo] input[type=file]")
             antes = g.p.evaluate(GUARDADO)
             casos = [({"name": "notas.txt", "mimeType": "text/plain", "buffer": b"hola"}, "no es una imagen"),

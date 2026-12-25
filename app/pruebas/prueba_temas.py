@@ -32,6 +32,7 @@ def url(datos, tipo="png"):
 
 
 LISTOS = ["Cielo y pasto", "Nether", "Océano", "Bosque", "El End", "Terminal"]
+DE_ANTES = ["Como la 1.7", "Como la 1.6", "Como la 1.5"]
 
 
 def tema(**cambios):
@@ -43,7 +44,7 @@ def tema(**cambios):
 
 
 MALOS = {
-    "no es un objeto": [], "de otro programa": {"hola": 1}, "otra version": tema(version=3), "version con truco": tema(version=True), "sin nombre": tema(nombre=None), "nombre vacio": tema(nombre="  "),
+    "no es un objeto": [], "de otro programa": {"hola": 1}, "otra version": tema(version=4), "version con truco": tema(version=True), "sin nombre": tema(nombre=None), "nombre vacio": tema(nombre="  "),
     "nombre enorme": tema(nombre="x" * 41), "nombre con salto": tema(nombre="a\nb"), "nombre al reves": tema(nombre="tema\u202egnp.exe"), "autor raro": tema(autor=7),
     "css crudo": tema(css="body{display:none}"), "css en los gustos": tema(gustos={"css": "*{}"}), "css en un color": tema(gustos={"colores": {"oscuro": {"fondo": "red;} body{display:none"}}}),
     "url en un color": tema(gustos={"color": "url(http://x)"}), "rol inventado": tema(gustos={"colores": {"oscuro": {"--sup": "#ffffff"}}}), "tema inventado": tema(gustos={"colores": {"azul": {}}}),
@@ -54,6 +55,8 @@ MALOS = {
     "imagen trampa": tema(imagen=url(png(50000, 50000, b"x"))), "fondo de imagen sin imagen": tema(gustos={"fondo": "imagen"}),
     "comando con salto": tema(botones=[{"nombre": "a", "comando": "say a\nop b"}]), "comando escondido": tema(botones=[{"nombre": "a", "comando": "say hola\u202e ytinrete"}]), "comando enorme": tema(botones=[{"nombre": "a", "comando": "x" * 301}]),
     "comando vacio": tema(botones=[{"nombre": "a", "comando": " / "}]), "boton ya aceptado": tema(botones=[{"nombre": "a", "comando": "b", "aceptado": True}]), "para ayudantes": tema(botones=[{"nombre": "a", "comando": "b", "ayudante": True}]),
+    "deslizador pasado": tema(version=3, gustos={"redondeo": 29}), "deslizador con decimales": tema(version=3, gustos={"aire": 10.5}), "deslizador con css": tema(version=3, gustos={"borde": "1px;color:red"}), "deslizador con truco": tema(version=3, gustos={"borde": True}),
+    "oculta un error": tema(version=3, gustos={"partesOcultas": ["alertas"]}), "sonido de internet": tema(version=3, gustos={"sonido": "https://ejemplo.com/a.mp3"}), "trae un sonido": tema(version=3, sonidos={"entra": "data:audio/wav;base64,AAAA"}),
     "muchos botones": tema(botones=[{"nombre": "a", "comando": "b"}] * 25), "pregunta rara": tema(botones=[{"nombre": "a", "comando": "b", "confirmar": "no"}]),
 }
 
@@ -216,10 +219,10 @@ class PruebaTraer(ConTemas):
             self.assertEqual(g.p.evaluate("[Gustos.de('fondo'), Gustos.de('menuLugar')]"), ["puntos", "izquierda"])
             self.assertEqual(g.p.locator("[data-cat=temas] .btn:has-text('Volver a')").count(), 0)
             # sigue en la lista: se puede usar otra vez, o quitarlo
-            self.assertEqual(g.p.locator(".tema-op b").all_inner_texts(), ["BlockDeck", "Fortaleza", *LISTOS])
+            self.assertEqual(g.p.locator(".tema-op b").all_inner_texts(), ["BlockDeck", "Fortaleza", *LISTOS, *DE_ANTES])
             g.tocar("[aria-label='Quitar el tema: Fortaleza']")
             g.tocar("#modal .botones .btn:last-child")
-            self.assertEqual(g.p.locator(".tema-op").count(), 1 + len(LISTOS))
+            self.assertEqual(g.p.locator(".tema-op").count(), 1 + len(LISTOS + DE_ANTES))
             self.assertEqual(g.problemas(), [])
 
     def test_volver_a_como_viene_de_fabrica(self):
@@ -376,17 +379,27 @@ class PruebaBotonesDeUnTema(ConTemas):
 
 class PruebaMismaLista(ConTemas):
     def test_la_ventana_y_python_aceptan_lo_mismo(self):
+        """Las dos leen js/opciones.js; aqui se cuida lo que la ventana escribe aparte: roles, menu, zonas y claves con reglas propias."""
         with Panel() as p, self.navegador.abrir(p) as g:
-            js = g.p.evaluate("""() => ({ opciones: Object.fromEntries(Object.entries(OPCIONES_GUSTOS).filter(([k]) => k !== 'movimiento').map(([k, l]) => [k, l.map(x => x[0])])),
-              apariencia: Object.fromEntries(CLAVES_TEMA_APARIENCIA.map(k => [k, OPCIONES_APARIENCIA[k].map(x => x[0])])), otras: Object.keys(REGLAS_GUSTOS).filter(k => !OPCIONES_GUSTOS[k]),
-              roles: ROLES_COLOR.map(r => r[0]), menu: menuOcultables(), mueve: menuMovibles(), zonas: Object.keys(PIEZAS_NORMAL) })""")
-            iguales = lambda a, b: self.assertEqual({k: sorted(v) for k, v in a.items()}, {k: sorted(v) for k, v in b.items()})
-            iguales(js["opciones"], gustos.OPCIONES)
-            iguales(js["apariencia"], gustos.APARIENCIA)
-            self.assertEqual(sorted(js["otras"]), ["color", "colores", "menuOcultas", "menuOrden"])
-            self.assertEqual((sorted(js["roles"]), sorted(js["menu"]), sorted(js["mueve"]), sorted(js["zonas"])), (sorted(gustos.ROLES), sorted(gustos.MENU + ("ayuda",)), sorted(gustos.MENU), sorted(gustos.ZONAS)))
-            for nombre, d in {"bueno": tema(), "con imagen": tema(imagen=url(png())), "pieza nueva": tema(piezas={"abajo": ["pieza-del-futuro"]})}.items():
+            js = g.p.evaluate("""() => ({ claves: Object.keys(REGLAS_TEMA), roles: ROLES_COLOR.map(r => r[0]), menu: menuOcultables(), mueve: menuMovibles(), zonas: Object.keys(PIEZAS_NORMAL), tamanos: TAMANOS_PIEZA.map(t => t[0]) })""")
+            self.assertEqual(sorted(js["claves"]), sorted([*gustos.OPCIONES, *gustos.DESLIZADORES, "color", "colores", "menuOcultas", "menuOrden", "partesOcultas"]))
+            self.assertEqual((sorted(js["roles"]), sorted(js["menu"]), sorted(js["mueve"]), sorted(js["zonas"]), js["tamanos"]),
+                             (sorted(gustos.ROLES), sorted(gustos.MENU + ("ayuda",)), sorted(gustos.MENU), sorted(gustos.ZONAS), list(gustos.TAMANOS)))
+            for clave, (minimo, maximo) in gustos.DESLIZADORES.items():
+                for v in ("", minimo, maximo, minimo - 1, maximo + 1, "5", None):
+                    with self.subTest(clave=clave, v=v):
+                        self.assertEqual(g.p.evaluate("([k, v]) => REGLAS_GUSTOS[k][1](v)", [clave, v]), bool(gustos._gusto(clave, v)))
+            for nombre, d in {"bueno": tema(), "con imagen": tema(imagen=url(png())), "pieza nueva": tema(piezas={"abajo": ["pieza-del-futuro"]}), "de la 1.9": tema(version=3, gustos={"redondeo": 20, "partesOcultas": ["mineral"], "sonido": "retro"})}.items():
                 self.assertEqual(g.p.evaluate("d => problemasTema(d)", d), [], nombre)
+                gustos.revisar(d)
+
+    def test_lo_nuevo_es_de_verdad_nuevo_y_existe(self):
+        """`nuevo` decide la version del archivo: si le falta una clave, una PC con la 1.8 rechazaria el tema sin decir por que."""
+        de_la_18 = {"menuLugar": 3, "menuNombres": 3, "fondo": 6, "botonForma": 3, "botonEsquinas": 4, "tarjeta": 4, "iconos": 3, "tipo": 3, "esquinas": 2, "ancho": 2}
+        nuevo = gustos.LISTA["nuevo"]
+        self.assertEqual(sorted(nuevo["claves"]), sorted({*gustos.OPCIONES, *gustos.DESLIZADORES, "partesOcultas"} - set(de_la_18)))
+        for clave, cuantas in de_la_18.items():
+            self.assertEqual(list(gustos.OPCIONES[clave][cuantas:]), nuevo["valores"].get(clave, []), clave)
 
 
 if __name__ == "__main__":

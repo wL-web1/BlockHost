@@ -5,6 +5,8 @@
 crearPaginas();
 BarraSup.empezar();
 Franja.empezar();
+Sonidos.empezar();
+CambiosGusto.empezar();
 Buscador.empezar();
 // fuera de Inicio tambien se lee el estado: la franja de abajo siempre dice como va la PC (minimizada, no hace falta)
 setInterval(() => { if (sesionActiva && actual !== "inicio" && !document.hidden) PAGINAS.inicio.cargar().catch(() => {}); }, 15000);

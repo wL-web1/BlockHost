@@ -6,6 +6,12 @@
 @font-face { font-family: "Onest"; src: url("/fuentes/onest.woff2") format("woff2"); font-weight: 100 900; font-style: normal; font-display: swap; }
 @font-face { font-family: "JetBrains Mono"; src: url("/fuentes/jetbrains-mono.woff2") format("woff2"); font-weight: 100 800; font-style: normal; font-display: swap; }
 
+/* las de Ajustes > Personalizar: solo se bajan si se eligen */
+@font-face { font-family: "Nunito"; src: url("/fuentes/nunito.woff2") format("woff2"); font-weight: 200 1000; font-style: normal; font-display: swap; }
+@font-face { font-family: "Atkinson Hyperlegible Next"; src: url("/fuentes/atkinson-hyperlegible-next.woff2") format("woff2"); font-weight: 200 800; font-style: normal; font-display: swap; }
+@font-face { font-family: "Space Grotesk"; src: url("/fuentes/space-grotesk.woff2") format("woff2"); font-weight: 300 700; font-style: normal; font-display: swap; }
+@font-face { font-family: "Jersey 20"; src: url("/fuentes/jersey-20.woff2") format("woff2"); font-weight: 400 700; font-style: normal; font-display: swap; size-adjust: 122%; }
+
 /* ================================================================ tokens */
 :root {
   /* neutros (claro): pizarra fria. En claro los fondos tenues son tintes solidos (no transparencias) para que no se vean sucios */
@@ -67,6 +73,8 @@
   /* Ajustes > Personalizar (js/personalizar.js): ancho del contenido y fondo. La imagen la pone personalizar.js; el velo la deja leer */
   --ancho-pag: 1100px; --fondo-imagen: none; --trama: 28px;
   /* formas de los botones y sombra del relieve */
+  /* los deslizadores de Formas: los cambia personalizar.js, y solo cuentan con su data-mi... puesto */
+  --ancho-borde: 1px; --sombra-propia: none; --opaco: 100%; --aire: 16px;
   --r-suave: 10px; --r-redondo: 999px; --sombra-relieve: rgba(0, 0, 0, .26);
 }
 body.oscuro {
@@ -1103,7 +1111,7 @@ body:not(.modo-windows) .solo-windows, body.modo-agente .solo-aqui { display: no
   border: 1.5px solid currentColor; font-size: var(--t-12); font-weight: var(--p-negrita); line-height: 1; text-decoration: none; }
 .bv-necesito p { margin: var(--e-2) 0 0; }
 .bv-necesito[open] { padding-bottom: var(--e-1); }
-/* "Usuario: walid" es solo un dato, no un campo */
+/* El usuario de esta PC es solo un dato, no un campo */
 .nota-local { background: none; padding: 0; text-align: center; color: var(--suave); }
 /* el codigo: las cajas tambien caben en una ventana angosta */
 .pantalla-login .codigo { flex-wrap: nowrap; }
@@ -1365,10 +1373,22 @@ body[data-fondo=imagen] { --suave: color-mix(in srgb, var(--texto) 85%, var(--fo
 .ico-bloque.medio { opacity: .4; }
 [data-iconos=bloques] .con-bloques > path { display: none; }
 [data-iconos=bloques] .con-bloques > .ico-bloque { display: inline; }
+/* minerales: los de bloques, cada uno con el color de su mineral. Terminal: los de bloques, a rayas como una pantalla vieja */
+:is([data-iconos=minerales], [data-iconos=terminal]) .con-bloques > path { display: none; }
+:is([data-iconos=minerales], [data-iconos=terminal]) .con-bloques > .ico-bloque { display: inline; }
+[data-iconos=minerales] :is(.riel, .ctl-etq, .categoria-ico, .orbe, .piezas, .pestana, .info) .icono[data-mineral] { color: var(--mineral); }
+[data-mineral=diamante] { --mineral: var(--info); } [data-mineral=esmeralda] { --mineral: var(--ok); } [data-mineral=oro] { --mineral: var(--aviso); }
+[data-mineral=redstone] { --mineral: var(--peligro); } [data-mineral=amatista] { --mineral: var(--dormido); }
+[data-iconos=terminal] .icono.con-bloques { mask-image: repeating-linear-gradient(black 0 2px, transparent 2px 3px); }
+[data-iconos=terminal] .icono:not(.con-bloques) { stroke-linecap: butt; stroke-linejoin: miter; stroke-dasharray: 3 1; }
 [data-iconos=clasico] .icono:not(.sin-relleno-ico) { fill: color-mix(in srgb, currentColor 26%, transparent); }
 /* letra */
 body[data-tipo=consola] { --fuente: var(--mono); letter-spacing: -.03em; }
 body[data-tipo=pc] { --fuente: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, "Ubuntu", "Cantarell", sans-serif; }
+body[data-tipo=redonda] { --fuente: "Nunito", "Segoe UI", system-ui, sans-serif; }
+body[data-tipo=clara] { --fuente: "Atkinson Hyperlegible Next", "Segoe UI", system-ui, sans-serif; }
+body[data-tipo=moderna] { --fuente: "Space Grotesk", "Segoe UI", system-ui, sans-serif; }
+body[data-tipo=bloques] { --fuente: "Jersey 20", "Segoe UI", system-ui, sans-serif; letter-spacing: .02em; }
 [data-ancho=amplio] { --ancho-pag: 1440px; }
 /* colores por funcion (js/aspecto.js) */
 .colores { display: flex; flex-direction: column; }
@@ -1379,6 +1399,25 @@ body[data-tipo=pc] { --fuente: "Segoe UI Variable Text", "Segoe UI", system-ui, 
 .color-fila input::-webkit-color-swatch-wrapper { padding: 3px; }
 .color-fila input::-webkit-color-swatch { border: 0; border-radius: var(--r-pixel); }
 .color-nota { color: var(--aviso); }
+/* los deslizadores de Formas (personalizar.js) */
+[data-miborde] :is(.tarjeta:not(.hero), .stat, .inicio-tarjetas > .ctl-boton, .categoria, .medidas-juntas) { border-width: var(--ancho-borde); border-color: var(--borde-fuerte); }
+[data-misombra] :is(.tarjeta:not(.hero), .stat, .inicio-tarjetas > .ctl-boton, .categoria, .medidas-juntas) { box-shadow: var(--sombra-propia); }
+[data-mitransparencia] :is(.tarjeta:not(.hero), .stat, .inicio-tarjetas > .ctl-boton, .categoria, .medidas-juntas) { background: color-mix(in srgb, var(--sup) var(--opaco), transparent); }
+[data-miaire] :is(#pag-inicio, .inicio-tarjetas, .contenido .pagina) { gap: var(--aire); }
+.deslizador { display: flex; align-items: center; gap: var(--e-2); width: min(100%, 320px); }
+.deslizador input { flex: 1 1 auto; min-width: 90px; height: 24px; accent-color: var(--acento); cursor: pointer; }
+.deslizador input:focus-visible { outline: 2px solid var(--acento); outline-offset: 2px; border-radius: var(--r-ctl); }
+.deslizador-dice { flex: none; min-width: 6.5em; text-align: right; font-size: var(--t-13); font-variant-numeric: tabular-nums; color: var(--suave); }
+.no-se-ve { visibility: hidden; }
+/* Deshacer y Rehacer: junto a las pestañas, siempre a la vista mientras se baja */
+.barra-gustos { position: sticky; top: 0; z-index: 3; padding-block: var(--e-2); background: var(--fondo); box-shadow: 0 calc(-1 * var(--e-2)) 0 var(--fondo); }
+.vista-cat[data-grupo=apariencia] .editor > .previa { top: 64px; }
+.vista-cat[data-grupo=apariencia] > .pieza { scroll-margin-top: 64px; }
+.barra-gustos .cambios-gusto { margin-left: auto; }
+/* cursores de bloques: dibujos propios, en /cursores */
+[data-cursor=bloques] { cursor: url("/cursores/flecha.svg") 2 2, auto; }
+[data-cursor=bloques] :is(button, a, select, summary, label, input[type=checkbox], input[type=range], input[type=color]):not(:disabled) { cursor: url("/cursores/mano.svg") 10 2, pointer; }
+[data-cursor=bloques] .asa { cursor: grab; }
 /* menos movimiento: lo mismo que pide el sistema con "reducir movimiento" */
 body[data-movimiento=menos] *, body[data-movimiento=menos] *::before, body[data-movimiento=menos] *::after { animation: none !important; transition: none !important; }
 body[data-movimiento=menos] :is(.categoria, .ctl-boton):hover, body[data-movimiento=menos] :is(.btn, .segmento, .pestana, .chip.filtro, .riel button, .categoria):active { transform: none !important; }
@@ -1460,6 +1499,26 @@ body[data-movimiento=menos] :is(.girando, .btn.ocupado::after) { animation: gira
 #pag-inicio .stat.aviso .stat-valor { color: var(--aviso); } #pag-inicio .stat.critico .stat-valor { color: var(--peligro); }
 #pag-inicio .stat .barra-p { margin-top: auto; }
 #pag-inicio .stat .barritas { margin-top: auto; }
+/* las formas de Inicio: encabezado, medidas y lo que se oculta */
+#pag-inicio .stat .barritas ~ .barra-p { display: none; }
+body:is([data-medidas=barra], [data-medidas=juntas]) #pag-inicio .stat .barritas { display: none; }
+body:is([data-medidas=barra], [data-medidas=juntas]) #pag-inicio .stat .barritas ~ .barra-p { display: block; }
+[data-medidas=compacta] #pag-inicio .stat :is(.barritas, .barritas ~ .barra-p, .barra-p) { display: none; }
+[data-medidas=compacta] #pag-inicio .stat { padding-block: var(--e-2); }
+.medidas-juntas { display: flex; flex-wrap: wrap; background: var(--sup); border: 1px solid var(--borde); border-radius: var(--r-tarjeta); box-shadow: var(--sombra-1); overflow: hidden; }
+.medidas-juntas > .pieza-medida { flex: 1 1 170px; min-width: 0; box-shadow: 1px 0 0 var(--borde), 0 1px 0 var(--borde); }
+.medidas-juntas > .pieza-medida:empty { display: none; }
+#pag-inicio .medidas-juntas .stat { background: none; border: 0; border-radius: 0; box-shadow: none; }
+body:is([data-encabezado=botones], [data-encabezado=nombre]) .hero-acciones .grupo-btn { gap: var(--e-2); }
+[data-encabezado=nombre] .hero-mineral { display: none; }
+[data-encabezado=nombre] .hero-txt { gap: var(--e-2); }
+[data-encabezado=nombre] .hero .srv-img { width: 64px; height: 64px; border-radius: var(--r-item); }
+[data-encabezado=nombre] .srv-nombre-fila { gap: var(--e-4); }
+[data-encabezado=nombre] .srv-nombre { font-size: var(--t-30); font-weight: var(--p-negrita); color: var(--texto); letter-spacing: -.02em; line-height: var(--i-titulo); }
+[data-encabezado=nombre] .srv-estado { font-size: var(--t-16); letter-spacing: 0; }
+[data-encabezado-lugar=oculto] .hero:not(.grave) { display: none; }
+[data-sin~=mineral] .hero-mineral, [data-sin~=nombre] .srv-nombre-fila, [data-sin~=datos] .srv-datos, [data-sin~=quienes] .entran, [data-sin~=direcciones] .mas-dirs, [data-sin~=invitar] #btnInvitar,
+[data-sin~=ver-jugadores] .ver-jugadores, [data-sin~=ver-respaldos] .ver-respaldos, [data-sin~=ver-mundos] .ver-mundos, [data-sin~=ver-ayudantes] .ver-ayudantes { display: none; }
 .inicio-tarjetas > .ctl-boton { width: auto; min-height: 72px; }
 .barritas { display: block; width: 100%; height: 30px; margin-top: var(--e-2); fill: var(--pista-grafica); shape-rendering: crispEdges; }
 .barritas .ya { fill: var(--acento); } .stat.aviso .barritas .ya { fill: var(--aviso); } .stat.critico .barritas .ya { fill: var(--peligro); }

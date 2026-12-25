@@ -15,9 +15,19 @@ const Tarjetas = {
     n.dataset.tam = tam; n.dataset.pieza = "inicio/" + id;
     return n;
   },
+  // "Juntas en una tarjeta": las medidas seguidas comparten una sola tarjeta, como en la 1.6
+  juntas(nodos) {
+    if (Gustos.de("medidas") !== "juntas") return nodos;
+    return nodos.reduce((filas, n) => {
+      const ultima = filas[filas.length - 1];
+      if (!n.classList.contains("pieza-medida")) return [...filas, n];
+      if (ultima && ultima.classList.contains("medidas-juntas")) { ultima.append(n); return filas; }
+      return [...filas, el("div", { class: "medidas-juntas" }, n)];
+    }, []);
+  },
   acomodar() {
     if (!this.caja) return;
-    vaciar(this.caja, Piezas.leer().inicio.map(([id, tam]) => this.nodo(id, tam)));
+    vaciar(this.caja, this.juntas(Piezas.leer().inicio.map(([id, tam]) => this.nodo(id, tam))));
     this.repasar();
     TarjetasNuevas.pintar();
   },
@@ -66,11 +76,11 @@ const TarjetasNuevas = {
     return {
       respaldar: this.rapidoBtn,
       respaldo: el("section", { class: "tarjeta tira-respaldo" }, el("h2", { class: "visualmente-oculto" }, "Último respaldo"),
-        el("div", { class: "tira-fila" }, ico("guardar"), this.resp, el("div", { class: "grupo-btn" }, boton("Ver respaldos", null, "gris mini", () => irA("deshacer")), this.respBtn)), this.respEstado),
+        el("div", { class: "tira-fila" }, ico("guardar"), this.resp, el("div", { class: "grupo-btn" }, boton("Ver respaldos", null, "gris mini ver-respaldos", () => irA("deshacer")), this.respBtn)), this.respEstado),
       mundo: el("section", { class: "tarjeta" }, h3(0, 0, "Mundo"), this.mundo,
-        pie(boton("Ver mundos", "red", "gris mini", () => irA("mundo")))),
+        pie(boton("Ver mundos", "red", "gris mini ver-mundos", () => irA("mundo")))),
       ayudantes: el("section", { class: "tarjeta solo-dueno" }, h3(0, 0, "Ayudantes conectados"), this.ayud,
-        pie(boton("Ver ayudantes", "llave", "gris mini", () => irA("ayudantes"))))
+        pie(boton("Ver ayudantes", "llave", "gris mini ver-ayudantes", () => irA("ayudantes"))))
     };
   },
   visible: id => Piezas.ids("inicio").includes(id),
