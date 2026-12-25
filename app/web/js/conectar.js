@@ -45,7 +45,7 @@ function entradaCodigo(alCambiar) {
 const Conectar = {
   turno: 0,
   mostrar(...hijos) {
-    titular();
+    titular(); Arranque.quitar();
     $("#app").classList.add("oculto"); $("#pantallaLogin").classList.add("oculto"); $("#pantallaBienvenida").classList.add("oculto");
     $("#pantallaConectar").classList.remove("oculto");
     const caja = $("#cajaConectar");

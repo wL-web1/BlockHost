@@ -125,7 +125,7 @@ const Gustos = {
   },
   aplicarMenu() {
     const menu = $("#menu"), boton = id => menu.querySelector(`button[data-pag=${id}]`), ocultas = this.de("menuOcultas");
-    menu.append(boton("inicio"), ...this.menuOrden().map(boton), menu.querySelector(".espacio"), ...MENU_ABAJO.map(boton));
+    menu.append(boton("inicio"), ...this.menuOrden().map(boton), menu.querySelector(".espacio"), ...MENU_ABAJO.map(boton), $("#verApp"));
     for (const id of [...MENU_FIJAS, ...menuOcultables()]) boton(id).dataset.pieza = "menu/" + id;
     for (const id of menuOcultables()) boton(id).classList.toggle("por-gusto", ocultas.includes(id));
   },

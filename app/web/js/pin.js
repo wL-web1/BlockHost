@@ -9,7 +9,7 @@ const Pin = {
   pedir() {
     if (!$("#pantallaPin").classList.contains("oculto")) return;
     if (ventanaAbierta()) $("#modal").cerrar(null);
-    this.hay = true; sesionActiva = false; clearTimeout(reloj); titular();
+    this.hay = true; sesionActiva = false; Arranque.quitar(); clearTimeout(reloj); titular();
     for (const id of ["#app", "#pantallaBienvenida", "#pantallaLogin", "#cubiertaModal"]) $(id).classList.add("oculto");
     $("#pantallaPin").classList.remove("oculto"); $("#pinCampo").value = ""; $("#pinCampo").focus();
   },

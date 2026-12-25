@@ -32,7 +32,8 @@ class PruebaUnaVista(pi.ConNavegador):
             self.assertEqual(y, sorted(y))
             self.assertEqual(g.p.locator(INICIO + " .stat-cab").all_inner_texts(), ["Jugadores", "Memoria", "Rendimiento"])
             self.assertEqual(g.p.locator(INICIO + " .inicio-tarjetas > .ctl-boton b").all_inner_texts(), ["Respaldar ahora", "Consola"])
-            self.assertGreaterEqual(g.p.locator(".hero .btn-gigante").bounding_box()["height"], 60)
+            for boton in (".btn-gigante", ".hero-acciones .btn.gris", ".copiar-ip"):          # todos de la misma altura
+                self.assertEqual(g.p.locator(boton).first.bounding_box()["height"], 40, boton)
 
     def test_el_mineral_dice_el_estado_y_el_logo_no_cambia(self):
         for servidor, mineral in MINERAL.items():

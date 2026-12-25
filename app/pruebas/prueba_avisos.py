@@ -148,9 +148,9 @@ class PruebaAvisos(pi.ConNavegador):
 
     def test_varios_a_la_vez_no_se_tapan_ni_tapan_el_banner(self):
         for tamano in (None, pi.ANGOSTA):
-            with self.subTest(tamano=tamano), Panel(actualizacion="manual") as panel, \
+            with self.subTest(tamano=tamano), Panel(quieren=("Leo_22",)) as panel, \
                     self.navegador.abrir(panel, **({"tamano": tamano} if tamano else {})) as g:
-                g.p.locator("#bannerActualizacion").wait_for(state="visible")
+                g.p.locator("#bannerQuieren").wait_for(state="visible")
                 g.p.evaluate("""() => { PCNueva.avisar({ pc: "PC-DE-ANA" }); aviso("Guardado.");
                   for (const n of [1, 2, 3]) aviso(`No se pudo guardar la copia ${n}. Prueba otra vez.`, "mal"); }""")
                 cajas = g.p.evaluate("[...document.querySelectorAll('.aviso, .banner-act')].map(e => { const c = e.getBoundingClientRect(); return [c.top, c.bottom, c.right]; })")

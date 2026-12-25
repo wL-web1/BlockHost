@@ -7,13 +7,16 @@ const recordar = (lista, v) => { lista.push(v); if (lista.length > HISTORIA_MAX)
 const botonCopiar = t => botonIco("copiar", "mini gris", "Copiar " + t, () => alPortapapeles(t, "Copiado: " + t));
 const ESTADOS_SRV = { linea: ["ok", "Prendido"], lento: ["aviso", "Responde lento"], durmiendo: ["dormido", "Durmiendo"],
   despertando: ["aviso", "Despertando"], iniciando: ["aviso", "Prendiendo"], apagado: ["gris", "Apagado"], caido: ["critico", "Se cayó"] };
+const LECTURAS_INICIO = ["estado", "proyecto", "servidor"];          // lo que Inicio tiene que saber antes de verse (arranque.js)
+const LECTURAS_PASOS = ["servidor", "proyecto", "jugadores", "respaldos"];          // y antes de decir que pasos faltan
 const CAIDO_RE = /^failed|auto-restart/;          // lo que dice systemd; winsrv contesta igual
 definir("inicio", {
   cada: () => 8000,
   crear(r) {
     this.iconoSrv = el("img", { alt: "", src: "/icono.png", class: "srv-img", width: 24, height: 24 });
     this.mineral = el("div", { class: "hero-mineral" }); this.estadoSrv = el("h2", { class: "srv-estado" });
-    this.nombreSrv = el("span", { class: "srv-nombre", "data-no-tr": "" }, tr("Mi servidor"));
+    this.nombreSrv = el("span", { class: "srv-nombre", "data-no-tr": "" });          // vacio hasta leerlo: "Mi servidor" pareceria uno nuevo
+    this.leidas = new Set(); this.pasosHechos = true;
     this.btnNombre = botonIco("lapiz", "mini gris btn-nombre", "Cambiar el nombre", () => this.editarNombre());
     this.cajaNombre = el("div", { class: "srv-nombre-fila" }, this.iconoSrv, this.nombreSrv, this.btnNombre);
     this.datosSrv = el("div", { class: "srv-datos" });
@@ -58,7 +61,8 @@ definir("inicio", {
     }
     if (!this.proyHora || Date.now() - this.proyHora > 60000) {
       this.proyHora = Date.now();
-      api("/api/proyecto").then(p => { this.p = p; this.pintarDirs(); this.recorrido(); }).catch(() => {});
+      api("/api/proyecto").then(p => { this.p = p; this.pintarDirs(); this.recorrido(); })
+        .catch(() => { this.nombreSrv.textContent ||= tr("Mi servidor"); }).then(() => this.leida("proyecto"));
     }
     if (!this.iconoPedido) {
       this.iconoPedido = true;
@@ -68,7 +72,7 @@ definir("inicio", {
     TarjetasNuevas.cargar();
     let e;
     try { e = await api("/api/estado"); }
-    catch (err) { if (err.message !== "Sin sesion") { Franja.fallo(); this.pintarSinConexion(); err.yaSeVe = actual === "inicio"; } throw err; }
+    catch (err) { if (err.message !== "Sin sesion") { Franja.fallo(); this.pintarSinConexion(); err.yaSeVe = actual === "inicio"; this.leida("estado"); } throw err; }
     if (this.sinConexion) { this.sinConexion = false; this.grave(false); TarjetasNuevas.pintar(); }
     ultimoEstado = e; Franja.leido(); Quieren.mirar(e);
     vaciar($("#infoHora"), new Date().toLocaleTimeString(IDIOMAS.local, { hour: "2-digit", minute: "2-digit" }));
@@ -81,6 +85,14 @@ definir("inicio", {
       disco: medida("Disco", num(disco, 0), "%", `${num(e.disco.libre_gb)} GB libres`, barra(disco, undefined, "inicio-disco"), Franja.color(disco)) });
     this.pintarMc(e);
     vaciar(this.alertas, (e.alertas || []).filter(a => a.nivel !== "OK").map(a => alerta(a.nivel, a.mensaje)));
+    this.leida("estado");
+  },
+  // contesto o fallo, pero ya no falta
+  leida(cual) {
+    if (this.leidas.has(cual)) return;
+    this.leidas.add(cual);
+    if (LECTURAS_PASOS.includes(cual)) Guia.pintar(this);
+    Arranque.listo(cual);
   },
   // la de jugadores lleva a su pantalla: el boton la tapa entera y no se vuelve a crear, para que el foco no se pierda
   pintarMedidas(m) {
@@ -126,12 +138,12 @@ definir("inicio", {
     // sin servidor se vuelve a preguntar seguido: en cuanto se crea, sale el boton Prender
     if (this.instalado !== true && viejo("instHora", this.instalado === false ? 5000 : 60000))
       api("/api/instalado", {}).then(i => { this.instalado = !!(i.instalado || i.carpeta || i.servicio); }).catch(() => { this.instalado ??= null; })
-        .then(() => { if (ultimoEstado) this.pintarMc(ultimoEstado); verFabric(); });
+        .then(() => { if (ultimoEstado) this.pintarMc(ultimoEstado); verFabric(); this.leida("servidor"); });
     if (((this.p || {}).direcciones || []).some(d => [Paso.nota, Fijo.nota].includes(d.nota) || IP_SUELTA.test(d.direccion) && esDirInternet(d)) && viejo("pasoHora", 1800000)) Paso.revisar().catch(() => {});
     verFabric();
     if (viejo("botHora", 60000)) Botones.cargar();
-    if (viejo("jugHora", 30000)) api("/api/jugadores").then(j => { ultimosJugadores = j; luego(); }).catch(() => {});
-    if (viejo("respHora", 300000)) api("/api/respaldos").then(rs => { guardarInfoRespaldos(rs); luego(); TarjetasNuevas.pintar(); }).catch(() => {});
+    if (viejo("jugHora", 30000)) api("/api/jugadores").then(j => { ultimosJugadores = j; luego(); }).catch(() => {}).then(() => this.leida("jugadores"));
+    if (viejo("respHora", 300000)) api("/api/respaldos").then(rs => { guardarInfoRespaldos(rs); luego(); TarjetasNuevas.pintar(); }).catch(() => {}).then(() => this.leida("respaldos"));
   },
   async revisar(manual) {
     if (this.diagCargando) return;
@@ -185,10 +197,12 @@ definir("inicio", {
       ultimoEstado && ultimoEstado.minecraft && ultimoEstado.minecraft.estado && ultimoEstado.minecraft.estado.version ? "Minecraft: " + ultimoEstado.minecraft.estado.version : "",
       "", tr("Registro (sin IPs ni contraseñas):"), "```", d.registro || tr("(vacío)"), "```"].join("\n");
   },
-  copiarAyuda() {
+  async copiarAyuda() {
+    if (!this.d) await this.revisar(false);
     return alPortapapeles(this.textoAyuda(), "Copiado. Pégalo en Discord o donde pidas ayuda. Ya no tiene IPs ni contraseñas.");
   },
-  verRegistro() {
+  async verRegistro() {
+    if (!this.d) await this.revisar(false);
     const d = this.d || {};
     modal([orbe("registro"), "Registro del servidor"], el("div", { class: "columna" },
       el("p", { class: "muted peq" }, (d.crash ? `Incluye el informe del cierre ${d.crash}. ` : "") + "Ya no tiene IPs, contraseñas ni nombres de tus carpetas."),
@@ -256,7 +270,9 @@ definir("inicio", {
     principal.classList.add("btn-gigante");
     vaciar(this.accionesSrv, c.sinBotones ? null : [botonOpciones(this.nombreSrv.textContent, [
       c.prendido ? ["reiniciar", "Reiniciar", "Se apaga y se prende solo", "", reiniciar] : null,
-      ["seguridad", "Buscar problemas", "Revisa el servidor y dice qué arreglar", "", buscar]]), principal]);
+      ["seguridad", "Buscar problemas", "Revisa el servidor y dice qué arreglar", "", buscar],
+      ["registro", "Ver registro", "Lo que Minecraft fue anotando, para pedir ayuda", "", () => this.verRegistro()],
+      ["copiar", "Copiar para pedir ayuda", "El estado y el registro, sin IPs ni contraseñas", "", () => this.copiarAyuda()]]), principal]);
   },
   // con un error grave el encabezado sale aunque la persona lo haya ocultado: ahi esta lo que paso
   grave(si) { this.hero.classList.toggle("grave", si); },
@@ -283,7 +299,7 @@ definir("inicio", {
       ritmo: medida("Rendimiento", va ? va[1] : "—", "", va ? { ok: "Sin tirones", aviso: "Puede haber tirones", critico: "El juego se traba" }[va[0]] : est.en_linea ? "Midiendo..." : "Servidor apagado", null, va && va[0] !== "ok" ? va[0] : "") });
   },
   // con las direcciones ya puestas: si no, el recorrido se saltaria "Cómo entrar"
-  recorrido() { if (this.listoParaRecorrido && this.p) Recorrido.primeraVez(); },
+  recorrido() { if (this.listoParaRecorrido && this.p && !Arranque.puesto) Recorrido.primeraVez(); },
   pintarDirs() {
     const p = this.p; if (!p) return;
     Guia.pintar(this);
@@ -418,7 +434,7 @@ const Guia = {
     ];
   },
   pintar(ini) {
-    if (!ini || !ini.pasos || !sesionActiva) return;
+    if (!ini || !ini.pasos || !sesionActiva || !LECTURAS_PASOS.every(l => ini.leidas.has(l))) return;          // a medio leer, todo saldria como "falta"
     const pasos = this.pasos(this.datos(ini)), ocultos = this.pasosOcultos();
     const firma = JSON.stringify([IDIOMAS.actual, pasos.map(p => [p.hecho, !!p.ir]), ocultos]);
     if (firma === this.firma) return;

@@ -140,7 +140,7 @@ class PruebaCarga(unittest.TestCase):
         with open(os.path.join(WEB, "index.html"), encoding="utf-8") as f:
             pagina = f.read()
         guiones = re.findall(r'<script src="([^"]+)"', pagina)
-        self.assertEqual(guiones[0], "/idiomas.js")
+        self.assertEqual(guiones[:2], ["/js/arranque.js", "/idiomas.js"])          # el logo va antes que todo y no usa nada
         self.assertEqual(guiones[-1], "/app.js")
         self.assertFalse([g for g in guiones if g.startswith("/idiomas/")], "idiomas.js pide solo los del idioma en uso")
 

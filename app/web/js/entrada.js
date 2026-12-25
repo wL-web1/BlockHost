@@ -8,7 +8,7 @@ var bvPasoActual = "pregunta";     // var: se puede leer aunque algo llame antes
 const enfocarTitulo = caja => { const h = caja && [...caja.querySelectorAll("h1")].find(x => x.getClientRects().length); if (h) { h.tabIndex = -1; h.focus({ preventScroll: true }); } };
 function mostrarBienvenida(msg, accion) {
   if (typeof msg !== "string") msg = "";     // tambien se usa como manejador de clic (llega el evento)
-  sesionActiva = false; clearTimeout(reloj); Conectar.parar();
+  sesionActiva = false; clearTimeout(reloj); Conectar.parar(); Arranque.quitar();
   titular();
   $("#app").classList.add("oculto"); $("#pantallaLogin").classList.add("oculto");
   $("#pantallaBienvenida").classList.remove("oculto");

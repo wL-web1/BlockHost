@@ -25,7 +25,8 @@ const GRUPOS = {
     ["pc", "monitor", "La PC y la conexión", "Cuándo prende, energía y a qué servidor entras", ["pc", "energia", "password", "sesion"]],
     ["avisos", "campana", "Avisos y seguridad", "En Discord o en esta PC, revisión y PIN", ["avisos", "seguridad"]],
     // lo tecnico: aqui y en ningun otro lado. Como se ve BlockDeck va entero en Personalizar, nunca aqui
-    ["avanzado", "engranaje", "Avanzado", "Lo técnico del servidor y de la PC", ["loader", "distancias", "todos", "archivos", "rendimiento"]]]
+    ["avanzado", "engranaje", "Avanzado", "Lo técnico del servidor y de la PC", ["loader", "distancias", "todos", "archivos", "rendimiento"]],
+    ["acerca", "info", "Acerca de BlockDeck", "Versión, actualizaciones y novedades", ["acerca"]]]
 };
 
 // un grupo con mucho dentro se parte en pestanas: grupo -> (id, nombre, piezas)

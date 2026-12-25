@@ -170,15 +170,16 @@ Los botones deshabilitados bajan su opacidad a 45%, como pide la norma para cont
 | Token | Tamano | Peso | Uso |
 |---|---|---|---|
 | `--t-12` | 13px | 500-600 | pills, chips, detalles de tarjetas, ayudas (`.peq`) |
-| `--t-13` | 14px | 500 | etiquetas de campos, tablas, botones mini, texto secundario |
-| `--t-14` | 15px | 400 / 600 | texto normal y botones (interlineado 1.5) |
-| `--t-16` | 17px | 600 | titulos de tarjeta y de seccion, categorias de Ajustes |
-| `--t-20` | 20px | 700 | titulo de sub-pantalla de Ajustes, titulo de modal, cifras |
-| `--t-24` | 24px | 700 | titulo de la pagina, valores de las tarjetas de datos, login |
-| `--t-30` | 30px | 700 | titulos muy grandes |
-| `--t-38` | 38px | 700 | el estado del servidor en Inicio (el unico texto grande) |
+| `--t-13` | 13px | 500 | etiquetas de campos, tablas, botones mini, texto secundario |
+| `--t-14` | 14px | 400 / 600 | texto normal y botones (interlineado 1.5) |
+| `--t-16` | 15px | 600 | titulos de tarjeta y de seccion (subtitulos) |
+| `--t-20` | 18px | 700 | titulo de sub-pantalla de Ajustes, titulo de modal |
+| `--t-24` | 20px | 700 | titulo de la pagina, valores de las tarjetas de datos, login |
+| `--t-30`, `--t-38` | 22px | 700 | el estado del servidor en Inicio: lo mas grande que hay |
 
-- Los nombres de los tokens son historicos (v13 subio 1px lo chico para que se lea comodo); usa siempre el token, no el numero.
+Desde la 1.11 no hay nada mas chico que 13 ni mas grande que 22 (con la letra grande o enorme de Personalizar, todo sube junto).
+
+- Los nombres de los tokens son historicos (por eso el numero no coincide); usa siempre el token, no el numero.
 - Cuando algo no cabe, la fila se parte en bloques enteros (etiqueta arriba, control/direccion/botones abajo).
   Nunca se aprieta un texto hasta que queda una palabra por linea; el ingles mide ~30% mas que el espanol.
 - Pesos: 400 normal, 500 medio, 600 semi, 700 negrita. Nada mas.
@@ -229,6 +230,7 @@ Dentro de una tarjeta las cosas no llevan sombra (solo cambian de color). `--som
 | `--medio` | 180ms | entrada de pagina, sub-pantallas, interruptor, levantar tarjetas, toasts |
 | `--lento` | 480ms | relleno de barras de progreso |
 | `--giro` / `--giro-lento` | 700ms / 2s | circulo de carga |
+| `--tarde` | 700ms | lo que solo sale si algo tarda (el texto del logo al abrir) |
 | `--senal` | 1400ms | resaltar a donde te llevo un enlace |
 | `--ease` | `cubic-bezier(.2,.8,.2,1)` | entrar / responder |
 | `--ease-sale` | `cubic-bezier(.4,0,1,1)` | cerrar / salir |
@@ -243,7 +245,7 @@ Los de [Lucide](https://lucide.dev) 1.94.0 (licencia ISC en `web/LICENCIA-iconos
 `--trazo` = 2 con extremos y uniones redondeados, como Lucide. Lo que Lucide no tiene se dibuja con esas mismas reglas
 (hoy solo `pcs`, una PC con su torre). Un nombre que no existe sale como `info` y `problemas()` lo nota; `prueba_iconos` revisa
 que cada nombre usado exista y que cada dibujo sea valido y quepa.
-Tamanos: 18px normal, 22px en la barra izquierda y categorias, 14-16px en pills y chips, 17px dentro de botones.
+Tamanos: 18px normal, 20px en la barra izquierda, 14-16px en pills y chips, 16px dentro de botones.
 
 ## Capas (como un control sabe su color)
 
@@ -260,14 +262,14 @@ Asi no hacen falta reglas especiales por tema para cada caso.
 
 ## Componentes
 
-- **Boton principal** (`.btn`): relleno celeste, texto `--sobre-acento`, alto 36 (mini 32, grande 44),
-  radio 4, peso 600. Hover mas claro (oscuro) o mas oscuro (claro); al presionar se encoge a 97%.
+- **Boton principal** (`.btn`): relleno celeste, texto `--sobre-acento`, alto 36 (mini 34, grande 40: siempre entre 34 y 40),
+  radio 4, peso 600 (los demas botones, 500). Hover mas claro (oscuro) o mas oscuro (claro); al presionar se encoge a 97%.
   `.verde` es solo para Prender: celeste, y pasto en "Cielo y pasto". Al final de una tarjeta o ventana va el ultimo, a la derecha: `pie(...)`.
 - **Boton secundario** (`.btn.gris`): color de la capa, texto normal.
 - **Boton de aviso / peligro** (`.btn.naranja`, `.btn.rojo`): igual que el secundario pero el texto en oro
   o redstone. Dentro de un modal, el boton rojo de confirmar va relleno de redstone.
 - **Boton ocupado**: el texto se esconde y gira un circulo; deshabilitado = 45% de opacidad.
-- **Campos**: alto 38, radio 4, fondo de la capa; con foco, borde celeste y anillo `--foco`.
+- **Campos**: alto 36, radio 4, fondo de la capa; con foco, borde celeste y anillo `--foco`.
   Etiqueta arriba en 13px `--suave`.
 - **Interruptor**: pildora de 40x22; apagado gris `--pista`, encendido celeste con la perilla del color del texto sobre acento.
 - **Segmentado**: pista hundida (`--pista-seg`) con una pieza activa en relieve (`--seg-activo`).
@@ -283,10 +285,16 @@ Asi no hacen falta reglas especiales por tema para cada caso.
   separadas por una linea `--borde`.
 - **Listas** (`.lista`, `.lista-filas`, `.lista-dirs`, `.pasos`): un solo tipo, renglones separados por una linea.
   Nada de cajitas dentro de una tarjeta; suelta en la pagina, `.lista-filas` lleva su propia superficie.
-- **Controles de Ajustes** (`.ctl`): alto minimo 56, etiqueta a la izquierda, valor a la derecha,
+- **Controles de Ajustes** (`.ctl`): alto minimo 48, etiqueta a la izquierda, valor a la derecha,
   en una rejilla de 2 columnas (1 en ventanas angostas).
-- **Categorias de Ajustes**: 76px de alto, icono de 44 en celeste tenue, titulo 16 y descripcion 13, flecha a la derecha.
-- **Alertas**: fondo tenue del estado, icono del color del estado, titulo semi y detalle 12px.
+  Con explicacion (`.opcion-pc`), el texto va dentro de la misma caja, debajo.
+- **Categorias de Ajustes**: 64px de alto, icono de 36 en celeste tenue, titulo 14 y descripcion 13, flecha a la derecha.
+- **Alertas** (`alerta()`): fondo tenue del estado, icono del color del estado, titulo de una linea y una explicacion corta de 13px.
+  **Un solo boton.** Si se puede cerrar, la x va sin borde (`.cerrar`). Lo tecnico y las otras salidas van en "Más opciones".
+- **Problema del servidor** (`.diag`): la misma idea en Inicio, con el borde del color del estado; "También pasó" y "Más opciones" van plegados.
+- **Version y novedades**: la version va al pie del menu (`#verApp`) y con una nueva solo le sale un punto. Todo lo demas esta en
+  Ajustes > Acerca de BlockDeck. Una novedad nunca tapa ni empuja lo del servidor.
+- **Al abrir**: el logo (`#arranque`) hasta que Inicio se haya leido. Nunca se dibuja algo que todavia no se sabe (`prueba_arranque`).
 - **Modales**: velo oscuro, caja de 480px (820 la ancha), radio 4, relleno 24, sombra 3,
   titulo 20 negrita con un orbe a la izquierda, botones abajo a la derecha (cancelar primero, el principal al final).
   Lo de atras no se alcanza con el teclado; Escape cierra y el foco vuelve al boton que la abrio. Si la accion es

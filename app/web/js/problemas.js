@@ -15,16 +15,15 @@ const Problemas = {
     const resto = lista.filter(p => p !== principal);
     const alertas = resto.map(p => this.alerta(p));
     const grave = !!principal && principal.nivel === "mal";
-    if (!principal) return el("section", { class: "tarjeta diag" }, h3(0, 0, "Para que sepas", el("span", { class: "acciones" }, this.copiar("gris mini"), this.registro("gris mini"))),
-      el("div", { class: "columna" }, alertas));
-    return el("section", { class: "tarjeta diag " + (grave ? "grave" : "dudoso") },
-      h3(0, 0, "Qué pasó", grave ? null : el("span", { class: "acciones" }, botonIco("x", "mini gris", "Ocultar", () => ini.ocultar(principal)))),
-      el("div", { class: "problema" }, ico("alerta"), el("div", { class: "columna apretada" },
-        el("b", { class: "problema-titulo" }, principal.titulo), el("p", { class: "muted" }, principal.texto),
-        principal.linea ? crudo(principal.linea, "problema-linea") : null)),
+    if (!principal) return el("section", { class: "diag columna", "aria-label": "Para que sepas" }, alertas);
+    const [accion, ...otras] = this.botones(principal, lista);
+    return el("section", { class: "tarjeta diag " + (grave ? "grave" : "dudoso"), "aria-label": "Qué pasó" },
+      el("div", { class: "problema" }, ico("alerta"), el("div", { class: "texto" },
+        el("h3", { class: "problema-titulo" }, principal.titulo), el("p", { class: "muted" }, principal.texto)),
+        el("div", { class: "problema-pie" }, accion, grave ? null : botonIco("x", "mini cerrar", "Ocultar", () => ini.ocultar(principal)))),
       this.avance,
-      el("div", { class: "problema-pie" }, this.botones(principal, lista)),
-      alertas.length ? masDetalles(`También pasó (${alertas.length})`, el("div", { class: "columna" }, alertas)) : null);
+      alertas.length ? masDetalles(`También pasó (${alertas.length})`, el("div", { class: "columna" }, alertas)) : null,
+      masOpciones(principal.linea ? el("p", { class: "muted peq" }, "Esto dice el registro del servidor:") : null, principal.linea ? crudo(principal.linea, "problema-linea") : null, el("div", { class: "grupo-btn" }, otras)));
   },
   copiar(clase) { return boton("Copiar para pedir ayuda", "copiar", clase, () => this.ini.copiarAyuda()); },
   registro(clase) { return boton("Ver registro", "registro", clase, () => this.ini.verRegistro()); },
@@ -32,11 +31,11 @@ const Problemas = {
   alerta(p) {
     return alerta(NIVEL_ALERTA[p.nivel] || "INFO", p.titulo, p.texto,
       this.puedeArreglar(p) ? boton(p.arreglo.texto || "Arreglar", p.arreglo.accion ? "varita" : "flecha", "mini gris", () => this.ini.arreglar(p)) : null,
-      p.nivel !== "mal" ? botonIco("x", "mini gris", "Ocultar", () => this.ini.ocultar(p)) : null);
+      p.nivel !== "mal" ? botonIco("x", "mini cerrar", "Ocultar", () => this.ini.ocultar(p)) : null);
   },
-  // de izquierda a derecha; el ultimo es el principal
+  // el primero es el que se ve; los demas van en "Más opciones"
   botones(p, lista) {
-    const fila = [];          // [texto, icono, que hace]
+    const fila = [];          // [texto, icono, que hace]; el mejor, al final
     const culpables = p.segura ? this.culpables(lista) : [];
     if (p.id === "desconocido") fila.push(["Ver respaldos", "historial", () => irA("deshacer")]);
     if (this.puedeArreglar(p) && !p.falta) fila.push([p.arreglo.texto || "Arreglar", p.arreglo.accion ? "varita" : "flecha", () => this.ini.arreglar(p)]);
@@ -44,8 +43,9 @@ const Problemas = {
       fila.push([culpables.length > 1 ? `Desactivar los ${culpables.length} mods` : `Desactivar ${this.nombre(culpables[0])}`, "energia", () => this.desactivar(culpables)]);
     if (p.falta && puedo("contenido")) fila.push([`Buscar ${nombreCorto(p.falta_nombre || p.falta)}`, "buscar", () => this.buscar(p.falta_nombre || p.falta)]);
     const pedirAyuda = SIN_CAUSA.includes(p.id) || !fila.length;
-    return [pedirAyuda ? null : this.copiar("gris"), this.registro("gris"),
-      ...fila.map(([texto, icono, f], i) => boton(texto, icono, !pedirAyuda && i === fila.length - 1 ? "" : "gris", f)), pedirAyuda ? this.copiar("") : null];
+    const mejor = pedirAyuda ? null : fila.pop();
+    return [mejor ? boton(...mejor.slice(0, 2), "", mejor[2]) : this.copiar(""), ...fila.map(([texto, icono, f]) => boton(texto, icono, "gris mini", f)),
+      this.registro("gris mini"), mejor ? this.copiar("gris mini") : null];
   },
   nombre: c => nombreCorto(c.nombre || c.archivo),
   // todos los que no dejan prender: de uno en uno no se podria, porque con otro roto el cambio se deshace

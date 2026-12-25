@@ -27,7 +27,7 @@ CONTAR_LLAMADAS = """(() => {
 ESPERAR_QUIETA = """async limite => {
   const fin = performance.now() + limite, cuadro = () => new Promise(r => requestAnimationFrame(r));
   const aLaVista = i => { const c = i.getBoundingClientRect(); return c.width && c.bottom > 0 && c.top < innerHeight; };
-  const falta = () => window.__enCurso ? "llamadas a la API" : document.fonts.status !== "loaded" ? "fuentes"
+  const falta = () => window.__enCurso ? "llamadas a la API" : document.querySelector("#arranque:not(.oculto)") ? "el arranque" : document.fonts.status !== "loaded" ? "fuentes"
     : [...document.images].some(i => i.hasAttribute("src") && aLaVista(i) && !i.complete) ? "imagenes"
     : document.querySelector(".avatar.con-cabeza:not(.lista)") ? "caras" : "";
   for (let seguidos = 0; ;) {

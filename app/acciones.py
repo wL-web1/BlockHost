@@ -24,6 +24,7 @@ from editor import deshacer_archivo, guardar_archivo
 import espera_lista
 from llevar_mundo import empaquetar, guardar as guardar_mundo
 from nucleo import (
+    REPO,
     CONFIG, COPIAS_PC, DIMENSIONES, MODOS_JUEGO, NOMBRE_OK, OPCION_RARA, OPERACION, REGLAS_OK, RESPALDO_OK, SERVICIOS,
     anotar, poner_config,
 )
@@ -68,7 +69,7 @@ def _coord(v):
 
 
 def _hacer_abrir_pagina_blockhost(d):
-    abrir_url(buscar_actualizacion()["url"])
+    abrir_url(f"https://github.com/{REPO}/releases" if d.get("todas") is True else buscar_actualizacion()["url"])
     return 0, "Abriendo la página de BlockDeck..."
 
 

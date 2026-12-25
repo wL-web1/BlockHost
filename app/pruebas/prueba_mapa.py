@@ -92,6 +92,8 @@ class PruebaMapa(pi.ConNavegador):
             for seccion in ("ajustes",):
                 g.tocar(menu(seccion))
                 for grupo in g.p.evaluate("s => [...document.querySelectorAll(`#pag-${s} .categoria`)].filter(e => e.checkVisibility()).map(e => e.dataset.cat)", seccion):
+                    if grupo == "acerca":          # la version y como se actualiza: no se mezcla con nada mas
+                        continue
                     g.tocar(f"#pag-{seccion} .categoria[data-cat={grupo}]")
                     self.assertGreaterEqual(g.p.evaluate(CUENTA, f"#pag-{seccion}"), 4, f"{seccion} > {grupo}")
                     g.tocar(f"#pag-{seccion} .sub-cab .btn")

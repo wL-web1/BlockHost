@@ -5,8 +5,14 @@
 <title>BlockDeck</title>
 <link rel="icon" type="image/png" href="/icono.png">
 <link rel="stylesheet" href="/app.css">
+<script src="/js/arranque.js"></script>
 </head>
 <body class="oscuro">
+<!-- lo primero que se ve: el logo, hasta saber que servidor hay -->
+<div class="arranque" id="arranque" role="status">
+  <img src="/icono.png" alt="" width="64" height="64">
+  <p class="arranque-txt"><span class="girando" aria-hidden="true"></span><span>Abriendo BlockDeck...</span></p>
+</div>
 
 <!-- inicio: una pregunta ("¿Donde esta tu servidor?") y sus pasos; con servidores guardados, la lista -->
 <main class="pantalla-login oculto" id="pantallaBienvenida" aria-label="Entrar a BlockDeck">
@@ -146,6 +152,7 @@
   <nav class="riel" id="menu" aria-label="Secciones">
     <img class="riel-logo" src="/icono.png" alt="BlockDeck" width="36" height="36">
     <button type="button" data-pag="instalar" data-ico="descarga" class="oculto" id="menuInstalar" aria-label="Instalar servidor"><span class="tip" aria-hidden="true">Instalar servidor</span></button>
+    <button type="button" class="riel-ver" id="verApp" data-no-tr></button>
   </nav>
 
   <div class="principal con-hero">
@@ -191,6 +198,7 @@
   <button class="btn gris mini entrada-idioma" type="button" id="btnIdiomaBv" title="Idioma / Language"></button>
   <button class="btn gris mini btn-solo entrada-tema" type="button" id="btnTemaBv" title="Cambiar tema" aria-label="Cambiar tema claro / oscuro"></button>
   </div>
+  <p class="aviso-mojang" id="verEntrada" data-no-tr></p>
   <p class="aviso-mojang">No oficial. No asociado con Mojang ni Microsoft.</p>
 </footer>
 

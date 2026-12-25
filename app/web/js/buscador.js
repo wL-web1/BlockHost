@@ -36,7 +36,8 @@ const LUGARES_BUSCADOR = {
   "ajustes/temas": ["descarga", "Temas", "guardar y traer, exportar, importar, compartir mi tema, blocktheme, copiar mi personalización a otra pc, volver a como venía, restablecer"],
   "ajustes/avisos": ["campana", "Avisos", "discord, notificaciones"],
   "ajustes/seguridad": ["seguridad", "Seguridad", "pin, bloquear, contraseña, revisar"],
-  "ajustes/sesion": ["enlace", "Conexión", "cambiar de servidor, salir, actualizar blockhost, versión de blockhost"],
+  "ajustes/sesion": ["enlace", "Conexión", "cambiar de servidor, salir"],
+  "ajustes/acerca": ["info", "Buscar actualizaciones", "versión de blockdeck, actualizar blockdeck, novedades, qué hay de nuevo, última versión, acerca de"],
 };
 // otras formas de decir cada seccion
 const CLAVES_SECCION = { inicio: "prender, apagar, reiniciar, estado", deshacer: "copia de seguridad, restaurar, deshacer, volver atrás, guardar el mundo",

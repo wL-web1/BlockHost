@@ -22,6 +22,7 @@ definir("ajustes", {
       avisos: { nodos: PanelAvisos.crear(), cargar: () => PanelAvisos.cargar() },
       seguridad: { clase: "pide-revisar", nodos: $("#pag-seguridad"), cargar: () => PAGINAS.seguridad.cargar() },
       sesion: { nodos: this.sesion, cargar: () => this.pintarSesion() },
+      acerca: { nodos: Actualizacion.crear(), cargar: () => { Actualizacion.pintar(); return Actualizacion.revisar(false); } },
       reglas: { nodos: $("#pag-reglas"), cargar: () => PAGINAS.reglas.cargar() },
       ...this.piezasServidor()
     };
@@ -32,13 +33,9 @@ definir("ajustes", {
       el("div", { class: "ajustes-rejilla" },
         control("Servidor abierto", el("span", { class: "ctl-dato" }, local ? "Esta PC" : (s.host || "—")), "div"),
         s.windows || s.agente ? null : control("Usuario de Linux", el("span", { class: "ctl-dato" }, s.usuario || "—"), "div"),
-        s.windows || s.agente ? null : control("Cierre automático", el("span", { class: "ctl-dato" }, "20 min sin uso"), "div"),
-        control("Versión de BlockDeck", el("span", { class: "ctl-dato" }, Actualizacion && Actualizacion.info ? Actualizacion.info.actual : "—",
-          botonIco("reiniciar", "mini gris", "Buscar actualizaciones", () => Actualizacion.revisar(true))), "div"),
-        control("Actualizar BlockDeck solo", Actualizacion.interruptor())),
+        s.windows || s.agente ? null : control("Cierre automático", el("span", { class: "ctl-dato" }, "20 min sin uso"), "div")),
       miAcceso(),
       el("div", { class: "pie-cat" }, boton("Cambiar de servidor", "servidor", "gris", cambiarServidor), el("span", { class: "espacio" }),
-        boton("Cerrar sesión", "salir", "rojo", cerrarSesion)),
-      el("p", { class: "muted peq aviso-mojang" }, "BlockDeck no es un producto oficial de Minecraft. No está aprobado ni asociado con Mojang ni Microsoft."));
+        boton("Cerrar sesión", "salir", "rojo", cerrarSesion)));
   }
 });

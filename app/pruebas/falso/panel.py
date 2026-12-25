@@ -354,7 +354,7 @@ class Panel:
         ag = {"id": self.agente, "nombre": AGENTES[self.agente], "modo_real": "windows", "permiso": self.permiso, "medida": self.medida, "protocolo_ok": True} if self.agente else None
         return {"conectado": self.modo is not None, "modo": self.modo, "puede_local": self.linux, "puede_windows": not self.linux, "guia": self.guia,
                 "host": "192.168.1.60" if ip else "", "usuario": "walter" if ip else "", "usuario_local": "walter", "nombre_mensajes": "Servidor",
-                "macs": [], "sistema": "linux" if self.linux else "windows", "protocolo": S.PROTOCOLO,
+                "macs": [], "sistema": "linux" if self.linux else "windows", "protocolo": S.PROTOCOLO, "version": "1.3.0",
                 "ultimo_modo": self.modo if self.modo in ("windows", "local") else "remoto", "agente": ag, "ultimo_agente": None,
                 "agente_local": {"activo": False}, "agentes": [{"id": i, "nombre": AGENTES[i]} for i in self.guardados if i in AGENTES]}
 

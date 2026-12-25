@@ -63,6 +63,9 @@ def _paquete_linux():
         return None
 
 
+NOTAS_MAX = 6000          # letras de las novedades que se ensenan
+
+
 def buscar_actualizacion(forzar=False):
     """{"actual", "nueva", "hay", "notas", "url", "puede_instalar"}. Revisa GitHub como mucho cada 6 horas."""
     if not forzar and _ACT["info"] and time.time() - _ACT["hora"] < 6 * 3600:
@@ -72,7 +75,7 @@ def buscar_actualizacion(forzar=False):
     try:
         rel = _github(f"https://api.github.com/repos/{REPO}/releases/latest")
         nueva = str(rel.get("tag_name") or "").lstrip("vV")
-        info.update(nueva=nueva, notas=str(rel.get("body") or "")[:2000])
+        info.update(nueva=nueva, notas=str(rel.get("body") or "")[:NOTAS_MAX])
         if str(rel.get("html_url") or "").startswith(tuple(f"https://github.com/{r}/" for r in REPOS)):
             info["url"] = rel["html_url"]
         assets = {a.get("name"): a.get("browser_download_url") for a in rel.get("assets") or [] if isinstance(a, dict)}

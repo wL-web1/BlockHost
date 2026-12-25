@@ -64,7 +64,7 @@ def ventana_propia(url, esperar=None):
         return False
     try:   # en Linux sin GTK ni Qt, pywebview lanza al arrancar: entonces se usa el navegador
         ventana = webview.create_window("BlockDeck", url, width=1380, height=900, min_size=(1040, 700),
-                                        background_color="#0b2f57", text_select=True)
+                                        background_color="#0b0d10", text_select=True)
         if esperar:
             ventana.events.closing += CierreConCuidado(ventana, esperar).al_cerrar
         _marca_en_la_barra()

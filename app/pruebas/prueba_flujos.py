@@ -16,14 +16,14 @@ INVITAR = "/api/agente/invitar"
 class PruebaFlujos(pi.ConNavegador):
     def test_apagar_la_actualizacion_automatica_y_descargar_a_mano(self):
         with Panel() as panel, self.navegador.abrir(panel) as g:
-            for paso in ajuste("sesion"):
+            for paso in ajuste("acerca"):
                 g.tocar(paso)
-            g.tocar("[data-cat=sesion] .interruptor")
+            g.tocar("[data-cat=acerca] .interruptor")
             self.assertEqual(panel.enviadas("/api/accion"), [{"tipo": "actualizar_solo", "activo": False}])
             g.p.evaluate("Actualizacion.revisar(true)")
             self.assertEqual(panel.actualizacion, "preguntar")                 # no la baja sin permiso
-            g.tocar("#bannerActualizacion .btn.mini:not(.gris)")
-            g.p.locator(".act-bajando").wait_for(state="visible")
+            g.tocar("[data-act=nueva] .btn")
+            g.p.locator("[data-act=bajando]").wait_for(state="visible")
             self.assertEqual(panel.enviadas("/api/accion")[-1], {"tipo": "descargar_actualizacion"})
             self.assertEqual(g.problemas(), [])
 

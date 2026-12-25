@@ -11,6 +11,7 @@ from programa import S  # noqa: E402
 CHUNKY = FALTA.format("Chunky", "chunky")
 NO_ENTRA = "[18:20:12] [Server thread/INFO]: Disconnecting Griefer99 (/192.168.1.80:51234): You are not white-listed on this server!\n"
 PIE = "#pag-inicio .diag .problema-pie"
+BOTONES = f"{PIE} .btn:not(.cerrar), #pag-inicio .diag .mas-opciones .btn"
 
 
 class ConTarjeta(pi.ConNavegador):
@@ -22,10 +23,14 @@ class ConTarjeta(pi.ConNavegador):
         return p, g
 
     def botones(self, g):
-        return [t.strip() for t in g.p.locator(PIE + " .btn").all_inner_texts()]
+        """El que se ve y los de "Más opciones"."""
+        return [t.strip() for t in g.p.locator(BOTONES).all_text_contents()]
 
     def tocar(self, g, texto):
-        g.p.locator(PIE + " .btn", has_text=texto).click()
+        b = g.p.locator(BOTONES, has_text=texto)
+        if not b.is_visible():
+            g.p.locator("#pag-inicio .diag .mas-opciones summary").click()
+        b.click()
 
     def aceptar(self, g):
         g.p.locator("#modal .botones .btn:last-child").click()
@@ -35,8 +40,11 @@ class LaTarjeta(ConTarjeta):
     def test_una_causa_principal_y_lo_demas_plegado(self):
         p, g = self.abrir(DOS + NO_ENTRA)
         self.assertEqual(g.p.locator(".diag .problema h3, .diag .problema .problema-titulo").first.inner_text(), "Falta el mod Cardinal Components")
-        self.assertIn("which is missing", g.p.locator(".diag .problema-linea").inner_text())
-        tambien = g.p.locator(".diag details")
+        # un solo boton, y lo tecnico no se ve hasta pedirlo
+        self.assertEqual(g.p.locator(PIE + " .btn").count(), 1)
+        self.assertFalse(g.p.locator(".diag .problema-linea").is_visible())
+        self.assertIn("which is missing", g.p.locator(".diag .problema-linea").text_content())
+        tambien = g.p.locator(".diag details:not(.mas-opciones)")
         self.assertEqual(tambien.locator("summary").inner_text().strip(), "También pasó (2)")
         self.assertFalse(tambien.locator(".alerta").first.is_visible())
         tambien.locator("summary").click()
@@ -46,7 +54,7 @@ class LaTarjeta(ConTarjeta):
     def test_no_reconocida_en_amarillo_y_con_la_ayuda_primero(self):
         p, g = self.abrir(problemas=[NADIE_SABE])
         self.assertEqual(g.p.locator(".diag.grave").count(), 0)
-        self.assertEqual(g.p.locator(PIE + " .btn:not(.gris)").all_inner_texts(), ["Copiar para pedir ayuda"])
+        self.assertEqual(g.p.locator(PIE + " .btn:not(.cerrar)").all_inner_texts(), ["Copiar para pedir ayuda"])
         self.assertIn("Ver respaldos", self.botones(g))
         self.assertEqual(g.problemas(), [])
 

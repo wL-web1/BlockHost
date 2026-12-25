@@ -11,7 +11,7 @@ function sesionTerminada(msg) {
   mostrarLogin(msg);
 }
 function mostrarLogin(msg) {
-  sesionActiva = false; servidorAbierto = null; clearTimeout(reloj); Conectar.parar();
+  sesionActiva = false; servidorAbierto = null; clearTimeout(reloj); Conectar.parar(); Arranque.quitar();
   titular();
   $("#app").classList.add("oculto"); $("#pantallaBienvenida").classList.add("oculto"); $("#pantallaLogin").classList.remove("oculto");
   $("#loginPaso").classList.add("oculto");
@@ -50,6 +50,8 @@ function mostrarApp(info) {
   if (infoLogin.ayudante_viejo && !ayudanteViejoVisto) { ayudanteViejoVisto = true; pantallaAyudanteViejo(); }
   localStorage.setItem("bienvenidaVista", "1");
   Conectar.parar();
+  // hasta que Inicio se haya leido y se sepa si hay servidor, se ve el logo: asi nunca parece que empiezas de cero
+  Arranque.esperar(actual === "inicio" ? ["instalado", ...LECTURAS_INICIO] : ["instalado"]);
   $("#pantallaBienvenida").classList.add("oculto"); $("#pantallaLogin").classList.add("oculto"); $("#app").classList.remove("oculto");
   vaciar($("#infoConexion"), ico(sesionInfo.modo === "local" ? "monitor" : "enlace"),
     sesionInfo.modo === "local" ? "Esta PC" : sesionInfo.host || "conectado", ico("abajo"));
@@ -64,8 +66,8 @@ function mostrarApp(info) {
   api("/api/instalado", {}).then(e => {     // computadora sin servidor (o creando uno): abrir el asistente "Crear servidor"
     const creando = e.instalando || (e.progreso && !e.progreso.fin), nada = !e.carpeta && !e.servicio;
     $("#menuInstalar").classList.toggle("oculto", !(creando || !e.instalado));
-    if (creando || nada) irA("instalar");
-  }).catch(() => {});
+    if (creando || nada) { irA("instalar"); Arranque.quitar(); }
+  }).catch(() => {}).then(() => Arranque.listo("instalado"));
 }
 async function cerrarSesion() { sesionActiva = false; servidorAbierto = null; await api("/api/logout", {}).catch(() => {}); mostrarBienvenida("Sesión cerrada.", { nivel: "INFO" }); }
 // cambiar entre tus servidores: esta computadora, la PC a la que te conectas y las PCs emparejadas con codigo

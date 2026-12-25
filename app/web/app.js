@@ -8,6 +8,7 @@ Franja.empezar();
 Sonidos.empezar();
 CambiosGusto.empezar();
 Buscador.empezar();
+Arranque.alQuitar.push(() => { if (PAGINAS.inicio.leidas) PAGINAS.inicio.recorrido(); });          // el recorrido espera a que Inicio se vea
 // fuera de Inicio tambien se lee el estado: la franja de abajo siempre dice como va la PC (minimizada, no hace falta)
 setInterval(() => { if (sesionActiva && actual !== "inicio" && !document.hidden) PAGINAS.inicio.cargar().catch(() => {}); }, 15000);
 document.addEventListener("visibilitychange", () => { if (sesionActiva && !document.hidden) PAGINAS.inicio.cargar().catch(() => {}); });
@@ -26,6 +27,7 @@ setInterval(async () => {
     const s = await api("/api/sesion");
     $("#lHost").value = s.host || ""; $("#lUser").value = s.usuario || "";
     infoLogin = s;
+    Actualizacion.version = s.version || ""; Actualizacion.pintar();          // se sabe desde el principio, con o sin internet
     elegirModoLogin(localStorage.getItem("modoLogin") || (s.ultimo_modo === "windows" ? "local" : s.ultimo_modo) || (s.puede_local ? "local" : "remoto"));
     if (pagInicial) {
       const [sec, ...resto] = resolver(pagInicial), sub = resto.join("/");
@@ -37,5 +39,5 @@ setInterval(async () => {
     else if (s.conectado && s.modo === "windows") mostrarApp({ modo: "windows", host: "", usuario: s.usuario_local });
     else if (s.conectado) mostrarApp(s.modo === "local" ? { modo: "local", host: "", usuario: s.usuario_local || s.usuario } : { modo: "remoto", host: s.host, usuario: s.usuario });
     else mostrarBienvenida();     // inicio: tus servidores y las formas de empezar
-  } catch (e) { if (!$("#pantallaPin").classList.contains("oculto")) return; $("#pantallaLogin").classList.remove("oculto"); $("#loginMsg").textContent = e.message; }
+  } catch (e) { Arranque.quitar(); if (!$("#pantallaPin").classList.contains("oculto")) return; $("#pantallaLogin").classList.remove("oculto"); $("#loginMsg").textContent = e.message; }
 })();
