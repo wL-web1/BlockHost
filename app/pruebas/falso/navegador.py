@@ -88,6 +88,12 @@ REGLA_BOTONES = """() => {
   }
   return [...new Set(malos)];
 }"""
+PEGADAS = """() => [...document.querySelectorAll("section.tarjeta")].filter(e => {
+  const s = e.nextElementSibling;
+  if (!s || !s.matches("section.tarjeta") || !e.checkVisibility() || !s.checkVisibility() || e.closest(".previa")) return false;
+  const a = e.getBoundingClientRect(), b = s.getBoundingClientRect();
+  return a.height && b.height && b.left < a.right && b.right > a.left && b.top - a.bottom < 6 && b.top >= a.bottom - 1;
+}).map(e => (e.innerText || "").trim().split("\\n")[0])"""
 REPETIDOS = """() => {
   const MUDAS = new Set("de del la las el los un una tu tus tu su sus mi en con sin para por y o a que se me the your of in to a and with my its servidor server".split(" "));
   const claves = t => [...new Set(t.toLowerCase().match(/[\\p{L}\\p{N}.]+/gu) || [])].filter(p => !MUDAS.has(p)).map(p => p.slice(0, 5).replace(/r$/, "")).sort();
@@ -230,6 +236,7 @@ class Pagina:
         if self.p.evaluate(BOTONES) > 1:
             malos.append("hay dos botones de Prender o Apagar a la vista")
         malos += self.p.evaluate(REPETIDOS)
+        malos += [f"dos tarjetas pegadas, sin espacio: {x}" for x in self.p.evaluate(PEGADAS)]
         malos += [f"botones: {x}" for x in self.p.evaluate(REGLA_BOTONES)]
         malos += [f"icono que no existe: {x}" for x in self.p.evaluate("[...document.querySelectorAll('svg[data-falta]')].map(s => s.getAttribute('data-falta'))")]
         for linea in self.p.evaluate(TEXTOS).splitlines():

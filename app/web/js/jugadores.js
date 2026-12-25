@@ -129,7 +129,7 @@ definir("jugadores", {
     vaciar(this.rk, lista.map(s => el("tr", { class: (this.online || []).includes(s.nombre) ? "online" : "" },
       el("td", {}, el("span", { class: "td-jug" }, avatar(s.nombre), s.nombre)), el("td", { class: "num" }, num(s.horas_jugadas)), el("td", { class: "num" }, s.muertes), el("td", { class: "num" }, s.mobs_matados),
       el("td", { class: "num" }, s.jugadores_matados), el("td", { class: "num" }, s.bloques_minados), el("td", { class: "num" }, num(s.km_caminados)),
-      el("td", {}, (s.ultima_vez || "—").replace("T", " ")))));
+      el("td", {}, fechaCorta(Date.parse(s.ultima_vez) / 1000)))));
   },
   async elegir(titulo) {
     if (this.sel) return this.sel;

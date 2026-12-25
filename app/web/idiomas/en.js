@@ -2005,7 +2005,6 @@ IDIOMAS.agregar("en", {
   "Minecraft usa ahora": "Minecraft uses now",
   "Recomendado": "Recommended",
   "Nueva cantidad": "New amount",
-  "Equivale a": "Equals",
   "Máximo para esta PC": "Max for this PC",
   "Para 2 a 10 amigos con pocos mods, bastan 2 a 4 GB.": "For 2 to 10 friends with few mods, 2 to 4 GB is enough.",
   "Usar lo recomendado": "Use recommended",

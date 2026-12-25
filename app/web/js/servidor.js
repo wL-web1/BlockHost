@@ -70,13 +70,13 @@ const PiezasServidor = {
   async cargarRam() {
     let m; try { m = await api("/api/memoria", {}); } catch (e) { m = { error: e.message }; }
     if (!m.ok) return vaciar(this.ram, noCargo("No se pudo revisar la memoria", m.error, () => this.cargarRam()));
-    // se muestra en GB y en MB
+    // todo en la unidad que elige la persona: GB o MB
     const gb = v => `${(v / 1024).toFixed(2).replace(/\.?0+$/, "")} GB`;
-    const ambos = v => `${gb(v)} (${v} MB)`;
+    const enUnidad = v => unidad.value === "gb" ? gb(v) : v + " MB";
     const actual = m.xmx_mb || m.recomendado_mb;
     const numero = el("input", { type: "number", class: "ram-numero", min: "0.5", step: "any", inputmode: "decimal", "aria-label": "Cantidad de RAM para Minecraft" });
     const unidad = el("select", { class: "ram-unidad", "aria-label": "Unidad" }, el("option", { value: "gb" }, "GB"), el("option", { value: "mb" }, "MB"));
-    const equivale = el("span", { class: "muted" }), consejo = el("div", { class: "ram-consejo" });
+    const consejo = el("div", { class: "ram-consejo" });
     const enMb = () => { if (numero.dataset.txt === numero.value) return Number(numero.dataset.mb);   // sin tocar: valor exacto
       const n = Number(String(numero.value).replace(",", ".")); if (!Number.isFinite(n) || n <= 0) return NaN; return Math.round(unidad.value === "gb" ? n * 1024 : n); };
     const poner = mb => { numero.value = unidad.value === "gb" ? String(Math.round(mb / 1024 * 100) / 100) : String(mb);
@@ -84,11 +84,9 @@ const PiezasServidor = {
     const pintar = () => {
       const v = enMb();
       if (!Number.isFinite(v) || v < 512 || v > m.maximo_mb) {
-        equivale.textContent = "";
-        vaciar(consejo, alerta("AVISO", "Fuera de rango", `Escribe entre ${gb(512)} y ${ambos(m.maximo_mb)}.`));
+        vaciar(consejo, alerta("AVISO", "Fuera de rango", `Escribe entre ${enUnidad(512)} y ${enUnidad(m.maximo_mb)}.`));
         this.btnRam.disabled = true; return;
       }
-      equivale.textContent = unidad.value === "gb" ? `= ${v} MB` : `= ${gb(v)}`;
       const zona = v < 1536 ? "poca" : v <= m.recomendado_mb ? "bien" : v <= m.recomendado_mb + 512 ? "justa" : "mucha";
       vaciar(consejo, {
         poca: alerta("AVISO", "Muy poca", "Con menos de 1.5 GB el servidor se puede trabar o cerrar si tiene mods."),
@@ -100,22 +98,24 @@ const PiezasServidor = {
     };
     numero.addEventListener("input", pintar);
     numero.addEventListener("keydown", e => { if (e.key === "Enter" && !this.btnRam.disabled) this.btnRam.click(); });
-    unidad.addEventListener("change", () => { const v = this.ultimoMb; if (Number.isFinite(v)) poner(v); else pintar(); });
+    unidad.addEventListener("change", () => { datos.forEach(d => d()); const v = this.ultimoMb; if (Number.isFinite(v)) poner(v); else pintar(); });
     numero.addEventListener("input", () => { this.ultimoMb = enMb(); });
     this.btnRam = boton("Guardar", "guardar", "", () => {
       const v = enMb();
-      cambioConReinicio(this, "Memoria de Minecraft", `Minecraft pasará de ${m.xmx_mb ? ambos(m.xmx_mb) : "?"} a ${ambos(v)}. Si el servidor no prende con el cambio, vuelve solo a como estaba.`,
+      cambioConReinicio(this, "Memoria de Minecraft", `Minecraft pasará de ${m.xmx_mb ? enUnidad(m.xmx_mb) : "?"} a ${enUnidad(v)}. Si el servidor no prende con el cambio, vuelve solo a como estaba.`,
         "Cambiando la memoria...", { tipo: "memoria_servidor", xmx: v }, v > m.recomendado_mb + 512).then(ok => ok && this.cargarRam());
     });
-    const dato2 = t => el("span", { class: "ctl-dato" }, t);
+    const datos = [], dato2 = mb => {
+      const s = el("span", { class: "ctl-dato" }), escribir = () => { s.textContent = mb ? enUnidad(mb) : "?"; };
+      datos.push(escribir); escribir(); return s;
+    };
     vaciar(this.ram,
       el("div", { class: "ajustes-rejilla" },
-        control("RAM de la PC", dato2(ambos(m.total_mb)), "div"),
-        control("Minecraft usa ahora", dato2(m.xmx_mb ? ambos(m.xmx_mb) : "?"), "div"),
-        control("Recomendado", dato2(ambos(m.recomendado_mb)), "div"),
-        control("Nueva cantidad", [numero, unidad], "label"),
-        control("Equivale a", equivale, "div"),
-        control("Máximo para esta PC", dato2(ambos(m.maximo_mb)), "div")),
+        control("RAM de la PC", dato2(m.total_mb), "div"),
+        control("Máximo para esta PC", dato2(m.maximo_mb), "div"),
+        control("Minecraft usa ahora", dato2(m.xmx_mb), "div"),
+        control("Recomendado", dato2(m.recomendado_mb), "div"),
+        control("Nueva cantidad", [numero, unidad], "label")),
       consejo,
       el("p", { class: "muted peq" }, "Para 2 a 10 amigos con pocos mods, bastan 2 a 4 GB."),
       pie(boton("Usar lo recomendado", null, "gris", () => { this.ultimoMb = m.recomendado_mb; poner(m.recomendado_mb); }), this.btnRam));

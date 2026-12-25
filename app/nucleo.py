@@ -2,7 +2,7 @@
 import getpass, json, os, re, secrets, shutil, sys, threading, time
 from datetime import datetime
 
-VERSION = "1.9.0"
+VERSION = "1.9.1"
 REPO = "wL-web1/BlockHost"          # aqui se publican las versiones nuevas (GitHub Releases)
 REPOS = (REPO, "wL-web1/BlockDeck")          # si el repositorio cambia de nombre, GitHub contesta con el nuevo
 ASSET_WINDOWS = "BlockDeck-windows.zip"

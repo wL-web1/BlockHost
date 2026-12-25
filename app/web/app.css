@@ -231,6 +231,8 @@ body[data-nombres=siempre] .riel .tip { position: static; transform: none; paddi
 .pagina.visible { display: flex; animation: entra-pag var(--medio) var(--ease); }
 .subpagina { display: none; flex-direction: column; gap: var(--e-6); }
 .subpagina.visible { display: flex; }
+#pag-reglas { display: flex; flex-direction: column; gap: var(--e-6); }
+#pag-reglas > div:empty { display: none; }
 .panel, .cat-panel, .vista-cat, #pag-rendimiento, #pag-seguridad { display: flex; flex-direction: column; gap: var(--e-6); }
 .pagina.ocupado, .subpagina.ocupado { pointer-events: none; opacity: .65; }
 .pendientes { max-width: var(--ancho-pag); margin: 0 auto; }

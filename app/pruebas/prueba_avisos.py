@@ -236,6 +236,17 @@ class PruebaBotones(pi.ConNavegador):
                 dichos.append(g.p.locator("#modal .botones .btn").last.inner_text())
             self.assertEqual(dichos, ["Aplicar ahora", "Aplicar cuando no haya nadie", "Dejar para más tarde"])
 
+    def test_la_memoria_se_ve_en_la_unidad_que_se_elige(self):
+        with Panel() as panel, self.navegador.abrir(panel) as g:
+            for paso in pi.ajuste("ram"):
+                g.tocar(paso)
+            datos = g.p.locator("[data-cat=ram] .ctl-dato")
+            self.assertTrue(all(t.endswith(" GB") for t in datos.all_inner_texts()), datos.all_inner_texts())
+            antes = float(g.p.input_value(".ram-numero"))
+            g.p.select_option(".ram-unidad", "mb")
+            self.assertTrue(all(t.endswith(" MB") for t in datos.all_inner_texts()), datos.all_inner_texts())
+            self.assertEqual(float(g.p.input_value(".ram-numero")), antes * 1024)
+
     def test_el_boton_que_abre_una_ventana_no_gira_detras(self):
         with Panel() as panel, self.navegador.abrir(panel) as g:
             g.tocar(".hero [data-foco=prender-apagar]")

@@ -604,10 +604,12 @@ class PruebaDetector(ConNavegador):
               fetch("/no-existe");
               const d = document.createElement("div"); d.textContent = "Vida: undefined"; d.style.width = "3000px";
               const t = document.createElement("div"); t.innerHTML = "<h2>Como se entra</h2><p>Se entra</p><h2>Como entrar</h2>";
-              document.querySelector("#pag-inicio").append(d, t); }""")
+              const u = document.createElement("div"); u.innerHTML = "<section class='tarjeta'>Una</section><section class='tarjeta'>Otra</section>";
+              document.querySelector("#pag-inicio").append(d, t, u); }""")
             g.quieta()
             malos = "\n".join(g.problemas())
-        for parte in ("roto a proposito", "aviso a proposito", "respuesta 403 en /no-existe", "Vida: undefined", "se sale a lo ancho", "dos titulos dicen lo mismo", "el subtitulo repite su titulo"):
+        for parte in ("roto a proposito", "aviso a proposito", "respuesta 403 en /no-existe", "Vida: undefined", "se sale a lo ancho", "dos titulos dicen lo mismo", "el subtitulo repite su titulo",
+                      "dos tarjetas pegadas, sin espacio: Una"):
             self.assertIn(parte, malos)
 
     def test_lo_que_manda_la_interfaz_llega_al_backend(self):
