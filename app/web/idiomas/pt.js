@@ -1610,7 +1610,7 @@ IDIOMAS.agregar("pt", {
   "Nombre de la copia": "Nome da cópia",
   "-copia": "-copia",
   "Sirve para probar cosas sin arriesgar el mundo original. El servidor sigue prendido mientras se copia.": "Serve para testar coisas sem arriscar o mundo original. O servidor continua ligado durante a cópia.",
-  "Lo puedes recuperar durante 7 días en Mundos borrados. Después se borra del todo.": "Você pode recuperá-lo por 7 dias em Mundos excluídos. Depois ele some de vez.",
+  "Lo puedes recuperar durante 7 días en Mundos borrados. Después se borra del todo.": "Dá para recuperar por 7 dias em Mundos excluídos. Depois ele some de vez.",
   "Se borra del todo en 1 día": "Some de vez em 1 dia",
   "Recuperar": "Recuperar",
   "Populares": "Populares",

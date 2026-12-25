@@ -1043,7 +1043,7 @@ IDIOMAS.agregar("pt", {
   [/^El mundo '(.+)' no existe\.$/, "O mundo '$1' não existe."],
   [/^Ya existe algo llamado '(.+)'\.$/, "Já existe algo chamado '$1'."],
   [/^'(.+)' ahora se llama '(.+)'\.$/, "'$1' agora se chama '$2'."],
-  [/^Mundo '(.+)' borrado\. Lo puedes recuperar durante (\d+) días\.$/, "Mundo '$1' excluído. Você pode recuperá-lo por $2 dias."],
+  [/^Mundo '(.+)' borrado\. Lo puedes recuperar durante (\d+) días\.$/, "Mundo '$1' excluído. Dá para recuperar por $2 dias."],
   [/^Mundo '(.+)' recuperado\. Toca Jugar para abrirlo\.$/, "Mundo '$1' recuperado. Toque em Jogar para abrir."],
   [/^Mundo '(.+)' borrado\.$/, "Mundo '$1' excluído."],
   [/^Guardado en (.+)\. En otra PC, ábrelo con Traer mundo\.$/, "Guardado em $1. Em outro PC, abra com Trazer mundo."],
