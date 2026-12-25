@@ -51,12 +51,12 @@ ACCIONES = {
     "horarios": {"horarios", "despertador"},
     BOTONES: {"boton"},
     DUENO: {"servidor_crear", "servidor_nombrar", "servidor_borrar", "instalar_servidor", "cambiar_version", "reparar_java", "aceptar_eula", "loader_actualizar", "memoria_servidor", "ajustes_todos",
-            "mod_borrar", "mods_restaurar", "mundo_borrar", "restaurar", "borrar_respaldo", "opciones_respaldos", "botones_guardar", "nombre_mensajes", "mods_jugador",
+            "mod_borrar", "mods_restaurar", "mundo_borrar", "mundo_empaquetar", "restaurar", "borrar_respaldo", "opciones_respaldos", "botones_guardar", "nombre_mensajes", "mods_jugador",
             "paso", "tunel_instalar", "bedrock", "puerto_bedrock", "firewall_windows", "opciones_windows", "energia", "password", "arreglar", "matar", "prioridad",
             "avisos_guardar", "avisos_probar", "actualizar_blockhost", "lugares_respaldos", "nombre_fijo", "afuera_permiso",
             "archivo_guardar", "archivo_deshacer", "datapack_agregar", "datapack_estado", "datapack_quitar", "preparar_mundo",
             # de cada PC, sin pasar por el agente
-            "copiar_respaldo", "reiniciar_actualizacion", "descargar_actualizacion", "actualizar_solo", "abrir_pagina_blockhost", "abrir_tunel", "abrir_guia_consolas", "abrir_nombre_fijo"},
+            "copiar_respaldo", "mundo_a_esta_pc", "reiniciar_actualizacion", "descargar_actualizacion", "actualizar_solo", "abrir_pagina_blockhost", "abrir_tunel", "abrir_guia_consolas", "abrir_nombre_fijo"},
 }
 _GRUPO_RUTA = {r: g for g, rutas in RUTAS.items() for r in rutas}
 _GRUPO_ACCION = {a: g for g, acciones in ACCIONES.items() for a in acciones}
@@ -76,7 +76,7 @@ FRASES = {
     "mod_instalar": ("Instaló un mod o plugin", "slug"), "mods_actualizar": ("Actualizó mods o plugins", None), "mod_estado": ("Activó o desactivó un mod o plugin", "archivo"), "mods_apagar": ("Desactivó mods que fallaban", None), "mod_borrar": ("Borró un mod o plugin", "archivo"),
     "mods_restaurar": ("Restauró los mods o plugins de antes", None), "loader_actualizar": ("Actualizó Fabric Loader", "version"), "memoria_servidor": ("Cambió la memoria del servidor", None),
     "mundo_crear": ("Creó un mundo", "nombre"), "mundo_traer": ("Trajo un mundo", "nombre"), "mundo_cambiar": ("Cambió de mundo", "nombre"), "mundo_duplicar": ("Duplicó un mundo", "origen"),
-    "mundo_renombrar": ("Cambió el nombre de un mundo", "nombre"), "mundo_renombrar_activo": ("Cambió el nombre de un mundo", "nombre"), "mundo_borrar": ("Borró un mundo", "nombre"),
+    "mundo_renombrar": ("Cambió el nombre de un mundo", "nombre"), "mundo_renombrar_activo": ("Cambió el nombre de un mundo", "nombre"), "mundo_borrar": ("Borró un mundo", "nombre"), "mundo_empaquetar": ("Se llevó una copia de un mundo", "nombre"),
     "datapack_agregar": ("Agregó un datapack", "archivo"), "datapack_estado": ("Activó o desactivó un datapack", "archivo"), "datapack_quitar": ("Quitó un datapack", "archivo"),
     "preparar_mundo": ("Empezó, pausó o canceló preparar el mundo", None),
     "archivo_guardar": ("Cambió un archivo del servidor", "ruta"), "archivo_deshacer": ("Deshizo un cambio en un archivo", "ruta"),

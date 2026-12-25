@@ -304,13 +304,14 @@ class ManejadorAgente(Invitaciones, Pareo):
             return None
         q = urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query)
         archivo = (q.get("archivo") or [""])[0]
-        if not self.app.RESPALDO_OK.fullmatch(archivo):
+        es_mundo = archivo == self.app.MUNDO_EMPACADO
+        if not es_mundo and not self.app.RESPALDO_OK.fullmatch(archivo):
             return self._enviar({"error": "Ese respaldo no es válido. Elige otro de la lista."}, 400)
         ruta_de = getattr(self.app.SESION, "_ruta", None)
         if ruta_de is None:
             return self._enviar({"error": "Desde aquí no se puede copiar el respaldo. Hazlo en la PC del servidor."}, 400)
         try:
-            f = open(ruta_de(self.app.SESION.en_casa("respaldos", archivo)), "rb")
+            f = open(ruta_de(self.app.SESION.en_casa("BlockHost" if es_mundo else "respaldos", archivo)), "rb")
         except OSError:
             return self._enviar({"error": "BlockDeck no encontró eso. Actualízalo en todas tus PCs."}, 404)
         with f:
@@ -444,7 +445,8 @@ class ManejadorAgente(Invitaciones, Pareo):
         try:
             return self._hacer_accion(tipo, cuerpo)
         finally:
-            self._anotar_quien(tipo, d, self._bien)
+            if d.get("quitar") is not True:          # borrar el .zip que ya se bajo no es algo que hizo la persona
+                self._anotar_quien(tipo, d, self._bien)
 
     def _hacer_accion(self, tipo, cuerpo):
         if tipo == "boton" and not self.app.puede_tocar(self._para_botones(), json.loads(cuerpo).get("id")):

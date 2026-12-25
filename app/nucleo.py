@@ -71,7 +71,7 @@ NOMBRE_OK = re.compile(r"^\.?[A-Za-z0-9_]{1,16}\Z")
 HOST_OK = re.compile(r"^[A-Za-z0-9.\-:]{1,100}\Z")
 USER_OK = re.compile(r"^[a-z_][a-z0-9_-]{0,31}\Z")
 REMOTO = "python3 ~/BlockHost/novamc.py"
-ARCHIVOS_REMOTOS = ("perfil.py", "enlaces.py", "servidores.py", "avance.py", "arranques.py", "java_propio.py", "novamc.py", "respaldo.py", "lugares.py", "nube.py", "sin_secretos.py", "seguridad.sh", "instalar-respaldos.sh", "instalar_mod.py", "restaurar.sh", "mundos_mods.py", "memoria.py", "respaldo_diario.py", "horarios.py", "horarios_systemd.py", "entrada_systemd.py", "instalar_servidor.py", "reemplazo.py", "despertador.py", "alerta_discord.py", "rcon_local.py", "privado.py", "fluidez.py", "tunel.py", "internet.py", "extras.py", "modpack.py", "router.py", "traer.py", "cambio_version.py", "bedrock.py", "bedrock_puertos.py", "datapack.py", "archivos.py", "preparar.py")
+ARCHIVOS_REMOTOS = ("perfil.py", "enlaces.py", "servidores.py", "avance.py", "arranques.py", "java_propio.py", "novamc.py", "respaldo.py", "lugares.py", "nube.py", "sin_secretos.py", "seguridad.sh", "instalar-respaldos.sh", "instalar_mod.py", "restaurar.sh", "mundos_mods.py", "memoria.py", "respaldo_diario.py", "horarios.py", "horarios_systemd.py", "entrada_systemd.py", "instalar_servidor.py", "reemplazo.py", "despertador.py", "alerta_discord.py", "rcon_local.py", "privado.py", "fluidez.py", "tunel.py", "internet.py", "extras.py", "modpack.py", "router.py", "traer.py", "empacar.py", "cambio_version.py", "bedrock.py", "bedrock_puertos.py", "datapack.py", "archivos.py", "preparar.py")
 PUEDE_LOCAL = SISTEMA == "linux" and os.path.isdir("/run/systemd/system")     # la app corre en la PC del servidor
 PUEDE_WINDOWS = SISTEMA == "windows"          # el servidor corre en esta misma PC con Windows (sin Linux)
 NO_WIN = "Esto todavía no funciona cuando el servidor está en Windows."
@@ -83,6 +83,7 @@ except Exception:
     USUARIO_LOCAL = ""
 DIMENSIONES = {"overworld": "minecraft:overworld", "nether": "minecraft:the_nether", "end": "minecraft:the_end"}
 RESPALDO_OK = re.compile(r"^novamc-\d{4}-\d{2}-\d{2}_\d{4}\.tar\.gz\Z")
+MUNDO_EMPACADO = "mundo-para-llevar.zip"          # lo hace minipc/empacar.py: un mundo entero, para bajarlo a otra PC
 MAC_OK = re.compile(r"^([0-9a-f]{2}:){5}[0-9a-f]{2}\Z")
 MUNDO_OK = re.compile(r"^[A-Za-z0-9_\-]{1,40}\Z")
 JAR_OK = re.compile(r"^[\w.+\-]{1,120}\.jar\Z")

@@ -56,7 +56,7 @@ SIN_SESION = ("/api/ping", "/api/sesion", "/api/actualizacion", "/api/proyecto",
               "/api/prender", "/api/pendientes", "/api/cabeza", "/api/imagen", "/api/abrir_descargas", "/api/abrir_guia", "/api/abrir_privada", "/api/reporte")
 ACCIONES = {*S.ACCIONES_VARIOS, "servicio", "whitelist", "rol", "modo_jugador", "rcon", "mensaje", "expulsar", "teleport", "respaldo_ahora", "borrar_respaldo",
             "copiar_respaldo", "restaurar", "opciones_respaldos", "lugares_respaldos", "opciones_windows", "firewall_windows", "despertador", "seguir_despierto", "horarios", "puerto_bedrock", "abrir_guia_consolas", "aceptar_eula", "energia", "matar", "prioridad",
-            "regla", "arreglar", "password", "nombre_mensajes", "ajustes_vivo", "lista_mundo", "mundo_renombrar", "mundo_borrar", "mundo_duplicar", "mundo_traer", "datapack_agregar", "datapack_estado", "datapack_quitar", "preparar_mundo", "archivo_guardar", "archivo_deshacer",
+            "regla", "arreglar", "password", "nombre_mensajes", "ajustes_vivo", "lista_mundo", "mundo_renombrar", "mundo_borrar", "mundo_duplicar", "mundo_a_esta_pc", "mundo_traer", "datapack_agregar", "datapack_estado", "datapack_quitar", "preparar_mundo", "archivo_guardar", "archivo_deshacer",
             "mod_borrar", "mods_actualizar", "reparar_java", "tunel_instalar", "pendientes_aplicar", "pendientes_quitar", "instalar_servidor", "cambiar_version", "abrir_pagina_blockhost", "reiniciar_actualizacion", "actualizar_solo", "descargar_actualizacion", "paso", "abrir_tunel",
             "afuera_permiso", "nombre_fijo", "abrir_nombre_fijo", "boton", "botones_guardar", "mods_jugador", "avisos_guardar", "avisos_probar",
             *S.CON_REINICIO}

@@ -108,7 +108,7 @@ ABRIR_S = 15
 ESPERA_SFTP_S = 60          # sin recibir nada en ese tiempo, la copia se da por cortada
 A_LA_VEZ = 6          # sshd deja 10 por conexion
 CORTADA = "La PC del servidor no contestó. Prueba otra vez."
-MAL_COPIADO = "No se pudo copiar el respaldo. Prueba otra vez."
+MAL_COPIADO = "La copia no llegó completa. Prueba otra vez."
 
 
 def _leer_errores(canal, trozos):
@@ -625,7 +625,7 @@ class SesionAgente(_Comun):
                     error = None
                 if error == "otro_servidor":
                     raise RuntimeError("Ese respaldo ya no está. Elige otro de la lista.")
-                raise RuntimeError(error or f"No se pudo copiar el respaldo (código {r.status}). Prueba otra vez.")
+                raise RuntimeError(error or f"No se pudo copiar (código {r.status}). Prueba otra vez.")
             largo = (r.getheader("Content-Length") or "").strip()
             if not (largo.isascii() and largo.isdecimal()):       # sin largo se leeria hasta que la otra PC quiera: se llenaria el disco
                 raise RuntimeError(MAL_COPIADO)

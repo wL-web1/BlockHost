@@ -117,6 +117,7 @@ definir("mundos", {
           ["lista", "Lista blanca de este mundo", "Quién puede entrar cuando se juega", "pide-jugadores", () => this.listaBlanca(m)],
           ["lapiz", "Cambiar nombre", "Solo cambia cómo se llama", "pide-mundos", () => this.renombrar(m)],
           ["copiar", "Hacer una copia", "Para probar algo sin tocar este", "pide-mundos", () => this.duplicar(m)],
+          ["descarga", "Guardar en esta PC", "Un .zip para compartirlo o llevarlo a otra PC", "solo-dueno", () => this.llevar(m)],
           m.activo ? null : ["basura", "Borrar mundo", "Te pregunta antes", "peligro solo-dueno", () => this.borrar(m)]])))),
       ["terreno", "Aquí falta un mundo", "Crea uno normal, plano o con la semilla que quieras.", boton("Crear el primero", "mas", "mini pide-mundos", () => this.nuevo())], "c-mundo"));
   },
@@ -155,6 +156,9 @@ definir("mundos", {
       "Sirve para probar cosas sin arriesgar el mundo original. El servidor sigue prendido mientras se copia.", "Hacer copia", nombreMundoMalo);
     if (destino === null) return;
     await operacionLarga(this, `Copiando "${m.nombre}" (${mbTxt(m.mb)})...`, { tipo: "mundo_duplicar", origen: m.nombre, destino });
+  },
+  async llevar(m) {
+    await operacionLarga(this, `Guardando "${m.nombre}" (${mbTxt(m.mb)}) en esta PC...`, { tipo: "mundo_a_esta_pc", nombre: m.nombre });
   },
   async borrar(m) {
     const inp = el("input", { type: "text", placeholder: m.nombre });

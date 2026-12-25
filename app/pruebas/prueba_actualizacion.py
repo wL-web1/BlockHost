@@ -510,7 +510,7 @@ class PruebaLecturasConTope(unittest.TestCase):
             con = mock.Mock()
             con.getresponse.side_effect = [archivo, huella]
             with self.subTest(nombre), tempfile.TemporaryDirectory() as t, mock.patch.object(s, "_conexion", return_value=con):
-                with contextlib.nullcontext() if vale else self.assertRaisesRegex(RuntimeError, "No se pudo copiar el respaldo"):
+                with contextlib.nullcontext() if vale else self.assertRaisesRegex(RuntimeError, "no llegó completa"):
                     s.bajar("respaldos/novamc-2026-01-01_0000.tar.gz", os.path.join(t, "r"))
 
 

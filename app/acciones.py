@@ -22,6 +22,7 @@ from datapacks import accion_datapack
 from preparar_mundo import accion_preparar
 from editor import deshacer_archivo, guardar_archivo
 import espera_lista
+from llevar_mundo import empaquetar, guardar as guardar_mundo
 from nucleo import (
     CONFIG, COPIAS_PC, DIMENSIONES, MODOS_JUEGO, NOMBRE_OK, OPCION_RARA, OPERACION, REGLAS_OK, RESPALDO_OK, SERVICIOS,
     anotar, poner_config,
@@ -401,6 +402,8 @@ ACCIONES = {
     "opciones_windows": _hacer_opciones_windows,
     "firewall_windows": _hacer_firewall_windows,
     "mundo_traer": lambda d: traer_mundo(d),
+    "mundo_empaquetar": lambda d: empaquetar(d),
+    "mundo_a_esta_pc": lambda d: guardar_mundo(d),
     "despertador": lambda d: despertador_poner(d),
     "seguir_despierto": lambda d: seguir_despierto(),
     "aceptar_eula": _hacer_aceptar_eula,

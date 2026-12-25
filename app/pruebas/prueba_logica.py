@@ -199,7 +199,7 @@ class PruebaCopiarRespaldo(ConParches):
 
     def test_copiar_en_la_misma_pc_se_comprueba(self):
         import io
-        with self.assertRaisesRegex(RuntimeError, "No se pudo copiar el respaldo"):
+        with self.assertRaisesRegex(RuntimeError, "no llegó completa"):
             S.progreso.copiar(io.BytesIO(b"cort"), io.BytesIO(), 8)
 
 

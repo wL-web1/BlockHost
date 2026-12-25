@@ -712,7 +712,7 @@ body:not([data-estilo=cielo]) .hero { padding: 0; background: none; border: 0; }
 .lista-simple { margin: 0; padding-left: var(--e-5); display: flex; flex-direction: column; gap: var(--e-1); }
 @media (max-width: 760px) { .invitacion { flex-direction: column; align-items: stretch; } .qr-caja { align-self: flex-start; } }
 .panel-invitar { gap: var(--e-6); }
-.dir-puerto { white-space: nowrap; }
+.dir-puerto { display: inline-flex; align-items: center; gap: var(--e-1); white-space: nowrap; }
 .dir-puerto b { color: var(--texto); font-variant-numeric: tabular-nums; }
 .qr-caja { max-width: 148px; }
 .paso-tunel.hecho { color: var(--suave); }

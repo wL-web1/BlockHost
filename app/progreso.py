@@ -69,7 +69,7 @@ def copiar(origen, destino, total):
         paso("bajar", min(100, lleva * 100 // total) if total else None)
     destino.flush()
     if lleva != total:
-        raise RuntimeError("No se pudo copiar el respaldo. Prueba otra vez.")
+        raise RuntimeError("La copia no llegó completa. Prueba otra vez.")
     return h.hexdigest()
 
 
@@ -78,7 +78,7 @@ def copiar_ruta(origen, destino):
         original = copiar(de, a, os.fstat(de.fileno()).st_size)
         os.fsync(a.fileno())
     if huella(destino) != original:
-        raise RuntimeError("No se pudo copiar el respaldo. Prueba otra vez.")
+        raise RuntimeError("La copia no llegó completa. Prueba otra vez.")
 
 
 # ---------------------------------------------------------------- leer lo que cuentan los programas

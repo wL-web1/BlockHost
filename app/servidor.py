@@ -81,9 +81,9 @@ from ventanas import DESCARGAS_URL, ES_VENTANA, GUIA_URL, abrir_url, abrir_venta
 from versiones import detalle_version, versiones_minecraft
 
 # agente.py y linux_agente.py no importan servidor: reciben este modulo como `app` y tambien usan esto
-from actualizar import actualiza_sola, buscar_actualizacion, instalar_actualizacion   # noqa: F401
+from actualizar import actualiza_sola, buscar_actualizacion, fallo_antes, instalar_actualizacion   # noqa: F401
 from conexion import _pedir_codigo_local                              # noqa: F401
-from nucleo import DATOS, RAIZ, VERSION                               # noqa: F401
+from nucleo import DATOS, MUNDO_EMPACADO, RAIZ, RESPALDO_OK, VERSION   # noqa: F401
 from botones import puede_tocar                                       # noqa: F401
 from ventanas import ventana_abierta                                  # noqa: F401
 
@@ -107,7 +107,7 @@ RUTAS_LOCALES = {"/api/ping", "/api/actualizacion", "/api/sesion", "/api/proyect
                  "/api/agente/emparejar", "/api/agente/prender", "/api/agente/olvidar", "/api/agente/activar",
                  "/api/agente/estado_local", "/api/agente/activar_remoto", "/api/abrir_descargas", "/api/abrir_guia", "/api/abrir_privada", "/api/reporte", "/api/paquete/guardar", "/api/pin", "/api/avisos/pc", "/api/gustos/guardar", "/api/gustos/revisar"}
 REPORTE = [""]                      # el ultimo reporte que vio la persona
-ACCIONES_LOCALES = ("copiar_respaldo", "actualizar_blockhost", "reiniciar_actualizacion", "descargar_actualizacion", "actualizar_solo",
+ACCIONES_LOCALES = ("copiar_respaldo", "mundo_a_esta_pc", "actualizar_blockhost", "reiniciar_actualizacion", "descargar_actualizacion", "actualizar_solo",
                     "abrir_pagina_blockhost", "abrir_tunel", "abrir_nombre_fijo", "abrir_guia_consolas")
 
 

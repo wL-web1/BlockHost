@@ -89,7 +89,7 @@ definir("copias", {
   async borrar(b) {
     if (this.fijados.has(b.archivo)) return aviso("Ese respaldo está guardado para siempre. Quítale eso primero.", "mal");
     if (this.buenos <= 1 && b.bien !== false) return aviso("Es el último respaldo bueno que te queda. Crea otro antes de borrarlo.", "mal");
-    if (!await confirmar("Borrar respaldo", `¿Borrar para siempre el respaldo del ${new Date(b.fecha * 1000).toLocaleString(IDIOMAS.local)} (${b.mb} MB)?`, true)) return;
+    if (!await confirmar("Borrar respaldo", `¿Borrar para siempre el respaldo del ${Respaldos.fecha(b.fecha)} (${b.mb} MB)?`, true)) return;
     await hacer({ tipo: "borrar_respaldo", archivo: b.archivo }, "Respaldo borrado."); this.cargar();
   },
   async copiar(b) {
@@ -101,7 +101,7 @@ definir("copias", {
     if (!b.aqui && !desde) return aviso("Conecta el lugar donde está ese respaldo y prueba otra vez.", "mal");
     const inp = el("input", { type: "text", placeholder: "RESTAURAR" });
     const ok = await modal([orbe("alerta", "rojo"), "Restaurar el mundo"], el("div", {},
-      el("p", {}, `El mundo volverá a como estaba el ${new Date(b.fecha * 1000).toLocaleString(IDIOMAS.local)}, sin lo que se construyó después.`),
+      el("p", {}, `El mundo volverá a como estaba el ${Respaldos.fecha(b.fecha)}, sin lo que se construyó después.`),
       el("p", {}, "El servidor se apagará unos minutos. El mundo de ahora no se borra: se guarda aparte."),
       desde ? el("p", {}, b.aqui ? "El de la PC del servidor está dañado. Se usará la copia de otro lugar: " : "Se traerá de: ", crudo(Respaldos.nombre(desde))) : null,
       el("div", { class: "campo separado" }, el("label", {}, "Escribe RESTAURAR para confirmar"), inp)),
@@ -223,7 +223,7 @@ definir("lugares", {
 definir("diario", {
   cada: null,
   crear(r) {
-    this.caja = el("div");
+    this.caja = el("div", { class: "columna" });
     vaciar(r, barraPag(el("p", { class: "muted" }, "Cada día se hace un respaldo solo.")), this.caja);
   },
   async cargar() {

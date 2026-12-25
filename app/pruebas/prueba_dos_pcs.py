@@ -179,6 +179,17 @@ class PruebaDosPCs(unittest.TestCase):
         self.assertEqual(self.mc, ["start"])                       # llego al Minecraft de A
         self.assertIn("Prendiendo", json.dumps(r, ensure_ascii=False))
 
+        # copiar un respaldo de A en B: con el agente de verdad, no con uno de mentira
+        nombre, casa = "novamc-2026-01-02_0400.tar.gz", os.path.join(self.tmp, "casa de A")
+        os.makedirs(os.path.join(casa, "respaldos"))
+        with open(os.path.join(casa, "respaldos", nombre), "wb") as f:
+            f.write(b"mundo" * 1000)
+        with mock.patch.object(self.a_agente.SESION._actual, "casa", casa), mock.patch.object(b, "COPIAS_PC", os.path.join(self.tmp, "copias de B")):
+            st, r = self._llamar(b, "POST", "/api/accion", {"tipo": "copiar_respaldo", "archivo": nombre})
+        self.assertEqual((st, r.get("ok")), (200, True), r)
+        with open(os.path.join(self.tmp, "copias de B", nombre), "rb") as f:
+            self.assertEqual(f.read(), b"mundo" * 1000)
+
         # 4) A ve a B en su lista y le quita el acceso
         st, r = self._llamar(a, "GET", "/api/agente/pcs")
         ids = [pc["id"] for pc in r["pcs"]]

@@ -239,6 +239,18 @@ class PruebaRootConPw(unittest.TestCase):
         self.assertEqual(self.sesion.llamadas, [])
 
 
+class PruebaLoQueRecibe(unittest.TestCase):
+    def test_la_app_de_verdad_tiene_todo_lo_que_se_le_pide(self):
+        """Las demas pruebas usan una app de mentira: si a la de verdad le falta algo, solo se nota en la PC de la persona."""
+        import servidor
+        carpeta = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
+        for archivo in ("agente.py", "agente_accesos.py", "linux_agente.py", "puerta.py"):
+            with open(os.path.join(carpeta, archivo), encoding="utf-8") as f:
+                pide = set(re.findall(r"\bapp\.([A-Za-z_]\w*)", f.read()))
+            with self.subTest(archivo):
+                self.assertEqual(sorted(n for n in pide if not hasattr(servidor, n)), [])
+
+
 class PruebaAgente(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.mkdtemp()
@@ -246,7 +258,7 @@ class PruebaAgente(unittest.TestCase):
         os.makedirs(os.path.join(self.casa, "respaldos"))
         self.app = types.SimpleNamespace(
             Manejador=_FalsoManejador, DATOS=self.tmp, VERSION="9.9.9",
-            RESPALDO_OK=re.compile(r"^novamc-\d{4}-\d{2}-\d{2}_\d{4}\.tar\.gz$"),
+            RESPALDO_OK=re.compile(r"^novamc-\d{4}-\d{2}-\d{2}_\d{4}\.tar\.gz$"), MUNDO_EMPACADO="mundo-para-llevar.zip",
             SESION=_FalsaSesion(self.casa), anotar=lambda t: None,
             instalar_actualizacion=mock.Mock(return_value=(0, "Actualizando a la version 9.9.10.")))
         self.srv, self.estado = agente.crear_servidor(self.app, self.tmp, puerto=0, host="127.0.0.1")
@@ -386,7 +398,7 @@ class PruebaAgente(unittest.TestCase):
         con_reinicio = re.findall(r'"([a-z_]+)"', re.search(r"^CON_REINICIO = \((.*?)\)", texto, re.S | re.M).group(1))
         tipos = {t for m in re.findall(r"\btipo (?:== (\"[a-z_]+\")|in \(([^)]*)\))", texto) for t in re.findall(r'"([a-z_]+)"', "".join(m))} | set(con_reinicio)
         tipos |= set(acciones.ACCIONES)
-        solo_locales = {"abrir_guia_consolas", "abrir_nombre_fijo", "abrir_pagina_blockhost", "abrir_tunel", "actualizar_solo", "copiar_respaldo", "descargar_actualizacion", "reiniciar_actualizacion"}
+        solo_locales = {"abrir_guia_consolas", "abrir_nombre_fijo", "abrir_pagina_blockhost", "abrir_tunel", "actualizar_solo", "copiar_respaldo", "descargar_actualizacion", "mundo_a_esta_pc", "reiniciar_actualizacion"}
         self.assertEqual(tipos - solo_locales - set(permisos.FRASES), set())
 
     # ---------- a medida ----------
@@ -637,6 +649,15 @@ class PruebaAgente(unittest.TestCase):
             self.assertEqual(self._llamar("GET", "/api/agente/bajar?archivo=" + nombre, cred=self.local["credencial"], crudo=True)[:2], (200, b"del otro"))
         for cred in (self._con_permiso("ayudante", "pc2"), self.estado["pcs"].agregar("m", "M", "medida", list(permisos.INTERRUPTORES))):
             self.assertEqual(self._llamar("GET", "/api/agente/bajar?archivo=" + nombre, cred=cred, crudo=True)[0], 403)      # lleva la clave de la consola
+
+    def test_bajar_un_mundo_empaquetado(self):
+        ruta = "/api/agente/bajar?archivo=mundo-para-llevar.zip"
+        self.assertEqual(self._llamar("GET", ruta, cred=self.local["credencial"])[0], 404)
+        os.makedirs(os.path.join(self.casa, "BlockHost"), exist_ok=True)
+        with open(os.path.join(self.casa, "BlockHost", "mundo-para-llevar.zip"), "wb") as f:
+            f.write(b"mundo" * 1000)
+        self.assertEqual(self._llamar("GET", ruta, cred=self.local["credencial"], crudo=True)[:2], (200, b"mundo" * 1000))
+        self.assertEqual(self._llamar("GET", ruta, cred=self._con_permiso("ayudante", "pc2"), crudo=True)[0], 403)
 
     def test_confirmar_rechaza_si_el_codigo_cambio(self):
         codigo = self.estado["codigos"].nuevo()
