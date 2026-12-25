@@ -15,7 +15,7 @@ AQUI = os.path.dirname(os.path.abspath(__file__))
 for carpeta in (os.path.join(AQUI, "falso"), AQUI, os.path.join(AQUI, ".."), os.path.join(AQUI, "..", "..", "minipc")):
     sys.path.insert(0, carpeta)
 from falso.panel import Panel  # noqa: E402
-from pruebas.falso.casa import Casa  # noqa: E402
+from pruebas.falso.casa import WINDOWS, Casa  # noqa: E402
 import prueba_interfaz as pi  # noqa: E402
 from prueba_traer import nivel  # noqa: E402
 
@@ -31,6 +31,11 @@ class ConMundo(unittest.TestCase):
     def setUp(self):
         self.casa.entrar(self)
         self.S, self.L = self.casa.S, self.casa.modulos["llevar_mundo"]
+        if not WINDOWS:          # aqui BlockDeck corre las ordenes con bash y python3, con los programas copiados a ~/BlockHost
+            sesion = self.S.SesionLocal()
+            sesion._pw = "de-mentira"          # nada de esto usa sudo
+            self.S.SESION.usar(sesion)
+            sesion.sincronizar()
         self.descargas = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, self.descargas, True)
         p = mock.patch.object(self.L, "carpeta_descargas", return_value=self.descargas)
