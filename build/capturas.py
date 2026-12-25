@@ -10,7 +10,8 @@ import base64, json, os, re, sys
 
 RAIZ = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 GUIA = os.path.join(RAIZ, "docs", "guia")
-sys.path.insert(0, os.path.join(RAIZ, "app", "pruebas"))
+sys.path[:0] = [os.path.join(RAIZ, "app", "pruebas"), os.path.join(RAIZ, "app")]
+import pruebas  # noqa: E402,F401  (pone una carpeta temporal en vez de los datos de verdad)
 from falso.navegador import TRAMOS, Navegador  # noqa: E402
 from falso.panel import Panel  # noqa: E402
 from prueba_interfaz import PANTALLAS  # noqa: E402
