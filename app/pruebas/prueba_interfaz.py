@@ -88,7 +88,7 @@ def piezas(**zonas):
 
 
 def subir(parte, nombre, tipo, datos):
-    return lambda g: (g.p.locator(f"[data-cat={parte}] input[type=file]").set_input_files({"name": nombre, "mimeType": tipo, "buffer": datos}), g.quieta())
+    return lambda g: (g.p.locator(f"[data-cat={parte}] input[type=file]").first.set_input_files({"name": nombre, "mimeType": tipo, "buffer": datos}), g.quieta())
 
 
 # un tema que hizo otra persona, con un boton de cuidado y una pieza que esta version no conoce
