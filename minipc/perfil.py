@@ -25,6 +25,7 @@ VERSION = 1
 PAPELERA, PAPELERA_EN_SERVIDOR = "papelera", ".papelera-blockhost"          # mundos borrados; la segunda si los datos estan en otro disco
 DIAS_PAPELERA = 7
 EN_PAPELERA = re.compile(r"(\d{10})-")
+EMPACADO, HORAS_EMPACADO = re.compile(r"mundo-para-llevar-[0-9a-f]{16}\.zip(?:\.parcial)?"), 6
 
 
 class Perfil(NamedTuple):
@@ -53,16 +54,17 @@ class Perfil(NamedTuple):
         return os.path.join(self.datos, PAPELERA), os.path.join(self.carpeta, PAPELERA_EN_SERVIDOR)
 
 
-def a_la_papelera(p, ruta):
-    """Mueve esa carpeta a la papelera del servidor y vacia lo que lleva ahi mas de una semana."""
+def a_la_papelera(p, ruta, momento=None):
+    """Mueve esa carpeta a la papelera del servidor y vacia lo que lleva ahi mas de una semana. -> donde quedo"""
     import errno
     import time
     vaciar_papelera(p)
-    nombre = f"{int(time.time())}-{os.path.basename(ruta)}"
+    nombre = f"{momento or int(time.time())}-{os.path.basename(ruta)}"
     for papelera in p.papeleras:
         os.makedirs(papelera, exist_ok=True)
         try:
-            return os.rename(ruta, os.path.join(papelera, nombre))
+            os.rename(ruta, os.path.join(papelera, nombre))
+            return os.path.join(papelera, nombre)
         except OSError as e:
             if e.errno != errno.EXDEV and getattr(e, "winerror", None) != 17 or papelera == p.papeleras[-1]:          # 17: otro disco
                 raise
@@ -81,6 +83,19 @@ def vaciar_papelera(p, ahora=None):
             m = EN_PAPELERA.match(n)
             if m and int(m.group(1)) < limite:
                 shutil.rmtree(os.path.join(papelera, n), ignore_errors=True)
+
+
+def quitar_empacados(p, ahora=None):
+    """Los .zip de empacar.py que nadie bajo: cada uno pesa como un mundo."""
+    import time
+    limite = (ahora or time.time()) - HORAS_EMPACADO * 3600
+    for n in os.listdir(p.datos) if os.path.isdir(p.datos) else []:
+        ruta = os.path.join(p.datos, n)
+        try:
+            if EMPACADO.fullmatch(n) and os.path.getmtime(ruta) < limite:
+                os.remove(ruta)
+        except OSError:          # lo estan bajando ahora
+            continue
 
 
 def comun(hogar=None):

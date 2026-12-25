@@ -571,6 +571,7 @@ def main(diario=False):
         _copiar_a_otras(nombre, nuevo=not repetido)
         LUGARES.probar_si_toca(revisar)
     perfil.vaciar_papelera(PERFIL)          # los mundos borrados hace mas de una semana
+    perfil.quitar_empacados(PERFIL)
 
 
 def _uno_nuevo():

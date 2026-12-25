@@ -304,7 +304,7 @@ class ManejadorAgente(Invitaciones, Pareo):
             return None
         q = urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query)
         archivo = (q.get("archivo") or [""])[0]
-        es_mundo = archivo == self.app.MUNDO_EMPACADO
+        es_mundo = bool(self.app.MUNDO_EMPACADO_OK.fullmatch(archivo))
         if not es_mundo and not self.app.RESPALDO_OK.fullmatch(archivo):
             return self._enviar({"error": "Ese respaldo no es válido. Elige otro de la lista."}, 400)
         ruta_de = getattr(self.app.SESION, "_ruta", None)
@@ -445,7 +445,7 @@ class ManejadorAgente(Invitaciones, Pareo):
         try:
             return self._hacer_accion(tipo, cuerpo)
         finally:
-            if d.get("quitar") is not True:          # borrar el .zip que ya se bajo no es algo que hizo la persona
+            if not (tipo == "mundo_empaquetar" and "quitar" in d):          # borrar el .zip que ya se bajo no es algo que hizo la persona
                 self._anotar_quien(tipo, d, self._bien)
 
     def _hacer_accion(self, tipo, cuerpo):

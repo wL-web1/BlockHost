@@ -19,6 +19,7 @@ import zlib
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import extras  # noqa: E402
+from aparte import DIMENSIONES  # noqa: E402
 import perfil  # noqa: E402
 from modpack import PROGRAMAS, _de_modrinth  # noqa: E402
 
@@ -30,7 +31,6 @@ ARCHIVOS = {"whitelist.json", "ops.json", "banned-players.json", "banned-ips.jso
             "bukkit.yml", "spigot.yml", "paper.yml", "purpur.yml", "commands.yml", "permissions.yml", "help.yml"}
 # de server.properties: esto lo decide BlockDeck (puertos, claves y quien entra)
 NO_AJUSTES = re.compile(r"server-port|server-ip|query\..*|enable-query|rcon\..*|enable-rcon|broadcast-.*|online-mode|white-list|enforce-whitelist|level-name|level-seed|management-.*|enable-jmx.*|eula|debug")
-DIMENSIONES = {"_nether": "DIM-1", "_the_end": "DIM1"}          # Paper guarda cada dimension en su propia carpeta
 NO_ES = "Ahí no hay un servidor ni un mundo de Minecraft Java. Elige otro."
 DANADO = "Ese archivo está dañado. Descárgalo otra vez o elige otro."
 ROTO = (zipfile.BadZipFile, tarfile.TarError, zlib.error, EOFError, NotImplementedError)

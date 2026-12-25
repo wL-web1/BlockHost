@@ -258,7 +258,7 @@ class PruebaAgente(unittest.TestCase):
         os.makedirs(os.path.join(self.casa, "respaldos"))
         self.app = types.SimpleNamespace(
             Manejador=_FalsoManejador, DATOS=self.tmp, VERSION="9.9.9",
-            RESPALDO_OK=re.compile(r"^novamc-\d{4}-\d{2}-\d{2}_\d{4}\.tar\.gz$"), MUNDO_EMPACADO="mundo-para-llevar.zip",
+            RESPALDO_OK=re.compile(r"^novamc-\d{4}-\d{2}-\d{2}_\d{4}\.tar\.gz$"), MUNDO_EMPACADO_OK=re.compile(r"mundo-para-llevar-[0-9a-f]{16}\.zip"),
             SESION=_FalsaSesion(self.casa), anotar=lambda t: None,
             instalar_actualizacion=mock.Mock(return_value=(0, "Actualizando a la version 9.9.10.")))
         self.srv, self.estado = agente.crear_servidor(self.app, self.tmp, puerto=0, host="127.0.0.1")
@@ -651,13 +651,20 @@ class PruebaAgente(unittest.TestCase):
             self.assertEqual(self._llamar("GET", "/api/agente/bajar?archivo=" + nombre, cred=cred, crudo=True)[0], 403)      # lleva la clave de la consola
 
     def test_bajar_un_mundo_empaquetado(self):
-        ruta = "/api/agente/bajar?archivo=mundo-para-llevar.zip"
+        ruta = "/api/agente/bajar?archivo=mundo-para-llevar-0123456789abcdef.zip"
         self.assertEqual(self._llamar("GET", ruta, cred=self.local["credencial"])[0], 404)
         os.makedirs(os.path.join(self.casa, "BlockHost"), exist_ok=True)
-        with open(os.path.join(self.casa, "BlockHost", "mundo-para-llevar.zip"), "wb") as f:
+        with open(os.path.join(self.casa, "BlockHost", "mundo-para-llevar-0123456789abcdef.zip"), "wb") as f:
             f.write(b"mundo" * 1000)
         self.assertEqual(self._llamar("GET", ruta, cred=self.local["credencial"], crudo=True)[:2], (200, b"mundo" * 1000))
         self.assertEqual(self._llamar("GET", ruta, cred=self._con_permiso("ayudante", "pc2"), crudo=True)[0], 403)
+
+    def test_nadie_se_esconde_de_quien_hizo_que(self):
+        """Solo no se anota borrar el .zip que ya se bajo: agregar "quitar" a otra cosa no la esconde."""
+        cred = self._con_permiso("dueno")
+        for datos in ({"tipo": "mundo_cambiar", "nombre": "x", "quitar": True}, {"tipo": "mundo_empaquetar", "quitar": "x"}, {"tipo": "mundo_empaquetar", "nombre": "x"}):
+            self._llamar("POST", "/api/accion", datos, cred=cred)
+        self.assertEqual([x["frase"] for x in self.estado["bitacora"].ultimas()][:2], ["Se llevó una copia de un mundo", "Cambió de mundo"])
 
     def test_confirmar_rechaza_si_el_codigo_cambio(self):
         codigo = self.estado["codigos"].nuevo()

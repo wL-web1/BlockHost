@@ -83,7 +83,7 @@ from versiones import detalle_version, versiones_minecraft
 # agente.py y linux_agente.py no importan servidor: reciben este modulo como `app` y tambien usan esto
 from actualizar import actualiza_sola, buscar_actualizacion, fallo_antes, instalar_actualizacion   # noqa: F401
 from conexion import _pedir_codigo_local                              # noqa: F401
-from nucleo import DATOS, MUNDO_EMPACADO, RAIZ, RESPALDO_OK, VERSION   # noqa: F401
+from nucleo import DATOS, MUNDO_EMPACADO_OK, RAIZ, RESPALDO_OK, VERSION   # noqa: F401
 from botones import puede_tocar                                       # noqa: F401
 from ventanas import ventana_abierta                                  # noqa: F401
 

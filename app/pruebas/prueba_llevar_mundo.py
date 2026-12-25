@@ -47,6 +47,23 @@ class ConMundo(unittest.TestCase):
             with open(ruta, "wb") as f:
                 f.write(datos)
 
+    def ser_paper(self):
+        ruta = self.L.SESION._ruta(self.L.SESION.en_casa("BlockHost", "config.json"))
+        antes = None
+        if os.path.exists(ruta):
+            with open(ruta, encoding="utf-8") as f:
+                antes = f.read()
+
+        def volver():
+            if antes is None:
+                os.remove(ruta)
+            else:
+                with open(ruta, "w", encoding="utf-8") as f:
+                    f.write(antes)
+        self.addCleanup(volver)
+        with open(ruta, "w", encoding="utf-8") as f:
+            json.dump({**json.loads(antes or "{}"), "servidor": {"tipo": "paper"}}, f)
+
 
 class Llevar(ConMundo):
     def guardar(self, nombre="aldea"):
@@ -55,10 +72,11 @@ class Llevar(ConMundo):
     def dentro(self, archivo="aldea.zip"):
         with zipfile.ZipFile(os.path.join(self.descargas, archivo)) as z:
             self.assertIsNone(z.testzip())
+            self.assertEqual({i.compress_type for i in z.infolist()}, {zipfile.ZIP_DEFLATED})
             return {n: z.read(n) for n in z.namelist()}
 
     def sin_restos(self):
-        self.assertFalse(os.path.exists(self.L.SESION._ruta(self.L.SESION.en_casa("BlockHost", "mundo-para-llevar.zip"))))
+        self.assertEqual([n for n in os.listdir(self.L.SESION._ruta(self.L.SESION.en_casa("BlockHost"))) if "llevar" in n], [])
         self.assertEqual([n for n in os.listdir(self.descargas) if n.endswith(".parcial")], [])
 
     def test_sale_entero_y_sin_la_lista_blanca(self):
@@ -75,6 +93,7 @@ class Llevar(ConMundo):
         self.assertEqual(sorted(os.listdir(self.descargas)), ["aldea (2).zip", "aldea.zip"])
 
     def test_el_nether_de_paper_va_dentro_del_mundo(self):
+        self.ser_paper()
         self.poner("aldea_nether", {"level.dat": b"x", "DIM-1/region/r.0.0.mca": b"fuego"})
         self.poner("aldea_the_end", {"level.dat": b"x", "DIM1/region/r.0.0.mca": b"fin"})
         self.guardar()
@@ -161,15 +180,16 @@ class DesdeOtraPC(unittest.TestCase):
             return self.L.guardar({"nombre": "aldea"})
 
     def test_se_pide_se_baja_y_se_borra_alla(self):
-        self.assertEqual(self.guardar((200, "", b'{"ok": true, "mensaje": "Listo."}'))[0], 0)
-        self.assertEqual(self.pedidos, [("/api/accion", {"tipo": "mundo_empaquetar", "nombre": "aldea"}, "dos"), ("/api/accion", {"tipo": "mundo_empaquetar", "quitar": True}, "dos")])
+        self.assertEqual(self.guardar((200, "", b'{"ok": true, "mensaje": "mundo-para-llevar-0123456789abcdef.zip"}'))[0], 0)
+        self.assertEqual(self.pedidos, [("/api/accion", {"tipo": "mundo_empaquetar", "nombre": "aldea"}, "dos"), ("/api/accion", {"tipo": "mundo_empaquetar", "quitar": "mundo-para-llevar-0123456789abcdef.zip"}, "dos")])
         self.assertEqual(os.listdir(self.descargas), ["aldea.zip"])
 
     def test_si_la_otra_no_puede_dice_por_que(self):
-        for respuesta, frase in (((500, "", b'{"error": "No hay espacio para la copia. Borra respaldos o mundos viejos."}'), "No hay espacio"), ((200, "", b"<html>"), "algo raro"), ((200, "", b"[]"), "algo raro")):
+        for respuesta, frase in (((500, "", b'{"error": "No hay espacio para la copia. Borra respaldos o mundos viejos."}'), "No hay espacio"), ((200, "", b"<html>"), "algo raro"), ((200, "", b"[]"), "algo raro"), ((200, "", b'{"ok": true, "mensaje": "../../x"}'), "algo raro")):
             with self.subTest(frase), self.assertRaisesRegex(RuntimeError, frase):
                 self.guardar(respuesta)
         self.assertEqual(os.listdir(self.descargas), [])
+        self.assertEqual([p for p in self.pedidos if "quitar" in p[1]], [])          # lo de otra PC no se borra
 
 
 class Pantalla(pi.ConNavegador):

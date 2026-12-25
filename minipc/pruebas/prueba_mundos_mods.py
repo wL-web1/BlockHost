@@ -8,6 +8,7 @@ import subprocess
 import sys
 import errno
 import tempfile
+import time
 import unittest
 from unittest import mock
 
@@ -80,6 +81,65 @@ class PruebaMundosMods(unittest.TestCase):
         with open(os.path.join(papelera, hay[0], "level.dat"), encoding="utf-8") as f:
             self.assertEqual(f.read(), "del viejo")
         self.assertEqual(hay[1], "no-es-de-blockhost")
+
+    def _paper(self):
+        """viejo, con su Nether y su End al lado, como los guarda Paper."""
+        self.escribir("config/paper-global.yml", "")
+        os.rename(os.path.join(self.srv, "mods"), os.path.join(self.srv, "plugins"))
+        for r, texto in (("viejo/level.dat", "mundo"), ("viejo_nether/level.dat", "x"), ("viejo_nether/DIM-1/region/a.mca", "fuego"), ("viejo_the_end/level.dat", "x"), ("viejo_the_end/DIM1/region/a.mca", "fin")):
+            self.escribir(r, texto)
+
+    def _tres(self, nombre):
+        res = []
+        for r in (f"{nombre}/level.dat", f"{nombre}_nether/DIM-1/region/a.mca", f"{nombre}_the_end/DIM1/region/a.mca"):
+            ruta = os.path.join(self.srv, r)
+            if os.path.exists(ruta):
+                with open(ruta, encoding="utf-8") as f:
+                    res.append(f.read())
+        return res
+
+    TRES = ["mundo", "fuego", "fin"]
+
+    def test_en_paper_los_tres_son_un_solo_mundo(self):
+        self._paper()
+        d = self.correr("info")
+        self.assertEqual([m["nombre"] for m in d["mundos"]], ["viejo", "world"])
+        self.assertTrue(self.correr("renombrar", "viejo", "casa")["ok"])
+        self.assertEqual((self._tres("viejo"), self._tres("casa")), ([], self.TRES))
+        self.assertTrue(self.correr("duplicar", "casa", "copia")["ok"])
+        self.assertEqual((self._tres("casa"), self._tres("copia")), (self.TRES, self.TRES))
+        self.assertTrue(self.correr("borrar-mundo", "casa")["ok"])
+        self.assertEqual(self._tres("casa"), [])
+        b, = self.correr("info")["borrados"]
+        self.escribir("casa/level.dat", "otro")          # mientras tanto se creo uno con ese nombre
+        r = self.correr("recuperar-mundo", b["id"])
+        self.assertEqual((r["nombre"], self._tres("casa-2"), self._tres("casa")), ("casa-2", self.TRES, ["otro"]))
+        self.assertEqual(self.correr("info")["borrados"], [])
+
+    def test_renombrar_no_se_queda_con_el_nether_de_otro(self):
+        self._paper()
+        self.escribir("casa_nether/DIM-1/region/a.mca", "ajeno")
+        self.assertFalse(self.correr("renombrar", "viejo", "casa")["ok"])
+        self.assertFalse(self.correr("duplicar", "viejo", "casa")["ok"])
+        self.assertEqual(self._tres("viejo"), self.TRES)
+
+    def test_sin_paper_un_mundo_que_termina_en_nether_es_otro_mundo(self):
+        self.escribir("viejo/level.dat", "a")
+        self.escribir("viejo_nether/level.dat", "b")
+        self.escribir("viejo_nether/DIM-1/x", "b")
+        self.assertEqual([m["nombre"] for m in self.correr("info")["mundos"]], ["viejo", "viejo_nether", "world"])
+
+    def test_un_empacado_que_nadie_bajo_se_borra_solo(self):
+        sys.path.insert(0, os.path.dirname(SCRIPT))
+        import perfil
+        p = perfil.Perfil("principal", "", self.casa, "minecraft")
+        os.makedirs(p.datos, exist_ok=True)
+        for n in ("mundo-para-llevar-0123456789abcdef.zip", "mundo-para-llevar-0123456789abcdef.zip.parcial", "mio.zip"):
+            open(os.path.join(p.datos, n), "w").close()
+        perfil.quitar_empacados(p)
+        self.assertEqual(len(os.listdir(p.datos)), 3)          # recien hecho: quizas lo estan bajando
+        perfil.quitar_empacados(p, ahora=time.time() + 86400)
+        self.assertEqual(os.listdir(p.datos), ["mio.zip"])
 
     def test_si_los_datos_estan_en_otro_disco_la_papelera_va_dentro_del_servidor(self):
         sys.path.insert(0, os.path.dirname(SCRIPT))

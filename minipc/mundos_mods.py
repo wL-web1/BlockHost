@@ -36,10 +36,11 @@ BlockDeck - mundos y mods del servidor (lo usa el panel; responde en JSON).
 No reinicia el servidor: eso lo hace el panel. Las ordenes que deshacen algo se pueden repetir: si no hay nada que
 deshacer, contestan que todo esta bien (BlockDeck las repite si se fue la luz a mitad).
 """
-import contextlib, gzip, json, os, re, secrets, shutil, socket, struct, sys, urllib.parse, zipfile
+import contextlib, gzip, json, os, re, secrets, shutil, socket, struct, sys, time, urllib.parse, zipfile
 from datetime import datetime, timedelta
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import aparte  # noqa: E402
 import avance  # noqa: E402
 import enlaces  # noqa: E402
 import extras  # noqa: E402
@@ -183,6 +184,15 @@ def tamano_mb(ruta):
     return round(total / 1048576, 1)
 
 
+def carpetas_de(nombre):
+    """[(terminacion, ruta)] de un mundo: la suya y, en Paper, las de su Nether y su End."""
+    return [(s, os.path.join(SRV, nombre + s)) for s in ("", *aparte.terminaciones(SRV, nombre, TIPO))]
+
+
+def _tamano_mundo(nombre):
+    return round(sum(tamano_mb(r) for _, r in carpetas_de(nombre)), 1)
+
+
 def mundo_activo():
     return leer_props().get("level-name", "world") or "world"
 
@@ -211,13 +221,16 @@ def lista_mods(carpeta):
 def info():
     activo = mundo_activo()
     props = leer_props()
-    mundos = []
-    for n in sorted(os.listdir(SRV)):
+    mundos, hay = [], sorted(os.listdir(SRV))
+    suyas = {n + s for n in hay for s in aparte.terminaciones(SRV, n, TIPO) if os.path.isfile(os.path.join(SRV, n, "level.dat"))}
+    for n in hay:
+        if n in suyas:
+            continue
         r = os.path.join(SRV, n)
         dat = os.path.join(r, "level.dat")
         if os.path.isdir(r) and os.path.isfile(dat):
             dm = datos_mundo(r)
-            mundos.append({"nombre": n, "activo": n == activo, "mb": tamano_mb(r),
+            mundos.append({"nombre": n, "activo": n == activo, "mb": _tamano_mundo(n),
                            "version": dm.get("version", "?"), "tipo": dm.get("tipo", "?"),
                            "modo": dm.get("modo", "?"), "dificultad": dm.get("dificultad", "?"),
                            "jugado": int(os.path.getmtime(dat)), "creado": int(os.stat(r).st_ctime),
@@ -376,9 +389,9 @@ def renombrar(antes, despues):
     a, d = ruta_mundo(antes), ruta_mundo(despues)
     if not os.path.isfile(os.path.join(a, "level.dat")):
         error("Ese mundo no existe.")
-    if os.path.exists(d) or any(n.lower() == despues.lower() for n in os.listdir(SRV)):
-        error(f"Ya existe algo llamado '{despues}'.")
-    os.rename(a, d)
+    if ocupado := aparte.ocupado(SRV, despues):
+        error(f"Ya existe algo llamado '{ocupado}'.")
+    aparte.mover([(r, d + s) for s, r in carpetas_de(antes)])
     salir({"ok": True, "mensaje": f"'{antes}' ahora se llama '{despues}'."})
 
 
@@ -633,11 +646,12 @@ def detalle(nombre):
     if not os.path.isfile(os.path.join(r, "level.dat")):
         error("Ese mundo no existe.")
     # hasta 1.21: DIM-1 / DIM1; desde 26.1: dimensions/minecraft/the_nether / the_end
-    dims = {n: os.path.isdir(os.path.join(r, viejo)) or os.path.isdir(os.path.join(r, "dimensions", "minecraft", nuevo))
+    suyas = aparte.terminaciones(SRV, nombre, TIPO)
+    dims = {n: f"_{nuevo}".replace("_the_nether", "_nether") in suyas or os.path.isdir(os.path.join(r, viejo)) or os.path.isdir(os.path.join(r, "dimensions", "minecraft", nuevo))
             for n, viejo, nuevo in (("nether", "DIM-1", "the_nether"), ("end", "DIM1", "the_end"))}
     jugadores = len([f for f in os.listdir(os.path.join(r, "playerdata")) if f.endswith(".dat")]) \
         if os.path.isdir(os.path.join(r, "playerdata")) else 0
-    salir({"ok": True, "nombre": nombre, "mb": tamano_mb(r), "jugadores_guardados": jugadores,
+    salir({"ok": True, "nombre": nombre, "mb": _tamano_mundo(nombre), "jugadores_guardados": jugadores,
            "dimensiones": dims, **datos_mundo(r)})
 
 
@@ -648,7 +662,13 @@ def borrar_mundo(nombre):
     # un mundo que no se termino de crear solo tiene session.lock
     if not any(os.path.isfile(os.path.join(r, a)) for a in ("level.dat", "session.lock")):
         error("Esa carpeta no es un mundo.")
-    perfil.a_la_papelera(perfil.actual(), r)
+    momento, movidas = int(time.time()), []
+    try:
+        for _, carpeta in reversed(carpetas_de(nombre)):          # el mundo, al final: si algo falla, sigue en la lista
+            movidas.append((carpeta, perfil.a_la_papelera(perfil.actual(), carpeta, momento)))
+    except OSError:
+        aparte.mover([(quedo, carpeta) for carpeta, quedo in movidas])
+        raise
     salir({"ok": True, "mensaje": f"Mundo '{nombre}' borrado. Lo puedes recuperar durante {perfil.DIAS_PAPELERA} días."})
 
 
@@ -656,10 +676,15 @@ def _en_papelera():
     """{id: (nombre, segundos en que se borro, ruta)} de los mundos que todavia se pueden recuperar."""
     res = {}
     for papelera in perfil.actual().papeleras:
-        for n in sorted(os.listdir(papelera)) if os.path.isdir(papelera) else []:
+        try:          # la segunda esta donde escriben los mods: podrian haber dejado un enlace
+            hay = [] if enlaces.es_enlace(papelera) else sorted(os.listdir(papelera))
+        except OSError:
+            continue
+        suyas = {n + s for n in hay for s in aparte.terminaciones(papelera, n, TIPO) if os.path.isfile(os.path.join(papelera, n, "level.dat"))}
+        for n in hay:
             m, ruta = perfil.EN_PAPELERA.match(n), os.path.join(papelera, n)
             nombre = n[m.end():] if m else ""
-            if MUNDO_OK.match(nombre) and not enlaces.es_enlace(ruta) and os.path.isfile(os.path.join(ruta, "level.dat")):
+            if n not in suyas and MUNDO_OK.match(nombre) and not enlaces.es_enlace(ruta) and os.path.isfile(os.path.join(ruta, "level.dat")):
                 res[n] = (nombre, int(m.group(1)), ruta)
     return res
 
@@ -675,11 +700,12 @@ def recuperar(ident):
     nombre, _, ruta = hay
     for i in range(1, 100):
         nuevo = nombre if i == 1 else f"{nombre[:36]}-{i}"
-        if not os.path.lexists(os.path.join(SRV, nuevo)):
+        if not aparte.ocupado(SRV, nuevo):
             break
     else:
         error("Ya hay muchos mundos con ese nombre. Cámbiale el nombre a uno y prueba otra vez.")
-    os.rename(ruta, ruta_mundo(nuevo))
+    papelera, destino = os.path.split(ruta)[0], ruta_mundo(nuevo)
+    aparte.mover([(ruta + s, destino + s) for s in (*aparte.terminaciones(papelera, ident, TIPO), "")])
     salir({"ok": True, "nombre": nuevo, "mensaje": f"Mundo '{nuevo}' recuperado. Toca Jugar para abrirlo."})
 
 
@@ -698,27 +724,31 @@ def duplicar(origen, destino):
     o, d = ruta_mundo(origen), ruta_mundo(destino)
     if not os.path.isfile(os.path.join(o, "level.dat")):
         error("El mundo de origen no existe.")
-    if os.path.exists(d):
-        error(f"Ya existe algo llamado '{destino}'.")
-    if shutil.disk_usage(SRV).free < tamano_mb(o) * 1048576 * 1.2:
+    if ocupado := aparte.ocupado(SRV, destino):
+        error(f"Ya existe algo llamado '{ocupado}'.")
+    if shutil.disk_usage(SRV).free < _tamano_mundo(origen) * 1048576 * 1.2:
         error("No hay espacio para la copia. Borra respaldos o mundos viejos.")
-    medidor = avance.Medidor("mundo", int(tamano_mb(o) * 1048576))
+    medidor = avance.Medidor("mundo", int(_tamano_mundo(origen) * 1048576))
 
     def copiar(de, a):
         extras.copiar_archivo(de, a)
         medidor.suma(os.path.getsize(a))
     import respaldo
-    shutil.rmtree(d + ".copiando", ignore_errors=True)          # de una copia que se corto
+    van = [(r, d + s + ".copiando", d + s) for s, r in reversed(carpetas_de(origen))]          # el mundo, al final: si falta algo, no sale en la lista
+    for _, parcial, _ in van:          # de una copia que se corto
+        shutil.rmtree(parcial, ignore_errors=True)
     try:
         with respaldo.mundo_quieto() if origen == mundo_activo() else contextlib.nullcontext():
-            extras.copiar_carpeta(o, d + ".copiando", copiar, ignore=shutil.ignore_patterns("session.lock"))
-        os.rename(d + ".copiando", d)
+            for de, parcial, _ in van:
+                extras.copiar_carpeta(de, parcial, copiar, ignore=shutil.ignore_patterns("session.lock"))
+        aparte.mover([(parcial, final) for _, parcial, final in van])
     except enlaces.Enlace:
         raise
     except (OSError, RuntimeError) as e:
         error(str(e) if isinstance(e, RuntimeError) else "No se pudo copiar el mundo. " + internet.motivo(e))
     finally:
-        shutil.rmtree(d + ".copiando", ignore_errors=True)
+        for _, parcial, _ in van:
+            shutil.rmtree(parcial, ignore_errors=True)
     salir({"ok": True, "mensaje": f"Copia creada: '{destino}'."})
 
 
