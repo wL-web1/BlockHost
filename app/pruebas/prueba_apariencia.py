@@ -211,7 +211,7 @@ class PruebaPantalla(ConNavegador):
 
 class PruebaElegirIdioma(ConNavegador):
     def nombres(self, g, caja):
-        return g.p.locator(f"{caja} .segmentos.varios .segmento").all_inner_texts()
+        return g.p.locator(f"{caja} .segmentos[aria-label=Idioma] .segmento, {caja} .segmentos[aria-label=Language] .segmento").all_inner_texts()
 
     def test_la_primera_vez_usa_el_de_la_pc(self):
         for idioma, dice in (("es", "Esta PC"), ("en", "This PC"), ("pt", "Este PC")):
@@ -238,7 +238,7 @@ class PruebaElegirIdioma(ConNavegador):
             andar(g, ajuste("letra"))
             self.assertEqual(self.nombres(g, "[data-cat=letra]"), ["Automático", *extraer_textos.lista().values()])
             g.tocar("[data-cat=letra] .segmento[lang=pt]")
-            g.p.wait_for_function("IDIOMAS.actual === 'pt'")
+            g.p.wait_for_function("typeof IDIOMAS !== 'undefined' && IDIOMAS.actual === 'pt'")          # la pagina se vuelve a cargar
             g.quieta()
             self.assertEqual(g.p.locator("[data-cat=letra] .segmento[lang=pt]").get_attribute("aria-pressed"), "true")
             self.assertEqual(g.problemas(), [])

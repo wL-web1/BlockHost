@@ -204,6 +204,14 @@ class PruebaTraer(ConTemas):
                     self.assertEqual(g.p.locator("#avisos .aviso:has-text('Tema puesto'):not(.saliendo)").count(), 1)
                 self.assertEqual(g.p.evaluate("localStorage.getItem('temas')"), None)          # no ocupan lugar
 
+    def test_uno_guardado_en_otro_orden_sigue_puesto(self):
+        """La 1.8.1 guardaba los gustos en otro orden: el tema es el mismo."""
+        with Panel() as p, self.navegador.abrir(p) as g:
+            nombre = g.p.evaluate("""() => { Gustos.poner({ fondo: 'puntos', color: '#3366cc', menuLugar: 'arriba' });
+              const d = Temas.ahora(), alReves = Object.fromEntries(Object.entries(d.gustos).reverse());
+              localStorage.setItem('temas', JSON.stringify([{ nombre: 'El mío', datos: { ...d, gustos: alReves } }])); return (Temas.puesto() || {}).nombre; }""")
+            self.assertEqual(nombre, "El mío")
+
     def test_volver_al_de_antes_otro_dia(self):
         with Panel() as p, self.navegador.abrir(p) as g:
             g.p.evaluate("Gustos.poner({ fondo: 'puntos' })")

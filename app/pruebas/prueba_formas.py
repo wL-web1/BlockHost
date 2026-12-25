@@ -21,7 +21,7 @@ SE_VE = "s => { const e = document.querySelector(s); return !!e && e.checkVisibi
 UN_APAGAR = """() => { const h = document.querySelector('.hero [data-foco=prender-apagar]'), r = h?.getBoundingClientRect();
   return !!(h && h.checkVisibility() && r.bottom <= innerHeight) !== document.querySelector('#accionSrv').checkVisibility(); }"""
 ESPIAR = "() => { window.sonaron = []; Sonidos.sonar = async e => { sonaron.push(e); }; Sonidos.poner({ si: true }); }"
-ESTADOS = "l => { Sonidos.visto = null; sonaron.length = 0; for (const [st, n] of l) Sonidos.estado(st, n); return sonaron.slice(); }"
+ESTADOS = "l => { Sonidos.visto = null; sonaron.length = 0; for (const [st, n, c] of l) Sonidos.estado(st, n, c); return sonaron.slice(); }"
 
 
 def wav(segundos, hz=8000):
@@ -118,8 +118,19 @@ class PruebaFormasDeInicio(ConFormas):
                 g.tocar(f"[data-parte={parte}]")
             self.assertEqual(g.p.evaluate("Gustos.de('partesOcultas')"), ["mineral", "invitar"])
             g.p.evaluate("irA('inicio')")
+            g.p.locator("#accionSrv").wait_for(state="hidden")          # el boton de arriba se va cuando ya se ve el grande
             self.assertEqual([g.p.evaluate(SE_VE, s) for s in (".hero-mineral", "#btnInvitar", ".srv-nombre")], [False, False, True])
             self.assertEqual(g.problemas(), [])
+
+    def test_ocultar_partes_no_quita_editar_ni_lo_grave(self):
+        with Panel() as p, self.navegador.abrir(p) as g:
+            g.p.evaluate("Gustos.poner({ partesOcultas: ['direcciones', 'quienes'] })")
+            for como in ("grande", "lista"):
+                with self.subTest(como):
+                    g.p.evaluate("c => { Gustos.poner({ comoEntrar: c }); const m = PAGINAS.inicio.masDirs.querySelector('details'); if (m) m.open = true; }", como)
+                    self.assertTrue(g.p.evaluate("PAGINAS.inicio.btnEditar.checkVisibility()"))
+            g.p.evaluate("vaciar(PAGINAS.inicio.entranCaja, el('span', { class: 'pill critico' }, 'x'))")
+            self.assertTrue(g.p.evaluate(SE_VE, ".entran .pill.critico"))
 
     def test_cada_parte_de_la_lista_existe_en_inicio(self):
         """Una parte sin su regla en app.css seria un interruptor que no hace nada."""
@@ -240,6 +251,9 @@ class PruebaSonidos(ConFormas):
             for estados, suena in casos:
                 with self.subTest(estados):
                     self.assertEqual(g.p.evaluate(ESTADOS, estados), suena)
+            # lento no trae nombres, y con mucha gente la lista es una muestra: nadie entro
+            self.assertEqual(g.p.evaluate(ESTADOS, [["linea", ["Ana"]], ["lento", []], ["linea", ["Ana"]]]), [])
+            self.assertEqual(g.p.evaluate(ESTADOS, [["linea", ["Ana"], 20], ["linea", ["Beto"], 20], ["linea", ["Caro"], 21]]), ["entra"])
             self.assertEqual(g.p.evaluate("[0, 5, 5, 9].map(n => { sonaron.length = 0; if (!n) Sonidos.ultimoRespaldo = null; Sonidos.respaldo(n); return sonaron.join(); })"), ["", "respaldo", "", "respaldo"])
             g.p.evaluate("Sonidos.poner({ no: ['entra'] })")
             self.assertEqual(g.p.evaluate(ESTADOS, casos[5][0]), [])
@@ -251,6 +265,7 @@ class PruebaSonidos(ConFormas):
             boton = g.p.locator(".barra-sup [data-pieza='arriba/sonido']")
             self.assertEqual(boton.get_attribute("aria-label"), "Silenciar los sonidos")
             self.assertEqual(g.problemas(), [])
+            self.assertEqual(g.p.evaluate("CambiosGusto.atras.length"), 0)          # Deshacer no deja los sonidos puestos y sin su boton
             boton.click()
             self.assertEqual((g.p.evaluate("Sonidos.todo().si"), boton.get_attribute("aria-label")), (False, "Volver a oír los sonidos"))
             g.p.evaluate("Piezas.quitar('arriba', 'sonido'); PanelSonidos.ponerBoton()")          # si la persona lo quito, no vuelve solo

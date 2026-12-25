@@ -28,8 +28,13 @@ Object.assign(Temas, {
     vaciar(this.cajaLista, lista.map((t, i) => el("div", { class: "tema-op" + (i === cual ? " puesto" : "") }, this.previas[i],
       el("div", { class: "fila-item-txt" }, el("b", { "data-no-tr": "" }, this.nombre(t)), el("span", { class: "muted peq" }, t.fabrica ? "Como viene de fábrica, igual que la 1.8" : t.listo ? "Viene con BlockDeck" : t.autor ? el("span", {}, "De", " ", crudo(t.autor)) : "Tuyo")),
       el("div", { class: "pie-cat" }, t.fabrica || t.listo ? null : botonIco("basura", "mini rojo", `${tr("Quitar el tema")}: ${t.nombre}`, () => this.quitar(t)), el("span", { class: "espacio" }),
-        i === cual ? el("span", { class: "pill ok" }, "Puesto") : boton("Usar", null, "gris mini", () => this.usarDeLaLista(t))))));
+        i === cual ? el("span", { class: "pill ok" }, "Puesto") : this.botonUsar(t)))));
     Previas.pedir();
+  },
+  botonUsar(t) {
+    const b = boton("Usar", null, "gris mini", () => this.usarDeLaLista(t));
+    b.setAttribute("aria-label", `${tr("Usar")}: ${this.nombre(t)}`);
+    return b;
   },
   usarDeLaLista(t) {
     try { this.usar(t, { anotarlo: false, suyos: t.fabrica ? { letra: null, movimiento: null, fondoImagen: null } : {} }); }

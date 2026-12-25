@@ -407,7 +407,8 @@ label.ctl:hover, .ctl-boton:hover { border-color: var(--borde-fuerte); }
 .segmentos.varios { flex-wrap: wrap; }
 .segmentos.varios .segmento { flex: 1 0 auto; }
 .segmento:hover { color: var(--texto); }
-.segmento.activo { background: var(--seg-activo); color: var(--texto); box-shadow: var(--sombra-pieza); }
+.segmento.activo { background: var(--seg-activo); color: var(--texto); box-shadow: inset 0 0 0 2px var(--acento), var(--sombra-pieza); }
+.segmento:disabled { color: var(--deshabilitado); cursor: default; }
 .segmento .icono { width: 15px; height: 15px; }
 
 /* pestanas tipo pildora */
@@ -1518,7 +1519,7 @@ body:is([data-encabezado=botones], [data-encabezado=nombre]) .hero-acciones .gru
 [data-encabezado=nombre] .srv-nombre { font-size: var(--t-30); font-weight: var(--p-negrita); color: var(--texto); letter-spacing: -.02em; line-height: var(--i-titulo); }
 [data-encabezado=nombre] .srv-estado { font-size: var(--t-16); letter-spacing: 0; }
 [data-encabezado-lugar=oculto] .hero:not(.grave) { display: none; }
-[data-sin~=mineral] .hero-mineral, [data-sin~=nombre] .srv-nombre-fila, [data-sin~=datos] .srv-datos, [data-sin~=quienes] .entran, [data-sin~=direcciones] .mas-dirs, [data-sin~=invitar] #btnInvitar,
+[data-sin~=mineral] .hero-mineral, [data-sin~=nombre] .srv-nombre-fila, [data-sin~=datos] .srv-datos, [data-sin~=quienes] .entran:not(:has(.pill.critico)), [data-sin~=direcciones] .mas-dirs .lista-dirs, [data-sin~=invitar] #btnInvitar,
 [data-sin~=ver-jugadores] .ver-jugadores, [data-sin~=ver-respaldos] .ver-respaldos, [data-sin~=ver-mundos] .ver-mundos, [data-sin~=ver-ayudantes] .ver-ayudantes { display: none; }
 .inicio-tarjetas > .ctl-boton { width: auto; min-height: 72px; }
 .barritas { display: block; width: 100%; height: 30px; margin-top: var(--e-2); fill: var(--pista-grafica); shape-rendering: crispEdges; }

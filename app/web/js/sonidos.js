@@ -74,16 +74,18 @@ const Sonidos = {
   },
   // ---------------------------------------------------------- cuando
   // lo primero que se lee solo se anota: abrir BlockDeck no suena
-  estado(st, nombres) {
+  // si responde lento no dice quien juega: vale la ultima lista. Con mucha gente la lista es una muestra: tiene que haber mas que antes
+  estado(st, nombres, cuantos = nombres.length) {
     const antes = this.visto, vivo = s => ["linea", "lento"].includes(s);
-    this.visto = { st, nombres: vivo(st) ? nombres : [] };
+    this.visto = st === "lento" && antes ? { ...antes, st } : { st, nombres: vivo(st) ? nombres : [], cuantos: vivo(st) ? cuantos : 0 };
     if (!antes) return;
     if (st !== antes.st) {
       if (st === "caido") return void this.tocar("fallo");
       if (vivo(st) && !vivo(antes.st)) return void this.tocar("prender");
       if (["apagado", "durmiendo"].includes(st) && !["apagado", "durmiendo", "caido"].includes(antes.st)) return void this.tocar("apagar");
     }
-    if (vivo(st) && vivo(antes.st) && nombres.some(n => !antes.nombres.includes(n))) this.tocar("entra");
+    const { nombres: ahora, cuantos: hay } = this.visto, completa = hay <= ahora.length;
+    if (vivo(st) && vivo(antes.st) && (completa || hay > antes.cuantos) && ahora.some(n => !antes.nombres.includes(n))) this.tocar("entra");
   },
   respaldo(ultimo) {
     const antes = this.ultimoRespaldo;

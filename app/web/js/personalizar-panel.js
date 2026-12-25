@@ -17,10 +17,16 @@ function segGustos(clave, etiqueta) {
   Gustos.alCambiar.push(marcar); marcar();
   return control(etiqueta, caja, "div");
 }
+// un boton que se apaga al tocarlo se llevaria el foco del teclado: pasa a Deshacer, que esta siempre arriba
+function apagarSinPerderFoco(b, apagar) {
+  const tenia = document.activeElement === b;
+  b.disabled = apagar;
+  if (tenia && apagar && CambiosGusto.barra) { CambiosGusto.pintar(); [CambiosGusto.btnAtras, CambiosGusto.btnAdelante].find(x => !x.disabled)?.focus(); }
+}
 // "Volver a como venía" de una parte: se apaga cuando ya esta como venia
 function volverGustos(esNormal, volver, texto = "Volver a como venía") {
   const b = boton(texto, "deshacer", "gris", async () => { if (await volver() !== false) decir(tr("Listo: como venía.")); });
-  const marcar = () => { b.disabled = esNormal(); };
+  const marcar = () => apagarSinPerderFoco(b, esNormal());
   Gustos.alCambiar.push(marcar); marcar();
   return b;
 }
@@ -42,7 +48,7 @@ const PiezasPersonalizar = {
   piezas() {
     return {
       colores: { titulo: "Colores", nodos: panelColores(), cargar: async () => Previas.pedir() },
-      formas: { titulo: "Botones, tarjetas y letra", nodos: panelFormas(), cargar: async () => Previas.pedir() },
+      formas: { titulo: "Botones, tarjetas e iconos", nodos: panelFormas(), cargar: async () => Previas.pedir() },
       fondo: { titulo: "Fondo y movimiento", nodos: this.fondo() },
       tarjetas: { nodos: this.tarjetas(), cargar: async () => Previas.pedir() },
       botones: { titulo: "Tus botones", clase: "solo-dueno", nodos: [Temas.cajaRevisar(), ...Botones.panel()], cargar: () => Botones.cargar() },
@@ -54,11 +60,11 @@ const PiezasPersonalizar = {
   // ---------------------------------------------------------- fondo, esquinas, movimiento y ancho
   fondo() {
     const archivo = campoArchivo("image/png,image/jpeg,image/webp,image/gif,image/bmp", "Elegir imagen", "carpeta", (f, b) => this.ponerImagen(f, b));
-    const quitar = botonIco("x", "gris mini", "Quitar la imagen", () => { Gustos.quitarImagen(); decir(tr("Imagen quitada.")); });
+    const quitar = botonIco("x", "gris mini", "Quitar la imagen", () => { Gustos.quitarImagen(); archivo[0].focus(); decir(tr("Imagen quitada.")); });
     const marcar = () => quitar.classList.toggle("oculto", !Gustos.imagen());
     Gustos.alCambiar.push(marcar); marcar();
     return [el("div", { class: "ajustes-rejilla" }, segGustos("fondo", "Fondo"),
-        el("div", { class: "ctl" }, el("span", { class: "ctl-etq" }, el("span", {}, el("b", {}, "Imagen de fondo"), el("span", { class: "muted peq" }, "Hasta 2 MB. Se queda en esta PC."))),
+        el("div", { class: "ctl" }, el("span", { class: "ctl-etq" }, el("span", {}, el("b", {}, "Imagen de fondo"), el("span", { class: "muted peq" }, "Hasta 2 MB. Se queda en esta PC. Con una puesta puedes usar Tu imagen."))),
           el("span", { class: "ctl-valor" }, quitar, ...archivo)),
         segGustos("movimiento", "Movimiento"), segGustos("ancho", "Ancho del contenido")),
       el("p", { class: "muted peq" }, "Menos movimiento apaga las animaciones, igual que en tu sistema."),
@@ -72,8 +78,8 @@ const PiezasPersonalizar = {
   tarjetas() {
     return el("div", { class: "editor" }, Previas.crear("Toca una pieza en el dibujo o en la lista para cambiarla. Si algo falla, tu servidor sale aunque lo ocultes.", { zonas: ["inicio"] }),
       el("div", { class: "columna" }, h3(0, 0, "Piezas de Inicio", el("span", { class: "acciones" }, EditorPiezas.botonAgregar("inicio"))), EditorPiezas.lista("inicio"),
-        h3(0, 0, "Forma de Inicio"), el("div", { class: "columna apretada" }, segGustos("encabezado", "Tu servidor"), segGustos("encabezadoLugar", "Dónde va tu servidor"),
-          segGustos("comoEntrar", "Direcciones"), segGustos("medidas", "Medidas"), segGustos("sepasLugar", "Avisos que solo informan")),
+        h3(0, 0, "Forma de Inicio"), el("div", { class: "columna apretada" }, segGustos("encabezado", "Cómo se ve tu servidor"), segGustos("encabezadoLugar", "Dónde va tu servidor"),
+          segGustos("comoEntrar", "Direcciones"), segGustos("medidas", "Procesador, memoria y disco"), segGustos("sepasLugar", "Avisos que solo informan")),
         masDetalles("Qué se ve en Inicio", this.partes()),
         pieGustos(volverGustos(() => Piezas.esNormal("inicio") && Gustos.esNormal("inicio"), () => { Piezas.volver("inicio"); Gustos.volver("inicio"); }), boton("Ver Inicio", "inicio", "gris", () => irA("inicio")))));
   },
@@ -91,7 +97,7 @@ const PiezasPersonalizar = {
   // ---------------------------------------------------------- menu, barra de arriba y franja de abajo
   barras() {
     const parte = (zona, titulo, ...extra) => el("section", { class: "tarjeta" }, h3(0, 0, titulo, zona === "menu" ? null : el("span", { class: "acciones" }, EditorPiezas.botonAgregar(zona))), ...extra, EditorPiezas.lista(zona));
-    return el("div", { class: "editor" }, Previas.crear("Inicio y Ajustes siempre están en el menú. Lo que ocultes se sigue encontrando con Ctrl+K. Los avisos de calor y sin conexión salen aunque quites la franja.", { zonas: ["menu", "arriba", "abajo"] }),
+    return el("div", { class: "editor" }, Previas.crear("Inicio y Ajustes siempre están en el menú. Lo que ocultes se sigue encontrando con Buscar (Ctrl+K). Los avisos de calor y sin conexión salen aunque quites la franja.", { zonas: ["menu", "arriba", "abajo"] }),
       el("div", { class: "columna" },
         parte("menu", "Menú", segGustos("menuLugar", "Dónde va"), segGustos("menuNombres", "Nombre junto al icono")),
         parte("arriba", "Barra de arriba", el("p", { class: "muted peq" }, "Si no cabe todo, se esconde lo último.")), parte("abajo", "Franja de abajo"),

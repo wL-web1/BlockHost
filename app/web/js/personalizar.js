@@ -47,7 +47,7 @@ const REGLAS_DE_ANTES = {
   franjaOcultas: [[], v => listaDe(v, FRANJA_DE_ANTES) && v.length < FRANJA_DE_ANTES.length, "La franja de abajo necesita al menos un dato."]
 };
 // lo de cada parte de la pantalla, para su boton "Volver a como venía"
-const PARTES_GUSTOS = { apariencia: ["color", "esquinas"], colores: ["colores"], formas: ["botonForma", "botonEsquinas", "tarjeta", "iconos", "tipo", "cursor", ...Object.keys(LISTA_OPCIONES.deslizadores)],
+const PARTES_GUSTOS = { apariencia: ["color", "esquinas", "tipo"], colores: ["colores"], formas: ["botonForma", "botonEsquinas", "tarjeta", "iconos", "cursor", ...Object.keys(LISTA_OPCIONES.deslizadores)],
   inicio: ["encabezado", "encabezadoLugar", "comoEntrar", "medidas", "sepasLugar", "partesOcultas"], sonido: ["sonido"], fondo: ["fondo", "movimiento", "ancho"], menu: ["menuLugar", "menuOrden", "menuOcultas", "menuNombres"] };
 
 // los que van tal cual en un data-... de <body>

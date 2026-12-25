@@ -10,7 +10,7 @@ const PanelSonidos = {
     const filas = EVENTOS_SONIDO.map(e => this.fila(e));
     const marcar = () => {
       const d = Sonidos.todo();
-      si.checked = d.si; volumen.value = d.volumen; dice.textContent = d.volumen + "%";
+      si.checked = d.si; volumen.value = d.volumen; dice.textContent = d.volumen + "%"; volumen.setAttribute("aria-valuetext", dice.textContent);
       filas.forEach(f => f.pintar(d));
     };
     Sonidos.alCambiar.push(marcar); marcar();
@@ -27,7 +27,7 @@ const PanelSonidos = {
   ponerBoton() {
     if (localStorage.getItem("sonidoEnBarra")) return;
     localStorage.setItem("sonidoEnBarra", "1");
-    Piezas.agregar("arriba", "sonido");
+    CambiosGusto.sinAnotar(() => Piezas.agregar("arriba", "sonido"));          // deshacerlo dejaria los sonidos puestos y sin su boton
   },
   fila([evento, nombre, icono]) {
     const si = interruptor(true, { "aria-label": nombre }), cual = el("span", { class: "muted peq" });
@@ -36,7 +36,7 @@ const PanelSonidos = {
       try { await Sonidos.ponerPropio(evento, f); quitarError(b); Sonidos.sonar(evento).catch(() => {}); } catch (e) { errorCampo(b, e.message); }
     });
     elegir.classList.add("mini"); elegir.setAttribute("aria-label", `${tr("Usar el mío")}: ${tr(nombre)}`);
-    const quitar = botonIco("x", "mini gris", `${tr("Quitar mi sonido")}: ${tr(nombre)}`, () => Sonidos.quitarPropio(evento).catch(() => aviso("No se pudo quitar el sonido.", "mal")));
+    const quitar = botonIco("x", "mini gris", `${tr("Quitar mi sonido")}: ${tr(nombre)}`, () => Sonidos.quitarPropio(evento).then(() => elegir.focus()).catch(() => aviso("No se pudo quitar el sonido.", "mal")));
     const oir = boton("Escuchar", "play", "mini gris", () => { Sonidos.sonar(evento).catch(() => aviso("Ese sonido no se pudo abrir.", "mal")); });
     oir.setAttribute("aria-label", `${tr("Escuchar")}: ${tr(nombre)}`);
     return {
@@ -44,7 +44,7 @@ const PanelSonidos = {
       pintar(d) {
         const mio = Sonidos.propios[evento];
         si.checked = !d.no.includes(evento); quitar.classList.toggle("oculto", !mio);
-        vaciar(cual, mio ? crudo(mio.nombre) : "El del paquete");
+        vaciar(cual, mio ? crudo(mio.nombre) : "El que viene con BlockDeck");
       }
     };
   },
@@ -53,7 +53,7 @@ const PanelSonidos = {
       for (const [e] of EVENTOS_SONIDO) if (Sonidos.propios[e]) await Sonidos.quitarPropio(e);
       localStorage.removeItem("sonidos"); Gustos.volver("sonido"); Sonidos.avisar(); decir(tr("Listo: como venía."));
     });
-    const marcar = () => { b.disabled = JSON.stringify(Sonidos.todo()) === JSON.stringify(SONIDO_NORMAL) && !Object.keys(Sonidos.propios).length && Gustos.esNormal("sonido"); };
+    const marcar = () => apagarSinPerderFoco(b, JSON.stringify(Sonidos.todo()) === JSON.stringify(SONIDO_NORMAL) && !Object.keys(Sonidos.propios).length && Gustos.esNormal("sonido"));
     Sonidos.alCambiar.push(marcar); Gustos.alCambiar.push(marcar); marcar();
     return b;
   }

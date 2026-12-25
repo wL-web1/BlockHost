@@ -456,7 +456,7 @@ class Manejador(BaseHTTPRequestHandler):
     def _tema(self, d):
         """Ajustes > Personalizar > Temas: guardar uno en Descargas de esta PC, o revisar uno traido."""
         try:
-            return self._json({"ok": True, **(gustos.guardar(d.get("datos")) if self.path.endswith("guardar") else gustos.revisar(d.get("datos")) or {})})
+            return self._json({"ok": True, **(gustos.guardar(d.get("datos")) if self.path.split("?")[0].endswith("guardar") else gustos.revisar(d.get("datos")) or {})})
         except ValueError as e:
             return self._json({"error": str(e)}, 400)
 

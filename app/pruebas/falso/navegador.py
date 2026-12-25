@@ -7,7 +7,9 @@ import argparse, glob, os, re, sys
 RAIZ = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", ".."))
 CAPTURAS = os.path.join(RAIZ, "capturas")
 TAMANO = (1280, 800)
-CANALES = ("msedge", "chrome", None) if os.name == "nt" else (None, "msedge", "chrome")       # None = el Chromium de "playwright install": en Linux, el Chrome de GitHub se atora
+# en Windows, Chrome antes que Edge: cada Edge sin ventana le deja 6 objetos GDI al Explorador y no los devuelve; con cientos de pruebas se
+# llega a su tope de 10 000 y desaparecen los nombres de las carpetas (medido el 2026-12-24: Edge +6 por arranque, Chrome 0)
+CANALES = ("chrome", "msedge", None) if os.name == "nt" else (None, "msedge", "chrome")       # None = el Chromium de "playwright install": en Linux, el Chrome de GitHub se atora
 # sin tarjeta de video tarda la mitad con muchos a la vez; las demas hacen que la misma pantalla salga igual pixel por pixel
 OPCIONES = ("--disable-gpu", "--disable-partial-raster", "--disable-lcd-text", "--disable-checker-imaging",
             "--run-all-compositor-stages-before-draw", "--force-color-profile=srgb")

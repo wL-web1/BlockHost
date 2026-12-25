@@ -227,7 +227,7 @@ definir("inicio", {
     vaciar(this.datosSrv, partes.map(t => el("span", { class: "muted" }, t)));
     this.cabeza = { cls, txt, prendido, sinBotones, principal: () => deEncender(prendido ? boton("Apagar", "stop", "rojo", () => servicio("minecraft", "stop")) : prender()) };
     this.pintarCabeza();
-    this.pintarGente(est); Sonidos.estado(st, est.nombres || []);
+    this.pintarGente(est); Sonidos.estado(st, est.nombres || [], est.jugadores);
     Entran.pintar(this); Entran.revisar(this);
     // diagnostico: al entrar, cuando cambia el estado y cada 2 min (si hay problema, cada 30 s)
     const firma = st + "|" + (sv.estado || "") + "|" + (sv.reinicios || 0);
@@ -270,7 +270,7 @@ definir("inicio", {
     this.forma = d;
     if (cambio("encabezado")) this.pintarCabeza();
     if (cambio("encabezadoLugar")) this.ponerHero();
-    if (cambio("comoEntrar")) this.pintarDirs();
+    if (cambio("comoEntrar") || antes.partesOcultas.includes("direcciones") !== d.partesOcultas.includes("direcciones")) this.pintarDirs();
     if (cambio("medidas")) Tarjetas.acomodar();
     if (cambio("sepasLugar") && this.d) this.pintarDiag();
   },
@@ -298,13 +298,13 @@ definir("inicio", {
       el("div", { class: "dir-txt" }, el("b", { "data-no-tr": "" }, nombreDir(d)), d.nota ? crudo(notaDir(d), "muted peq") : null),
       el("code", { class: "dir-valor" }, completa(d)), botonCopiar(completa(d)));
     if (this.forma.comoEntrar === "lista") {
-      vaciar(this.dirs, el("div", { class: "lista-dirs" }, lista.map(enFila))); vaciar(this.masDirs, pie(this.btnEditar));
+      vaciar(this.masDirs); vaciar(this.dirs, el("div", { class: "lista-dirs" }, lista.map(enFila)), pie(this.btnEditar));
       Entran.pintar(this); Entran.revisar(this);
       return;
     }
     const primera = Entran.principal(lista), otras = lista.filter(d => d !== primera);
     const abiertas = !!(this.masDirs.firstChild || {}).open;          // se vuelve a pintar sola: lo que estaba abierto sigue abierto
-    const resto = masDetalles(otras.length ? "Más direcciones" : "Cambiar la dirección", el("div", { class: "lista-dirs" }, otras.map(enFila)), pie(this.btnEditar));
+    const resto = masDetalles(otras.length && !this.forma.partesOcultas.includes("direcciones") ? "Más direcciones" : "Cambiar la dirección", el("div", { class: "lista-dirs" }, otras.map(enFila)), pie(this.btnEditar));
     resto.open = abiertas;
     const copiar = boton("Copiar", "copiar", "copiar-ip", () => alPortapapeles(completa(primera), "Copiado: " + completa(primera)));
     copiar.setAttribute("aria-label", `${tr("Copiar")} ${completa(primera)}`);

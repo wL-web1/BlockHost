@@ -28,11 +28,11 @@ const DESLIZADOR_PARTE = { redondeo: 6, borde: 1, sombra: 0, transparencia: 0, a
 function deslizador(clave) {
   const [nombre, minimo, maximo, paso, unidad] = LISTA_OPCIONES.deslizadores[clave];
   const barra = el("input", { type: "range", min: minimo, max: maximo, step: paso, "aria-label": nombre, "data-medida": clave }), dice = el("output", { class: "deslizador-dice" });
-  const quitar = botonIco("x", "mini gris", `${tr("Como el estilo")}: ${tr(nombre)}`, () => { Gustos.poner({ [clave]: "" }); barra.focus(); });
+  const quitar = botonIco("deshacer", "mini gris", `${tr("Dejar sin cambiar")}: ${tr(nombre)}`, () => { Gustos.poner({ [clave]: "" }); barra.focus(); });
   barra.addEventListener("input", () => Gustos.poner({ [clave]: Number(barra.value) }));
   const marcar = () => {
     const v = Gustos.de(clave);
-    barra.value = v === "" ? DESLIZADOR_PARTE[clave] : v; dice.textContent = v === "" ? tr("Como el estilo") : `${v} ${unidad}`; quitar.classList.toggle("no-se-ve", v === "");
+    barra.value = v === "" ? DESLIZADOR_PARTE[clave] : v; dice.textContent = v === "" ? tr("Sin cambiar") : `${v} ${unidad}`; barra.setAttribute("aria-valuetext", dice.textContent); quitar.classList.toggle("no-se-ve", v === "");
   };
   Gustos.alCambiar.push(marcar); marcar();
   return control(nombre, el("span", { class: "deslizador" }, barra, dice, quitar), "div");
@@ -40,6 +40,6 @@ function deslizador(clave) {
 
 const panelFormas = () => el("div", { class: "editor" }, Previas.crear(), el("div", { class: "columna" },
   el("div", { class: "columna apretada" }, segGustos("botonForma", "Botones"), segGustos("botonEsquinas", "Esquinas de los botones"), segGustos("tarjeta", "Tarjetas"),
-    segGustos("iconos", "Iconos"), segGustos("tipo", "Letra"), segGustos("cursor", "Cursor")),
+    segGustos("iconos", "Iconos"), segGustos("cursor", "Cursor")),
   el("h4", {}, "A tu medida"), el("div", { class: "columna apretada" }, Object.keys(LISTA_OPCIONES.deslizadores).map(deslizador)),
   pieGustos(volverGustos(() => Gustos.esNormal("formas"), () => Gustos.volver("formas")))));

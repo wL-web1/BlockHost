@@ -79,12 +79,13 @@ const muestraApariencia = () => el("section", { class: "tarjeta" },
   el("div", { class: "barra-p", "aria-hidden": "true" }, el("i", { p: 60 })));
 function panelApariencia(tema) {
   const volver = boton("Volver a como venía", "deshacer", "gris", () => Apariencia.volver());
-  const marcar = () => { volver.disabled = Apariencia.esNormal(); };
+  const marcar = () => apagarSinPerderFoco(volver, Apariencia.esNormal());
   Apariencia.alCambiar.push(marcar); Gustos.alCambiar.push(marcar); marcar();
   const soloCielo = c => { c.classList.add("solo-cielo"); return c; };          // en el nuevo no hay brillo, y sus esquinas ya son rectas
-  return [el("div", { class: "ajustes-rejilla" }, control("Tema", tema, "div"), control("Idioma / Language", selectorIdioma(), "div"),
+  const aLoAncho = c => { c.classList.add("ancho"); return c; };
+  return [el("div", { class: "ajustes-rejilla" }, control("Claro u oscuro", tema, "div"), control("Idioma / Language", selectorIdioma(), "div"),
       grupoApariencia("letra", "Tamaño de letra"), grupoApariencia("espacio", "Densidad"),
-      soloCielo(grupoApariencia("aero", "Brillo y cielo")), soloCielo(segGustos("esquinas", "Esquinas")), grupoApariencia("acento", "Color")),
+      soloCielo(grupoApariencia("aero", "Brillo y cielo")), soloCielo(segGustos("esquinas", "Esquinas")), aLoAncho(segGustos("tipo", "Tipo de letra")), grupoApariencia("acento", "Color principal")),
     muestraApariencia(),
     el("p", { class: "muted peq" }, `Automático usa el idioma de esta PC (${IDIOMAS.nombres[IDIOMAS.delDispositivo()]}).`),
     pieGustos(volver)];

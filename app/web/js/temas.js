@@ -72,7 +72,7 @@ const Temas = {
   ahora() { return this.datosDe({ apariencia: Object.fromEntries(CLAVES_TEMA_APARIENCIA.map(c => [c, Apariencia.de(c)])), gustos: Gustos.todos(), piezas: Piezas.leer(), imagen: Gustos.imagen() }); },
   fabrica() { return { nombre: TEMA_FABRICA, fabrica: true, datos: this.datosDe({}) }; },
   listos() {
-    const suyo = Object.fromEntries(["menuLugar", "menuOrden", "menuOcultas", "menuNombres", "ancho"].map(k => [k, Gustos.de(k)])), piezas = Piezas.leer();
+    const suyo = Object.fromEntries(["menuLugar", "menuOrden", "menuOcultas", "menuNombres", "ancho", "sonido"].map(k => [k, Gustos.de(k)])), piezas = Piezas.leer();
     return [...TEMAS_LISTOS.map(t => [...t, piezas]), ...TEMAS_DE_ANTES.map(([nombre, apariencia, gustos, suyas]) => [nombre, apariencia, gustos, { arriba: piezas.arriba, ...suyas }])]
       .map(([nombre, apariencia, gustos, puestas]) => ({ nombre, listo: true, datos: this.datosDe({ apariencia, gustos: { ...suyo, ...gustos }, piezas: puestas }) }));
   },
@@ -82,7 +82,7 @@ const Temas = {
     const l = this.leerGuardado("temas");
     return [this.fabrica(), ...(Array.isArray(l) ? l.filter(t => esObjeto(t) && esObjeto(t.datos) && !problemasTema(this.archivo(t)).length) : []), ...this.listos()];
   },
-  puesto() { const a = JSON.stringify(this.ahora()); return this.lista().find(t => JSON.stringify(t.datos) === a); },
+  puesto() { const a = JSON.stringify(this.ahora()); return this.lista().find(t => JSON.stringify(this.datosDe(t.datos)) === a); },          // uno guardado con otra version trae otro orden
   // con la version mas vieja que lo entiende: asi una PC con la 1.8 puede usar los que no llevan nada nuevo
   versionDe({ gustos = {} }) {
     const { claves, valores } = LISTA_OPCIONES.nuevo;
@@ -188,10 +188,12 @@ const Temas = {
   },
   queTrae(t) {
     const g = t.datos.gustos, a = t.datos.apariencia, lugar = { arriba: "El menú va arriba", abajo: "El menú va abajo" }[g.menuLugar], ocultas = (g.menuOcultas || []).length;
+    const partes = (g.partesOcultas || []).length + (g.encabezadoLugar === "oculto" ? 1 : 0);
     const linea = (icono, texto, clase) => el("li", { class: clase || null }, ico(icono), el("span", {}, texto));
     return el("ul", { class: "trae-tema" },
       g.colores || g.color || a.acento || a.estilo ? linea("pincel", "Sus colores") : null,
       lugar ? linea("lista", lugar) : null, ocultas ? linea("lista", ocultas === 1 ? "Quita una sección del menú" : `Quita ${ocultas} secciones del menú`) : null,
+      partes ? linea("ojo", partes === 1 ? "Oculta una parte de Inicio" : `Oculta ${partes} partes de Inicio`) : null,
       linea("inicio", `Piezas en Inicio: ${Piezas.leer(t.datos.piezas).inicio.length}`),
       t.datos.imagen ? linea("ojo", "Una imagen de fondo") : null,
       t.botones.length ? linea("alerta", !soyDueno() ? "Trae botones con comandos: no se ponen, eso es del dueño" : t.botones.length === 1 ? "1 botón con un comando: llega apagado y lo revisas" : `${t.botones.length} botones con comandos: llegan apagados y los revisas uno por uno`, "ojo") : null,

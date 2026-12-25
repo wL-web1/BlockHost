@@ -27,6 +27,11 @@ const CambiosGusto = {
     this.atras = [...this.atras, this.ahora].slice(-CAMBIOS_MAX); this.adelante = []; this.ahora = foto;
     this.pintar();
   },
+  // un cambio que hace BlockDeck y no la persona: no cuenta para Deshacer
+  sinAnotar(hacer) {
+    this.anotar(); hacer(); clearTimeout(this.reloj);
+    this.ahora = this.foto(); this.pintar();
+  },
   deshacer() { this.anotar(); if (this.atras.length) this.mover("atras", "adelante", "Cambio deshecho."); },
   rehacer() { this.anotar(); if (this.adelante.length) this.mover("adelante", "atras", "Cambio hecho otra vez."); },
   mover(de, a, dice) {

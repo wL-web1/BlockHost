@@ -6,7 +6,7 @@ const COLOR_MINIMO = 4.5, COLOR_ICONO = 3, COLOR_PASO = .02, COLOR_LETRA_ARRIBA 
 const BLANCO = [255, 255, 255], NEGRO = [0, 0, 0];
 // (id, nombre, para que es, token de donde sale lo de fabrica)
 const ROLES_COLOR = [["fondo", "Fondo", "Detrás de todo", "--fondo"], ["tarjetas", "Tarjetas", "Tarjetas, menú y barras", "--sup"], ["texto", "Texto", "Títulos y letra", "--texto"],
-  ["acento", "Principal", "Botones y lo que está elegido", "--acento"], ["ok", "Bien", "Prendido y conectado", "--ok"], ["aviso", "Cuidado", "Algo que conviene mirar", "--aviso"],
+  ["acento", "Color principal", "Botones y lo que está elegido", "--acento"], ["ok", "Bien", "Prendido y conectado", "--ok"], ["aviso", "Cuidado", "Algo que conviene mirar", "--aviso"],
   ["peligro", "Peligro", "Apagar, borrar y fallos", "--peligro"]];
 // cuanto contraste le tiene que quedar al blanco (oscuro) o al negro (claro) sobre un fondo: deja lugar para que los demas colores se distingan
 const FONDO_MINIMO = { oscuro: 9, claro: 12 };
