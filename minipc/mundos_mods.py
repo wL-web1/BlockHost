@@ -7,6 +7,7 @@ BlockDeck - mundos y mods del servidor (lo usa el panel; responde en JSON).
   props-ver CLAVE ...           valor tal como esta en el archivo (lo que despues recibe props-volver)
   props-volver JSON             pone los valores de antes tal como estaban (null = esa linea no existia)
   borrar-mundo NOMBRE           borra un mundo que NO es el activo (queda una semana en la papelera, ver perfil.py)
+  recuperar-mundo ID            lo saca de la papelera (ID: como sale en `borrados` de info). Si su nombre ya esta en uso, le pone otro
   quitar-mundo-nuevo NOMBRE     deshace la creacion de un mundo: lo borra solo si nadie ha jugado en el
   duplicar ORIGEN DESTINO       copia un mundo (con --avance cuenta por donde va, ver avance.py)
   renombrar ANTES DESPUES       cambia el nombre de la carpeta de un mundo (el panel apaga el servidor si es el activo)
@@ -235,7 +236,7 @@ def info():
     du = shutil.disk_usage(SRV)
     ajustes = {k: texto_de_java(props[k]) for k in AJUSTES if k in props}
     salir({"ok": True, "mundo_activo": activo, "mundos": mundos, "ajustes": ajustes,
-           "semilla": props.get("level-seed", ""), "tipo": props.get("level-type", ""),
+           "semilla": props.get("level-seed", ""), "tipo": props.get("level-type", ""), "borrados": borrados(),
            "mods": activos, "desactivados": lista_mods(APAGADOS), "respaldos_mods": respaldos[:10],
            "tipo_servidor": TIPO, "usa": extras.que_usa(TIPO), "loader": version_loader() if TIPO == "fabric" else None, "carpetas": [n for n in os.listdir(SRV) if os.path.isdir(os.path.join(SRV, n))],
            "disco_libre_mb": du.free // 1048576, "disco_total_mb": du.total // 1048576, "version": VERSION_MC})
@@ -648,7 +649,38 @@ def borrar_mundo(nombre):
     if not any(os.path.isfile(os.path.join(r, a)) for a in ("level.dat", "session.lock")):
         error("Esa carpeta no es un mundo.")
     perfil.a_la_papelera(perfil.actual(), r)
-    salir({"ok": True, "mensaje": f"Mundo '{nombre}' borrado."})
+    salir({"ok": True, "mensaje": f"Mundo '{nombre}' borrado. Lo puedes recuperar durante {perfil.DIAS_PAPELERA} días."})
+
+
+def _en_papelera():
+    """{id: (nombre, segundos en que se borro, ruta)} de los mundos que todavia se pueden recuperar."""
+    res = {}
+    for papelera in perfil.actual().papeleras:
+        for n in sorted(os.listdir(papelera)) if os.path.isdir(papelera) else []:
+            m, ruta = perfil.EN_PAPELERA.match(n), os.path.join(papelera, n)
+            nombre = n[m.end():] if m else ""
+            if MUNDO_OK.match(nombre) and not enlaces.es_enlace(ruta) and os.path.isfile(os.path.join(ruta, "level.dat")):
+                res[n] = (nombre, int(m.group(1)), ruta)
+    return res
+
+
+def borrados():
+    return sorted(({"id": i, "nombre": n, "borrado": t, "hasta": t + perfil.DIAS_PAPELERA * 86400, "mb": tamano_mb(r)} for i, (n, t, r) in _en_papelera().items()), key=lambda b: -b["borrado"])
+
+
+def recuperar(ident):
+    hay = _en_papelera().get(ident)
+    if not hay:
+        error("Ese mundo ya no se puede recuperar. Mira si está en un respaldo.")
+    nombre, _, ruta = hay
+    for i in range(1, 100):
+        nuevo = nombre if i == 1 else f"{nombre[:36]}-{i}"
+        if not os.path.lexists(os.path.join(SRV, nuevo)):
+            break
+    else:
+        error("Ya hay muchos mundos con ese nombre. Cámbiale el nombre a uno y prueba otra vez.")
+    os.rename(ruta, ruta_mundo(nuevo))
+    salir({"ok": True, "nombre": nuevo, "mensaje": f"Mundo '{nuevo}' recuperado. Toca Jugar para abrirlo."})
 
 
 def quitar_mundo_nuevo(nombre):
@@ -1029,6 +1061,8 @@ def main():
         clave_consola()
     elif orden == "borrar-mundo" and len(a) == 2:
         borrar_mundo(a[1])
+    elif orden == "recuperar-mundo" and len(a) == 2:
+        recuperar(a[1])
     elif orden == "quitar-mundo-nuevo" and len(a) == 2:
         quitar_mundo_nuevo(a[1])
     elif orden == "duplicar" and len(a) == 3:

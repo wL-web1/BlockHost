@@ -431,7 +431,7 @@ ACCIONES = {
     "nombre_mensajes": _hacer_nombre_mensajes,
 }
 DEL_MUNDO = ("mundo_", "mod_", "mods_", "ajustes_", "pendientes_", "lista_mundo", "loader_", "icono_", "memoria_", "bedrock")
-CON_TURNO = ("mundo_borrar", "mundo_duplicar", "mod_borrar", "mundo_renombrar", "lista_mundo")
+CON_TURNO = ("mundo_borrar", "mundo_recuperar", "mundo_duplicar", "mod_borrar", "mundo_renombrar", "lista_mundo")
 
 
 def _de_mundos_o_mods(tipo, d):

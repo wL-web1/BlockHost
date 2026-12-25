@@ -56,7 +56,7 @@ SIN_SESION = ("/api/ping", "/api/sesion", "/api/actualizacion", "/api/proyecto",
               "/api/prender", "/api/pendientes", "/api/cabeza", "/api/imagen", "/api/abrir_descargas", "/api/abrir_guia", "/api/abrir_privada", "/api/reporte")
 ACCIONES = {*S.ACCIONES_VARIOS, "servicio", "whitelist", "rol", "modo_jugador", "rcon", "mensaje", "expulsar", "teleport", "respaldo_ahora", "borrar_respaldo",
             "copiar_respaldo", "restaurar", "opciones_respaldos", "lugares_respaldos", "opciones_windows", "firewall_windows", "despertador", "seguir_despierto", "horarios", "puerto_bedrock", "abrir_guia_consolas", "aceptar_eula", "energia", "matar", "prioridad",
-            "regla", "arreglar", "password", "nombre_mensajes", "ajustes_vivo", "lista_mundo", "mundo_renombrar", "mundo_borrar", "mundo_duplicar", "mundo_a_esta_pc", "mundo_traer", "datapack_agregar", "datapack_estado", "datapack_quitar", "preparar_mundo", "archivo_guardar", "archivo_deshacer",
+            "regla", "arreglar", "password", "nombre_mensajes", "ajustes_vivo", "lista_mundo", "mundo_renombrar", "mundo_borrar", "mundo_duplicar", "mundo_a_esta_pc", "mundo_recuperar", "mundo_traer", "datapack_agregar", "datapack_estado", "datapack_quitar", "preparar_mundo", "archivo_guardar", "archivo_deshacer",
             "mod_borrar", "mods_actualizar", "reparar_java", "tunel_instalar", "pendientes_aplicar", "pendientes_quitar", "instalar_servidor", "cambiar_version", "abrir_pagina_blockhost", "reiniciar_actualizacion", "actualizar_solo", "descargar_actualizacion", "paso", "abrir_tunel",
             "afuera_permiso", "nombre_fijo", "abrir_nombre_fijo", "boton", "botones_guardar", "mods_jugador", "avisos_guardar", "avisos_probar",
             *S.CON_REINICIO}
@@ -255,6 +255,7 @@ class Panel:
         self.registro, self.problemas = registro, problemas          # para que el diagnostico diga otra cosa
         self.mods, self.apagados = ([], []) if vacio or tipo == "vanilla" else _plugins() if tipo == "paper" else _mods()
         self.mundos = [] if vacio else _mundos()
+        self.borrados = [] if vacio else [{"id": f"{AHORA - DIA}-aventura", "nombre": "aventura", "borrado": AHORA - DIA, "hasta": AHORA + 6 * DIA, "mb": 412.7}]
         self.archivos, self.copias = dict(ARCHIVOS), {}
         self.datapacks = {} if vacio else {"world": _datapacks()}
         self.ajustes = {k: "" if k.startswith("resource") and vacio else v for k, v in AJUSTES.items()}
@@ -496,7 +497,7 @@ class Panel:
 
     def ver_mundos(self, d):
         return {"ok": True, "mundo_activo": next((m["nombre"] for m in self.mundos if m["activo"]), "world"), "mundos": self.mundos, "ajustes": self.ajustes,
-                "semilla": "", "tipo": "minecraft:normal", "mods": self.mods, "desactivados": self.apagados,
+                "semilla": "", "tipo": "minecraft:normal", "borrados": self.borrados, "mods": self.mods, "desactivados": self.apagados,
                 "respaldos_mods": [] if self.vacio else ["mods-respaldo-20260110-2115", "mods-respaldo-20251228-1030"], "loader": "0.16.9" if self.tipo == "fabric" else None,
                 "tipo_servidor": self.tipo, "usa": {"paper": "plugins", "vanilla": ""}.get(self.tipo, "mods"), "disco_libre_mb": 191795, "disco_total_mb": 523264, "version": MC}
 

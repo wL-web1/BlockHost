@@ -34,14 +34,14 @@ const sino = v => v === true || v === "true" || v === "1" ? "Sí" : v === false 
 definir("mundos", {
   cada: null,
   crear(r) {
-    this.estado = el("div"); this.resumen = el("div", { class: "resumen-linea" }); this.tabla = el("div");
+    this.estado = el("div"); this.resumen = el("div", { class: "resumen-linea" }); this.tabla = el("div"); this.borrados = el("div");
     this.salida = nuevaSalida();
     const ay = ayuda("Solo se juega un mundo a la vez. Los demás quedan guardados y puedes volver cuando quieras. Cada mundo tiene su lista blanca, sus casas y sus inventarios. Los operadores y los mods son los mismos en todos.");
     vaciar(r, barraPag(this.resumen, el("span", { class: "espacio" }), ay.boton,
         botonIco("reiniciar", "gris", "Actualizar", () => programar()),
         Modpacks.puedeArchivo() ? boton("Traer mundo", "carpeta", "gris pide-mundos", () => Traer.mundo(this)) : null,
         boton("Crear mundo", "mas", "pide-mundos", () => this.nuevo())),
-      ay.texto, this.estado, this.tabla, this.preparar = Preparar.panel(this),
+      ay.texto, this.estado, this.tabla, this.borrados, this.preparar = Preparar.panel(this),
       resultado(this.salida));
   },
   async detalles(m) {
@@ -120,6 +120,18 @@ definir("mundos", {
           ["descarga", "Guardar en esta PC", "Un .zip para compartirlo o llevarlo a otra PC", "solo-dueno", () => this.llevar(m)],
           m.activo ? null : ["basura", "Borrar mundo", "Te pregunta antes", "peligro solo-dueno", () => this.borrar(m)]])))),
       ["terreno", "Aquí falta un mundo", "Crea uno normal, plano o con la semilla que quieras.", boton("Crear el primero", "mas", "mini pide-mundos", () => this.nuevo())], "c-mundo"));
+    this.pintarBorrados(d.borrados || []);
+  },
+  // BlockDeck los guarda una semana; una PC con uno de antes no los dice
+  pintarBorrados(lista) {
+    const faltan = b => { const d = Math.max(1, Math.ceil((b.hasta - Date.now() / 1000) / 86400)); return d === 1 ? "Se borra del todo en 1 día" : `Se borra del todo en ${d} días`; };
+    vaciar(this.borrados, lista.length ? masDetalles(`Mundos borrados (${lista.length})`, el("div", { class: "lista-filas" }, lista.map(b => el("div", { class: "fila-item" },
+      el("div", { class: "fila-item-txt" }, el("b", { class: "tal-cual", "data-no-tr": "" }, b.nombre), el("span", { class: "muted peq" }, `${tr(faltan(b))} · ${mbTxt(b.mb)}`)),
+      boton("Recuperar", "deshacer", "mini gris solo-dueno", () => this.recuperar(b)))))) : null);
+    this.borrados.classList.toggle("oculto", !lista.length);
+  },
+  async recuperar(b) {
+    await operacionLarga(this, `Recuperando "${b.nombre}"...`, { tipo: "mundo_recuperar", id: b.id });
   },
   async nuevo() {
     const nombre = el("input", { type: "text", placeholder: "ej: survival2", maxlength: 40 });
@@ -163,10 +175,10 @@ definir("mundos", {
   async borrar(m) {
     const inp = el("input", { type: "text", placeholder: m.nombre });
     const ok = await modal([orbe("alerta", "rojo"), "Borrar mundo"], el("div", {},
-      el("p", {}, `Se borrará para siempre el mundo "${m.nombre}" (${mbTxt(m.mb)}) con todo lo construido en él.`),
-      el("p", { class: "muted peq" }, "Si se jugó en los últimos 7 días, todavía está en los respaldos diarios."),
+      el("p", {}, `Se borrará el mundo "${m.nombre}" (${mbTxt(m.mb)}) con todo lo construido en él.`),
+      el("p", { class: "muted peq" }, "Lo puedes recuperar durante 7 días en Mundos borrados. Después se borra del todo."),
       el("div", { class: "campo separado" }, el("label", {}, `Escribe ${m.nombre} para confirmar`), inp)),
-      [{ texto: "Cancelar", clase: "gris", valor: false }, { texto: "Borrar para siempre", clase: "rojo", icono: "basura", valor: true,
+      [{ texto: "Cancelar", clase: "gris", valor: false }, { texto: "Borrar mundo", clase: "rojo", icono: "basura", valor: true,
         revisar: () => inp.value.trim() === m.nombre ? null : [inp, `Escribe ${m.nombre} para confirmar`] }]);
     if (!ok) return;
     await operacionLarga(this, `Borrando "${m.nombre}"...`, { tipo: "mundo_borrar", nombre: m.nombre });

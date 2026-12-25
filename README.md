@@ -13,7 +13,7 @@ Antes se llamaba BlockHost. Si ya lo usabas, tus servidores, ajustes, respaldos 
 - Jugadores: lista blanca, operadores, expulsar o banear, modo de juego
 - Ayudantes: da acceso a otras personas, desde tu casa o desde otra (con Tailscale), elige qué puede hacer cada una y mira quién hizo qué
 - Contenido: buscar e instalar mods y texturas de Modrinth. Si el servidor no arranca, el cambio se deshace solo
-- Mundos: crear, cambiar, copiar y ajustar las reglas del juego
+- Mundos: crear, traer, cambiar, copiar y ajustar las reglas del juego. Guarda cualquiera en un .zip para compartirlo, y recupera uno borrado hasta 7 días después
 - Respaldos diarios del mundo, en varios lugares a la vez (USB, otro disco, disco de red, la carpeta de Google Drive, OneDrive o Dropbox, Nextcloud, SFTP o S3), y restaurar con un clic. Antes de cambiar de versión o de tipo de servidor siempre se hace una copia
 - "¿Qué pasó?": explica en español por qué se cayó el servidor y ofrece un botón para arreglarlo
 - Vigilante: si el servidor se cae, lo vuelve a prender, con un freno para no quedar en bucle

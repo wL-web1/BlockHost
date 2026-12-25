@@ -32,6 +32,7 @@ from sesiones import SESION, _winsrv
 # Varios cambios pendientes se aplican juntos con UN solo reinicio. Si el servidor no prende, se deshace todo.
 PENDIENTES_F = os.path.join(DATOS, "pendientes.json")
 PEND_LOCK = threading.Lock()
+BORRADO_OK = re.compile(r"\d{10}-[A-Za-z0-9_\-]{1,40}")          # un mundo en la papelera (minipc/perfil.py)
 CON_REINICIO = ("mundo_crear", "mundo_cambiar", "mundo_renombrar_activo", "ajustes_servidor", "ajustes_todos",
                 "mod_estado", "mods_apagar", "mod_instalar", "mods_actualizar", "mods_restaurar", "loader_actualizar", "icono_servidor", "memoria_servidor", "bedrock")
 # cambios que pueden impedir que el servidor prenda: si falla el arranque, se prueba sin ellos
@@ -610,6 +611,13 @@ def accion_mundos_mods_simple(tipo, d):
             raise ValueError("Ese mundo no es válido. Elige otro de la lista.")
         r = _gm("borrar-mundo", nombre, timeout=300)
         anotar(f"MUNDO BORRADO '{nombre}'")
+        return 0, r["mensaje"]
+    if tipo == "mundo_recuperar":
+        ident = d.get("id")
+        if not (isinstance(ident, str) and BORRADO_OK.fullmatch(ident)):
+            raise ValueError("Ese mundo no es válido. Elige otro de la lista.")
+        r = _gm("recuperar-mundo", ident, timeout=300)
+        anotar(f"mundo recuperado '{r['nombre']}'")
         return 0, r["mensaje"]
     if tipo == "mundo_duplicar":
         origen, destino = d.get("origen"), d.get("destino")

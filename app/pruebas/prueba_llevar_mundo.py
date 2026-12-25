@@ -22,7 +22,7 @@ from prueba_traer import nivel  # noqa: E402
 MUNDO = {"level.dat": nivel(), "region/r.0.0.mca": b"tierra" * 5000, "playerdata/a.dat": b"ana", "session.lock": b"x", "novamc-lista-blanca.json": b"[]"}
 
 
-class Llevar(unittest.TestCase):
+class ConMundo(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.casa = Casa()
@@ -47,6 +47,8 @@ class Llevar(unittest.TestCase):
             with open(ruta, "wb") as f:
                 f.write(datos)
 
+
+class Llevar(ConMundo):
     def guardar(self, nombre="aldea"):
         return self.S.accion({"tipo": "mundo_a_esta_pc", "nombre": nombre})
 
@@ -105,6 +107,38 @@ class Llevar(unittest.TestCase):
         self.sin_restos()
 
 
+class Recuperar(ConMundo):
+    """Un mundo borrado se queda una semana y vuelve entero."""
+
+    def borrados(self):
+        return self.S._gm("info")["borrados"]
+
+    def test_vuelve_con_su_nombre_y_deja_de_estar_borrado(self):
+        codigo, msg = self.S.accion({"tipo": "mundo_borrar", "nombre": "aldea"})
+        self.assertIn("recuperar durante 7 días", msg)
+        b, = [x for x in self.borrados() if x["nombre"] == "aldea"]
+        self.assertFalse(os.path.exists(self.casa.ruta("aldea")))
+        self.assertEqual(self.S.accion({"tipo": "mundo_recuperar", "id": b["id"]})[0], 0)
+        with open(self.casa.ruta("aldea", "region", "r.0.0.mca"), "rb") as f:
+            self.assertEqual(f.read(), MUNDO["region/r.0.0.mca"])
+        self.assertEqual([x for x in self.borrados() if x["nombre"] == "aldea"], [])
+        with self.assertRaisesRegex(RuntimeError, "ya no se puede recuperar"):
+            self.S.accion({"tipo": "mundo_recuperar", "id": b["id"]})
+
+    def test_si_el_nombre_ya_se_usa_no_pisa_al_otro(self):
+        self.addCleanup(shutil.rmtree, self.casa.ruta("aldea-2"), True)
+        self.S.accion({"tipo": "mundo_borrar", "nombre": "aldea"})
+        self.poner("aldea", {"level.dat": nivel(), "nuevo.txt": b"otro"})
+        b, = [x for x in self.borrados() if x["nombre"] == "aldea"]
+        self.assertIn("aldea-2", self.S.accion({"tipo": "mundo_recuperar", "id": b["id"]})[1])
+        self.assertTrue(os.path.exists(self.casa.ruta("aldea", "nuevo.txt")) and os.path.exists(self.casa.ruta("aldea-2", "region", "r.0.0.mca")))
+
+    def test_un_id_raro_no_sale_de_la_papelera(self):
+        for malo in ("../world", "1700000000-../../x", "", None, "world"):
+            with self.subTest(malo), self.assertRaises(ValueError):
+                self.S.accion({"tipo": "mundo_recuperar", "id": malo})
+
+
 class DesdeOtraPC(unittest.TestCase):
     """Con codigo, lo junta la otra PC y lo baja esta."""
 
@@ -146,6 +180,15 @@ class Pantalla(pi.ConNavegador):
             g.p.wait_for_function("() => !document.querySelector('.ocupado')")
             pedido, = p.enviadas("/api/accion")
             self.assertEqual(pedido["tipo"], "mundo_a_esta_pc")
+            self.assertEqual(g.problemas(), [])
+
+    def test_recuperar_un_mundo_borrado(self):
+        with Panel() as p, self.navegador.abrir(p) as g:
+            pi.andar(g, (pi.menu("mundo"), "summary:has-text('Mundos borrados (1)')"))
+            g.p.locator("#pag-mundos .fila-item", has_text="Se borra del todo en").wait_for()
+            g.tocar("#pag-mundos .btn:has-text('Recuperar')")
+            g.p.wait_for_function("() => !document.querySelector('.ocupado')")
+            self.assertEqual(p.enviadas("/api/accion"), [{"tipo": "mundo_recuperar", "id": p.borrados[0]["id"]}])
             self.assertEqual(g.problemas(), [])
 
 
