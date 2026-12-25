@@ -1412,7 +1412,8 @@ body[data-tipo=bloques] { --fuente: "Jersey 20", "Segoe UI", system-ui, sans-ser
 /* Deshacer y Rehacer: junto a las pestañas, siempre a la vista mientras se baja */
 .barra-gustos { position: sticky; top: 0; z-index: 3; padding-block: var(--e-2); background: var(--fondo); box-shadow: 0 calc(-1 * var(--e-2)) 0 var(--fondo); }
 .vista-cat[data-grupo=apariencia] .editor > .previa { top: 64px; }
-.vista-cat[data-grupo=apariencia] > .pieza { scroll-margin-top: 64px; }
+/* al llegar con el teclado, nada queda tapado por las pestañas fijas */
+.vista-cat[data-grupo=apariencia] :is(.pieza, li, button, input, select, summary) { scroll-margin-top: 64px; }
 .barra-gustos .cambios-gusto { margin-left: auto; }
 /* cursores de bloques: dibujos propios, en /cursores */
 [data-cursor=bloques] { cursor: url("/cursores/flecha.svg") 2 2, auto; }

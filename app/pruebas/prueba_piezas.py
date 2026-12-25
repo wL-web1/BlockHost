@@ -25,6 +25,17 @@ def fila(zona, pieza):
     return f"[data-zona={zona}] [data-id={pieza}]"
 
 
+def arrastrar(g, de, a):
+    """Como una persona: las dos filas a la vista (debajo de las pestañas fijas) antes de tomar, y sin desplazar a medio camino."""
+    g.p.evaluate("""([a, b]) => { const caja = document.querySelector('.contenido'), libre = document.querySelector('.barra-gustos').getBoundingClientRect().height + document.querySelector('.barra-sup').getBoundingClientRect().bottom + 10;
+      const arriba = Math.min(...[a, b].map(s => document.querySelector(s).getBoundingClientRect().top)); caja.scrollTop += arriba - libre; }""", [de, a])
+    (x, y), (x2, y2) = (g.p.evaluate("s => { const r = document.querySelector(s).getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; }", s) for s in (de, a))
+    g.p.mouse.move(x, y)
+    g.p.mouse.down()
+    g.p.mouse.move(x2, y2, steps=10)
+    g.p.mouse.up()
+
+
 class ConPiezas(pi.ConNavegador):
     def poner(self, g, **zonas):
         g.p.evaluate("d => { for (const [z, l] of Object.entries(d)) Piezas.poner(z, l); }", zonas)
@@ -115,14 +126,14 @@ class PruebaEditor(ConPiezas):
             for _ in range(9):
                 g.p.keyboard.press("ArrowDown")
             self.assertEqual(ids("abajo")[-1], "ram")
-            g.p.locator(fila("abajo", "ram")).drag_to(g.p.locator(fila("abajo", "gente")))
+            arrastrar(g, fila("abajo", "ram"), fila("abajo", "gente"))
             self.assertEqual(ids("abajo"), ["ram", "gente", "ritmo", "cpu", "disco", "hace"])
             # de una lista a otra, si ahi cabe; si no, se queda
-            g.p.locator(fila("abajo", "hace")).drag_to(g.p.locator(fila("arriba", "hora")))
+            arrastrar(g, fila("abajo", "hace"), fila("arriba", "hora"))
             self.assertEqual((ids("abajo"), ids("arriba")), (["ram", "gente", "ritmo", "cpu", "disco"], ["buscar", "conexion", "hace", "hora", "estado", "prender"]))
-            g.p.locator(fila("arriba", "buscar")).drag_to(g.p.locator(fila("abajo", "ram")))
+            arrastrar(g, fila("arriba", "buscar"), fila("abajo", "ram"))
             self.assertEqual(ids("arriba")[0], "buscar")
-            g.p.locator(fila("menu", "consola")).drag_to(g.p.locator(fila("menu", "jugadores")))
+            arrastrar(g, fila("menu", "consola"), fila("menu", "jugadores"))
             self.assertEqual(g.p.evaluate("Gustos.menuOrden()[0]"), "consola")
             self.assertEqual(g.problemas(), [])
 

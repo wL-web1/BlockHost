@@ -27,7 +27,7 @@ function panelColores() {
 const DESLIZADOR_PARTE = { redondeo: 6, borde: 1, sombra: 0, transparencia: 0, aire: 16 };          // desde donde empieza
 function deslizador(clave) {
   const [nombre, minimo, maximo, paso, unidad] = LISTA_OPCIONES.deslizadores[clave];
-  const barra = el("input", { type: "range", min: minimo, max: maximo, step: paso, "aria-label": nombre, "data-clave": clave }), dice = el("output", { class: "deslizador-dice" });
+  const barra = el("input", { type: "range", min: minimo, max: maximo, step: paso, "aria-label": nombre, "data-medida": clave }), dice = el("output", { class: "deslizador-dice" });
   const quitar = botonIco("x", "mini gris", `${tr("Como el estilo")}: ${tr(nombre)}`, () => { Gustos.poner({ [clave]: "" }); barra.focus(); });
   barra.addEventListener("input", () => Gustos.poner({ [clave]: Number(barra.value) }));
   const marcar = () => {

@@ -135,7 +135,7 @@ class PruebaDeslizadores(ConFormas):
             de_fabrica = g.p.evaluate(mide)
             self.abrir(g, "formas")
             for clave, v in (("redondeo", "20"), ("borde", "3"), ("sombra", "80")):
-                g.p.locator(f"input[data-clave={clave}]").fill(v)
+                g.p.locator(f"input[data-medida={clave}]").fill(v)
             self.assertEqual(g.p.evaluate(mide), ["20px", "3px", True])
             self.assertEqual(g.problemas(), [])
             g.tocar("[data-cat=formas] .btn:has-text('Volver a como venía')")
@@ -145,7 +145,7 @@ class PruebaDeslizadores(ConFormas):
     def test_con_teclado(self):
         with Panel() as p, self.navegador.abrir(p) as g:
             self.abrir(g, "formas")
-            g.p.locator("input[data-clave=aire]").focus()
+            g.p.locator("input[data-medida=aire]").focus()
             g.p.keyboard.press("ArrowRight")
             self.assertEqual(g.p.evaluate("Gustos.de('aire')"), 18)
 

@@ -52,7 +52,7 @@ class PruebaUnaVista(pi.ConNavegador):
                 barras = g.p.locator(f"{INICIO} .stat >> nth={i}").locator("rect")
                 self.assertGreaterEqual(barras.count(), 2)
                 self.assertEqual(g.p.locator(f"{INICIO} .stat >> nth={i}").locator("rect.ya").count(), 1)
-            self.assertEqual(g.p.locator(INICIO + " .stat .barra-p").count(), 1)          # el disco casi no cambia: una barra
+            self.assertEqual(g.p.locator(INICIO + " .stat .barra-p:visible").count(), 1)          # el disco casi no cambia: una barra
 
     def test_si_se_cayo_lo_primero_es_arreglarlo(self):
         with Panel(servidor="caido") as p, self.navegador.abrir(p) as g:
