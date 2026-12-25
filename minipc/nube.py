@@ -74,7 +74,7 @@ def _instalar(ruta):
         raise Fallo("Esta PC no puede usar ese tipo de lugar. Usa una carpeta o un disco.")
     nombre = f"rclone-{VERSION}-{sistema}"
     try:
-        datos = internet.leer(f"https://downloads.rclone.org/{VERSION}/{nombre}.zip", timeout=120, maximo=MAX_ZIP)
+        datos = internet.bajar(f"https://downloads.rclone.org/{VERSION}/{nombre}.zip", maximo=MAX_ZIP)
     except Exception as e:
         print(f"rclone: {type(e).__name__}: {e}", file=sys.stderr)
         raise Fallo("No se pudo bajar el programa de copia. Revisa el internet y prueba otra vez.") from None

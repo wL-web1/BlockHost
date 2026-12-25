@@ -164,7 +164,7 @@ def _de_mojang(n, donde, decir):
 
     def uno(t):
         relativa, d = t
-        datos = internet.leer(d["url"], timeout=120, maximo=MAXIMO)
+        datos = internet.bajar(d["url"], maximo=MAXIMO)
         if hashlib.sha1(datos).hexdigest() != d["sha1"]:
             raise _NoSirve("sha1-archivo", relativa)
         archivos[relativa] = _escribir(donde, relativa, datos)
@@ -184,7 +184,7 @@ def _de_adoptium(n, donde, decir):
     paquete = a["binary"]["package"]
     if not paquete["link"].startswith("https://"):
         raise _NoSirve("sin-https")
-    datos = internet.leer(paquete["link"], timeout=120, maximo=MAXIMO)
+    datos = internet.bajar(paquete["link"], maximo=MAXIMO)
     if hashlib.sha256(datos).hexdigest() != paquete["checksum"]:
         raise _NoSirve("sha256-zip")
     archivos = {}

@@ -21,8 +21,9 @@ import urllib.parse
 import urllib.request
 
 RAIZ = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
-sys.path.insert(0, os.path.join(RAIZ, "app"))
+sys.path[:0] = [os.path.join(RAIZ, "app"), os.path.join(RAIZ, "minipc")]
 import firma  # noqa: E402
+import internet  # noqa: E402
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey  # noqa: E402
 
 CARPETA_LLAVES = os.path.join(os.path.expanduser("~"), ".blockhost-llaves")
@@ -113,13 +114,13 @@ class _SinPermisoAfuera(urllib.request.HTTPRedirectHandler):
 _ABRIR = urllib.request.build_opener(_SinPermisoAfuera)
 
 
-def _pedir(url, token, datos=None, tipo="application/json", crudo=False):
-    cab = {"Authorization": f"Bearer {token}", "User-Agent": "BlockDeck", "Accept": "application/octet-stream" if crudo else "application/vnd.github+json"}
+def _pedir(url, token, datos=None, tipo="application/json"):
+    cab = {"Authorization": f"Bearer {token}", "User-Agent": "BlockDeck", "Accept": "application/vnd.github+json"}
     if datos is not None:
         cab["Content-Type"] = tipo
     with _ABRIR.open(urllib.request.Request(url, data=datos, headers=cab), timeout=300) as r:
         cuerpo = r.read()
-    return cuerpo if crudo else json.loads(cuerpo or b"{}")
+    return json.loads(cuerpo or b"{}")
 
 
 def firmar_release(etiqueta, llave):
@@ -132,9 +133,9 @@ def firmar_release(etiqueta, llave):
     with tempfile.TemporaryDirectory() as tmp:
         for a in rel["assets"]:
             if a["name"].removesuffix(".sha256") in todos:
-                print("Bajando", a["name"])
+                print("Bajando", a["name"], flush=True)
                 with open(os.path.join(tmp, a["name"]), "wb") as f:
-                    f.write(_pedir(a["url"], token, crudo=True))
+                    f.writelines(internet.por_partes(a["browser_download_url"]))          # publico: va sin el permiso
         for ruta in firmar_carpeta(tmp, etiqueta.lstrip("v"), llave):
             if os.path.basename(ruta) not in ya:          # si se corto a la mitad, solo la que falta
                 with open(ruta, "rb") as f:

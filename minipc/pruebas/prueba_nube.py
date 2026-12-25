@@ -40,7 +40,7 @@ class PruebaDatos(unittest.TestCase):
                 N.revisar({**WEBDAV, **mal})
 
     def test_un_programa_que_no_es_el_bueno_no_se_usa(self):
-        with mock.patch.object(N.internet, "leer", return_value=b"otra cosa"), mock.patch.object(N, "_donde", lambda: os.path.join(AQUI, "no-existe")), self.assertRaisesRegex(N.Fallo, "dañado"):
+        with mock.patch.object(N.internet, "bajar", return_value=b"otra cosa"), mock.patch.object(N, "_donde", lambda: os.path.join(AQUI, "no-existe")), self.assertRaisesRegex(N.Fallo, "dañado"):
             N.programa()
         self.assertFalse(os.path.exists(os.path.join(AQUI, "no-existe")))
 
@@ -57,7 +57,7 @@ class PruebaDatos(unittest.TestCase):
         zip_ = b.getvalue()
         orden, fsync, replace = [], os.fsync, os.replace
         with tempfile.TemporaryDirectory() as d, mock.patch.dict(N.HUELLAS, {sistema: hashlib.sha256(zip_).hexdigest()}), \
-                mock.patch.object(N.internet, "leer", return_value=zip_) as leer, mock.patch.object(N, "_donde", lambda: os.path.join(d, exe)), \
+                mock.patch.object(N.internet, "bajar", return_value=zip_) as leer, mock.patch.object(N, "_donde", lambda: os.path.join(d, exe)), \
                 mock.patch.object(N.os, "fsync", lambda f: (orden.append("fsync"), fsync(f))), mock.patch.object(N.os, "replace", lambda a, c: (orden.append("replace"), replace(a, c))):
             self.assertEqual(N.programa(), [os.path.join(d, exe)])
             with open(os.path.join(d, exe), "rb") as f:

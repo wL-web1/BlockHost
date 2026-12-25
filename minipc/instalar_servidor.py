@@ -162,13 +162,8 @@ def correr(cmd, como_usuario=False, timeout=1800, **kw):
     return p.returncode, salida
 
 
-def abrir(url, timeout):
-    return internet.abrir(url, timeout=timeout)
-
-
 def leer(url, timeout=60):
-    with abrir(url, timeout) as r:
-        return r.read()
+    return internet.leer(url, timeout=timeout)
 
 
 def leer_json(url, timeout=60):
@@ -189,11 +184,8 @@ def bajar(url, destino, sha1=None, sha256=None, md5=None, paso=3):
         fallar(paso, f"No hay cómo comprobar {os.path.basename(destino)}. No se instaló nada.")
     tmp = destino + ".parcial"
     try:
-        with abrir(url, 120) as r, open(tmp, "wb") as f:
-            while True:
-                b = r.read(1 << 16)
-                if not b:
-                    break
+        with open(tmp, "wb") as f:
+            for b in internet.por_partes(url):
                 f.write(b)
                 for _, _, h in algos:
                     h.update(b)
@@ -676,7 +668,7 @@ def traer_modpack(m):
     f = next((f for f in v.get("files") or [] if f.get("primary")), (v.get("files") or [{}])[0])
     if not str(f.get("url", "")).startswith("https://cdn.modrinth.com/"):
         raise ValueError("Ese modpack no es válido. Elige otro de la lista.")
-    datos = internet.leer(f["url"], timeout=120)
+    datos = internet.bajar(f["url"])
     if hashlib.sha512(datos).hexdigest() != (f.get("hashes") or {}).get("sha512"):
         raise ValueError("El modpack llegó dañado y no se instaló. Prueba otra vez.")
     with open(ruta, "wb") as s:

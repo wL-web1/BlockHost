@@ -190,7 +190,7 @@ class Programas(ConLlave):
         import hashlib
         v = {"files": [{"primary": True, "url": "https://cdn.modrinth.com/data/a/b.jar", "filename": "b.jar", "hashes": {"sha512": hashlib.sha512(datos).hexdigest()}}]}
         self.enlazar(self.programa, "mods", "b.jar.part")
-        with mock.patch.object(extras.internet, "leer", return_value=datos):
+        with mock.patch.object(extras.internet, "bajar", return_value=datos):
             extras.bajar(v, os.path.join(self.srv, "mods"))
         self.assertEqual(leer(os.path.join(self.srv, "mods", "b.jar")), "nuevo")
         self.nada_salio()

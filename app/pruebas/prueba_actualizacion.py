@@ -52,7 +52,11 @@ class Base(unittest.TestCase):
     def _github(self, firmas=None, datos=DATOS_PAQUETE):
         def g(url, binario=False, timeout=20, maximo=None):
             return (firmas or _firmas()) if url.endswith(firma.ARCHIVO) else datos
-        return mock.patch.object(servidor, "_github", side_effect=g)
+        pedido = mock.Mock(side_effect=g)
+        p = mock.patch.object(servidor, "_bajar_paquete", lambda url: pedido(url))
+        p.start()
+        self.addCleanup(p.stop)
+        return mock.patch.object(servidor, "_github", pedido)
 
     def _dejar_listo(self, version="9.9.9", datos=DATOS_PAQUETE, sha=None):
         os.makedirs(self.carpeta, exist_ok=True)
@@ -308,7 +312,7 @@ class PruebaAgente(Base):
         def g(url, binario=False, timeout=20, maximo=None):
             urls.append(url)
             return _firmas() if url.endswith(firma.ARCHIVO) else DATOS_PAQUETE
-        with mock.patch.object(servidor, "_github", side_effect=g):
+        with mock.patch.object(servidor, "_github", side_effect=g), mock.patch.object(servidor, "_bajar_paquete", g):
             servidor._descargar_paquete(info)
         self.assertEqual(urls, [REL + firma.ARCHIVO, REL + "propio.zip"])
 
@@ -441,6 +445,10 @@ class _Respuesta:
         self.leido += n
         return b"x" * n
 
+    @property
+    def headers(self):
+        return self.cabeceras
+
     def getheader(self, nombre, defecto=None):
         return self.cabeceras.get(nombre, defecto)
 
@@ -459,6 +467,16 @@ class PruebaLecturasConTope(unittest.TestCase):
                 actualizar._github("https://api.github.com/x", binario=binario, **({"maximo": maximo} if maximo else {}))
         with mock.patch("urllib.request.urlopen", return_value=_Respuesta(largo=100)):
             self.assertEqual(actualizar._github("https://x", binario=True, maximo=100), b"x" * 100)
+
+    def test_el_paquete_cuenta_el_porcentaje_y_tiene_tope(self):
+        import actualizar
+        largo = 1 << 20
+        with mock.patch("urllib.request.urlopen", return_value=_Respuesta(largo=largo, cabeceras={"Content-Length": str(largo)})), \
+                mock.patch.dict(actualizar._DESC, pct=None):
+            self.assertEqual(len(actualizar._bajar_paquete("https://x")), largo)
+            self.assertEqual(servidor._estado_actualizacion()["pct"], 100)
+        with mock.patch("urllib.request.urlopen", return_value=_Respuesta()), mock.patch.object(actualizar, "MAX_PAQUETE", 1000), self.assertRaises(RuntimeError):
+            actualizar._bajar_paquete("https://x")
 
     def test_la_pc_del_servidor_no_manda_sin_fin(self):
         import sesiones

@@ -311,7 +311,7 @@ def novedades(carpeta, tipo, version):
 def bajar(v, carpeta):
     """Baja ese archivo a `carpeta` comprobando su huella. Devuelve (nombre, KB)."""
     f = archivo_de(v)
-    datos = internet.leer(f["url"], timeout=60, maximo=MAX_ARCHIVO)          # si se corta, la huella no coincide
+    datos = internet.bajar(f["url"], maximo=MAX_ARCHIVO)
     if hashlib.sha512(datos).hexdigest() != f["sha512"]:
         raise ValueError(f"{f['archivo']} llegó dañado y no se instaló. Prueba otra vez.")
     enlaces.escribir(f["archivo"], datos, carpeta)

@@ -112,7 +112,7 @@ def _escribir(carpeta, ruta, datos):
 
 def _bajar(f, carpeta):
     """Lo baja, comprueba su huella y lo pone. False si resulta que solo sirve en el juego."""
-    datos = internet.leer(f["url"], timeout=60, maximo=extras.MAX_ARCHIVO)          # si se corta, la huella no coincide
+    datos = internet.bajar(f["url"], maximo=extras.MAX_ARCHIVO)
     if hashlib.sha512(datos).hexdigest() != f["sha512"]:
         raise ValueError(f"{os.path.basename(f['ruta'])} llegó dañado y no se instaló. Prueba otra vez.")
     if f["ruta"].endswith(".jar") and _dice_solo_juego(datos):

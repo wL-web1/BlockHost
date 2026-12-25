@@ -89,7 +89,7 @@ class ConServidor(unittest.TestCase):
         self.addCleanup(self.casa.cleanup)
         self.srv = os.path.join(self.casa.name, "minecraft-server")
         self.p = P._replace(casa=self.casa.name)
-        for x in (mock.patch.object(internet, "leer", self.red.leer), mock.patch.dict(os.environ, NOVAMC_DIR=self.srv), mock.patch.object(B, "_ocupado", lambda n: False),
+        for x in (mock.patch.object(internet, "leer", self.red.leer), mock.patch.object(internet, "bajar", self.red.leer), mock.patch.dict(os.environ, NOVAMC_DIR=self.srv), mock.patch.object(B, "_ocupado", lambda n: False),
                   mock.patch.object(instalar_mod, "revisar_requisitos", lambda *a: None)):
             x.start()
             self.addCleanup(x.stop)

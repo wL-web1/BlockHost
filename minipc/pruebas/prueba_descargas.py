@@ -34,7 +34,8 @@ def internet(datos, sin_huella=False):
         (".jar.sha256", SHA256.encode()), (".jar.sha1", SHA1.encode()),
     ]
 
-    def abrir(url, timeout):
+    def abrir(req, timeout):
+        url = req.full_url
         for trozo, r in paginas:
             if trozo in url:
                 return io.BytesIO(r if isinstance(r, bytes) else json.dumps(r).encode())
@@ -79,12 +80,12 @@ class PruebaDescargas(unittest.TestCase):
 
     def test_con_la_huella_buena_se_instala(self):
         for tipo, f in TIPOS.items():
-            with self.subTest(tipo), mock.patch.object(I, "abrir", internet(BUENO)):
+            with self.subTest(tipo), mock.patch.object(I.internet, "_abrir_una", internet(BUENO)):
                 self.assertTrue(f()[0])
 
     def test_con_la_huella_mala_no_se_instala_ni_se_ejecuta_nada(self):
         for tipo, f in TIPOS.items():
-            with self.subTest(tipo), mock.patch.object(I, "abrir", internet(MALO)):
+            with self.subTest(tipo), mock.patch.object(I.internet, "_abrir_una", internet(MALO)):
                 self.ordenes.clear()
                 with self.assertRaises(SystemExit):
                     f()
@@ -94,7 +95,7 @@ class PruebaDescargas(unittest.TestCase):
 
     def test_si_la_pagina_no_da_huella_no_se_instala(self):
         for tipo in ("purpur", "quilt"):
-            with self.subTest(tipo), mock.patch.object(I, "abrir", internet(BUENO, sin_huella=True)):
+            with self.subTest(tipo), mock.patch.object(I.internet, "_abrir_una", internet(BUENO, sin_huella=True)):
                 with self.assertRaises(SystemExit):
                     TIPOS[tipo]()
                 self.assertEqual(self.ordenes, [])
@@ -107,10 +108,10 @@ class PruebaTope(unittest.TestCase):
         import modpack
         datos = b"PK mod"
         h = hashlib.sha512(datos).hexdigest()
-        with tempfile.TemporaryDirectory() as d, mock.patch.object(extras.internet, "leer", return_value=datos) as leer:
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(extras.internet, "bajar", return_value=datos) as bajar:
             extras.bajar({"files": [{"primary": True, "url": "https://cdn.modrinth.com/a.jar", "filename": "a.jar", "hashes": {"sha512": h}}]}, d)
             modpack._bajar({"url": "https://cdn.modrinth.com/b.zip", "ruta": "config/b.zip", "sha512": h}, d)
-        self.assertEqual([c.kwargs.get("maximo") for c in leer.call_args_list], [extras.MAX_ARCHIVO] * 2)
+        self.assertEqual([c.kwargs.get("maximo") for c in bajar.call_args_list], [extras.MAX_ARCHIVO] * 2)
 
 
 if __name__ == "__main__":

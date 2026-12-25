@@ -679,7 +679,7 @@ class Panel:
         """actualizacion: None (al dia), "descargando", "lista", "manual", "preguntar" (no se actualiza sola) o "error"."""
         a = self.actualizacion
         return {"actual": "1.3.0", "nueva": "1.4.0" if a else "1.3.0", "hay": bool(a), "notas": "- Textos mas claros\n- Arreglos" if a else "", "url": "",
-                "puede_instalar": bool(a) and a != "manual", "descargando": a == "descargando", "lista": a == "lista", "sola": a != "preguntar",
+                "puede_instalar": bool(a) and a != "manual", "descargando": a == "descargando", "pct": 45 if a == "descargando" else None, "lista": a == "lista", "sola": a != "preguntar",
                 "error": "No se pudo descargar la actualización." if a == "error" else None}
 
     def ver_servidores(self, d):

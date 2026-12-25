@@ -32,7 +32,7 @@ class Base(unittest.TestCase):
         self.addCleanup(shutil.rmtree, self.casa, True)
         self.pedidos, self.archivos, self.falla = [], dict(ARCHIVOS), None
         self.version = 21          # lo que contesta `java -version`
-        for quien, que, valor in ((J.perfil, "comun", lambda *a: self.casa), (J.internet, "leer", self.leer), (J, "version_de", lambda ruta: self.version if os.path.isfile(ruta) else 0),
+        for quien, que, valor in ((J.perfil, "comun", lambda *a: self.casa), (J.internet, "leer", self.leer), (J.internet, "bajar", self.leer), (J, "version_de", lambda ruta: self.version if os.path.isfile(ruta) else 0),
                                   (J, "en_uso", lambda n: self.usando), (J, "PAUSA_S", 0), (J, "WINDOWS", True)):
             p = mock.patch.object(quien, que, valor)
             p.start()

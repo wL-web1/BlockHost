@@ -147,7 +147,7 @@ def _floodgate_plugin():
 
 
 def _bajar_floodgate(f, carpeta):
-    datos = internet.leer(f["url"], timeout=60)
+    datos = internet.bajar(f["url"])
     if hashlib.sha256(datos).hexdigest() != f["sha256"]:
         raise NoSePuede(f"{f['archivo']} llegó dañado y no se instaló. Prueba otra vez.")
     with open(os.path.join(carpeta, f["archivo"]), "wb") as s:

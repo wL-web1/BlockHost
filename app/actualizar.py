@@ -12,6 +12,7 @@ import urllib.request
 
 import diario
 import firma
+import internet
 import perfil
 from nucleo import ASSET_WINDOWS, BASE, DATOS, LOCK_F, LOG_F, RAIZ, REPO, REPOS, SISTEMA, VERSION, anotar, cargar, guardar
 from sesiones import SESION, _agente_local, _winsrv
@@ -40,6 +41,17 @@ def _github(url, binario=False, timeout=20, maximo=MAX_JSON):
     if len(datos) > maximo:
         raise RuntimeError("La descarga llegó dañada y no se usó. Prueba otra vez más tarde.")
     return datos if binario else json.loads(datos.decode("utf-8"))
+
+
+def _bajar_paquete(url):
+    """El paquete entero. Si la conexion se corta o se traba, sigue desde donde iba. Va contando el porcentaje para la ventana."""
+    def avanza(lleva, total):
+        with _DESC_LOCK:
+            _DESC["pct"] = min(100, lleva * 100 // total) if total else None
+    datos = internet.bajar(url, maximo=MAX_PAQUETE + 1, al_avanzar=avanza)
+    if len(datos) > MAX_PAQUETE:
+        raise RuntimeError("La descarga llegó dañada y no se usó. Prueba otra vez más tarde.")
+    return datos
 
 
 def _paquete_linux():
@@ -285,7 +297,7 @@ def _descargar_paquete(info):
         raise firma.FirmaMala("La versión nueva no tiene la firma de BlockDeck. No se instaló.")
     parar = _mantener_cerrojo_act()       # una descarga lenta no debe parecer un cerrojo abandonado
     try:
-        datos = _github(url, binario=True, timeout=300, maximo=MAX_PAQUETE)
+        datos = _bajar_paquete(url)
     finally:
         parar.set()
     if hashlib.sha256(datos).hexdigest() != esperado:
@@ -305,7 +317,7 @@ def _descargar_paquete(info):
 
 def _estado_actualizacion():
     with _DESC_LOCK:
-        return {"descargando": _DESC["descargando"], "lista": _DESC["lista"], "error": _DESC["error"]}
+        return {"descargando": _DESC["descargando"], "lista": _DESC["lista"], "error": _DESC["error"], "pct": _DESC.get("pct")}
 
 
 def descargar_en_fondo(info, iniciar=None, pedida=False):
@@ -319,7 +331,7 @@ def descargar_en_fondo(info, iniciar=None, pedida=False):
     with _DESC_LOCK:
         if _DESC["descargando"] or _DESC["intentado"] == nueva:
             return False
-        _DESC.update(descargando=True, intentado=nueva, error=None)
+        _DESC.update(descargando=True, intentado=nueva, error=None, pct=None)
 
     def bajar():
         lista, error = False, None
@@ -334,7 +346,7 @@ def descargar_en_fondo(info, iniciar=None, pedida=False):
             lista = True
             anotar(f"actualizacion {nueva} descargada")
         except Exception as e:
-            error = str(e) if isinstance(e, firma.FirmaMala) else "No se pudo descargar la actualización. Revisa tu internet."
+            error = str(e) if isinstance(e, (firma.FirmaMala, internet.SinInternet)) else "No se pudo descargar la actualización. Revisa tu internet."
             anotar(f"no se pudo descargar la actualizacion {nueva}: {str(e)[:150]}")
         finally:
             _soltar_cerrojo_act()
