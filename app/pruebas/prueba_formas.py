@@ -94,6 +94,17 @@ class PruebaFormasDeInicio(ConFormas):
                             g.p.locator(".hero").scroll_into_view_if_needed()
                             g.p.wait_for_function("() => !document.querySelector('#accionSrv').checkVisibility()")
 
+    def test_la_x_de_cerrar_no_parece_un_boton_con_ninguna_forma(self):
+        with Panel() as panel, self.navegador.abrir(panel) as g:
+            g.p.locator(".btn.cerrar").first.wait_for()
+            for estilo in ("pizarra", "cielo"):
+                for forma in ("solido", "contorno", "relieve"):
+                    with self.subTest(estilo=estilo, forma=forma):
+                        g.p.evaluate("([e, f]) => { Apariencia.poner('estilo', e); Gustos.poner({ botonForma: f }); }", [estilo, forma])
+                        g.quieta()
+                        self.assertEqual(g.p.evaluate("(() => { const c = getComputedStyle(document.querySelector('.btn.cerrar')); return [c.backgroundImage, c.boxShadow, c.backgroundColor]; })()"),
+                                         ["none", "none", "rgba(0, 0, 0, 0)"])
+
     def test_con_todo_oculto_un_error_grave_se_ve(self):
         with Panel(servidor="caido") as p, self.navegador.abrir(p) as g:
             g.p.evaluate("Gustos.poner({ encabezadoLugar: 'oculto', sepasLugar: 'oculto', partesOcultas: PARTES_INICIO, menuOcultas: menuOcultables() }); Piezas.poner('inicio', []); Piezas.poner('arriba', []); irA('inicio')")

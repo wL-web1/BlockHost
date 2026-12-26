@@ -977,7 +977,7 @@ body { background: var(--cielo-fondo); background-attachment: fixed; }
 /* tarjetas: un filo de luz arriba, como vidrio */
 .tarjeta, .login, .bv-opcion, .inst-tipo { box-shadow: var(--sombra-1), var(--filo); }
 /* botones principales: cielo con un brillo suave arriba; "verde" es pasto y solo lo lleva Prender */
-.btn:not(.gris):not(.naranja):not(.rojo) { background-image: var(--brillo-btn); }
+.btn:not(.gris):not(.naranja):not(.rojo):not(.cerrar) { background-image: var(--brillo-btn); }
 .btn.verde { background-color: var(--pasto); color: var(--sobre-pasto); }
 .btn.verde:hover { background-color: var(--pasto-hover); }
 /* elemento activo del riel con un poco de luz */
@@ -1392,7 +1392,7 @@ body[data-fondo=imagen] { --suave: color-mix(in srgb, var(--texto) 85%, var(--fo
 [data-boton-esquinas=suaves] .btn { border-radius: var(--r-suave); }
 [data-boton-esquinas=pildora] .btn { border-radius: var(--r-redondo); }
 [data-boton-forma=contorno] .btn, [data-boton-forma=contorno] .btn:is(:hover, :disabled, .gris, .naranja, .rojo) { background: transparent; }
-[data-boton-forma=contorno] .btn:not(.gris, .naranja, .rojo) { color: var(--acento); box-shadow: inset 0 0 0 2px var(--acento); }
+[data-boton-forma=contorno] .btn:not(.gris, .naranja, .rojo, .cerrar) { color: var(--acento); box-shadow: inset 0 0 0 2px var(--acento); }
 [data-boton-forma=contorno] .btn.verde { color: var(--ok); box-shadow: inset 0 0 0 2px var(--ok); }
 [data-boton-forma=contorno] .btn:not(:disabled):is(:hover, :active) { background: var(--acento-tenue); }
 [data-boton-forma=contorno] .btn:is(.gris, .naranja):not(:disabled):is(:hover, :active) { background: var(--ctl-hover); }
@@ -1402,6 +1402,7 @@ body[data-fondo=imagen] { --suave: color-mix(in srgb, var(--texto) 85%, var(--fo
 [data-boton-forma=relieve] .btn { box-shadow: inset 0 -4px 0 var(--sombra-relieve); }
 [data-boton-forma=relieve] .btn:is(.gris, .naranja, .rojo) { box-shadow: inset 0 0 0 1px var(--ctl-borde), inset 0 -4px 0 var(--sombra-relieve); }
 [data-boton-forma=relieve] .btn:not(:disabled):active { box-shadow: inset 0 0 0 1px var(--ctl-borde), inset 0 3px 0 var(--sombra-relieve); }
+[data-boton-forma=relieve] .btn.cerrar, [data-boton-forma=relieve] .btn.cerrar:not(:disabled):active { box-shadow: none; }
 /* tarjetas */
 [data-tarjeta=elevada] :is(.tarjeta:not(.hero), #pag-inicio .stat) { border-color: transparent; box-shadow: var(--sombra-2); }
 [data-tarjeta=cristal] :is(.tarjeta:not(.hero), #pag-inicio .stat) { background: color-mix(in srgb, var(--sup) 72%, transparent); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); }
