@@ -139,7 +139,7 @@ def instancia_existente():
         return False
     try:
         req = urllib.request.Request(f"http://127.0.0.1:{info['puerto']}/api/ping", headers={"X-Token": info["token"]})
-        urllib.request.urlopen(req, timeout=2)
+        urllib.request.urlopen(req, timeout=2).close()
     except Exception:
         return False
     url = f"http://127.0.0.1:{info['puerto']}/#t={info['token']}"
@@ -153,7 +153,7 @@ def ventana_abierta():
     info = cargar(LOCK_F, None)
     try:
         req = urllib.request.Request(f"http://127.0.0.1:{info['puerto']}/api/ping", headers={"X-Token": info["token"]})
-        urllib.request.urlopen(req, timeout=2)
+        urllib.request.urlopen(req, timeout=2).close()
         return True
     except Exception:
         return False

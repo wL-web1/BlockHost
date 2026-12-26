@@ -342,7 +342,7 @@ PANTALLAS = (
     Pantalla("ajustes", "ajustes-dormido", ".fila-dormido", *ajuste("dormido"), modo="remoto"),
     Pantalla("ajustes", "ajustes-horarios", "[data-cat=horarios] .fila-item", *ajuste("horarios"), angosta=True),
     Pantalla("ajustes", "ajustes-horarios-linux", "[data-cat=horarios] .alerta.AVISO", *ajuste("horarios"), modo="remoto"),
-    Pantalla("ajustes", "ajustes-horarios-vacio", "[data-cat=horarios] .fila-icono", *ajuste("horarios"), vacio=True),
+    Pantalla("ajustes", "ajustes-horarios-vacio", "[data-cat=horarios] .lista-filas", *ajuste("horarios"), vacio=True),
     Pantalla("ajustes", "ajustes-horarios-mensaje", VENTANA, *ajuste("horarios"), "[data-cat=horarios] .pie-cat .btn"),
     Pantalla("ajustes", "ajustes-horarios-parados", "[data-cat=horarios] .alerta.AVISO .btn", *ajuste("horarios"), modo="local"),
     Pantalla("ajustes", "ajustes-bedrock", "[data-cat=bedrock] .opcion-pc", *CELULAR),

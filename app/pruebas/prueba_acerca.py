@@ -123,6 +123,19 @@ class Acerca(pi.ConNavegador):
         self.en(g, "bajando")
         self.assertEqual(self.forzadas(p), antes + 1)
 
+    def test_un_intento_que_no_encontro_nada_no_reinicia_mas_tarde(self):
+        """Reintentar sin que haya nada que bajar, y horas despues sale una version: se baja, pero no se cierra BlockDeck sin pedirlo."""
+        p, g = self.abrir(actualizacion="error")
+        g.tocar("#verApp")
+        p.actualizacion = None
+        g.tocar(BOTON)
+        self.en(g, "aldia")
+        p.actualizacion = "lista"
+        g.p.evaluate("Actualizacion.revisar(false)")
+        self.en(g, "lista")
+        self.assertEqual(g.p.locator(".pantalla-actualizando").count(), 0)
+        self.assertNotIn("reiniciar_actualizacion", [d["tipo"] for d in p.enviadas("/api/accion")])
+
     def test_las_novedades_salen_con_forma_y_nunca_como_html(self):
         p, g = self.abrir()
         t = g.p.evaluate("""() => { const n = novedades('**BlockDeck 9**\\n\\n## Nuevo\\n\\n- **Uno:** dos <img src=x onerror=alert(1)>\\n- [ver](https://x.y)\\n\\n## Cómo instalarla\\n\\n- baja el exe');

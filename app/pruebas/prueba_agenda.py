@@ -173,7 +173,7 @@ class PruebaPantalla(pi.ConNavegador):
             g.p.locator("[data-cat=horarios] input[type=time]").first.fill("06:30")
             g.quieta()
             self.assertEqual(enviado()["reinicio"], {"activo": True, "hora": "06:30"})
-            g.tocar("[data-cat=horarios] .fila-icono .btn")
+            g.tocar("[data-cat=horarios] .lista-filas .btn")
             g.p.locator("#modal input[type=text]").fill("<b>Hoy</b> hay evento")
             g.tocar("#modal .botones .btn:last-child")
             g.quieta()

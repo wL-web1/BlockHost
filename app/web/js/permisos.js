@@ -75,7 +75,7 @@ function elegirPermiso(inicial) {
     hasta.classList.toggle("oculto", v === "dueno");      // un dueño puede dar acceso: no tendria sentido que se le acabara
   };
   marcar(inicial);
-  return { eleccion, caja: el("div", { class: "columna apretada" }, el("div", { class: "segmentos varios", role: "group", "aria-label": "Qué podrá hacer esa PC" }, botones), nota, medida, hasta) };
+  return { eleccion, caja: el("div", { class: "columna" }, el("div", { class: "segmentos varios", role: "group", "aria-label": "Qué podrá hacer esa PC" }, botones), nota, medida, hasta) };
 }
 // lo que se manda: los interruptores solo van con "A medida", y un dueño no tiene fin
 const datosPermiso = e => ({ permiso: e.permiso, ...(e.permiso === "medida" ? { puede: [...e.puede] } : {}), ...(e.dura && e.permiso !== "dueno" ? { dura: e.dura } : {}) });

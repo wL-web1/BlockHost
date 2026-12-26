@@ -263,7 +263,8 @@ class Manejador(BaseHTTPRequestHandler):
         if ruta in ESTATICOS:
             nombre, tipo = ESTATICOS[ruta]
             try:
-                datos = open(os.path.join(WEB, nombre), "rb").read()
+                with open(os.path.join(WEB, nombre), "rb") as f:
+                    datos = f.read()
             except OSError:
                 return self._json({"error": "BlockDeck no encontró eso. Actualízalo en todas tus PCs."}, 404)
             self._cabeceras(200, tipo, len(datos))
@@ -271,7 +272,8 @@ class Manejador(BaseHTTPRequestHandler):
         fuente = FUENTE_RE.match(ruta)
         if fuente:
             try:
-                datos = open(os.path.join(WEB, "fuentes", fuente.group(1)), "rb").read()
+                with open(os.path.join(WEB, "fuentes", fuente.group(1)), "rb") as f:
+                    datos = f.read()
             except OSError:
                 return self._json({"error": "BlockDeck no encontró eso. Actualízalo en todas tus PCs."}, 404)
             self._cabeceras(200, "font/woff2", len(datos), "public, max-age=31536000, immutable")

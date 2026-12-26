@@ -124,7 +124,7 @@ const EditorPiezas = {
         const [nombre, icono, , , , clase] = PIEZAS[id], ya = puestas.includes(id);
         const b = boton(nombre, icono, `gris ${clase || ""}`.trim(), () => { if (id === "pasos") { Guia.volverPasos(); Tarjetas.avisar(); } Piezas.agregar(zona, id); pintar(); });
         b.dataset.piezaNueva = id; b.disabled = ya;
-        if (ya) b.append(el("span", { class: "ya" }, "Ya está"));
+        if (ya) { b.append(ico("check", "ya")); b.setAttribute("aria-label", `${tr(nombre)}: ${tr("Ya está")}`); }
         return b;
       })))));
     };

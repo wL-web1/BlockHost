@@ -3,6 +3,7 @@
 "use strict";
 
 const REVISAR_CADA_MS = 6 * 3600000, SONDEO_VIENDO_MS = 1000, SONDEO_MS = 3000, SONDEO_OCUPADA_MS = 60000;
+const EN_CAMINO = ["nueva", "bajando", "lista"];          // mientras siga en uno de estos, lo que pidio la persona sigue en pie
 const FIN_NOVEDADES = /^#+\s*(c[oó]mo instalar|how to install)/i;          // lo que sigue en la pagina de GitHub es para quien no la tiene
 
 var Actualizacion = {     // var: otras pantallas la pueden leer aunque se llame antes de esta linea
@@ -23,6 +24,7 @@ var Actualizacion = {     // var: otras pantallas la pueden leer aunque se llame
     try { this.info = await api("/api/actualizacion" + (aMano ? "?forzar=1" : "")); this.version = this.info.actual; }
     catch (e) { if (aMano) this.info = { ...this.info, actual: this.version, hay: false, error: e.message }; }
     finally { this.buscando = false; }
+    if (!EN_CAMINO.includes(this.estado())) this.pedida = false;          // si no, una descarga de horas despues la reiniciaria sola
     this.pintar();
     if (this.pedida && this.estado() === "lista") return this.seguir();
     this.sondear();
@@ -84,10 +86,11 @@ var Actualizacion = {     // var: otras pantallas la pueden leer aunque se llame
   verPagina: todas => hacer({ tipo: "abrir_pagina_blockhost", ...(todas ? { todas } : {}) }, "Abriendo la página de descarga..."),
   // un solo toque: la baja y, si la persona sigue aqui mirando, la pone
   async ahora() {
-    this.pedida = true;
     if (this.estado() === "fallo") await this.revisar(true);          // vuelve a permitir la descarga que fallo
+    if (!EN_CAMINO.includes(this.estado())) return;
+    this.pedida = true;
     if (this.estado() === "nueva" && !(await hacer({ tipo: "descargar_actualizacion" })).ok) { this.pedida = false; return; }
-    if (this.estado() !== "fallo") await this.revisar(false); else this.pedida = false;
+    await this.revisar(false);
   },
   // termino de bajar: no se cierra BlockDeck en la cara de quien ya se fue a hacer otra cosa
   seguir() { this.pedida = false; if (this.alaVista() && !ventanaAbierta()) return this.reiniciar(); },

@@ -664,7 +664,10 @@ class PruebaAgente(unittest.TestCase):
         cred = self._con_permiso("dueno")
         for datos in ({"tipo": "mundo_cambiar", "nombre": "x", "quitar": True}, {"tipo": "mundo_empaquetar", "quitar": "x"}, {"tipo": "mundo_empaquetar", "nombre": "x"}):
             self._llamar("POST", "/api/accion", datos, cred=cred)
-        self.assertEqual([x["frase"] for x in self.estado["bitacora"].ultimas()][:2], ["Se llevó una copia de un mundo", "Cambió de mundo"])
+        esperado, limite = ["Se llevó una copia de un mundo", "Cambió de mundo"], time.monotonic() + 5
+        while [x["frase"] for x in self.estado["bitacora"].ultimas()][:2] != esperado and time.monotonic() < limite:
+            time.sleep(0.02)          # se anota despues de contestar: hace falta saber si salio bien
+        self.assertEqual([x["frase"] for x in self.estado["bitacora"].ultimas()][:2], esperado)
 
     def test_confirmar_rechaza_si_el_codigo_cambio(self):
         codigo = self.estado["codigos"].nuevo()

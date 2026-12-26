@@ -49,7 +49,7 @@ const Horarios = {
   mensajes(cambia) {
     const lista = [...this.datos.mensajes].sort((a, b) => a.hora.localeCompare(b.hora));
     const nuevo = clase => boton("Agregar mensaje", "mas", clase, () => this.pedirMensaje());
-    if (!lista.length) return cambia ? el("div", { class: "fila-icono" }, el("span", { class: "muted" }, "Por ejemplo: \"Hoy a las 8 hay evento\"."), el("span", { class: "espacio" }), nuevo("mini"))
+    if (!lista.length) return cambia ? el("div", { class: "lista-filas" }, el("div", { class: "fila-item" }, orbe("mensaje"), el("span", { class: "fila-item-txt muted" }, "Por ejemplo: \"Hoy a las 8 hay evento\"."), nuevo("mini")))
       : el("p", { class: "muted" }, "No hay mensajes.");
     return [el("div", { class: "lista-filas" }, lista.map(m => el("div", { class: "fila-item" }, orbe("mensaje"),
         el("div", { class: "fila-item-txt" }, crudo(m.texto), el("span", { class: "muted peq" }, `Cada día a las ${m.hora}`)),

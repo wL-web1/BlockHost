@@ -60,6 +60,48 @@ DESBORDES = """() => {
 BOTONES = """() => [...document.querySelectorAll("[data-foco=prender-apagar]")].filter(e => { const c = e.getBoundingClientRect();
   return e.checkVisibility() && (e.closest(".barra-sup") || c.top >= document.querySelector(".barra-sup").getBoundingClientRect().bottom && c.bottom <= innerHeight); }).length"""
 
+# dos textos uno encima del otro, y textos que su caja corta sin puntos suspensivos. Se miden las letras (Range), no la caja del parrafo.
+# lo que flota con su propio fondo (una ventana, un aviso, la barra de arriba) si puede ir sobre lo demas: cada CAPA se compara solo consigo misma
+ENCIMADOS = """() => {
+  const CAPAS = "#modal > .botones, #cubiertaModal, #esquina, .barra-sup, .franja, .riel, .tip, #recorrido, #arranque, .previa, .barra-gustos";
+  const TOCA = 0.3, MINIMO = 2;      // las letras de dos renglones seguidos se rozan un poco: encimado es compartir mas de esta parte del alto
+  const nombre = t => t.trim().replace(/\\s+/g, " ").slice(0, 45);
+  const recorte = (c, e) => {        // lo que de verdad se ve de esa caja, y si alguien la corto sin avisar
+    let { left, top, right, bottom } = c, cortado = false;
+    for (let p = e; p && p !== document.body; p = p.parentElement) {
+      const s = getComputedStyle(p);
+      if (s.overflowX === "visible" && s.overflowY === "visible" || s.display === "inline") { if (s.position === "fixed") break; continue; }
+      const r = p.getBoundingClientRect(), rueda = /auto|scroll/.test(s.overflowX + s.overflowY), avisa = s.textOverflow === "ellipsis" || s.webkitLineClamp !== "none";
+      if (!rueda && !avisa && r.width > 2 && r.height > 2 && (right > r.right + MINIMO || left < r.left - MINIMO || bottom > r.bottom + 4 || top < r.top - 4)) cortado = true;
+      left = Math.max(left, r.left); right = Math.min(right, r.right); top = Math.max(top, r.top); bottom = Math.min(bottom, r.bottom);
+      if (s.position === "fixed") break;
+    }
+    return { left, top, right, bottom, cortado };
+  };
+  const letras = [], malos = new Set(), w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  for (let n; (n = w.nextNode());) {
+    const e = n.parentElement;
+    if (!n.data.trim() || e.closest("svg, script, style, option, .visualmente-oculto") || !e.checkVisibility({ visibilityProperty: true, opacityProperty: true })) continue;
+    const rango = document.createRange(); rango.selectNodeContents(n);
+    for (const c of rango.getClientRects()) {
+      const v = recorte(c, e);
+      if (v.right - v.left < MINIMO || v.bottom - v.top < MINIMO) continue;
+      if (v.cortado) malos.add(`"${nombre(n.data)}" sale cortado`);
+      letras.push({ ...v, n, capa: e.closest(CAPAS), alto: c.height });
+    }
+  }
+  letras.sort((a, b) => a.top - b.top);
+  letras.forEach((a, i) => {
+    for (let j = i + 1; j < letras.length && letras[j].top < a.bottom; j++) {
+      const b = letras[j];
+      if (a.n === b.n || a.capa !== b.capa) continue;
+      const ancho = Math.min(a.right, b.right) - Math.max(a.left, b.left), alto = Math.min(a.bottom, b.bottom) - b.top;
+      if (ancho > MINIMO && alto > TOCA * Math.min(a.alto, b.alto)) malos.add(`"${nombre(a.n.data)}" y "${nombre(b.n.data)}" salen encimados`);
+    }
+  });
+  return [...malos];
+}"""
+
 # titulos que dicen lo mismo en una pantalla ("Consola" y "Consola del servidor"), y subtitulos que solo repiten su titulo
 # docs/DISENO.md, "Donde va cada boton": el principal a la derecha y solo uno; borrar o quitar al otro lado y aparte; nunca dos pegados
 REGLA_BOTONES = """() => {
@@ -236,6 +278,7 @@ class Pagina:
         if self.p.evaluate(BOTONES) > 1:
             malos.append("hay dos botones de Prender o Apagar a la vista")
         malos += self.p.evaluate(REPETIDOS)
+        malos += [f"textos: {x}" for x in self.p.evaluate(ENCIMADOS)]
         malos += [f"dos tarjetas pegadas, sin espacio: {x}" for x in self.p.evaluate(PEGADAS)]
         malos += [f"botones: {x}" for x in self.p.evaluate(REGLA_BOTONES)]
         malos += [f"icono que no existe: {x}" for x in self.p.evaluate("[...document.querySelectorAll('svg[data-falta]')].map(s => s.getAttribute('data-falta'))")]

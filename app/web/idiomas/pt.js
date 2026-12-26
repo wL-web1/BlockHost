@@ -87,7 +87,7 @@ IDIOMAS.agregar("pt", {
   "Ese sonido dura más de 5 segundos. Elige uno más corto.": "Esse som dura mais de 5 segundos. Escolha um mais curto.",
   "No queda lugar en esta PC para ese sonido.": "Não há espaço neste PC para esse som.",
   "Volver a oír los sonidos": "Voltar a ouvir os sons",
-  "Como viene de fábrica, igual que la 1.8": "Como vem de fábrica, igual à 1.8",
+  "Como viene de fábrica": "Como vem de fábrica",
   "Como la 1.7": "Como a 1.7",
   "Como la 1.6": "Como a 1.6",
   "Como la 1.5": "Como a 1.5",

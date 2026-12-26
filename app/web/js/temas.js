@@ -204,7 +204,7 @@ const Temas = {
     const previas = [Previas.crear(), Previas.crear(null, { tema: t.datos })], caja = $("#modal");
     const r = modal(el("span", {}, "¿Usar este tema?", " ", crudo(t.nombre)), el("div", { class: "columna" },
       el("p", { class: "muted" }, t.autor ? el("span", {}, "Lo hizo", " ", crudo(t.autor), ". ") : null, "Todavía no cambié nada."),
-      el("div", { class: "dos-previas" }, ...[["Como lo tienes", previas[0]], ["Con este tema", previas[1]]].map(([n, p]) => el("div", { class: "columna apretada" }, el("h3", {}, n), p))), this.queTrae(t)),
+      el("div", { class: "dos-previas" }, ...[["Como lo tienes", previas[0]], ["Con este tema", previas[1]]].map(([n, p]) => el("div", { class: "columna" }, el("h3", {}, n), p))), this.queTrae(t)),
     [{ texto: "Cancelar", clase: "gris", valor: false }, { texto: "Usar este tema", icono: "check", valor: true }]);
     caja.classList.add("ancho"); Previas.pedir();
     const si = await r;

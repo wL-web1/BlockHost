@@ -88,7 +88,7 @@ IDIOMAS.agregar("en", {
   "Ese sonido dura más de 5 segundos. Elige uno más corto.": "That sound is longer than 5 seconds. Pick a shorter one.",
   "No queda lugar en esta PC para ese sonido.": "There's no room on this PC for that sound.",
   "Volver a oír los sonidos": "Turn sounds back on",
-  "Como viene de fábrica, igual que la 1.8": "The way it comes, same as 1.8",
+  "Como viene de fábrica": "The way it comes",
   "Como la 1.7": "Like 1.7",
   "Como la 1.6": "Like 1.6",
   "Como la 1.5": "Like 1.5",
