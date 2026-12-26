@@ -1,10 +1,12 @@
 """Con la red cortada o una pagina caida: se reintenta lo que tiene sentido y el mensaje es para personas."""
 import http.server
 import os
+import ssl
 import sys
 import threading
 import unittest
 import urllib.error
+import urllib.request
 from unittest import mock
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
@@ -61,6 +63,29 @@ class PruebaInternet(unittest.TestCase):
         with mock.patch.object(internet.urllib.request, "urlopen", side_effect=fallo) as abrir, self.assertRaises(internet.SinInternet) as c:
             internet.leer("https://api.modrinth.com/")
         self.assertEqual((abrir.call_count, str(c.exception)), (1, "No hay internet. Revísalo y prueba otra vez."))
+
+
+class PruebaCertificados(unittest.TestCase):
+    """Windows guarda certificados intermedios vencidos (ISRG Root X2, 2025) y Python los prefiere al vigente que manda la pagina."""
+    VENCIDO = urllib.error.URLError(ssl.SSLCertVerificationError(1, "[SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed: certificate has expired (_ssl.c:1032)"))
+
+    def test_con_uno_vencido_en_windows_se_prueba_con_la_otra_lista(self):
+        with mock.patch.object(internet.urllib.request, "urlopen", side_effect=[self.VENCIDO, "bien"]) as abrir:
+            self.assertEqual(internet.abrir("https://x", 5), "bien")
+        ctx = abrir.call_args[1]["context"]
+        self.assertEqual((ctx.verify_mode, ctx.check_hostname), (ssl.CERT_REQUIRED, True))          # nunca se apaga la verificacion
+
+    def test_tambien_sin_seguir_desvios_y_sin_perder_ese_cuidado(self):
+        cuidado = urllib.request.HTTPRedirectHandler()
+        with mock.patch.object(internet.urllib.request, "build_opener") as hacer:
+            hacer.return_value.open.side_effect = [self.VENCIDO, "bien"]
+            self.assertEqual(internet.abrir("https://x", 5, cuidado), "bien")
+        self.assertEqual([c[0][0] for c in hacer.call_args_list], [cuidado, cuidado])
+
+    def test_si_tampoco_vale_en_la_otra_lista_no_se_abre(self):
+        with mock.patch.object(internet.urllib.request, "urlopen", side_effect=self.VENCIDO) as abrir, self.assertRaises(urllib.error.URLError):
+            internet.abrir("https://x", 5)
+        self.assertEqual(abrir.call_count, 2)
 
 
 ARCHIVO = bytes(range(256)) * 2000          # 512 KB: mas que MINIMO

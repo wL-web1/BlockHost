@@ -22,6 +22,7 @@ import idiomas
 import pareo
 from agente import _tomar_lock
 from nucleo import DATOS, NOMBRE_OK, REPO, VERSION, anotar
+import internet
 from proyecto import clave_servidor, proyecto
 from sesiones import SESION
 from ventanas import ES_VENTANA
@@ -148,7 +149,7 @@ def _discord(url, texto):
     cuerpo = json.dumps({"username": "BlockDeck", "avatar_url": LOGO_URL, "content": re.sub(r"([\\*_`~|>\[\]])", r"\\\1", texto)[:1900], "allowed_mentions": {"parse": []}})
     p = urllib.request.Request(url, cuerpo.encode("utf-8"), {"Content-Type": "application/json", "User-Agent": f"BlockDeck/{VERSION}"})
     try:
-        with urllib.request.build_opener(_SinDesvios).open(p, timeout=10):
+        with internet.abrir(p, 10, _SinDesvios):
             return ""
     except urllib.error.HTTPError as e:
         anotar(f"avisos: Discord contesto {e.code}")

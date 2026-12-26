@@ -36,7 +36,7 @@ MAX_PAQUETE = 400 << 20      # un paquete de BlockDeck pesa unos 40 MB
 def _github(url, binario=False, timeout=20, maximo=MAX_JSON):
     """Lo que contesta GitHub, sin leer mas de `maximo` bytes: una respuesta sin fin no llena la memoria."""
     req = urllib.request.Request(url, headers={"User-Agent": "BlockDeck/" + VERSION, "Accept": "application/vnd.github+json"})
-    with urllib.request.urlopen(req, timeout=timeout) as r:
+    with internet.abrir(req, timeout) as r:
         datos = r.read(maximo + 1)
     if len(datos) > maximo:
         raise RuntimeError("La descarga llegó dañada y no se usó. Prueba otra vez más tarde.")

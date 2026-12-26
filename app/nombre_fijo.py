@@ -16,6 +16,7 @@ import urllib.request
 import pareo
 from avisos import _SinDesvios
 from nucleo import DATOS, OPCION_RARA, anotar
+import internet
 from proyecto import clave_servidor
 from sesiones import SESION
 
@@ -70,7 +71,7 @@ def _mandar(c, ip):
         url, datos = SITIOS["dynu" if ip else "dynu_a_ciegas"], {"hostname": c["nombre"], **({"myip": ip} if ip else {}), "myipv6": "no", "password": c["codigo"]}
     p = urllib.request.Request(url + "?" + urllib.parse.urlencode(datos), headers={"User-Agent": "BlockDeck"})
     try:
-        with urllib.request.build_opener(_SinDesvios).open(p, timeout=12) as r:
+        with internet.abrir(p, 12, _SinDesvios) as r:
             dice = r.read(200).decode("utf-8", "replace").split()[:1]
     except (OSError, http.client.HTTPException) as e:          # el error no se anota entero: la direccion lleva el codigo
         anotar(f"nombre fijo: no se pudo avisar ({type(e).__name__})")

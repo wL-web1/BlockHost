@@ -54,10 +54,10 @@ class PruebaSinInternet(unittest.TestCase):
         V._CAIDAS.clear()
 
     def con_red(self):
-        return mock.patch.object(internet, "_abrir_una", side_effect=lambda req, timeout: io.BytesIO(paginas(req.full_url)))
+        return mock.patch.object(internet, "abrir", side_effect=lambda req, timeout: io.BytesIO(paginas(req.full_url)))
 
     def sin_red(self):
-        return mock.patch.object(internet, "_abrir_una", side_effect=CORTADA)
+        return mock.patch.object(internet, "abrir", side_effect=CORTADA)
 
     def test_las_versiones_salen_de_la_copia(self):
         with self.con_red():

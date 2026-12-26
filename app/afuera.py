@@ -11,6 +11,7 @@ import urllib.request
 
 from avisos import _SinDesvios
 from nucleo import DATOS, anotar, cargar, guardar
+import internet
 import perfil
 from sesiones import SESION
 
@@ -75,7 +76,7 @@ def _revisada(d):
 def _preguntar(ruta):
     """El numero con que contesta el servicio, o 0 si no se le pudo hablar."""
     try:
-        with urllib.request.build_opener(_SinDesvios).open(urllib.request.Request(SERVICIO + ruta, headers={"User-Agent": "BlockDeck"}), timeout=20) as r:
+        with internet.abrir(urllib.request.Request(SERVICIO + ruta, headers={"User-Agent": "BlockDeck"}), 20, _SinDesvios) as r:
             return r.status
     except urllib.error.HTTPError as e:
         return e.code

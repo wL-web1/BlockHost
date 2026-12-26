@@ -31,12 +31,17 @@ def _explicar(url, e):
     return SinInternet(f"{nombre} no contesta. Prueba otra vez en unos minutos.")
 
 
-def _abrir_una(req, timeout):
+def abrir(req, timeout, *manejadores):
+    """urlopen para todo lo que sale a internet. `manejadores`: los de urllib que hagan falta (por ejemplo, no seguir desvios)."""
+    def pedir(**tls):
+        if not manejadores:
+            return urllib.request.urlopen(req, timeout=timeout, **tls)
+        return urllib.request.build_opener(*manejadores, *(urllib.request.HTTPSHandler(context=c) for c in tls.values())).open(req, timeout=timeout)
     try:
-        return urllib.request.urlopen(req, timeout=timeout)
+        return pedir()
     except urllib.error.URLError as e:
-        # a algunos Windows les falta la raiz nueva de Let's Encrypt (pasa con Quilt): se prueba con la lista de certifi.
-        # La verificacion nunca se apaga.
+        # a algunos Windows les falta la raiz nueva de Let's Encrypt (pasa con Quilt), y otros guardan una intermedia vencida que Python prefiere
+        # a la buena (pasa con api.github.com): se prueba con la lista de certifi. La verificacion nunca se apaga.
         if "CERTIFICATE_VERIFY_FAILED" not in str(e):
             raise
         try:
@@ -44,7 +49,7 @@ def _abrir_una(req, timeout):
             import certifi
         except ImportError:
             raise e
-        return urllib.request.urlopen(req, timeout=timeout, context=ssl.create_default_context(cafile=certifi.where()))
+        return pedir(context=ssl.create_default_context(cafile=certifi.where()))
 
 
 def _reintentar(url, hacer, intentos):
@@ -65,7 +70,7 @@ def leer(url, timeout=20, datos=None, cabeceras=None, intentos=INTENTOS, maximo=
 
     def todo():
         try:
-            with _abrir_una(req, timeout) as r:
+            with abrir(req, timeout) as r:
                 return r.read(maximo) if maximo else r.read()
         except http.client.HTTPException as e:           # no es OSError
             raise EOFError(str(e)) from e
@@ -108,7 +113,7 @@ def por_partes(url, timeout=SILENCIO, cabeceras=None, intentos=INTENTOS, maximo=
         antes = lleva
         cab = {"User-Agent": UA, **(cabeceras or {}), **({"Range": f"bytes={lleva}-", "If-Range": sello} if lleva and sello else {})}
         try:
-            with _abrir_una(urllib.request.Request(url, headers=cab), timeout) as r:
+            with abrir(urllib.request.Request(url, headers=cab), timeout) as r:
                 inicio, total, sello = _desde_donde(r, lleva)
                 repetido = lleva - inicio          # la pagina no da pedazos: lo que ya se tiene se salta
                 for trozo in _trozos(r):

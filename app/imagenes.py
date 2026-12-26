@@ -11,6 +11,7 @@ import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 
 from nucleo import DATOS, JAR_OK, NOMBRE_OK, cargar, guardar
+import internet
 from ordenes import archivo_servidor
 from sesiones import SESION
 
@@ -27,7 +28,8 @@ class _SoloModrinth(urllib.request.HTTPRedirectHandler):
         return super().redirect_request(req, fp, code, msg, headers, newurl)
 
 
-_ABRIR = urllib.request.build_opener(_SoloModrinth()).open
+def _ABRIR(req, timeout):
+    return internet.abrir(req, timeout, _SoloModrinth())
 
 
 def imagen_modrinth(url):
@@ -64,7 +66,7 @@ def _modrinth_json(ruta, datos=None, timeout=8):
     cuerpo = json.dumps(datos).encode() if datos is not None else None
     req = urllib.request.Request(_MODRINTH_API + ruta, data=cuerpo,
                                  headers={"User-Agent": "BlockDeck/2.0", "Content-Type": "application/json"})
-    with urllib.request.urlopen(req, timeout=timeout) as r:
+    with internet.abrir(req, timeout) as r:
         return json.loads(r.read(2_000_000))
 
 
@@ -164,7 +166,7 @@ def cabeza_jugador(nombre):
     if datos is None:
         try:
             req = urllib.request.Request(f"https://mc-heads.net/avatar/{nombre}/64", headers={"User-Agent": "BlockDeck/2.0"})
-            with urllib.request.urlopen(req, timeout=8) as r:
+            with internet.abrir(req, 8) as r:
                 datos = r.read(100001)
             if datos.startswith(b"\x89PNG") and len(datos) <= 100000:
                 os.makedirs(CABEZAS_DIR, exist_ok=True)

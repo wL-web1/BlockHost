@@ -80,12 +80,12 @@ class PruebaDescargas(unittest.TestCase):
 
     def test_con_la_huella_buena_se_instala(self):
         for tipo, f in TIPOS.items():
-            with self.subTest(tipo), mock.patch.object(I.internet, "_abrir_una", internet(BUENO)):
+            with self.subTest(tipo), mock.patch.object(I.internet, "abrir", internet(BUENO)):
                 self.assertTrue(f()[0])
 
     def test_con_la_huella_mala_no_se_instala_ni_se_ejecuta_nada(self):
         for tipo, f in TIPOS.items():
-            with self.subTest(tipo), mock.patch.object(I.internet, "_abrir_una", internet(MALO)):
+            with self.subTest(tipo), mock.patch.object(I.internet, "abrir", internet(MALO)):
                 self.ordenes.clear()
                 with self.assertRaises(SystemExit):
                     f()
@@ -95,7 +95,7 @@ class PruebaDescargas(unittest.TestCase):
 
     def test_si_la_pagina_no_da_huella_no_se_instala(self):
         for tipo in ("purpur", "quilt"):
-            with self.subTest(tipo), mock.patch.object(I.internet, "_abrir_una", internet(BUENO, sin_huella=True)):
+            with self.subTest(tipo), mock.patch.object(I.internet, "abrir", internet(BUENO, sin_huella=True)):
                 with self.assertRaises(SystemExit):
                     TIPOS[tipo]()
                 self.assertEqual(self.ordenes, [])

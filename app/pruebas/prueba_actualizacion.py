@@ -10,6 +10,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+import urllib.error
 import zipfile
 from unittest import mock
 
@@ -466,6 +467,12 @@ class PruebaLecturasConTope(unittest.TestCase):
             with self.subTest(binario=binario), mock.patch("urllib.request.urlopen", return_value=_Respuesta()), self.assertRaises(RuntimeError):
                 actualizar._github("https://api.github.com/x", binario=binario, **({"maximo": maximo} if maximo else {}))
         with mock.patch("urllib.request.urlopen", return_value=_Respuesta(largo=100)):
+            self.assertEqual(actualizar._github("https://x", binario=True, maximo=100), b"x" * 100)
+
+    def test_busca_aunque_windows_guarde_un_certificado_vencido(self):
+        import actualizar
+        vencido = urllib.error.URLError("[SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed: certificate has expired")
+        with mock.patch("urllib.request.urlopen", side_effect=[vencido, _Respuesta(largo=100)]):
             self.assertEqual(actualizar._github("https://x", binario=True, maximo=100), b"x" * 100)
 
     def test_el_paquete_cuenta_el_porcentaje_y_tiene_tope(self):
