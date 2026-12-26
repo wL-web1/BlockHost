@@ -42,7 +42,8 @@ var Actualizacion = {     // var: otras pantallas la pueden leer aunque se llame
     $("#verEntrada").textContent = this.version ? ["BlockDeck", this.version].join(" ") : "";
     b.classList.toggle("hay-nueva", hay);
     const dice = hay ? `Hay una versión nueva de BlockDeck: ${this.info.nueva}` : `BlockDeck ${this.version}`;
-    b.title = tr(dice); b.setAttribute("aria-label", tr(dice));
+    b.title = tr(dice);
+    b.setAttribute("aria-label", `BlockDeck ${b.textContent}` + (hay ? ". " + tr(dice) : ""));          // empieza por lo que se ve escrito
   },
   crear() { return this.caja = el("div", { class: "columna" }); },
   // [nivel, titulo, explicacion, boton]

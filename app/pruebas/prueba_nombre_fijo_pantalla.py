@@ -32,7 +32,7 @@ class PruebaCambio(pi.ConNavegador):
             self.assertEqual(g.p.evaluate("window.copiado"), NUEVA)
             self.revisar(g)
             self.assertEqual(g.p.locator(BANNER).count(), 1)                    # sigue hasta que se cierra
-            g.tocar(BANNER + " .btn:has-text('Cerrar')")
+            g.tocar(BANNER + " [aria-label=Cerrar]")
             self.revisar(g)
             self.assertEqual(g.p.locator(BANNER).count(), 0)
             panel.casa = "203.0.113.77"

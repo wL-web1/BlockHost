@@ -67,6 +67,7 @@ ACCIONES_ROTAS = (
     ("entrar con codigo", "/api/agente/emparejar", (*pi.CON_CODIGO, pi.codigo("111111"), "#cajaConectar .btn.grande"), {"modo": "entrada"}),
     ("entrar a una PC guardada", "/api/login", (".bv-entrar",), {"modo": "entrada", "guardados": ("a1b2",)}),
     ("entrar con IP", "/api/login", (*pi.OTRA_PC, "#bvIP", ("#lHost", "192.168.1.60"), ("#lUser", "walter"), ("#lPw", "x"), "#lBtn"), {"modo": "entrada"}),
+    ("buscar actualizaciones", "/api/actualizacion", (*ajuste("acerca"), "[data-act=aldia] .btn"), {}),
     ("buscar en la red", "/api/buscar", (*pi.OTRA_PC, "#bvIP", "#btnBuscar"), {"modo": "entrada"}),
 )
 # los que estan a la vista: avisos, alertas y el error de un formulario
@@ -129,7 +130,7 @@ class PruebaErrores(pi.ConNavegador):
         for s in secciones - {"instalar", "invitar"}:                    # a estas no se llega por el menu
             self.assertIn(f"data-pag={s}]", pasos)
         for seccion, grupo in grupos:
-            if grupo not in ("apariencia", "sesion", "consola"):                # esos tampoco leen nada
+            if grupo not in ("apariencia", "sesion", "consola", "acerca"):      # esos tampoco leen nada; el de "acerca" sale al buscar (ACCIONES_ROTAS)
                 self.assertIn(f"#pag-{seccion} .categoria[data-cat={grupo}]", pasos)
 
 
