@@ -2,16 +2,19 @@
 "use strict";
 
 const Botones = {
-  lista: [], caja: null,
+  lista: [], caja: null, leidos: false,          // sin haberlos leido no se sabe si hay: no se dice que no hay ninguno
   crear() { return this.caja = el("div"); },
   async cargar() {
     if (!puedo("botones")) return;
-    try { this.lista = (await api("/api/botones")).botones || []; }
-    catch { this.lista = []; }                // esa PC tiene un BlockDeck anterior: no hay botones propios
+    try { this.lista = await this.leer(); this.leidos = true; } catch { this.fallo = !this.leidos; }          // los que ya se leyeron se quedan
     this.pintar();
   },
+  async leer() {
+    try { return (await api("/api/botones")).botones || []; }
+    catch (e) { if (e.codigo === 404) return []; throw e; }                // esa PC tiene un BlockDeck anterior: no hay botones propios
+  },
   pintar() {
-    const firma = JSON.stringify([IDIOMAS.actual, miPermiso(), this.lista]);
+    const firma = JSON.stringify([IDIOMAS.actual, miPermiso(), this.lista, this.leidos, this.fallo]);
     if (firma === this.firma) return;
     this.firma = firma;
     vaciar(this.caja, this.lista.length ? el("section", { class: "tarjeta" },
@@ -29,26 +32,29 @@ const Botones = {
       [{ texto: "Cancelar", clase: "gris", valor: false }, { texto: "Mandar", icono: "enviar", valor: true }])) return;
     await hacer({ tipo: "boton", id: b.id });
   },
-  async guardar(lista) {
+  // guardar manda la lista entera: el cambio se hace sobre la que hay ahora mismo. Si no se puede leer no se guarda, o se perderian los demas
+  async guardar(cambio) {
+    let lista;
+    try { lista = cambio(await this.leer()); } catch (e) { aviso(e.message, "mal"); return false; }
     const r = await hacer({ tipo: "botones_guardar", botones: lista }, "Botones guardados.");
     if (r.ok) { await this.cargar(); Tarjetas.mostrar("botones"); }
     return r.ok;
   },
   // un boton nuevo o cambiado. Si algo no sirve se dice y se vuelve a abrir con lo que ya se escribio
-  async editar(i = this.lista.length) {
-    let b = { nombre: "", comando: "", confirmar: false, ayudante: false, ...this.lista[i] };
+  async editar(suyo) {
+    let b = { nombre: "", comando: "", confirmar: false, ayudante: false, ...suyo };
     do {
       const nombre = el("input", { type: "text", maxlength: "30", value: b.nombre, placeholder: "Hacer de día" });
       const comando = el("input", { type: "text", maxlength: "300", value: b.comando, placeholder: "time set day", spellcheck: "false", autocomplete: "off", class: "mono" });
       const pregunta = interruptor(b.confirmar), ayudante = interruptor(b.ayudante);
-      const ok = await modal(this.lista[i] ? "Cambiar el botón" : "Crear un botón", el("div", { class: "columna" },
+      const ok = await modal(suyo ? "Cambiar el botón" : "Crear un botón", el("div", { class: "columna" },
         el("div", { class: "campo" }, el("label", {}, "Nombre"), nombre), el("div", { class: "campo" }, el("label", {}, "Comando"), comando),
         el("p", { class: "muted peq" }, "El mismo que escribirías en la Consola."),
         control("Preguntar antes de mandarlo", pregunta), control("Un Ayudante también lo puede tocar", ayudante)),
         [{ texto: "Cancelar", clase: "gris", valor: false }, { texto: "Guardar", icono: "check", valor: true }]);
       if (!ok) return;
       b = { ...b, nombre: nombre.value, comando: comando.value, confirmar: pregunta.checked, ayudante: ayudante.checked };
-    } while (!await this.guardar(this.lista[i] ? this.lista.map((x, k) => k === i ? b : x) : [...this.lista, b]));
+    } while (!await this.guardar(l => suyo && l.some(x => x.id === b.id) ? l.map(x => x.id === b.id ? b : x) : [...l, b]));
   },
   // ---------------------------------------------------------- en Ajustes: verlos todos, ordenarlos, cambiarlos y crear otros
   panel() {
@@ -58,19 +64,21 @@ const Botones = {
       pie(boton("Crear un botón", "mas", "", () => this.editar()))];
   },
   pintarPanel() {
+    if (!this.leidos) return vaciar(this.filas, this.fallo ? el("li", {}, noCargo("No se pudieron leer tus botones", "", () => this.cargar())) : null);
     vaciar(this.filas, this.lista.length ? this.lista.map((b, i) => el("li", { class: "fila-item", "data-id": b.id },
       el("div", { class: "fila-item-txt" }, el("span", { "data-no-tr": "" }, b.nombre), el("code", { class: "muted peq", "data-no-tr": "" }, b.comando)),
       b.confirmar ? el("span", { class: "pill" }, "Pregunta antes") : null, b.ayudante ? el("span", { class: "pill" }, "También Ayudantes") : null,
       moverFila(this.lista, i, b.nombre, nueva => this.ordenar(nueva)),
-      botonIco("lapiz", "mini gris", "Cambiar el botón", () => this.editar(i)),
+      botonIco("lapiz", "mini gris", "Cambiar el botón", () => this.editar(b)),
       botonIco("basura", "mini rojo", "Borrar el botón", () => this.borrar(b)))) : el("li", { class: "muted" }, "Todavía no hay botones."));
   },
   // se ve movido enseguida; si no se guarda, vuelve a como estaba
   ordenar(nueva) {
     this.lista = nueva; this.pintarPanel();
-    hacer({ tipo: "botones_guardar", botones: nueva }).then(() => this.cargar());
+    const lugar = b => { const i = nueva.findIndex(x => x.id === b.id); return i < 0 ? nueva.length : i; };          // uno que agrego otra PC va al final
+    this.leer().then(l => hacer({ tipo: "botones_guardar", botones: l.sort((a, b) => lugar(a) - lugar(b)) }), e => aviso(e.message, "mal")).then(() => this.cargar());
   },
   async borrar(b) {
-    if (await confirmar("Borrar el botón", `Se borra "${b.nombre}".`, true)) await this.guardar(this.lista.filter(x => x.id !== b.id));
+    if (await confirmar("Borrar el botón", `Se borra "${b.nombre}".`, true)) await this.guardar(l => l.filter(x => x.id !== b.id));
   }
 };

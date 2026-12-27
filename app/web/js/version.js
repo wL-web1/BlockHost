@@ -38,7 +38,7 @@ const CambioVersion = {
     try { r = await api("/api/version/revisar", { servidor: s.tipo, version: s.version }); }
     catch (e) { return this.clave === clave && vaciar(this.mods, noCargo("No se pudo revisar", e.message, () => this.revisar(pag))); }
     if (this.clave !== clave || pag.paso !== 5) return;
-    this.listo = true; pag.revisar();
+    this.listo = true; this.plan = r; pag.revisar();
     vaciar(this.mods, r.pierde ? alerta("CRITICO", r.pierde === "mods" ? "Tus mods dejan de funcionar" : "Tus plugins dejan de funcionar",
       r.pierde === "mods" ? "Ese tipo de servidor no usa mods. Lo que pusieron en el mundo desaparece." : "Ese tipo de servidor no usa plugins. Sus protecciones y comandos dejan de servir.") : null, this.lista(r));
   },
@@ -52,10 +52,20 @@ const CambioVersion = {
       r.mods.some(m => m.estado === "apaga") ? el("p", { class: "muted peq" }, "Los apagados no se borran: están en Contenido. Sin un mod, lo que puso en el mundo puede desaparecer.") : null,
       r.sumar ? el("p", { class: "muted peq" }, `Se agregan los que hacen falta para los demás: ${r.sumar}.`) : null);
   },
+  // se pregunta si alguien puede estar jugando o si algo suyo deja de funcionar
+  async preguntar() {
+    const { usa, pierde, mods } = this.plan, lineas = [];
+    if (await hayGente()) lineas.push("Los que estén jugando saldrán del servidor.");
+    if (pierde) lineas.push(pierde === "mods" ? "Tus mods dejan de funcionar." : "Tus plugins dejan de funcionar.");
+    else if (mods.some(m => m.estado === "apaga")) lineas.push(usa === "plugins" ? "Se apagan los plugins que no sirven en esa versión. No se borran." : "Se apagan los mods que no sirven en esa versión. No se borran.");
+    return !lineas.length || await modal([orbe("alerta", "rojo"), "Cambiar la versión"], el("div", { class: "columna" }, lineas.map(t => el("p", {}, t))),
+      [{ texto: "Cancelar", clase: "gris", valor: false }, { texto: "Cambiar ahora", clase: "rojo", valor: true }]);
+  },
   async aplicar(pag) {
-    const s = pag.sel;
+    const s = pag.sel, pedido = { tipo: "cambiar_version", servidor: s.tipo, version: s.version, loader: s.loader || "" };
+    if (!await this.preguntar()) return;
     let r;
-    try { r = await api("/api/accion", { tipo: "cambiar_version", servidor: s.tipo, version: s.version, loader: s.loader || "" }); } catch (e) { return aviso(e.message, "mal"); }
+    try { r = await api("/api/accion", pedido); } catch (e) { return aviso(e.message, "mal"); }
     if (r && r.cancelado) return;
     if (r && r.ok === false) return aviso(r.mensaje || "No se pudo empezar. Prueba otra vez.", "mal");
     pag.mirando = true; pag.vista = null; programar();

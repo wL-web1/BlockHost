@@ -159,7 +159,8 @@ definir("jugadores", {
     modo.addEventListener("change", cambiar); cambiar();
     const ok = await modal([orbe("tp", "verde"), `Teletransportar a ${j}`], el("div", {}, el("div", { class: "campo" }, el("label", {}, "Destino"), modo), bloqueJ, bloqueC,
       el("p", { class: "muted peq" }, `Posición actual: ${(yo.pos || []).join(" ")} (${yo.dimension || "?"})`)),
-      [{ texto: "Cancelar", clase: "gris", valor: false }, { texto: "Teletransportar", icono: "tp", valor: true }]);
+      [{ texto: "Cancelar", clase: "gris", valor: false }, { texto: "Teletransportar", icono: "tp", valor: true,
+        revisar: () => { const falta = modo.value === "coords" && [x, y, z].find(c => !c.value.trim()); return falta ? [falta, "Escribe un número"] : null; } }]);
     if (!ok) return;
     const destino = modo.value === "jugador" ? { tipo: "jugador", jugador: destJ.value }
       : { tipo: "coords", x: Number(x.value), y: Number(y.value), z: Number(z.value), dim: dim.value };

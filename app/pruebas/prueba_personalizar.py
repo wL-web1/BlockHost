@@ -310,6 +310,36 @@ class PruebaColores(ConPersonalizar):
                 self.assertEqual(len(p.enviadas("/api/agente/activar_remoto") or []), int(marcada))
                 self.assertFalse(g.p.is_checked("#lNoPedir"))
 
+    def test_desde_otro_servidor_tampoco_se_vuelve_a_pedir(self):
+        """Al entrar a otro servidor la pagina se recarga: lo que se marco se hace despues, una sola vez."""
+        with Panel() as p, self.navegador.abrir(p) as g:
+            g.p.evaluate("bvIrALogin('remoto')")
+            for campo in (("#lHost", "192.168.1.60"), ("#lUser", "walter"), ("#lPw", "bien")):
+                g.p.fill(*campo)
+            g.p.check("#lNoPedir")
+            with g.p.expect_navigation():
+                g.p.click("#lBtn")
+            g.quieta()
+            self.assertEqual(len(p.enviadas("/api/agente/activar_remoto")), 1)
+            with g.p.expect_navigation():
+                g.p.reload()
+            g.quieta()
+            self.assertEqual(len(p.enviadas("/api/agente/activar_remoto")), 1)
+
+    def test_teletransportar_pide_los_tres_numeros(self):
+        with Panel() as p, self.navegador.abrir(p) as g:
+            g.p.evaluate("() => { irA('jugadores'); }")
+            g.quieta()
+            g.p.evaluate("() => { PAGINAS.jugadores.elegir = async () => 'Alex_MX'; PAGINAS.jugadores.teletransportar(); }")
+            g.p.select_option("#modal select >> nth=0", "coords")
+            y = g.p.locator("#modal input[type=number] >> nth=1")
+            y.fill("")
+            g.tocar("#modal .botones .btn:last-child")
+            self.assertEqual((p.enviadas("/api/accion"), y.get_attribute("aria-invalid")), ([], "true"))
+            y.fill("80")
+            g.tocar("#modal .botones .btn:last-child")
+            self.assertEqual(p.enviadas("/api/accion")[0]["destino"]["y"], 80)
+
     def test_en_grande_va_el_nombre_o_si_esta_prendido(self):
         with Panel() as p, self.navegador.abrir(p) as g:
             letra = lambda: g.p.evaluate("['.srv-nombre', '.srv-estado'].map(s => parseFloat(getComputedStyle(document.querySelector('.hero ' + s)).fontSize))")

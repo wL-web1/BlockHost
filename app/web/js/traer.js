@@ -59,9 +59,10 @@ const Traer = {
   // ---- en Mundos: uno mas para el servidor de siempre
   async mundo(pag) {
     const donde = el("div", { class: "columna" });
-    const info = await modal("Traer un mundo", el("div", { class: "columna" },
+    const ventana = modal("Traer un mundo", el("div", { class: "columna" },
       el("p", { class: "muted" }, "De tu Minecraft, de Aternos o de Realms. Se copia: el original no se toca."),
-      this.botones(donde, r => $("#modal").cerrar(r)), donde), [{ texto: "Cancelar", clase: "gris", valor: null }]);
+      this.botones(donde, r => cerrar(r)), donde), [{ texto: "Cancelar", clase: "gris", valor: null }]);
+    const cerrar = $("#modal").cerrar, info = await ventana;          // la suya: al llegar la respuesta puede haber otra abierta
     if (!info) return;
     const usados = new Set(pag.datos.mundos.map(m => m.nombre.toLowerCase()));
     const base = (info.nombre || "mundo").normalize("NFKD").replace(/[^A-Za-z0-9_ -]/g, "").trim().replace(/ +/g, "_").slice(0, 34) || "mundo";

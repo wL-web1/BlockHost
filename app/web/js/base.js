@@ -531,18 +531,23 @@ function enfocarVentana(caja) {
 function modal(titulo, cuerpo, botones) {
   return new Promise(res => {
     const cub = $("#cubiertaModal"), caja = $("#modal");
+    if (caja.soltar) caja.soltar();          // se abre encima de otra: la de abajo queda cancelada
     if (!ventanaAbierta()) caja.vuelve = { antes: document.activeElement, foco: recordarFoco(document) };
     const turno = caja.turno = (caja.turno || 0) + 1;
     const ocultar = () => { if (caja.turno === turno) { cub.classList.add("oculto"); cub.classList.remove("cerrando"); seguirGiros(); } };
+    // cada ventana se contesta una sola vez, y solo ella: una respuesta que llega tarde no acepta la que este abierta ahora
+    let viva = true;
+    const contestar = v => { viva = false; caja.soltar = null; document.removeEventListener("keydown", tecla); res(v); };
     const cerrar = v => {
-      document.removeEventListener("keydown", tecla); volverDeVentana(caja.vuelve); res(v);
+      if (!viva) return;
+      volverDeVentana(caja.vuelve); contestar(v);
       if (menosMovimiento()) return ocultar();
       cub.classList.add("cerrando");
       setTimeout(ocultar, 130);
     };
     const tecla = e => { if (e.key === "Escape") cerrar(null); };
     document.addEventListener("keydown", tecla);
-    caja.cerrar = cerrar;
+    caja.cerrar = cerrar; caja.soltar = () => contestar(null);
     vaciar(caja, el("h2", { id: "modalTitulo" }, titulo), cuerpo,
       el("div", { class: "botones" }, botones.map(b => el("button", { class: "btn " + (b.clase || ""), type: "button",
         onclick: () => { const mal = b.revisar && b.revisar(); if (mal) errorCampo(...mal); else cerrar(b.valor === undefined ? true : (typeof b.valor === "function" ? b.valor() : b.valor)); } }, b.icono ? ico(b.icono) : null, b.texto))));

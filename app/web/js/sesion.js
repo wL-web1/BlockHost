@@ -11,7 +11,7 @@ function sesionTerminada(msg) {
   mostrarLogin(msg);
 }
 function mostrarLogin(msg) {
-  sessionStorage.removeItem("alAbrirHacer");          // era para el servidor que no abrio, no para el que se elija ahora
+  sessionStorage.removeItem("alAbrirHacer"); sessionStorage.removeItem("alAbrirPermitir");          // era para el servidor que no abrio, no para el que se elija ahora
   sesionActiva = false; servidorAbierto = null; clearTimeout(reloj); Conectar.parar(); Arranque.quitar();
   titular();
   $("#app").classList.add("oculto"); $("#pantallaBienvenida").classList.add("oculto"); $("#pantallaLogin").classList.remove("oculto");
@@ -70,8 +70,9 @@ function mostrarApp(info) {
     $("#menuInstalar").classList.toggle("oculto", !(creando || !e.instalado));
     if (creando || nada) { irA("instalar"); Arranque.quitar(); }
   }).catch(() => {}).then(() => Arranque.listo("instalado"));
-  const hacerYa = sessionStorage.getItem("alAbrirHacer");
-  sessionStorage.removeItem("alAbrirIr"); sessionStorage.removeItem("alAbrirHacer");
+  const hacerYa = sessionStorage.getItem("alAbrirHacer"), permitir = sessionStorage.getItem("alAbrirPermitir");
+  for (const k of ["alAbrirIr", "alAbrirHacer", "alAbrirPermitir"]) sessionStorage.removeItem(k);
+  if (permitir && porSSH()) permitirConCodigo(true);
   if (hacerYa && puedo("prender")) servicio("minecraft", hacerYa === "prender" ? "start" : "stop");          // si alguien juega, pregunta antes
 }
 async function cerrarSesion() { sesionActiva = false; servidorAbierto = null; await api("/api/logout", {}).catch(() => {}); mostrarBienvenida("Sesión cerrada.", { nivel: "INFO" }); }
@@ -195,9 +196,10 @@ $("#formLogin").addEventListener("submit", async ev => {
     localStorage.setItem("modoLogin", modoLogin);
     if (r.sincronizados && r.sincronizados.length) aviso("PC del servidor actualizada: " + r.sincronizados.join(", "));
     let s = null; try { s = await api("/api/sesion"); } catch { /* se usan los datos del formulario */ }
+    // no guarda la contrasena: esta PC recibe su propia llave. Lo hace mostrarApp, porque al venir de otro servidor la pagina se recarga
+    if (!local && $("#lNoPedir").checked) { $("#lNoPedir").checked = false; sessionStorage.setItem("alAbrirPermitir", "1"); }
     mostrarApp(infoDeSesion(s, local ? { modo: "local", host: "", usuario: (s && (s.usuario_local || s.usuario)) || infoLogin.usuario_local }
       : { modo: "remoto", host: datos.host, usuario: datos.usuario }));
-    if (!local && $("#lNoPedir").checked) { $("#lNoPedir").checked = false; permitirConCodigo(true); }          // no guarda la contrasena: esta PC recibe su propia llave
   } catch (e) { $("#lError").textContent = textoError(e.message); $("#lPw").setAttribute("aria-invalid", "true"); $("#lPw").focus(); }
   finally { $("#lBtn").disabled = false; $("#lBtn").textContent = "Entrar"; }
 });

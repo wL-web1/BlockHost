@@ -265,7 +265,7 @@ def preguntar(datos, *orden):
 
 
 # palabras y letras que solo son del espanol. A cada idioma se le suman las suyas: "de" y "que" no delatan nada en portugues
-_SOLO_ESPANOL = r"[ñ¿¡]|\b(el|los|las|del|y|una|con|muy|hay|ya|también|todavía|aquí|puedes?|mis|pudo|otra vez|respaldos?|jugador(?:es)?|carpeta|prender|apagado|prendido)\b|\b\w+ción\b"
+_SOLO_ESPANOL = r"[ñ¿¡]|\b(el|los|las|del|y|una|con|muy|hay|ya|también|todavía|ahora|aquí|puedes?|mis|pudo|otra vez|respaldos?|jugador(?:es)?|carpeta|prender|apagado|prendido)\b|\b\w+ción\b"
 _ESPANOL_EN = {"en": r"[áéíóú]|\b(de|que|la|servidor|mundo|no se|esta|otra)\b", "pt": r"\b(en|un|otr[oa]s?|tus?|sus?|sin|nada que|la|lo|su|más|está[ns]?n|cuando)\b"}
 _NO_CUENTA = re.compile(r"\{\w+\}|--servidor|minecraft-server-anterior|-antes-de-restaurar-|usuario:root|mods-respaldo-\d|D:.Respaldos|ajustes/mundo|Type y |"
                         + "|".join(("Español", "English", "Português")))

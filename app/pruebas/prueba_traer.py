@@ -347,6 +347,31 @@ class Pantallas(pi.ConNavegador):
             self.assertEqual(p.enviadas("/api/accion"), [{"tipo": "mundo_traer", "nombre": "Aldea_de_Ana"}])
             self.assertEqual(g.problemas(), [])
 
+    def test_lo_que_llega_tarde_no_contesta_otra_ventana(self):
+        """Se cancela mientras mira la carpeta y se abre Borrar mundo: la respuesta de antes no puede aceptar el borrado."""
+        with Panel() as p, self.navegador.abrir(p) as g:
+            g.p.evaluate("""() => { const de = window.fetch;          // la respuesta espera a que la prueba la suelte
+                window.fetch = (ruta, op) => ruta === "/api/traer/carpeta" ? new Promise(s => { window.soltar = s; }).then(() => de(ruta, op)) : de(ruta, op); }""")
+            pi.andar(g, (pi.menu("mundo"), ".btn:has-text('Traer mundo')"))
+            g.p.click("#modal .btn:has-text('Elegir una carpeta')")
+            g.p.locator("#modal .btn:has-text('Cancelar')").click()
+            g.p.wait_for_function("!ventanaAbierta()")
+            g.p.evaluate("() => { PAGINAS.mundos.borrar({ nombre: 'world', mb: 90 }); }")
+            with g.p.expect_response("**/api/traer/carpeta"):
+                g.p.evaluate("() => soltar()")
+            g.quieta()
+            self.assertEqual(g.p.locator("#modal h2").inner_text(), "Borrar mundo")
+            self.assertTrue(g.p.evaluate("ventanaAbierta()"))
+            self.assertEqual(p.enviadas("/api/accion"), [])
+
+    def test_abrir_una_ventana_encima_cancela_la_de_abajo(self):
+        with Panel() as p, self.navegador.abrir(p) as g:
+            g.p.evaluate("""() => { window.r = []; confirmar("Una", "1").then(v => r.push(["una", v])); confirmar("Otra", "2").then(v => r.push(["otra", v])); }""")
+            self.assertEqual((g.p.evaluate("r"), g.p.locator("#modal h2").inner_text()), ([["una", None]], "Otra"))
+            g.p.keyboard.press("Escape")
+            g.p.wait_for_function("!ventanaAbierta()")
+            self.assertEqual(g.p.evaluate("r"), [["una", None], ["otra", None]])
+
 
 class PruebaRespaldo(ConEjemplos):
     """Crear un servidor desde un respaldo de BlockDeck, en otra PC."""

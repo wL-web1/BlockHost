@@ -159,6 +159,44 @@ class PruebaBotones(pi.ConNavegador):
                 self.assertEqual(bool(panel.enviadas("/api/botones")), permiso != "mirar")
                 self.assertEqual(g.problemas(), [])
 
+    def test_si_no_se_pueden_leer_no_se_borran_los_que_habia(self):
+        with Panel(botones=BOTONES) as panel, self.navegador.abrir(panel) as g:
+            g.esperados.add("/api/botones")
+            panel.fallar("/api/botones", 500, "La PC no contestó.")
+            g.p.evaluate("irA('ajustes/botones')")
+            g.quieta()
+            self.assertEqual(g.p.locator("[data-cat=botones] .lista-orden [data-id]").count(), len(BOTONES))          # los que ya se leyeron siguen a la vista
+            g.tocar(CREAR)
+            g.escribir("#modal .campo:nth-child(1) input", "Lluvia")
+            g.escribir("#modal .campo:nth-child(2) input", "weather rain")
+            g.tocar(GUARDAR)
+            self.assertEqual(panel.enviadas("/api/accion"), [])
+            self.assertEqual(g.p.locator("#modal .campo:nth-child(1) input").input_value(), "Lluvia")          # lo escrito sigue
+            panel.sanar("/api/botones")
+            g.tocar(GUARDAR)
+            self.assertEqual([b["nombre"] for b in panel.botones], [*(b["nombre"] for b in BOTONES), "Lluvia"])
+
+    def test_sin_haberlos_leido_nunca_lo_dice(self):
+        with Panel(botones=BOTONES) as panel:
+            panel.fallar("/api/botones", 500, "La PC no contestó.")
+            with self.navegador.abrir(panel) as g:
+                g.esperados.add("/api/botones")
+                g.p.evaluate("irA('ajustes/botones')")
+                g.p.locator("[data-cat=botones] .alerta", has_text="No se pudieron leer tus botones").wait_for()
+                self.assertEqual(g.p.locator("[data-cat=botones]").get_by_text("Todavía no hay botones.").count(), 0)
+                panel.sanar("/api/botones")
+                g.tocar("[data-cat=botones] .alerta .btn:has-text('Reintentar')")
+                self.assertEqual(g.p.locator("[data-cat=botones] .lista-orden [data-id]").count(), len(BOTONES))
+
+    def test_lo_que_cambio_otra_pc_no_se_pisa(self):
+        with Panel(botones=BOTONES) as panel, self.navegador.abrir(panel) as g:
+            g.p.evaluate("irA('ajustes/botones')")
+            g.quieta()
+            panel.botones.append({"id": "99999999", "nombre": "De otra PC", "comando": "list", "confirmar": False, "ayudante": False})
+            g.p.locator("[data-cat=botones] [aria-label='Borrar el botón']").first.click()
+            g.tocar(GUARDAR)
+            self.assertEqual([b["nombre"] for b in panel.botones], [*(b["nombre"] for b in BOTONES[1:]), "De otra PC"])
+
 
 class PruebaAvisos(pi.ConNavegador):
     ENLACE = "https://discord.com/api/webhooks/123456789012345678/" + "a" * 68

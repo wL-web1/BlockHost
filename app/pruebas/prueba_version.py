@@ -206,9 +206,23 @@ class Pantallas(pi.ConNavegador):
             versiones = g.p.locator(".inst-ver").evaluate_all("x => x.map(e => e.dataset.v)")
             self.assertEqual((versiones[0], versiones[-1]), (MC, "1.20.4"))
             g.tocar(".inst-pie .btn.grande")
+            aviso = g.p.locator("#modal").inner_text()          # hay gente jugando y un mod se apaga: se pregunta
+            self.assertIn("Los que estén jugando saldrán del servidor.", aviso)
+            self.assertIn("Se apagan los mods que no sirven en esa versión.", aviso)
+            self.assertEqual(g.problemas(), [])
+            g.tocar("#modal .btn:has-text('Cancelar')")
+            self.assertEqual(p.enviadas("/api/accion"), [])
+            pi.andar(g, (".inst-pie .btn.grande", "#modal .botones .btn:last-child"))
             pedido, = p.enviadas("/api/accion")
             self.assertEqual({k: pedido[k] for k in ("tipo", "servidor", "version")}, {"tipo": "cambiar_version", "servidor": "fabric", "version": MC})
             self.assertEqual(g.problemas(), [])
+
+    def test_sin_nadie_jugando_y_sin_perder_nada_no_pregunta(self):
+        with Panel(servidor="apagado") as p, self.navegador.abrir(p) as g:
+            pi.andar(g, EN_CAMBIO)
+            g.p.evaluate("() => { CambioVersion.plan.mods = []; }")
+            g.tocar(".inst-pie .btn.grande")
+            self.assertEqual([x["tipo"] for x in p.enviadas("/api/accion")], ["cambiar_version"])
 
     def test_la_misma_no_se_puede_y_otro_tipo_avisa(self):
         with Panel() as p, self.navegador.abrir(p) as g:

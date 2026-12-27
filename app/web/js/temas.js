@@ -157,11 +157,8 @@ const Temas = {
   },
   quitarBoton(b) { this.anotarBotones(this.porRevisar().filter(x => x.nombre !== b.nombre || x.comando !== b.comando)); this.alCambiar(); },
   async aceptarBoton(b) {
-    try {
-      const suyos = (await api("/api/botones")).botones || [];          // los de ahora mismo: guardar manda la lista entera
-      const r = await Botones.guardar([...suyos, { nombre: b.nombre, comando: b.comando, confirmar: b.confirmar === true || !!riesgoComando(b.comando), ayudante: false }]);
-      if (r) this.quitarBoton(b);
-    } catch (e) { aviso(e.message, "mal"); }
+    const nuevo = { nombre: b.nombre, comando: b.comando, confirmar: b.confirmar === true || !!riesgoComando(b.comando), ayudante: false };
+    if (await Botones.guardar(l => [...l, nuevo])) this.quitarBoton(b);
   },
   // ---------------------------------------------------------- traer uno
   async leerArchivo(f) {
