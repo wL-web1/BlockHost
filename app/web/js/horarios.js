@@ -30,7 +30,7 @@ const Horarios = {
       el("div", { class: "ajustes-rejilla" }, HORARIOS.map(x => this.tarea(x, cambia))),
       this.ultimo(d.ultimo),
       el("h3", { class: "sub-seccion" }, "Mensajes en el chat"), this.mensajes(cambia),
-      el("p", { class: "muted peq" }, "Si la PC está dormida a esa hora, se hace al volver."),
+      el("p", { class: "muted peq" }, "Si la PC está dormida a esa hora, prender y apagar se hacen al volver."),
       d.windows ? el("p", { class: "muted peq" }, "Si reinicias la PC, entra a tu usuario para que sigan.") : null);
   },
   problema(u) { return u && HORARIO_NO[u.como] ? alerta(...HORARIO_NO[u.como]) : null; },

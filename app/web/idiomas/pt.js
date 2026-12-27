@@ -2716,7 +2716,7 @@ IDIOMAS.agregar("pt", {
   "Agregar mensaje": "Adicionar mensagem",
   "No hay mensajes.": "Não há mensagens.",
   "Escribe el mensaje y su hora.": "Escreva a mensagem e a hora dela.",
-  "Si la PC está dormida a esa hora, se hace al volver.": "Se o PC estiver dormindo nessa hora, é feito quando ele voltar.",
+  "Si la PC está dormida a esa hora, prender y apagar se hacen al volver.": "Se o PC estiver dormindo nessa hora, ligar e desligar são feitos quando ele voltar.",
   "Si reinicias la PC, entra a tu usuario para que sigan.": "Se reiniciar o PC, entre no seu usuário para continuarem."
 }, [
   [/^Se cumplen solos, aunque cierres BlockDeck\. En la PC del servidor son las (.+)\.$/, "Acontecem sozinhos, mesmo com o BlockDeck fechado. No PC do servidor são $1."],

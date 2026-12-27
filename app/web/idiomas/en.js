@@ -2716,7 +2716,7 @@ IDIOMAS.agregar("en", {
   "Agregar mensaje": "Add message",
   "No hay mensajes.": "No messages.",
   "Escribe el mensaje y su hora.": "Write the message and its time.",
-  "Si la PC está dormida a esa hora, se hace al volver.": "If the PC is asleep at that time, it's done when it's back.",
+  "Si la PC está dormida a esa hora, prender y apagar se hacen al volver.": "If the PC is asleep at that time, turning on and off is done when it's back.",
   "Si reinicias la PC, entra a tu usuario para que sigan.": "If you restart the PC, sign in so they keep going."
 }, [
   [/^Se cumplen solos, aunque cierres BlockDeck\. En la PC del servidor son las (.+)\.$/, "They run by themselves, even if you close BlockDeck. On the server PC it's $1."],

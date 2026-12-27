@@ -10,8 +10,9 @@ en `app/web/app.css` (`:root` = tema claro, `body.oscuro` = tema oscuro). Regla 
   vidrio, brillo ni sombras en reposo. Las superficies se separan por un paso de color y una linea.
 - **Celeste**: el acento es un azul celeste (elegido por el usuario). Marca lo activo, lo principal y el foco del teclado.
 - **Lo que se toca lleva borde**: todo boton, campo o tarjeta que se pueda tocar tiene un borde de 3:1 o mas (`--borde-capa`).
-- **El logo es la identidad; el mineral, el estado**: el logo oficial de BlockDeck va siempre en la cabecera. El bloque de mineral
-  (`js/mineral.js`) sale una sola vez, en Inicio, y solo dice la conexion con el servidor: esmeralda (prendido), oro (prendiendo o con
+- **El logo es la identidad; la luz, el estado**: el logo oficial de BlockDeck va siempre en la cabecera. En Inicio sale una vez la foto del
+  servidor (`.foto-srv`) con una luz suave del color del estado (`data-luz`); apagado o sin conexion, la foto queda en gris y sin luz. Quien
+  prefiera el bloque de mineral (`js/mineral.js`) lo elige en Personalizar (`dibujo`). Los dos dicen solo la conexion con el servidor: esmeralda (prendido), oro (prendiendo o con
   tirones), amatista (durmiendo), redstone roto (se cayo), piedra sola (apagado) y un contorno vacio (sin conexion). No usarlo de adorno.
 - **Inicio en una sola vista** (`prueba_una_vista`): el estado y su boton gigante (`.btn-gigante`, solo ahi); debajo la direccion para
   copiar con si tus amigos ya pueden entrar, tres datos (Jugadores, Memoria, Rendimiento) y dos botones (Respaldar ahora, Consola). La franja de
@@ -292,7 +293,9 @@ Asi no hacen falta reglas especiales por tema para cada caso.
 - **Alertas** (`alerta()`): fondo tenue del estado, icono del color del estado, titulo de una linea y una explicacion corta de 13px.
   **Un solo boton.** Si se puede cerrar, la x va sin borde (`.cerrar`). Lo tecnico y las otras salidas van en "Más opciones".
 - **Problema del servidor** (`.diag`): la misma idea en Inicio, con el borde del color del estado; "También pasó" y "Más opciones" van plegados.
-- **Version y novedades**: la version va al pie del menu (`#verApp`) y con una nueva solo le sale un punto. Todo lo demas esta en
+- **Sobre una foto de fondo ninguna letra va suelta**: detras de cada texto hay una tarjeta o una placa (`--placa`) que tapa la foto
+  (`prueba_personalizar`, `test_sobre_una_foto_ninguna_letra_va_suelta`).
+- **Version y novedades**: la version va al pie del menu (`#verApp`; con el menu arriba sale solo si hay otra) y con una nueva solo le sale un punto. Todo lo demas esta en
   Ajustes > Acerca de BlockDeck. Una novedad nunca tapa ni empuja lo del servidor.
 - **Al abrir**: el logo (`#arranque`) hasta que Inicio se haya leido. Nunca se dibuja algo que todavia no se sabe (`prueba_arranque`).
 - **Modales**: velo oscuro, caja de 480px (820 la ancha), radio 4, relleno 24, sombra 3,
