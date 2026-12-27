@@ -310,6 +310,32 @@ class PruebaColores(ConPersonalizar):
                 self.assertEqual(len(p.enviadas("/api/agente/activar_remoto") or []), int(marcada))
                 self.assertFalse(g.p.is_checked("#lNoPedir"))
 
+    def test_en_grande_va_el_nombre_o_si_esta_prendido(self):
+        with Panel() as p, self.navegador.abrir(p) as g:
+            letra = lambda: g.p.evaluate("['.srv-nombre', '.srv-estado'].map(s => parseFloat(getComputedStyle(document.querySelector('.hero ' + s)).fontSize))")
+            nombre, estado = letra()
+            self.assertGreater(nombre, estado)
+            self.assertEqual(g.p.locator(".hero .srv-estado .pill").inner_text(), "Prendido")
+            for d in ({"enGrande": "estado"}, {"partesOcultas": ["nombre"]}):          # sin nombre a la vista, el estado vuelve a ser lo grande
+                with self.subTest(d):
+                    g.p.evaluate("d => { Gustos.volver('inicio'); Gustos.poner(d); }", d)
+                    nombre, estado = letra()
+                    self.assertGreater(estado, nombre)
+                    self.assertEqual(g.p.locator(".hero .srv-estado .pill").count(), 0)
+
+    def test_el_numero_de_version_va_donde_se_elija(self):
+        with Panel() as p, self.navegador.abrir(p) as g:
+            orden = lambda: g.p.evaluate("[...document.querySelectorAll('#menu > button')].slice(-3).map(b => b.dataset.pag || b.id)")
+            for menu in ("izquierda", "abajo"):
+                for lugar, va in (("ajustes", ["ayuda", "ajustes", "verApp"]), ("ayuda", ["verApp", "ayuda", "ajustes"])):
+                    with self.subTest(menu=menu, lugar=lugar):
+                        g.p.evaluate("d => Gustos.poner(d)", {"menuLugar": menu, "versionLugar": lugar})
+                        self.assertEqual((orden(), g.p.locator("#verApp").is_visible()), (va, True))
+            g.p.evaluate("Gustos.poner({ versionLugar: 'oculta' })")
+            self.assertFalse(g.p.locator("#verApp").is_visible())
+            g.p.evaluate("Actualizacion.info = { hay: true, nueva: '9.9.9' }; Actualizacion.pintarMenu()")
+            self.assertTrue(g.p.locator("#verApp").is_visible())          # que hay una nueva se dice siempre
+
     def test_al_abrir_con_todo_en_la_barra_el_menu_sale_entero(self):
         """Una pieza de la barra que no se pudiera hacer al arrancar dejaba el menu a medias: la version encima de Inicio y el orden propio perdido."""
         with Panel() as p, self.navegador.abrir(p) as g:

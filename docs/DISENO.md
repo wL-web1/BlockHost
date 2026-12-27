@@ -12,7 +12,7 @@ en `app/web/app.css` (`:root` = tema claro, `body.oscuro` = tema oscuro). Regla 
 - **Lo que se toca lleva borde**: todo boton, campo o tarjeta que se pueda tocar tiene un borde de 3:1 o mas (`--borde-capa`).
 - **El logo es la identidad; la luz, el estado**: el logo oficial de BlockDeck va siempre en la cabecera. En Inicio sale una vez la foto del
   servidor (`.foto-srv`) con una luz suave del color del estado (`data-luz`); apagado o sin conexion, la foto queda en gris y sin luz. Quien
-  prefiera el bloque de mineral (`js/mineral.js`) lo elige en Personalizar (`dibujo`). Los dos dicen solo la conexion con el servidor: esmeralda (prendido), oro (prendiendo o con
+  prefiera el bloque de mineral (`js/mineral.js`) lo elige en Personalizar (`dibujo`). En grande va el nombre del servidor y su estado, chico, debajo; o al reves (`enGrande`). Los dos dicen solo la conexion con el servidor: esmeralda (prendido), oro (prendiendo o con
   tirones), amatista (durmiendo), redstone roto (se cayo), piedra sola (apagado) y un contorno vacio (sin conexion). No usarlo de adorno.
 - **Inicio en una sola vista** (`prueba_una_vista`): el estado y su boton gigante (`.btn-gigante`, solo ahi); debajo la direccion para
   copiar con si tus amigos ya pueden entrar, tres datos (Jugadores, Memoria, Rendimiento) y dos botones (Respaldar ahora, Consola). La franja de

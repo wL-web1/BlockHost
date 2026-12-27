@@ -404,7 +404,7 @@ class PruebaMismaLista(ConTemas):
     def test_lo_nuevo_es_de_verdad_nuevo_y_existe(self):
         """`nuevo` decide la version del archivo: si le falta una clave, una PC con la 1.8 rechazaria el tema sin decir por que."""
         de_la_18 = {"menuLugar": 3, "menuNombres": 3, "fondo": 6, "botonForma": 3, "botonEsquinas": 4, "tarjeta": 4, "iconos": 3, "tipo": 3, "esquinas": 2, "ancho": 2}
-        nuevo, de_la_112 = gustos.LISTA["nuevo"], ["dibujo"]
+        nuevo, de_la_112 = gustos.LISTA["nuevo"], ["dibujo", "enGrande", "versionLugar"]
         self.assertEqual([str(v) for v in gustos.VERSIONES[1:]], list(nuevo))
         self.assertEqual(sorted(nuevo["3"]["claves"]), sorted({*gustos.OPCIONES, *gustos.DESLIZADORES, "partesOcultas"} - set(de_la_18) - set(de_la_112)))
         self.assertEqual(nuevo["4"], {"claves": de_la_112, "valores": {}})          # las de la 1.9 a la 1.11 rechazan una clave que no conocen

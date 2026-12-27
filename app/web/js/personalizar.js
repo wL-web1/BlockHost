@@ -48,10 +48,10 @@ const REGLAS_DE_ANTES = {
 };
 // lo de cada parte de la pantalla, para su boton "Volver a como venía"
 const PARTES_GUSTOS = { apariencia: ["color", "esquinas", "tipo"], colores: ["colores"], formas: ["botonForma", "botonEsquinas", "tarjeta", "iconos", "cursor", ...Object.keys(LISTA_OPCIONES.deslizadores)],
-  inicio: ["encabezado", "dibujo", "encabezadoLugar", "comoEntrar", "medidas", "sepasLugar", "partesOcultas"], sonido: ["sonido"], fondo: ["fondo", "movimiento", "ancho"], menu: ["menuLugar", "menuOrden", "menuOcultas", "menuNombres"] };
+  inicio: ["encabezado", "enGrande", "dibujo", "encabezadoLugar", "comoEntrar", "medidas", "sepasLugar", "partesOcultas"], sonido: ["sonido"], fondo: ["fondo", "movimiento", "ancho"], menu: ["menuLugar", "menuOrden", "menuOcultas", "menuNombres", "versionLugar"] };
 
 // los que van tal cual en un data-... de <body>
-const EN_EL_CUERPO = ["esquinas", "movimiento", "ancho", "botonForma", "botonEsquinas", "tarjeta", "iconos", "tipo", "cursor", "encabezado", "dibujo", "encabezadoLugar", "comoEntrar", "medidas", "sepasLugar"];
+const EN_EL_CUERPO = ["esquinas", "movimiento", "ancho", "botonForma", "botonEsquinas", "tarjeta", "iconos", "tipo", "cursor", "encabezado", "enGrande", "dibujo", "encabezadoLugar", "comoEntrar", "medidas", "sepasLugar", "versionLugar"];
 
 const Gustos = {
   alCambiar: [],
@@ -125,7 +125,8 @@ const Gustos = {
   },
   aplicarMenu() {
     const menu = $("#menu"), boton = id => menu.querySelector(`button[data-pag=${id}]`), ocultas = this.de("menuOcultas");
-    menu.append(boton("inicio"), ...this.menuOrden().map(boton), menu.querySelector(".espacio"), ...MENU_ABAJO.map(boton), $("#verApp"));
+    const version = $("#verApp"), abajo = MENU_ABAJO.map(boton);
+    menu.append(boton("inicio"), ...this.menuOrden().map(boton), menu.querySelector(".espacio"), ...(this.de("versionLugar") === "ayuda" ? [version, ...abajo] : [...abajo, version]));
     for (const id of [...MENU_FIJAS, ...menuOcultables()]) boton(id).dataset.pieza = "menu/" + id;
     for (const id of menuOcultables()) boton(id).classList.toggle("por-gusto", ocultas.includes(id));
   },

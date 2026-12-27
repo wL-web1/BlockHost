@@ -18,6 +18,7 @@ const LISTA_OPCIONES = {
   "gustos": {
     "menuLugar": [["izquierda", "A la izquierda"], ["arriba", "Arriba"], ["abajo", "Abajo"]],
     "menuNombres": [["auto", "Automático"], ["siempre", "Siempre"], ["nunca", "Nunca"]],
+    "versionLugar": [["ajustes", "Abajo de Ajustes"], ["ayuda", "Arriba de Ayuda"], ["oculta", "No mostrar"]],
     "fondo": [["cielo", "Normal"], ["liso", "Liso"], ["degradado", "Degradado"], ["cuadricula", "Cuadrícula"], ["puntos", "Puntos"], ["imagen", "Tu imagen"]],
     "botonForma": [["solido", "Sólidos"], ["contorno", "Solo el borde"], ["relieve", "Con relieve"]],
     "botonEsquinas": [["normal", "Normales"], ["rectas", "Rectas"], ["suaves", "Suaves"], ["pildora", "Redondas"]],
@@ -29,6 +30,7 @@ const LISTA_OPCIONES = {
     "cursor": [["normal", "El de siempre"], ["bloques", "De bloques"]],
     "encabezado": [["gigante", "Botón grande"], ["botones", "Dibujo y botones"], ["nombre", "Nombre grande"]],
     "dibujo": [["foto", "Tu foto con luz"], ["mineral", "Bloque de mineral"]],
+    "enGrande": [["nombre", "El nombre"], ["estado", "Si está prendido"]],
     "encabezadoLugar": [["arriba", "Arriba"], ["abajo", "Abajo"], ["oculto", "No mostrar"]],
     "comoEntrar": [["grande", "Una, en grande"], ["lista", "Todas, en lista"]],
     "medidas": [["grafica", "Con gráfica"], ["barra", "Con barra"], ["juntas", "Juntas en una tarjeta"], ["compacta", "Solo el número"]],
@@ -53,6 +55,6 @@ const LISTA_OPCIONES = {
       "claves": ["cursor", "encabezado", "encabezadoLugar", "comoEntrar", "medidas", "sepasLugar", "sonido", "partesOcultas", "redondeo", "borde", "sombra", "transparencia", "aire"],
       "valores": { "iconos": ["minerales", "terminal"], "tipo": ["redonda", "clara", "moderna", "bloques"] }
     },
-    "4": { "claves": ["dibujo"], "valores": {} }
+    "4": { "claves": ["dibujo", "enGrande", "versionLugar"], "valores": {} }
   }
 };

@@ -275,8 +275,8 @@ definir("inicio", {
   // lo que cambia con el encabezado: "gigante" es un boton grande y Opciones; los otros dos, los botones de las versiones de antes
   pintarCabeza() {
     const c = this.cabeza; if (!c || this.sinConexion) return;
-    const forma = this.forma.encabezado, reiniciar = () => servicio("minecraft", "restart"), buscar = () => this.revisar(true), principal = c.principal();
-    vaciar(this.estadoSrv, forma === "nombre" ? el("span", { class: "pill " + c.cls }, c.txt) : c.txt);
+    const forma = this.forma.encabezado, chico = forma === "nombre" || this.forma.enGrande === "nombre" && !this.forma.partesOcultas.includes("nombre"), reiniciar = () => servicio("minecraft", "restart"), buscar = () => this.revisar(true), principal = c.principal();
+    vaciar(this.estadoSrv, chico ? el("span", { class: "pill " + c.cls }, c.txt) : c.txt);
     if (forma !== "gigante") return vaciar(this.accionesSrv, c.sinBotones ? null : [botonIco("seguridad", "gris", "Buscar problemas", buscar), c.prendido ? boton("Reiniciar", "reiniciar", "gris", reiniciar) : null, principal]);
     principal.classList.add("btn-gigante");
     vaciar(this.accionesSrv, c.sinBotones ? null : [botonOpciones(this.nombreSrv.textContent, [
@@ -295,7 +295,7 @@ definir("inicio", {
     if (!this.hero) return;
     const antes = this.forma, cambio = (...claves) => claves.some(k => antes[k] !== d[k]);
     this.forma = d;
-    if (cambio("encabezado")) this.pintarCabeza();
+    if (cambio("encabezado", "enGrande") || antes.partesOcultas.includes("nombre") !== d.partesOcultas.includes("nombre")) this.pintarCabeza();
     if (cambio("encabezadoLugar")) this.ponerHero();
     if (cambio("comoEntrar") || antes.partesOcultas.includes("direcciones") !== d.partesOcultas.includes("direcciones")) this.pintarDirs();
     if (cambio("medidas")) Tarjetas.acomodar();

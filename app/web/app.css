@@ -618,6 +618,9 @@ body:not([data-dibujo=mineral], [data-encabezado=nombre], [data-sin~=mineral]) .
 .srv-nombre { font-size: var(--t-14); font-weight: var(--p-semi); color: var(--suave); overflow-wrap: anywhere; }
 .srv-nombre-fila .btn-nombre { width: 28px; height: 28px; }
 .srv-estado { font-size: var(--t-38); font-weight: var(--p-negrita); letter-spacing: -.02em; line-height: var(--i-titulo); }
+/* en grande va el nombre, o si esta prendido (Personalizar > Inicio); sin nombre a la vista, el estado */
+body:not([data-en-grande=estado], [data-sin~=nombre]) .srv-nombre { font-size: var(--t-38); font-weight: var(--p-negrita); color: var(--texto); letter-spacing: -.02em; line-height: var(--i-titulo); }
+body:not([data-en-grande=estado], [data-sin~=nombre]) .srv-estado { font-size: var(--t-14); letter-spacing: 0; }
 .srv-nombre-fila .btn-nombre { opacity: .55; }
 .hero:hover .btn-nombre, .btn-nombre:focus-visible { opacity: 1; }
 .srv-nombre-campo { font-size: var(--t-16) !important; font-weight: var(--p-semi); height: var(--h-mini) !important; width: min(360px, 60vw) !important; letter-spacing: -.02em; }
@@ -1047,7 +1050,8 @@ body:not(.con-reloj) .solo-reloj, body:not(.modo-windows) .solo-windows, body.mo
 .riel #verApp.hay-nueva::after { content: ""; position: absolute; top: 1px; right: max(1px, calc(50% - 32px)); width: 7px; height: 7px; border-radius: 50%; background: var(--acento); }
 body[data-menu] .riel #verApp { width: auto; padding: 0 var(--e-3) 0 var(--e-2); }
 body[data-menu] .riel #verApp.hay-nueva::after { right: 0; }
-body[data-menu=arriba] .riel #verApp:not(.hay-nueva) { display: none; }          /* arriba estorba: la version esta en Acerca de, y aqui sale solo si hay otra */
+/* con el menu arriba estorba, y se puede ocultar: la version esta en Acerca de. Si hay otra nueva, sale siempre */
+body:is([data-menu=arriba]:not([data-version-lugar=ayuda]), [data-version-lugar=oculta]) .riel #verApp:not(.hay-nueva) { display: none; }
 .acerca { display: flex; flex-direction: column; gap: var(--e-4); }
 .acerca-cab { display: flex; align-items: center; gap: var(--e-3); }
 .acerca-cab b { font-size: var(--t-16); font-weight: var(--p-semi); }

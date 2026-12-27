@@ -19,8 +19,8 @@ const TEMAS_LISTOS = [
 // como se veia BlockDeck antes: estos si traen sus piezas, porque el cambio era el acomodo. [nombre, apariencia, gustos, piezas]
 const MEDIDAS_DE_ANTES = [["cpu", 1], ["ram", 1], ["temp", 1], ["disco", 1]], RESTO_DE_ANTES = [["entrar", 2], ["jugando", 2], ["respaldo", 4], ["botones", 4], ["pasos", 4]], FRANJA_LLENA = ["gente", "ritmo", "cpu", "ram", "disco", "hace"];
 const TEMAS_DE_ANTES = [
-  ["Como la 1.7", {}, { encabezado: "botones", dibujo: "mineral", comoEntrar: "lista" }, { inicio: [...MEDIDAS_DE_ANTES, ...RESTO_DE_ANTES], abajo: FRANJA_LLENA }],
-  ["Como la 1.6", {}, { encabezado: "botones", dibujo: "mineral", comoEntrar: "lista", medidas: "juntas" }, { inicio: [...MEDIDAS_DE_ANTES, ...RESTO_DE_ANTES], abajo: FRANJA_LLENA }],
+  ["Como la 1.7", {}, { encabezado: "botones", enGrande: "estado", dibujo: "mineral", comoEntrar: "lista" }, { inicio: [...MEDIDAS_DE_ANTES, ...RESTO_DE_ANTES], abajo: FRANJA_LLENA }],
+  ["Como la 1.6", {}, { encabezado: "botones", enGrande: "estado", dibujo: "mineral", comoEntrar: "lista", medidas: "juntas" }, { inicio: [...MEDIDAS_DE_ANTES, ...RESTO_DE_ANTES], abajo: FRANJA_LLENA }],
   ["Como la 1.5", { estilo: "cielo" }, { encabezado: "nombre", comoEntrar: "lista", medidas: "barra" }, { inicio: [...MEDIDAS_DE_ANTES, ...RESTO_DE_ANTES.filter(([id]) => id !== "respaldo")], abajo: FRANJA_LLENA }]];
 const REGLAS_TEMA = Object.fromEntries(Object.entries(REGLAS_GUSTOS).filter(([k]) => k !== "movimiento"));
 // lo que cambia un tema al ponerse, para poder dejarlo como estaba
@@ -72,7 +72,7 @@ const Temas = {
   ahora() { return this.datosDe({ apariencia: Object.fromEntries(CLAVES_TEMA_APARIENCIA.map(c => [c, Apariencia.de(c)])), gustos: Gustos.todos(), piezas: Piezas.leer(), imagen: Gustos.imagen() }); },
   fabrica() { return { nombre: TEMA_FABRICA, fabrica: true, datos: this.datosDe({}) }; },
   listos() {
-    const suyo = Object.fromEntries(["menuLugar", "menuOrden", "menuOcultas", "menuNombres", "ancho", "sonido"].map(k => [k, Gustos.de(k)])), piezas = Piezas.leer();
+    const suyo = Object.fromEntries(["menuLugar", "menuOrden", "menuOcultas", "menuNombres", "versionLugar", "ancho", "sonido"].map(k => [k, Gustos.de(k)])), piezas = Piezas.leer();
     return [...TEMAS_LISTOS.map(t => [...t, piezas]), ...TEMAS_DE_ANTES.map(([nombre, apariencia, gustos, suyas]) => [nombre, apariencia, gustos, { arriba: piezas.arriba, ...suyas }])]
       .map(([nombre, apariencia, gustos, puestas]) => ({ nombre, listo: true, datos: this.datosDe({ apariencia, gustos: { ...suyo, ...gustos }, piezas: puestas }) }));
   },
