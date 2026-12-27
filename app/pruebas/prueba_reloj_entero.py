@@ -1,5 +1,6 @@
 """BlockDeck entero, abierto como lo abre la persona: el programa, su servidor local y el programa de la ventana son de verdad.
 Solo la ventana (pywebview) y el icono son de mentira."""
+import glob
 import json
 import os
 import subprocess
@@ -18,9 +19,9 @@ ANOTAR = r"""
 import os, sys, threading, time, types
 sys.path.insert(0, %(app)r)
 carpeta = %(carpeta)r
-def anota(*a):
-    with open(os.path.join(carpeta, "registro.txt"), "a", encoding="utf-8") as f:
-        f.write(" ".join(map(str, a)) + "\n")
+def anota(*a):          # cada programa en su archivo: dos agregando al mismo se pisan
+    with open(os.path.join(carpeta, f"registro-{os.getpid()}.txt"), "a", encoding="utf-8") as f:
+        f.write(f"{time.time():.6f} " + " ".join(map(str, a)) + "\n")
 def pedido(nombre):
     ruta = os.path.join(carpeta, nombre)
     if os.path.exists(ruta):
@@ -100,11 +101,11 @@ class Entero(unittest.TestCase):
         return p
 
     def lineas(self):
-        try:
-            with open(os.path.join(self.carpeta, "registro.txt"), encoding="utf-8") as f:
-                return f.read().splitlines()
-        except FileNotFoundError:
-            return []
+        todas = []
+        for ruta in glob.glob(os.path.join(self.carpeta, "registro-*.txt")):
+            with open(ruta, encoding="utf-8") as f:
+                todas += [linea.rstrip("\n").split(" ", 1) for linea in f if linea.endswith("\n")]
+        return [texto for _, texto in sorted(todas)]
 
     def esperar(self, condicion, que):
         fin = time.monotonic() + 25
