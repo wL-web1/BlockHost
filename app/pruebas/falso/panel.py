@@ -238,6 +238,7 @@ class Panel:
             {"hora": AHORA - 300, "id": "b2", "pc": "PC-DE-JUAN", "tipo": "whitelist", "bien": True, "dato": "Beto_99", "frase": "Cambió la lista blanca"},
             {"hora": AHORA - 7200, "id": "local", "pc": "PC-SALA", "tipo": "respaldo_ahora", "bien": True, "dato": "", "frase": "Hizo un respaldo"},
             {"hora": AHORA - 9000, "id": "b2", "pc": "PC-DE-JUAN", "tipo": "pc_nueva", "bien": True, "dato": "Ayudante", "frase": "Entró una PC nueva"}]
+        self.reloj, self.sin_reloj, self.inicio_apagado, self.pedidos_x = {"x": None, "inicio": False, "apagado_en_windows": False}, False, False, []          # segundo_plano.py
         self.encierro = "si"          # como quedo Minecraft (S.ENCIERRO)
         self.arreglados, self.el_pin, self.bloqueada = set(), pin, pin is not None
         self.agente = "a1b2" if modo == "agente" else None
@@ -354,7 +355,7 @@ class Panel:
         ag = {"id": self.agente, "nombre": AGENTES[self.agente], "modo_real": "windows", "permiso": self.permiso, "medida": self.medida, "protocolo_ok": True} if self.agente else None
         return {"conectado": self.modo is not None, "modo": self.modo, "puede_local": self.linux, "puede_windows": not self.linux, "guia": self.guia,
                 "host": "192.168.1.60" if ip else "", "usuario": "walter" if ip else "", "usuario_local": "walter", "nombre_mensajes": "Servidor",
-                "macs": [], "sistema": "linux" if self.linux else "windows", "protocolo": S.PROTOCOLO, "version": "1.3.0",
+                "macs": [], "sistema": "linux" if self.linux else "windows", "protocolo": S.PROTOCOLO, "version": "1.3.0", "junto_al_reloj": not self.linux and not self.sin_reloj,
                 "ultimo_modo": self.modo if self.modo in ("windows", "local") else "remoto", "agente": ag, "ultimo_agente": None,
                 "agente_local": {"activo": False}, "agentes": [{"id": i, "nombre": AGENTES[i]} for i in self.guardados if i in AGENTES]}
 
@@ -528,7 +529,7 @@ class Panel:
         if not self.en_windows:
             return 400, {"error": "Solo en modo Windows"}
         return {"opciones": self.opciones, "firewall": {"abierto": not self.vacio, "puertos": [25565], "faltan": []}, "vigilante": True,
-                "encierro": {"id": "encierro", "ok": S.ENCIERRO[self.encierro][0], "detalle": S.ENCIERRO[self.encierro][1]}}
+                "encierro": {"id": "encierro", "ok": S.ENCIERRO[self.encierro][0], "detalle": S.ENCIERRO[self.encierro][1]}, "inicio_apagado": self.inicio_apagado}
 
     def instalado(self, d):
         hay = self.servidor not in ("sin crear", "creando")
@@ -892,6 +893,12 @@ class Panel:
     def _a_avisos_guardar(self, d):
         self.discord, self.avisa = bool(d.get("discord", self.discord)), d.get("cuando", self.avisa)
 
+    def segundo_plano(self, d):
+        self.pedidos_x.append(d)
+        if d.get("op") in ("poner", "elegir"):
+            self.reloj.update({k: d[k] for k in ("x", "inicio") if k in d})
+        return {"puede": True, **self.reloj}
+
     def avisos_pc(self, d):
         self.avisa_pc = (d or {}).get("cuando", self.avisa_pc)
         return {"puede": True, "cuando": self.avisa_pc, "ok": True}
@@ -921,6 +928,7 @@ RUTAS = {
     ("GET", "/api/servidores"): Panel.ver_servidores,
     ("GET", "/api/botones"): lambda p, d: {"botones": p.botones},
     ("GET", "/api/avisos"): lambda p, d: {"discord": p.discord, "cuando": p.avisa, "error": ""},
+    ("POST", "/api/segundo_plano"): Panel.segundo_plano,
     ("GET", "/api/avisos/pc"): Panel.avisos_pc,
     ("POST", "/api/avisos/pc"): Panel.avisos_pc,
     ("GET", "/api/avance"): lambda p, d: {"trabajo": p.trabajo},

@@ -326,7 +326,7 @@ class Manejador(BaseHTTPRequestHandler):
         return {"conectado": conectado, "modo": SESION.modo if conectado else None,
                 "puede_local": PUEDE_LOCAL, "puede_windows": PUEDE_WINDOWS, "guia": bool(GUIA_URL), "host": CONFIG["host"], "usuario": CONFIG["usuario"],
                 "usuario_local": USUARIO_LOCAL, "nombre_mensajes": CONFIG["nombre_mensajes"],
-                "macs": CONFIG.get("macs") or [], "sistema": SISTEMA, "protocolo": PROTOCOLO, "version": VERSION,
+                "macs": CONFIG.get("macs") or [], "sistema": SISTEMA, "protocolo": PROTOCOLO, "version": VERSION, "junto_al_reloj": segundo_plano.RESIDENTE[0] is not None,
                 "ultimo_modo": CONFIG.get("modo") if CONFIG.get("modo") in ("remoto", "local", "windows") else "remoto",
                 **self._info_sesion(conectado), **_aviso_ayudante_viejo()}
 
@@ -598,7 +598,8 @@ def _ultimas_lineas():
 
 def _de_windows():
     w = _winsrv()
-    return {"opciones": w.opciones(), "firewall": w.estado_firewall(), "vigilante": bool(w.guardian_vivo()), "encierro": _encierro(w)}
+    return {"opciones": w.opciones(), "firewall": w.estado_firewall(), "vigilante": bool(w.guardian_vivo()), "encierro": _encierro(w),
+            "inicio_apagado": w.apagado_en_windows(w.RUN_SERVIDOR)}
 
 
 # Las rutas de GET: las primeras no necesitan haber entrado a un servidor

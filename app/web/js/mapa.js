@@ -22,7 +22,7 @@ const GRUPOS = {
     ["version", "servidor", "Servidor de Minecraft", "Versión, nombre e imagen", ["version", "identidad", "chat"]],
     ["juego", "juego", "Juego y mundo", "Dificultad, modo de juego y reglas", ["reglas"]],
     ["memoria", "ram", "Rendimiento y horarios", "Memoria y cuándo se reinicia o duerme", ["ram", "horarios", "dormido"]],
-    ["pc", "monitor", "La PC y la conexión", "Cuándo prende, energía y a qué servidor entras", ["pc", "energia", "password", "sesion"]],
+    ["pc", "monitor", "La PC y la conexión", "Cuándo prende, qué hace la X y a qué servidor entras", ["pc", "cerrar", "energia", "password", "sesion"]],
     ["avisos", "campana", "Avisos y seguridad", "En Discord o en esta PC, revisión y PIN", ["avisos", "seguridad"]],
     // lo tecnico: aqui y en ningun otro lado. Como se ve BlockDeck va entero en Personalizar, nunca aqui
     ["avanzado", "engranaje", "Avanzado", "Lo técnico del servidor y de la PC", ["loader", "distancias", "todos", "archivos", "rendimiento"]],

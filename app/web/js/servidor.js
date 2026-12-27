@@ -180,6 +180,7 @@ const PiezasServidor = {
     };
     vaciar(this.cajaPc,
       opcion("inicio", "Prender junto con Windows", "Cuando prendes la PC y entras a tu usuario, el servidor se prende solo, sin abrir BlockDeck."),
+      o.inicio && d.inicio_apagado ? apagadoEnWindows() : null,
       opcion("sin_sesion", "Prender sin entrar a tu usuario", "El servidor se prende al prender la PC, antes de poner tu contraseña. Sirve si se va la luz y no estás. Windows pide permiso una vez.",
         !!sesionInfo.agente && sesionInfo.agente.id !== "local"),
       opcion("encerrado", "Encerrar Minecraft", o.encerrado && d.encierro && !d.encierro.ok ? d.encierro.detalle : "Minecraft y sus mods no pueden leer tus archivos. Se aplica al reiniciar el servidor."),

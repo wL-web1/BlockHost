@@ -347,7 +347,9 @@ const delJuego = v => DEL_JUEGO[String(v).toLowerCase()] || v || "?";
 let TOKEN = sessionStorage.getItem("t");
 const m = location.hash.match(/t=([\w-]+)/);
 // p=: seccion al abrir (al volver de "Reiniciar para actualizar" viene en la direccion; si no, la guardada antes de reiniciar)
-const pagInicial = (location.hash.match(/p=([a-z]+(?:\/[a-z]+)?)/) || [])[1] || localStorage.getItem("seccionAlVolver") || undefined;
+// h=: lo que se pidio desde el icono junto al reloj. Con PIN la pagina se recarga antes de entrar: se guardan hasta entonces
+for (const [clave, forma] of [["alAbrirIr", /[#&]p=([a-z]+(?:\/[a-z]+)?)/], ["alAbrirHacer", /[#&]h=(prender|apagar)/]]) { const v = location.hash.match(forma); if (v) sessionStorage.setItem(clave, v[1]); }
+const pagInicial = sessionStorage.getItem("alAbrirIr") || localStorage.getItem("seccionAlVolver") || undefined;
 localStorage.removeItem("seccionAlVolver");
 if (m) { TOKEN = m[1]; sessionStorage.setItem("t", TOKEN); history.replaceState(null, "", "/"); }
 

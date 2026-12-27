@@ -23,7 +23,7 @@ const PanelAvisos = {
         el("thead", {}, el("tr", {}, el("th", { scope: "col" }, "Avisar cuando"), lados.map(l => el("th", { scope: "col" }, l[1])))),
         el("tbody", {}, COSAS_QUE_AVISAR.map(([id, texto]) => el("tr", {}, el("th", { scope: "row" }, texto),
           lados.map(([donde, nombre, datos, sinUso]) => el("td", {}, this.interruptor(donde, id, `${tr(texto)}, ${tr(nombre)}`, datos, sinUso)))))))) : null,
-      this.pc.puede ? el("p", { class: "muted peq" }, "En esta PC salen mientras BlockDeck está abierto.") : null,
+      this.pc.puede ? el("p", { class: "muted peq" }, AlCerrar.hay ? "En esta PC salen con BlockDeck abierto o junto al reloj." : "En esta PC salen mientras BlockDeck está abierto.") : null,
       this.pc.puede ? pie(boton("Probar en esta PC", "campana", "gris", () => this.probarPC())) : null);
   },
   conexion() {

@@ -26,7 +26,7 @@ setInterval(async () => {
   try {
     const s = await api("/api/sesion");
     $("#lHost").value = s.host || ""; $("#lUser").value = s.usuario || "";
-    infoLogin = s;
+    infoLogin = s; AlCerrar.empezar(s.junto_al_reloj);
     Actualizacion.version = s.version || ""; Actualizacion.pintar();          // se sabe desde el principio, con o sin internet
     elegirModoLogin(localStorage.getItem("modoLogin") || (s.ultimo_modo === "windows" ? "local" : s.ultimo_modo) || (s.puede_local ? "local" : "remoto"));
     if (pagInicial) {

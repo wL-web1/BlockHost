@@ -21,6 +21,7 @@ definir("ajustes", {
       ...PiezasPersonalizar.piezas(),
       avisos: { nodos: PanelAvisos.crear(), cargar: () => PanelAvisos.cargar() },
       seguridad: { clase: "pide-revisar", nodos: $("#pag-seguridad"), cargar: () => PAGINAS.seguridad.cargar() },
+      cerrar: { titulo: "Al cerrar BlockDeck", clase: "solo-reloj", nodos: AlCerrar.crear(), cargar: () => AlCerrar.cargar() },
       sesion: { nodos: this.sesion, cargar: () => this.pintarSesion() },
       acerca: { nodos: Actualizacion.crear(), cargar: () => { Actualizacion.pintar(); return Actualizacion.revisar(false); } },
       reglas: { nodos: $("#pag-reglas"), cargar: () => PAGINAS.reglas.cargar() },

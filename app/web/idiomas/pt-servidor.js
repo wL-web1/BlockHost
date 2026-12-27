@@ -183,6 +183,8 @@ IDIOMAS.agregar("pt", {
   "Esto solo funciona en Windows.": "Isto só funciona no Windows.",
   "La contraseña no es correcta.": "A senha não está certa.",
   "Escribe la contraseña.": "Digite a senha.",
+  "Esto solo funciona en la ventana de BlockDeck de esta PC.": "Isto só funciona na janela do BlockDeck deste PC.",
+  "Escribe el PIN para cambiar esto.": "Digite o PIN para mudar isto.",
   "Escribe la contraseña de Linux para hacer esto.": "Digite a senha do Linux para fazer isto.",
   "Revisa la IP, el usuario y la contraseña.": "Confira o IP, o usuário e a senha.",
   "Ya no tienes acceso a esta PC.": "Você não tem mais acesso a este PC.",

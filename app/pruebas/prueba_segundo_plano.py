@@ -23,7 +23,7 @@ def estado(activo=True, jugadores=0, dormido=False):
 class Ventana:
     """Contesta la pregunta de la X si `pagina_viva`."""
     def __init__(self, al_pedir_cerrar, al_salir):
-        self.pedido, self.abre, self.pagina_viva = [], True, True
+        self.pedido, self.abre, self.pagina_viva, self.seccion = [], True, True, "mundo/mundos"
 
     def abrir(self, url):
         self.pedido.append(("abrir", url))
@@ -31,8 +31,8 @@ class Ventana:
 
     def js(self, codigo):
         self.pedido.append(("js", codigo))
-        if "preguntarAlCerrar" in codigo and self.pagina_viva:
-            M.usar({"op": "aqui"})
+        if ("preguntarAlCerrar" in codigo or "dondeEstoy" in codigo) and self.pagina_viva:
+            M.usar({"op": "contesta", "seccion": self.seccion})
         return True
 
     def cerrar(self):
@@ -130,7 +130,7 @@ class ConReloj(Base):
     def test_la_x_deja_el_icono_y_suelta_la_ventana(self):
         self.r.mostrar()
         self.r.al_pedir_cerrar()
-        self.assertEqual((self.ordenes(), self.b.puesta, self.r.a_la_vista, self.fin), (["abrir", "cerrar"], True, False, []))
+        self.assertEqual((self.ordenes(), self.b.puesta, self.r.a_la_vista, self.fin), (["abrir", "js", "cerrar"], True, False, []))
         M.pin.usar_pin.assert_called_once_with({"op": "bloquear"})
         self.r.al_salir_ventana(True)          # el programa de la ventana termina: es lo que se le pidio
         self.assertEqual(self.fin, [])
@@ -139,8 +139,21 @@ class ConReloj(Base):
         self.r.mostrar(seccion="contenido/mods")
         self.r.al_pedir_cerrar()
         self.assertTrue(self.r.mostrar())
-        self.assertEqual([p[1] for p in self.v.pedido if p[0] == "abrir"], [URL + "&p=contenido/mods", URL + "&volver=1"])
+        self.assertEqual([p[1] for p in self.v.pedido if p[0] == "abrir"], [URL + "&p=contenido/mods", URL + "&p=mundo/mundos"])
         self.assertEqual((self.b.puesta, self.r.a_la_vista), (False, True))
+
+    def test_con_la_pagina_trabada_tambien_se_esconde(self):
+        self.r.mostrar()
+        self.v.pagina_viva = False
+        self.r.al_pedir_cerrar()
+        self.assertTrue(self.b.puesta)
+        self.r.mostrar()
+        self.assertEqual(self.v.pedido[-1], ("abrir", URL))
+
+    def test_una_seccion_rara_no_llega_a_la_direccion(self):
+        M.usar({"op": "contesta", "seccion": "x&h=apagar"})
+        self.r.mostrar()
+        self.assertEqual(self.v.pedido, [("abrir", URL)])
 
     def test_si_la_ventana_no_abre_el_icono_se_queda(self):
         self.r.empezar_escondida()
@@ -253,14 +266,14 @@ class ElMenu(Base):
                 self.estado = e
                 self.r.elegir("apagar")
                 self.servicio.assert_not_called()
-                self.assertEqual(self.v.pedido, [("abrir", URL + "&volver=1&h=apagar")])
+                self.assertEqual(self.v.pedido, [("abrir", URL + "&h=apagar")])
 
     def test_con_pin_lo_pide_la_ventana(self):
         self.pin["hay"] = True
         for que in ("prender", "apagar"):
             self.r.elegir(que)
         self.servicio.assert_not_called()
-        self.assertEqual(self.ordenes(), ["abrir", "abrir"])
+        self.assertEqual(self.v.pedido, [("abrir", URL + "&h=prender"), ("abrir", URL + "&h=apagar")])
 
     def test_si_no_se_pudo_lo_dice(self):
         self.servicio.side_effect = RuntimeError("sin Java")

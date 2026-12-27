@@ -69,6 +69,9 @@ function mostrarApp(info) {
     $("#menuInstalar").classList.toggle("oculto", !(creando || !e.instalado));
     if (creando || nada) { irA("instalar"); Arranque.quitar(); }
   }).catch(() => {}).then(() => Arranque.listo("instalado"));
+  const hacerYa = sessionStorage.getItem("alAbrirHacer");
+  sessionStorage.removeItem("alAbrirIr"); sessionStorage.removeItem("alAbrirHacer");
+  if (hacerYa) servicio("minecraft", hacerYa === "prender" ? "start" : "stop");          // si alguien juega, pregunta antes
 }
 async function cerrarSesion() { sesionActiva = false; servidorAbierto = null; await api("/api/logout", {}).catch(() => {}); mostrarBienvenida("Sesión cerrada.", { nivel: "INFO" }); }
 // cambiar entre tus servidores: esta computadora, la PC a la que te conectas y las PCs emparejadas con codigo

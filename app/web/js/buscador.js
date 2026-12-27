@@ -22,6 +22,7 @@ const LUGARES_BUSCADOR = {
   "deshacer/diario": ["reloj", "Hora del respaldo diario", "cada cuándo, automático"],
   "ajustes/ram": ["ram", "Memoria RAM", "gigas, lento, va mal, tirones, lag"],
   "ajustes/version": ["reiniciar", "Cambiar la versión", "actualizar minecraft, paper, fabric, otro servidor"],
+  "ajustes/cerrar": ["monitor", "Al cerrar BlockDeck", "segundo plano, junto al reloj, la x, minimizar, bandeja, abrir con windows, al prender la pc, inicio automático"],
   "ajustes/energia": ["energia", "Reiniciar o apagar la PC", "energía"],
   "ajustes/dormido": ["luna", "Servidor dormido", "apagar solo, ahorrar luz, sin jugadores"],
   "ajustes/horarios": ["reloj", "Horarios", "reiniciar solo, prender solo, programar"],

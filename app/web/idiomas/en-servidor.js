@@ -184,6 +184,8 @@ IDIOMAS.agregar("en", {
   "Esto solo funciona en Windows.": "This only works on Windows.",
   "La contraseña no es correcta.": "The password isn't correct.",
   "Escribe la contraseña.": "Type the password.",
+  "Esto solo funciona en la ventana de BlockDeck de esta PC.": "This only works in the BlockDeck window on this PC.",
+  "Escribe el PIN para cambiar esto.": "Type the PIN to change this.",
   "Escribe la contraseña de Linux para hacer esto.": "Type the Linux password to do this.",
   "Revisa la IP, el usuario y la contraseña.": "Check the IP, the username and the password.",
   "Ya no tienes acceso a esta PC.": "You no longer have access to this PC.",

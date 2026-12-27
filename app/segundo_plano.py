@@ -13,7 +13,7 @@ import idiomas
 import permisos
 import pin
 from acciones import accion
-from actualizar import aplicar_escondida
+from actualizar import SECCION_OK, aplicar_escondida
 from bandeja import Bandeja
 from cambios import _pendientes
 from diario import esperar
@@ -25,7 +25,7 @@ from ventanas import ESPERA_CERRAR
 
 AJUSTES_F = os.path.join(DATOS, "segundo-plano.json")
 RELOJ, CERRAR = "reloj", "cerrar"            # lo que hace la X. Sin elegir todavia: se pregunta
-CONTESTA_S = 3                               # lo que se espera a la pagina para preguntar: trabada, la X cierra igual
+CONTESTA_S = 3                               # lo que se espera a la pagina: trabada, la X funciona igual
 CADA_S = 30
 OTRA_VEZ_S = 5 * 60                          # cada cuanto se intenta entrar otra vez, y se mira si hay version nueva
 OLVIDAR_S = 20 * 60                          # sin ventana, la contrasena de una PC por IP se olvida como cuando nadie la usa
@@ -62,13 +62,15 @@ def ver():
 
 
 def usar(d):
-    """op: ver | poner {x, inicio} | aqui (la pagina ya esta preguntando) | elegir {x} (contesta la pregunta) | mostrar | salir."""
+    """op: ver | poner {x, inicio} | contesta {seccion} (la pagina contesta a la X) | elegir {x, seccion} | mostrar | salir."""
     op, r = d.get("op"), RESIDENTE[0]
     if op == "mostrar":
         return {"ok": bool(r) and r.mostrar()}
     if op == "salir":          # el instalador: solo si no hay una ventana a la vista
         return {"ok": bool(r) and r.salir_si_escondida()}
-    if op == "aqui" and r:
+    if r and isinstance(d.get("seccion"), str) and SECCION_OK.fullmatch(d["seccion"]):
+        r.seccion = d["seccion"]
+    if op == "contesta" and r:
         r.visto.set()
         return {"ok": True}
     if op not in ("ver", "poner", "elegir") or not r and op != "ver":
@@ -134,6 +136,7 @@ class Residente:
         self.bandeja = Bandeja(self.mostrar, self.elegir, self.menu)
         self.turno, self.visto, self.despierta = threading.RLock(), threading.Event(), threading.Event()
         self.a_la_vista = self.saliendo = False
+        self.seccion = None          # donde estaba la persona al cerrar la ventana
         self.desde, self.probe, self.estado, self.haciendo = 0, 0, {"st": "sin_sesion", "jugadores": None}, None
 
     # ------------------------------------------------ la X
@@ -142,15 +145,17 @@ class Residente:
             return self._avisar_espera()
         x = leer()["x"]
         if x is None:
-            if SESION._pw is not None and not pin.bloqueada() and self._preguntar():
+            if SESION._pw is not None and not pin.bloqueada() and self._decir_a_la_pagina("preguntarAlCerrar"):
                 return None
             x = CERRAR
+        if x == RELOJ:
+            self._decir_a_la_pagina("dondeEstoy")
         return self.hacer_x(x)
 
-    def _preguntar(self):
-        """True si la pagina ya ensena la pregunta. Una que no contesta no puede dejar la ventana sin cerrarse."""
+    def _decir_a_la_pagina(self, funcion):
+        """True si la pagina contesto. Una que no contesta no puede dejar la ventana sin cerrarse."""
         self.visto.clear()
-        return self.ventana.js("typeof preguntarAlCerrar === 'function' && preguntarAlCerrar()") and self.visto.wait(CONTESTA_S)
+        return self.ventana.js(f"typeof {funcion} === 'function' && {funcion}()") and self.visto.wait(CONTESTA_S)
 
     def _avisar_espera(self):
         self.ventana.js(f"typeof aviso === 'function' && aviso({json.dumps(ESPERA_CERRAR)}, 'mal')")
@@ -187,11 +192,12 @@ class Residente:
         return self.bandeja.poner(BARRA_LISTA_S)
 
     def mostrar(self, hacer=None, seccion=None):
-        """hacer: "apagar" lo pregunta al abrirse. seccion: donde estaba antes de actualizarse; si no, donde estaba al cerrar la ventana."""
+        """hacer: prender | apagar, en cuanto la pagina entre. seccion: donde estaba antes de actualizarse; si no, donde estaba al cerrarla."""
         with self.turno:
             if self.saliendo:
                 return False
-            donde = f"&p={seccion}" if seccion else "&volver=1" if self.desde else ""
+            self.seccion = seccion or self.seccion
+            donde = f"&p={self.seccion}" if self.seccion else ""
             if not self.ventana.abrir(self.url + donde + (f"&h={hacer}" if hacer else "")):
                 self.bandeja.avisar("BlockDeck", texto("no_abrio"))
                 return False
@@ -274,7 +280,7 @@ class Residente:
     def _cambiar(self, que):
         # con PIN lo pide la ventana; y si alguien juega (o no se sabe), la ventana pregunta antes de sacarlo
         if pin.estado_pin()["hay"]:
-            return self.mostrar()
+            return self.mostrar(que)
         if que == "apagar":
             self.refrescar()
             if self.estado["jugadores"] != 0:

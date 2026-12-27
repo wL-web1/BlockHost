@@ -1004,7 +1004,7 @@ body.modo-windows .solo-linux { display: none; }
 .bv-opcion.abierto { border-color: var(--acento); opacity: 1; cursor: default; }
 
 /* ---- v8: esta computadora (solo Windows), respaldo diario y aviso de actualizacion */
-body:not(.modo-windows) .solo-windows, body.modo-agente .solo-aqui { display: none; }
+body:not(.con-reloj) .solo-reloj, body:not(.modo-windows) .solo-windows, body.modo-agente .solo-aqui { display: none; }
 /* una opcion con su explicacion: las dos en la misma caja */
 .opcion-pc { display: flex; flex-direction: column; margin-bottom: var(--e-2); background: var(--sup); border: 1px solid var(--borde); border-radius: var(--r-item); }
 .opcion-pc:has(> label.ctl):hover { border-color: var(--borde-fuerte); }

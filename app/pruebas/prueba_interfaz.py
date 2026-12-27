@@ -52,7 +52,7 @@ def menu(pagina):
 
 # en que seccion y en que grupo esta cada pieza (js/mapa.js)
 GRUPOS = {"ajustes": {"apariencia": ("letra", "colores", "formas", "fondo", "tarjetas", "botones", "barras", "sonidos", "temas"), "version": ("version", "identidad", "chat"), "juego": ("reglas",),
-                      "memoria": ("ram", "horarios", "dormido"), "pc": ("pc", "energia", "password", "sesion"), "avisos": ("avisos", "seguridad"),
+                      "memoria": ("ram", "horarios", "dormido"), "pc": ("pc", "cerrar", "energia", "password", "sesion"), "avisos": ("avisos", "seguridad"),
                       "avanzado": ("loader", "distancias", "todos", "archivos", "rendimiento"), "acerca": ("acerca",)}}
 
 
@@ -79,6 +79,16 @@ def ajuste(pieza):
 
 
 # Ajustes > Personalizar: lo de esta PC puesto antes de llegar, y un archivo elegido en una parte
+def con_reloj(**como):
+    """Lo que eligio la persona para la X (app/segundo_plano.py)."""
+    return lambda g: g.panel.reloj.update(como)
+
+
+def tocar_la_x(g):
+    """BlockDeck le pide a la pagina que pregunte (Residente._decir_a_la_pagina)."""
+    g.p.evaluate("preguntarAlCerrar()")
+
+
 def gustos(d):
     return lambda g: (g.p.evaluate("d => Gustos.poner(d)", d), g.quieta())
 
@@ -336,6 +346,9 @@ PANTALLAS = (
     Pantalla("ajustes", "ajustes-chat", "[data-cat=chat] input", *ajuste("chat")),
     Pantalla("ajustes", "ajustes-avisos", ".avisos-tabla", *ajuste("avisos"), discord=True, angosta=True),
     Pantalla("ajustes", "ajustes-avisos-sin-discord", ".avisos-tabla", *ajuste("avisos"), modo="agente", angosta=True),
+    Pantalla("ajustes", "ajustes-cerrar", "[data-cat=cerrar] .segmentos", *ajuste("cerrar"), angosta=True),
+    Pantalla("ajustes", "ajustes-cerrar-windows-lo-apago", "[data-cat=cerrar] .alerta.AVISO", con_reloj(x="reloj", inicio=True, apagado_en_windows=True), *ajuste("cerrar"), modo="agente"),
+    Pantalla("ajustes", "pregunta-al-cerrar", VENTANA + " .chk", tocar_la_x, angosta=True),
     Pantalla("ajustes", "ajustes-sesion", "[data-cat=sesion] .pie-cat", *ajuste("sesion")),
     Pantalla("ajustes", "ajustes-sesion-linux", "[data-cat=sesion] .pie-cat", *ajuste("sesion"), modo="remoto"),
     Pantalla("ajustes", "ajustes-energia", "[data-cat=energia] .ctl-boton", *ajuste("energia"), modo="remoto"),
