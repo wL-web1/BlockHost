@@ -33,7 +33,7 @@ class AlAbrir(pi.ConNavegador):
         p = self.enterContext(Panel(**panel))
         for ruta in fallan:
             p.fallar(ruta)
-        contexto = self.navegador.navegador.new_context(viewport={"width": 1280, "height": 800})
+        contexto = self.navegador.navegador.new_context(viewport={"width": 1280, "height": 800}, locale="es-MX")          # el idioma sale del navegador, y el de GitHub esta en ingles
         self.addCleanup(contexto.close)
         contexto.add_init_script(f"if (location.protocol === 'http:') {{ localStorage.setItem('tema', '{tema}'); localStorage.setItem('recorridoVisto', '1'); localStorage.setItem('estiloVisto', '1'); }}")
         contexto.add_init_script(GRABAR % json.dumps(tarda))
@@ -83,8 +83,8 @@ class AlAbrir(pi.ConNavegador):
     def test_al_volver_a_entrar_el_logo_no_se_queda(self):
         with Panel() as p, self.navegador.abrir(p) as g:
             info = g.p.evaluate("() => api('/api/sesion')")
-            g.p.evaluate("info => { mostrarLogin(); mostrarApp(info); }", info)
-            self.assertTrue(g.p.evaluate("Arranque.puesto"))
+            # se pregunta en la misma llamada: en una PC rapida, para la siguiente ya cargo todo y el logo ya se quito
+            self.assertTrue(g.p.evaluate("info => { mostrarLogin(); mostrarApp(info); return Arranque.puesto; }", info))
             g.p.locator("#arranque").wait_for(state="hidden", timeout=4000)          # muy lejos del limite de 15 s
 
     def test_con_el_tema_claro_no_hay_un_destello_oscuro(self):

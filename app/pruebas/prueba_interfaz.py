@@ -636,7 +636,8 @@ class PruebaDetector(ConNavegador):
 
     def test_dos_capturas_de_lo_mismo_son_iguales(self):
         with tempfile.TemporaryDirectory() as tmp:
-            for vez in ("a", "b"):
+            # la primera vez que Chrome dibuja el icono del servidor redondea distinto unos puntitos (5 de 255): esa no cuenta
+            for vez in ("primera", "a", "b"):
                 with Panel() as panel, self.navegador.abrir(panel) as g:
                     g.capturar(os.path.join(tmp, vez, "inicio"))
             self.assertEqual(comparar(os.path.join(tmp, "a"), os.path.join(tmp, "b")), [])
