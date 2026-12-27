@@ -34,7 +34,8 @@ import paramiko
 
 from amigo import por_que_no_entra
 from acciones import abrir_eula, accion, prender
-from actualizar import SECCION_OK, aplicar_al_abrir, info_actualizacion
+import segundo_plano
+from actualizar import JUNTO_AL_RELOJ, SECCION_OK, aplicar_al_abrir, info_actualizacion
 from agenda import ver_horarios
 from autoapagado import despertador_estado
 from cambiar import revisar_cambio
@@ -83,7 +84,7 @@ from sesiones import (
     vigilar_windows,
 )
 from varios import ACCIONES_VARIOS, accion_varios, retomar, ver_servidores
-from ventanas import DESCARGAS_URL, ES_VENTANA, GUIA_URL, abrir_url, abrir_ventana, instancia_existente, ventana_propia
+from ventanas import AL_SALIR, APARTE, DESCARGAS_URL, ES_VENTANA, GUIA_URL, abrir_url, abrir_ventana, despedirse, instancia_existente, ventana_propia
 from versiones import detalle_version, versiones_minecraft
 
 # agente.py y linux_agente.py no importan servidor: reciben este modulo como `app` y tambien usan esto
@@ -111,7 +112,7 @@ PUERTOS_VENTANA = (25610, 25611, 25612)      # fuera de los del agente y de los 
 RUTAS_LOCALES = {"/api/ping", "/api/actualizacion", "/api/sesion", "/api/proyecto", "/api/proyecto/guardar",
                  "/api/login", "/api/logout", "/api/imagen", "/api/cabeza", "/api/agente/buscar",
                  "/api/agente/emparejar", "/api/agente/prender", "/api/agente/olvidar", "/api/agente/activar",
-                 "/api/agente/estado_local", "/api/agente/activar_remoto", "/api/abrir_descargas", "/api/abrir_guia", "/api/abrir_privada", "/api/reporte", "/api/paquete/guardar", "/api/pin", "/api/avisos/pc", "/api/gustos/guardar", "/api/gustos/revisar"}
+                 "/api/agente/estado_local", "/api/agente/activar_remoto", "/api/abrir_descargas", "/api/abrir_guia", "/api/abrir_privada", "/api/reporte", "/api/paquete/guardar", "/api/pin", "/api/avisos/pc", "/api/segundo_plano", "/api/gustos/guardar", "/api/gustos/revisar"}
 REPORTE = [""]                      # el ultimo reporte que vio la persona
 ACCIONES_LOCALES = ("copiar_respaldo", "mundo_a_esta_pc", "actualizar_blockhost", "reiniciar_actualizacion", "descargar_actualizacion", "actualizar_solo",
                     "abrir_pagina_blockhost", "abrir_tunel", "abrir_nombre_fijo", "abrir_guia_consolas")
@@ -636,7 +637,7 @@ CON_SESION_GET = {
 
 # Las rutas de POST. Las lambdas buscan el nombre al usarlo: asi las pruebas pueden cambiarlo por otro.
 SOLO_VENTANA = {r for r in RUTAS_LOCALES if r.startswith("/api/agente/")} | {
-    "/api/pin", "/api/avisos/pc", "/api/paquete/guardar", "/api/gustos/guardar", "/api/gustos/revisar", "/api/reporte"}
+    "/api/pin", "/api/avisos/pc", "/api/segundo_plano", "/api/paquete/guardar", "/api/gustos/guardar", "/api/gustos/revisar", "/api/reporte"}
 PASOS_POST = {"/api/agente/emparejar": "_emparejar", "/api/agente/olvidar": "_olvidar", "/api/gustos/guardar": "_tema", "/api/gustos/revisar": "_tema",
               "/api/reporte": "_reportar", "/api/abrir_privada": "_abrir_privada", "/api/login": "_entrar", "/api/logout": "_cerrar_sesion"}
 LIBRES_POST = {               # sin haber entrado a un servidor
@@ -647,6 +648,7 @@ LIBRES_POST = {               # sin haber entrado a un servidor
     "/api/agente/estado_local": lambda d: {"activo": _agente_local() is not None},
     "/api/pin": lambda d: usar_pin(d),
     "/api/avisos/pc": lambda d: usar_avisos_pc(d),
+    "/api/segundo_plano": lambda d: segundo_plano.usar(d),
     "/api/abrir_descargas": lambda d: _abrir_descargas(),
     "/api/abrir_guia": lambda d: abrir_guia(d),
     "/api/buscar": lambda d: {"encontrados": buscar_pcs()},
@@ -693,12 +695,53 @@ def vigilante():
     while True:
         time.sleep(10)
         if time.time() - ULTIMO_PING[0] > 60 and not OPERACION.locked():
-            SESION.cerrar()
-            try:
-                os.remove(LOCK_F)
-            except OSError:
-                pass
-            os._exit(0)
+            _terminar()
+
+
+def _terminar():
+    despedirse()
+    SESION.cerrar()
+    try:
+        os.remove(LOCK_F)
+    except OSError:
+        pass
+    os._exit(0)
+
+
+def _entrar_solo():
+    """Junto al reloj no hay pagina que lo haga: entra a esta PC o a la ultima con codigo, igual que app.js. Quien salio a proposito, se queda afuera."""
+    modo = CONFIG.get("modo")
+    inicial = elegir_sesion_inicial() if modo in ("windows", "local") else None
+    if inicial:
+        SESION.usar(inicial)
+    elif modo == "windows" and PUEDE_WINDOWS:
+        SESION.usar(SesionWindows())
+    elif not CONFIG.get("ultimo_agente") or entrar_agente(CONFIG["ultimo_agente"])[1] is not None:
+        return
+    anotar("sesion abierta junto al reloj")
+    Manejador._despues_de_entrar()
+
+
+def _en_el_navegador(url):
+    """Sin ventana propia: el navegador, y BlockDeck se cierra cuando la pagina lleva un rato cerrada."""
+    ULTIMO_PING[0] = time.time()
+    threading.Thread(target=vigilante, daemon=True).start()
+    abrir_ventana(url)
+
+
+def _residir(seccion, escondida, r):
+    """Windows: este programa se queda, con la ventana en otro y el icono junto al reloj cuando no hay ventana."""
+    segundo_plano.RESIDENTE[0], APARTE[0] = r, r.ventana
+    AL_SALIR.append(r.soltar)
+    threading.Thread(target=r.vigilar, daemon=True).start()
+    if not escondida:
+        return r.mostrar(seccion=seccion) or r.al_salir_ventana(False)
+    if not r.empezar_escondida():
+        anotar("no se pudo poner el icono junto al reloj; BlockDeck se cierra")
+        _terminar()
+    if SESION._pw is None:
+        _entrar_solo()
+    return r.despierta.set()
 
 
 def _seccion_pedida(argv):
@@ -711,11 +754,12 @@ def _seccion_pedida(argv):
 
 
 def main():
-    if instancia_existente():
+    escondida = SISTEMA == "windows" and JUNTO_AL_RELOJ in sys.argv[1:]
+    if instancia_existente(mostrar=not escondida):
         return
     ES_VENTANA[0] = True
     traidos.limpiar()
-    if aplicar_al_abrir():                # hay una version nueva ya bajada: se aplica y se vuelve a abrir sola
+    if aplicar_al_abrir(escondida):       # hay una version nueva ya bajada: se aplica y se vuelve a abrir sola
         return
     _preparar_linux()
     srv = abrir_puerto()
@@ -730,7 +774,11 @@ def main():
     except Exception:
         pass
     seccion = _seccion_pedida(sys.argv[1:])
-    url = f"http://127.0.0.1:{PUERTO[0]}/#t={TOKEN}" + (f"&p={seccion}" if seccion else "")
+    base = f"http://127.0.0.1:{PUERTO[0]}/#t={TOKEN}"
+    url = base + (f"&p={seccion}" if seccion else "")
+    residente = segundo_plano.Residente(base, _entrar_solo, _terminar, lambda: _en_el_navegador(base)) if SISTEMA == "windows" else None
+    if residente and not escondida:
+        residente.preparar_ventana()          # tarda lo suyo en arrancar: que sea mientras se busca la sesion
     inicial = elegir_sesion_inicial()       # un solo cerebro: si el agente de esta PC vive, la ventana lo usa
     if inicial:
         SESION.usar(inicial)
@@ -741,16 +789,13 @@ def main():
     threading.Thread(target=avisar_aqui, daemon=True).start()
     if PUEDE_WINDOWS:
         threading.Thread(target=vigilar_windows, daemon=True).start()
-    if ventana_propia(url, esperar=diario.esperar):           # al cerrar la ventana se cierra todo
+    if residente:
+        _residir(seccion, escondida, residente)
+    elif ventana_propia(url, esperar=diario.esperar):           # al cerrar la ventana se cierra todo
         diario.esperar()
-        SESION.cerrar()
-        try:
-            os.remove(LOCK_F)
-        except OSError:
-            pass
-        os._exit(0)
-    threading.Thread(target=vigilante, daemon=True).start()
-    abrir_ventana(url)
+        _terminar()
+    else:
+        _en_el_navegador(url)
     while True:
         time.sleep(3600)
 

@@ -8,6 +8,25 @@
     "respaldo": "Há um backup novo.",
     "prueba": "É assim que os avisos do BlockDeck vão chegar."
   },
+  "reloj": {
+    "abrir": "Abrir o BlockDeck",
+    "salir": "Sair do BlockDeck",
+    "prender": "Ligar",
+    "apagar": "Desligar",
+    "prendido": "{}: ligado",
+    "apagado": "{}: desligado",
+    "dormido": "{}: dormindo",
+    "nadie": "Ninguém está jogando",
+    "uno": "1 jogando",
+    "varios": "{} jogando",
+    "prendiendo": "Ligando...",
+    "apagando": "Desligando...",
+    "sin_sesion": "Abra o BlockDeck para se conectar",
+    "sin_respuesta": "O PC do servidor não responde",
+    "no_prender": "Não deu para ligar o servidor. Abra o BlockDeck para ver o que aconteceu.",
+    "no_apagar": "Não deu para desligar o servidor. Abra o BlockDeck para ver o que aconteceu.",
+    "no_abrio": "Não deu para abrir a janela. Tente de novo."
+  },
   "instalado": {
     "titulo": "Desinstalar o BlockDeck",
     "conservas": "Quer manter seus mundos e backups?\n\n{lista}\n\nSim: ficam neste PC.\nNão: são excluídos para sempre.",

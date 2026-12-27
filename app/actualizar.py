@@ -16,7 +16,7 @@ import internet
 import perfil
 from nucleo import ASSET_WINDOWS, BASE, DATOS, LOCK_F, LOG_F, RAIZ, REPO, REPOS, SISTEMA, VERSION, anotar, cargar, guardar
 from sesiones import SESION, _agente_local, _winsrv
-from ventanas import ES_VENTANA
+from ventanas import ES_VENTANA, despedirse
 
 
 _ACT = {"hora": 0, "info": None}
@@ -153,6 +153,7 @@ Remove-Item -LiteralPath {q(anterior)} -Recurse -Force
 _DESC = {"descargando": False, "lista": False, "error": None, "intentado": None}
 _DESC_LOCK = threading.Lock()
 CERROJO_VENCE_S = 600
+JUNTO_AL_RELOJ = "--junto-al-reloj"          # el mismo que pone winsrv.poner_inicio_ventana
 SECCION_OK = re.compile(r"[a-z]{1,20}(/[a-z]{1,20})?")
 
 
@@ -403,8 +404,8 @@ def instalar_actualizacion(relanzar=None):
         raise
 
 
-def reiniciar_actualizacion(seccion=None):
-    """"Reiniciar para actualizar": aplica el paquete ya bajado y vuelve a abrir la ventana en `seccion`."""
+def reiniciar_actualizacion(seccion=None, escondida=False):
+    """"Reiniciar para actualizar": aplica el paquete ya bajado y vuelve a abrir la ventana en `seccion`, o solo el icono si iba escondida."""
     if not ES_VENTANA[0]:
         raise ValueError("Esto se hace en tu PC, no en la del servidor.")
     listo = _paquete_listo()
@@ -414,13 +415,28 @@ def reiniciar_actualizacion(seccion=None):
         raise RuntimeError("Ya se está preparando una actualización. Prueba otra vez en unos minutos.")
     seccion = seccion if isinstance(seccion, str) and SECCION_OK.fullmatch(seccion) else None
     try:
-        return _aplicar_paquete(listo, seccion=seccion)
+        return _aplicar_paquete(listo, seccion=seccion, escondida=escondida)
     except Exception:
         _soltar_cerrojo_act()
         raise
 
 
-def aplicar_al_abrir():
+def aplicar_escondida():
+    """Junto al reloj y sin nadie jugando: busca, baja y aplica sola, sin que aparezca ninguna ventana. True si BlockDeck se va a cerrar."""
+    if not actualiza_sola():
+        return False
+    info = info_actualizacion(False)
+    if not info["lista"] or not info["nueva"] or fallo_antes(info["nueva"]):
+        return False
+    try:
+        reiniciar_actualizacion(escondida=True)
+        return True
+    except (ValueError, RuntimeError) as e:          # hay un cambio en curso, o la tiene el agente: la proxima vez
+        anotar(f"la actualizacion espera: {str(e)[:150]}")
+        return False
+
+
+def aplicar_al_abrir(escondida=False):
     """Al abrir la ventana: si hay un paquete listo de una version mayor, se aplica (True: hay que salir sin abrir nada)."""
     listo = _paquete_listo()
     carpeta = _carpeta_act()
@@ -446,7 +462,7 @@ def aplicar_al_abrir():
     if not _se_puede_escribir() or not _tomar_cerrojo_act():
         return False
     try:
-        _aplicar_paquete(listo, al_abrir=True)
+        _aplicar_paquete(listo, al_abrir=True, escondida=escondida)
         return True
     except Exception as e:
         _soltar_cerrojo_act()
@@ -479,16 +495,17 @@ def _preparar_windows(listo, relanzar, args_ventana):
     return script
 
 
-def _aplicar_paquete(listo, relanzar=None, seccion=None, al_abrir=False):
+def _aplicar_paquete(listo, relanzar=None, seccion=None, al_abrir=False, escondida=False):
     """Lanza el script que cambia los archivos con el paquete `listo` (ya verificado) y cierra este BlockDeck.
     relanzar: argumentos del agente (None = es la ventana). al_abrir: la ventana aun no se abrio; quien llama sale.
+    escondida: vuelve solo el icono junto al reloj.
     El cambio de archivos cierra a la fuerza todo BlockDeck: con un cambio del servidor en curso no se empieza."""
     with diario.operacion():
-        return _lanzar_cambio_de_archivos(listo, relanzar, seccion, al_abrir)
+        return _lanzar_cambio_de_archivos(listo, relanzar, seccion, al_abrir, escondida)
 
 
-def _lanzar_cambio_de_archivos(listo, relanzar, seccion, al_abrir):
-    args_ventana = ["--seccion", seccion] if seccion else []
+def _lanzar_cambio_de_archivos(listo, relanzar, seccion, al_abrir, escondida=False):
+    args_ventana = [JUNTO_AL_RELOJ] if escondida else ["--seccion", seccion] if seccion else []
     guardar(os.path.join(os.path.dirname(listo["ruta"]), "intento.json"), {"desde": VERSION, "hacia": listo["version"]})
     if SISTEMA == "linux":
         return _instalar_linux(listo["ruta"], listo["sha256"], listo["version"], relanzar, args_ventana, al_abrir)
@@ -509,6 +526,7 @@ def _lanzar_cambio_de_archivos(listo, relanzar, seccion, al_abrir):
 
 def _salir_pronto(relanzar):
     def salir():
+        despedirse()
         SESION.cerrar()
         if relanzar is None:              # app.lock es de la ventana: el agente no lo borra
             try:

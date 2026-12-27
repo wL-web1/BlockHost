@@ -8,6 +8,25 @@
     "respaldo": "There is a new backup.",
     "prueba": "This is how BlockDeck notices will reach you."
   },
+  "reloj": {
+    "abrir": "Open BlockDeck",
+    "salir": "Quit BlockDeck",
+    "prender": "Turn on",
+    "apagar": "Turn off",
+    "prendido": "{}: on",
+    "apagado": "{}: off",
+    "dormido": "{}: sleeping",
+    "nadie": "Nobody is playing",
+    "uno": "1 playing",
+    "varios": "{} playing",
+    "prendiendo": "Turning on...",
+    "apagando": "Turning off...",
+    "sin_sesion": "Open BlockDeck to connect",
+    "sin_respuesta": "The server PC isn't answering",
+    "no_prender": "The server couldn't be turned on. Open BlockDeck to see what happened.",
+    "no_apagar": "The server couldn't be turned off. Open BlockDeck to see what happened.",
+    "no_abrio": "The window couldn't be opened. Try again."
+  },
   "instalado": {
     "titulo": "Uninstall BlockDeck",
     "conservas": "Do you want to keep your worlds and backups?\n\n{lista}\n\nYes: they stay on this PC.\nNo: they're deleted forever.",

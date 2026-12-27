@@ -148,19 +148,19 @@ class Ventana:
     def __init__(self, al_pedir_cerrar, al_salir, orden=None):
         self.al_pedir_cerrar, self.al_salir, self.orden = al_pedir_cerrar, al_salir, orden or comando()
         self.candado, self.escribe, self.hijo, self.carpetas = threading.RLock(), threading.Lock(), None, None
-        self.pedida = False          # ya se le dio una direccion
+        self.pedida = None          # el hijo al que ya se le dio una direccion
 
     def viva(self):
         """Hay una ventana, o ya viene en camino."""
         with self.candado:
-            return self.pedida and self.hijo is not None and self.hijo.poll() is None
+            return self.hijo is not None and self.pedida is self.hijo and self.hijo.poll() is None
 
     def preparar(self):
         """Arranca el programa de la ventana sin ensenar nada todavia."""
         with self.candado:
             if self.hijo is not None and self.hijo.poll() is None:
                 return
-            self.pedida, self.carpetas = False, queue.Queue()
+            self.carpetas = queue.Queue()
             self.hijo = subprocess.Popen(self.orden, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, encoding="utf-8",
                                          creationflags=0x08000000 if SISTEMA == "windows" else 0)
             threading.Thread(target=self._escuchar, args=(self.hijo, self.carpetas), daemon=True).start()
@@ -179,7 +179,7 @@ class Ventana:
             except OSError as e:
                 anotar(f"no arranco la ventana: {type(e).__name__}")
                 return False
-            self.pedida = True
+            self.pedida = self.hijo
             return self._decir(abrir=url)
 
     def mostrar(self):
@@ -224,6 +224,8 @@ class Ventana:
             except OSError:
                 pass
         with self.candado:
-            pedida, self.pedida = self.pedida, False
-        if pedida:
+            era_la_de_ahora = self.pedida is hijo          # si no, ya se abrio otra
+            if era_la_de_ahora:
+                self.pedida = None
+        if era_la_de_ahora:
             self.al_salir(se_vio)

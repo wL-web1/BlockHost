@@ -17,7 +17,7 @@ PIN_F = os.path.join(DATOS, "pin.json")
 PIN_OK = re.compile(r"^[0-9]{4,8}$")
 INTENTOS_LIBRES = 5
 ESPERA_S, ESPERA_MAX_S = 60, 3600
-RUTAS_SIN_PIN = {"/api/pin", "/api/ping"}
+RUTAS_SIN_PIN = {"/api/pin", "/api/ping", "/api/segundo_plano"}          # la ultima revisa ella misma que se puede sin el
 _CANDADO = threading.Lock()
 
 

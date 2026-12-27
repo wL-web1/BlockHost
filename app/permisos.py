@@ -37,7 +37,7 @@ RUTAS = {
             "/api/agente/aceptar", "/api/agente/bitacora", "/api/agente/codigo", "/api/agente/invitacion", "/api/agente/invitar", "/api/agente/pausar", "/api/agente/pcs", "/api/agente/permiso", "/api/agente/privada", "/api/agente/quitar", "/api/agente/red",
             # cada PC las contesta ella misma, sin pasar por el agente: desde otra no hacen falta
             "/api/abrir_descargas", "/api/abrir_guia", "/api/abrir_privada", "/api/actualizacion", "/api/agente/activar", "/api/agente/activar_remoto", "/api/agente/buscar", "/api/agente/emparejar",
-            "/api/agente/estado_local", "/api/agente/olvidar", "/api/agente/prender", "/api/avisos/pc", "/api/buscar", "/api/login", "/api/logout", "/api/pin", "/api/prender",
+            "/api/agente/estado_local", "/api/agente/olvidar", "/api/agente/prender", "/api/avisos/pc", "/api/segundo_plano", "/api/buscar", "/api/login", "/api/logout", "/api/pin", "/api/prender",
             "/api/paquete/guardar", "/api/proyecto", "/api/proyecto/guardar", "/api/reporte", "/api/gustos/guardar", "/api/gustos/revisar"},
 }
 ACCIONES = {

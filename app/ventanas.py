@@ -13,11 +13,21 @@ from nucleo import DATOS, ICONO, LOCK_F, OPERACION, REPO, SISTEMA, anotar, carga
 
 
 ES_VENTANA = [False]                  # True en el BlockDeck que se abre (no en el agente), aunque su ventana este cerrada
+AL_SALIR = []                         # lo que hay que soltar antes de que este BlockDeck termine
 APARTE = [None]                       # en Windows, la ventana que corre en otro programa (ventana_aparte.Ventana)
 
 
 SIN_VENTANA = "Aquí no se puede elegir una carpeta. Comprímela en un .zip y elige ese archivo."
 ESPERA_CERRAR = "Hay un cambio en curso. BlockDeck se cierra solo cuando termine."
+
+
+def despedirse():
+    """Antes de cada os._exit: si no, quedan un icono muerto junto al reloj y una ventana sin servidor."""
+    for f in AL_SALIR:
+        try:
+            f()
+        except Exception as e:
+            anotar(f"al salir: {type(e).__name__}: {e}")
 
 
 class CierreConCuidado:
@@ -145,8 +155,21 @@ def abrir_url(url):
     webbrowser.open(url)
 
 
-def instancia_existente():
-    """Si la app ya esta abierta, solo se abre otra ventana."""
+def pedir(op):
+    """Le pide algo al BlockDeck que ya corre (segundo_plano.usar). False si no hay, no sabe o no quiso."""
+    info = cargar(LOCK_F, None)
+    try:
+        base = f"http://127.0.0.1:{info['puerto']}"
+        req = urllib.request.Request(base + "/api/segundo_plano", data=json.dumps({"op": op}).encode(), method="POST",
+                                     headers={"X-Token": info["token"], "Content-Type": "application/json", "Origin": base})
+        with urllib.request.urlopen(req, timeout=10) as r:
+            return json.loads(r.read()).get("ok") is True
+    except Exception:
+        return False
+
+
+def instancia_existente(mostrar=True):
+    """Si la app ya esta abierta, vuelve su ventana (o se abre otra). mostrar=False: solo dice si ya corre."""
     info = cargar(LOCK_F, None)
     if not info:
         return False
@@ -155,6 +178,12 @@ def instancia_existente():
         urllib.request.urlopen(req, timeout=2).close()
     except Exception:
         return False
+    if not mostrar:
+        return True
+    if SISTEMA == "windows":
+        ctypes.WinDLL("user32").AllowSetForegroundWindow(0xFFFFFFFF)          # el clic lo recibio este programa: que la otra se ponga delante
+        if pedir("mostrar"):
+            return True
     url = f"http://127.0.0.1:{info['puerto']}/#t={info['token']}"
     if not ventana_propia(url):
         abrir_ventana(url)
