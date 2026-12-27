@@ -18,6 +18,7 @@ Antes se llamaba BlockHost. Si ya lo usabas, tus servidores, ajustes, respaldos 
 - "¿Qué pasó?": explica en español por qué se cayó el servidor y ofrece un botón para arreglarlo
 - Vigilante: si el servidor se cae, lo vuelve a prender, con un freno para no quedar en bucle
 - Windows: prender el servidor al iniciar la PC, evitar que la PC se duerma mientras hay jugadores y abrir el puerto en el Firewall
+- Windows: al cerrar la ventana puede seguir junto al reloj, gastando menos memoria. Desde su icono ves cuántos juegan y prendes o apagas el servidor
 - A tu gusto: elige qué sale en el menú, en Inicio, abajo y arriba; colores, fondo (también una imagen tuya) y letra. Se guarda en un archivo para llevarlo a otra PC
 - Se actualiza solo cuando sale una versión nueva. Tu versión se ve siempre en el menú, y en Ajustes > Acerca de BlockDeck puedes buscar otra y leer qué trae
 
