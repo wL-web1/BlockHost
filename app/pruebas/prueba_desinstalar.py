@@ -333,6 +333,7 @@ class DelZipAlInstalado(Base):
     def test_estrenar(self):
         for n in ("inicio_activado", "inicio_agente_activado"):
             self.sistema[n].return_value = True
+        os.remove(self.mundo)          # no es un mundo de verdad: con el, Minecraft se cierra por mundo danado
         antes = self.quedan()
         W.prender()
         with mock.patch.object(W, "parar_guardian") as parar:
