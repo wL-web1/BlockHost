@@ -73,10 +73,14 @@ const Botones = {
       botonIco("basura", "mini rojo", "Borrar el botón", () => this.borrar(b)))) : el("li", { class: "muted" }, "Todavía no hay botones."));
   },
   // se ve movido enseguida; si no se guarda, vuelve a como estaba
-  ordenar(nueva) {
+  async ordenar(nueva) {
+    const antes = this.lista;
+    let bien = false;
     this.lista = nueva; this.pintarPanel();
     const lugar = b => { const i = nueva.findIndex(x => x.id === b.id); return i < 0 ? nueva.length : i; };          // uno que agrego otra PC va al final
-    this.leer().then(l => hacer({ tipo: "botones_guardar", botones: l.sort((a, b) => lugar(a) - lugar(b)) }), e => aviso(e.message, "mal")).then(() => this.cargar());
+    try { bien = (await hacer({ tipo: "botones_guardar", botones: [...await this.leer()].sort((a, b) => lugar(a) - lugar(b)) })).ok; } catch (e) { aviso(e.message, "mal"); }
+    if (!bien) { this.lista = antes; this.pintarPanel(); }
+    await this.cargar();
   },
   async borrar(b) {
     if (await confirmar("Borrar el botón", `Se borra "${b.nombre}".`, true)) await this.guardar(l => l.filter(x => x.id !== b.id));

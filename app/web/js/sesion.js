@@ -181,6 +181,7 @@ $("#formLogin").addEventListener("submit", async ev => {
   // "pw" es el nombre del contrato v3; "password" se manda tambien por compatibilidad con la version anterior
   const datos = local ? { modo: "local", pw, password: pw }
     : { modo: "remoto", host: $("#lHost").value.trim(), usuario: $("#lUser").value.trim(), pw, password: pw };
+  sessionStorage.removeItem("alAbrirPermitir");          // lo que se marco en un intento anterior no cuenta para este
   $("#lError").textContent = ""; $("#lPw").removeAttribute("aria-invalid"); $("#lBtn").disabled = true; $("#lBtn").textContent = "Conectando...";
   try {
     let r = await api("/api/login", datos);

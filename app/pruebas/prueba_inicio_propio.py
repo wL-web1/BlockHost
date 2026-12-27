@@ -188,6 +188,21 @@ class PruebaBotones(pi.ConNavegador):
                 g.tocar("[data-cat=botones] .alerta .btn:has-text('Reintentar')")
                 self.assertEqual(g.p.locator("[data-cat=botones] .lista-orden [data-id]").count(), len(BOTONES))
 
+    def test_moverlos_se_guarda_y_si_no_se_puede_vuelven(self):
+        with Panel(botones=BOTONES) as panel, self.navegador.abrir(panel) as g:
+            g.p.evaluate("irA('ajustes/botones')")
+            g.quieta()
+            nombres = [b["nombre"] for b in BOTONES]
+            vistos = lambda: g.p.evaluate("[...document.querySelectorAll('[data-cat=botones] .lista-orden [data-id] .fila-item-txt span')].map(e => e.textContent)")
+            girar = lambda: g.p.evaluate("Botones.ordenar([...Botones.lista.slice(1), Botones.lista[0]])")
+            g.esperados.add("/api/botones")
+            panel.fallar("/api/botones", 500, "La PC no contestó.")
+            girar()
+            self.assertEqual((vistos(), panel.enviadas("/api/accion")), (nombres, []))
+            panel.sanar("/api/botones")
+            girar()
+            self.assertEqual((vistos(), [b["nombre"] for b in panel.botones]), ([*nombres[1:], nombres[0]],) * 2)
+
     def test_lo_que_cambio_otra_pc_no_se_pisa(self):
         with Panel(botones=BOTONES) as panel, self.navegador.abrir(panel) as g:
             g.p.evaluate("irA('ajustes/botones')")
