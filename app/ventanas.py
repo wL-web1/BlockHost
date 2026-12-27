@@ -12,7 +12,8 @@ from hijos import entorno_hijo
 from nucleo import DATOS, ICONO, LOCK_F, OPERACION, REPO, SISTEMA, anotar, cargar
 
 
-ES_VENTANA = [False]                  # True solo en el proceso de la ventana (no en el agente)
+ES_VENTANA = [False]                  # True en el BlockDeck que se abre (no en el agente), aunque su ventana este cerrada
+APARTE = [None]                       # en Windows, la ventana que corre en otro programa (ventana_aparte.Ventana)
 
 
 SIN_VENTANA = "Aquí no se puede elegir una carpeta. Comprímela en un .zip y elige ese archivo."
@@ -55,9 +56,10 @@ def _marca_en_la_barra():
         ctypes.WinDLL("shell32").SetCurrentProcessExplicitAppUserModelID(ctypes.c_wchar_p("BlockHost.App"))
 
 
-def ventana_propia(url, esperar=None):
+def ventana_propia(url, esperar=None, al_crear=None):
     """Ventana de aplicacion propia (sin barra ni menus de navegador). Devuelve False si no se puede.
-    esperar: lo que hay que esperar si se cierra a mitad de un cambio (solo la ventana que hace los cambios)."""
+    esperar: lo que hay que esperar si se cierra a mitad de un cambio (solo la ventana que hace los cambios).
+    al_crear(ventana): en Windows, quien la maneja desde el otro programa (ventana_aparte.py)."""
     try:
         import webview
     except Exception:      # sin pywebview (o roto): navegador
@@ -67,6 +69,8 @@ def ventana_propia(url, esperar=None):
                                         background_color="#0b0d10", text_select=True)
         if esperar:
             ventana.events.closing += CierreConCuidado(ventana, esperar).al_cerrar
+        if al_crear:
+            al_crear(ventana)
         _marca_en_la_barra()
         webview.start(private_mode=False, storage_path=os.path.join(DATOS, "app-web"), icon=ICONO if os.path.isfile(ICONO) else None)
     except Exception as e:
@@ -75,16 +79,25 @@ def ventana_propia(url, esperar=None):
     return True
 
 
+def pedir_carpeta(ventana):
+    import webview
+    tipo = webview.FileDialog.FOLDER if hasattr(webview, "FileDialog") else webview.FOLDER_DIALOG
+    elegido = ventana.create_file_dialog(tipo)
+    return str(elegido[0]) if elegido else ""
+
+
 def elegir_carpeta():
     """La ventana del sistema para elegir una carpeta de esta PC. "" si no se eligio."""
     if not ES_VENTANA[0]:
         raise ValueError(SIN_VENTANA)
+    if APARTE[0]:
+        if not APARTE[0].viva():
+            raise ValueError(SIN_VENTANA)
+        return APARTE[0].elegir_carpeta()
     import webview
     if not webview.windows:          # la app se abrio en el navegador
         raise ValueError(SIN_VENTANA)
-    tipo = webview.FileDialog.FOLDER if hasattr(webview, "FileDialog") else webview.FOLDER_DIALOG
-    elegido = webview.windows[0].create_file_dialog(tipo)
-    return str(elegido[0]) if elegido else ""
+    return pedir_carpeta(webview.windows[0])
 
 
 def _navegadores():

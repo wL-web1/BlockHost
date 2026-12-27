@@ -22,6 +22,12 @@ import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
+import ventana_aparte
+
+if __name__ == "__main__" and sys.argv[1:2] == ["--ventana"]:          # antes que todo lo demas: solo es la ventana
+    ventana_aparte.correr_hijo()
+    sys.exit()
+
 import diario
 import nucleo   # noqa: F401   va antes que paramiko: avisa si falta una libreria
 import paramiko
@@ -752,17 +758,7 @@ def main():
 def correr_script():
     """BlockDeck.exe --script nombre.py args: corre un script de minipc/ con el Python que va dentro del .exe."""
     import runpy
-    if SISTEMA == "windows" and getattr(sys, "frozen", False):
-        # el .exe es de ventana: sin consola, sys.stdout es None. Se conectan los manejadores que paso quien lo llamo.
-        import ctypes, msvcrt
-        for n, modo, attr in ((-10, os.O_RDONLY, "stdin"), (-11, os.O_WRONLY, "stdout"), (-12, os.O_WRONLY, "stderr")):
-            try:
-                h = ctypes.windll.kernel32.GetStdHandle(n)
-                if h and h != -1:
-                    setattr(sys, attr, open(msvcrt.open_osfhandle(h, modo), "r" if attr == "stdin" else "w", encoding="utf-8",
-                                            errors="replace", **({} if attr == "stdin" else {"buffering": 1})))
-            except OSError:
-                pass
+    ventana_aparte.conectar_salidas()
     nombre = sys.argv[2] if len(sys.argv) > 2 else ""
     ruta = os.path.join(MINIPC, nombre)
     if not re.fullmatch(r"[A-Za-z0-9_]+\.py", nombre) or not os.path.isfile(ruta):
