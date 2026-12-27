@@ -8,6 +8,7 @@ Vive en su propio hilo, que es quien atiende los clics. `menu` se llama en ese h
 Lo que elige la persona corre en otro, para que el icono nunca se quede trabado.
 """
 import ctypes
+import math
 import threading
 import time
 
@@ -235,7 +236,7 @@ class Bandeja:
                 self._intentar()
                 return 0
             if mensaje == self.renacio:
-                self.hasta = time.monotonic() + 60
+                self.hasta = math.inf          # sin icono no habria como volver a BlockDeck
                 self._intentar()
                 return 0
             if mensaje == WM_DESTROY:

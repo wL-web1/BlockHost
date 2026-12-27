@@ -105,6 +105,11 @@ class ElIcono(ConBandeja):
         self.assertEqual(self.w.ordenes(), [B.NIM_ADD, B.NIM_SETVERSION] * 2)
         self.assertEqual(self.w.vivos, [])
 
+    def test_si_el_explorador_tarda_insiste_hasta_volver(self):
+        b = self.bandeja()
+        self.mandar(b, 0, 0, self.w.u.RegisterWindowMessageW("TaskbarCreated"))
+        self.assertEqual(b.hasta, float("inf"))
+
     def test_lo_que_dice_y_lo_que_avisa(self):
         b = self.bandeja()
         b.decir("Los primos: prendido, 2 jugando")

@@ -11,6 +11,7 @@ function sesionTerminada(msg) {
   mostrarLogin(msg);
 }
 function mostrarLogin(msg) {
+  sessionStorage.removeItem("alAbrirHacer");          // era para el servidor que no abrio, no para el que se elija ahora
   sesionActiva = false; servidorAbierto = null; clearTimeout(reloj); Conectar.parar(); Arranque.quitar();
   titular();
   $("#app").classList.add("oculto"); $("#pantallaBienvenida").classList.add("oculto"); $("#pantallaLogin").classList.remove("oculto");
@@ -71,7 +72,7 @@ function mostrarApp(info) {
   }).catch(() => {}).then(() => Arranque.listo("instalado"));
   const hacerYa = sessionStorage.getItem("alAbrirHacer");
   sessionStorage.removeItem("alAbrirIr"); sessionStorage.removeItem("alAbrirHacer");
-  if (hacerYa) servicio("minecraft", hacerYa === "prender" ? "start" : "stop");          // si alguien juega, pregunta antes
+  if (hacerYa && puedo("prender")) servicio("minecraft", hacerYa === "prender" ? "start" : "stop");          // si alguien juega, pregunta antes
 }
 async function cerrarSesion() { sesionActiva = false; servidorAbierto = null; await api("/api/logout", {}).catch(() => {}); mostrarBienvenida("Sesión cerrada.", { nivel: "INFO" }); }
 // cambiar entre tus servidores: esta computadora, la PC a la que te conectas y las PCs emparejadas con codigo

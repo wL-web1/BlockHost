@@ -25,7 +25,9 @@
     "sin_respuesta": "O PC do servidor não responde",
     "no_prender": "Não deu para ligar o servidor. Abra o BlockDeck para ver o que aconteceu.",
     "no_apagar": "Não deu para desligar o servidor. Abra o BlockDeck para ver o que aconteceu.",
-    "no_abrio": "Não deu para abrir a janela. Tente de novo."
+    "no_abrio": "Não deu para abrir a janela. Tente de novo.",
+    "cerrando": "O BlockDeck está fechando. Espere a mudança em andamento terminar.",
+    "actualizando": "O BlockDeck está se atualizando. Clique de novo daqui a pouco."
   },
   "instalado": {
     "titulo": "Desinstalar o BlockDeck",

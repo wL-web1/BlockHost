@@ -25,7 +25,9 @@
     "sin_respuesta": "The server PC isn't answering",
     "no_prender": "The server couldn't be turned on. Open BlockDeck to see what happened.",
     "no_apagar": "The server couldn't be turned off. Open BlockDeck to see what happened.",
-    "no_abrio": "The window couldn't be opened. Try again."
+    "no_abrio": "The window couldn't be opened. Try again.",
+    "cerrando": "BlockDeck is closing. Wait for the current change to finish.",
+    "actualizando": "BlockDeck is updating. Click again in a moment."
   },
   "instalado": {
     "titulo": "Uninstall BlockDeck",

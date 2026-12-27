@@ -21,7 +21,7 @@ from lugar import EN_USO
 from nucleo import DATOS, OPERACION, anotar, cargar, guardar
 from sesiones import SESION, _winsrv
 from ventana_aparte import Ventana
-from ventanas import ESPERA_CERRAR
+from ventanas import APARTE, ESPERA_CERRAR
 
 AJUSTES_F = os.path.join(DATOS, "segundo-plano.json")
 RELOJ, CERRAR = "reloj", "cerrar"            # lo que hace la X. Sin elegir todavia: se pregunta
@@ -65,7 +65,7 @@ def usar(d):
     """op: ver | poner {x, inicio} | contesta {seccion} (la pagina contesta a la X) | elegir {x, seccion} | mostrar | salir."""
     op, r = d.get("op"), RESIDENTE[0]
     if op == "mostrar":
-        return {"ok": bool(r) and r.mostrar()}
+        return {"ok": bool(r) and (r.mostrar() or r.saliendo or r.actualizando)}          # ya se le dijo que espere: que no se abra otra
     if op == "salir":          # el instalador: solo si no hay una ventana a la vista
         return {"ok": bool(r) and r.salir_si_escondida()}
     if r and isinstance(d.get("seccion"), str) and SECCION_OK.fullmatch(d["seccion"]):
@@ -135,7 +135,8 @@ class Residente:
         self.ventana = Ventana(self.al_pedir_cerrar, self.al_salir_ventana)
         self.bandeja = Bandeja(self.mostrar, self.elegir, self.menu)
         self.turno, self.visto, self.despierta = threading.RLock(), threading.Event(), threading.Event()
-        self.a_la_vista = self.saliendo = False
+        self.a_la_vista = self.saliendo = self.actualizando = self.olvidada = False
+        self.orden = threading.Lock()          # un Prender o Apagar a la vez, y Salir lo espera
         self.seccion = None          # donde estaba la persona al cerrar la ventana
         self.desde, self.probe, self.estado, self.haciendo = 0, 0, {"st": "sin_sesion", "jugadores": None}, None
 
@@ -186,22 +187,24 @@ class Residente:
         self.salir()
 
     def empezar_escondida(self):
-        """Al prender la PC. False si no se pudo poner el icono."""
+        """Al prender la PC. False si no se pudo poner el icono (y mientras tanto nadie abrio la ventana)."""
         self.desde = time.monotonic()
         self.bandeja.decir("BlockDeck")
-        return self.bandeja.poner(BARRA_LISTA_S)
+        return self.bandeja.poner(BARRA_LISTA_S) or self.a_la_vista
 
     def mostrar(self, hacer=None, seccion=None):
         """hacer: prender | apagar, en cuanto la pagina entre. seccion: donde estaba antes de actualizarse; si no, donde estaba al cerrarla."""
         with self.turno:
-            if self.saliendo:
+            if self.saliendo or self.actualizando:
+                if not self.a_la_vista:
+                    self.bandeja.avisar("BlockDeck", texto("cerrando" if self.saliendo else "actualizando"))
                 return False
             self.seccion = seccion or self.seccion
             donde = f"&p={self.seccion}" if self.seccion else ""
             if not self.ventana.abrir(self.url + donde + (f"&h={hacer}" if hacer else "")):
                 self.bandeja.avisar("BlockDeck", texto("no_abrio"))
                 return False
-            self.a_la_vista = True
+            self.a_la_vista, self.olvidada = True, False
             self.bandeja.quitar()
             return True
 
@@ -211,12 +214,17 @@ class Residente:
             if self.saliendo or not self.a_la_vista:
                 return
         if not se_vio:
-            RESIDENTE[0] = None
-            self.al_navegador()
+            self.sin_ventana()
         elif leer()["x"] == RELOJ:
             self.esconder()
         else:
             self.salir()
+
+    def sin_ventana(self):
+        """Esta PC no puede abrir la ventana propia: BlockDeck sigue en el navegador, como sin segundo plano."""
+        RESIDENTE[0] = APARTE[0] = None
+        self.a_la_vista = False
+        self.al_navegador()
 
     # ------------------------------------------------ salir
     def soltar(self):
@@ -233,8 +241,9 @@ class Residente:
         if OPERACION.locked():
             anotar("BlockDeck espera a que termine el cambio en curso para cerrarse")
             self._avisar_espera()
-        esperar()
-        self.terminar()
+        with self.orden:
+            esperar()
+            self.terminar()
 
     def salir_si_escondida(self):
         if self.saliendo:
@@ -278,6 +287,14 @@ class Residente:
             self._cambiar(clave)
 
     def _cambiar(self, que):
+        if not self.orden.acquire(blocking=False):          # ya va uno
+            return
+        try:
+            self._cambiar_de_verdad(que)
+        finally:
+            self.orden.release()
+
+    def _cambiar_de_verdad(self, que):
         # con PIN lo pide la ventana; y si alguien juega (o no se sabe), la ventana pregunta antes de sacarlo
         if pin.estado_pin()["hay"]:
             return self.mostrar(que)
@@ -285,8 +302,6 @@ class Residente:
             self.refrescar()
             if self.estado["jugadores"] != 0:
                 return self.mostrar("apagar")
-        if self.haciendo:
-            return None
         self.haciendo = "prendiendo" if que == "prender" else "apagando"
         self._decir()
         try:
@@ -323,12 +338,24 @@ class Residente:
         if SESION.modo == "remoto" and SESION._pw is not None and ahora - self.desde > OLVIDAR_S and not OPERACION.locked() \
                 and not any(p.get("cuando") == "vacio" for p in _pendientes()):
             SESION.cerrar()
+            self.olvidada = True          # no se entra a otra PC en su lugar: vuelve cuando la persona abra
             anotar("sesion cerrada (por inactividad)")
         toca = ahora - self.probe > OTRA_VEZ_S
         if toca:
             self.probe = ahora
-            if SESION._pw is None:
+            if SESION._pw is None and not self.olvidada:
                 self.entrar()
         self.refrescar()
-        if toca and self.estado["jugadores"] == 0 and not self.haciendo and not self.a_la_vista:          # como el agente: nunca con gente jugando
-            aplicar_escondida()
+        if toca and (self.estado["jugadores"] == 0 or self.olvidada):          # como el agente: nunca con gente jugando, y si no se sabe, tampoco
+            self._actualizar()
+
+    def _actualizar(self):
+        with self.turno:
+            if self.a_la_vista or self.saliendo or self.haciendo:
+                return
+            self.actualizando = True          # desde aqui no se abre la ventana: el cambio de archivos la cerraria
+        se_va = False
+        try:
+            se_va = aplicar_escondida()
+        finally:
+            self.actualizando = bool(se_va)

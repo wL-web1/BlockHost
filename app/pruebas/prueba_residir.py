@@ -69,12 +69,23 @@ class Residir(unittest.TestCase):
         self.solo.assert_not_called()          # lo hace la pagina
         self.assertEqual((SV.AL_SALIR, SV.APARTE, SV.segundo_plano.RESIDENTE), ([self.r.soltar], [self.r.ventana], [self.r]))
 
-    def test_si_no_abre_se_trata_como_una_que_no_se_vio(self):
+    def test_si_no_abre_sigue_en_el_navegador(self):
         self.r.mostrar.return_value = False
         SV._residir(None, False, self.r)
-        self.r.al_salir_ventana.assert_called_once_with(False)
+        self.r.sin_ventana.assert_called_once_with()
+
+    def test_si_no_se_pudo_entrar_solo_el_icono_sigue(self):
+        self.r.a_la_vista, self.solo.side_effect = False, OSError("sin red")
+        SV._residir(None, True, self.r)
+        self.r.despierta.set.assert_called_once_with()
+
+    def test_si_ya_se_abrio_la_ventana_entra_la_pagina(self):
+        self.r.a_la_vista = True
+        SV._residir(None, True, self.r)
+        self.solo.assert_not_called()
 
     def test_con_la_pc_solo_el_icono_y_entra_solo(self):
+        self.r.a_la_vista = False
         SV._residir(None, True, self.r)
         self.r.mostrar.assert_not_called()
         self.solo.assert_called_once_with()

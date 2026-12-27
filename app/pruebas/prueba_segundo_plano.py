@@ -177,6 +177,15 @@ class ConReloj(Base):
         self.assertTrue(self.r.empezar_escondida())
         self.assertEqual((self.v.pedido, self.b.pedido), ([], [("poner", M.BARRA_LISTA_S)]))
 
+    def test_abrir_mientras_la_barra_no_esta_lista_no_cierra_blockdeck(self):
+        """Al prender la PC el icono insiste un minuto. Si en eso se abre la ventana, el icono ya no hace falta."""
+        def poner(espera_s=0):
+            self.r.mostrar()          # la persona lo abre mientras tanto
+            return False
+        self.b.poner = poner
+        self.assertTrue(self.r.empezar_escondida())
+        self.assertTrue(self.r.a_la_vista)
+
     def test_un_cambio_en_curso_no_estorba_para_esconderse(self):
         self.r.mostrar()
         with S.modulos["nucleo"].OPERACION:
@@ -208,6 +217,11 @@ class ConCerrar(Base):
         self.r.mostrar()
         self.r.al_salir_ventana(True)
         self.assertEqual(self.fin, ["terminar"])
+
+    def test_mientras_se_cierra_no_se_abre_otra(self):
+        self.r.saliendo = True
+        self.assertEqual(M.usar({"op": "mostrar"}), {"ok": True})          # con False, la segunda copia abriria su propia ventana
+        self.assertEqual((self.ordenes(), self.b.pedido[-1][2]), ([], M.texto("cerrando")))
 
     def test_si_nunca_pudo_abrirse_se_usa_el_navegador(self):
         self.r.mostrar()
@@ -275,6 +289,25 @@ class ElMenu(Base):
         self.servicio.assert_not_called()
         self.assertEqual(self.v.pedido, [("abrir", URL + "&h=prender"), ("abrir", URL + "&h=apagar")])
 
+    def test_dos_clics_no_lo_hacen_dos_veces_y_salir_espera(self):
+        sigue, hechos = threading.Event(), []
+
+        def lento(d):
+            hechos.append(d)
+            sigue.wait(5)
+            return True
+        self.servicio.side_effect = lento
+        hilo = threading.Thread(target=self.r.elegir, args=("apagar",), daemon=True)
+        hilo.start()
+        self.esperar(lambda: hechos)
+        self.r.elegir("apagar")
+        fuera = threading.Thread(target=self.r.salir, daemon=True)
+        fuera.start()
+        time.sleep(0.05)
+        self.assertEqual((len(hechos), self.fin), (1, []))
+        sigue.set()
+        self.esperar(lambda: self.fin == ["terminar"])
+
     def test_si_no_se_pudo_lo_dice(self):
         self.servicio.side_effect = RuntimeError("sin Java")
         self.r.elegir("prender")
@@ -320,6 +353,16 @@ class SinVentana(Base):
             self.estado, self.r.probe = e, self.t0
             self.r.vuelta(tarde)
             self.assertEqual(M.aplicar_escondida.call_count, si)
+
+    def test_mientras_se_actualiza_no_abre_la_ventana(self):
+        def aplicar():
+            self.assertFalse(self.r.mostrar())
+            return False
+        M.aplicar_escondida.side_effect = aplicar
+        self.r.vuelta(self.t0 + M.OTRA_VEZ_S + 1)
+        M.aplicar_escondida.assert_called_once_with()
+        self.assertEqual(self.b.pedido[-1][2], M.texto("actualizando"))
+        self.assertTrue(self.r.mostrar())          # no habia nada nuevo: abre normal
 
     def test_el_instalador_le_puede_pedir_que_salga(self):
         self.assertEqual(M.usar({"op": "salir"}), {"ok": True})

@@ -736,12 +736,15 @@ def _residir(seccion, escondida, r):
     AL_SALIR.append(r.soltar)
     threading.Thread(target=r.vigilar, daemon=True).start()
     if not escondida:
-        return r.mostrar(seccion=seccion) or r.al_salir_ventana(False)
+        return r.mostrar(seccion=seccion) or r.sin_ventana()
     if not r.empezar_escondida():
         anotar("no se pudo poner el icono junto al reloj; BlockDeck se cierra")
         _terminar()
-    if SESION._pw is None:
-        _entrar_solo()
+    if SESION._pw is None and not r.a_la_vista:
+        try:
+            _entrar_solo()
+        except Exception as e:          # se vuelve a intentar cada rato (Residente.vuelta)
+            anotar(f"no se pudo entrar solo: {type(e).__name__}: {str(e)[:150]}")
     return r.despierta.set()
 
 

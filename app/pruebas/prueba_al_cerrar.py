@@ -1,3 +1,4 @@
+# revisar: 120 s por prueba
 """La X de la ventana, vista desde la pagina: la pregunta de la primera vez, sus interruptores en Ajustes y volver a donde estaba.
 Quien decide es segundo_plano.py (prueba_segundo_plano): aqui BlockDeck es de mentira."""
 import os, sys, unittest
@@ -73,6 +74,7 @@ class LaPregunta(Base):
             pi.tocar_la_x(g)          # insistir no abre otra
             g.p.keyboard.press("Escape")
             g.p.locator("#cubiertaModal").wait_for(state="hidden")
+        self.esperar(g, lambda: len(self.pedidos(p, "contesta")) >= 4)
         self.assertEqual((self.pedidos(p, "elegir"), len(self.pedidos(p, "contesta"))), ([], 4))
 
     def test_con_otra_ventana_abierta_la_cambia_por_la_pregunta(self):
@@ -81,6 +83,35 @@ class LaPregunta(Base):
         pi.tocar_la_x(g)
         g.p.locator(BOTON, has_text="Seguir junto al reloj").wait_for()
         self.assertIsNone(g.p.evaluate("window.__dijo"))          # lo de antes quedo cancelado, no aceptado
+
+    def test_si_otra_ventana_tapa_la_pregunta_la_x_sigue_sirviendo(self):
+        """Antes se quedaba esperando una respuesta que ya no podia llegar, y BlockDeck no se podia cerrar."""
+        _, g = self.abrir()
+        pi.tocar_la_x(g)
+        g.p.locator(BOTON, has_text="Seguir junto al reloj").wait_for()
+        g.p.evaluate("() => { confirmar('Apagar', 'Algo', true); }")
+        g.p.locator("#modal", has_text="Algo").wait_for()
+        g.p.keyboard.press("Escape")
+        pi.tocar_la_x(g)
+        g.p.locator(BOTON, has_text="Seguir junto al reloj").wait_for()
+
+    def test_por_ip_dice_que_los_avisos_duran_poco(self):
+        _, g = self.abrir()
+        for modo, sale in (("remoto", 1), ("windows", 0)):
+            g.p.evaluate("m => { sesionInfo.modo = m; }", modo)
+            pi.tocar_la_x(g)
+            g.p.locator(BOTON).first.wait_for()
+            self.assertEqual(g.p.locator("#modal", has_text="20 minutos después").count(), sale, modo)
+            g.p.keyboard.press("Escape")
+            g.p.locator("#cubiertaModal").wait_for(state="hidden")
+
+
+class ApagarDesdeElIcono(Base):
+    def test_si_no_se_entro_no_se_queda_para_otro_servidor(self):
+        _, g = self.abrir()
+        for pantalla in ("mostrarBienvenida", "mostrarLogin"):
+            g.p.evaluate("p => { sessionStorage.setItem('alAbrirHacer', 'apagar'); ({ mostrarBienvenida, mostrarLogin })[p](''); }", pantalla)
+            self.assertIsNone(g.p.evaluate("sessionStorage.getItem('alAbrirHacer')"), pantalla)
 
 
 class EnAjustes(Base):

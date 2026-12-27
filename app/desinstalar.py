@@ -208,15 +208,16 @@ def soltar():
         raise NoSePudo("cambio") from None
 
 
-def volver():
-    """Lo que se prende solo queda apuntando a esta copia de BlockDeck, y corre otra vez lo que hacia falta (Windows)."""
+def volver(abrir=True):
+    """Lo que se prende solo queda apuntando a esta copia de BlockDeck, y corre otra vez lo que hacia falta (Windows).
+    abrir=False: junto al reloj no, de eso se encarga quien llama (instalado.py)."""
     w = _winsrv()
     if w.inicio_agente_activado():
         w.poner_inicio_agente(True)
         w.lanzar_agente()
     if w.inicio_ventana_activado():
         w.poner_inicio_ventana(True)
-        if not w.apagado_en_windows(w.RUN_VENTANA):
+        if abrir and not w.apagado_en_windows(w.RUN_VENTANA):
             w.lanzar_ventana()
     for w in _cada_servidor():
         w.poner_inicio(w.inicio_activado())          # apagado, se queda solo si hace falta para los horarios
@@ -233,7 +234,7 @@ def _apagar_windows():
     for w in _cada_servidor():
         w.parar_guardian()                 # todos antes que nada: si no, los volverian a prender
     if not all([w.detener(APAGAR_S) for w in _cada_servidor()]):
-        volver()
+        volver(abrir=False)
         raise NoSePudo("no_apago")
 
 
