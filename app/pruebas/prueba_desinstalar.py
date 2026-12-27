@@ -66,6 +66,7 @@ class Base(unittest.TestCase):
         CASA.entrar(self)
         self.sistema = {}
         for modulo, nombre, valor in ((W, "poner_inicio", None), (W, "poner_inicio_agente", None), (W, "inicio_activado", False), (W, "inicio_agente_activado", False),
+                                      (W, "poner_inicio_ventana", None), (W, "inicio_ventana_activado", False), (W, "apagado_en_windows", False), (W, "lanzar_ventana", None), (S.modulos["ventanas"], "pedir", False),
                                       (W, "reglas_firewall", {25565}), (W, "tarea_activada", True), (W, "quitar_con_permiso", None), (W, "quitar_inicio", None), (W, "renovar_tarea", None), (W, "lanzar_agente", None), (W, "lanzar_guardian", None),
                                       (D, "procesos", []), (D, "instalando", False), (S.modulos["ventanas"], "ventana_abierta", False)):
             p = mock.patch.object(modulo, nombre, return_value=valor)
@@ -211,7 +212,8 @@ class ConCuidado(Base):
         orden.assert_called_once_with("stop")
         self.assertEqual(CASA.vivos(), [])
         self.sistema["quitar_inicio"].assert_called_once_with()
-        self.sistema["poner_inicio_agente"].assert_called_once_with(False)
+        for n in ("poner_inicio_agente", "poner_inicio_ventana"):
+            self.sistema[n].assert_called_once_with(False)
 
     def test_de_todos_los_servidores_con_un_solo_permiso(self):
         """Los puertos y la tarea de cada uno, y Windows pregunta una sola vez."""
@@ -321,6 +323,26 @@ class Conversacion(Base):
         self.sistema["ventana_abierta"].side_effect = [True]
         self.assertEqual(I.quitar_blockhost(Habla(False)), I.CANCELADO)
 
+    def test_junto_al_reloj_se_cierra_solo_y_no_molesta(self):
+        self.sistema["pedir"].return_value = True
+        self.sistema["ventana_abierta"].side_effect = [True, False, False]
+        with mock.patch.object(I.time, "sleep"):
+            self.assertEqual(I.quitar_blockhost(Habla(True)), I.BIEN)          # la unica pregunta es por los mundos
+        self.sistema["pedir"].assert_called_once_with("salir")
+        self.sistema["lanzar_ventana"].assert_not_called()
+
+    def test_si_se_arrepiente_vuelve_junto_al_reloj(self):
+        self.sistema["pedir"].return_value = True
+        self.sistema["ventana_abierta"].side_effect = [False, False]
+        self.assertEqual(I.quitar_blockhost(Habla(None)), I.CANCELADO)
+        self.sistema["lanzar_ventana"].assert_called_once_with()
+
+    def test_un_cambio_en_curso_junto_al_reloj_lo_decide_la_persona(self):
+        self.sistema["pedir"].return_value = True
+        self.sistema["ventana_abierta"].return_value = True
+        with mock.patch.object(I, "ESPERA_ICONO_S", 0), mock.patch.object(I.time, "sleep"):
+            self.assertEqual(I.soltar(Habla(False)), I.MAL)
+
     def test_un_fallo_raro_se_dice(self):
         with mock.patch.object(D, "quitar", side_effect=RuntimeError("x")), mock.patch.object(I.Callado, "avisar") as avisar, \
                 mock.patch.object(os, "geteuid", return_value=1000, create=True):
@@ -331,7 +353,7 @@ class Conversacion(Base):
 class DelZipAlInstalado(Base):
     """Quien ya usaba el zip: los datos son los mismos, y lo que se prendia solo pasa a la copia instalada."""
     def test_estrenar(self):
-        for n in ("inicio_activado", "inicio_agente_activado"):
+        for n in ("inicio_activado", "inicio_agente_activado", "inicio_ventana_activado"):
             self.sistema[n].return_value = True
         os.remove(self.mundo)          # no es un mundo de verdad: con el, Minecraft se cierra por mundo danado
         antes = self.quedan()
@@ -339,17 +361,23 @@ class DelZipAlInstalado(Base):
         with mock.patch.object(W, "parar_guardian") as parar:
             self.assertEqual(I.estrenar(Habla()), I.BIEN)
         parar.assert_called_once_with()
-        for n in ("poner_inicio", "poner_inicio_agente"):
+        for n in ("poner_inicio", "poner_inicio_agente", "poner_inicio_ventana"):
             self.sistema[n].assert_called_once_with(True)
-        for n in ("lanzar_agente", "lanzar_guardian"):
+        for n in ("lanzar_agente", "lanzar_guardian", "lanzar_ventana"):
             self.sistema[n].assert_called_once_with()
         self.assertTrue(CASA.vivos())          # el servidor de Minecraft no se apaga
         self.assertFalse(set(antes) - set(self.quedan()))
 
+    def test_si_windows_lo_tiene_apagado_no_lo_abre(self):
+        self.sistema["inicio_ventana_activado"].return_value = self.sistema["apagado_en_windows"].return_value = True
+        self.assertEqual(I.estrenar(Habla()), I.BIEN)
+        self.sistema["poner_inicio_ventana"].assert_called_once_with(True)          # apunta a esta copia, por si lo vuelve a prender
+        self.sistema["lanzar_ventana"].assert_not_called()
+
     def test_no_prende_nada_que_no_estuviera(self):
         self.assertEqual(I.estrenar(Habla()), I.BIEN)
         self.sistema["poner_inicio"].assert_called_once_with(False)
-        for n in ("poner_inicio_agente", "lanzar_agente", "lanzar_guardian"):
+        for n in ("poner_inicio_agente", "lanzar_agente", "lanzar_guardian", "poner_inicio_ventana", "lanzar_ventana"):
             self.sistema[n].assert_not_called()
 
 

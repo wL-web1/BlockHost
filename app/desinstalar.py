@@ -214,11 +214,19 @@ def volver():
     if w.inicio_agente_activado():
         w.poner_inicio_agente(True)
         w.lanzar_agente()
+    if w.inicio_ventana_activado():
+        w.poner_inicio_ventana(True)
+        if not w.apagado_en_windows(w.RUN_VENTANA):
+            w.lanzar_ventana()
     for w in _cada_servidor():
         w.poner_inicio(w.inicio_activado())          # apagado, se queda solo si hace falta para los horarios
         w.renovar_tarea()
         if w.proceso():
             w.lanzar_guardian()
+
+
+def lanzar_junto_al_reloj():
+    _winsrv().lanzar_ventana()
 
 
 def _apagar_windows():
@@ -240,6 +248,7 @@ def _quitar_de_windows():
         encierro.quitar(w)
     w = _winsrv()
     w.poner_inicio_agente(False)
+    w.poner_inicio_ventana(False)
     ordenes = _con_permiso_de_windows()
     if ordenes:
         w.quitar_con_permiso(ordenes)

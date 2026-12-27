@@ -710,7 +710,16 @@ def apagado_en_windows(nombre, leer=None):
 
 def lanzar_agente():
     """Arranca el agente como proceso separado y sin ventana: sigue vivo aunque se cierre la app."""
-    subprocess.Popen(comando_agente(), cwd=HOME, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+    _lanzar(comando_agente())
+
+
+def lanzar_ventana():
+    """BlockDeck junto al reloj, sin abrir la ventana."""
+    _lanzar(comando_ventana())
+
+
+def _lanzar(comando):
+    subprocess.Popen(comando, cwd=HOME, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
                      stderr=subprocess.DEVNULL, creationflags=FLAGS, close_fds=True)
 
 

@@ -12,6 +12,7 @@ Termina con 0 si salio bien, 1 si no se pudo (ya se le dijo a la persona) y 2 si
 """
 import os
 import sys
+import time
 
 import desinstalar
 import idiomas
@@ -21,6 +22,7 @@ import ventanas
 from desinstalar import NoSePudo
 
 BIEN, MAL, CANCELADO = 0, 1, 2
+ESPERA_ICONO_S = 20
 TEXTOS = idiomas.de("instalado")          # no pasan por la ventana de BlockDeck, asi que no los traduce la pantalla
 
 
@@ -78,6 +80,18 @@ class Terminal(Callado):
         return self._leer(self.texto("otra_vez")) != "c"
 
 
+def _cerrar_escondida():
+    """Si de BlockDeck solo queda el icono junto al reloj, se cierra solo: la persona no tiene nada abierto que cerrar. True si se cerro."""
+    if not ventanas.pedir("salir"):
+        return False
+    fin = time.monotonic() + ESPERA_ICONO_S
+    while ventanas.ventana_abierta():
+        if time.monotonic() > fin:          # termina un cambio en curso: que decida la persona
+            return False
+        time.sleep(0.3)
+    return True
+
+
 def _con_blockhost_cerrado(habla):
     while ventanas.ventana_abierta():
         if not habla.reintentar(habla.texto("abierto")):
@@ -112,6 +126,14 @@ def _resumen(habla, mundos, conservar, copias, mal, avisos=()):
 
 
 def quitar_blockhost(habla, borrar_mundos=False):
+    escondida = _cerrar_escondida()
+    r = _quitar_blockhost(habla, borrar_mundos)
+    if escondida and r != BIEN:          # BlockDeck se queda: que siga junto al reloj como estaba
+        desinstalar.lanzar_junto_al_reloj()
+    return r
+
+
+def _quitar_blockhost(habla, borrar_mundos):
     if not _con_blockhost_cerrado(habla):
         return CANCELADO if type(habla) is not Callado else MAL
     mundos, copias = desinstalar.mundos_y_respaldos(), desinstalar.otras_copias()
@@ -134,6 +156,7 @@ def quitar_blockhost(habla, borrar_mundos=False):
 
 
 def soltar(habla):
+    _cerrar_escondida()
     if not _con_blockhost_cerrado(habla):
         return MAL
     try:
