@@ -59,7 +59,10 @@ REGLA_FW_PRIVADA, RED_PRIVADA = "BlockHost otra casa", "100.64.0.0/10"          
 AGENTE_TCP = "25590-25599"          # el agente usa 25590 (o el primero libre hasta 25599)
 AGENTE_UDP = 25591                  # descubrimiento en la red local
 RUN_AGENTE = "BlockHostAgente"
+RUN_VENTANA = "BlockDeckVentana"          # abrir BlockDeck junto al reloj al prender la PC
+JUNTO_AL_RELOJ = "--junto-al-reloj"
 RUN_KEY = r"Software\Microsoft\Windows\CurrentVersion\Run"
+APROBADO_KEY = r"Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run"          # lo que la persona apago en Windows
 # el Java sigue vivo aunque se cierre BlockDeck, y no abre ventana negra
 FLAGS = (0x00000008 | 0x00000200 | 0x08000000) if os.name == "nt" else 0     # DETACHED | NEW_PROCESS_GROUP | NO_WINDOW
 FRENO_CAIDAS, FRENO_SEGUNDOS, FRENO_A_MEDIAS_S = 4, 300, 3600
@@ -665,6 +668,44 @@ def inicio_agente_activado(leer=None):
 def poner_inicio_agente(activo, escribir=None):
     """Al iniciar sesion en Windows: arrancar el agente (BlockDeck --agente, sin ventana)."""
     (escribir or _run_escribir)(RUN_AGENTE, _linea_comando(comando_agente()) if activo else None)
+
+
+def comando_ventana():
+    """Como se abre BlockDeck para quedarse junto al reloj."""
+    return [*comando_agente()[:-1], JUNTO_AL_RELOJ]
+
+
+def inicio_ventana_activado(leer=None):
+    if leer is None:
+        if os.name != "nt":
+            return False
+        leer = _run_leer
+    return leer(RUN_VENTANA) is not None
+
+
+def poner_inicio_ventana(activo, escribir=None):
+    """Al iniciar sesion en Windows: BlockDeck junto al reloj, sin abrir la ventana."""
+    (escribir or _run_escribir)(RUN_VENTANA, _linea_comando(comando_ventana()) if activo else None)
+
+
+def _aprobado_leer(nombre):
+    import winreg
+    try:
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, APROBADO_KEY) as k:
+            return winreg.QueryValueEx(k, nombre)[0]
+    except OSError:
+        return None
+
+
+def apagado_en_windows(nombre, leer=None):
+    """True si la persona lo apago en Configuracion > Aplicaciones > Inicio (o en el Administrador de tareas): Windows no lo abre aunque
+    siga anotado. Nunca se cambia desde aqui: es su decision. El primer byte es par si se puede e impar si no; sin nada, se puede."""
+    if leer is None:
+        if os.name != "nt":
+            return False
+        leer = _aprobado_leer
+    dato = leer(nombre)
+    return bool(isinstance(dato, bytes) and dato and dato[0] & 1)
 
 
 def lanzar_agente():

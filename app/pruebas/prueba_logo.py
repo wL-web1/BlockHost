@@ -1,5 +1,4 @@
 """Fase 4 del plan 2: el logo sale en cada lugar donde Windows, Linux, el navegador o Discord ponen uno."""
-import ctypes
 import json
 import os
 import re
@@ -13,6 +12,7 @@ APP = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 RAIZ = os.path.dirname(APP)
 sys.path.insert(0, APP)
 import avisos  # noqa: E402
+import bandeja  # noqa: E402
 import burbuja  # noqa: E402
 import linux_agente  # noqa: E402
 import nucleo  # noqa: E402
@@ -93,11 +93,11 @@ class PruebaLogo(unittest.TestCase):
 
     @unittest.skipUnless(sys.platform == "win32", "el aviso de Windows")
     def test_aviso_de_windows_lleva_el_logo(self):
-        user = ctypes.WinDLL("user32")
-        with mock.patch.object(user, "LoadIconW", side_effect=AssertionError("salio el icono de fabrica")):
-            icono = burbuja._icono_de_la_app(user)
-        self.assertTrue(icono)
-        user.DestroyIcon(ctypes.c_void_p(icono))
+        w = bandeja.Windows()
+        for medida in (bandeja.SM_CXICON, bandeja.SM_CXSMICON):
+            icono = w.icono(medida)
+            self.assertTrue(icono, "saldria el icono de fabrica")
+            w.u.DestroyIcon(icono)
 
     def test_aviso_de_discord(self):
         with mock.patch.object(avisos.urllib.request, "build_opener") as abrir:

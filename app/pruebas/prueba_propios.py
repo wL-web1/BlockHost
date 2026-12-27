@@ -285,14 +285,6 @@ class PruebaEstaPC(ConCopia):
         self.assertEqual(self.globos, [("BlockDeck", "This is how BlockDeck notices will reach you.")])
 
 
-@unittest.skipUnless(os.name == "nt", "el globo de Windows")
-class PruebaGlobo(unittest.TestCase):
-    def test_windows_acepta_el_icono(self):
-        """Sin texto no sale ningun globo: solo se comprueba que Windows entiende lo que se le manda."""
-        from pruebas.programa import S
-        self.assertTrue(S.modulos["burbuja"]._en_windows("", "", 0.05))
-
-
 class PruebaBotones(ConCopia):
     def setUp(self):
         super().setUp()
