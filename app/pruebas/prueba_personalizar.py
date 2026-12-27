@@ -310,6 +310,18 @@ class PruebaColores(ConPersonalizar):
                 self.assertEqual(len(p.enviadas("/api/agente/activar_remoto") or []), int(marcada))
                 self.assertFalse(g.p.is_checked("#lNoPedir"))
 
+    def test_al_abrir_con_todo_en_la_barra_el_menu_sale_entero(self):
+        """Una pieza de la barra que no se pudiera hacer al arrancar dejaba el menu a medias: la version encima de Inicio y el orden propio perdido."""
+        with Panel() as p, self.navegador.abrir(p) as g:
+            todas = g.p.evaluate("() => { const l = Object.keys(PIEZAS).filter(i => cabePieza('arriba', i)); localStorage.setItem('piezas', JSON.stringify({ arriba: l })); localStorage.setItem('gustos', JSON.stringify({ menuOrden: ['consola', 'mundo'] })); return l; }")
+            self.assertIn("sonido", todas)
+            g.p.reload()
+            g.quieta()
+            self.assertEqual(g.errores, [])
+            menu = g.p.evaluate("[...document.querySelectorAll('#menu > button')].map(b => b.dataset.pag || b.id)")
+            self.assertEqual((menu[1:4], menu[-3:]), (["inicio", "consola", "mundo"], ["ayuda", "ajustes", "verApp"]))
+            self.assertEqual(g.p.evaluate("[...document.querySelectorAll('.barra-sup [data-pieza^=\"arriba/\"]')].map(e => e.dataset.pieza.slice(7))"), todas)
+
     def test_con_el_menu_arriba_la_version_no_estorba(self):
         with Panel() as p, self.navegador.abrir(p) as g:
             self.assertTrue(g.p.locator("#verApp").is_visible())
