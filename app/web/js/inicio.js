@@ -14,6 +14,7 @@ definir("inicio", {
   cada: () => 8000,
   crear(r) {
     this.iconoSrv = el("img", { alt: "", src: "/icono.png", class: "srv-img", width: 24, height: 24 });
+    this.foto = el("span", { class: "foto-srv" }, el("img", { alt: "", src: "/icono.png" }));          // con una luz del color del estado
     this.mineral = el("div", { class: "hero-mineral" }); this.estadoSrv = el("h2", { class: "srv-estado" });
     this.nombreSrv = el("span", { class: "srv-nombre", "data-no-tr": "" });          // vacio hasta leerlo: "Mi servidor" pareceria uno nuevo
     this.leidas = new Set(); this.pasosHechos = true;
@@ -52,6 +53,8 @@ definir("inicio", {
       this.alFinal);
     this.ponerHero();
   },
+  // la foto y el bloque van juntos: app.css ensena el que la persona eligio
+  dibujar(st) { this.hero.dataset.luz = st; vaciar(this.mineral, this.foto, mineral(st)); },
   async cargar() {
     // servidor dormido: se pregunta cada ~30 s, sin esperar; si falla (version vieja) se ignora
     if (!this.despHora || Date.now() - this.despHora > 30000) {
@@ -66,7 +69,7 @@ definir("inicio", {
     }
     if (!this.iconoPedido) {
       this.iconoPedido = true;
-      Marca.traerImagen().then(url => { if (url) this.iconoSrv.src = url; }).catch(() => {});
+      Marca.traerImagen().then(url => { if (url) this.iconoSrv.src = this.foto.firstChild.src = url; }).catch(() => {});
     }
     this.datosGuia();
     TarjetasNuevas.cargar();
@@ -112,7 +115,7 @@ definir("inicio", {
     const hora = Franja.hora ? new Date(Franja.hora).toLocaleTimeString(IDIOMAS.local, { hour: "2-digit", minute: "2-digit" }) : "";
     this.decirEstado(txt);
     vaciar($("#estadoSrv"), el("span", { class: "pill gris" }, txt)); vaciar($("#accionSrv"));
-    vaciar(this.mineral, mineral("sinconexion")); vaciar(this.estadoSrv, txt);
+    this.dibujar("sinconexion"); vaciar(this.estadoSrv, txt);
     vaciar(this.datosSrv);
     vaciar(this.notaSrv, el("p", { class: "nota-caida" }, local ? "No se pudo leer el servidor. Prueba otra vez en unos segundos."
       : hora ? `La PC del servidor no contesta desde las ${hora}. Puede estar apagada o sin internet.` : "La PC del servidor no contesta. Puede estar apagada o sin internet."));
@@ -244,7 +247,7 @@ definir("inicio", {
     const pintarFluidez = () => vaciar(this.lento, this.st === "linea" ? Fluidez.causa(this, pintarFluidez) : null);
     if (st === "linea") Fluidez.medir(120, () => { if (ultimoEstado) this.pintarMc(ultimoEstado); });
     pintarFluidez();
-    if (this.mineralDe !== st || !this.mineral.firstChild || sinServidor) vaciar(this.mineral, mineral(sinServidor ? "nada" : st));
+    if (this.mineralDe !== st || !this.mineral.firstChild || sinServidor) this.dibujar(sinServidor ? "nada" : st);
     this.mineralDe = st; this.arreglarPrimero(); this.grave(st === "caido");
     vaciar(this.datosSrv, partes.map(t => el("span", { class: "muted" }, t)));
     this.cabeza = { cls, txt, prendido, sinBotones, principal: () => deEncender(prendido ? boton("Apagar", "stop", "rojo", () => servicio("minecraft", "stop")) : prender()) };

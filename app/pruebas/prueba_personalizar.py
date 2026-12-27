@@ -258,6 +258,66 @@ class PruebaColores(ConPersonalizar):
                             for letra in letras:
                                 self.assertGreaterEqual(contraste(letra, detras), TEXTO, (punto, detras, letra))
 
+    def test_sobre_una_foto_ninguna_letra_va_suelta(self):
+        """Cuadros blancos y negros de fondo, lo peor que hay: detras de cada letra tiene que haber algo que tape la foto."""
+        damero = """async () => { const l = document.createElement('canvas'); l.width = 640; l.height = 400; const x = l.getContext('2d');
+          for (let i = 0; i < 16; i++) for (let j = 0; j < 10; j++) { x.fillStyle = (i + j) % 2 ? '#fff' : '#000'; x.fillRect(i * 40, j * 40, 40, 40); }
+          const b = await new Promise(r => l.toBlob(r, 'image/png')); Gustos.ponerImagen(await leerImagenFondo(new File([b], 'f.png', { type: 'image/png' }))); }"""
+        sueltas = """() => {
+          const tapa = c => { const n = c.match(/[\\d.]+/g).map(Number); return c.startsWith('color(') ? (c.includes('/') ? n.at(-1) : 1) : n.length > 3 ? n[3] : 1; };
+          const detras = e => { let deja = 1; for (; e && e !== document.body; e = e.parentElement) for (const s of [null, '::before']) { const c = getComputedStyle(e, s);
+            if (!s || e.matches('.barra-sup')) deja *= 1 - tapa(c.backgroundColor); } return 1 - deja; };
+          const w = document.createTreeWalker(document.querySelector('#app'), NodeFilter.SHOW_TEXT), malas = [];
+          while (w.nextNode()) { const t = w.currentNode.data.trim(), p = w.currentNode.parentElement;
+            if (t && p.checkVisibility({ visibilityProperty: true, opacityProperty: true }) && !p.closest('.visualmente-oculto, svg, option') && p.getBoundingClientRect().width && detras(p) < .88) malas.push(t.slice(0, 60)); }
+          return malas; }"""
+        for tema in ("claro", "oscuro"):
+            with Panel() as p, self.navegador.abrir(p, tema) as g:
+                g.p.evaluate(damero)
+                for lugar in ("inicio", "invitar", "mundos", "mods", "copias", "ayudantes", "consola", "ayuda", "ajustes", "ajustes/pc", "ajustes/memoria", "ajustes/temas"):
+                    with self.subTest(tema=tema, lugar=lugar):
+                        g.p.evaluate("s => irA(s)", lugar)
+                        g.quieta()
+                        self.assertEqual(g.p.evaluate(sueltas), [])
+                g.p.evaluate("Gustos.poner({ dibujo: 'mineral', encabezado: 'nombre' }); irA('inicio')")
+                g.quieta()
+                self.assertEqual(g.p.evaluate(sueltas), [])
+
+    def test_la_foto_del_servidor_dice_el_estado_con_su_luz(self):
+        luz = "getComputedStyle(document.querySelector('.foto-srv'), '::before').boxShadow"
+        with Panel() as p, self.navegador.abrir(p) as g:
+            ve = lambda s: g.p.locator(s).first.is_visible()
+            self.assertEqual([ve(".foto-srv img"), ve(".hero-mineral .mineral"), ve(".hero .srv-img")], [True, False, False])
+            luces = [g.p.evaluate("s => { PAGINAS.inicio.dibujar(s); return " + luz + "; }", st) for st in ("linea", "iniciando", "durmiendo", "caido")]
+            self.assertEqual(len(set(luces)), 4)
+            g.p.evaluate("PAGINAS.inicio.dibujar('apagado')")
+            self.assertIn("grayscale", g.p.evaluate("getComputedStyle(document.querySelector('.foto-srv img')).filter"))
+            g.p.evaluate("Gustos.poner({ dibujo: 'mineral' })")
+            self.assertEqual([ve(".foto-srv img"), ve(".hero-mineral .mineral"), ve(".hero .srv-img")], [False, True, True])
+            self.assertEqual(g.p.evaluate("Temas.archivo({ nombre: 'a', datos: { gustos: { dibujo: 'mineral' } } }).version"), 4)
+            self.assertEqual(g.p.evaluate("Temas.archivo({ nombre: 'a', datos: { gustos: { redondeo: 9 } } }).version"), 3)
+            self.assertEqual(g.p.evaluate("Temas.archivo({ nombre: 'a', datos: { gustos: { ancho: 'amplio' } } }).version"), 2)
+
+    def test_entrar_con_contrasena_y_no_volver_a_ponerla(self):
+        for marcada in (False, True):
+            with self.subTest(marcada=marcada), Panel(modo="entrada") as p, self.navegador.abrir(p) as g:
+                for paso in (*pi.OTRA_PC, "#bvIP", ("#lHost", "192.168.1.60"), ("#lUser", "walter"), ("#lPw", "bien")):
+                    g.p.fill(*paso) if isinstance(paso, tuple) else g.tocar(paso)
+                if marcada:
+                    g.p.check("#lNoPedir")
+                g.tocar("#lBtn")
+                g.quieta()
+                self.assertEqual(len(p.enviadas("/api/agente/activar_remoto") or []), int(marcada))
+                self.assertFalse(g.p.is_checked("#lNoPedir"))
+
+    def test_con_el_menu_arriba_la_version_no_estorba(self):
+        with Panel() as p, self.navegador.abrir(p) as g:
+            self.assertTrue(g.p.locator("#verApp").is_visible())
+            g.p.evaluate("Gustos.poner({ menuLugar: 'arriba' })")
+            self.assertFalse(g.p.locator("#verApp").is_visible())
+            g.p.evaluate("Actualizacion.info = { hay: true, nueva: '9.9.9' }; Actualizacion.pintarMenu()")
+            self.assertTrue(g.p.locator("#verApp").is_visible())
+
     def test_una_imagen_se_reduce_y_una_mala_no_entra(self):
         with Panel() as p, self.navegador.abrir(p) as g:
             self.abrir_personalizar(g, "fondo")

@@ -20,7 +20,7 @@ const PiezasServidor = {
           botonGrande("carpeta", "Traer uno que ya tengo", "Una carpeta de servidor o un mundo en zip", "solo-aqui", () => this.crearOtro(4))),
         nota("El que ya tienes no se borra.")], cargar: () => this.pintarVersion() },
       loader: { titulo: "Fabric Loader", clase: "solo-dueno", nodos: this.loader, cargar: () => this.cargarLoader() },
-      ram: { titulo: "Memoria RAM", clase: "solo-dueno", nodos: [alerta("INFO", "Este cambio reinicia el servidor", "Tú eliges: ahora, cuando no haya nadie o más tarde."), this.ram], cargar: () => this.cargarRam() },
+      ram: { titulo: "Memoria RAM", clase: "solo-dueno", nodos: this.ram, cargar: () => this.cargarRam() },
       distancias: { titulo: "Hasta dónde se ve", clase: "pide-ajustes", nodos: [this.distancias.caja, nota("Menos distancia es menos trabajo para la PC.")], cargar: () => this.distancias.cargar() },
       rendimiento: { titulo: "Cómo va la PC, a fondo", clase: "pide-revisar", nodos: $("#pag-rendimiento"), cargar: () => PAGINAS.rendimiento.pausado ? null : PAGINAS.rendimiento.cargar(), cada: () => PAGINAS.rendimiento.cada() },
       horarios: { titulo: "Horarios", nodos: Horarios.panel(), cargar: () => Horarios.cargar() },
@@ -179,13 +179,13 @@ const PiezasServidor = {
       return el("div", { class: "opcion-pc" }, control(titulo, sw), el("p", { class: "muted peq" }, texto));
     };
     vaciar(this.cajaPc,
-      opcion("inicio", "Prender junto con Windows", "Cuando prendes la PC y entras a tu usuario, el servidor se prende solo, sin abrir BlockDeck."),
+      opcion("inicio", "Prender junto con Windows", "El servidor se prende al entrar a tu usuario."),
       o.inicio && d.inicio_apagado ? apagadoEnWindows() : null,
-      opcion("sin_sesion", "Prender sin entrar a tu usuario", "El servidor se prende al prender la PC, antes de poner tu contraseña. Sirve si se va la luz y no estás. Windows pide permiso una vez.",
+      opcion("sin_sesion", "Prender sin entrar a tu usuario", "Se prende aunque no estés, por si se va la luz. Windows pide permiso una vez.",
         !!sesionInfo.agente && sesionInfo.agente.id !== "local"),
-      opcion("encerrado", "Encerrar Minecraft", o.encerrado && d.encierro && !d.encierro.ok ? d.encierro.detalle : "Minecraft y sus mods no pueden leer tus archivos. Se aplica al reiniciar el servidor."),
-      opcion("no_dormir", "No dormir con jugadores", "Mientras alguien juega, Windows no duerme la PC. Cuando no hay nadie, vuelve a lo normal."),
-      opcion("nunca_dormir", "No dormir nunca", "La PC nunca se duerme sola. Sirve si la manejas desde otra."),
+      opcion("encerrado", "Encerrar Minecraft", o.encerrado && d.encierro && !d.encierro.ok ? d.encierro.detalle : "Los mods no pueden leer tus archivos. Se aplica al reiniciar."),
+      opcion("no_dormir", "No dormir con jugadores", "La PC no se duerme mientras alguien juega."),
+      opcion("nunca_dormir", "No dormir nunca", "Sirve si la manejas desde otra PC."),
       el("div", { class: "opcion-pc" },
         control("Puerto del servidor", fw.abierto ? el("span", { class: "pill ok" }, "Abierto") :
           sesionInfo.agente && sesionInfo.agente.id !== "local" ? el("span", { class: "ctl-dato" }, "Hazlo en la PC del servidor") :
@@ -198,7 +198,7 @@ const PiezasServidor = {
           ? `El puerto ${(fw.puertos || []).join(", ")} ya está abierto: tus amigos pueden entrar.`
           : `Abre el puerto ${(fw.puertos || []).join(", ") || "del servidor"} para que tus amigos puedan entrar. Windows pide permiso una vez.`)),
       el("p", { class: "muted peq" }, d.vigilante
-        ? "El vigilante de BlockDeck está activo: si el servidor se cae, lo vuelve a prender aunque cierres esta ventana."
+        ? "Si el servidor se cae, BlockDeck lo vuelve a prender."
         : "El vigilante de BlockDeck se activa en cuanto haya un servidor creado."));
   },
   async cargarDormido() {
@@ -210,7 +210,7 @@ const PiezasServidor = {
     const sel = el("select", { "aria-label": "Minutos sin jugadores antes de dormir" },
       [...new Set([...MINUTOS_DORMIR, min])].sort((a, b) => a - b).map(m => el("option", { value: String(m), selected: m === min }, `${m} minutos`)));
     const explicar = el("p", { class: "muted peq" });
-    const texto = () => { explicar.textContent = `Si nadie juega durante ${sel.value} minutos, el servidor se apaga para no gastar. Tus amigos lo ven como "Servidor dormido". Al tocar Unirse se prende, y en 1 minuto ya pueden entrar.`; };
+    const texto = () => { explicar.textContent = `Se apaga si nadie juega en ${sel.value} minutos. Al tocar Unirse se prende en 1 minuto.`; };
     const enviar = async () => {
       const r = await sinTocar([sw, sel], () => hacer({ tipo: "despertador", activo: sw.checked, minutos: Number(sel.value), idioma: IDIOMAS.actual },
         sw.checked ? `Servidor dormido activado (${sel.value} minutos).` : "Servidor dormido desactivado."));

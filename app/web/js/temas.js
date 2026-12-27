@@ -19,8 +19,8 @@ const TEMAS_LISTOS = [
 // como se veia BlockDeck antes: estos si traen sus piezas, porque el cambio era el acomodo. [nombre, apariencia, gustos, piezas]
 const MEDIDAS_DE_ANTES = [["cpu", 1], ["ram", 1], ["temp", 1], ["disco", 1]], RESTO_DE_ANTES = [["entrar", 2], ["jugando", 2], ["respaldo", 4], ["botones", 4], ["pasos", 4]], FRANJA_LLENA = ["gente", "ritmo", "cpu", "ram", "disco", "hace"];
 const TEMAS_DE_ANTES = [
-  ["Como la 1.7", {}, { encabezado: "botones", comoEntrar: "lista" }, { inicio: [...MEDIDAS_DE_ANTES, ...RESTO_DE_ANTES], abajo: FRANJA_LLENA }],
-  ["Como la 1.6", {}, { encabezado: "botones", comoEntrar: "lista", medidas: "juntas" }, { inicio: [...MEDIDAS_DE_ANTES, ...RESTO_DE_ANTES], abajo: FRANJA_LLENA }],
+  ["Como la 1.7", {}, { encabezado: "botones", dibujo: "mineral", comoEntrar: "lista" }, { inicio: [...MEDIDAS_DE_ANTES, ...RESTO_DE_ANTES], abajo: FRANJA_LLENA }],
+  ["Como la 1.6", {}, { encabezado: "botones", dibujo: "mineral", comoEntrar: "lista", medidas: "juntas" }, { inicio: [...MEDIDAS_DE_ANTES, ...RESTO_DE_ANTES], abajo: FRANJA_LLENA }],
   ["Como la 1.5", { estilo: "cielo" }, { encabezado: "nombre", comoEntrar: "lista", medidas: "barra" }, { inicio: [...MEDIDAS_DE_ANTES, ...RESTO_DE_ANTES.filter(([id]) => id !== "respaldo")], abajo: FRANJA_LLENA }]];
 const REGLAS_TEMA = Object.fromEntries(Object.entries(REGLAS_GUSTOS).filter(([k]) => k !== "movimiento"));
 // lo que cambia un tema al ponerse, para poder dejarlo como estaba
@@ -85,8 +85,8 @@ const Temas = {
   puesto() { const a = JSON.stringify(this.ahora()); return this.lista().find(t => JSON.stringify(this.datosDe(t.datos)) === a); },          // uno guardado con otra version trae otro orden
   // con la version mas vieja que lo entiende: asi una PC con la 1.8 puede usar los que no llevan nada nuevo
   versionDe({ gustos = {} }) {
-    const { claves, valores } = LISTA_OPCIONES.nuevo;
-    return Object.entries(gustos).some(([k, v]) => claves.includes(k) || (valores[k] || []).includes(v)) ? LISTA_OPCIONES.version : LISTA_OPCIONES.versiones[0];
+    const usa = ({ claves, valores }) => Object.entries(gustos).some(([k, v]) => claves.includes(k) || (valores[k] || []).includes(v));
+    return LISTA_OPCIONES.versiones.findLast(n => LISTA_OPCIONES.nuevo[n] && usa(LISTA_OPCIONES.nuevo[n])) || LISTA_OPCIONES.versiones[0];
   },
   archivo(t, botones = []) { return { blockdeck: "tema", version: this.versionDe(t.datos), nombre: t.nombre, ...(t.autor ? { autor: t.autor } : {}), ...t.datos, ...(botones.length ? { botones } : {}) }; },
   // si no caben todas las imagenes de fondo se sueltan las de los temas mas viejos, nunca el tema

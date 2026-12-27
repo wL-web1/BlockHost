@@ -77,7 +77,7 @@ const ParaJugar = {
     if (!d.modpack && !d.mods.length) return vaciar($("#paraJugar"), revisar);
     const que = d.modpack ? [this.fila(d.modpack.nombre, d.modpack.version, d.modpack.slug && this.enlace("modpack", d.modpack.slug))]
       : [this.fila(NOMBRE_TIPO[d.tipo], `Minecraft ${d.minecraft}`, null), ...d.mods.map(m => this.fila(m.titulo, "", m.slug && this.enlace("mod", m.slug)))];
-    vaciar($("#paraJugar"), el("p", { class: "muted" }, d.modpack ? "Cada amigo instala este modpack en su PC antes de entrar." : "Cada amigo instala esto en su PC antes de entrar. Va también en la invitación."),
+    vaciar($("#paraJugar"), el("p", { class: "muted" }, d.modpack ? "Cada amigo instala este modpack en su PC antes de entrar." : "Cada amigo lo instala antes de entrar."),
       el("div", { class: "lista-dirs" }, que), revisar, d.modpack ? null : this.paquete = el("div", { class: "columna", id: "paqueteAmigos" }, this.pedirPaquete()));
   },
   // el dueño corrige lo que BlockDeck no sabe o dice mal (app/mods_jugador.py). Lo que falta comprobar va primero
@@ -101,7 +101,7 @@ const ParaJugar = {
       const r = await sinTocar([b], () => api("/api/paquete/guardar", {})).catch(e => aviso(e.message, "mal"));
       if (r) vaciar(this.paquete, this.guardado(r));
     });
-    return [el("p", { class: "muted peq" }, "BlockDeck los junta en un archivo. Tu amigo lo abre y no tiene que buscar nada."), pie(b)];
+    return [el("p", { class: "muted peq" }, "Van juntos en un archivo para tu amigo."), pie(b)];
   },
   PASOS_AMIGO: ["Instala Modrinth App. Es gratis, en modrinth.com/app", "Ábrela, toca el botón + y luego From File. Elige el archivo que te mandé.", "Toca Play y entra al servidor."],
   guardado(r) {

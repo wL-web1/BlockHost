@@ -54,7 +54,7 @@ const Botones = {
   panel() {
     this.filas = el("ul", { class: "lista-filas lista-orden lista-gustos" });
     this.pintarPanel();
-    return [el("p", { class: "muted" }, "Mandan un comando a tu servidor con un toque. Salen juntos en la tarjeta Tus botones de Inicio."), this.filas,
+    return [el("p", { class: "muted" }, "Mandan un comando con un toque. Salen en Inicio."), this.filas,
       pie(boton("Crear un botón", "mas", "", () => this.editar()))];
   },
   pintarPanel() {

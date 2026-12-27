@@ -4,11 +4,11 @@
    - apariencia y gustos: clave -> [valor, nombre]. En gustos, el primero es el de fabrica.
    - deslizadores: clave -> [nombre, minimo, maximo, paso, unidad]. Sin mover vale "": manda el estilo.
    - partes: lo que se puede ocultar dentro de Inicio. Lo que no esta aqui no se puede ocultar (los errores graves, por ejemplo).
-   - nuevo: lo que no conocen las versiones de antes de la 1.9. Un tema que lo use se escribe con la version 3; los demas, con la 2. */
+   - nuevo: lo que trajo cada version de los temas (la 3 es de la 1.9; la 4, de la 1.12). Un tema se escribe con la mas vieja que lo entiende. */
 "use strict";
 const LISTA_OPCIONES = {
-  "version": 3,
-  "versiones": [2, 3],
+  "version": 4,
+  "versiones": [2, 3, 4],
   "apariencia": {
     "estilo": [["pizarra", "Panel de pizarra"], ["cielo", "Cielo y pasto"]],
     "acento": [["celeste", "Celeste"], ["turquesa", "Turquesa"], ["verde", "Verde"], ["morado", "Morado"], ["rosa", "Rosa"], ["naranja", "Naranja"], ["azul", "Azul"], ["rojo", "Rojo"], ["oro", "Oro"]],
@@ -28,6 +28,7 @@ const LISTA_OPCIONES = {
     "ancho": [["normal", "Normal"], ["amplio", "Amplio"]],
     "cursor": [["normal", "El de siempre"], ["bloques", "De bloques"]],
     "encabezado": [["gigante", "Botón grande"], ["botones", "Dibujo y botones"], ["nombre", "Nombre grande"]],
+    "dibujo": [["foto", "Tu foto con luz"], ["mineral", "Bloque de mineral"]],
     "encabezadoLugar": [["arriba", "Arriba"], ["abajo", "Abajo"], ["oculto", "No mostrar"]],
     "comoEntrar": [["grande", "Una, en grande"], ["lista", "Todas, en lista"]],
     "medidas": [["grafica", "Con gráfica"], ["barra", "Con barra"], ["juntas", "Juntas en una tarjeta"], ["compacta", "Solo el número"]],
@@ -48,7 +49,10 @@ const LISTA_OPCIONES = {
   "zonas": ["inicio", "arriba", "abajo"],
   "tamanos": [1, 2, 4],
   "nuevo": {
-    "claves": ["cursor", "encabezado", "encabezadoLugar", "comoEntrar", "medidas", "sepasLugar", "sonido", "partesOcultas", "redondeo", "borde", "sombra", "transparencia", "aire"],
-    "valores": { "iconos": ["minerales", "terminal"], "tipo": ["redonda", "clara", "moderna", "bloques"] }
+    "3": {
+      "claves": ["cursor", "encabezado", "encabezadoLugar", "comoEntrar", "medidas", "sepasLugar", "sonido", "partesOcultas", "redondeo", "borde", "sombra", "transparencia", "aire"],
+      "valores": { "iconos": ["minerales", "terminal"], "tipo": ["redonda", "clara", "moderna", "bloques"] }
+    },
+    "4": { "claves": ["dibujo"], "valores": {} }
   }
 };

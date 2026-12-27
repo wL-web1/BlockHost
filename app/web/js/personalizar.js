@@ -48,10 +48,10 @@ const REGLAS_DE_ANTES = {
 };
 // lo de cada parte de la pantalla, para su boton "Volver a como venía"
 const PARTES_GUSTOS = { apariencia: ["color", "esquinas", "tipo"], colores: ["colores"], formas: ["botonForma", "botonEsquinas", "tarjeta", "iconos", "cursor", ...Object.keys(LISTA_OPCIONES.deslizadores)],
-  inicio: ["encabezado", "encabezadoLugar", "comoEntrar", "medidas", "sepasLugar", "partesOcultas"], sonido: ["sonido"], fondo: ["fondo", "movimiento", "ancho"], menu: ["menuLugar", "menuOrden", "menuOcultas", "menuNombres"] };
+  inicio: ["encabezado", "dibujo", "encabezadoLugar", "comoEntrar", "medidas", "sepasLugar", "partesOcultas"], sonido: ["sonido"], fondo: ["fondo", "movimiento", "ancho"], menu: ["menuLugar", "menuOrden", "menuOcultas", "menuNombres"] };
 
 // los que van tal cual en un data-... de <body>
-const EN_EL_CUERPO = ["esquinas", "movimiento", "ancho", "botonForma", "botonEsquinas", "tarjeta", "iconos", "tipo", "cursor", "encabezado", "encabezadoLugar", "comoEntrar", "medidas", "sepasLugar"];
+const EN_EL_CUERPO = ["esquinas", "movimiento", "ancho", "botonForma", "botonEsquinas", "tarjeta", "iconos", "tipo", "cursor", "encabezado", "dibujo", "encabezadoLugar", "comoEntrar", "medidas", "sepasLugar"];
 
 const Gustos = {
   alCambiar: [],

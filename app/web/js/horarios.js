@@ -2,7 +2,7 @@
 "use strict";
 
 const HORARIOS = [
-  ["reinicio", "Reiniciar cada día", "Ayuda a que el servidor no se ponga lento. Se avisa en el chat 5 minutos antes."],
+  ["reinicio", "Reiniciar cada día", "Se avisa en el chat 5 minutos antes."],
   ["prender", "Prender el servidor", "Se prende solo a esa hora, si estaba apagado."],
   ["apagar", "Apagar el servidor", "Se avisa en el chat 5 minutos antes y el mundo se guarda."]];
 const HORARIO_HECHO = { reinicio: "Se reinició", prender: "Se prendió", apagar: "Se apagó" };
@@ -30,8 +30,8 @@ const Horarios = {
       el("div", { class: "ajustes-rejilla" }, HORARIOS.map(x => this.tarea(x, cambia))),
       this.ultimo(d.ultimo),
       el("h3", { class: "sub-seccion" }, "Mensajes en el chat"), this.mensajes(cambia),
-      el("p", { class: "muted peq" }, "Si la PC está dormida o apagada a esa hora, prender y apagar se hacen en cuanto vuelve. El reinicio se salta si ya pasó media hora."),
-      d.windows ? el("p", { class: "muted peq" }, "Si reinicias la PC, entra a tu usuario de Windows para que los horarios sigan.") : null);
+      el("p", { class: "muted peq" }, "Si la PC está dormida a esa hora, se hace al volver."),
+      d.windows ? el("p", { class: "muted peq" }, "Si reinicias la PC, entra a tu usuario para que sigan.") : null);
   },
   problema(u) { return u && HORARIO_NO[u.como] ? alerta(...HORARIO_NO[u.como]) : null; },
   ultimo(u) {

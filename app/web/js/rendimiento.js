@@ -135,7 +135,7 @@ definir("rendimiento", {
   },
   pintarDetalle() {
     const p = this.datos.procesos.find(x => x.pid === this.foco);
-    if (!p) return vaciar(this.det, el("p", { class: "muted peq" }, this.foco ? "El proceso ya terminó." : "Toca un proceso para ver todos sus datos. Ctrl+clic para elegir varios. Tecla Supr para finalizar."));
+    if (!p) return vaciar(this.det, el("p", { class: "muted peq" }, this.foco ? "El proceso ya terminó." : "Toca un proceso para ver sus datos. Ctrl+clic elige varios y Supr los finaliza."));
     const h = this.hist[p.pid] || { cpu: [], ram: [] };
     const hijos = this.datos.procesos.filter(x => x.ppid === p.pid);
     const padre = this.datos.procesos.find(x => x.pid === p.ppid);

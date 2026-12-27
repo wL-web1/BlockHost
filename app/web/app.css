@@ -599,6 +599,18 @@ body:not([data-estilo=cielo]) .hero { padding: 0; background: none; border: 0; }
 .min-hueco { fill: none; stroke: var(--borde-fuerte); stroke-width: .5; stroke-dasharray: 1 1; }
 @media (prefers-reduced-motion: no-preference) { .mineral:is([data-estado=iniciando], [data-estado=despertando]) :is(.min-o, .min-H) { animation: veta-late var(--senal) steps(3) infinite alternate; } }
 @keyframes veta-late { from { opacity: .25; } }
+/* la foto del servidor, con una luz suave del color del estado */
+.hero { --luz: transparent; }
+.hero[data-luz=linea] { --luz: var(--ok); } .hero:is([data-luz=lento], [data-luz=iniciando], [data-luz=despertando]) { --luz: var(--aviso); }
+.hero[data-luz=durmiendo] { --luz: var(--dormido); } .hero[data-luz=caido] { --luz: var(--peligro); }
+.foto-srv { position: relative; display: block; width: 60px; height: 60px; flex: none; margin: var(--e-1); }
+.foto-srv::before { content: ""; position: absolute; inset: 0; border-radius: var(--r-item); box-shadow: 0 0 0 2px var(--luz), 0 0 18px 2px color-mix(in srgb, var(--luz) 55%, transparent); }
+.foto-srv img { position: relative; display: block; width: 60px; height: 60px; border-radius: var(--r-item); background: var(--sup2); image-rendering: pixelated; }
+.hero:is([data-luz=apagado], [data-luz=sinconexion]) .foto-srv img { filter: grayscale(1); opacity: .6; }
+@media (prefers-reduced-motion: no-preference) { .hero:is([data-luz=iniciando], [data-luz=despertando]) .foto-srv::before { animation: veta-late var(--senal) ease-in-out infinite alternate; } }
+body:not([data-estilo=cielo]) .hero { overflow: visible; }          /* la luz se sale un poco de su caja */
+[data-dibujo=mineral] .foto-srv, body:not([data-dibujo=mineral]) .hero-mineral > .mineral { display: none; }
+body:not([data-dibujo=mineral], [data-encabezado=nombre], [data-sin~=mineral]) .hero .srv-img { display: none; }          /* la misma foto ya sale en grande */
 .srv-img { width: 24px; height: 24px; border-radius: var(--r-chico); background: var(--sup2); image-rendering: pixelated; flex: none; }
 .hero-txt { flex: 1 1 280px; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .hero-txt > div:empty { display: none; }
@@ -1035,6 +1047,7 @@ body:not(.con-reloj) .solo-reloj, body:not(.modo-windows) .solo-windows, body.mo
 .riel #verApp.hay-nueva::after { content: ""; position: absolute; top: 1px; right: max(1px, calc(50% - 32px)); width: 7px; height: 7px; border-radius: 50%; background: var(--acento); }
 body[data-menu] .riel #verApp { width: auto; padding: 0 var(--e-3) 0 var(--e-2); }
 body[data-menu] .riel #verApp.hay-nueva::after { right: 0; }
+body[data-menu=arriba] .riel #verApp:not(.hay-nueva) { display: none; }          /* arriba estorba: la version esta en Acerca de, y aqui sale solo si hay otra */
 .acerca { display: flex; flex-direction: column; gap: var(--e-4); }
 .acerca-cab { display: flex; align-items: center; gap: var(--e-3); }
 .acerca-cab b { font-size: var(--t-16); font-weight: var(--p-semi); }
@@ -1389,7 +1402,16 @@ body[data-fondo=degradado] { background: linear-gradient(165deg, color-mix(in sr
 body[data-fondo=cuadricula] { background: linear-gradient(color-mix(in srgb, var(--texto) 5%, transparent) 1px, transparent 1px) 0 0 / var(--trama) var(--trama),
   linear-gradient(90deg, color-mix(in srgb, var(--texto) 5%, transparent) 1px, transparent 1px) 0 0 / var(--trama) var(--trama), var(--fondo); }
 body[data-fondo=puntos] { background: radial-gradient(circle, color-mix(in srgb, var(--texto) 13%, transparent) 1px, transparent 1.5px) 0 0 / var(--trama) var(--trama), var(--fondo); }
-body[data-fondo=imagen] { background: linear-gradient(color-mix(in srgb, var(--fondo) 88%, transparent), color-mix(in srgb, var(--fondo) 88%, transparent)),
+/* sobre una foto, ninguna letra va suelta: la barra, el menu, el encabezado de Inicio y cada pagina llevan su placa. Por eso la foto se puede ver mas.
+   Con tarjetas transparentes, o antes de entrar, la foto se apaga como siempre */
+body[data-fondo=imagen] { --velo-foto: 70%; --placa: color-mix(in srgb, var(--fondo) 92%, transparent); }
+body[data-fondo=imagen]:is([data-tarjeta=cristal], [data-mitransparencia]), body[data-fondo=imagen]:has(#app.oculto) { --velo-foto: 88%; }
+body[data-fondo=imagen] .barra-sup::before { background: var(--placa); }
+body[data-fondo=imagen] .riel { background: color-mix(in srgb, var(--riel) 94%, transparent); }
+body[data-fondo=imagen] .contenido > .pagina:not(#pag-inicio) { background: var(--placa); box-shadow: 0 0 0 var(--e-4) var(--placa); border-radius: var(--r-pixel); }
+body[data-fondo=imagen] #pag-inicio > :not(.hero, .tarjeta, .inicio-tarjetas, :empty) { background: var(--placa); border-radius: var(--r-item); }
+body[data-fondo=imagen]:not([data-estilo=cielo]) .hero { padding: var(--e-4) var(--e-5); background: var(--sup); border: 1px solid var(--borde); border-radius: var(--r-tarjeta); }
+body[data-fondo=imagen] { background: linear-gradient(color-mix(in srgb, var(--fondo) var(--velo-foto), transparent), color-mix(in srgb, var(--fondo) var(--velo-foto), transparent)),
   var(--fondo-imagen) center / cover no-repeat, var(--fondo); background-attachment: fixed; }
 /* sobre un degradado o una imagen el texto apagado sube un paso: asi se lee sobre cualquier foto */
 body[data-fondo=degradado] { --tenue: var(--suave); }
@@ -1570,6 +1592,7 @@ body:is([data-encabezado=botones], [data-encabezado=nombre]) .hero-acciones .gru
 [data-encabezado=nombre] .hero-mineral { display: none; }
 [data-encabezado=nombre] .hero-txt { gap: var(--e-2); }
 [data-encabezado=nombre] .hero .srv-img { width: 48px; height: 48px; border-radius: var(--r-item); }
+[data-encabezado=nombre]:not([data-dibujo=mineral]) .hero .srv-img { margin: var(--e-1); box-shadow: 0 0 0 2px var(--luz), 0 0 18px 2px color-mix(in srgb, var(--luz) 55%, transparent); }
 [data-encabezado=nombre] .srv-nombre-fila { gap: var(--e-4); }
 [data-encabezado=nombre] .srv-nombre { font-size: var(--t-30); font-weight: var(--p-negrita); color: var(--texto); letter-spacing: -.02em; line-height: var(--i-titulo); }
 [data-encabezado=nombre] .srv-estado { font-size: var(--t-16); letter-spacing: 0; }

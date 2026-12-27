@@ -20,7 +20,7 @@ const PanelSonidos = {
         el("label", { class: "ctl" }, el("span", { class: "ctl-etq" }, el("span", {}, el("b", {}, "Sonidos"), el("span", { class: "muted peq" }, "Suenan en esta PC mientras BlockDeck está abierto."))), el("span", { class: "ctl-valor" }, si)),
         control("Volumen", el("span", { class: "deslizador" }, volumen, dice), "div"), paquete),
       el("section", { class: "tarjeta" }, h3(0, 0, "Cuándo suenan"), el("div", { class: "lista-filas" }, filas.map(f => f.nodo)),
-        el("p", { class: "muted peq" }, "Tus sonidos: WAV, OGG o MP3 de hasta 5 segundos y 500 KB. Se quedan en esta PC y no van en los temas.")),
+        el("p", { class: "muted peq" }, "Tus sonidos: WAV, OGG o MP3 de hasta 5 segundos y 500 KB.")),
       pieGustos(this.volver())];
   },
   // el boton de callar se pone solo la primera vez; si la persona lo quita, no vuelve

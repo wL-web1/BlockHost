@@ -39,7 +39,7 @@ const Preparar = {
       Pendientes.de("mod_instalar").some(p => p.datos.slug === "chunky") ? el("span", { class: "pill aviso" }, ico("reloj"), "Pendiente")
         : el("div", { class: "grupo-btn solo-dueno" }, boton("Instalar Chunky", "descarga", "", () => this.instalar(d)))];
     if (!d.hay_mundo) return nota("Prende el servidor una vez para que se cree el mundo.");
-    return [t ? alerta("OK", `El mundo "${t.mundo}" está preparado`, "Si quieres más terreno, elige un tamaño más grande.") : nota("Crea el terreno antes de que lleguen los jugadores, para que explorar no dé tirones."),
+    return [t ? alerta("OK", `El mundo "${t.mundo}" está preparado`, "Si quieres más terreno, elige un tamaño más grande.") : nota("Crea el terreno antes, para que explorar no dé tirones."),
       el("div", { class: "grupo-btn solo-dueno" }, boton("Elegir tamaño", "varita", "", () => this.elegir()))];
   },
   enMarcha(t) {

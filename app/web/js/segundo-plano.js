@@ -32,7 +32,7 @@ const AlCerrar = {
         ? "BlockDeck deja un icono junto al reloj y te sigue avisando. Haz clic en el icono para volver a donde estabas."
         : x ? "BlockDeck se cierra y deja de avisarte en esta PC. Tu servidor no se apaga." : "Todavía no eliges: la próxima vez que la cierres, BlockDeck te pregunta.")),
       x === "reloj" && olvidaContrasena() ? alerta("INFO", "Los avisos duran 20 minutos", OLVIDA) : null,
-      el("div", { class: "opcion-pc" }, control("Abrir BlockDeck al prender la PC", sw), el("p", { class: "muted peq" }, "Cuando entras a tu usuario sale solo el icono junto al reloj, sin abrir la ventana.")),
+      el("div", { class: "opcion-pc" }, control("Abrir BlockDeck al prender la PC", sw), el("p", { class: "muted peq" }, "Al entrar a tu usuario sale solo el icono junto al reloj.")),
       this.d.inicio && this.d.apagado_en_windows ? apagadoEnWindows() : null);
   },
   async poner(d) {

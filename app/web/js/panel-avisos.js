@@ -40,9 +40,9 @@ const PanelAvisos = {
     };
     enlace.addEventListener("keydown", e => { if (e.key === "Enter") conectar(); });
     return el("section", { class: "tarjeta" }, h3(0, 0, "Discord"),
-      el("p", { class: "muted" }, "En Discord abre los ajustes del canal, entra a Integraciones, crea un webhook y copia su URL."),
+      el("p", { class: "muted" }, "En los ajustes del canal, abre Integraciones, crea un webhook y copia su URL."),
       el("div", { class: "fila-enlace" }, enlace, boton("Conectar", "enlace", "", conectar)),
-      el("p", { class: "muted peq" }, "Quien tenga ese enlace puede escribir en tu canal. BlockDeck lo guarda y no lo vuelve a mostrar."), nota);
+      el("p", { class: "muted peq" }, "Quien tenga ese enlace puede escribir en tu canal."), nota);
   },
   interruptor(donde, id, etiqueta, datos, sinUso) {
     const sw = interruptor(datos.cuando.includes(id) && !sinUso, { "aria-label": etiqueta, "data-aviso": `${donde}-${id}`, disabled: sinUso });

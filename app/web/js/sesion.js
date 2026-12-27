@@ -138,7 +138,7 @@ function elegirModoLogin(m) {
   $("#notaLocal").textContent = win ? "El servidor está en esta PC con Windows." : `Usuario: ${infoLogin.usuario_local || "—"}`;
   $("#lError").textContent = ""; $("#lPw").removeAttribute("aria-invalid");
   $("#loginTitulo").textContent = local ? "En esta PC" : "Entrar con IP y contraseña";
-  $("#loginAyuda").classList.toggle("oculto", local); $("#btnPrender").classList.toggle("oculto", local);
+  $("#loginAyuda").classList.toggle("oculto", local); $("#btnPrender").classList.toggle("oculto", local); $("#lSinClave").classList.toggle("oculto", local);
   const msg = $("#loginMsg");      // el subtitulo cambia con el modo, salvo que muestre un aviso (ej. "Se cerro la sesion")
   if (!msg.dataset.aviso) msg.textContent = win ? "El servidor está en esta PC." : local ? "Escribe tu contraseña de Linux." : "Escribe los datos de la PC del servidor.";
 }
@@ -197,6 +197,7 @@ $("#formLogin").addEventListener("submit", async ev => {
     let s = null; try { s = await api("/api/sesion"); } catch { /* se usan los datos del formulario */ }
     mostrarApp(infoDeSesion(s, local ? { modo: "local", host: "", usuario: (s && (s.usuario_local || s.usuario)) || infoLogin.usuario_local }
       : { modo: "remoto", host: datos.host, usuario: datos.usuario }));
+    if (!local && $("#lNoPedir").checked) { $("#lNoPedir").checked = false; permitirConCodigo(true); }          // no guarda la contrasena: esta PC recibe su propia llave
   } catch (e) { $("#lError").textContent = textoError(e.message); $("#lPw").setAttribute("aria-invalid", "true"); $("#lPw").focus(); }
   finally { $("#lBtn").disabled = false; $("#lBtn").textContent = "Entrar"; }
 });

@@ -16,7 +16,7 @@ const TodosLosAjustes = {
     this.nada = el("p", { class: "muted oculto" }, "Ningún ajuste se llama así.");
     this.guardarBtn = boton("Guardar cambios", "guardar", "", () => this.guardar());
     return [el("div", { class: "buscador-fila" }, el("label", { class: "buscador-caja" }, ico("buscar"), this.q)),
-      el("p", { class: "muted peq" }, "Son los del archivo server.properties. Si el servidor no prende con el cambio, vuelve solo a como estaba."),
+      el("p", { class: "muted peq" }, "Si el servidor no prende con el cambio, vuelve a como estaba."),
       this.lista, this.nada, pie(this.guardarBtn)];
   },
   async cargar() {

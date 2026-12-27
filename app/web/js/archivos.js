@@ -10,7 +10,7 @@ const Archivos = {
     this.q.addEventListener("input", () => this.filtrar());
     this.filas = el("div", { class: "lista-filas" }); this.nota = el("p", { class: "muted peq", role: "status" });
     this.lista = el("div", { class: "columna" },
-      el("p", { class: "muted" }, "Un cambio mal hecho puede hacer que el servidor no prenda. Cada vez que guardas queda una copia para deshacerlo."),
+      el("p", { class: "muted" }, "Un cambio malo aquí puede impedir que prenda. Cada vez que guardas queda una copia."),
       el("div", { class: "buscador-fila" }, el("label", { class: "buscador-caja" }, ico("buscar"), this.q)), this.filas, this.nota);
     this.texto = el("textarea", { class: "mono editor-archivo", wrap: "off", spellcheck: "false", autocapitalize: "off", "aria-label": "Texto del archivo", "data-no-tr": "" });
     this.texto.addEventListener("input", () => this.marcar());

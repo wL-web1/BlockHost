@@ -212,8 +212,8 @@ function pantallaPeligro(id, nombre, texto, volver) {
       boton("Olvidar esta PC", "basura", "rojo mini", async () => { if (await olvidarPC(id, nombre)) volver(); })));
 }
 // --- Ajustes -> Otras PCs (solo conectado por SSH): deja esa PC Linux lista para entrar con codigo
-async function permitirConCodigo() {
-  if (!await confirmar("Permitir conectar con código", "Vas a poder entrar a esa PC con un código, sin contraseña y solo desde tus PCs. Tarda cerca de un minuto.", false, "Permitir")) return;
+async function permitirConCodigo(yaDijoQueSi) {
+  if (yaDijoQueSi !== true && !await confirmar("Permitir conectar con código", "Vas a poder entrar a esa PC con un código, sin contraseña y solo desde tus PCs. Tarda cerca de un minuto.", false, "Permitir")) return;
   aviso("Preparando esa PC...");
   let r;
   try { r = await api("/api/agente/activar_remoto", {}); } catch (e) { r = datosError(e); }
