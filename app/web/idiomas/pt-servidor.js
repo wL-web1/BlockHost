@@ -1158,7 +1158,9 @@ IDIOMAS.agregar("pt", {
   // respaldo.py: cada linea empieza con la fecha
   [/^(\[\d{4}-[\d: -]+\]) (.+)$/, "$1 $t2"],
   [/^Respaldo creado: (.+) \((.+) MB en (\d+) s\)$/, "Backup criado: $1 ($2 MB em $3 s)"],
-  [/^La consola no contesta \((.*)\)\. Hago el respaldo sin pausar el guardado\.$/, "O console não responde ($t1). Faço o backup sem pausar o salvamento."],
+  [/^La consola no contesta \((.*)\)\.$/, "O console não responde ($t1)."],
+  [/^El servidor está prendido y su consola está apagada, así que la copia podría salir dañada\. Apaga el servidor y prueba otra vez\.$/, "O servidor está ligado e o console dele está desligado, então a cópia pode sair danificada. Desligue o servidor e tente de novo."],
+  [/^El servidor está prendido pero no contesta, así que la copia podría salir dañada\. Espera a que termine de prender o reinícialo\.$/, "O servidor está ligado, mas não responde, então a cópia pode sair danificada. Espere ele terminar de ligar ou reinicie."],
   [/^No encontré la carpeta del servidor: (.+)$/, "Não encontrei a pasta do servidor: $1"],
   [/^Minecraft guardó el mundo: ?(.*)$/, "O Minecraft salvou o mundo: $1"],
   [/^No se pudo leer (.+?)\. Cierra el programa que lo esté usando y prueba otra vez\.$/, "Não foi possível ler $1. Feche o programa que está usando e tente de novo."],

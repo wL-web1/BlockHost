@@ -21,7 +21,7 @@ _NOMBRES = [re.compile(p, re.M) for p in (
     r"formerly known as " + _JUG,
     r"(?:Added|Removed) " + _JUG + r" (?:to|from) the whitelist",
     r"Made " + _JUG + r" (?:a|no longer a) server operator",
-    r"^\d{4}-\d\d-\d\d [\d:]+  (?:rol de|modo de|mensaje a|expulsado|lista blanca (?:add|remove)) " + _JUG,
+    r"^\d{4}-\d\d-\d\d [\d:]+  (?:rol de|modo de|mensaje a|expulsado|lista blanca (?:add|remove|sin cuenta)) " + _JUG,
 )]
 _NO_ES_NOMBRE = {"server", "todos", "minecraft", "java", "main", "info", "warn", "error", "rcon", "entity", "null", "the"}
 _ANTES = [(re.compile(p, f), r) for p, f, r in (
@@ -31,6 +31,8 @@ _ANTES = [(re.compile(p, f), r) for p, f, r in (
     (r"(issued server command: /\S+).*$", re.M, r"\1 (...)"),
     (r"^(\S+ \S+  consola: \S+).*$", re.M, r"\1 (...)"),
     (r"^(\S+ \S+  teletransporte: ).*$", re.M, r"\1(...)"),
+    (r"^(\S+ \S+  lista blanca de ).*$", re.M, r"\1(...)"),
+    (r"^(\S+ \S+  emparejada con la PC ).*$", re.M, r"\1(...)"),
     # donde estaba
     (r"\(-?\d+(?:\.\d+)?, ?-?\d+(?:\.\d+)?, ?-?\d+(?:\.\d+)?\)", 0, "([lugar])"),
     (r"(\[(?:world|minecraft:)?[\w:/-]*\])?-?\d+\.\d{3,}, ?-?\d+\.\d+, ?-?\d+\.\d{3,}", 0, "[lugar]"),

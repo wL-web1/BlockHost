@@ -1,7 +1,7 @@
 #!/bin/bash
 # BlockDeck - restaura el MUNDO desde un respaldo (el "Ctrl+Z" grande).
 # Se ejecuta como root desde la app:  restaurar.sh ~/respaldos/novamc-AAAA-MM-DD_HHMM.tar.gz
-# El mundo actual NO se borra: se guarda como world-antes-de-restaurar-FECHA (queda solo la copia mas nueva).
+# El mundo actual NO se borra: se guarda como world-antes-de-restaurar-FECHA (quedan las de los ultimos 7 dias, y siempre la mas nueva).
 # En Paper y Spigot el Nether y el End van aparte (world_nether, world_the_end): vuelven tambien, si estan en el respaldo.
 # Si algo falla a mitad, el mundo de antes vuelve a su sitio y el servidor se prende si estaba prendido.
 set -euo pipefail
@@ -99,11 +99,14 @@ for d in "${DIMS[@]}"; do
   mv -T "$TMP/$CARPETA/$d" "$SRV/$d"
 done
 CAMBIANDO=""
-# las copias de antes de otras veces ya no hacen falta: queda la mas nueva
+# quedan la mas nueva y las de esta semana (como en respaldo.py): quien restaura el equivocado, restaura otro enseguida
+LIMITE=$(date -d '7 days ago' +%Y%m%d-%H%M%S)
 shopt -s nullglob
 for d in "${DIMS[@]}"; do
   copias=("$SRV/$d-antes-de-restaurar-"*)
-  for ((i = 0; i < ${#copias[@]} - 1; i++)); do rm -rf -- "${copias[$i]}"; done
+  for ((i = 0; i < ${#copias[@]} - 1; i++)); do
+    if [[ "${copias[$i]##*-antes-de-restaurar-}" < "$LIMITE" ]]; then rm -rf -- "${copias[$i]}"; fi
+  done
 done
 shopt -u nullglob
 

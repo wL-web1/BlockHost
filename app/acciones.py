@@ -296,9 +296,17 @@ def _hacer_modo_jugador(d):
     return 0, r or "Modo cambiado."
 
 
+# lo que sigue suele ser la contrasena de un plugin de cuentas: no se guarda en el registro, que tambien leen los ayudantes
+CON_CLAVE = re.compile(r"^((?:\w+:)?(?:login|l|register|reg|unregister|unreg|changepass\w*|cp|2fa|totp|authme|nlogin|openlogin)) .+$", re.I)
+
+
+def _sin_clave(cmd):
+    return CON_CLAVE.sub(r"\1 (...)", cmd)
+
+
 def _hacer_rcon(d):
     cmd = _texto(d.get("comando"), 300).lstrip("/")
-    anotar(f"consola: {cmd}")
+    anotar(f"consola: {_sin_clave(cmd)}")
     return 0, _rcon(cmd)
 
 

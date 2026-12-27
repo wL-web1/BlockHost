@@ -26,7 +26,7 @@ PROGRAMAS = (".exe", ".bat", ".cmd", ".ps1", ".sh", ".dll", ".so", ".msi", ".vbs
 # de su server.properties solo se copia como se juega; nada de puertos, claves ni quien entra
 AJUSTES = {"level-type": r"[\w:\\]{1,60}", "difficulty": "peaceful|easy|normal|hard", "gamemode": "survival|creative|adventure", "allow-flight": "true|false",
            "enable-command-block": "true|false", "pvp": "true|false", "spawn-protection": r"\d{1,3}", "max-tick-time": r"-?\d{1,9}", "generator-settings": r"[^\r\n]{0,500}"}
-MAX_ARCHIVOS, MAX_BYTES = 20000, 4 << 30
+MAX_ARCHIVOS, MAX_BYTES, MAX_LISTA = 20000, 4 << 30, 32 << 20          # MAX_LISTA: lo que se lee entero en memoria
 A_LA_VEZ = 6
 NO_ES = "Ese archivo no es un modpack de Modrinth (.mrpack). Elige otro."
 
@@ -60,9 +60,11 @@ def leer(mrpack):
     """Que trae: {nombre, version, tipo, minecraft, loader, archivos, ajustes}. ValueError con una frase si no sirve."""
     try:
         with zipfile.ZipFile(mrpack) as z:
-            d = json.loads(z.read("modrinth.index.json").decode("utf-8"))
             if sum(i.file_size for i in z.infolist()) > MAX_BYTES or len(z.infolist()) > MAX_ARCHIVOS:
                 raise ValueError("Ese modpack es demasiado grande.")
+            if any(z.getinfo(n).file_size > MAX_LISTA for n in z.namelist() if n == "modrinth.index.json" or n.endswith("server.properties")):          # antes de abrirlos en memoria
+                raise ValueError("Ese modpack es demasiado grande.")
+            d = json.loads(z.read("modrinth.index.json").decode("utf-8"))
             nombres = set(z.namelist())
             texto = next((z.read(n).decode("utf-8", "replace") for n in ("server-overrides/server.properties", "overrides/server.properties") if n in nombres), "")
     except (OSError, KeyError, zipfile.BadZipFile, UnicodeDecodeError, json.JSONDecodeError):

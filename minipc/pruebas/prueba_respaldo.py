@@ -3,6 +3,7 @@
 Todo con una carpeta personal temporal; la consola de Minecraft es de mentira.
 """
 import contextlib
+import datetime
 import gzip
 import hashlib
 import importlib.util
@@ -254,7 +255,7 @@ class PruebaRespaldo(ConCasa):
             self.assertEqual(f.read(), b"de ahora")
         self.assertEqual([n for n in os.listdir(self.casa) if "restaurando" in n], [])
 
-    def test_las_copias_de_antes_de_restaurar_no_van_en_el_respaldo_y_queda_solo_la_mas_nueva(self):
+    def test_las_copias_de_antes_de_restaurar_no_van_en_el_respaldo_y_las_viejas_se_quitan(self):
         self.escribir("Mi mundo_nether/level.dat", b"nether del respaldo")
         self.escribir("Mi mundo-antes-de-restaurar-20200101-000000/level.dat", b"vieja")
         self.respaldar()
@@ -274,6 +275,63 @@ class PruebaRespaldo(ConCasa):
         self.assertNotIn("20200101", " ".join(apartados))
         self.escribir("server.properties", f"level-name={apartados[0]}\n".encode())          # si se usa uno de esos, si va
         self.assertNotIn(f"--exclude=minecraft-server/{apartados[0]}", self.R._orden_tar("x"))
+
+    def test_restaurar_el_equivocado_y_luego_otro_no_pierde_el_mundo_de_verdad(self):
+        self.respaldar()
+        nombre = self.nombres()[0]
+        self.escribir("Mi mundo/level.dat", b"el de verdad")
+        for n in range(3):
+            with mock.patch.object(self.R, "datetime", mock.Mock(now=lambda n=n: datetime.datetime.now() + datetime.timedelta(seconds=n))):
+                self.assertEqual(self.restaurar_win(nombre)[0], 0)
+        guardados = sorted(n for n in os.listdir(self.srv) if "-antes-de-restaurar-" in n)
+        self.assertEqual(len(guardados), 3)
+        with open(os.path.join(self.srv, guardados[0], "level.dat"), "rb") as f:
+            self.assertEqual(f.read(), b"el de verdad")
+
+    def prendido_sin_consola(self, props=b"enable-rcon=true\nrcon.password=x\n"):
+        self.poner_viejos()
+        antes = self.nombres()
+        with open(os.path.join(self.srv, "server.properties"), "ab") as f:
+            f.write(b"\n" + props)
+        with mock.patch.object(self.R, "_prendido", lambda: True), mock.patch.multiple(self.R, ESPERA_CONSOLA_S=0.05, OTRA_CONSOLA_S=0.01):
+            self.respaldar(bien=False)
+        self.assertEqual(self.nombres(), antes)          # ni uno dudoso, ni se borro uno bueno por el
+        return self.lista()["ultimo"]["error"]
+
+    def test_prendido_pero_sin_contestar_no_hace_uno_que_puede_salir_roto(self):
+        self.assertIn("está prendido pero no contesta", self.prendido_sin_consola())
+
+    def test_prendido_y_con_la_consola_apagada_dice_que_hacer(self):
+        self.assertIn("Apaga el servidor", self.prendido_sin_consola(b"enable-rcon=false\n"))
+
+    def test_si_esta_arrancando_espera_a_que_conteste(self):
+        consola, veces = Consola(), []
+
+        def conectar(avisar=True):
+            veces.append(avisar)
+            return consola if len(veces) > 2 else None
+        self.escribir("server.properties", b"level-name=Mi mundo\nenable-rcon=true\nrcon.password=x\n")
+        with mock.patch.object(self.R, "_prendido", lambda: True), mock.patch.object(self.R, "conectar_rcon", conectar), mock.patch.object(self.R, "OTRA_CONSOLA_S", 0):
+            self.assertEqual(self.correr(self.R.main)[0], 0)
+        self.assertEqual(veces[:3], [True, False, False])          # se queja una sola vez
+        self.assertIn("save-off", consola.ordenes)
+
+    def test_con_el_disco_lleno_queda_anotado_que_fallo(self):
+        """El .parcial llena el disco: se quita antes de anotar, o la pantalla seguiria diciendo que el ultimo salio bien."""
+        hay, anotar = [], self.R._anotar
+
+        def comprimir(parcial):
+            with open(parcial, "wb") as f:
+                f.write(b"x")
+            raise OSError(28, "No space left on device")
+
+        def mirar(**d):
+            hay.append([n for n in self.nombres() if n.endswith(".parcial")])
+            return anotar(**d)
+        with mock.patch.object(self.R, "_comprimir_windows" if self.R.WINDOWS else "_comprimir_linux", comprimir), mock.patch.object(self.R, "_anotar", mirar):
+            self.respaldar(bien=False)
+        self.assertEqual(hay, [[]])
+        self.assertFalse(self.lista()["ultimo"]["bien"])
 
     def cuenta(self, salida):
         """[(paso, pct)] de las lineas de avance, en orden."""

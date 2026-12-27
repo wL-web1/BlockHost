@@ -1371,7 +1371,7 @@ IDIOMAS.agregar("pt", {
   "Respaldo creado.": "Backup criado.",
   "Respaldo borrado.": "Backup excluído.",
   "Restaurar el mundo": "Restaurar o mundo",
-  "El servidor se apagará unos minutos. El mundo de ahora no se borra: se guarda aparte.": "O servidor vai ficar desligado por alguns minutos. O mundo de agora não é excluído: fica salvo à parte.",
+  "El servidor se apagará unos minutos. El mundo de ahora no se borra: queda 7 días aparte, en Mundos.": "O servidor vai ficar desligado por alguns minutos. O mundo de agora não é excluído: fica 7 dias em Mundos.",
   "Escribe RESTAURAR para confirmar": "Escreva RESTAURAR para confirmar",
   "Mundo restaurado.": "Mundo restaurado.",
   "El mundo de siempre.": "O mundo de sempre.",

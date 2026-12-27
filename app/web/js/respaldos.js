@@ -102,7 +102,7 @@ definir("copias", {
     const inp = el("input", { type: "text", placeholder: "RESTAURAR" });
     const ok = await modal([orbe("alerta", "rojo"), "Restaurar el mundo"], el("div", {},
       el("p", {}, `El mundo volverá a como estaba el ${Respaldos.fecha(b.fecha)}, sin lo que se construyó después.`),
-      el("p", {}, "El servidor se apagará unos minutos. El mundo de ahora no se borra: se guarda aparte."),
+      el("p", {}, "El servidor se apagará unos minutos. El mundo de ahora no se borra: queda 7 días aparte, en Mundos."),
       desde ? el("p", {}, b.aqui ? "El de la PC del servidor está dañado. Se usará la copia de otro lugar: " : "Se traerá de: ", crudo(Respaldos.nombre(desde))) : null,
       el("div", { class: "campo separado" }, el("label", {}, "Escribe RESTAURAR para confirmar"), inp)),
       [{ texto: "Cancelar", clase: "gris", valor: false }, { texto: "Restaurar", clase: "rojo", valor: true,

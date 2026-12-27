@@ -7,6 +7,7 @@ import glob
 import io
 import os
 import sys
+import time
 import unittest
 
 AQUI = os.path.dirname(os.path.abspath(__file__))
@@ -59,12 +60,12 @@ class PruebaAyudante(unittest.TestCase):
         self.assertEqual(construir("servicio", "disable", "viaproxy")[-1][1], ["/usr/bin/systemctl", "disable", "--now", "viaproxy"])
 
     def test_version(self):
-        self.assertEqual(R.VERSION_AYUDANTE, 6)
-        self.assertEqual(construir("version"), [("texto", "6")])
-        self.assertEqual(R.ejecutar(construir("version")), (0, "6"))
+        self.assertEqual(R.VERSION_AYUDANTE, 7)
+        self.assertEqual(construir("version"), [("texto", "7")])
+        self.assertEqual(R.ejecutar(construir("version")), (0, "7"))
         with contextlib.redirect_stdout(io.StringIO()) as sal:
             self.assertEqual(R.main(["version"]), 0)
-        self.assertEqual(sal.getvalue(), "6\n")
+        self.assertEqual(sal.getvalue(), "7\n")
         with self.assertRaises(R.Rechazo):
             construir("version", "x")
 
@@ -261,12 +262,14 @@ class PruebaRestaurarComoUsuario(unittest.TestCase):
         self.assertEqual(self.leer("world_the_end", "level.dat"), "end nuevo")
         self.assertEqual(self.leer("world_nether-antes-de-restaurar-F", "level.dat"), "nether viejo")
 
-    def test_solo_queda_el_apartado_mas_nuevo(self):
+    def test_quedan_los_apartados_de_esta_semana_y_el_mas_nuevo(self):
         os.makedirs(os.path.join(self.srv, "world-antes-de-restaurar-20200101-000000"))
+        ayer = "world-antes-de-restaurar-" + time.strftime("%Y%m%d-%H%M%S", time.localtime(time.time() - 86400))
+        os.makedirs(os.path.join(self.srv, ayer))
         os.makedirs(os.path.join(self.srv, "world_nether-antes-de-restaurar-20200101-000000"))
         R.restaurar_como_usuario(self.tar, self.casa, self.uid, fecha="20991231-000000", salida=lambda t: None)
         apartados = sorted(n for n in os.listdir(self.srv) if "-antes-de-restaurar-" in n)
-        self.assertEqual(apartados, ["world-antes-de-restaurar-20991231-000000", "world_nether-antes-de-restaurar-20200101-000000"])
+        self.assertEqual(apartados, [ayer, "world-antes-de-restaurar-20991231-000000", "world_nether-antes-de-restaurar-20200101-000000"])
 
     @unittest.skipUnless(hasattr(os, "fork") and os.name == "posix", "el candado de respaldos es de Linux")
     def test_no_restaura_mientras_se_hace_un_respaldo(self):

@@ -889,6 +889,9 @@ def quitar_con_permiso(ordenes):
 
 
 # ------------------------------------------------------------------ vigilante en segundo plano
+SE_APAGA_LA_PC = [False]
+
+
 def guardian_vivo():
     return _duenio_vivo(GUARDIAN_F)
 
@@ -954,6 +957,8 @@ def _quiza_juegan():
 
 def vigilar_paso(estado_previo):
     """Una vuelta del vigilante. Devuelve el estado a guardar para la siguiente vuelta."""
+    if SE_APAGA_LA_PC[0]:
+        return estado_previo
     if cambiando():          # apagado o caido a mitad de un cambio: de prenderlo se encarga quien lo esta cambiando
         return estado_previo
     _horarios()
@@ -1103,6 +1108,21 @@ def guardian(prender_al_inicio=False):
         _soltar_candado(candado)
 
 
+def _apagar_con_la_pc():
+    """La PC se apaga: guarda y cierra. Sin la marca de "a proposito": al volver la PC, el servidor se comporta como siempre."""
+    SE_APAGA_LA_PC[0] = True          # que la otra parte del vigilante no lo vuelva a prender en estos segundos
+    return detener(a_proposito=False)
+
+
+def _cuidar_al_apagar():
+    if os.name != "nt":
+        return None
+    import al_apagar
+    a = al_apagar.AlApagar(lambda: bool(proceso()), _apagar_con_la_pc, _anotar)
+    a.empezar()
+    return a
+
+
 def _vigilar(prender_al_inicio):
     _guardar_json(GUARDIAN_F, _yo())
     _anotar("vigilante iniciado")
@@ -1115,6 +1135,7 @@ def _vigilar(prender_al_inicio):
     import dormir_windows
     DORMILON = dormir_windows.Dormilon(sys.modules[__name__])
     previo = {}
+    al_apagar = _cuidar_al_apagar()
     while True:
         if not leer_arranque():          # se borro el servidor: ya no hay nada que vigilar
             _anotar("no hay servidor; el vigilante se cierra")
@@ -1128,6 +1149,8 @@ def _vigilar(prender_al_inicio):
         except Exception as ex:
             _anotar(f"dormir solo: {type(ex).__name__}: {ex}")
             time.sleep(VUELTA_S)
+    if al_apagar:
+        al_apagar.terminar()
     DORMILON.cerrar_escucha()
     _mantener_despierta(False)
     try:

@@ -18,7 +18,7 @@ Con --avance, crear, --revisar y --restaurar cuentan por donde van (ver avance.p
 """
 import contextlib
 import glob, gzip, hashlib, io, json, os, re, shutil, signal, socket, struct, subprocess, sys, tarfile, time, zlib
-from datetime import datetime
+from datetime import datetime, timedelta
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import avance  # noqa: E402
@@ -34,6 +34,8 @@ NOVA, SERVER, DESTINO = PERFIL.datos, PERFIL.carpeta, PERFIL.respaldos
 WINDOWS = os.name == "nt"
 EXCLUIR = ["logs", "crash-reports", "debug", ".fabric", "libraries", "versions", "cache", ".paper-remapped", perfil.PAPELERA_EN_SERVIDOR]
 APARTADO = "-antes-de-restaurar-"          # el mundo que habia antes de restaurar: se queda en la PC, no va en los respaldos
+APARTADO_DIAS = 7                          # como la papelera. Igual en restaurar.sh y raiz_agente.py
+ESPERA_CONSOLA_S, OTRA_CONSOLA_S = 90, 5   # prendido pero sin contestar (arrancando, trabado): se le da este tiempo
 # lo que Minecraft y los plugins vuelven a escribir aunque no haya nadie
 SE_REESCRIBE = re.compile(r"^(?!plugins/|config/|mods/)(?!.*/datapacks/).*(^|/)(region|entities|poi|data|dimensions|logs?|cache|tmp|session\.lock|level\.dat(_old)?)(/|$)|\.(db|db-\w+|sqlite\d?|log|lock|tmp)$")
 INTENTOS_MOVER, PAUSA_MOVER_S = 10, 0.5
@@ -290,8 +292,35 @@ def conectar_rcon(avisar=True):
         return Rcon(perfil.puerto_rcon(props), props["rcon.password"])
     except Exception as e:
         if avisar:
-            log(f"La consola no contesta ({e}). Hago el respaldo sin pausar el guardado.")
+            log(f"La consola no contesta ({e}).")
         return None
+
+
+def _prendido():
+    """El programa del servidor esta corriendo, conteste o no su consola."""
+    if WINDOWS:
+        import winsrv
+        return bool(winsrv.proceso())
+    try:
+        r = subprocess.run(["systemctl", "is-active", PERFIL.servicio], capture_output=True, encoding="utf-8", errors="replace", timeout=20)
+    except (OSError, subprocess.TimeoutExpired):
+        return False
+    return r.stdout.strip() in ("active", "activating", "deactivating", "reloading")
+
+
+def _consola_o_apagado():
+    """La consola, o None si el servidor esta apagado. Copiar el mundo mientras Minecraft lo escribe puede dejar un respaldo roto que
+    parece bueno y desplaza a los que si sirven: antes de eso, mejor decir que no se pudo."""
+    fin, primera = time.time() + ESPERA_CONSOLA_S, True
+    while True:
+        rcon, primera = conectar_rcon(avisar=primera), False
+        if rcon or not _prendido():
+            return rcon
+        if _props().get("enable-rcon") != "true":
+            raise _EnUso("El servidor está prendido y su consola está apagada, así que la copia podría salir dañada. Apaga el servidor y prueba otra vez.")
+        if time.time() >= fin:
+            raise _EnUso("El servidor está prendido pero no contesta, así que la copia podría salir dañada. Espera a que termine de prender o reinícialo.")
+        time.sleep(OTRA_CONSOLA_S)
 
 
 # Existe desde antes de save-off hasta despues de save-on. Si cierran este programa a la fuerza, se queda: sin ella nadie sabria que
@@ -355,7 +384,7 @@ def mundo_quieto():
 @contextlib.contextmanager
 def _guardado_en_pausa(quieto):
     """El mundo no cambia mientras se copia. `quieto` queda en [False] si el servidor se prendio o se apago a la mitad."""
-    rcon = conectar_rcon()
+    rcon = _consola_o_apagado()
     try:
         if rcon:
             avance.decir("guardar")
@@ -611,6 +640,8 @@ def _crear():
             _asegurar(f)
         os.replace(parcial, archivo)
     except (OSError, RuntimeError, tarfile.TarError) as e:
+        if os.path.exists(parcial):          # primero: con el disco lleno no se podria ni anotar que fallo
+            os.remove(parcial)
         _fallo(f"No se pudo hacer el respaldo. {_motivo(e)}")
     finally:
         if os.path.exists(parcial):
@@ -818,12 +849,15 @@ def _cambiar_mundos(tmp, nombres, fecha):
         raise
 
 
-def _dejar_la_mas_nueva(nombres):
-    """De las copias de antes de restaurar de cada carpeta queda solo la mas nueva (la fecha va en el nombre)."""
+def _quitar_apartados_viejos(nombres):
+    """De las copias de antes de restaurar de cada carpeta quedan la mas nueva y las de esta semana (la fecha va en el nombre).
+    Dejar solo la mas nueva borraba el mundo de verdad: quien restaura el respaldo equivocado, restaura otro enseguida."""
+    limite = (datetime.now() - timedelta(days=APARTADO_DIAS)).strftime("%Y%m%d-%H%M%S")
     for n in nombres:
         copias = sorted(x for x in os.listdir(SERVER) if x.startswith(n + APARTADO))
         for vieja in copias[:-1]:
-            shutil.rmtree(os.path.join(SERVER, vieja), ignore_errors=True)
+            if vieja[len(n + APARTADO):] < limite:
+                shutil.rmtree(os.path.join(SERVER, vieja), ignore_errors=True)
 
 
 class _SinEspacio(Exception):
@@ -897,7 +931,7 @@ def _restaurar_desde(ruta, mundo, tmp, winsrv):
             avance.decir("prender")
             print("4/4 Prendiendo el servidor...", flush=True)
             winsrv.prender()
-    _dejar_la_mas_nueva(nombres)
+    _quitar_apartados_viejos(nombres)
 
 
 if __name__ == "__main__":

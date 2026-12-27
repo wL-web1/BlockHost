@@ -33,7 +33,7 @@ import threading
 
 DIR_LIB = "/usr/local/lib/blockhost"
 PYTHON = "/usr/bin/python3"
-VERSION_AYUDANTE = 6
+VERSION_AYUDANTE = 7
 CARPETA = "minecraft-server"
 ID = r"[a-z0-9](?:[a-z0-9-]{0,22}[a-z0-9])?"
 RE_SERVICIO = re.compile("minecraft(?:-" + ID + ")?")
@@ -276,13 +276,16 @@ def _candado_respaldo(casa):
     return fd
 
 
-def _dejar_el_apartado_mas_nuevo(srv, nombres):
+def _quitar_apartados_viejos(srv, nombres):
+    """Quedan el mas nuevo y los de esta semana, como en respaldo.py."""
     import shutil
+    import time
+    limite = time.strftime("%Y%m%d-%H%M%S", time.localtime(time.time() - 7 * 86400))
     for nombre in nombres:
         viejos = sorted(n for n in os.listdir(srv) if n.startswith(nombre + APARTADO))[:-1]
         for n in viejos:
             ruta = os.path.join(srv, n)
-            if not os.path.islink(ruta):
+            if n[len(nombre + APARTADO):] < limite and not os.path.islink(ruta):
                 shutil.rmtree(ruta, ignore_errors=True)
 
 
@@ -365,7 +368,7 @@ def _restaurar_como_usuario(archivo, casa, uid, fecha, salida):
             raise
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
-    _dejar_el_apartado_mas_nuevo(srv, nombres)
+    _quitar_apartados_viejos(srv, nombres)
     _avance("prender", salida=salida)          # eso lo hace root en cuanto esto termine
     salida("Mundo restaurado desde %s." % os.path.basename(archivo))
 

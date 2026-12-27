@@ -107,6 +107,16 @@ class Secretos:
         except (OSError, ValueError):
             return {}
 
+    def _cuidar(self):
+        """Antes de escribir: si esta danado o no se deja leer, no se le escribe encima. Trae la contrasena de las copias cifradas."""
+        try:
+            with open(self.ruta, encoding="utf-8") as f:
+                json.load(f)
+        except FileNotFoundError:
+            return
+        except ValueError:
+            os.replace(self.ruta, self.ruta + ".danado")
+
     def de(self, ident):
         d = self.todos().get(ident)
         return d if isinstance(d, dict) else {}
@@ -125,6 +135,7 @@ class Secretos:
 
     def _guardar(self, d):
         os.makedirs(self.datos, exist_ok=True)
+        self._cuidar()          # si no se pudo leer (OSError), falla aqui y no se pierde nada
         with contextlib.suppress(FileNotFoundError):
             os.remove(self.ruta + ".tmp")
         with open(os.open(self.ruta + ".tmp", os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "w", encoding="utf-8") as f:

@@ -1372,7 +1372,7 @@ IDIOMAS.agregar("en", {
   "Respaldo creado.": "Backup created.",
   "Respaldo borrado.": "Backup deleted.",
   "Restaurar el mundo": "Restore the world",
-  "El servidor se apagará unos minutos. El mundo de ahora no se borra: se guarda aparte.": "The server will be off for a few minutes. The current world isn't deleted: it's saved separately.",
+  "El servidor se apagará unos minutos. El mundo de ahora no se borra: queda 7 días aparte, en Mundos.": "The server will be off for a few minutes. The current world isn't deleted: it stays in Worlds for 7 days.",
   "Escribe RESTAURAR para confirmar": "Type RESTAURAR to confirm",
   "Mundo restaurado.": "World restored.",
   "El mundo de siempre.": "The classic world.",

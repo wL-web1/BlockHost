@@ -8,6 +8,7 @@ import os
 import socket
 import subprocess
 import sys
+import tempfile
 import time
 import unittest
 from unittest import mock
@@ -31,6 +32,26 @@ class PruebaDatos(unittest.TestCase):
         self.assertEqual(N.revisar({**WEBDAV, "direccion": "http://192.168.1.9:8080/dav"})[0]["ruta"], "http://192.168.1.9:8080/dav")
         self.assertEqual(N.revisar({"clase": "sftp", "direccion": "casa.ejemplo.com:2222", "usuario": "a", "clave": "b", "carpeta": "/srv/x/"})[1]["puerto"], 2222)
         self.assertEqual(N.revisar({"clase": "s3", "direccion": "s3.ejemplo.com", "usuario": "a", "clave": "b", "carpeta": "mis-mundos"})[0]["nombre"], "mis-mundos (s3.ejemplo.com)")
+
+    def test_un_archivo_danado_no_se_pisa(self):
+        """Trae la contrasena de las copias cifradas: sin ella no se podrian abrir."""
+        with tempfile.TemporaryDirectory() as datos:
+            s = N.Secretos(datos)
+            with open(s.ruta, "w", encoding="utf-8") as f:
+                f.write('{"a": {"clave": "la-de-siempre"')
+            s.poner("b", {"clave": "otra"})
+            self.assertEqual(s.todos(), {"b": {"clave": "otra"}})
+            with open(s.ruta + ".danado", encoding="utf-8") as f:
+                self.assertIn("la-de-siempre", f.read())
+            abrir = open
+
+            def ocupado(ruta, *a, **k):
+                if ruta == s.ruta:
+                    raise PermissionError(13, "lo tiene un antivirus")
+                return abrir(ruta, *a, **k)
+            with mock.patch("builtins.open", ocupado), self.assertRaises(PermissionError):
+                s.poner("c", {"clave": "x"})
+            self.assertEqual(s.todos(), {"b": {"clave": "otra"}})
 
     def test_lo_que_no(self):
         for mal in ({"direccion": "http://nube.ejemplo.com"}, {"direccion": "https://u:p@nube.ejemplo.com"}, {"direccion": "https://:p@nube.ejemplo.com"}, {"direccion": "file:///etc"}, {"direccion": ""}, {"usuario": ""}, {"clave": "a\nb"}, {"clase": "otra"},

@@ -35,12 +35,15 @@ REGISTRO = """\
 2026-01-15 18:40:02  sesion iniciada en luisito@casa-roble.duckdns.org
 2026-01-15 18:40:03  rol de DonPepe -> op
 2026-01-15 18:40:04  emparejada con la PC TORRE-LUIS (192.168.1.20)
+2026-01-15 18:40:05  emparejada con la PC MESA-NUEVA (192.168.1.21)
+2026-01-15 18:40:06  lista blanca de 'world': +['PepaDos'] -['memo77']
+2026-01-15 18:40:07  lista blanca sin cuenta Nachito9
 """
 PRIVADO = {
     "IP v4": ("189.203.14.77", "192.168.1.246", "192.168.1.20"), "IP v6": ("2806:2f0", "a4b"), "MAC": ("aa:bb:cc",), "UUID": ("8667ba71",),
-    "jugadores": ("Ana_Maria", "Beto99", "CarlaPro", "DonPepe"), "chat": ("Roble 12", "llego en un rato", "gatito", "nos vemos"),
+    "jugadores": ("Ana_Maria", "Beto99", "CarlaPro", "DonPepe", "PepaDos", "memo77", "Nachito9"), "chat": ("Roble 12", "llego en un rato", "gatito", "nos vemos"),
     "claves": ("Zx81kfj20dk", "miClave123", "s3cr3to", "abcd-1234"), "codigo": ("482 913", "482913"), "usuario": ("Luisito", "luisito"),
-    "PC y dominio": ("TORRE-LUIS", "casa-roble"), "correo": ("correo.com",), "webhook": ("AbCdEfGh", "1199"),
+    "PC y dominio": ("TORRE-LUIS", "MESA-NUEVA", "casa-roble"), "correo": ("correo.com",), "webhook": ("AbCdEfGh", "1199"),
     "coordenadas": ("-1204", "388.2"), "huella": ("q83vEj",),
 }
 
@@ -63,7 +66,7 @@ class PruebaLimpiar(unittest.TestCase):
     def test_la_misma_persona_tiene_siempre_el_mismo_nombre(self):
         self.assertIn("jugador1 joined the game", self.t)
         self.assertIn("jugador1 was slain", self.t)
-        self.assertEqual(len(set(re.findall(r"jugador\d", self.t))), 4)
+        self.assertEqual(len(set(re.findall(r"jugador\d", self.t))), 5)
 
     def test_no_rompe_versiones_ni_horas_ni_clases(self):
         t = "[12:30:45] [main/INFO]: Loading Minecraft 1.21.4 with Fabric Loader 0.16.10\n\tat net.minecraft.class_3176::method_1 (server.jar:1.21.4)\n127.0.0.1:25565 ::1"

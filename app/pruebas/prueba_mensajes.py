@@ -15,8 +15,8 @@ import extraer_mensajes  # noqa: E402
 import extraer_textos  # noqa: E402
 
 NODE = shutil.which("node")
-# se leen en la terminal de Linux o en Discord: la app nunca los traduce
-SOLO_TERMINAL = {"minipc/alerta_discord.py", "minipc/seguridad.sh", "minipc/instalar-respaldos.sh"}
+# se leen en la terminal de Linux, en Discord o en la pantalla de apagar de Windows: la app nunca los traduce
+SOLO_TERMINAL = {"minipc/al_apagar.py", "minipc/alerta_discord.py", "minipc/seguridad.sh", "minipc/instalar-respaldos.sh"}
 SIN_TRADUCIR = {
     # lo que imprime `BlockDeck --servidor` / `--codigo` en la terminal
     "Contraseña de Linux (solo para instalar el acceso con código): ",

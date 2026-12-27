@@ -7,6 +7,7 @@ import subprocess
 import sys
 import tarfile
 import tempfile
+import time
 import unittest
 
 MINIPC = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -125,6 +126,15 @@ class PruebaRestaurarSh(unittest.TestCase):
         apartados = sorted(self.apartados())
         self.assertEqual([a.split("-antes-")[0] for a in apartados], ["Mi mundo", "Mi mundo_nether"])
         self.assertNotIn("20200101", " ".join(apartados))
+
+    def test_restaurar_dos_veces_no_pierde_el_mundo_de_verdad(self):
+        for _ in range(2):
+            codigo, salida = self.restaurar()
+            self.assertEqual(codigo, 0, salida)
+            time.sleep(1.1)          # la fecha del nombre va por segundos
+        guardados = sorted(self.apartados())
+        self.assertEqual(len(guardados), 2)
+        self.assertEqual(self.leer("minecraft-server", guardados[0], "level.dat"), "de ahora")
 
     def test_con_un_respaldo_en_curso_no_toca_nada(self):
         codigo, salida = self.restaurar(OCUPADO="1")
