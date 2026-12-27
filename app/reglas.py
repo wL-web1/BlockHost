@@ -169,7 +169,7 @@ REGLAS = [
           lambda m: ("El servidor se trabó", "Minecraft dejó de responder por mucho tiempo y se cerró solo. Suele ser un mod con problemas, una zona con demasiadas cosas (granjas, animales) o poca RAM.", None)),
     Regla("no_lista", EJECUCION, "info", anclas("You are not white"),
           re.compile(QUIEN + r"You are not white-?listed"),
-          lambda m: (f"{m.group(1)} intentó entrar y no está en la lista blanca", f"Si es tu amigo, déjalo entrar.",
+          lambda m: (f"{m.group(1)} intentó entrar y no está en la lista blanca", "Si es tu amigo, déjalo entrar.",
                 {"accion": {"tipo": "whitelist", "op": "add", "nombre": m.group(1)}, "texto": f"Dejar entrar a {m.group(1)}"}), varias=True),
     Regla("version_distinta", EJECUCION, "info", anclas("Outdated ", "Incompatible client"),
           re.compile(QUIEN + r"lost connection: (?:Outdated (client|server)|Incompatible client)[^\n]*"),
