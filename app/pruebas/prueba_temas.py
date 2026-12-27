@@ -44,7 +44,7 @@ def tema(**cambios):
 
 
 MALOS = {
-    "no es un objeto": [], "de otro programa": {"hola": 1}, "otra version": tema(version=4), "version con truco": tema(version=True), "sin nombre": tema(nombre=None), "nombre vacio": tema(nombre="  "),
+    "no es un objeto": [], "de otro programa": {"hola": 1}, "otra version": tema(version=5), "version con truco": tema(version=True), "sin nombre": tema(nombre=None), "nombre vacio": tema(nombre="  "),
     "nombre enorme": tema(nombre="x" * 41), "nombre con salto": tema(nombre="a\nb"), "nombre al reves": tema(nombre="tema\u202egnp.exe"), "autor raro": tema(autor=7),
     "css crudo": tema(css="body{display:none}"), "css en los gustos": tema(gustos={"css": "*{}"}), "css en un color": tema(gustos={"colores": {"oscuro": {"fondo": "red;} body{display:none"}}}),
     "url en un color": tema(gustos={"color": "url(http://x)"}), "rol inventado": tema(gustos={"colores": {"oscuro": {"--sup": "#ffffff"}}}), "tema inventado": tema(gustos={"colores": {"azul": {}}}),
@@ -404,10 +404,12 @@ class PruebaMismaLista(ConTemas):
     def test_lo_nuevo_es_de_verdad_nuevo_y_existe(self):
         """`nuevo` decide la version del archivo: si le falta una clave, una PC con la 1.8 rechazaria el tema sin decir por que."""
         de_la_18 = {"menuLugar": 3, "menuNombres": 3, "fondo": 6, "botonForma": 3, "botonEsquinas": 4, "tarjeta": 4, "iconos": 3, "tipo": 3, "esquinas": 2, "ancho": 2}
-        nuevo = gustos.LISTA["nuevo"]
-        self.assertEqual(sorted(nuevo["claves"]), sorted({*gustos.OPCIONES, *gustos.DESLIZADORES, "partesOcultas"} - set(de_la_18)))
+        nuevo, de_la_112 = gustos.LISTA["nuevo"], ["dibujo"]
+        self.assertEqual([str(v) for v in gustos.VERSIONES[1:]], list(nuevo))
+        self.assertEqual(sorted(nuevo["3"]["claves"]), sorted({*gustos.OPCIONES, *gustos.DESLIZADORES, "partesOcultas"} - set(de_la_18) - set(de_la_112)))
+        self.assertEqual(nuevo["4"], {"claves": de_la_112, "valores": {}})          # las de la 1.9 a la 1.11 rechazan una clave que no conocen
         for clave, cuantas in de_la_18.items():
-            self.assertEqual(list(gustos.OPCIONES[clave][cuantas:]), nuevo["valores"].get(clave, []), clave)
+            self.assertEqual(list(gustos.OPCIONES[clave][cuantas:]), nuevo["3"]["valores"].get(clave, []), clave)
 
 
 if __name__ == "__main__":
