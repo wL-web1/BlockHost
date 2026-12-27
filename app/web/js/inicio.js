@@ -145,12 +145,20 @@ definir("inicio", {
     if (viejo("jugHora", 30000)) api("/api/jugadores").then(j => { ultimosJugadores = j; luego(); }).catch(() => {}).then(() => this.leida("jugadores"));
     if (viejo("respHora", 300000)) api("/api/respaldos").then(rs => { guardarInfoRespaldos(rs); luego(); TarjetasNuevas.pintar(); }).catch(() => {}).then(() => this.leida("respaldos"));
   },
+  // si ya se esta revisando, es la misma: quien la pide espera a que conteste
+  leerDiag() {
+    if (this.diagEnCurso) return this.diagEnCurso;
+    this.diagHora = Date.now();
+    return this.diagEnCurso = api("/api/diagnostico").then(d => { this.d = d; this.pintarDiag(); }).finally(() => { this.diagEnCurso = null; });
+  },
   async revisar(manual) {
-    if (this.diagCargando) return;
-    this.diagCargando = true; this.diagHora = Date.now();
-    try { this.d = await api("/api/diagnostico"); this.pintarDiag(); if (manual && !this.visibles().length) aviso("No encontré problemas. Todo se ve bien."); }
+    try { await this.leerDiag(); if (manual && !this.visibles().length) aviso("No encontré problemas. Todo se ve bien."); }
     catch (e) { if (manual) aviso(e.message, "mal"); }
-    finally { this.diagCargando = false; }
+  },
+  // el informe para pedir ayuda, o false si no se pudo leer (y ya se dijo): uno vacio parece bueno y no sirve
+  async hayInforme() {
+    try { if (!this.d) await this.leerDiag(); return true; }
+    catch (e) { aviso(e.message, "mal"); return false; }
   },
   visibles() {
     const ocultos = JSON.parse(sessionStorage.getItem("diagOcultos") || "[]");
@@ -198,12 +206,12 @@ definir("inicio", {
       "", tr("Registro (sin IPs ni contraseñas):"), "```", d.registro || tr("(vacío)"), "```"].join("\n");
   },
   async copiarAyuda() {
-    if (!this.d) await this.revisar(false);
+    if (!await this.hayInforme()) return false;
     return alPortapapeles(this.textoAyuda(), "Copiado. Pégalo en Discord o donde pidas ayuda. Ya no tiene IPs ni contraseñas.");
   },
   async verRegistro() {
-    if (!this.d) await this.revisar(false);
-    const d = this.d || {};
+    if (!await this.hayInforme()) return;
+    const d = this.d;
     modal([orbe("registro"), "Registro del servidor"], el("div", { class: "columna" },
       el("p", { class: "muted peq" }, (d.crash ? `Incluye el informe del cierre ${d.crash}. ` : "") + "Ya no tiene IPs, contraseñas ni nombres de tus carpetas."),
       el("pre", { class: "registro-diag", tabindex: "0", role: "group", "aria-label": "Registro" }, d.registro || "(vacío)")),

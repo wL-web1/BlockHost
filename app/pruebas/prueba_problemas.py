@@ -36,6 +36,59 @@ class ConTarjeta(pi.ConNavegador):
         g.p.locator("#modal .botones .btn:last-child").click()
 
 
+class ElInforme(ConTarjeta):
+    """Copiar para pedir ayuda y Ver registro nunca dan un informe vacio: esperan a la revision que ya corre, y si falla lo dicen."""
+    # como recien abierta: todavia no hay informe, la revision ya va en camino y contesta cuando la prueba quiere
+    RECIEN = """() => {
+      const ini = PAGINAS.inicio, real = window.fetch.bind(window);
+      window.__copiado = []; window.__pedidas = 0;
+      navigator.clipboard.writeText = async t => { window.__copiado.push(t); };
+      const puerta = new Promise(r => { window.__contestar = r; });
+      window.fetch = async (u, ...a) => { if (String(u).includes('/api/diagnostico')) { window.__pedidas++; await puerta; } return real(u, ...a); };
+      ini.d = null; ini.revisar(false);
+    }"""
+
+    def recien(self, falla=False):
+        p, g = self.abrir(CHUNKY)
+        if falla:
+            p.fallar("/api/diagnostico", texto="La PC no contesta")
+            g.esperados.add("/api/diagnostico")
+        g.p.evaluate(self.RECIEN)
+        return g
+
+    def pedir(self, g, que):
+        g.p.evaluate("que => { window.__listo = false; PAGINAS.inicio[que]().then(() => { window.__listo = true; }); }", que)
+        g.p.wait_for_timeout(200)
+        antes = g.p.evaluate("[window.__listo, window.__copiado.length, document.querySelectorAll('.registro-diag').length]")
+        g.p.evaluate("window.__contestar()")
+        g.quieta()
+        self.assertEqual(antes, [False, 0, 0])          # mientras no contesta no copia ni ensena nada
+
+    def test_copiar_espera_la_revision_que_ya_corre(self):
+        g = self.recien()
+        self.pedir(g, "copiarAyuda")
+        self.assertEqual(g.p.evaluate("[window.__pedidas, window.__copiado.length]"), [1, 1])
+        self.assertIn("chunky", g.p.evaluate("window.__copiado[0]").lower())
+        self.assertNotIn("(vacío)", g.p.evaluate("window.__copiado[0]"))
+
+    def test_ver_registro_espera_la_revision_que_ya_corre(self):
+        g = self.recien()
+        self.pedir(g, "verRegistro")
+        self.assertIn("chunky", g.p.locator(".registro-diag").inner_text().lower())
+
+    def no_pudo(self, que):
+        g = self.recien(falla=True)
+        self.pedir(g, que)
+        g.p.locator(".aviso.mal", has_text="La PC no contesta").wait_for()
+        self.assertEqual(g.p.evaluate("[window.__copiado.length, document.querySelectorAll('.registro-diag').length]"), [0, 0])
+
+    def test_si_no_se_pudo_revisar_no_copia_y_lo_dice(self):
+        self.no_pudo("copiarAyuda")
+
+    def test_si_no_se_pudo_revisar_no_ensena_un_registro_vacio(self):
+        self.no_pudo("verRegistro")
+
+
 class LaTarjeta(ConTarjeta):
     def test_una_causa_principal_y_lo_demas_plegado(self):
         p, g = self.abrir(DOS + NO_ENTRA)
