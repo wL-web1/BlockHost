@@ -72,11 +72,23 @@ class PruebaNoEsperaDeMas(unittest.TestCase):
         self.assertEqual((r["en_linea"], set(r)), (False, {"en_linea", "error"}))
         self.assertLess(s, 1.5)
 
-    def test_la_consola_apagada_tambien(self):
+    def test_leer_de_la_consola_apagada_tambien(self):
         def entrar():
             with self.assertRaises(OSError):
-                novamc.Rcon(self.puerto, "clave")
+                novamc.Rcon(self.puerto, "clave", solo_leer=True)
         self.assertLess(self._tarda(entrar)[1], 1.5)
+
+    def test_una_orden_espera_a_que_la_consola_abra(self):
+        """Apagar justo mientras arranca: si "stop" no entra, el servidor se acaba cerrando a la fuerza."""
+        vistos = []
+
+        def conectar(direccion, timeout=None):
+            vistos.append(timeout)
+            raise OSError("no")
+        with mock.patch.object(novamc.socket, "create_connection", side_effect=conectar), \
+                mock.patch.object(novamc, "_props_servidor", return_value={"enable-rcon": "true", "rcon.password": "x"}), self.assertRaises(OSError):
+            novamc.ejecutar_rcon("stop")
+        self.assertEqual(vistos, [5])
 
     def test_uno_lento_sigue_en_linea(self):
         """Tarda mas en contestar de lo que se espera para conectar: guardar el mundo no es estar apagado."""

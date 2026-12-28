@@ -373,8 +373,8 @@ CONECTAR_AQUI_S = 0.5
 
 
 def _conectar(host, puerto, timeout):
-    """Windows insiste 2 s antes de decir que un puerto de esta PC esta cerrado. Conectar lo hace el sistema, no
-    Minecraft: aunque el servidor este lento es inmediato. Para contestar si se le da su tiempo entero."""
+    """Solo para leer como esta. Windows insiste 2 s antes de decir que un puerto de esta PC esta cerrado. Conectar lo hace
+    el sistema, no Minecraft: aunque el servidor este lento es inmediato. Para contestar si se le da su tiempo entero."""
     s = socket.create_connection((host, puerto), timeout=min(timeout, CONECTAR_AQUI_S) if host in DE_ESTA_PC else timeout)
     s.settimeout(timeout)
     return s
@@ -735,8 +735,10 @@ def tendencia(horas):
 # ---------------------------------------------------------------- jugadores (RCON + archivos del mundo)
 class Rcon:
     """Cliente RCON minimo (consola remota de Minecraft)."""
-    def __init__(self, puerto, clave, host="127.0.0.1", timeout=5):
-        self.s = _conectar(host, puerto, timeout)
+    def __init__(self, puerto, clave, host="127.0.0.1", timeout=5, solo_leer=False):
+        # una orden espera lo que haga falta: si "stop" llega justo cuando el servidor abre su consola, tiene que entrar.
+        # Sin eso no se apaga solo y se acaba cerrando a la fuerza
+        self.s = _conectar(host, puerto, timeout) if solo_leer else socket.create_connection((host, puerto), timeout=timeout)
         self._id = 0
         try:
             if self._pedir(3, clave) == -1:
@@ -804,11 +806,11 @@ def puerto_bedrock():
         return None
 
 
-def conectar_rcon():
+def conectar_rcon(solo_leer=False):
     p = _props_servidor()
     if p.get("enable-rcon") != "true" or not p.get("rcon.password"):
         raise RuntimeError("La consola (RCON) está apagada en server.properties")
-    return Rcon(perfil.puerto_rcon(p), p["rcon.password"])
+    return Rcon(perfil.puerto_rcon(p), p["rcon.password"], solo_leer=solo_leer)
 
 
 RE_NUM = r"(-?[\d.]+)[dfbsL]?"
@@ -916,7 +918,7 @@ def estadisticas_jugadores():
 def info_jugadores():
     res = {"fecha": datetime.now().isoformat(timespec="seconds")}
     try:
-        rcon = conectar_rcon()
+        rcon = conectar_rcon(solo_leer=True)
     except Exception as e:
         res["rcon_error"] = str(e)
         rcon = None
