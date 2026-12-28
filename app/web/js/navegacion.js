@@ -29,8 +29,9 @@ const Vistas = {
   },
   // salio con lo reciente: si el servidor ya dice otra cosa, se pinta otra vez
   async alDia(usadas, turno) {
-    const cambio = await Recientes.cambiaron(usadas).catch(() => true);          // si no contesto, programar() lo dice
-    if (cambio && turno === this.turno) Recientes.prestar(new Set(), programar);
+    const cambio = await Recientes.cambiaron(usadas).catch(() => null);
+    if (cambio === false || turno !== this.turno) return;
+    if (cambio) Recientes.prestar(new Set(), programar); else programar();          // no contesto: se pregunta sin lo reciente, y ahi sale el aviso
   }
 };
 // pone a la vista la seccion de ahora y la parte de ella que toca

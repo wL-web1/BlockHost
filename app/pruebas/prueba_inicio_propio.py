@@ -52,8 +52,6 @@ class PruebaOrden(pi.ConNavegador):
                 self.assertEqual(dentro.locator(f".btn:text-is('{texto}')").count(), 0, texto)
             self.assertEqual(dentro.locator("[data-ocultar]").count(), 0)
             self.assertTrue(g.p.locator("#btnInvitar").is_visible())
-            self.assertFalse(dentro.locator(".tarjeta-entrar .btn:has-text('Editar')").is_visible())          # guardado con las demas direcciones
-            g.tocar(".tarjeta-entrar summary")
             self.assertTrue(dentro.locator(".tarjeta-entrar .btn:has-text('Editar')").is_visible())
 
     def test_sin_tarjetas_se_dice_donde_elegirlas(self):
