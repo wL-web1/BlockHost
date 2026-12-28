@@ -92,7 +92,6 @@ SEMILLA_OK = re.compile(r"^-?[A-Za-z0-9_ ]{0,40}\Z")
 TIPOS_MUNDO = ("normal", "plano", "grandes", "amplificado")
 CATEGORIAS_MODS = ("optimization", "utility", "management", "game-mechanics", "adventure", "worldgen",
                    "storage", "technology", "magic", "social", "decoration", "equipment", "food", "mobs", "economy", "minigame", "transportation")
-GM = "python3 ~/BlockHost/mundos_mods.py"
 AJUSTES_OK = {"motd", "difficulty", "gamemode", "force-gamemode", "pvp", "allow-flight", "hardcore", "allow-nether",
               "enable-command-block", "spawn-monsters", "spawn-animals", "spawn-npcs", "max-players",
               "spawn-protection", "view-distance", "simulation-distance", "player-idle-timeout",

@@ -56,7 +56,6 @@ RE_ERROR = re.compile(r"ERROR|Exception|Caused by|FATAL|OutOfMemory")
 RE_IPV4 = re.compile(r"\b(\d{1,3})\.(\d{1,3})\.\d{1,3}\.\d{1,3}\b")
 
 MSG_PRUEBA = "Este canal recibirá un aviso si el servidor se cae."
-MSG_CAIDA = "Minecraft se cerró solo."
 MSG_FRENO = "Se cayó varias veces seguidas y se quedó apagado."
 COLOR_CAIDA = 0xE5484D
 COLOR_PRUEBA = 0x30A46C

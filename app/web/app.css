@@ -792,7 +792,6 @@ body:not([data-en-grande=estado], [data-sin~=nombre]) .srv-estado { font-size: v
 /* si la ventana es mas alta que la pantalla, sus botones se quedan abajo, a la vista y con su margen */
 .modal > .botones { position: sticky; bottom: calc(-1 * var(--e-6)); z-index: 2; margin-bottom: calc(-1 * var(--e-6)); padding: var(--e-3) 0 var(--e-6); margin-top: calc(-1 * var(--e-2)); background: var(--sup); }
 .modal:has(> .botones) { scroll-padding-bottom: calc(var(--h-grande) + var(--e-6) + var(--e-3)); }
-.modal .botones .a-la-izq { margin-right: auto; }          /* "Como venía" y parecidos: lejos de lo principal */
 .modal .mono { background: var(--sup2); padding: 10px var(--e-3); border-radius: var(--r-ctl); overflow-wrap: anywhere; }
 
 /* avisos: abajo a la derecha; el icono dice si salio bien o mal. La esquina los apila con .banner-act para que ninguno tape a otro */
@@ -1225,8 +1224,8 @@ body { display: flex; flex-direction: column; }
 .ctl-boton .ctl-etq .muted { white-space: normal; }
 /* categorias de Ajustes: crecen con el texto en vez de cortarlo */
 .categorias { grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)); }
-#pag-ajustes .categorias, #pag-servidor .categorias { display: flex; flex-wrap: wrap; }
-#pag-ajustes .categoria, #pag-servidor .categoria { flex: 1 1 min(100%, 380px); }
+#pag-ajustes .categorias { display: flex; flex-wrap: wrap; }
+#pag-ajustes .categoria { flex: 1 1 min(100%, 380px); }
 .categoria { height: auto; min-height: 64px; padding-top: var(--e-3); padding-bottom: var(--e-3); }
 /* "Como entrar": nombre y nota arriba de la direccion cuando la tarjeta es angosta */
 .fila-dir { flex-wrap: wrap; row-gap: var(--e-2); }
