@@ -68,7 +68,7 @@ class PruebaVacias(pi.ConNavegador):
 class PruebaInicio(pi.ConNavegador):
     def test_primero_tu_servidor_y_luego_como_va_la_pc(self):
         with Panel() as p, self.navegador.abrir(p) as g:
-            alto = {k: g.p.locator(s).first.bounding_box()["y"] for k, s in (("servidor", ".hero"), ("entrar", ".dir-principal"), ("datos", "#pag-inicio .stat"),
+            alto = {k: g.p.locator(s).first.bounding_box()["y"] for k, s in (("servidor", ".hero"), ("entrar", ".tarjeta-entrar .lista-dirs"), ("datos", "#pag-inicio .stat"),
                                                                       ("rapido", "[data-pieza='inicio/respaldar']"))}
             self.assertEqual(sorted(alto, key=alto.get), ["servidor", "entrar", "datos", "rapido"])
             self.assertEqual(g.p.locator("#pag-inicio .stat:visible").count(), 3)
@@ -77,7 +77,7 @@ class PruebaInicio(pi.ConNavegador):
     def test_un_problema_grave_va_arriba_y_un_dato_suelto_abajo(self):
         for servidor, arriba in (("apagado", True), ("prendido", False)):
             with self.subTest(servidor=servidor), Panel(servidor=servidor) as p, self.navegador.abrir(p) as g:
-                aviso, entrar = (g.p.locator(s).bounding_box()["y"] for s in ("#pag-inicio .diag", ".dir-principal"))
+                aviso, entrar = (g.p.locator(s).bounding_box()["y"] for s in ("#pag-inicio .diag", ".tarjeta-entrar .lista-dirs"))
                 self.assertEqual(aviso < entrar, arriba)
 
     def test_quien_solo_mira_no_ve_botones_que_no_puede_usar(self):

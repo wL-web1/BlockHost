@@ -100,7 +100,7 @@ class PruebaTarjetas(pi.ConNavegador):
                 g.p.reload()
             g.p.evaluate("irA('inicio')")
             g.p.locator(".hero").wait_for()
-            self.assertEqual(g.p.locator(".dir-principal:visible, #pag-inicio .stat:visible").count(), 0)          # siguen quitadas
+            self.assertEqual(g.p.locator(".tarjeta-entrar .lista-dirs:visible, #pag-inicio .stat:visible").count(), 0)          # siguen quitadas
             g.p.evaluate("irA('ajustes/tarjetas')")
             g.tocar("[data-agregar=inicio]")
             self.assertEqual(g.p.locator("[data-pieza-nueva=ayudantes]:visible").count(), 0)     # esta PC no da codigos: no se ofrece
@@ -108,7 +108,7 @@ class PruebaTarjetas(pi.ConNavegador):
                 g.tocar(f"[data-pieza-nueva={pieza}]")
             g.tocar("#modal .botones .btn")
             g.p.evaluate("irA('inicio')")
-            self.assertTrue(g.p.locator(".dir-principal").is_visible())
+            self.assertTrue(g.p.locator(".tarjeta-entrar .lista-dirs").is_visible())
             self.assertEqual(medidas.count(), 4)
             g.p.evaluate("TarjetasNuevas.leidas = {}; TarjetasNuevas.cargar()")
             g.p.locator(".inicio-tarjetas .tarjeta:has(h2:text-is('Mundo')) .dato-grande").wait_for()

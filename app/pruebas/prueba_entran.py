@@ -23,10 +23,21 @@ class PruebaEntran(pi.ConNavegador):
     def test_se_copia_de_un_toque_la_que_se_comparte(self):
         with Panel() as p, self.navegador.abrir(p) as g:
             g.p.evaluate("navigator.clipboard.writeText = t => { window.copiado = t; return Promise.resolve(); }")
+            g.tocar(".tarjeta-entrar .fila-dir:first-child .btn")
+            self.assertEqual(g.p.evaluate("copiado"), "los-primos.gl.joinmc.link")
+            g.p.evaluate("window.copiado = null; Gustos.poner({ comoEntrar: 'grande' })")
             g.tocar(".copiar-ip")
             self.assertEqual(g.p.evaluate("copiado"), g.p.locator(".dir-principal .dir-valor").inner_text())
             self.assertFalse(g.p.locator(".tarjeta-entrar .lista-dirs").is_visible())          # las demas, plegadas
             self.assertEqual(g.problemas(), [])
+
+    def test_el_recorrido_ensena_como_entrar_en_las_dos_formas(self):
+        """Una parada que no se encuentra se salta sin avisar."""
+        with Panel() as p, self.navegador.abrir(p) as g:
+            for como in ("lista", "grande"):
+                with self.subTest(como):
+                    g.p.evaluate("c => Gustos.poner({ comoEntrar: c })", como)
+                    self.assertTrue(g.p.evaluate("PARADAS.some(([donde, titulo]) => titulo === 'Cómo entrar' && !!visible(donde))"))
 
     def test_ya_pueden_solo_si_la_prueba_contesto(self):
         with Panel() as p, self.navegador.abrir(p) as g:

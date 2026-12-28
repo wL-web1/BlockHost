@@ -184,6 +184,13 @@ DOS_FALTAN = FALTA.format("Chunky", "chunky") + "Mod 'Lithium' (lithium) 0.14.3 
 JAVA_VIEJA = ("java.lang.UnsupportedClassVersionError: net/minecraft/bundler/Main has been compiled by a more recent version of the Java Runtime (class file version 65.0), "
               "this version of the Java Runtime only recognizes class file versions up to 61.0")
 NADIE_SABE = {**S.sin_causa("Description: Exception in server tick loop")}
+
+
+def una_en_grande(g):
+    """Personalizar > Inicio > Direcciones: solo la que se comparte, con las demas plegadas."""
+    g.p.evaluate("Gustos.poner({ comoEntrar: 'grande' })")
+
+
 PANTALLAS = (
     # ---- la entrada
     Pantalla("entrada", "entrada-pregunta", "#bvPregunta", modo="entrada", angosta=True),
@@ -204,14 +211,14 @@ PANTALLAS = (
     Pantalla("entrada", "entrada-pc-dormida", "#cajaConectar .orbe.morado", ".bv-entrar", modo="entrada", guardados=("dormida",)),
     Pantalla("entrada", "entrada-peligro", "#cajaConectar .alerta.CRITICO", ".bv-entrar", modo="entrada", guardados=("huella",)),
     # ---- Inicio y lo que se abre desde cualquier parte
-    Pantalla("inicio", "inicio", ".dir-principal", angosta=True),
-    Pantalla("inicio", "inicio-mas-direcciones", ".lista-dirs", ".tarjeta-entrar summary", angosta=True),
+    Pantalla("inicio", "inicio", ".tarjeta-entrar .lista-dirs", angosta=True),
+    Pantalla("inicio", "inicio-mas-direcciones", ".lista-dirs", una_en_grande, ".tarjeta-entrar summary", angosta=True),
     Pantalla("inicio", "inicio-opciones", "#modal .ctl-boton", ".hero-acciones .btn:first-child", angosta=True),
     Pantalla("inicio", "inicio-no-pueden-entrar", ".entran .pill.critico", no_contesta, angosta=True),
     Pantalla("inicio", "inicio-de-antes", ".tira-respaldo", piezas(**DE_ANTES), angosta=True),
     Pantalla("inicio", "inicio-apagado", ".diag.grave", servidor="apagado"),
     Pantalla("inicio", "inicio-vacio", ".pasos", vacio=True, angosta=True),
-    Pantalla("inicio", "inicio-linux", ".dir-principal", modo="remoto"),
+    Pantalla("inicio", "inicio-linux", ".tarjeta-entrar .lista-dirs", modo="remoto"),
     Pantalla("inicio", "inicio-tarjetas-nuevas", ".inicio-tarjetas .dato-grande", piezas(inicio=[["respaldo", 2], ["mundo", 2], ["ayudantes", 2], ["ir-consola", 1], ["cpu", 2], ["ir-mundo", 2]]), modo="agente"),
     Pantalla("inicio", "inicio-sin-tarjetas", ".inicio-solo .btn", piezas(inicio=[]), angosta=True),
     Pantalla("inicio", "inicio-por-dormirse", "#franja .btn", modo="local", dormir_en=350),
@@ -219,11 +226,11 @@ PANTALLAS = (
     Pantalla("inicio", "buscador-nada", ".buscador-lista .btn", "#buscarTodo", ("#modal .buscador input", "zzqq")),
     Pantalla("inicio", "inicio-quieren", "#bannerQuieren", quieren=("Leo_22", ".Mateo2011x", "NombreMuyLargo17", "Bot_1", "Bot_2"), angosta=True),
     Pantalla("inicio", "inicio-dormido", ".nota-dormido", modo="local", servidor="durmiendo"),
-    Pantalla("inicio", "inicio-con-codigo", ".dir-principal", modo="agente"),
+    Pantalla("inicio", "inicio-con-codigo", ".tarjeta-entrar .lista-dirs", modo="agente"),
     Pantalla("inicio", "inicio-pendientes", ".pend-caja", pendientes=PENDIENTES, actualizacion="lista", angosta=True),
     Pantalla("inicio", "inicio-fabric", "#pag-inicio [data-version] .alerta", fabric_viejo=True, angosta=True),
     Pantalla("inicio", "inicio-version-nueva", "#verApp.hay-nueva", actualizacion="manual"),
-    Pantalla("inicio", "inicio-direcciones", ".editor-dirs", ".tarjeta-entrar summary", ".tarjeta-entrar .pie-cat .btn"),
+    Pantalla("inicio", "inicio-direcciones", ".editor-dirs", ".tarjeta-entrar .pie-cat .btn"),
     Pantalla("inicio", "inicio-botones", ".botones-propios", botones=BOTONES, angosta=True),
     Pantalla("inicio", "inicio-registro", ".registro-diag", ".hero-acciones .btn.gris", "#modal .ctl-boton:nth-last-child(2)"),
     Pantalla("inicio", "inicio-cayo", "#pag-inicio .diag.grave", servidor="caido", angosta=True),
