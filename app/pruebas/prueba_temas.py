@@ -44,7 +44,7 @@ def tema(**cambios):
 
 
 MALOS = {
-    "no es un objeto": [], "de otro programa": {"hola": 1}, "otra version": tema(version=5), "version con truco": tema(version=True), "sin nombre": tema(nombre=None), "nombre vacio": tema(nombre="  "),
+    "no es un objeto": [], "de otro programa": {"hola": 1}, "otra version": tema(version=99), "version con truco": tema(version=True), "sin nombre": tema(nombre=None), "nombre vacio": tema(nombre="  "),
     "nombre que no se ve": tema(nombre="\u3164"), "nombre enorme": tema(nombre="x" * 41), "nombre con salto": tema(nombre="a\nb"), "nombre al reves": tema(nombre="tema\u202egnp.exe"), "autor raro": tema(autor=7),
     "css crudo": tema(css="body{display:none}"), "css en los gustos": tema(gustos={"css": "*{}"}), "css en un color": tema(gustos={"colores": {"oscuro": {"fondo": "red;} body{display:none"}}}),
     "url en un color": tema(gustos={"color": "url(http://x)"}), "rol inventado": tema(gustos={"colores": {"oscuro": {"--sup": "#ffffff"}}}), "tema inventado": tema(gustos={"colores": {"azul": {}}}),

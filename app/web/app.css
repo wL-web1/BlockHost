@@ -1234,6 +1234,7 @@ body { display: flex; flex-direction: column; }
 .fila-dir { flex-wrap: wrap; row-gap: var(--e-2); }
 .dir-txt { flex: 1 1 120px; gap: 2px; }
 .dir-valor { max-width: 100%; flex: 0 1 auto; margin-left: auto; }
+@media (max-width: 560px) { .fila-dir > .dir-txt { flex-basis: 100%; } .fila-dir > .dir-valor { flex: 1 1 0; margin-left: 0; white-space: normal; overflow-wrap: anywhere; } }
 /* alertas, filas con icono y filas clave/valor: los botones bajan antes de apretar el texto */
 .alerta { flex-wrap: wrap; row-gap: var(--e-2); }
 .alerta .texto { flex: 1 1 260px; }
