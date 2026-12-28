@@ -7,6 +7,8 @@ import time
 
 import psutil
 
+from foto_windows import foto
+
 # cerrarlos apaga o rompe Windows
 DE_WINDOWS = {"system", "registry", "smss.exe", "csrss.exe", "wininit.exe", "winlogon.exe",
               "services.exe", "lsass.exe", "lsaiso.exe", "svchost.exe", "dwm.exe", "fontdrvhost.exe"}
@@ -22,12 +24,21 @@ def _turno(clase):
             p.HIGH_PRIORITY_CLASS: -10, p.REALTIME_PRIORITY_CLASS: -20}.get(clase, 0)
 
 
-def _leer(p):
+DE_UNO = ["pid", "name", "username", "nice", "create_time", "cmdline"]
+DE_LA_FOTO = ["ppid", "status", "cpu_times", "memory_info", "num_threads", "io_counters", "num_handles"]
+
+
+def _leer(p, todos):
     try:
-        d = p.as_dict(["pid", "ppid", "name", "username", "status", "cpu_times", "memory_info", "num_threads", "nice", "io_counters", "create_time", "cmdline", "num_handles"], ad_value=None)
+        d = p.as_dict(DE_UNO + ([] if p.pid in todos else DE_LA_FOTO), ad_value=None)
     except psutil.NoSuchProcess:          # se cerro mientras se miraba
         return None
-    return d if d["name"] else None
+    return {**d, **todos.get(p.pid, {})} if d["name"] else None
+
+
+def _leer_todos():
+    todos = foto()
+    return [d for d in (_leer(p, todos) for p in psutil.process_iter()) if d]
 
 
 def _cuenta(d, ahora):
@@ -55,11 +66,11 @@ def lista_procesos(memoria, intervalo=0.5):
     """Lo mismo que `novamc.py --procesos` en Linux. El uso de CPU es desde la vez anterior."""
     global _ANTES
     if not _ANTES or time.monotonic() - min(a[3] for a in _ANTES.values()) > 60:
-        _ANTES = {d["pid"]: _cuenta(d, time.monotonic()) for d in map(_leer, psutil.process_iter()) if d}
+        _ANTES = {d["pid"]: _cuenta(d, time.monotonic()) for d in _leer_todos()}
         psutil.cpu_percent(percpu=True)
         time.sleep(intervalo)
     nucleos = psutil.cpu_percent(percpu=True)
-    fichas = [_ficha(d, time.monotonic(), len(nucleos) or 1, memoria["total_mb"] or 1) for d in map(_leer, psutil.process_iter()) if d and d["pid"]]
+    fichas = [_ficha(d, time.monotonic(), len(nucleos) or 1, memoria["total_mb"] or 1) for d in _leer_todos() if d["pid"]]
     _ANTES = {f["pid"]: actual for f, actual in fichas}
     lista = [f for f, _ in fichas]
     hijos = {}
