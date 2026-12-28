@@ -615,9 +615,12 @@ body:not([data-estilo=cielo]) .hero { padding: 0; background: none; border: 0; }
 .hero { --luz: transparent; }
 .hero[data-luz=linea] { --luz: var(--ok); } .hero:is([data-luz=lento], [data-luz=iniciando], [data-luz=despertando]) { --luz: var(--aviso); }
 .hero[data-luz=durmiendo] { --luz: var(--dormido); } .hero[data-luz=caido] { --luz: var(--peligro); }
-.foto-srv { position: relative; display: block; width: 60px; height: 60px; flex: none; margin: var(--e-1); }
+/* de que tamaño: Personalizar > Inicio */
+.hero { --foto: 96px; } [data-foto-tamano=enorme] .hero { --foto: 128px; } [data-foto-tamano=chica] .hero { --foto: 60px; }
+.hero-mineral > .mineral { width: var(--foto); height: var(--foto); }
+.foto-srv { position: relative; display: block; width: var(--foto); height: var(--foto); flex: none; margin: var(--e-1); }
 .foto-srv::before { content: ""; position: absolute; inset: 0; border-radius: var(--r-item); box-shadow: 0 0 0 2px var(--luz), 0 0 18px 2px color-mix(in srgb, var(--luz) 55%, transparent); }
-.foto-srv img { position: relative; display: block; width: 60px; height: 60px; border-radius: var(--r-item); background: var(--sup2); image-rendering: pixelated; }
+.foto-srv img { position: relative; display: block; width: 100%; height: 100%; border-radius: var(--r-item); background: var(--sup2); image-rendering: pixelated; }
 .hero:is([data-luz=apagado], [data-luz=sinconexion]) .foto-srv img { filter: grayscale(1); opacity: .6; }
 @media (prefers-reduced-motion: no-preference) { .hero:is([data-luz=iniciando], [data-luz=despertando]) .foto-srv::before { animation: veta-late var(--senal) ease-in-out infinite alternate; } }
 body:not([data-estilo=cielo]) .hero { overflow: visible; }          /* la luz se sale un poco de su caja */
@@ -1646,7 +1649,7 @@ body:is([data-medidas=barra], [data-medidas=juntas]) #pag-inicio .stat .barritas
 body:is([data-encabezado=botones], [data-encabezado=nombre]) .hero-acciones .grupo-btn { gap: var(--e-2); }
 [data-encabezado=nombre] .hero-mineral { display: none; }
 [data-encabezado=nombre] .hero-txt { gap: var(--e-2); }
-[data-encabezado=nombre] .hero .srv-img { width: 48px; height: 48px; border-radius: var(--r-item); }
+[data-encabezado=nombre] .hero .srv-img { width: calc(var(--foto) * .8); height: calc(var(--foto) * .8); border-radius: var(--r-item); }
 [data-encabezado=nombre]:not([data-dibujo=mineral]) .hero .srv-img { margin: var(--e-1); box-shadow: 0 0 0 2px var(--luz), 0 0 18px 2px color-mix(in srgb, var(--luz) 55%, transparent); }
 [data-encabezado=nombre] .srv-nombre-fila { gap: var(--e-4); }
 [data-encabezado=nombre] .srv-nombre { font-size: var(--t-30); font-weight: var(--p-negrita); color: var(--texto); letter-spacing: -.02em; line-height: var(--i-titulo); }

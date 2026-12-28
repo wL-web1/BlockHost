@@ -60,6 +60,7 @@ IDIOMAS.agregar("en", {
   "Botón Ver mundos": "View worlds button",
   "Botón Ver ayudantes": "View helpers button",
   "Tu foto con luz": "Your picture with a glow",
+  "Tamaño de la foto": "Picture size",
   "Bloque de mineral": "Ore block",
   "Qué va en grande": "What goes in large",
   "El nombre": "The name",

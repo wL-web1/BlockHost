@@ -435,7 +435,8 @@ class PruebaMismaLista(ConTemas):
         de_la_18 = {"menuLugar": 3, "menuNombres": 3, "fondo": 6, "botonForma": 3, "botonEsquinas": 4, "tarjeta": 4, "iconos": 3, "tipo": 3, "esquinas": 2, "ancho": 2}
         nuevo, de_la_112 = gustos.LISTA["nuevo"], ["dibujo", "enGrande", "versionLugar", "tipoNumeros", "imagenModo", "dibujosVacios", "avatares", "cieloColores", "modo", "velo"]
         self.assertEqual([str(v) for v in gustos.VERSIONES[1:]], list(nuevo))
-        self.assertEqual(sorted(nuevo["3"]["claves"]), sorted({*gustos.OPCIONES, *gustos.DESLIZADORES, "partesOcultas"} - set(de_la_18) - set(de_la_112)))
+        self.assertEqual(sorted(nuevo["3"]["claves"]), sorted({*gustos.OPCIONES, *gustos.DESLIZADORES, "partesOcultas"} - set(de_la_18) - set(de_la_112) - {"fotoTamano"}))
+        self.assertEqual(nuevo["5"], {"claves": ["fotoTamano"], "valores": {}})
         self.assertEqual(nuevo["4"], {"claves": de_la_112, "valores": {"iconos": ["color", "fichas", "tonos"]}, "roles": ["menu", "consola", "borde", "suave", "info", "dormido"]})          # las de la 1.9 a la 1.11 rechazan una clave que no conocen
         for clave, cuantas in de_la_18.items():
             nuevas = [v for n in nuevo.values() for v in n["valores"].get(clave, [])]

@@ -62,6 +62,39 @@ class AlCambiarDeSeccion(pi.ConNavegador):
                 with self.subTest(lugar=lugar):
                     self.assertEqual(self.a_medias(self.ir(g, lugar)), [])
 
+    def con_lo_reciente(self, **panel):
+        """Inicio ya leyo y ya adelanto lo de Mundo y Contenido; desde ahora todo tarda."""
+        p, g = self.abrir(RAPIDO, **panel)
+        for _ in range(80):          # wait_for_function usa eval, y la pagina no lo deja
+            if g.p.evaluate("Recientes.dichas.size === Recientes.RUTAS.size"):
+                break
+            g.p.wait_for_timeout(100)
+        else:
+            self.fail("Inicio no adelanto la lectura")
+        g.p.evaluate(GRABAR, LENTO)
+        return p, g
+
+    def test_con_la_red_lenta_las_secciones_salen_al_instante(self):
+        """La PC del servidor en WiFi: lo que Inicio ya leyo no se espera otra vez."""
+        _, g = self.con_lo_reciente()
+        for lugar in ("jugadores/conectados", "mundo/mundos", "contenido/mods", "deshacer/copias"):
+            with self.subTest(lugar):
+                self.assertLess(self.ir(g, lugar)[1]["t"], 250)
+        self.assertEqual(g.errores, [])
+
+    def test_lo_reciente_se_pone_al_dia_solo(self):
+        p, g = self.con_lo_reciente()
+        g.p.evaluate("""() => { const real = window.fetch; window.fetch = async (...a) => { const r = await real(...a); if (!String(a[0]).endsWith("/api/mundos")) return r;
+          const d = await r.json(); d.mundos[0].nombre = "recien-cambiado"; return new Response(JSON.stringify(d), { headers: r.headers }); }; }""")
+        self.assertNotIn("recien-cambiado", self.ir(g, "mundo/mundos")[1]["v"])
+        g.p.locator("#pag-mundo >> text=recien-cambiado").first.wait_for(timeout=8000)
+
+    def test_un_cambio_borra_lo_reciente(self):
+        """Tras cambiar algo no se ensena lo de antes, ni aunque la lectura vieja conteste despues."""
+        _, g = self.con_lo_reciente()
+        self.assertEqual(g.p.evaluate("""async () => { const vieja = Recientes.pedir("/api/mundos");
+          await api("/api/accion", { tipo: "whitelist", op: "add", nombre: "Nuevo_1" }); await vieja; return Recientes.dichas.size; }"""), 0)
+
     def test_si_tarda_mucho_no_se_queda_en_la_de_antes(self):
         _, g = self.abrir(LENTO)
         vistas = self.ir(g, "mundo/mundos")

@@ -133,6 +133,21 @@ class PruebaFormasDeInicio(ConFormas):
             self.assertEqual([g.p.evaluate(SE_VE, s) for s in (".hero-mineral", "#btnInvitar", ".srv-nombre")], [False, False, True])
             self.assertEqual(g.problemas(), [])
 
+    def test_de_fabrica_salen_todas_las_direcciones_y_la_que_se_comparte_primero(self):
+        with Panel() as p, self.navegador.abrir(p) as g:
+            filas = g.p.locator(".tarjeta-entrar .fila-dir .dir-valor").all_inner_texts()
+            self.assertEqual(filas, ["los-primos.gl.joinmc.link", "192.168.1.50:25565"])
+            self.assertEqual(g.p.locator(".tarjeta-entrar details").count(), 0)
+
+    def test_la_foto_del_servidor_en_sus_tres_tamanos(self):
+        with Panel() as p, self.navegador.abrir(p) as g:
+            for tamano, mide in (("grande", 96), ("enorme", 128), ("chica", 60)):
+                for dibujo, donde in (("foto", ".foto-srv img"), ("mineral", ".hero-mineral > .mineral")):
+                    with self.subTest(tamano=tamano, dibujo=dibujo):
+                        g.p.evaluate("d => Gustos.poner(d)", {"fotoTamano": tamano, "dibujo": dibujo})
+                        self.assertEqual(g.p.evaluate("s => Math.round(document.querySelector(s).getBoundingClientRect().width)", donde), mide)
+                self.assertEqual(g.problemas(), [])
+
     def test_ocultar_partes_no_quita_editar_ni_lo_grave(self):
         with Panel() as p, self.navegador.abrir(p) as g:
             g.p.evaluate("Gustos.poner({ partesOcultas: ['direcciones', 'quienes'] })")

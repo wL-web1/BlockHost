@@ -49,10 +49,10 @@ const REGLAS_DE_ANTES = {
 };
 // lo de cada parte de la pantalla, para su boton "Volver a como venía"
 const PARTES_GUSTOS = { apariencia: ["color", "esquinas", "tipo", "tipoNumeros", "cieloColores", "modo"], colores: ["colores"], formas: ["botonForma", "botonEsquinas", "tarjeta", "iconos", "cursor", "dibujosVacios", "avatares", ...DESLIZADORES_FORMAS],
-  inicio: ["encabezado", "enGrande", "dibujo", "encabezadoLugar", "comoEntrar", "medidas", "sepasLugar", "partesOcultas"], sonido: ["sonido"], fondo: ["fondo", "imagenModo", "velo", "movimiento", "ancho"], menu: ["menuLugar", "menuOrden", "menuOcultas", "menuNombres", "versionLugar"] };
+  inicio: ["encabezado", "enGrande", "dibujo", "fotoTamano", "encabezadoLugar", "comoEntrar", "medidas", "sepasLugar", "partesOcultas"], sonido: ["sonido"], fondo: ["fondo", "imagenModo", "velo", "movimiento", "ancho"], menu: ["menuLugar", "menuOrden", "menuOcultas", "menuNombres", "versionLugar"] };
 
 // los que van tal cual en un data-... de <body>
-const EN_EL_CUERPO = ["esquinas", "movimiento", "ancho", "botonForma", "botonEsquinas", "tarjeta", "iconos", "tipo", "cursor", "encabezado", "enGrande", "dibujo", "encabezadoLugar", "comoEntrar", "medidas", "sepasLugar", "versionLugar", "tipoNumeros", "imagenModo", "dibujosVacios", "avatares", "cieloColores"];
+const EN_EL_CUERPO = ["esquinas", "movimiento", "ancho", "botonForma", "botonEsquinas", "tarjeta", "iconos", "tipo", "cursor", "encabezado", "enGrande", "dibujo", "fotoTamano", "encabezadoLugar", "comoEntrar", "medidas", "sepasLugar", "versionLugar", "tipoNumeros", "imagenModo", "dibujosVacios", "avatares", "cieloColores"];
 
 const Gustos = {
   alCambiar: [],

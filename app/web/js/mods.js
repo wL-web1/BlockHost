@@ -1,5 +1,6 @@
 /* Mods o plugins, segun lo que use el servidor */
 "use strict";
+const ESPERA_ADORNOS_MS = 120;
 
 const CATEGORIAS_MODS = [["", "Populares"], ["optimization", "Rendimiento"], ["utility", "Utilidades"], ["management", "Administración"],
   ["game-mechanics", "Mecánicas"], ["adventure", "Aventura"], ["worldgen", "Generación de mundo"], ["storage", "Almacenamiento"],
@@ -141,7 +142,7 @@ definir("mods", {
         el("div", { class: "fila-item-txt" }, el("b", {}, f ? `${f[3]}/${f[2]}/${f[1]} ${f[4]}:${f[5]}` : c)),
         boton("Volver a esta copia", "historial", "mini gris solo-dueno", () => this.restaurar(c)));
     }), ["carpeta", "Todavía no hay copias", this.t.sinCopias], "lista-filas"));
-    await Promise.all([iconos, novedades]);
+    await Promise.race([Promise.all([iconos, novedades]), espera(ESPERA_ADORNOS_MS)]);          // vienen de internet: la lista no los espera mucho
   },
   // versiones nuevas: se pregunta una vez por cada lista de archivos, no en cada recarga
   buscarNovedades(archivos) {

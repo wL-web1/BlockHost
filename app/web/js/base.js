@@ -434,9 +434,43 @@ const NO_CAMBIAN_NADA = new Set(["/api/segundo_plano", "/api/color_ventana"]);  
 const limiteDe = (ruta, cuerpo) => LEE_SEGUIDO.has(ruta.split("?")[0]) && !(cuerpo && Object.keys(cuerpo).length) ? ESPERA.seguido : cuerpo ? 0 : ESPERA.leer;
 // Una pregunta de cada rato que todavia no contestan no se manda otra vez: las dos reciben la misma respuesta. Tras un cambio si, porque la de antes ya no vale.
 const enCamino = new Map();
+// Lo ultimo que contesto en las preguntas que comparten varias secciones. Con la PC del servidor lejos o en WiFi cada pregunta tarda: una seccion que se abre
+// por primera vez sale con esto al instante y se pone al dia sola (Vistas, en navegacion.js). Cualquier cambio lo borra.
+const SOLO_LEEN = /^\/api\/(cabeza|imagen|icono|iconos_mods|roles|reglas|instalado|pendientes|loader|memoria|preparar|datapacks|para_jugar|mods\/novedades|mundos\/(lista|detalle)|tunel\/probar|segundo_plano|color_ventana)$/;
+const Recientes = {
+  RUTAS: new Set(["/api/jugadores", "/api/mundos", "/api/respaldos", "/api/preparar"]), VALEN_MS: 600000,
+  dichas: new Map(), vuelta: 0, usadas: null,
+  clave: ruta => JSON.stringify([ruta, servidorAbierto || "", claveAbierta || ""]),
+  olvidar() { this.dichas.clear(); this.vuelta++; },
+  sirve(ruta, cuerpo) { return this.RUTAS.has(ruta) && !(cuerpo && Object.keys(cuerpo).length); },
+  // mientras `leer` no termina, cada pregunta se contesta una vez con lo reciente y se anota en `usadas`
+  async prestar(usadas, leer) { this.usadas = usadas; try { return await leer(); } finally { if (this.usadas === usadas) this.usadas = null; } },
+  tomar(ruta) {
+    const d = this.usadas && !this.usadas.has(ruta) && this.dichas.get(this.clave(ruta));
+    if (!d || Date.now() - d.hora > this.VALEN_MS) return null;
+    this.usadas.add(ruta);
+    return JSON.parse(d.texto);
+  },
+  async pedir(ruta) {
+    const clave = this.clave(ruta), vuelta = this.vuelta, r = await mandarPeticion(ruta, ruta === "/api/preparar" ? {} : undefined);
+    if (vuelta === this.vuelta) this.dichas.set(clave, { texto: JSON.stringify(r), hora: Date.now() });          // si algo cambio mientras, ya no vale
+    return r;
+  },
+  // se vuelve a preguntar lo que se uso. true si algo ya no es igual
+  async cambiaron(rutas) {
+    const vio = [...rutas].map(r => (this.dichas.get(this.clave(r)) || {}).texto);
+    const ahora = await Promise.all([...rutas].map(r => this.pedir(r)));
+    return ahora.some((r, i) => JSON.stringify(r) !== vio[i]);
+  }
+};
 let cambiosHechos = 0;
 async function apiReal(ruta, cuerpo) {
   if (NO_CAMBIAN_NADA.has(ruta)) return mandarPeticion(ruta, cuerpo);
+  if (Recientes.sirve(ruta, cuerpo)) return Recientes.tomar(ruta) || Recientes.pedir(ruta);
+  if (cuerpo && !SOLO_LEEN.test(ruta)) { Recientes.olvidar(); try { return await preguntar(ruta, cuerpo); } finally { Recientes.olvidar(); } }
+  return preguntar(ruta, cuerpo);
+}
+async function preguntar(ruta, cuerpo) {
   if (limiteDe(ruta, cuerpo) !== ESPERA.seguido) { if (cuerpo) cambiosHechos++; try { return await mandarPeticion(ruta, cuerpo); } finally { if (cuerpo) cambiosHechos++; } }
   const cual = JSON.stringify([ruta, cuerpo || null, servidorAbierto || "", cambiosHechos]);
   if (enCamino.has(cual)) return structuredClone(await enCamino.get(cual));

@@ -21,9 +21,16 @@ const Vistas = {
     const mostrar = () => { if (turno !== this.turno) return; mostrarVista(); if (alMostrar) alMostrar(); };          // ya se fue a otra: esa se ensena sola
     const sabida = !p.cargar || !sesionActiva || Arranque.puesto || this.leidas.has(clave);
     if (sabida) mostrar();
-    const lectura = programar().then(bien => { if (bien && (p.parte ? p.parte() : "") === parte) this.leidas.add(clave); });          // si ya se fue a otra pestana, esta no se pinto
+    const usadas = sabida || actual === "ajustes" ? null : new Set();          // en Ajustes se escribe: leer dos veces borraria lo escrito
+    const lectura = Recientes.prestar(usadas, programar).then(bien => { if (bien && (p.parte ? p.parte() : "") === parte) this.leidas.add(clave); });          // si ya se fue a otra pestana, esta no se pinto
     if (!sabida) { await Promise.race([lectura, espera(ESPERA_VISTA_MS)]); mostrar(); }
     await lectura;
+    if (usadas && usadas.size) this.alDia(usadas, turno);
+  },
+  // salio con lo reciente: si el servidor ya dice otra cosa, se pinta otra vez
+  async alDia(usadas, turno) {
+    const cambio = await Recientes.cambiaron(usadas).catch(() => true);          // si no contesto, programar() lo dice
+    if (cambio && turno === this.turno) Recientes.prestar(new Set(), programar);
   }
 };
 // pone a la vista la seccion de ahora y la parte de ella que toca

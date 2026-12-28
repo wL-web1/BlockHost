@@ -59,6 +59,7 @@ IDIOMAS.agregar("pt", {
   "Botón Ver mundos": "Botão Ver mundos",
   "Botón Ver ayudantes": "Botão Ver ajudantes",
   "Tu foto con luz": "Sua foto com luz",
+  "Tamaño de la foto": "Tamanho da foto",
   "Bloque de mineral": "Bloco de minério",
   "Qué va en grande": "O que fica em destaque",
   "El nombre": "O nome",

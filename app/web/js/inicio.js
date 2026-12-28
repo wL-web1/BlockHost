@@ -9,6 +9,7 @@ const ESTADOS_SRV = { linea: ["ok", "Prendido"], lento: ["aviso", "Responde lent
   despertando: ["aviso", "Despertando"], iniciando: ["aviso", "Prendiendo"], apagado: ["gris", "Apagado"], caido: ["critico", "Se cayó"] };
 const LECTURAS_INICIO = ["estado", "proyecto", "servidor"];          // lo que Inicio tiene que saber antes de verse (arranque.js)
 const LECTURAS_PASOS = ["servidor", "proyecto", "jugadores", "respaldos"];          // y antes de decir que pasos faltan
+const ADELANTAR_MS = 1500;          // cuando ya se leyo lo de Inicio
 const CAIDO_RE = /^failed|auto-restart/;          // lo que dice systemd; winsrv contesta igual
 definir("inicio", {
   cada: () => 8000,
@@ -142,12 +143,18 @@ definir("inicio", {
     // sin servidor se vuelve a preguntar seguido: en cuanto se crea, sale el boton Prender
     if (this.instalado !== true && viejo("instHora", this.instalado === false ? 5000 : 60000))
       api("/api/instalado", {}).then(i => { this.instalado = !!(i.instalado || i.carpeta || i.servicio); }).catch(() => { this.instalado ??= null; })
-        .then(() => { if (ultimoEstado) this.pintarMc(ultimoEstado); verFabric(); this.leida("servidor"); });
+        .then(() => { if (ultimoEstado) this.pintarMc(ultimoEstado); verFabric(); this.leida("servidor"); this.adelantar(); });
     if (((this.p || {}).direcciones || []).some(d => [Paso.nota, Fijo.nota].includes(d.nota) || IP_SUELTA.test(d.direccion) && esDirInternet(d)) && viejo("pasoHora", 1800000)) Paso.revisar().catch(() => {});
     verFabric();
     if (viejo("botHora", 60000)) Botones.cargar();
     if (viejo("jugHora", 30000)) api("/api/jugadores").then(j => { ultimosJugadores = j; luego(); }).catch(() => {}).then(() => this.leida("jugadores"));
     if (viejo("respHora", 300000)) api("/api/respaldos").then(rs => { guardarInfoRespaldos(rs); luego(); TarjetasNuevas.pintar(); }).catch(() => {}).then(() => this.leida("respaldos"));
+  },
+  // lo de Mundo y Contenido, una vez por servidor, cuando Inicio ya termino: asi salen al instante
+  adelantar() {
+    if (!this.instalado || this.adelantado === claveAbierta) return;
+    this.adelantado = claveAbierta;
+    setTimeout(async () => { for (const r of ["/api/mundos", "/api/preparar"]) await api(r).catch(() => {}); }, ADELANTAR_MS);
   },
   // si ya se esta revisando, es la misma: quien la pide espera a que conteste
   leerDiag() {
@@ -325,12 +332,12 @@ definir("inicio", {
     const completa = d => d.direccion + (d.puerto ? ":" + d.puerto : ""), enFila = d => el("div", { class: "fila-dir" },
       el("div", { class: "dir-txt" }, el("b", { "data-no-tr": "" }, nombreDir(d)), d.nota ? crudo(notaDir(d), "muted peq") : null),
       el("code", { class: "dir-valor" }, completa(d)), botonCopiar(completa(d)));
+    const primera = Entran.principal(lista), otras = lista.filter(d => d !== primera);          // la que se comparte va primero
     if (this.forma.comoEntrar === "lista") {
-      vaciar(this.masDirs); vaciar(this.dirs, el("div", { class: "lista-dirs" }, lista.map(enFila)), pie(this.btnEditar));
+      vaciar(this.masDirs); vaciar(this.dirs, el("div", { class: "lista-dirs" }, [primera, ...otras].map(enFila)), pie(this.btnEditar));
       Entran.pintar(this); Entran.revisar(this);
       return;
     }
-    const primera = Entran.principal(lista), otras = lista.filter(d => d !== primera);
     const abiertas = !!(this.masDirs.firstChild || {}).open;          // se vuelve a pintar sola: lo que estaba abierto sigue abierto
     const resto = masDetalles(otras.length && !this.forma.partesOcultas.includes("direcciones") ? "Más direcciones" : "Cambiar la dirección", el("div", { class: "lista-dirs" }, otras.map(enFila)), pie(this.btnEditar));
     resto.open = abiertas;

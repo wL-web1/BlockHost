@@ -4,11 +4,11 @@
    - apariencia y gustos: clave -> [valor, nombre]. En gustos, el primero es el de fabrica.
    - deslizadores: clave -> [nombre, minimo, maximo, paso, unidad]. Sin mover vale "": manda el estilo.
    - partes: lo que se puede ocultar dentro de Inicio. Lo que no esta aqui no se puede ocultar (los errores graves, por ejemplo).
-   - nuevo: lo que trajo cada version de los temas (la 3 es de la 1.9; la 4, de la 1.12). Un tema se escribe con la mas vieja que lo entiende. */
+   - nuevo: lo que trajo cada version de los temas (la 3 es de la 1.9; la 4, de la 1.12; la 5, de la 1.12.1). Un tema se escribe con la mas vieja que lo entiende. */
 "use strict";
 const LISTA_OPCIONES = {
-  "version": 4,
-  "versiones": [2, 3, 4],
+  "version": 5,
+  "versiones": [2, 3, 4, 5],
   "apariencia": {
     "estilo": [["pizarra", "Panel de pizarra"], ["cielo", "Cielo y pasto"]],
     "acento": [["celeste", "Celeste"], ["turquesa", "Turquesa"], ["verde", "Verde"], ["morado", "Morado"], ["rosa", "Rosa"], ["naranja", "Naranja"], ["azul", "Azul"], ["rojo", "Rojo"], ["oro", "Oro"]],
@@ -36,9 +36,10 @@ const LISTA_OPCIONES = {
     "modo": [["los-dos", "Claro y oscuro"], ["oscuro", "Oscuro"], ["claro", "Claro"]],
     "encabezado": [["gigante", "Botón grande"], ["botones", "Dibujo y botones"], ["nombre", "Nombre grande"]],
     "dibujo": [["foto", "Tu foto con luz"], ["mineral", "Bloque de mineral"]],
+    "fotoTamano": [["grande", "Grande"], ["enorme", "Muy grande"], ["chica", "Chica"]],
     "enGrande": [["nombre", "El nombre"], ["estado", "Si está prendido"]],
     "encabezadoLugar": [["arriba", "Arriba"], ["abajo", "Abajo"], ["oculto", "No mostrar"]],
-    "comoEntrar": [["grande", "Una, en grande"], ["lista", "Todas, en lista"]],
+    "comoEntrar": [["lista", "Todas, en lista"], ["grande", "Una, en grande"]],
     "medidas": [["grafica", "Con gráfica"], ["barra", "Con barra"], ["juntas", "Juntas en una tarjeta"], ["compacta", "Solo el número"]],
     "sepasLugar": [["abajo", "Al final"], ["arriba", "Al principio"], ["oculto", "No mostrar"]],
     "sonido": [["suave", "Suave"], ["bloques", "Bloques"], ["retro", "Retro"]]
@@ -66,6 +67,10 @@ const LISTA_OPCIONES = {
       "claves": ["dibujo", "enGrande", "versionLugar", "tipoNumeros", "imagenModo", "dibujosVacios", "avatares", "cieloColores", "modo", "velo"],
       "valores": { "iconos": ["color", "fichas", "tonos"] },
       "roles": ["menu", "consola", "borde", "suave", "info", "dormido"]
+    },
+    "5": {
+      "claves": ["fotoTamano"],
+      "valores": {}
     }
   }
 };

@@ -79,7 +79,7 @@ const PiezasPersonalizar = {
   tarjetas() {
     return el("div", { class: "editor" }, Previas.crear("Toca una pieza para cambiarla.", { zonas: ["inicio"] }),
       el("div", { class: "columna" }, h3(0, 0, "Piezas de Inicio", el("span", { class: "acciones" }, EditorPiezas.botonAgregar("inicio"))), EditorPiezas.lista("inicio"),
-        h3(0, 0, "Forma de Inicio"), el("div", { class: "columna apretada" }, segGustos("encabezado", "Cómo se ve tu servidor"), segGustos("enGrande", "Qué va en grande"), segGustos("dibujo", "Cómo se ve si está prendido"), segGustos("encabezadoLugar", "Dónde va tu servidor"),
+        h3(0, 0, "Forma de Inicio"), el("div", { class: "columna apretada" }, segGustos("encabezado", "Cómo se ve tu servidor"), segGustos("enGrande", "Qué va en grande"), segGustos("dibujo", "Cómo se ve si está prendido"), segGustos("fotoTamano", "Tamaño de la foto"), segGustos("encabezadoLugar", "Dónde va tu servidor"),
           segGustos("comoEntrar", "Direcciones"), segGustos("medidas", "Procesador, memoria y disco"), segGustos("sepasLugar", "Avisos que solo informan")),
         masDetalles("Qué se ve en Inicio", this.partes()),
         pieGustos(volverGustos(() => Piezas.esNormal("inicio") && Gustos.esNormal("inicio"), () => { Piezas.volver("inicio"); Gustos.volver("inicio"); }), boton("Ver Inicio", "inicio", "gris", () => irA("inicio")))));
