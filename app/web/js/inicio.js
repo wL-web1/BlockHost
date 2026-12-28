@@ -56,6 +56,7 @@ definir("inicio", {
   // la foto y el bloque van juntos: app.css ensena el que la persona eligio
   dibujar(st) { this.hero.dataset.luz = st; vaciar(this.mineral, this.foto, mineral(st)); },
   async cargar() {
+    const estado = api("/api/estado"); estado.catch(() => {});          // de una vez, junto con lo demas; si falla se dice abajo
     // servidor dormido: se pregunta cada ~30 s, sin esperar; si falla (version vieja) se ignora
     if (!this.despHora || Date.now() - this.despHora > 30000) {
       const primera = !this.despHora; this.despHora = Date.now();
@@ -74,7 +75,7 @@ definir("inicio", {
     this.datosGuia();
     TarjetasNuevas.cargar();
     let e;
-    try { e = await api("/api/estado"); }
+    try { e = await estado; }
     catch (err) { if (err.message !== "Sin sesion") { Franja.fallo(); this.pintarSinConexion(); err.yaSeVe = actual === "inicio"; this.leida("estado"); } throw err; }
     if (this.sinConexion) { this.sinConexion = false; this.grave(false); TarjetasNuevas.pintar(); }
     ultimoEstado = e; Franja.leido(); Quieren.mirar(e);
@@ -87,7 +88,7 @@ definir("inicio", {
       temp: medida("Temperatura", temp ? num(temp, 0) : "—", temp ? " °C" : "", !temp ? "Esta PC no la dice" : temp >= FRANJA_CALIENTE ? "Caliente" : "Normal", temp ? conBarra(histTemp, temp, "inicio-temp") : null, temp >= FRANJA_CALIENTE ? "aviso" : ""),
       disco: medida("Disco", num(disco, 0), "%", `${num(e.disco.libre_gb)} GB libres`, barra(disco, undefined, "inicio-disco"), Franja.color(disco)) });
     this.pintarMc(e);
-    vaciar(this.alertas, (e.alertas || []).filter(a => a.nivel !== "OK").map(a => alerta(a.nivel, a.mensaje)));
+    repintar(this.alertas, (e.alertas || []).filter(a => a.nivel !== "OK").map(a => alerta(a.nivel, a.mensaje)));
     this.leida("estado");
   },
   // contesto o fallo, pero ya no falta
@@ -101,7 +102,7 @@ definir("inicio", {
   pintarMedidas(m) {
     this.verGente = this.verGente || el("button", { class: "stat-ir", type: "button", title: tr("Ver jugadores"), "aria-label": tr("Ver jugadores"), onclick: () => irA("jugadores") });
     for (const [id, n] of Object.entries(m)) {
-      if (id !== "gente") { vaciar(this.medidas[id], n); continue; }
+      if (id !== "gente") { repintar(this.medidas[id], n); continue; }
       if (this.medidas.gente.lastChild !== this.verGente) this.medidas.gente.append(this.verGente);
       while (this.medidas.gente.firstChild !== this.verGente) this.medidas.gente.firstChild.remove();
       this.verGente.before(n);
@@ -119,7 +120,7 @@ definir("inicio", {
     vaciar(this.datosSrv);
     vaciar(this.notaSrv, el("p", { class: "nota-caida" }, local ? "No se pudo leer el servidor. Prueba otra vez en unos segundos."
       : hora ? `La PC del servidor no contesta desde las ${hora}. Puede estar apagada o sin internet.` : "La PC del servidor no contesta. Puede estar apagada o sin internet."));
-    vaciar(this.accionesSrv, boton("Reintentar", "reiniciar", local ? "" : "gris", () => programar()), local ? null : boton("Prender la PC", "energia", "", () => Guia.prenderPC())); vaciar(this.lento); vaciar(this.alertas); vaciar(this.diag);
+    vaciar(this.accionesSrv, boton("Reintentar", "reiniciar", local ? "" : "gris", () => programar()), local ? null : boton("Prender la PC", "energia", "", () => Guia.prenderPC())); vaciar(this.lento); repintar(this.alertas); vaciar(this.diag);
     this.pintarMedidas(Object.fromEntries(Object.keys(this.medidas).map(id => [id, medida(PIEZAS[id][0], "—", "", "Sin lectura")])));
     vaciar(this.jug, vacioBonito("fogata-apagada", "No se sabe quién juega", "Sale aquí cuando la PC del servidor conteste."));
     Entran.pintar(this); this.grave(true);
@@ -235,12 +236,12 @@ definir("inicio", {
     const pill = () => el("span", { class: "pill " + cls, title: st === "durmiendo" ? "Se prende solo cuando alguien intenta entrar" : null }, txt);
     const prendido = !!sv.activo;
     // barra superior: estado + un boton principal
-    vaciar($("#estadoSrv"), pill());
+    repintar($("#estadoSrv"), pill());
     const deEncender = b => { b.dataset.foco = "prender-apagar"; return b; };      // el mismo boton aunque cambie de nombre: no pierde el foco
     const sinBotones = sinServidor || this.instalado === undefined && !prendido;     // no se ofrece prender lo que no existe
     // si se cayo, lo principal es arreglarlo: prenderlo asi casi siempre lo vuelve a tirar
     const prender = () => deEncender(boton(st === "caido" ? "Prender de todos modos" : "Prender", "play", st === "caido" ? "gris" : "verde", () => servicio("minecraft", "start")));
-    vaciar($("#accionSrv"), sinBotones ? null : prendido ? deEncender(boton("Apagar", "stop", "gris", () => servicio("minecraft", "stop"))) : prender());
+    repintar($("#accionSrv"), sinBotones ? null : prendido ? deEncender(boton("Apagar", "stop", "gris", () => servicio("minecraft", "stop"))) : prender());
     // tarjeta del servidor
     const partes = [est.version ? `Minecraft ${est.version}` : null,
       prendido && sv.activo_s != null ? `prendido hace ${dur(sv.activo_s)}` : null].filter(Boolean);
@@ -249,7 +250,7 @@ definir("inicio", {
     pintarFluidez();
     if (this.mineralDe !== st || !this.mineral.firstChild || sinServidor) this.dibujar(sinServidor ? "nada" : st);
     this.mineralDe = st; this.arreglarPrimero(); this.grave(st === "caido");
-    vaciar(this.datosSrv, partes.map(t => el("span", { class: "muted" }, t)));
+    repintar(this.datosSrv, partes.map(t => el("span", { class: "muted" }, t)));
     this.cabeza = { cls, txt, prendido, sinBotones, principal: () => deEncender(prendido ? boton("Apagar", "stop", "rojo", () => servicio("minecraft", "stop")) : prender()) };
     this.pintarCabeza();
     this.pintarGente(est); Sonidos.estado(st, est.nombres || [], est.jugadores);
@@ -258,12 +259,12 @@ definir("inicio", {
     const firma = st + "|" + (sv.estado || "") + "|" + (sv.reinicios || 0);
     const problema = /failed/.test(sv.estado || "") || st === "lento";
     if (firma !== this.diagFirma || Date.now() - (this.diagHora || 0) > (problema ? 30000 : 120000)) { this.diagFirma = firma; this.revisar(false); }
-    vaciar(this.notaSrv, st === "durmiendo" ? el("p", { class: "muted peq nota-dormido" }, ico("luna"), "Se apagó porque nadie jugaba. Se prende solo cuando alguien intenta entrar.")
+    repintar(this.notaSrv, st === "durmiendo" ? el("p", { class: "muted peq nota-dormido" }, ico("luna"), "Se apagó porque nadie jugaba. Se prende solo cuando alguien intenta entrar.")
       : st === "iniciando" || st === "despertando" ? el("p", { class: "muted peq" }, el("span", { class: "girando" }), " Espera 1 o 2 minutos.")
       : st === "caido" ? el("p", { class: "muted peq" }, /auto-restart/.test(sv.estado) ? "Se cerró solo. BlockDeck lo está prendiendo otra vez." : "Se cerró solo y no está prendido.") : null);
     this.hero.dataset.cielo = prendido && st !== "durmiendo" ? "dia" : st === "durmiendo" ? "noche" : "gris";
     const nombres = est.nombres || [];
-    vaciar(this.jug, nombres.length
+    repintar(this.jug, nombres.length
       ? el("div", { class: "chips-jug" }, nombres.map(n => el("span", { class: "chip-jug en-linea jug-fila" + (esNuevo("inicio", n) ? " entra" : ""), title: n.startsWith(".") ? "Bedrock" : "Java" }, avatar(n), el("span", {}, n))))
       : est.en_linea ? vacioBonito("fogata", "Nadie está jugando", "Cuando alguien entre, sale aquí.", botonInvitar())
         : vacioBonito("fogata-apagada", "Aquí ves quién juega", "Cuando el servidor esté prendido.", boton("Ver quién puede entrar", "candado", "mini gris", () => irASub("jugadores", "lista"))));
@@ -276,10 +277,10 @@ definir("inicio", {
   pintarCabeza() {
     const c = this.cabeza; if (!c || this.sinConexion) return;
     const forma = this.forma.encabezado, chico = forma === "nombre" || this.forma.enGrande === "nombre" && !this.forma.partesOcultas.includes("nombre"), reiniciar = () => servicio("minecraft", "restart"), buscar = () => this.revisar(true), principal = c.principal();
-    vaciar(this.estadoSrv, chico ? el("span", { class: "pill " + c.cls }, c.txt) : c.txt);
-    if (forma !== "gigante") return vaciar(this.accionesSrv, c.sinBotones ? null : [botonIco("seguridad", "gris", "Buscar problemas", buscar), c.prendido ? boton("Reiniciar", "reiniciar", "gris", reiniciar) : null, principal]);
+    repintar(this.estadoSrv, chico ? el("span", { class: "pill " + c.cls }, c.txt) : c.txt);
+    if (forma !== "gigante") return repintar(this.accionesSrv, c.sinBotones ? null : [botonIco("seguridad", "gris", "Buscar problemas", buscar), c.prendido ? boton("Reiniciar", "reiniciar", "gris", reiniciar) : null, principal]);
     principal.classList.add("btn-gigante");
-    vaciar(this.accionesSrv, c.sinBotones ? null : [botonOpciones(this.nombreSrv.textContent, [
+    repintar(this.accionesSrv, c.sinBotones ? null : [botonOpciones(this.nombreSrv.textContent, [
       c.prendido ? ["reiniciar", "Reiniciar", "Se apaga y se prende solo", "", reiniciar] : null,
       ["seguridad", "Buscar problemas", "Revisa el servidor y dice qué arreglar", "", buscar],
       ["registro", "Ver registro", "Lo que Minecraft fue anotando, para pedir ayuda", "", () => this.verRegistro()],

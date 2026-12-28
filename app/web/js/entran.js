@@ -40,7 +40,7 @@ const Entran = {
     if (!d || !ini.entranCaja) return;
     if (ini.sinConexion) return vaciar(ini.entranCaja);
     const [nivel, texto, hacer] = this.dice(ini.st, d), lista = (ultimosJugadores || {}).whitelist_activa === true;
-    vaciar(ini.entranCaja, el("span", { class: "pill " + nivel }, texto),
+    repintar(ini.entranCaja, el("span", { class: "pill " + nivel }, texto),
       nivel === "ok" && lista ? el("span", { class: "muted peq" }, "Solo los de tu lista blanca") : null,
       hacer ? boton(hacer, null, "gris mini", () => irA("invitar")) : null);
   }

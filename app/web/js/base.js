@@ -41,11 +41,28 @@ function devolverFoco(raiz, foco) {
   if (e) e.focus({ preventScroll: true });
   return !!e && e === document.activeElement;
 }
-function vaciar(e, ...hijos) {
+function sinPerderFoco(e, cambiar) {
   const foco = recordarFoco(e);
-  e.replaceChildren(...hijos.flat(Infinity).filter(h => h !== null && h !== undefined && h !== false));
+  cambiar();
   if (foco && !e.contains(document.activeElement) && !devolverFoco(e, foco)) dejarFocoCerca(e, foco.lugar);
   return e;
+}
+const losQueHay = hijos => hijos.flat(Infinity).filter(h => h !== null && h !== undefined && h !== false);
+const vaciar = (e, ...hijos) => sinPerderFoco(e, () => e.replaceChildren(...losQueHay(hijos)));
+// Como `vaciar`, para lo que se lee cada pocos segundos: si salio lo mismo no toca nada. Un clic que cae justo en medio ya no se pierde y la PC trabaja menos.
+// Se queda lo de antes con sus botones: lo que un boton use y pueda cambiar tiene que verse (el nombre, el numero), o leerse al tocarlo.
+const mismoNodo = (v, n) => v === n || v.isEqualNode(n);
+function repintar(e, ...hijos) {
+  const antes = [...e.childNodes], ahora = losQueHay(hijos).map(h => h instanceof Node ? h : document.createTextNode(String(h)));
+  return antes.length === ahora.length && antes.every((v, i) => mismoNodo(v, ahora[i])) ? e : vaciar(e, ahora);
+}
+// una tabla: solo cambian las filas que cambiaron
+function repintarFilas(e, filas) {
+  const antes = [...e.children];
+  return sinPerderFoco(e, () => {
+    filas.forEach((f, i) => { if (!antes[i]) e.append(f); else if (!mismoNodo(antes[i], f)) antes[i].replaceWith(f); });
+    antes.slice(filas.length).forEach(v => v.remove());
+  });
 }
 
 // ------------------------------------------------------------ iconos: los de Lucide 1.94.0 (https://lucide.dev, licencia ISC en LICENCIA-iconos.txt),
@@ -413,11 +430,13 @@ const ESPERA = { seguido: 30000, leer: 330000 };
 const LEE_SEGUIDO = new Set(["/api/estado", "/api/despertador", "/api/proyecto", "/api/instalado", "/api/pendientes", "/api/avance", "/api/avisos", "/api/avisos/pc", "/api/avisos/eventos",
   "/api/servidores", "/api/sesion", "/api/ping", "/api/agente/invitacion", "/api/agente/pcs", "/api/agente/bitacora", "/api/registro", "/api/botones"]);
 const TARDO = "El servidor tardó demasiado en contestar. Prueba otra vez.";
+const NO_CAMBIAN_NADA = new Set(["/api/segundo_plano", "/api/color_ventana"]);          // son de esta ventana: lo que se leyo del servidor sigue valiendo
 const limiteDe = (ruta, cuerpo) => LEE_SEGUIDO.has(ruta.split("?")[0]) && !(cuerpo && Object.keys(cuerpo).length) ? ESPERA.seguido : cuerpo ? 0 : ESPERA.leer;
 // Una pregunta de cada rato que todavia no contestan no se manda otra vez: las dos reciben la misma respuesta. Tras un cambio si, porque la de antes ya no vale.
 const enCamino = new Map();
 let cambiosHechos = 0;
 async function apiReal(ruta, cuerpo) {
+  if (NO_CAMBIAN_NADA.has(ruta)) return mandarPeticion(ruta, cuerpo);
   if (limiteDe(ruta, cuerpo) !== ESPERA.seguido) { if (cuerpo) cambiosHechos++; try { return await mandarPeticion(ruta, cuerpo); } finally { if (cuerpo) cambiosHechos++; } }
   const cual = JSON.stringify([ruta, cuerpo || null, servidorAbierto || "", cambiosHechos]);
   if (enCamino.has(cual)) return structuredClone(await enCamino.get(cual));

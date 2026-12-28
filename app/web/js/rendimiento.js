@@ -6,6 +6,8 @@ const COLS = [["nombre", "Nombre"], ["pid", "PID", 1], ["usuario", "Usuario"], [
 const SERVIDOR_RE = /java|playit|python|ssh|minecraft|discord/i;
 definir("rendimiento", {
   cada() { return this.intervalo; },
+  // en pausa, o con la ventana minimizada: no hace falta mirar todos los programas de la PC. Al volver, sigue en la siguiente vuelta
+  quieto() { return this.pausado || document.hidden && this.datos.procesos.length > 0; },
   crear(r) {
     this.intervalo = 3000; this.orden = "cpu_pct"; this.desc = true; this.filtro = "todos"; this.sel = new Set(); this.hist = {};
     this.datos = { procesos: [] };
@@ -41,7 +43,7 @@ definir("rendimiento", {
     const s = e.sistema || {}, mem = e.memoria || {}, p = e.procesos || {}, est = (e.minecraft || {}).estado || {};
     const nombresSrv = { minecraft: ["Minecraft", "el servidor"], playit: ["Playit", "entrada por internet"], viaproxy: ["ViaProxy", "puente para Bedrock"] };
     const dormido = PAGINAS.inicio && PAGINAS.inicio.dormido();
-    vaciar(this.srv, el("div", { class: "lista" }, Object.entries(e.servicios || {}).map(([n, sv]) => el("div", { class: "item" },
+    repintar(this.srv, el("div", { class: "lista" }, Object.entries(e.servicios || {}).map(([n, sv]) => el("div", { class: "item" },
       el("span", { class: "punto " + (sv.activo ? "ok" : sv.arranque_auto === false || (n === "minecraft" && dormido) ? "gris" : "mal") }),
       el("div", { class: "fila-item-txt" }, el("b", {}, (nombresSrv[n] || [n])[0]),
         el("span", { class: "muted peq" }, (nombresSrv[n] || [n, ""])[1] + (sv.activo && sv.activo_s != null ? ` · hace ${dur(sv.activo_s)}` : "")
@@ -51,17 +53,17 @@ definir("rendimiento", {
         sv.activo ? boton("Apagar", "stop", "rojo mini", () => servicio(n, "stop"))
                   : boton("Prender", "play", "mini", () => servicio(n, "start")))))));
     const ips = ((e.red || {}).ips || []).filter(i => !i.includes(":"));
-    vaciar(this.red, fila("IP en casa", ips.join(", ")),
+    repintar(this.red, fila("IP en casa", ips.join(", ")),
       Object.entries((e.red || {}).puertos || {}).map(([k, ok]) => fila(k, el("span", { class: "con-punto" }, el("span", { class: "punto " + (ok ? "ok" : "mal") }), ok ? "abierto" : "cerrado"))),
       fila("Latencia local", est.latencia_ms ? est.latencia_ms + " ms" : "—"));
     const tot = mem.total_mb || 1, vp = (p.java || []).find(j => j.es === "viaproxy"), mcj = (p.java || []).find(j => j.es === "minecraft");
     const linea = (nom, val, clase) => el("div", { class: "linea-mem" }, fila(nom, mbTxt(val)), barra(100 * val / tot, clase));
-    vaciar(this.mem, linea("Minecraft", mcj ? mcj.rss_mb : 0, "verde"), vp ? linea("Bedrock (ViaProxy)", vp.rss_mb, "") : null,
+    repintar(this.mem, linea("Minecraft", mcj ? mcj.rss_mb : 0, "verde"), vp ? linea("Bedrock (ViaProxy)", vp.rss_mb, "") : null,
       linea(sesionInfo.windows ? "Windows y otros" : "Linux y otros", p.sistema_rss_mb || 0, "naranja"),
       fila("Disponible", mbTxt(mem.disponible_mb)), fila("Swap usada", mbTxt(mem.swap_usada_mb)),
       mcj ? el("p", { class: "muted peq" }, `Java de Minecraft: Xms ${mcj.xms} · Xmx ${mcj.xmx} · ${mcj.hilos} hilos`) : null);
     const mc = e.minecraft || {};
-    vaciar(this.pc,
+    repintar(this.pc,
       fila("Nombre de la PC", s.hostname || null), fila("Sistema", s.os || null),
       fila("Procesador", s.cpu_modelo ? `${s.cpu_modelo} (${s.nucleos} núcleos)` : null),
       fila("Memoria RAM", mem.total_mb ? mbTxt(mem.total_mb) : null),
@@ -72,7 +74,7 @@ definir("rendimiento", {
   // esa PC no contesta: los numeros de antes ya no valen
   pintarSinDatos() {
     this.estHora = 0; this.pintado = true; this.datos = { procesos: [] };
-    vaciar(this.resumen, [["cpu", "Procesador"], ["ram", "Memoria"], ["reiniciar", "Swap"], ["cubo", "Procesos"]].map(([i, n]) => dato(i, n, "—")));
+    repintar(this.resumen, [["cpu", "Procesador"], ["ram", "Memoria"], ["reiniciar", "Swap"], ["cubo", "Procesos"]].map(([i, n]) => dato(i, n, "—")));
     for (const caja of [this.srv, this.pc, this.mem, this.red]) vaciar(caja, el("p", { class: "muted peq" }, "—"));
     vaciar(this.fluidez); this.pintar(); this.pintarDetalle();
   },
@@ -91,7 +93,7 @@ definir("rendimiento", {
     for (const p of d.procesos) { const h = this.hist[p.pid] ||= { cpu: [], ram: [] }; h.cpu.push(p.cpu_pct); h.ram.push(p.ram_mb); if (h.cpu.length > 40) { h.cpu.shift(); h.ram.shift(); } }
     const vivos = new Set(d.procesos.map(p => p.pid)); for (const k of Object.keys(this.hist)) if (!vivos.has(Number(k))) delete this.hist[k];
     for (const pid of [...this.sel]) if (!vivos.has(pid)) this.sel.delete(pid);
-    vaciar(this.resumen,
+    repintar(this.resumen,
       dato("cpu", "Procesador", num(d.cpu_total_pct, 0) + "%", (d.carga || []).length ? `Carga: ${d.carga.join(" / ")}` : "",
         el("div", { class: "nucleos" }, (d.nucleos || []).map((v, i) => el("div", { class: "n", title: `Núcleo ${i + 1}: ${num(v, 0)}%` }, el("i", { p: v }))))),
       dato("ram", "Memoria", num(mem.usada_pct, 0) + "%", mem.cache_mb ? `${mbTxt(mem.usada_mb)} usada · cache ${mbTxt(mem.cache_mb)}` : `${mbTxt(mem.usada_mb)} usada`, barra(mem.usada_pct, undefined, "rend-ram")),
@@ -117,7 +119,7 @@ definir("rendimiento", {
     return true;
   },
   pintar() {
-    vaciar(this.thead, COLS.map(([k, t, n]) => columna(t, n, this.orden === k ? (this.desc ? "descending" : "ascending") : null,
+    repintar(this.thead, COLS.map(([k, t, n]) => columna(t, n, this.orden === k ? (this.desc ? "descending" : "ascending") : null,
       () => { this.desc = this.orden === k ? !this.desc : !!n; this.orden = k; this.pintar(); })));
     const k = this.orden, s = this.desc ? -1 : 1;
     const lista = this.datos.procesos.filter(p => this.coincide(p)).sort((a, b) => {
@@ -125,7 +127,7 @@ definir("rendimiento", {
     });
     this.cuenta.textContent = `${lista.length} de ${this.datos.procesos.length}`;
     const f = v => v === null || v === undefined ? "—" : v;
-    vaciar(this.tbody, lista.map(p => el("tr", { class: (this.sel.has(p.pid) ? "sel " : "") + (p.cpu_pct >= 50 || p.ram_pct >= 25 ? "alto" : p.cpu_pct >= 10 || p.ram_pct >= 10 ? "medio" : ""),
+    repintarFilas(this.tbody, lista.map(p => el("tr", { class: (this.sel.has(p.pid) ? "sel " : "") + (p.cpu_pct >= 50 || p.ram_pct >= 25 ? "alto" : p.cpu_pct >= 10 || p.ram_pct >= 10 ? "medio" : ""),
         onclick: ev => { if (!ev.ctrlKey) this.sel.clear(); this.sel.has(p.pid) && ev.ctrlKey ? this.sel.delete(p.pid) : this.sel.add(p.pid); this.foco = p.pid; this.pintar(); this.pintarDetalle(); } },
       el("td", {}, el("button", { type: "button", class: "fila-btn", "data-foco": "proceso " + p.pid, "aria-pressed": String(this.sel.has(p.pid)) }, p.nombre)), el("td", { class: "num" }, p.pid), el("td", {}, p.usuario), el("td", { class: "num calor" }, num(p.cpu_pct, 1)),
       el("td", { class: "num calor" }, mbTxt(p.ram_mb)), el("td", { class: "num" }, p.pss_mb === null ? "—" : mbTxt(p.pss_mb)),
@@ -135,12 +137,12 @@ definir("rendimiento", {
   },
   pintarDetalle() {
     const p = this.datos.procesos.find(x => x.pid === this.foco);
-    if (!p) return vaciar(this.det, el("p", { class: "muted peq" }, this.foco ? "El proceso ya terminó." : "Toca un proceso para ver sus datos. Ctrl+clic elige varios y Supr los finaliza."));
+    if (!p) return repintar(this.det, el("p", { class: "muted peq" }, this.foco ? "El proceso ya terminó." : "Toca un proceso para ver sus datos. Ctrl+clic elige varios y Supr los finaliza."));
     const h = this.hist[p.pid] || { cpu: [], ram: [] };
     const hijos = this.datos.procesos.filter(x => x.ppid === p.pid);
     const padre = this.datos.procesos.find(x => x.pid === p.ppid);
     const n = this.sel.size > 1 ? ` (${this.sel.size} seleccionados)` : "";
-    vaciar(this.det, h3("tareas", "aqua", p.nombre, el("span", { class: "muted peq" }, `PID ${p.pid}`)),
+    repintar(this.det, h3("tareas", "aqua", p.nombre, el("span", { class: "muted peq" }, `PID ${p.pid}`)),
       el("div", { class: "muted peq" }, `CPU ${num(p.cpu_pct, 1)}%`), spark(h.cpu, Math.max(5, ...h.cpu)),
       el("div", { class: "muted peq" }, `RAM ${mbTxt(p.ram_mb)}`), spark(h.ram, null, true),
       el("div", {},

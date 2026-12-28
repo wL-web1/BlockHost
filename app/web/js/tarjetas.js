@@ -98,15 +98,15 @@ const TarjetasNuevas = {
     if (!this.resp) return;
     const r = infoRespaldos, sin = !!(PAGINAS.inicio || {}).sinConexion;
     this.respBtn.disabled = this.rapidoBtn.disabled = sin;
-    vaciar(this.rapido, sin ? "No se puede respaldar sin conexión." : !r ? "Leyendo..." : r.n ? `El último: ${haceTxt(r.ultimo)}` : "Todavía no hay ningún respaldo.");
-    vaciar(this.resp, sin ? "No se puede respaldar sin conexión." : !r ? "Leyendo..." : !r.n ? "Todavía no hay ningún respaldo."
+    repintar(this.rapido, sin ? "No se puede respaldar sin conexión." : !r ? "Leyendo..." : r.n ? `El último: ${haceTxt(r.ultimo)}` : "Todavía no hay ningún respaldo.");
+    repintar(this.resp, sin ? "No se puede respaldar sin conexión." : !r ? "Leyendo..." : !r.n ? "Todavía no hay ningún respaldo."
       : [el("b", {}, "Último respaldo"), el("span", { class: "tira-dato" }, Respaldos.fecha(r.ultimo)), r.mb ? el("span", { class: "tira-dato muted" }, mbTxt(r.mb)) : null,
         r.diario ? el("span", { class: "muted" }, "Se hace solo cada día.") : null]);
     const m = this.mundos;
-    vaciar(this.mundo, !m ? el("p", { class: "muted" }, "Leyendo...") : !m.mundos.length ? el("p", { class: "muted" }, "Todavía no hay mundos.")
+    repintar(this.mundo, !m ? el("p", { class: "muted" }, "Leyendo...") : !m.mundos.length ? el("p", { class: "muted" }, "Todavía no hay mundos.")
       : [el("b", { class: "dato-grande", "data-no-tr": "" }, m.mundo_activo), el("span", { class: "muted peq" }, `${tr("Se está jugando")} · ${tr("Mundos guardados")}: ${m.mundos.length}`)]);
     const pcs = this.hayAyudantes() ? this.pcs : [];
-    vaciar(this.ayud, pcs.length ? el("div", { class: "lista-filas" }, pcs.map(p => {
+    repintar(this.ayud, pcs.length ? el("div", { class: "lista-filas" }, pcs.map(p => {
       const ahora = Date.now() / 1000 - p.visto < AYUDANTE_EN_LINEA_S;
       return el("div", { class: "fila-item" }, orbe("monitor", ahora ? "" : "gris"),
         el("div", { class: "fila-item-txt" }, p.nombre ? el("b", { "data-no-tr": "" }, p.nombre) : el("b", {}, "PC sin nombre"),

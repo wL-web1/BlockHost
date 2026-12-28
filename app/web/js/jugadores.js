@@ -83,14 +83,14 @@ definir("jugadores", {
     const j = await api("/api/jugadores"); ultimosJugadores = j; this.datos = j;
     const roles = this.rolesCargados ? null : this.cargarRoles(); this.rolesCargados = true;
     const rd = j.rendimiento || {}, tps = rd.tps;
-    vaciar(this.res,
+    repintar(this.res,
       dato("jugadores", "Conectados", `${j.en_linea ?? "?"} / ${j.maximo ?? "?"}`, j.rcon_error ? "Consola: " + j.rcon_error : "jugadores"),
       dato("grafica", "Fluidez", tps !== undefined ? `${tps} / 20` : "?", "20 es lo ideal"),
       dato("sol", "Día del juego", j.dia_juego ?? "?", j.hora_juego || ""),
       dato("seguridad", "Dificultad", delJuego(j.dificultad), `Semilla: ${j.semilla || "?"}`));
     this.online = (j.conectados || []).map(c => c.nombre);
     const con = (fn, c) => () => { this.sel = c.nombre; Promise.resolve(fn()).finally(() => { this.sel = null; }); };
-    vaciar(this.conect, cartas((j.conectados || []).map(c => el("div", { class: "carta carta-jugador" },
+    repintar(this.conect, cartas((j.conectados || []).map(c => el("div", { class: "carta carta-jugador" },
       el("div", { class: "carta-cab" }, avatar(c.nombre, true), el("div", { class: "columna apretada" }, el("b", { class: "carta-titulo" }, c.nombre),
         el("span", { class: "grupo-chips" }, chip(c.bedrock ? "Bedrock" : "Java"), c.modo ? chip(delJuego(c.modo)) : null))),
       medidor("Vida", c.vida, 20, "rojo", "vida-" + c.nombre), medidor("Comida", c.comida, 20, "naranja", "comida-" + c.nombre),
@@ -101,9 +101,9 @@ definir("jugadores", {
         botonIco("puerta", "mini rojo", `Expulsar a ${c.nombre}`, con(() => this.expulsar(), c))))),
       ["fogata", "Nadie está jugando", "Cuando alguien entre, sale aquí.", botonInvitar()], "c-jug"));
     const activa = j.whitelist_activa;
-    vaciar(this.wlEstado, el("span", { class: "pill " + (activa ? "ok" : "aviso") }, activa ? "Activada: solo entran los de la lista" : "Desactivada: entra cualquiera"));
-    vaciar(this.wlBoton, ico("candado"), activa ? "Desactivar lista" : "Activar lista");
-    vaciar(this.wl, (j.lista_blanca || []).length ? el("div", { class: "chips-jug" }, (j.lista_blanca || []).sort((a, b) => a.localeCompare(b)).map(n =>
+    repintar(this.wlEstado, el("span", { class: "pill " + (activa ? "ok" : "aviso") }, activa ? "Activada: solo entran los de la lista" : "Desactivada: entra cualquiera"));
+    repintar(this.wlBoton, ico("candado"), activa ? "Desactivar lista" : "Activar lista");
+    repintar(this.wl, (j.lista_blanca || []).length ? el("div", { class: "chips-jug" }, (j.lista_blanca || []).sort((a, b) => a.localeCompare(b)).map(n =>
       el("span", { class: "chip-jug" + ((this.online || []).includes(n) ? " en-linea" : "") + (esNuevo("lista", n) ? " entra" : ""), title: n.startsWith(".") ? "Bedrock" : "Java" }, avatar(n), el("span", {}, n),
         botonIco("x", "quitar pide-jugadores", `Quitar a ${n} de la lista blanca`, () => this.wlQuitar(n)))))
       : vacioBonito("puerta", "La lista está vacía", "Agrega a tus amigos para que puedan entrar.",
@@ -111,7 +111,7 @@ definir("jugadores", {
     this.pintarEspera(j.en_espera || []);
     this.pintarRanking();
     this.cajaAct.classList.toggle("oculto", !(j.actividad_hoy || []).length);
-    vaciar(this.act, (j.actividad_hoy || []).slice().reverse().map(a => el("div", { class: "item" },
+    repintar(this.act, (j.actividad_hoy || []).slice().reverse().map(a => el("div", { class: "item" },
       el("span", { class: "punto " + (a.evento === "entro" ? "ok" : "gris") }), el("span", { class: "muted num" }, a.hora), el("b", {}, a.nombre), el("span", { class: "der muted peq" }, { entro: "entró", salio: "salió" }[a.evento] || a.evento))));
     if (this.tab === "roles") await roles;
   },
@@ -120,17 +120,17 @@ definir("jugadores", {
     const esperan = lista.filter(x => !x.fallo), fallaron = lista.filter(x => x.fallo);
     const quitar = (n, clase = "quitar") => botonIco("x", clase + " pide-jugadores", `Quitar a ${n} de la lista blanca`, () => this.wlQuitar(n));
     this.wlEspera.classList.toggle("oculto", !lista.length);
-    vaciar(this.wlEspera, esperan.length ? [el("p", { class: "muted" }, "Estos entran a la lista al prender el servidor:"),
+    repintar(this.wlEspera, esperan.length ? [el("p", { class: "muted" }, "Estos entran a la lista al prender el servidor:"),
       el("div", { class: "chips-jug" }, esperan.map(x => el("span", { class: "chip-jug" }, avatar(x.nombre), el("span", { "data-no-tr": "" }, x.nombre), quitar(x.nombre))))] : null,
       fallaron.map(x => el("div", { class: "fila-espera" }, alerta("AVISO", "No entró a la lista", el("span", {}, x.fallo)), quitar(x.nombre, "quitar gris"))));
   },
   pintarRanking() {
-    vaciar(this.rkCab, COLS_RANKING.map(([k, t, n]) => columna(t, n, this.orden === k ? (k === "nombre" ? "ascending" : "descending") : null, () => { this.orden = k; this.pintarRanking(); })));
+    repintar(this.rkCab, COLS_RANKING.map(([k, t, n]) => columna(t, n, this.orden === k ? (k === "nombre" ? "ascending" : "descending") : null, () => { this.orden = k; this.pintarRanking(); })));
     const k = this.orden, lista = ((this.datos || {}).estadisticas || []).slice();
     if (!lista.length) return vaciar(this.cajaRk, vacioBonito("podio", "Todavía no hay récords", "Horas, muertes y bloques de cada jugador, desde que alguien juegue.", botonInvitar()));
     if (!this.tablaRk.isConnected) vaciar(this.cajaRk, this.tablaRk);
     lista.sort((a, b) => k === "nombre" ? a.nombre.localeCompare(b.nombre) : (b[k] ?? -1) > (a[k] ?? -1) ? 1 : -1);
-    vaciar(this.rk, lista.map(s => el("tr", { class: (this.online || []).includes(s.nombre) ? "online" : "" },
+    repintarFilas(this.rk, lista.map(s => el("tr", { class: (this.online || []).includes(s.nombre) ? "online" : "" },
       el("td", {}, el("span", { class: "td-jug" }, avatar(s.nombre), s.nombre)), el("td", { class: "num" }, num(s.horas_jugadas)), el("td", { class: "num" }, s.muertes), el("td", { class: "num" }, s.mobs_matados),
       el("td", { class: "num" }, s.jugadores_matados), el("td", { class: "num" }, s.bloques_minados), el("td", { class: "num" }, num(s.km_caminados)),
       el("td", {}, fechaCorta(Date.parse(s.ultima_vez) / 1000)))));
