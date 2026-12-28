@@ -63,6 +63,8 @@ class PruebaBuscador(pi.ConNavegador):
             g.p.locator(CAMPO).fill("zzqq")
             g.tocar("#modal .buscador-lista .btn")
             self.assertEqual(g.p.locator("#pag-ayuda input").first.input_value(), "zzqq")
+            g.quieta()
+            self.assertTrue(g.p.evaluate("document.activeElement === PAGINAS.ayuda.q"), "se puede seguir escribiendo")
 
     def test_nadie_encuentra_lo_que_no_puede_ver(self):
         rutas = "[...new Set(Buscador.indice().map(x => x.ruta))]"

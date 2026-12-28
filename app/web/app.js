@@ -22,6 +22,7 @@ setInterval(async () => {
 }, 15000);
 
 // arranque
+Gustos.recordar();          // ya estan todos los archivos: antes no se puede pedir nada
 (async () => {
   try {
     const s = await api("/api/sesion");

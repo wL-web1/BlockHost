@@ -15,6 +15,7 @@ MAX_BYTES = 4 * 1024 * 1024          # con la imagen de fondo ya reducida cabe d
 MAX_CUERPO = MAX_BYTES + 200_000     # lo que puede medir la llamada entera (servidor.py)
 MAX_NOMBRE, MAX_AUTOR, MAX_BOTONES, MAX_BOTON, MAX_COMANDO, MAX_PIEZAS = 40, 30, 24, 30, 300, 60
 MAX_IMAGEN = 3_200_000               # letras: IMAGEN_MAX en js/personalizar.js
+VACIAS = set("\u115f\u1160\u2800\u3164\uffa0")          # letras que no dibujan nada: un nombre hecho de ellas parece vacio
 MAX_LADO = 1920                      # px: la ventana ya la reduce a esto
 CLAVES = {"blockdeck", "blockhost", "version", "nombre", "autor", "apariencia", "gustos", "piezas", "imagen", "botones"}
 IMAGEN_OK = re.compile(r"data:image/(webp|jpeg|png);base64,([A-Za-z0-9+/]+=*)\Z")          # la misma que IMAGEN_FONDO en js/personalizar.js
@@ -49,7 +50,7 @@ def _entero(v):
 
 
 def _linea(v, maximo):
-    return _es(v, str) and bool(v.strip()) and len(v) <= maximo and v.isprintable()
+    return _es(v, str) and bool(v.strip()) and len(v) <= maximo and v.isprintable() and not VACIAS & set(v)
 
 
 def _lista(v, validos):

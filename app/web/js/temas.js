@@ -27,7 +27,8 @@ const REGLAS_TEMA = Object.fromEntries(Object.entries(REGLAS_GUSTOS).filter(([k]
 const GUARDADO_TEMA = ["tema", "acento", "letra", "espacio", "aero", "estilo", "piezas", "gustos", "fondoImagen", "temas", "temaAntes", "botonesPorRevisar"];
 
 // una linea que se puede leer entera: sin saltos ni letras invisibles, que esconderian parte de un comando
-const NO_SE_VE = /[\p{C}\p{Zl}\p{Zp}]|(?! )\p{Zs}/u;
+const UN_SOLO_MODO = ["oscuro", "claro"];
+const NO_SE_VE = /[\p{C}\p{Zl}\p{Zp}\u115f\u1160\u2800\u3164\uffa0]|(?! )\p{Zs}/u;
 const esLinea = (v, maximo) => typeof v === "string" && v.trim() !== "" && [...v].length <= maximo && !NO_SE_VE.test(v);
 const esBotonDeTema = b => esObjeto(b) && Object.keys(b).every(k => ["nombre", "comando", "confirmar"].includes(k)) && esLinea(b.nombre, 30) && esLinea(b.comando, 300)
   && b.comando.trim().replace(/^\/+/, "").trim() !== "" && (b.confirmar === undefined || typeof b.confirmar === "boolean");
@@ -111,19 +112,20 @@ const Temas = {
     const poner = (k, v) => { if (v === undefined || v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); };
     const movimiento = Object.hasOwn(suyos, "movimiento") ? suyos.movimiento || "normal" : Gustos.de("movimiento");
     for (const c of CLAVES_TEMA_APARIENCIA) poner(c, datos.apariencia[c]);
+    const modo = (datos.gustos || {}).modo;
+    if (UN_SOLO_MODO.includes(modo)) poner("tema", modo);          // se hizo para uno solo: se ve como lo hicieron
     for (const k of ["tema", "letra", "fondoImagen"]) if (Object.hasOwn(suyos, k)) poner(k, suyos[k]);
     Piezas.escribir(Piezas.leer(datos.piezas));
     const todos = Object.fromEntries(Object.entries(REGLAS_GUSTOS).map(([k, [normal]]) => [k, normal])), gustos = Gustos.distintos({ ...todos, ...datos.gustos, movimiento });
     poner("gustos", Object.keys(gustos).length ? JSON.stringify(gustos) : null);
     if (datos.imagen) poner("fondoImagen", datos.imagen);
-    if (["oscuro", "claro"].includes(gustos.modo)) poner("tema", gustos.modo);          // se hizo para uno solo: se ve como lo hicieron
   },
   refrescar() { aplicarTema(localStorage.getItem("tema") || "oscuro"); Apariencia.aplicar(); Piezas.aplicar(); Gustos.aplicar(); this.alCambiar(); },
   // todo o nada: si no cabe, queda como estaba. `t`: { nombre, autor, datos }
   usar(t, { suyos, botones = [], anotarlo = true } = {}) {
     const foto = this.foto(), antes = this.puesto(), imagen = Gustos.imagen();
     try {
-      const volver = { nombre: antes ? this.nombre(antes) : "", datos: { ...this.ahora(), ...(imagen ? { imagen } : {}) } };
+      const volver = { nombre: antes ? this.nombre(antes) : "", datos: { ...this.ahora(), ...(imagen ? { imagen } : {}) }, ...(UN_SOLO_MODO.includes((t.datos.gustos || {}).modo) ? { tema: foto.tema || "oscuro" } : {}) };
       this.escribir(t.datos, suyos);
       if (anotarlo) this.sumar(t);
       try { localStorage.setItem("temaAntes", JSON.stringify(volver)); } catch { localStorage.removeItem("temaAntes"); }          // no cupo: queda Deshacer
@@ -138,7 +140,7 @@ const Temas = {
     const a = this.leerGuardado("temaAntes");
     return esObjeto(a) && esObjeto(a.datos) && typeof a.nombre === "string" && !problemasTema({ ...this.archivo({ nombre: "a", datos: a.datos }) }).length ? a : null;
   },
-  volver() { this.escribir(this.antes().datos); localStorage.removeItem("temaAntes"); this.refrescar(); decir(tr("Listo: como estaba.")); },
+  volver() { const { datos, tema } = this.antes(); this.escribir(datos, UN_SOLO_MODO.includes(tema) ? { tema } : {}); localStorage.removeItem("temaAntes"); this.refrescar(); decir(tr("Listo: como estaba.")); },
   // Para dibujarlo sin ponerlo: se pone, se copia y se quita en el mismo instante, antes de que la pantalla se pinte
   probar(datos, copiar) {
     const foto = this.foto(), foco = document.activeElement, b = document.body;

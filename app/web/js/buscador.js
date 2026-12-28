@@ -138,9 +138,8 @@ const Buscador = {
     } }, campo, lista);
     const x = await modal("Buscar", cuerpo, [{ texto: "Cerrar", clase: "gris", valor: null }]);
     if (!x) return;
-    if (x.ayuda) { irA("ayuda"); const a = PAGINAS.ayuda; a.abrir(null, true); a.q.value = x.ayuda; a.filtrar(); a.q.focus(); return; }
-    irA(x.ruta);
-    ponerFoco($("#tituloPag"));
+    if (x.ayuda) return irA("ayuda", () => { const a = PAGINAS.ayuda; a.abrir(null, true); a.q.value = x.ayuda; a.filtrar(); a.q.focus(); });
+    irA(x.ruta, () => ponerFoco($("#tituloPag")));
     this.senalar(x);
   },
   // resalta la opcion; si su pantalla todavia se esta leyendo, espera un momento a que salga

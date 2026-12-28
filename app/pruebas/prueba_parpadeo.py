@@ -69,6 +69,27 @@ class AlCambiarDeSeccion(pi.ConNavegador):
         self.assertLess(vistas[1]["t"], 700, "el boton parece que no sirvio")
         self.assertIn("world", vistas[-1]["v"])
 
+    def test_en_invitar_nunca_quedan_los_datos_de_la_otra_pestana(self):
+        """Modrinth y el router pueden tardar mucho: mientras, no se puede copiar la invitacion de la otra."""
+        lento = "ruta => { const real = window.fetch; window.fetch = async (...a) => { if (ruta.some(r => String(a[0]).includes(r))) await new Promise(f => setTimeout(f, 2500)); return real(...a); }; }"
+        puerto = "() => document.querySelectorAll('#panelInvitar .dir-puerto').length"
+        with Panel(modo="windows", bedrock=pi.BEDROCK) as p, self.navegador.abrir(p) as g:
+            g.p.evaluate("irA('jugadores/invitar/celular')")
+            g.quieta()
+            self.assertGreater(g.p.evaluate(puerto), 0)
+            g.p.evaluate(lento, ["/api/para_jugar"])
+            g.tocar("#tab-pc")
+            g.p.wait_for_timeout(900)
+            self.assertEqual(g.p.evaluate(puerto), 0)
+            self.assertTrue(g.p.locator("#panelInvitar .dir-valor").first.is_visible(), "las direcciones no esperan a Modrinth")
+            g.p.locator("#paraJugar .fila-dir").first.wait_for()          # lo de Modrinth sale cuando llega
+            g.quieta()
+            g.p.evaluate(lento, ["/api/bedrock", "/api/proyecto"])
+            g.tocar("#tab-celular")
+            g.p.wait_for_timeout(900)
+            self.assertEqual(g.p.locator("#panelInvitar .dir-valor").count(), 0, "seguian las de PC")
+            g.p.locator("#panelInvitar .dir-puerto").first.wait_for()
+
     def test_si_se_cambia_de_idea_solo_se_ve_la_ultima(self):
         _, g = self.abrir()
         vistas = self.ir(g, "mundo", "deshacer", "jugadores/roles", "ayuda")

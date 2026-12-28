@@ -17,11 +17,11 @@ const Vistas = {
   olvidar(clave) { this.leidas.delete(clave); },
   // `alMostrar`: lo que necesita que ya se vea (el foco, bajar hasta algo). La promesa termina cuando ya se leyo y ya se ve
   async cambiar(alMostrar) {
-    const turno = ++this.turno, p = PAGINAS[actual], clave = this.clave();
+    const turno = ++this.turno, p = PAGINAS[actual], clave = this.clave(), parte = p.parte ? p.parte() : "";
     const mostrar = () => { if (turno !== this.turno) return; mostrarVista(); if (alMostrar) alMostrar(); };          // ya se fue a otra: esa se ensena sola
     const sabida = !p.cargar || !sesionActiva || Arranque.puesto || this.leidas.has(clave);
     if (sabida) mostrar();
-    const lectura = programar().then(bien => { if (bien) this.leidas.add(clave); });
+    const lectura = programar().then(bien => { if (bien && (p.parte ? p.parte() : "") === parte) this.leidas.add(clave); });          // si ya se fue a otra pestana, esta no se pinto
     if (!sabida) { await Promise.race([lectura, espera(ESPERA_VISTA_MS)]); mostrar(); }
     await lectura;
   }
@@ -38,7 +38,8 @@ function mostrarVista() {
   }
   if (document.activeElement !== document.body && !document.activeElement.checkVisibility()) ponerFoco($("#tituloPag"));      // el boton que trajo aqui ya no se ve
 }
-function irA(nombre) {
+// `alMostrar`: lo que necesita que la seccion ya se vea, como poner el foco en ella
+function irA(nombre, alMostrar) {
   let [sec, ...resto] = resolver(nombre);
   const sub = resto.join("/");
   if (!Object.hasOwn(PAGINAS, sec)) sec = "inicio";
@@ -50,7 +51,7 @@ function irA(nombre) {
   if (cambio && PAGINAS[sec].alEntrar) PAGINAS[sec].alEntrar();
   if (cambio) CargaMala.quitar();
   const p = PAGINAS[sec];
-  Vistas.cambiar().then(() => { if (p.llegar && actual === sec) p.llegar(); });
+  Vistas.cambiar(alMostrar).then(() => { if (p.llegar && actual === sec) p.llegar(); });
 }
 // La pagina no cargo: un solo aviso con Reintentar aunque se siga intentando, y se quita solo cuando vuelve a cargar.
 const CargaMala = {

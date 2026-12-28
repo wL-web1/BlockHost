@@ -58,11 +58,16 @@ definir("invitar", {
   },
   async cargar() {
     const tab = this.tab, cel = this.enCelular(), sigue = () => tab === this.tab;
-    const proyecto = api("/api/proyecto"), bedrock = cel ? Bedrock.leer() : null, router = cel ? bedrock.then(d => d.puesto ? this.leerRouter(cel) : null) : this.leerRouter(cel);
-    // las dos pestanas usan las mismas tarjetas: se junta lo leido y se pinta de una vez. El router puede tardar: a ese no se le espera mucho
-    const [p, d, jugar, permiso, r] = await Promise.all([proyecto, bedrock, cel ? null : ParaJugar.leer(), proyecto.then(x => Afuera.leer(x.direcciones || [])), Promise.race([router, espera(ESPERA_ROUTER_MS)])]);
+    const pronto = x => Promise.race([x, espera(ESPERA_ROUTER_MS)]);
+    const proyecto = api("/api/proyecto"), jugar = cel ? null : ParaJugar.leer().then(datos => ({ datos }));
+    const bedrock = cel ? Bedrock.leer().then(b => { if (b.puesto) this.bedrock = b; return b; }) : null, router = cel ? bedrock.then(d => d.puesto ? this.leerRouter(cel) : null) : this.leerRouter(cel);
+    // las dos pestanas usan las mismas tarjetas: se junta lo leido y se pinta de una vez. El router y Modrinth pueden tardar: a esos no se les espera mucho
+    const lento = setTimeout(() => { if (sigue() && this.pintada !== tab) this.leyendo(); }, ESPERA_VISTA_MS);
+    let p, d, permiso, j, r;
+    try { [p, d, permiso, j, r] = await Promise.all([proyecto, bedrock, proyecto.then(x => Afuera.leer(x.direcciones || [])), cel ? null : pronto(jugar), pronto(router)]); }
+    finally { clearTimeout(lento); }
     if (!sigue()) return;
-    this.p = r && r.p || p; Afuera.permiso = permiso;
+    this.p = r && r.p || p; Afuera.permiso = r && r.permiso != null ? r.permiso : permiso;
     Vistas.olvidar("jugadores/invitar/" + (cel ? "pc" : "celular"));          // lo suyo ya no esta en las tarjetas
     if (this.pintada !== tab) { this.pintada = tab; vaciar(this.causas); vaciar(this.fuera, el("p", { class: "muted" }, el("span", { class: "girando" }), " Revisando tu router...")); }
     if (cel) {
@@ -70,11 +75,17 @@ definir("invitar", {
       const puesto = Bedrock.pintar(d);
       if (puesto) this.bedrock = puesto;
       if (!puesto || !puesto.puesto) return this.cuales("activar");
-    } else ParaJugar.pintar(this.necesitan, jugar);
+    } else if (j) ParaJugar.pintar(this.necesitan, j.datos);
+    else { this.necesitan.classList.add("oculto"); jugar.then(x => { if (sigue()) ParaJugar.pintar(this.necesitan, x.datos); }); }
     this.cuales(tab); this.pintarDirs(); Afuera.mostrar(this.direcciones()[0], cel);
     if (r) return this.pintarRouter(r, cel);
     const tarde = await router;
     if (sigue()) this.pintarRouter(tarde, cel);
+  },
+  // la otra pestana tarda: lo de esta no se puede quedar puesto, que su "Copiar invitacion" es otra
+  leyendo() {
+    this.pintada = null; this.cuales("activar"); this.cajaBedrock.classList.add("oculto"); this.necesitan.classList.add("oculto");
+    this.entrar.classList.remove("oculto"); vaciar(this.dirs, leyendo());
   },
   // que tarjetas van: sin consola y celular activado, en esa pestana solo esta el interruptor
   cuales(vista) {
@@ -155,12 +166,13 @@ definir("invitar", {
   async leerRouter(cel) {
     try {
       const r = await Paso.revisar(), p = r.proyecto || await api("/api/proyecto");
-      return { r, p, tunel: r.por_cerrar || r.estado === "abierto" ? null : await Tunel.pintar(cel, p) };
+      const permiso = Afuera.permiso === null ? await Afuera.leer(p.direcciones || []) : null;          // la entrada pudo traer la primera direccion de internet
+      return { r, p, permiso, tunel: r.por_cerrar || r.estado === "abierto" ? null : await Tunel.pintar(cel, p) };
     } catch (error) { return { error }; }
   },
-  pintarRouter({ r, p, tunel, error }, cel) {
+  pintarRouter({ r, p, permiso, tunel, error }, cel) {
     if (error) return vaciar(this.fuera, noCargo("No se pudo revisar el router", error.message, () => this.revisar()));
-    this.p = p;
+    this.p = p; if (permiso != null) Afuera.permiso = permiso;
     this.pintarDirs(); Afuera.mostrar(this.direcciones()[0], cel);
     if (r.por_cerrar) return vaciar(this.fuera, alerta("CRITICO", "La entrada puede seguir abierta", "Pediste cerrarla, pero tu router no contestó. BlockDeck lo sigue intentando.",
       boton("Cerrar la entrada", "candado", "mini solo-dueno", () => this.cambiar(false, false, true))));

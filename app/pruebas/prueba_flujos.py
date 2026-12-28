@@ -380,6 +380,7 @@ class PruebaFlujos(pi.ConNavegador):
             self.assertEqual(panel.enviadas("/api/accion"), [{"tipo": "paso", "abrir": True}])
             self.assertIn("203.0.113.9", g.p.locator("#pag-invitar .dir-valor").all_inner_texts())
             self.assertIn("203.0.113.9", [d["direccion"] for d in panel.proyecto["direcciones"]])
+            self.assertTrue(g.p.locator("#desdeAfuera").is_visible(), "con la direccion nueva ya se puede comprobar")
             g.tocar("#otraCasa .btn:has-text('Cerrar la entrada')")
             g.tocar(CONFIRMAR)
             g.p.locator("#otraCasa .camino.entera").wait_for(state="detached")

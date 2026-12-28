@@ -102,9 +102,10 @@ const Gustos = {
   // con que colores se abre la proxima vez, antes de leer nada mas (arranque.js), y de que color nace la ventana (ventanas.py)
   recordar() {
     const cs = getComputedStyle(document.body), color = t => hexDe(colorDe(cs.getPropertyValue(t))), nuevo = JSON.stringify({ fondo: color("--fondo"), texto: color("--texto") });
-    if (nuevo === localStorage.getItem("primerCuadro")) return;
-    try { localStorage.setItem("primerCuadro", nuevo); } catch { return; }          // no cabe: se abre con los de siempre
-    api("/api/color_ventana", { color: color("--fondo") }).catch(() => {});          // solo es el color de un instante
+    const anotar = (k, v) => { try { localStorage.setItem(k, v); } catch { /* no cabe: se abre con los de siempre */ } };
+    if (nuevo !== localStorage.getItem("primerCuadro")) anotar("primerCuadro", nuevo);
+    if (color("--fondo") === localStorage.getItem("colorVentana")) return;
+    api("/api/color_ventana", { color: color("--fondo") }).then(() => anotar("colorVentana", color("--fondo"))).catch(() => {});          // si no se pudo, la proxima vez
   },
   // un data-... en <body> que solo cambia tokens de app.css; lo de fabrica no pone nada
   aplicarCuerpo() {

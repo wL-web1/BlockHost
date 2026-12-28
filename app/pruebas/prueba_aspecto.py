@@ -155,6 +155,11 @@ class PruebaPrimerInstante(pi.ConNavegador):
             g.quieta()
             self.assertEqual(len(p.enviadas("/api/color_ventana")), cuantas, "solo se dice cuando cambia")
 
+    def test_quien_ya_usaba_el_claro_no_ve_un_destello_oscuro(self):
+        with Panel() as p, self.navegador.abrir(p, "claro") as g:
+            g.quieta()
+            self.assertEqual(p.enviadas("/api/color_ventana"), [{"color": g.p.evaluate("JSON.parse(localStorage.getItem('primerCuadro')).fondo")}])
+
     def test_python_solo_acepta_un_color(self):
         with tempfile.TemporaryDirectory() as d, mock.patch.object(ventanas, "COLOR_F", os.path.join(d, "color.json")):
             self.assertEqual(ventanas.color_ventana(), ventanas.COLOR_FABRICA)

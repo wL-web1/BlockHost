@@ -45,7 +45,7 @@ def tema(**cambios):
 
 MALOS = {
     "no es un objeto": [], "de otro programa": {"hola": 1}, "otra version": tema(version=5), "version con truco": tema(version=True), "sin nombre": tema(nombre=None), "nombre vacio": tema(nombre="  "),
-    "nombre enorme": tema(nombre="x" * 41), "nombre con salto": tema(nombre="a\nb"), "nombre al reves": tema(nombre="tema\u202egnp.exe"), "autor raro": tema(autor=7),
+    "nombre que no se ve": tema(nombre="\u3164"), "nombre enorme": tema(nombre="x" * 41), "nombre con salto": tema(nombre="a\nb"), "nombre al reves": tema(nombre="tema\u202egnp.exe"), "autor raro": tema(autor=7),
     "css crudo": tema(css="body{display:none}"), "css en los gustos": tema(gustos={"css": "*{}"}), "css en un color": tema(gustos={"colores": {"oscuro": {"fondo": "red;} body{display:none"}}}),
     "url en un color": tema(gustos={"color": "url(http://x)"}), "rol inventado": tema(gustos={"colores": {"oscuro": {"--sup": "#ffffff"}}}), "tema inventado": tema(gustos={"colores": {"azul": {}}}),
     "fondo inventado": tema(gustos={"fondo": "rayas"}), "quita Ajustes": tema(gustos={"menuOcultas": ["ajustes"]}), "lista en vez de opcion": tema(gustos={"fondo": ["liso"]}),
@@ -424,6 +424,11 @@ class PruebaMismaLista(ConTemas):
             self.assertEqual(g.p.evaluate("[localStorage.getItem('tema'), document.body.classList.contains('oscuro')]"), ["oscuro", True])
             g.tocar("#avisos .btn:has-text('Deshacer')")
             self.assertEqual(g.p.evaluate("[localStorage.getItem('tema'), document.body.classList.contains('oscuro')]"), ["claro", False])
+            # otro dia: "Volver a" tambien devuelve el claro, pero solo si el tema lo habia cambiado
+            g.p.evaluate("Temas.usar({ nombre: 'Noche', datos: Temas.datosDe({ gustos: { modo: 'oscuro' } }) }); Temas.volver()")
+            self.assertEqual(g.p.evaluate("localStorage.getItem('tema')"), "claro")
+            g.p.evaluate("Temas.usar({ nombre: 'Puntos', datos: Temas.datosDe({ gustos: { fondo: 'puntos' } }) }); aplicarTema('oscuro'); Temas.volver()")
+            self.assertEqual(g.p.evaluate("localStorage.getItem('tema')"), "oscuro")
 
     def test_lo_nuevo_es_de_verdad_nuevo_y_existe(self):
         """`nuevo` decide la version del archivo: si le falta una clave, una PC con la 1.8 rechazaria el tema sin decir por que."""

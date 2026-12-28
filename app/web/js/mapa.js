@@ -57,4 +57,3 @@ Gustos.aplicarCuerpo();
 Piezas.migrar();
 Piezas.aplicarBarra();
 Gustos.aplicarMenu();
-Gustos.recordar();
