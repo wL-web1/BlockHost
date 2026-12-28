@@ -4,7 +4,10 @@
 """
 import os
 import sys
+import socket
 import tempfile
+import threading
+import time
 import unittest
 from unittest import mock
 
@@ -48,6 +51,76 @@ class PruebaPuertos(unittest.TestCase):
     def test_sin_geyser_no_se_inventa_el_de_bedrock(self):
         with mock.patch.object(novamc, "cmd", return_value=""):
             self.assertEqual(list(novamc.puertos()), ["25570/tcp (Java)", "22/tcp (SSH)"])
+
+
+class PruebaNoEsperaDeMas(unittest.TestCase):
+    """En Windows un puerto cerrado de esta PC tarda 2 s en decir que no: con el servidor apagado, Inicio tardaba 5."""
+
+    def setUp(self):
+        self.s = socket.socket()
+        self.addCleanup(self.s.close)
+        self.s.bind(("127.0.0.1", 0))          # nadie escucha todavia
+        self.puerto = self.s.getsockname()[1]
+
+    def _tarda(self, hacer):
+        t = time.monotonic()
+        r = hacer()
+        return r, time.monotonic() - t
+
+    def test_apagado_contesta_enseguida(self):
+        r, s = self._tarda(lambda: novamc.ping_minecraft("127.0.0.1", self.puerto))
+        self.assertEqual((r["en_linea"], set(r)), (False, {"en_linea", "error"}))
+        self.assertLess(s, 1.5)
+
+    def test_la_consola_apagada_tambien(self):
+        def entrar():
+            with self.assertRaises(OSError):
+                novamc.Rcon(self.puerto, "clave")
+        self.assertLess(self._tarda(entrar)[1], 1.5)
+
+    def test_uno_lento_sigue_en_linea(self):
+        """Tarda mas en contestar de lo que se espera para conectar: guardar el mundo no es estar apagado."""
+        self.s.listen()
+        cuerpo = b'{"players": {"online": 1, "max": 20}, "version": {"name": "1.21"}}'
+
+        def servidor():
+            c, _ = self.s.accept()
+            with c:
+                c.recv(200)
+                time.sleep(1.2)
+                dentro = b"\x00" + novamc._varint(len(cuerpo)) + cuerpo
+                c.sendall(novamc._varint(len(dentro)) + dentro)
+                c.sendall(b"\x09\x01" + bytes(8))
+                while c.recv(200):          # hasta que cuelgue el otro lado: cerrar antes corta lo que falta
+                    pass
+        h = threading.Thread(target=servidor, daemon=True)
+        h.start()
+        self.assertTrue(novamc.ping_minecraft("127.0.0.1", self.puerto, intentos=1)["en_linea"])
+        h.join(5)
+
+    def test_si_contesta_mal_se_intenta_otra_vez(self):
+        self.s.listen()
+        veces = []
+
+        def servidor():
+            for _ in range(2):
+                self.s.accept()[0].close()
+                veces.append(1)
+        h = threading.Thread(target=servidor, daemon=True)
+        h.start()
+        self.assertFalse(novamc.ping_minecraft("127.0.0.1", self.puerto)["en_linea"])
+        h.join(5)
+        self.assertEqual(len(veces), 2)
+
+    def test_otra_pc_tiene_su_tiempo_entero(self):
+        vistos = []
+
+        def conectar(direccion, timeout=None):
+            vistos.append(timeout)
+            raise OSError("no")
+        with mock.patch.object(novamc.socket, "create_connection", side_effect=conectar), mock.patch.object(novamc.time, "sleep"):
+            novamc.ping_minecraft("192.168.1.50", 25565, timeout=6)
+        self.assertEqual(vistos, [6, 6])
 
 
 class PruebaRconCierra(unittest.TestCase):

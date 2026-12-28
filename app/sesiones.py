@@ -691,12 +691,17 @@ def _memoria_pc():
             "swap_total_mb": mb(sw.total), "swap_usada_mb": mb(sw.used), "swap_pct": sw.percent}
 
 
+MUESTRA_CPU_S = 0.4          # con menos, el uso del procesador salta de 0 a 100
+
+
 def estado_windows():
     """El mismo informe que novamc.py --json, hecho con psutil (lo que usa la pagina Inicio)."""
     import psutil
     w = _winsrv()
     import novamc
     import pc_windows
+    psutil.cpu_percent()          # empieza a contar aqui: lo que se tarda en leer lo demas ya sirve de muestra
+    desde = time.monotonic()
     e, memoria = w.estado(), _memoria_pc()
     pc = pc_windows.resumen(w, memoria["usada_mb"])
     casa = os.path.expanduser("~")
@@ -705,15 +710,17 @@ def estado_windows():
     estado_txt = "active (running)" if e["activo"] else "failed (failed)" if e["frenado"] or e["caido"] else "inactive (dead)"
     srv = {"activo": e["activo"], "estado": estado_txt, "arranque_auto": False, "reinicios": e["caidas"],
            "memoria_mb": e["memoria_mb"], "activo_s": e["activo_s"], "pid": e["pid"]}
+    respaldos = novamc.respaldos()
+    time.sleep(max(0.0, MUESTRA_CPU_S - (time.monotonic() - desde)))
     r = {"fecha": datetime.now().isoformat(timespec="seconds"),
          "sistema": {"hostname": socket.gethostname(), "os": "Windows", "nucleos": psutil.cpu_count(), "carga": [0, 0, 0],
                      "modo_arranque": "", **pc["sistema"]},
          "red": pc["red"], "procesos": pc["procesos"],
-         "cpu": {"uso_pct": psutil.cpu_percent(interval=0.4)},
+         "cpu": {"uso_pct": psutil.cpu_percent()},
          "memoria": memoria,
          "temperatura": {"sensores": {}, "max_c": None},
          "disco": {"total_gb": round(d.total / 1e9, 1), "libre_gb": round(d.free / 1e9, 1), "usado_pct": d.percent},
-         "servicios": {"minecraft": srv}, "minecraft": mc, "respaldos": novamc.respaldos()}
+         "servicios": {"minecraft": srv}, "minecraft": mc, "respaldos": respaldos}
     a = []
     if e["frenado"]:
         a.append({"nivel": "CRITICO", "mensaje": "El servidor se cayó varias veces seguidas y se quedó apagado. Mira 'Qué pasó'."})

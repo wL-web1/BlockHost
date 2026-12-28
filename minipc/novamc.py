@@ -353,19 +353,36 @@ def ping_minecraft(host=None, puerto=None, timeout=6, intentos=2, nombre=None):
     """Protocolo 'Server List Ping'. Se reintenta: en una CPU lenta el servidor puede tardar
     en contestar mientras guarda el mundo, y eso no significa que este apagado.
     nombre: la direccion que escribio la persona; hay servidores que solo contestan si la oyen."""
+    host, puerto = host or CONFIG["host"], puerto or puerto_java()
     for i in range(intentos):
-        r = _ping_una_vez(host, puerto, timeout, nombre)
+        try:
+            s = _conectar(host, puerto, timeout)
+        except OSError as e:
+            r = {"en_linea": False, "error": str(e)}
+            if host in DE_ESTA_PC:          # nadie escucha aqui: esta apagado, otro intento solo hace esperar
+                return r
+        else:
+            r = _ping_una_vez(s, host, puerto, nombre)
         if r.get("en_linea") or i == intentos - 1:
             return r
         time.sleep(1)
 
 
-def _ping_una_vez(host, puerto, timeout, nombre=None):
-    host = host or CONFIG["host"]
-    puerto = puerto or puerto_java()
+DE_ESTA_PC = ("127.0.0.1", "localhost", "::1")
+CONECTAR_AQUI_S = 0.5
+
+
+def _conectar(host, puerto, timeout):
+    """Windows insiste 2 s antes de decir que un puerto de esta PC esta cerrado. Conectar lo hace el sistema, no
+    Minecraft: aunque el servidor este lento es inmediato. Para contestar si se le da su tiempo entero."""
+    s = socket.create_connection((host, puerto), timeout=min(timeout, CONECTAR_AQUI_S) if host in DE_ESTA_PC else timeout)
+    s.settimeout(timeout)
+    return s
+
+
+def _ping_una_vez(s, host, puerto, nombre=None):
     try:
-        with socket.create_connection((host, puerto), timeout=timeout) as s:
-            s.settimeout(timeout)
+        with s:
             h = (nombre or host).encode()
             handshake = b"\x00" + _varint(-1) + _varint(len(h)) + h + struct.pack(">H", puerto) + _varint(1)
             s.sendall(_varint(len(handshake)) + handshake)
@@ -719,7 +736,7 @@ def tendencia(horas):
 class Rcon:
     """Cliente RCON minimo (consola remota de Minecraft)."""
     def __init__(self, puerto, clave, host="127.0.0.1", timeout=5):
-        self.s = socket.create_connection((host, puerto), timeout=timeout)
+        self.s = _conectar(host, puerto, timeout)
         self._id = 0
         try:
             if self._pedir(3, clave) == -1:
@@ -971,7 +988,6 @@ def imprimir_jugadores(j):
 
 # ---------------------------------------------------------------- administrador de tareas
 CLK_TCK = os.sysconf("SC_CLK_TCK") if hasattr(os, "sysconf") else 100
-PAGINA_KB = (os.sysconf("SC_PAGE_SIZE") // 1024) if hasattr(os, "sysconf") else 4
 ESTADOS = {"R": "ejecutando", "S": "durmiendo", "D": "esperando disco", "Z": "zombie",
            "T": "en pausa", "t": "rastreado", "I": "inactivo", "X": "muerto"}
 
