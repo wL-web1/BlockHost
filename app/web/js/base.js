@@ -212,6 +212,9 @@ function pestanas(defs, alElegir, etiqueta, panelDe) {
   return filaT;
 }
 
+// lo que sale mientras se lee algo: aparece tarde, para que no se vea ni un instante si la respuesta llega pronto
+const leyendo = texto => el("p", { class: "muted se-lee" }, texto);
+
 // ---- tarjetas
 const COLORES_AV = ["#2f86c9", "#2f9466", "#b4761c", "#7458c8", "#c2474a", "#23879a", "#a84d86", "#4f6fc4"];
 // cabezas de las skins (solo Java; Bedrock empieza con "."): nombre -> data url ("" = sin cabeza) o promesa en camino

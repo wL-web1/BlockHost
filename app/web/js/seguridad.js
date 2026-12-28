@@ -14,10 +14,9 @@ definir("seguridad", {
       masDetalles("Registro técnico, para pedir ayuda", this.reg), resultado(this.salida));
   },
   async cargar() {
-    vaciar(this.lista, el("p", { class: "muted" }, "Revisando..."));
-    this.cargarPin();
+    if (!this.lista.hasChildNodes()) vaciar(this.lista, leyendo("Revisando..."));
     let s, reg;
-    try { [s, reg] = await Promise.all([api("/api/seguridad"), api("/api/registro")]); }
+    try { [s, reg] = await Promise.all([api("/api/seguridad"), api("/api/registro"), this.cargarPin()]); }
     catch (e) { this.puntaje.textContent = "—"; return vaciar(this.lista, noCargo("No se pudo revisar la seguridad", e.message, () => this.cargar())); }
     const orden = c => c.ok === false ? 0 : c.ok === null ? 1 : 2, rv = s.revisiones.slice().sort((a, b) => orden(a) - orden(b));
     const malos = rv.filter(c => c.ok === false).length;

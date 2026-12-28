@@ -6,6 +6,38 @@ const PAGINAS = {};
 // el puerto del servidor que se maneja; el de siempre si todavia no se sabe
 const puertoJuego = () => ((((ultimoEstado || {}).minecraft || {}).propiedades || {})["server-port"]) || "25565";
 let actual = "inicio", reloj = null, ultimoEstado = null, ultimosJugadores = null;
+// Cambiar de seccion o de pestana sin ensenar nada a medias: primero se lee y despues se ensena. Mientras, se queda lo que habia.
+// Lo que ya se leyo una vez sale al instante y se pone al dia ahi mismo. Cada pagina con partes dice cual toca con parte(), y mostrarParte() la pone.
+const ESPERA_VISTA_MS = 350;          // si tarda mas, sale como vaya: quedarse en la de antes parece que el boton no sirvio
+const espera = ms => new Promise(r => setTimeout(r, ms));
+const enPantalla = p => p.raiz.classList.contains("visible");
+const Vistas = {
+  leidas: new Set(), turno: 0,
+  clave() { const p = PAGINAS[actual]; return p.parte ? `${actual}/${p.parte()}` : actual; },
+  olvidar(clave) { this.leidas.delete(clave); },
+  // `alMostrar`: lo que necesita que ya se vea (el foco, bajar hasta algo). La promesa termina cuando ya se leyo y ya se ve
+  async cambiar(alMostrar) {
+    const turno = ++this.turno, p = PAGINAS[actual], clave = this.clave();
+    const mostrar = () => { if (turno !== this.turno) return; mostrarVista(); if (alMostrar) alMostrar(); };          // ya se fue a otra: esa se ensena sola
+    const sabida = !p.cargar || !sesionActiva || Arranque.puesto || this.leidas.has(clave);
+    if (sabida) mostrar();
+    const lectura = programar().then(bien => { if (bien) this.leidas.add(clave); });
+    if (!sabida) { await Promise.race([lectura, espera(ESPERA_VISTA_MS)]); mostrar(); }
+    await lectura;
+  }
+};
+// pone a la vista la seccion de ahora y la parte de ella que toca
+function mostrarVista() {
+  const p = PAGINAS[actual], cambio = !enPantalla(p);
+  if (p.mostrarParte) p.mostrarParte();
+  titular(TITULOS[actual]);          // tambien al abrir: Inicio ya esta a la vista
+  if (cambio) {
+    document.querySelectorAll(".pagina").forEach(x => x.classList.toggle("visible", x === p.raiz));
+    $(".contenido").scrollTop = 0;
+    if (sesionActiva) BarraSup.mirar();
+  }
+  if (document.activeElement !== document.body && !document.activeElement.checkVisibility()) ponerFoco($("#tituloPag"));      // el boton que trajo aqui ya no se ve
+}
 function irA(nombre) {
   let [sec, ...resto] = resolver(nombre);
   const sub = resto.join("/");
@@ -15,12 +47,10 @@ function irA(nombre) {
   if (sub && PAGINAS[sec].abrir) PAGINAS[sec].abrir(sub, true);
   document.querySelectorAll("#menu button[data-pag]").forEach(b => { const si = b.dataset.pag === sec;
      b.classList.toggle("activo", si); if (si) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current"); });
-  titular(TITULOS[sec]);
-  document.querySelectorAll(".pagina").forEach(p => p.classList.toggle("visible", p.id === "pag-" + sec));
   if (cambio && PAGINAS[sec].alEntrar) PAGINAS[sec].alEntrar();
-  if (cambio) { $(".contenido").scrollTop = 0; CargaMala.quitar(); }
-  if (document.activeElement !== document.body && !document.activeElement.checkVisibility()) ponerFoco($("#tituloPag"));      // el boton que trajo aqui ya no se ve
-  programar();
+  if (cambio) CargaMala.quitar();
+  const p = PAGINAS[sec];
+  Vistas.cambiar().then(() => { if (p.llegar && actual === sec) p.llegar(); });
 }
 // La pagina no cargo: un solo aviso con Reintentar aunque se siga intentando, y se quita solo cuando vuelve a cargar.
 const CargaMala = {
@@ -33,22 +63,23 @@ const CargaMala = {
   },
   quitar() { this.mensaje = null; if (this.aviso) cerrarAviso(this.aviso); this.aviso = null; }
 };
-// lee la pagina de ahora (y otra vez cada tanto); la promesa termina con la primera lectura
+// lee la pagina de ahora (y otra vez cada tanto); la promesa termina con la primera lectura y dice si salio bien
 async function programar() {
   clearTimeout(reloj);
   const p = PAGINAS[actual];
-  if (!p || !p.cargar || !sesionActiva) return;
+  if (!p || !p.cargar || !sesionActiva) return true;
   const ciclo = async () => {
+    let error = null;
     if (!p.pausado) {
-      let error = null;
       try { await p.cargar(); } catch (e) { error = e; }
-      if (actual !== p.nombre) return;       // ya se fue a otra pagina
+      if (actual !== p.nombre) return !error;       // ya se fue a otra pagina
       if (error) CargaMala.avisar(error); else CargaMala.quitar();
     }
     const t = typeof p.cada === "function" ? p.cada() : p.cada;
     if (t && sesionActiva) { clearTimeout(reloj); reloj = setTimeout(ciclo, t); }
+    return !error;
   };
-  await ciclo();
+  return ciclo();
 }
 function definir(nombre, def) { def.nombre = nombre; PAGINAS[nombre] = def; def.raiz = $("#pag-" + nombre); }
 // las crea app.js cuando ya cargaron todos los archivos: asi una pantalla puede usar funciones de cualquier otro

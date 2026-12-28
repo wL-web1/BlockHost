@@ -96,7 +96,7 @@ definir("mundos", {
   async cargar() {
     const d = await api("/api/mundos"); this.datos = d;
     this.preparar.classList.toggle("oculto", !d.mundos.length);
-    Preparar.cargar();
+    const preparar = Preparar.cargar();
     const libreGB = d.disco_libre_mb / 1024;
     vaciar(this.resumen, el("span", { class: "muted" }, "Jugando: "), el("b", {}, d.mundo_activo),
       el("span", { class: "muted" }, ` · ${d.mundos.length} mundos guardados · `),
@@ -121,6 +121,7 @@ definir("mundos", {
           m.activo ? null : ["basura", "Borrar mundo", "Te pregunta antes", "peligro solo-dueno", () => this.borrar(m)]])))),
       ["terreno", "Aquí falta un mundo", "Crea uno normal, plano o con la semilla que quieras.", boton("Crear el primero", "mas", "mini pide-mundos", () => this.nuevo())], "c-mundo"));
     this.pintarBorrados(d.borrados || []);
+    await preparar;
   },
   // BlockDeck los guarda una semana; una PC con uno de antes no los dice
   pintarBorrados(lista) {

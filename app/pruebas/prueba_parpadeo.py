@@ -1,0 +1,104 @@
+# revisar: 120 s por prueba
+"""Al cambiar de seccion nunca se ve algo a medias: se pasa de lo de antes a lo nuevo ya completo, sin "Cargando..." de por medio."""
+import os, sys, unittest
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from falso.panel import Panel  # noqa: E402
+import prueba_interfaz as pi  # noqa: E402
+
+RAPIDO, LENTO = 50, 900          # ms que tarda cada respuesta: una PC en casa, y una que casi no contesta
+LUGARES = {
+    "jugadores": ("jugadores/conectados", "jugadores/roles", "jugadores/estadisticas", "jugadores/invitar/pc", "jugadores/invitar/celular"),
+    "mundo": ("mundo/mundos", "mundo/datapacks", "contenido/mods", "contenido/modpacks", "contenido/texturas"),
+    "respaldos": ("deshacer/copias", "deshacer/lugares", "deshacer/diario", "consola", "ayudantes", "ayuda"),
+    "ajustes": ("ajustes/version", "ajustes/juego", "ajustes/memoria", "ajustes/pc", "ajustes/avisos", "ajustes/acerca"),
+    "avanzado": ("ajustes/loader", "ajustes/archivos", "ajustes/rendimiento", "ajustes/temas", "ajustes/colores", "ajustes/barras"),
+}
+# cada respuesta tarda, y se anota cada cosa distinta que se ve en la pagina: el texto y el alto
+GRABAR = """tarda => {
+  const real = window.fetch;
+  window.fetch = async (...a) => { window.__enCurso++; try { await new Promise(r => setTimeout(r, tarda)); return await real(...a); } finally { window.__enCurso--; } };
+  const g = window.__vistas = { lista: [], t0: 0, on: false };
+  const ver = () => { const p = document.querySelector(".contenido > .pagina.visible");
+    return p && p.id + " | " + document.querySelector(".contenido").scrollHeight + " | " + p.innerText.replace(/\\s+/g, " ").trim(); };
+  const cuadro = () => { if (g.on) { const v = ver(); if (v && v !== (g.lista.at(-1) || {}).v) g.lista.push({ v, t: Math.round(performance.now() - g.t0) }); } requestAnimationFrame(cuadro); };
+  requestAnimationFrame(cuadro);
+  window.__ir = (...rutas) => { g.lista = [{ v: ver(), t: 0 }]; g.t0 = performance.now(); g.on = true; for (const r of rutas) irA(r); };
+}"""
+
+
+class AlCambiarDeSeccion(pi.ConNavegador):
+    def abrir(self, tarda=RAPIDO, tema="oscuro", **panel):
+        p = self.enterContext(Panel(**{"modo": "windows", **panel}))
+        g = self.enterContext(self.navegador.abrir(p, tema))
+        g.p.evaluate(GRABAR, tarda)
+        return p, g
+
+    def ir(self, g, *rutas):
+        """Lo que se vio, en orden: lo de antes, y todo lo que salio hasta que la pantalla quedo quieta."""
+        g.p.evaluate("rutas => __ir(...rutas)", list(rutas))
+        g.quieta()
+        return g.p.evaluate("() => { __vistas.on = false; return __vistas.lista; }")
+
+    def a_medias(self, vistas):
+        return [f"{x['t']} ms: {x['v'][:160]}" for x in vistas[1:-1]]
+
+    def recorrer(self, zona, tema):
+        _, g = self.abrir(tema=tema)
+        for vuelta in ("la primera vez", "al volver"):
+            for lugar in LUGARES[zona]:
+                self.ir(g, "inicio")
+                with self.subTest(lugar=lugar, vuelta=vuelta):
+                    self.assertEqual(self.a_medias(self.ir(g, lugar)), [])
+        self.assertEqual(g.errores, [])
+
+    def test_de_una_pestana_a_otra(self):
+        """Sin pasar por Inicio: las pestanas y los grupos de la misma seccion."""
+        _, g = self.abrir()
+        for seccion in (("jugadores/conectados", "jugadores/roles", "jugadores/invitar/pc", "jugadores/invitar/celular", "jugadores/invitar/pc", "jugadores/lista"),
+                        ("mundo/mundos", "mundo/datapacks", "mundo/mundos"), ("ajustes", "ajustes/pc", "ajustes/juego", "ajustes/loader", "ajustes/archivos", "ajustes")):
+            self.ir(g, seccion[0])
+            for lugar in seccion[1:]:
+                with self.subTest(lugar=lugar):
+                    self.assertEqual(self.a_medias(self.ir(g, lugar)), [])
+
+    def test_si_tarda_mucho_no_se_queda_en_la_de_antes(self):
+        _, g = self.abrir(LENTO)
+        vistas = self.ir(g, "mundo/mundos")
+        self.assertTrue(vistas[1]["v"].startswith("pag-mundo"))
+        self.assertLess(vistas[1]["t"], 700, "el boton parece que no sirvio")
+        self.assertIn("world", vistas[-1]["v"])
+
+    def test_si_se_cambia_de_idea_solo_se_ve_la_ultima(self):
+        _, g = self.abrir()
+        vistas = self.ir(g, "mundo", "deshacer", "jugadores/roles", "ayuda")
+        self.assertFalse([x for x in vistas if x["v"].startswith(("pag-mundo", "pag-deshacer", "pag-jugadores"))])
+        self.assertTrue(vistas[-1]["v"].startswith("pag-ayuda"))
+        self.assertEqual(g.p.evaluate("[actual, document.querySelectorAll('.contenido > .pagina.visible').length, $('#tituloPag').textContent]"), ["ayuda", 1, "Ayuda"])
+
+    def test_si_falla_la_lectura_la_seccion_sale_igual(self):
+        p, g = self.abrir()
+        p.fallar("/api/mundos")
+        g.esperados.add("/api/mundos")
+        self.assertTrue(self.ir(g, "mundo/mundos")[-1]["v"].startswith("pag-mundo"))
+        self.assertTrue(g.p.locator("#esquina .aviso, .avisos .aviso").first.is_visible())
+
+    def test_el_menu_contesta_al_momento_y_el_foco_no_se_pierde(self):
+        _, g = self.abrir()
+        self.assertEqual(g.p.evaluate("() => { irA('mundo'); return $('#menu .activo').dataset.pag; }"), "mundo")
+        g.quieta()
+        g.p.locator("#menu [data-pag=ajustes]").click()
+        g.quieta()
+        g.p.locator("#pag-ajustes .categoria[data-cat=pc]").click()
+        g.quieta()
+        self.assertTrue(g.p.evaluate("document.activeElement.checkVisibility() && document.activeElement !== document.body"))
+
+
+# una prueba por zona y tema: asi revisar.py las reparte entre procesos y ninguna pasa del limite
+for _zona in LUGARES:
+    for _tema in ("oscuro", "claro"):
+        setattr(AlCambiarDeSeccion, f"test_{_zona}_{_tema}", lambda self, z=_zona, t=_tema: self.recorrer(z, t))
+
+
+if __name__ == "__main__":
+    unittest.main()

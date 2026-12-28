@@ -9,7 +9,7 @@ definir("reglas", {
   crear(r) {
     this.estado = el("div"); this.salida = nuevaSalida(); this.plantillas = el("div");
     this.editor = new EditorAjustes(this, k => !EN_SERVIDOR.includes(k));
-    this.reglas = el("div", { class: "ajustes-rejilla" }, el("p", { class: "muted" }, "Cargando..."));
+    this.reglas = el("div", { class: "ajustes-rejilla" }, leyendo("Cargando..."));
     const ay = ayuda("Dificultad, modo de juego y expulsar inactivos cambian al instante. Lo demás reinicia el servidor (1 a 3 minutos). Si hay gente jugando, te pregunta cuándo.");
     vaciar(r, this.estado,
       el("section", { class: "tarjeta pide-ajustes" }, h3(0, 0, "Plantillas"), this.plantillas),
@@ -26,7 +26,6 @@ definir("reglas", {
     this.sinRepetir();
   },
   async cargarReglas() {
-    vaciar(this.reglas, el("p", { class: "muted" }, "Cargando..."));
     let r; try { r = await api("/api/reglas", {}); } catch (e) { return vaciar(this.reglas, noCargo("No se pudieron leer las reglas", e.message, () => this.cargarReglas())); }
     const filas = Object.entries(REGLAS_INFO).filter(([k]) => r.reglas[k]).map(([k, t]) => {
       const g = r.reglas[k];

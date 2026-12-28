@@ -8,7 +8,7 @@ const OLVIDA = "Entraste con contraseña. 20 minutos después de cerrar la venta
 const AlCerrar = {
   hay: false, preparando: false, cuerpo: null,
   pedir: (op, d) => api("/api/segundo_plano", { op, idioma: IDIOMAS.actual, ...d }),          // el menu del icono habla el idioma de la pagina
-  crear() { return this.caja = el("div", { class: "columna" }, el("p", { class: "muted" }, "Revisando...")); },
+  crear() { return this.caja = el("div", { class: "columna" }, leyendo("Revisando...")); },
   // `hay`: lo dice /api/sesion. En Linux, en el navegador y con un BlockDeck de antes no se ve nada de esto
   empezar(hay) {
     this.hay = !!hay;

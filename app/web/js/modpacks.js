@@ -66,9 +66,11 @@ const Modpacks = {
 const ParaJugar = {
   datos: null,
   enlace: (clase, slug) => `https://modrinth.com/${clase}/${slug}`,
-  async cargar(caja) {
-    this.datos = await api("/api/para_jugar", {}).catch(() => null);          // sin internet no se sabe: no se dice nada
-    const d = this.datos, sin = ((d || {}).lista || []).filter(m => m.necesita === "sin_comprobar").length;
+  async cargar(caja) { this.pintar(caja, await this.leer()); },
+  leer: () => api("/api/para_jugar", {}).catch(() => null),          // sin internet no se sabe: no se dice nada
+  pintar(caja, d) {
+    this.datos = d;
+    const sin = ((d || {}).lista || []).filter(m => m.necesita === "sin_comprobar").length;
     caja.classList.toggle("oculto", !(d && (d.modpack || d.mods.length || sin)));
     if (!d || !d.modpack && !d.mods.length && !sin) return;
     const revisar = (d.lista || []).length && !d.modpack ? el("div", { class: "fila-corregir" },

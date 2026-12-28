@@ -5,13 +5,14 @@ const Afuera = {
   // null: todavia no se sabe, o esa PC tiene un BlockDeck anterior
   permiso: null, dir: null, resultado: null,
   crear() { this.cuerpo = el("div", { class: "columna" }); this.caja = tarjeta(0, 0, "¿Se puede entrar desde afuera?", this.cuerpo); this.caja.id = "desdeAfuera"; this.caja.classList.add("oculto"); return this.caja; },
+  // solo se pregunta si hay una direccion de internet que probar
+  leer: async dirs => soyDueno() && dirs.some(esDirInternet) ? api("/api/afuera").then(r => r.permiso).catch(() => null) : null,
   // d: la direccion que se comparte en esta pestana
-  async mostrar(d, bedrock) {
+  mostrar(d, bedrock) {
     const antes = this.clave;
     this.dir = d && esDirInternet(d) ? { direccion: d.direccion, puerto: String(d.puerto || ""), bedrock } : null;
     this.clave = JSON.stringify([Marca.clave("afuera"), this.dir]);
     if (this.clave !== antes) this.resultado = null;          // lo que se probo era otra direccion
-    if (this.dir && soyDueno()) this.permiso = await api("/api/afuera").then(r => r.permiso).catch(() => null);
     this.pintar();
   },
   pintar() {

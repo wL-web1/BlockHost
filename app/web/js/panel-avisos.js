@@ -5,7 +5,7 @@ const COSAS_QUE_AVISAR = [["prendio", "El servidor se prende"], ["apago", "El se
   ["entro", "Alguien entra a jugar"], ["quiere", "Alguien quiere entrar y no está en la lista"], ["respaldo", "Se hace un respaldo"]];
 
 const PanelAvisos = {
-  crear() { return this.caja = el("div", { class: "columna" }, el("p", { class: "muted" }, "Revisando...")); },
+  crear() { return this.caja = el("div", { class: "columna" }, leyendo("Revisando...")); },
   async cargar() {
     if (this.caja.contains(document.activeElement) && document.activeElement.type === "password") return;      // esta pegando el enlace
     try { [this.discord, this.pc] = await Promise.all([soyDueno() ? this.leerDiscord() : null, api("/api/avisos/pc")]); }

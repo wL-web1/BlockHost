@@ -4,7 +4,7 @@
 // la entrada del router (app/paso.py). La direccion abierta se guarda sola en "Como entrar" y se corrige si cambia
 const Paso = {
   nota: "Entrada abierta en tu router",
-  async revisar() { const r = await api("/api/paso"); await this.anotar(r); return r; },
+  async revisar() { const r = await api("/api/paso"); r.proyecto = await this.anotar(r); return r; },          // `proyecto`: si se leyo, como quedo
   async anotar(r) {
     if (!["abierto", "cerrado", "proveedor", "dos_routers"].includes(r.estado)) return;       // no contesto: no se sabe, no se toca nada
     const p = await api("/api/proyecto"), antes = p.direcciones || [], casa = r.fijo && r.fijo.listo ? r.fijo.nombre : r.ip;
@@ -12,12 +12,14 @@ const Paso = {
     Cambio.mirar(r, antes, nuevas);
     if (r.estado === "abierto") nuevas.push({ para: "Java (por internet)", direccion: casa, puerto: r.puerto, nota: this.nota });
     if (r.estado === "abierto" && r.bedrock) nuevas.push({ para: "Bedrock (por internet)", direccion: casa, puerto: r.bedrock, nota: this.nota });
-    if (JSON.stringify(nuevas) === JSON.stringify(antes) || nuevas.length > 12) return;
+    if (JSON.stringify(nuevas) === JSON.stringify(antes) || nuevas.length > 12) return p;
     await api("/api/proyecto/guardar", { nombre: p.nombre, direcciones: nuevas });
     PAGINAS.inicio.p = await api("/api/proyecto"); PAGINAS.inicio.pintarDirs();
+    return PAGINAS.inicio.p;
   },
 };
 
+const ESPERA_ROUTER_MS = 250;          // menos que ESPERA_VISTA_MS: si no contesta, lo demas alcanza a salir junto
 const QR_LARGO = 106;          // letras que caben en el dibujo (qr.js)
 // cada direccion es de una de las dos: la de consola y celular se usa con otro puerto y en otro Minecraft
 const esBedrock = d => /bedrock|celular|consola|phone|console/i.test(d.para || "") || String(d.puerto) === "19132";
@@ -51,26 +53,28 @@ definir("invitar", {
   enCelular() { return this.tab === "celular"; },
   async abrir(v, sinCargar) {
     if (!["pc", "celular"].includes(v) || v === this.tab) return;
-    this.tab = v; this.marcar(); vaciar(this.causas);
+    this.tab = v; this.marcar();
     if (!sinCargar) await this.cargar();
   },
   async cargar() {
-    const tab = this.tab, sigue = () => tab === this.tab;
-    this.p = await api("/api/proyecto");
-    if (!this.enCelular()) {
-      this.cuales("pc"); this.pintarDirs(); ParaJugar.cargar(this.necesitan);
-    } else {
+    const tab = this.tab, cel = this.enCelular(), sigue = () => tab === this.tab;
+    const proyecto = api("/api/proyecto"), bedrock = cel ? Bedrock.leer() : null, router = cel ? bedrock.then(d => d.puesto ? this.leerRouter(cel) : null) : this.leerRouter(cel);
+    // las dos pestanas usan las mismas tarjetas: se junta lo leido y se pinta de una vez. El router puede tardar: a ese no se le espera mucho
+    const [p, d, jugar, permiso, r] = await Promise.all([proyecto, bedrock, cel ? null : ParaJugar.leer(), proyecto.then(x => Afuera.leer(x.direcciones || [])), Promise.race([router, espera(ESPERA_ROUTER_MS)])]);
+    if (!sigue()) return;
+    this.p = r && r.p || p; Afuera.permiso = permiso;
+    Vistas.olvidar("jugadores/invitar/" + (cel ? "pc" : "celular"));          // lo suyo ya no esta en las tarjetas
+    if (this.pintada !== tab) { this.pintada = tab; vaciar(this.causas); vaciar(this.fuera, el("p", { class: "muted" }, el("span", { class: "girando" }), " Revisando tu router...")); }
+    if (cel) {
       this.necesitan.classList.add("oculto");
-      if (!this.bedrock || !this.bedrock.puesto) this.cuales("activar");
-      const d = await Bedrock.cargar();
-      if (!sigue()) return;
-      if (!d) return this.cuales("activar");
-      this.bedrock = d;
-      if (!d.puesto) return this.cuales("activar");
-      this.cuales("celular"); this.pintarDirs();
-    }
-    Afuera.mostrar(this.direcciones()[0], this.enCelular());
-    await this.revisar(sigue);
+      const puesto = Bedrock.pintar(d);
+      if (puesto) this.bedrock = puesto;
+      if (!puesto || !puesto.puesto) return this.cuales("activar");
+    } else ParaJugar.pintar(this.necesitan, jugar);
+    this.cuales(tab); this.pintarDirs(); Afuera.mostrar(this.direcciones()[0], cel);
+    if (r) return this.pintarRouter(r, cel);
+    const tarde = await router;
+    if (sigue()) this.pintarRouter(tarde, cel);
   },
   // que tarjetas van: sin consola y celular activado, en esa pestana solo esta el interruptor
   cuales(vista) {
@@ -140,21 +144,28 @@ definir("invitar", {
     const r = await hacer(a.accion);
     if (r.ok) await this.porQue();
   },
-  async revisar(sigue = () => true) {
+  // lo pide un boton de esta pantalla: se dice que esta trabajando
+  async revisar() {
+    const tab = this.tab, cel = this.enCelular();
     vaciar(this.fuera, el("p", { class: "muted" }, el("span", { class: "girando" }), " Revisando tu router..."));
-    let r;
-    try { r = await Paso.revisar(); }
-    catch (e) { return sigue() && vaciar(this.fuera, noCargo("No se pudo revisar el router", e.message, () => this.revisar())); }
-    this.p = await api("/api/proyecto");
-    if (!sigue()) return;
-    this.pintarDirs(); Afuera.mostrar(this.direcciones()[0], this.enCelular());
-    const cel = this.enCelular();
+    const r = await this.leerRouter(cel);
+    if (tab === this.tab) this.pintarRouter(r, cel);
+  },
+  // lo que dice el router, las direcciones como quedaron y el tunel, si hace falta. Un fallo tambien es una respuesta
+  async leerRouter(cel) {
+    try {
+      const r = await Paso.revisar(), p = r.proyecto || await api("/api/proyecto");
+      return { r, p, tunel: r.por_cerrar || r.estado === "abierto" ? null : await Tunel.pintar(cel, p) };
+    } catch (error) { return { error }; }
+  },
+  pintarRouter({ r, p, tunel, error }, cel) {
+    if (error) return vaciar(this.fuera, noCargo("No se pudo revisar el router", error.message, () => this.revisar()));
+    this.p = p;
+    this.pintarDirs(); Afuera.mostrar(this.direcciones()[0], cel);
     if (r.por_cerrar) return vaciar(this.fuera, alerta("CRITICO", "La entrada puede seguir abierta", "Pediste cerrarla, pero tu router no contestó. BlockDeck lo sigue intentando.",
       boton("Cerrar la entrada", "candado", "mini solo-dueno", () => this.cambiar(false, false, true))));
     if (r.estado === "abierto") return vaciar(this.fuera, Camino.cabeza("abierto"), Fijo.pintar(r, this.p),
       pie(boton("Cerrar la entrada", "candado", "gris solo-dueno", () => this.cambiar(false))));
-    const tunel = await Tunel.pintar(cel, this.p);
-    if (!sigue()) return;
     const router = Camino.pintar(r.estado, tunel, () => this.revisar(), r.estado === "cerrado" ? boton("Abrir la entrada", "enlace", "solo-dueno", () => this.cambiar(true))
       : r.libre ? boton(`Abrir la ${r.libre}`, "enlace", "solo-dueno", () => this.cambiar(true, true)) : null, r.libre);
     if (!Tunel.hay(this.p, cel)) return vaciar(this.fuera, router, Fijo.pintar(r, this.p));

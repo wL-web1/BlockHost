@@ -14,7 +14,7 @@ const MAX_MENSAJE_HORARIO = 200;
 
 const Horarios = {
   caja: null,
-  panel() { return [this.caja = el("div", { class: "columna" }, el("p", { class: "muted" }, "Revisando..."))]; },
+  panel() { return [this.caja = el("div", { class: "columna" }, leyendo("Revisando..."))]; },
   async cargar() {
     let d;
     try { d = await api("/api/horarios"); }

@@ -4,7 +4,7 @@
 definir("ayudantes", {
   cada: null,
   crear(r) {
-    this.cajaOtras = el("div", { class: "columna" }, el("p", { class: "muted" }, "Revisando..."));
+    this.cajaOtras = el("div", { class: "columna" }, leyendo("Revisando..."));
     vaciar(r, barraPag(el("p", { class: "muted" }, "Quién más puede manejar este servidor."), el("span", { class: "espacio" }), boton("Invitar a alguien a ayudar", "llave", "solo-dueno", invitarAyudante)),
       this.cajaPcs = el("section", { class: "tarjeta cat-panel", "data-cat": "otras" }, h3(0, 0, "Desde otra PC"), this.cajaOtras,
         pie(this.btnOtra = boton("Agregar otra PC", "mas", "gris solo-dueno", () => { agregarOtraPC(() => this.cargar()); }))),

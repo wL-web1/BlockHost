@@ -10,7 +10,7 @@ definir("jugadores", {
     this.conect = el("div"); this.sel = null;
     this.wl = el("div"); this.wlEstado = el("div", { class: "wl-estado" }); this.wlEspera = el("div", { class: "columna oculto", id: "enEspera" }); this.act = el("div", { class: "lista" });
     this.rk = el("tbody"); this.orden = "horas_jugadas";
-    this.roles = el("div", {}, el("p", { class: "muted" }, "Cargando..."));
+    this.roles = el("div", {}, leyendo("Cargando..."));
     this.rkCab = el("tr"); this.tablaRk = el("div", { class: "tabla-caja" }, el("table", {}, el("thead", {}, this.rkCab), this.rk));
     const ay = ayuda("Operador: puede usar todos los comandos. Jugador: juega normal. Bloqueado: no puede entrar. El modo de juego solo se cambia a quien está jugando.");
     const ayWl = ayuda("Con la lista activada solo entran los que estén en ella. Cada mundo tiene la suya. Los que juegan en consola o celular llevan un punto antes del nombre.");
@@ -35,14 +35,17 @@ definir("jugadores", {
     vaciar(r, barraPag(this.tabs), Object.values(this.paneles));
     this.abrir(sessionStorage.getItem("tabJug") || "conectados", true);
   },
+  // las demas salen todas de la misma lectura
+  parte() { return this.tab === "invitar" ? "invitar/" + PAGINAS.invitar.tab : this.tab === "roles" ? "roles" : ""; },
+  mostrarParte() { for (const [k, p] of Object.entries(this.paneles)) p.classList.toggle("oculto", k !== this.tab); },
   // "invitar/celular" abre tambien la pestana de adentro
   abrir(v, sinCargar) {
     const [cual, sub] = v.split("/"), antes = this.tab;
     v = this.paneles[cual] ? cual : "conectados";
     if (sub && v === "invitar") PAGINAS.invitar.abrir(sub, true);
     this.tab = v; sessionStorage.setItem("tabJug", v); this.tabs.marcar(v);
-    for (const [k, p] of Object.entries(this.paneles)) p.classList.toggle("oculto", k !== v);
-    if (!sinCargar && antes !== v && actual === "jugadores") programar();
+    if (!enPantalla(this)) this.mostrarParte();
+    if (!sinCargar && antes !== v && actual === "jugadores") Vistas.cambiar();
   },
   async cargarRoles() {
     let r; try { r = await api("/api/roles", {}); } catch (e) { return vaciar(this.roles, noCargo("No se pudieron leer los roles", e.message, () => this.cargarRoles())); }
@@ -78,7 +81,7 @@ definir("jugadores", {
   async cargar() {
     if (this.tab === "invitar") return PAGINAS.invitar.cargar();
     const j = await api("/api/jugadores"); ultimosJugadores = j; this.datos = j;
-    if (!this.rolesCargados) { this.rolesCargados = true; this.cargarRoles(); }
+    const roles = this.rolesCargados ? null : this.cargarRoles(); this.rolesCargados = true;
     const rd = j.rendimiento || {}, tps = rd.tps;
     vaciar(this.res,
       dato("jugadores", "Conectados", `${j.en_linea ?? "?"} / ${j.maximo ?? "?"}`, j.rcon_error ? "Consola: " + j.rcon_error : "jugadores"),
@@ -110,6 +113,7 @@ definir("jugadores", {
     this.cajaAct.classList.toggle("oculto", !(j.actividad_hoy || []).length);
     vaciar(this.act, (j.actividad_hoy || []).slice().reverse().map(a => el("div", { class: "item" },
       el("span", { class: "punto " + (a.evento === "entro" ? "ok" : "gris") }), el("span", { class: "muted num" }, a.hora), el("b", {}, a.nombre), el("span", { class: "der muted peq" }, { entro: "entró", salio: "salió" }[a.evento] || a.evento))));
+    if (this.tab === "roles") await roles;
   },
   // a quien se dejo entrar con el servidor apagado (app/espera_lista.py)
   pintarEspera(lista) {

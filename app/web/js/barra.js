@@ -14,6 +14,11 @@ const BarraSup = {
     new IntersectionObserver(e => this.repite(e[e.length - 1].intersectionRatio >= this.VISIBLE),
       { root: caja, rootMargin: `-${getComputedStyle(todo).getPropertyValue("--barra").trim()} 0px 0px 0px`, threshold: [0, this.VISIBLE] }).observe($(".hero-acciones"));
   },
+  // al cambiar de seccion, sin esperar al que vigila: si no, por un instante se ven dos botones de Prender o Apagar
+  mirar() {
+    const b = $(".hero-acciones").getBoundingClientRect(), caja = $(".contenido").getBoundingClientRect(), barra = parseFloat(getComputedStyle($(".principal")).getPropertyValue("--barra")) || 0;
+    this.repite(b.height > 0 && b.top >= caja.top + barra && b.bottom <= caja.bottom);
+  },
   // los datos que la persona puso arriba (piezas.js). Sin una lectura buena no se ensena ninguno
   datos(hay) {
     for (const [id, n] of Object.entries(Piezas.nodos)) if (!id.startsWith("ir-") && id !== "sonido") {

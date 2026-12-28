@@ -10,7 +10,7 @@ class EditorAjustes {
   constructor(pag, cuales) {
     this.pag = pag; this.info = AJUSTES_INFO.filter(([k]) => cuales(k)); this.cambios = {};
     this.imagen = el("img", { alt: "", width: 64, height: 64 });
-    this.rejilla = el("div", { class: "ajustes-rejilla" }, el("p", { class: "muted" }, "Cargando..."));
+    this.rejilla = el("div", { class: "ajustes-rejilla" }, leyendo("Cargando..."));
     this.guardarBtn = boton("Guardar cambios", "guardar", "gris", () => this.guardar());
     this.caja = el("div", { class: "columna" }, this.rejilla, pie(this.guardarBtn));
   }

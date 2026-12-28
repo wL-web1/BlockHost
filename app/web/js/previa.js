@@ -10,7 +10,7 @@ const Previas = {
   crear(nota, { tema, zonas } = {}) {
     const marco = el("iframe", { title: "Así queda Inicio", tabindex: "-1", "aria-hidden": "true" }), caja = el("div", { class: "previa-marco" + (zonas ? " se-elige" : "") }, marco);
     const previa = { marco, caja, tema, zonas, nodo: el("div", { class: "previa" }, caja, nota ? el("p", { class: "muted peq" }, nota) : null) };
-    previa.mide = new ResizeObserver(() => this.escalar(previa));
+    previa.mide = new ResizeObserver(() => { this.escalar(previa); if (previa.falta) this.pedir(); });
     previa.mide.observe(caja);
     this.vivas.add(previa);
     return previa.nodo;
@@ -33,7 +33,8 @@ const Previas = {
     return app;
   },
   pintar(previa) {
-    if (!previa.caja.isConnected || !previa.caja.checkVisibility()) return;
+    previa.falta = !previa.caja.isConnected || !previa.caja.checkVisibility();          // todavia no se ve: se dibuja al salir
+    if (previa.falta) return;
     if (!previa.tema) return this.dibujar(previa);
     const firma = Gustos.temaDeAhora() + Apariencia.de("letra") + Gustos.de("movimiento");          // un tema guardado no cambia: se dibuja una vez
     if (previa.hecho === firma) return;

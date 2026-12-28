@@ -26,7 +26,7 @@ const PaginaGrupos = {
     for (const [id, p] of Object.entries(this.lista)) p.nodo = el("section", { class: ("cat-panel pieza " + (p.clase || "")).trim(), "data-cat": id }, p.titulo ? el("h3", { class: "sub-seccion" }, p.titulo) : null, p.nodos);
     this.pest = {}; this.filasPest = {};
     for (const [g, , titulo] of this.grupos) if (PESTANAS_GRUPO[g]) {
-      this.filasPest[g] = pestanas(PESTANAS_GRUPO[g], v => { this.elegirPestana(g, v); $(".contenido").scrollTop = 0; programar(); }, titulo);
+      this.filasPest[g] = pestanas(PESTANAS_GRUPO[g], v => { this.elegirPestana(g, v); Vistas.cambiar(() => { $(".contenido").scrollTop = 0; }); }, titulo);
       this.elegirPestana(g, sessionStorage.getItem("pestana-grupo-" + g));
     }
     this.cajas = Object.fromEntries(this.grupos.map(([g, , , , suyas]) => [g, el("div", { class: "vista-cat oculto", "data-grupo": g }, this.filasPest[g] ? barraPag(this.filasPest[g]) : null, suyas.map(p => this.lista[p].nodo))]));
@@ -51,8 +51,21 @@ const PaginaGrupos = {
     if (!defs.some(d => d[0] === v)) v = defs[0][0];
     this.pest[g] = v; this.filasPest[g].marcar(v);
     sessionStorage.setItem("pestana-grupo-" + g, v);
-    for (const [t, , suyas] of defs) for (const p of suyas) this.lista[p].nodo.classList.toggle("otra-pestana", t !== v);
-    if (this.cajas) this.repasar();
+  },
+  // de una pestana que no es la elegida
+  deOtra(g, p) { const defs = PESTANAS_GRUPO[g]; return !!defs && !defs.find(d => d[0] === this.pest[g])[2].includes(p); },
+  parte() { return this.cat ? `${this.cat}/${this.pest[this.cat] || ""}` : ""; },
+  // pone a la vista el grupo y la pestana elegidos; el que ya estaba no se mueve
+  mostrarParte() {
+    const g = this.cat, antes = this.enVista; this.enVista = g;
+    for (const [grupo, , , , suyas] of this.grupos) for (const p of suyas) this.lista[p].nodo.classList.toggle("otra-pestana", this.deOtra(grupo, p));
+    this.repasar();
+    this.menuCat.classList.toggle("oculto", !!g); this.vistaCat.classList.toggle("oculto", !g);
+    for (const [k, c] of Object.entries(this.cajas)) c.classList.toggle("oculto", k !== g);
+    this.titulo.textContent = g ? tr(this.grupos.find(x => x[0] === g)[2]) : "";
+    if (antes === g || !enPantalla(this)) return;
+    animarEntrada(g ? this.vistaCat : this.menuCat, g ? "entra-der" : "entra-izq");
+    $(".contenido").scrollTop = 0;
   },
   // las que esta persona puede ver; con pestanas, tambien las de las otras
   seVe(p) {
@@ -63,7 +76,7 @@ const PaginaGrupos = {
     return si;
   },
   todasVisibles(g) { return (this.grupos.find(x => x[0] === g) || [])[4].filter(p => this.seVe(p)); },
-  visibles(g) { return this.todasVisibles(g).filter(p => !this.lista[p].nodo.classList.contains("otra-pestana")); },
+  visibles(g) { return this.todasVisibles(g).filter(p => !this.deOtra(g, p)); },
   // segun el permiso, la PC y el modo: un grupo sin nada adentro no sale, y con una sola pieza su titulo sobra
   repasar() {
     for (const [g, , , , suyas] of this.grupos) {
@@ -77,22 +90,23 @@ const PaginaGrupos = {
   // `v`: un grupo, o una pieza (se abre su grupo y se baja hasta ella)
   abrir(v, sinCargar, alArmar) {
     const pieza = !this.cajas[v] && this.lista[v] ? v : null, g = pieza ? this.grupos.find(x => x[4].includes(pieza))[0] : this.cajas[v] ? v : null;
-    const antes = this.cat; this.cat = g; this.leidas.clear();
+    const antes = this.cat; this.cat = g; this.leidas.clear(); this.alLlegar = pieza;
     for (const p of Object.values(this.lista)) p.nodo.classList.remove("oculto");
     const mostrar = pieza || (alArmar ? null : v);          // al entrar al grupo, la primera pestana; al abrir BlockDeck, la que estaba
     if (mostrar && PESTANAS_GRUPO[g]) this.elegirPestana(g, (PESTANAS_GRUPO[g].find(d => d[2].includes(mostrar)) || PESTANAS_GRUPO[g][0])[0]);
-    this.repasar();
     if (g) sessionStorage.setItem("grupo-" + this.nombre, g); else sessionStorage.removeItem("grupo-" + this.nombre);
-    this.menuCat.classList.toggle("oculto", !!g); this.vistaCat.classList.toggle("oculto", !g);
-    if (antes !== g && !sinCargar) animarEntrada(g ? this.vistaCat : this.menuCat, g ? "entra-der" : "entra-izq");
-    for (const [k, c] of Object.entries(this.cajas)) c.classList.toggle("oculto", k !== g);
-    this.titulo.textContent = g ? tr(this.grupos.find(x => x[0] === g)[2]) : "";
-    if (antes !== g) $(".contenido").scrollTop = 0;
+    if (!enPantalla(this)) this.mostrarParte();          // si se esta viendo, lo cambia Vistas cuando ya se leyo
     if (!sinCargar && actual === this.nombre) {
-      programar().then(() => { if (pieza && this.cat === g && this.visibles(g)[0] !== pieza) this.lista[pieza].nodo.scrollIntoView({ block: "start" }); });
-      if (g) this.vistaCat.querySelector(".sub-cab .btn").focus();
-      else if (antes) this.rejilla.querySelector(`[data-cat=${antes}]`).focus();
-    } else if (pieza) this.alLlegar = pieza;
+      Vistas.cambiar(() => {
+        if (g) this.vistaCat.querySelector(".sub-cab .btn").focus();
+        else if (antes) this.rejilla.querySelector(`[data-cat=${antes}]`).focus();
+      }).then(() => { if (this.cat === g) this.llegar(); });
+    }
+  },
+  // baja hasta la pieza que se pidio, si no es la primera de su grupo
+  llegar() {
+    const p = this.alLlegar; this.alLlegar = null;
+    if (p && this.cat && this.visibles(this.cat)[0] !== p) this.lista[p].nodo.scrollIntoView({ block: "start" });
   },
   cada() { const vivas = this.cat ? this.visibles(this.cat).map(p => this.lista[p].cada).filter(Boolean) : []; return vivas.length ? vivas[0]() : null; },
   // las que cambian solas se leen en cada vuelta; las demas, al entrar: leerlas otra vez borraria lo que se esta escribiendo
@@ -102,7 +116,6 @@ const PaginaGrupos = {
     const toca = suyas.filter(p => this.lista[p].cargar && (!viva || this.lista[p].cada || !this.leidas.has(p)));
     for (const p of toca) this.leidas.add(p);
     await Promise.all(toca.map(p => this.lista[p].cargar()));
-    if (this.alLlegar) { const p = this.alLlegar; this.alLlegar = null; if (this.visibles(this.cat)[0] !== p) this.lista[p].nodo.scrollIntoView({ block: "start" }); }
   }
 };
 
@@ -123,8 +136,10 @@ const paginaPestanas = (defs, etiqueta) => ({
     const cambio = this.tab !== v; this.tab = v;
     sessionStorage.setItem("pestana-" + this.nombre, v);
     this.tabs.marcar(v);
-    for (const [k] of defs) $("#pag-" + k).classList.toggle("visible", k === v);
-    if (!sinCargar && cambio && actual === this.nombre) programar();
+    if (!enPantalla(this)) this.mostrarParte();
+    if (!sinCargar && cambio && actual === this.nombre) Vistas.cambiar();
   },
+  parte() { return this.tab; },
+  mostrarParte() { for (const [k] of defs) $("#pag-" + k).classList.toggle("visible", k === this.tab); },
   cargar() { return PAGINAS[this.tab].cargar(); }
 });

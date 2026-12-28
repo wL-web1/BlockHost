@@ -864,6 +864,8 @@ input, select, textarea { transition: border-color var(--rapido) var(--ease), bo
   transition: transform var(--medio) var(--ease), box-shadow var(--medio) var(--ease), background-color var(--rapido), border-color var(--rapido), opacity var(--rapido); }
 .categoria:hover, .ctl-boton:hover { transform: translateY(-2px); box-shadow: var(--sombra-2); }
 .categoria:active, .ctl-boton:active { transform: translateY(0) scale(.99); box-shadow: var(--sombra-1); transition-duration: var(--rapido); }
+/* "Cargando...": sale tarde, para que no se vea un instante si la respuesta llega pronto (leyendo() en base.js) */
+.se-lee { animation: aparecer var(--medio) var(--ease) var(--lento) both; }
 .subpagina.visible, .panel:not(.oculto) { animation: aparecer var(--medio) var(--ease); }
 .entra-der { animation: entra-der var(--medio) var(--ease); }
 .entra-izq { animation: entra-izq var(--medio) var(--ease); }

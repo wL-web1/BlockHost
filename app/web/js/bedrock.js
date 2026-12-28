@@ -21,11 +21,12 @@ async function pedirJugador(titulo = "Agregar a la lista blanca", texto = "Agreg
 
 const Bedrock = {
   caja: null,
-  panel() { return [this.caja = el("div", { class: "columna" }, el("p", { class: "muted" }, "Revisando..."))]; },
-  async cargar() {
-    let d;
-    try { d = await api("/api/bedrock"); }
-    catch (e) { return void vaciar(this.caja, noCargo("No se pudo revisar", e.message, () => programar())); }
+  panel() { return [this.caja = el("div", { class: "columna" }, leyendo("Revisando..."))]; },
+  async cargar() { return this.pintar(await this.leer()); },
+  leer: () => api("/api/bedrock").catch(e => ({ error: e })),
+  // devuelve lo leido, o nada si no se supo
+  pintar(d) {
+    if (d.error) { const e = d.error; return void vaciar(this.caja, noCargo("No se pudo revisar", e.message, () => programar())); }
     this.datos = d;
     if (!d.puesto && d.sin_revisar) return void vaciar(this.caja, noCargo("No se pudo revisar", d.motivo, () => programar()));
     const cambia = soyDueno(), pendiente = Pendientes.de("bedrock").length > 0;

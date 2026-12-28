@@ -80,7 +80,7 @@ definir("mods", {
     const clave = archivos.slice().sort().join("|");
     if (!archivos.length || clave === this.iconosClave) return;
     this.iconosClave = clave;
-    api("/api/iconos_mods", {}).then(r => {
+    return api("/api/iconos_mods", {}).then(r => {
       this.iconos = { ...(this.iconos || {}), ...(r.iconos || {}) };
       this.sinVerificar = new Set(r.sin_verificar || []);
       for (const marca of this.instalados.querySelectorAll(".sin-verificar")) this.marcar(marca);
@@ -133,14 +133,15 @@ definir("mods", {
     this.cuenta.textContent = `${d.mods.length} activos` + (d.desactivados.length ? ` · ${d.desactivados.length} desactivados` : "") + (pendInst.length ? ` · ${pendInst.length} por instalar` : "");
     vaciar(this.instalados, cartas([...pendInst, ...d.mods.map(m => marcar(carta(m, true), m)), ...d.desactivados.map(m => marcar(carta(m, false), m))],
       ["cubo", ...this.t.vacio], "c-mod"));
-    this.pedirIconos([...d.mods, ...d.desactivados].map(m => m.archivo));
-    this.buscarNovedades(d.mods.map(m => m.archivo));
+    const iconos = this.pedirIconos([...d.mods, ...d.desactivados].map(m => m.archivo));
+    const novedades = this.buscarNovedades(d.mods.map(m => m.archivo));
     vaciar(this.copias, cartas(d.respaldos_mods.map(c => {
       const f = c.match(/(\d{4})(\d{2})(\d{2})-(\d{2})(\d{2})/);
       return el("div", { class: "fila-item" }, orbe("carpeta", "gris"),
         el("div", { class: "fila-item-txt" }, el("b", {}, f ? `${f[3]}/${f[2]}/${f[1]} ${f[4]}:${f[5]}` : c)),
         boton("Volver a esta copia", "historial", "mini gris solo-dueno", () => this.restaurar(c)));
     }), ["carpeta", "Todavía no hay copias", this.t.sinCopias], "lista-filas"));
+    await Promise.all([iconos, novedades]);
   },
   // versiones nuevas: se pregunta una vez por cada lista de archivos, no en cada recarga
   buscarNovedades(archivos) {
@@ -148,7 +149,7 @@ definir("mods", {
     if (clave === this.novedadesClave || !puedo("contenido")) return;
     this.novedadesClave = clave;
     if (!archivos.length) return vaciar(this.nuevas);
-    api("/api/mods/novedades", {}).then(r => this.verNovedades(r.novedades || [])).catch(() => { this.novedadesClave = null; });
+    return api("/api/mods/novedades", {}).then(r => this.verNovedades(r.novedades || [])).catch(() => { this.novedadesClave = null; });
   },
   verNovedades(lista) {
     const una = n => el("div", { class: "fila-item" }, el("div", { class: "fila-item-txt" }, el("b", { "data-no-tr": "" }, n.nombre), el("span", { class: "muted peq", "data-no-tr": "" }, `${n.de || "?"} → ${n.a}`)),

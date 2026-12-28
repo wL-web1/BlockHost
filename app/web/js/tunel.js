@@ -12,8 +12,9 @@ const Tunel = {
   async pintar(cel, p) {
     const ya = this.hay(p, cel);
     let e = {};
+    const lista = this.sinLista();
     if (!ya) e = await api("/api/tunel").catch(() => ({}));          // sin saberlo, los pasos salen sin marcar
-    const guia = () => [this.guia(cel, e)], sinLista = await this.sinLista();
+    const guia = () => [this.guia(cel, e)], sinLista = await lista;
     if (ya) return [sinLista, this.probado = el("div", { class: "columna" }, this.listo(ya, cel)), masDetalles("Usar otro túnel", ...guia())];
     return [sinLista, ...guia()];
   },

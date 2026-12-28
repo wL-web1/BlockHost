@@ -6,7 +6,7 @@ const ESTADOS_DORMIDO = { despierto: ["ok", "Despierto"], durmiendo: ["dormido",
   despertando: ["aviso", "Despertando..."], apagado: ["gris", "Apagado"], desconocido: ["gris", "No se sabe"] };
 const PiezasServidor = {
   piezasServidor() {
-    const caja = () => el("div", { class: "columna" }, el("p", { class: "muted" }, "Revisando...")), nota = t => el("p", { class: "muted peq" }, t);
+    const caja = () => el("div", { class: "columna" }, leyendo("Revisando...")), nota = t => el("p", { class: "muted peq" }, t);
     this.ram = caja(); this.loader = caja(); this.cajaPc = caja(); this.cajaDormido = caja();
     this.nombreMsg = el("input", { type: "text", maxlength: "24", "aria-label": "Nombre en los mensajes del chat" });
     this.nombreMsg.addEventListener("keydown", e => { if (e.key === "Enter") this.guardarNombre(); });
