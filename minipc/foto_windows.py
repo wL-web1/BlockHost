@@ -7,9 +7,9 @@ import struct
 import sys
 from collections import namedtuple
 
-Cpu = namedtuple("Cpu", "user system")
-Memoria = namedtuple("Memoria", "rss vms")
-Disco = namedtuple("Disco", "read_bytes write_bytes")
+Cpu = namedtuple("Cpu", ("user", "system"))
+Memoria = namedtuple("Memoria", ("rss", "vms"))
+Disco = namedtuple("Disco", ("read_bytes", "write_bytes"))
 
 _LISTA_DE_PROGRAMAS, _NO_CABE = 5, 0xC0000004
 _HILOS, _HILO = 256, 80          # donde empiezan los hilos de cada programa y cuanto mide cada uno (Windows de 64 bits)

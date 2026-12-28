@@ -1,3 +1,4 @@
+# revisar: 240 s por prueba
 # revisar: 1 por proceso
 """Lo que se lee cada pocos segundos: si salio lo mismo, la pantalla no se toca; si cambio, se ve igual que dibujandola entera."""
 import os, sys, unittest
