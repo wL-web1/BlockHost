@@ -606,7 +606,7 @@ function spark(valores, max, verde) {
   const W = 300, H = 56, svg = document.createElementNS(NS, "svg");
   svg.setAttribute("viewBox", `0 0 ${W} ${H}`); svg.setAttribute("preserveAspectRatio", "none");
   svg.setAttribute("class", "spark" + (verde ? " verde" : ""));
-  const id = "g" + Math.random().toString(36).slice(2);
+  const id = "chispa-" + (verde ? "verde" : "azul");          // siempre el mismo: con uno nuevo cada vez, repintar() nunca la veria igual
   const defs = document.createElementNS(NS, "defs"), g = document.createElementNS(NS, "linearGradient");
   g.setAttribute("id", id); g.setAttribute("x1", "0"); g.setAttribute("y1", "0"); g.setAttribute("x2", "0"); g.setAttribute("y2", "1");
   for (const [o, c] of [["0", verde ? "rgba(90,200,70,.45)" : "rgba(40,170,240,.45)"], ["1", "rgba(255,255,255,0)"]]) {

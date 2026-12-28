@@ -104,8 +104,10 @@ const Gustos = {
     const cs = getComputedStyle(document.body), color = t => hexDe(colorDe(cs.getPropertyValue(t))), nuevo = JSON.stringify({ fondo: color("--fondo"), texto: color("--texto") });
     const anotar = (k, v) => { try { localStorage.setItem(k, v); } catch { /* no cabe: se abre con los de siempre */ } };
     if (nuevo !== localStorage.getItem("primerCuadro")) anotar("primerCuadro", nuevo);
-    if (color("--fondo") === localStorage.getItem("colorVentana")) return;
-    api("/api/color_ventana", { color: color("--fondo") }).then(() => anotar("colorVentana", color("--fondo"))).catch(() => {});          // si no se pudo, la proxima vez
+    const fondo = color("--fondo");
+    if (fondo === (this.colorMandado || localStorage.getItem("colorVentana"))) return;
+    this.colorMandado = fondo;
+    api("/api/color_ventana", { color: fondo }).then(() => anotar("colorVentana", fondo)).catch(() => { this.colorMandado = null; });          // si no se pudo, la proxima vez
   },
   // un data-... en <body> que solo cambia tokens de app.css; lo de fabrica no pone nada
   aplicarCuerpo() {

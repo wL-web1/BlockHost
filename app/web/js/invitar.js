@@ -60,6 +60,7 @@ definir("invitar", {
     const tab = this.tab, cel = this.enCelular(), sigue = () => tab === this.tab;
     const pronto = x => Promise.race([x, espera(ESPERA_ROUTER_MS)]);
     const proyecto = api("/api/proyecto"), jugar = cel ? null : ParaJugar.leer().then(datos => ({ datos }));
+    if (jugar) this.jugar = jugar;
     const bedrock = cel ? Bedrock.leer().then(b => { if (b.puesto) this.bedrock = b; return b; }) : null, router = cel ? bedrock.then(d => d.puesto ? this.leerRouter(cel) : null) : this.leerRouter(cel);
     // las dos pestanas usan las mismas tarjetas: se junta lo leido y se pinta de una vez. El router y Modrinth pueden tardar: a esos no se les espera mucho
     const lento = setTimeout(() => { if (sigue() && this.pintada !== tab) this.leyendo(); }, ESPERA_VISTA_MS);
@@ -131,6 +132,7 @@ definir("invitar", {
       el("button", { type: "button", class: "enlace-btn", onclick: () => Bedrock.verConsolas() }, "Consola y celular"));
   },
   async copiarInvitacion(dir, puerto) {
+    if (!puerto) ParaJugar.datos = (await this.jugar).datos;          // si todavia no llega se espera: sin los mods, tu amigo no puede entrar
     const v = ((ultimoEstado || {}).minecraft || {}).estado || {}, nombre = (PAGINAS.inicio.p || {}).nombre;
     const lineas = [tr(`Entra a mi servidor de Minecraft: ${nombre && nombre !== "Mi servidor" ? nombre : tr("Mi servidor")}`), tr("Dirección:") + " " + dir,
       ...(puerto ? [tr("Puerto:") + " " + puerto, tr("En Minecraft: Jugar, Servidores, Agregar servidor.")] : [v.version ? tr("Versión:") + " " + v.version : "", ...ParaJugar.lineas()])];
@@ -149,6 +151,7 @@ definir("invitar", {
         "Si está en otra casa, que no use la dirección de tu casa."].filter(Boolean).map(x => el("li", {}, x))));
   },
   async arreglar(a) {
+    if (a.ir === "invitar/pc") await this.jugar;
     // "Ver qué necesita" ya esta en esta misma pantalla, mas arriba. Si no se sabe que piden sus mods, la lista de mods
     if (a.ir === "invitar/pc") return this.necesitan.classList.contains("oculto") ? irA("contenido/mods") : this.necesitan.scrollIntoView({ block: "start" });
     if (a.ir) return irA(a.ir);

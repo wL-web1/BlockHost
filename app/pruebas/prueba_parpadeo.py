@@ -90,6 +90,17 @@ class AlCambiarDeSeccion(pi.ConNavegador):
             self.assertEqual(g.p.locator("#panelInvitar .dir-valor").count(), 0, "seguian las de PC")
             g.p.locator("#panelInvitar .dir-puerto").first.wait_for()
 
+    def test_la_invitacion_espera_a_saber_que_mods_hacen_falta(self):
+        """Modrinth tarda y la persona ya toco Copiar: sin la lista, su amigo no podria entrar."""
+        with Panel(modo="windows") as p, self.navegador.abrir(p) as g:
+            g.p.evaluate("""() => { const real = window.fetch;
+                window.fetch = async (...a) => { if (String(a[0]).includes('/api/para_jugar')) await new Promise(f => setTimeout(f, 1500)); return real(...a); };
+                navigator.clipboard.writeText = t => { window.copiado = t; return Promise.resolve(); }; irA('jugadores/invitar/pc'); }""")
+            g.p.locator("#panelInvitar .btn:has-text('Copiar invitación')").click()
+            g.p.locator("#paraJugar .fila-dir").first.wait_for()
+            g.quieta()
+            self.assertIn("modrinth.com/mod/sophisticated-backpacks", g.p.evaluate("window.copiado"))
+
     def test_si_se_cambia_de_idea_solo_se_ve_la_ultima(self):
         _, g = self.abrir()
         vistas = self.ir(g, "mundo", "deshacer", "jugadores/roles", "ayuda")
