@@ -390,6 +390,8 @@ function pixeles(nombre, filas, ancho, alto, clase) {
   svg.setAttribute("viewBox", `0 0 ${ancho} ${alto}`); svg.setAttribute("class", clase); svg.setAttribute("aria-hidden", "true"); svg.dataset.dibujo = nombre;
   for (const [color, d] of Object.entries(tiras)) {
     const p = document.createElementNS(NS, "path"); p.setAttribute("fill", COLOR_DIBUJO[color]); p.setAttribute("d", d); svg.append(p);
+    const luz = luzColor(colorDe(COLOR_DIBUJO[color]));          // con los colores del tema (app.css) solo queda que tan claro es cada cuadrito
+    p.setAttribute("class", luz > .5 ? "dib-claro" : luz > .15 ? "dib-medio" : "dib-oscuro");
   }
   return svg;
 }

@@ -401,13 +401,37 @@ class PruebaMismaLista(ConTemas):
                 self.assertEqual(g.p.evaluate("d => problemasTema(d)", d), [], nombre)
                 gustos.revisar(d)
 
+    def test_lo_raro_lo_juzgan_igual(self):
+        casos = [tema(version=3.0), tema(gustos={"redondeo": 20.0}), tema(gustos={"redondeo": 20.5}), tema(gustos={"redondeo": True}), tema(piezas={"inicio": [["cpu", 1.0]]}), {**tema(), "blockdeck": "tema", "blockhost": "otro"},
+                 {**tema(), "blockdeck": "otro", "blockhost": "tema"}, tema(gustos={"colores": {"oscuro": {"menu": "#101010"}}}), tema(gustos={"colores": {"oscuro": {"nada": "#101010"}}})]
+        with Panel() as p, self.navegador.abrir(p) as g:
+            for d in casos:
+                try:
+                    aqui = gustos.revisar(d) is None
+                except ValueError:
+                    aqui = False
+                with self.subTest(d=json.dumps(d)[:200]):
+                    self.assertEqual(g.p.evaluate("t => !problemasTema(JSON.parse(t)).length", json.dumps(d)), aqui)
+
+    def test_un_rol_nuevo_pide_la_version_nueva(self):
+        with Panel() as p, self.navegador.abrir(p) as g:
+            for rol, version in (("fondo", 2), ("menu", 4), ("dormido", 4)):
+                self.assertEqual(g.p.evaluate("r => Temas.versionDe({ gustos: { colores: { oscuro: { [r]: '#101010' } } } })", rol), version, rol)
+
+    def test_uno_hecho_para_oscuro_se_pone_en_oscuro(self):
+        with Panel() as p, self.navegador.abrir(p, "claro") as g:
+            g.p.evaluate("Temas.usar({ nombre: 'Noche', datos: Temas.datosDe({ gustos: { modo: 'oscuro' } }) })")
+            self.assertEqual(g.p.evaluate("[localStorage.getItem('tema'), document.body.classList.contains('oscuro')]"), ["oscuro", True])
+            g.tocar("#avisos .btn:has-text('Deshacer')")
+            self.assertEqual(g.p.evaluate("[localStorage.getItem('tema'), document.body.classList.contains('oscuro')]"), ["claro", False])
+
     def test_lo_nuevo_es_de_verdad_nuevo_y_existe(self):
         """`nuevo` decide la version del archivo: si le falta una clave, una PC con la 1.8 rechazaria el tema sin decir por que."""
         de_la_18 = {"menuLugar": 3, "menuNombres": 3, "fondo": 6, "botonForma": 3, "botonEsquinas": 4, "tarjeta": 4, "iconos": 3, "tipo": 3, "esquinas": 2, "ancho": 2}
-        nuevo, de_la_112 = gustos.LISTA["nuevo"], ["dibujo", "enGrande", "versionLugar"]
+        nuevo, de_la_112 = gustos.LISTA["nuevo"], ["dibujo", "enGrande", "versionLugar", "tipoNumeros", "imagenModo", "dibujosVacios", "avatares", "cieloColores", "modo", "velo"]
         self.assertEqual([str(v) for v in gustos.VERSIONES[1:]], list(nuevo))
         self.assertEqual(sorted(nuevo["3"]["claves"]), sorted({*gustos.OPCIONES, *gustos.DESLIZADORES, "partesOcultas"} - set(de_la_18) - set(de_la_112)))
-        self.assertEqual(nuevo["4"], {"claves": de_la_112, "valores": {"iconos": ["color", "fichas", "tonos"]}})          # las de la 1.9 a la 1.11 rechazan una clave que no conocen
+        self.assertEqual(nuevo["4"], {"claves": de_la_112, "valores": {"iconos": ["color", "fichas", "tonos"]}, "roles": ["menu", "consola", "borde", "suave", "info", "dormido"]})          # las de la 1.9 a la 1.11 rechazan una clave que no conocen
         for clave, cuantas in de_la_18.items():
             nuevas = [v for n in nuevo.values() for v in n["valores"].get(clave, [])]
             self.assertEqual(set(nuevas) - set(gustos.OPCIONES[clave]), set(), clave)

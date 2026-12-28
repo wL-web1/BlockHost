@@ -4,16 +4,19 @@
 import os
 import random
 import sys
+import tempfile
 import unittest
+from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from falso.panel import Panel  # noqa: E402
+import ventanas  # noqa: E402
 import prueba_interfaz as pi  # noqa: E402
 from prueba_apariencia import CORTADOS, MINIMA  # noqa: E402
 from prueba_css import contraste, encima  # noqa: E402
 
 TEXTO, LINEA = 4.5, 3
-ROLES = ["fondo", "tarjetas", "texto", "acento", "ok", "aviso", "peligro"]
+ROLES = ["fondo", "tarjetas", "menu", "consola", "borde", "texto", "suave", "acento", "ok", "aviso", "peligro", "info", "dormido"]
 # cada token ya calculado (color-mix incluido), como [r, g, b, a]
 COLORES = """nombres => { const l = document.createElement('canvas'); l.width = l.height = 1; const x = l.getContext('2d', { willReadFrequently: true }), s = document.createElement('span');
   document.body.append(s); const sal = {};
@@ -27,10 +30,12 @@ def ilegibles(g):
     """Las parejas de colores que no llegan al minimo con lo que esta puesto ahora."""
     nombres = [*SUPERFICIES, "--sup-alta", "--riel", "--consola-fondo", "--texto", "--suave", "--tenue", "--acento", "--acento-hover", "--acento-presionado", "--sobre-acento",
                "--acento-tenue", "--ok", "--aviso", "--peligro", "--info", "--dormido", "--sobre-peligro", "--ok-tenue", "--aviso-tenue", "--peligro-tenue", "--info-tenue", "--dormido-tenue",
-               "--ctl-borde", "--borde-fuerte"]
+               "--ctl-borde", "--borde-fuerte", "--riel-activo"]
     v = {k: tuple(c) for k, c in g.p.evaluate(COLORES, nombres).items()}
+    plano = "gradient" not in g.p.evaluate("getComputedStyle(document.body).getPropertyValue('--riel-activo')")          # en Cielo es un degradado: no es un color
     pares = [(t, f, v[t], v[f], TEXTO) for f in (*SUPERFICIES, "--consola-fondo") for t in ("--texto", "--suave", "--tenue", "--acento", "--ok", "--aviso", "--peligro", "--info", "--dormido")]
     pares += [("--texto", "--sup-alta", v["--texto"], v["--sup-alta"], TEXTO), ("--acento-hover", "--sup", v["--acento-hover"], v["--sup"], TEXTO), ("--sobre-peligro", "--peligro", v["--sobre-peligro"], v["--peligro"], TEXTO)]
+    pares += [(t, f, v[t], encima(v[f], v["--riel"]), minimo) for f in (("--riel", "--riel-activo") if plano else ("--riel",)) for t, minimo in (("--texto", TEXTO), ("--suave", TEXTO), ("--acento", LINEA))]
     pares += [("--sobre-acento", t, v["--sobre-acento"], v[t], TEXTO) for t in ("--acento", "--acento-hover", "--acento-presionado")]
     for c in ("--acento", "--ok", "--aviso", "--peligro", "--info", "--dormido"):
         for f in ("--sup", "--sup2"):
@@ -43,8 +48,8 @@ def ilegibles(g):
 class PruebaColoresPorFuncion(pi.ConNavegador):
     def revisar(self, tema, estilo):
         azar = random.Random(f"{tema}{estilo}")
-        raros = [dict(zip(ROLES, [c] * 7)) for c in ("#000000", "#ffffff", "#7f7f7f", "#ff0000")] + [{"fondo": "#ffffff", "tarjetas": "#000000"}, {"fondo": "#000000", "tarjetas": "#ffffff"}, {"texto": "#777777"}, {"fondo": "#150a0b"}, {"acento": "#ffff00"}]
-        raros += [{r: f"#{azar.randrange(1 << 24):06x}" for r in azar.sample(ROLES, azar.randint(1, 7))} for _ in range(40)]
+        raros = [dict(zip(ROLES, [c] * len(ROLES))) for c in ("#000000", "#ffffff", "#7f7f7f", "#ff0000")] + [{"fondo": "#ffffff", "tarjetas": "#000000"}, {"fondo": "#000000", "tarjetas": "#ffffff"}, {"texto": "#777777"}, {"fondo": "#150a0b"}, {"acento": "#ffff00"}]
+        raros += [{r: f"#{azar.randrange(1 << 24):06x}" for r in azar.sample(ROLES, azar.randint(1, len(ROLES)))} for _ in range(40)]
         with Panel() as p, self.navegador.abrir(p, tema) as g:
             g.p.evaluate("e => Apariencia.poner('estilo', e)", estilo)
             for i, colores in enumerate(raros):
@@ -81,6 +86,90 @@ class PruebaColoresPorFuncion(pi.ConNavegador):
             self.assertEqual(g.problemas(), [])
 
 
+EXTREMO = {"colores": {t: {"fondo": "#123c10", "tarjetas": "#3a1152", "menu": "#5a1010", "consola": "#0a2f4a", "borde": "#ff00c8", "texto": "#ffee00", "suave": "#00ffd0", "acento": "#ff7a00", "ok": "#9dff00",
+                             "aviso": "#ffffff", "peligro": "#ff0000", "info": "#00a2ff", "dormido": "#ff9ee8"} for t in ("oscuro", "claro")},
+           "botonForma": "relieve", "botonEsquinas": "pildora", "tarjeta": "elevada", "iconos": "fichas", "tipo": "bloques", "tipoNumeros": "igual", "dibujosVacios": "tema", "avatares": "acento",
+           "redondeo": 28, "borde": 4, "sombra": 100, "transparencia": 60, "aire": 40, "fondo": "puntos", "cursor": "bloques", "menuLugar": "arriba", "medidas": "barra", "ancho": "amplio"}
+LUGARES = ("inicio", "jugadores/conectados", "jugadores/invitar/pc", "mundo/mundos", "contenido/mods", "deshacer/copias", "consola", "ayudantes", "ayuda", "ajustes", "ajustes/version", "ajustes/memoria",
+           "ajustes/rendimiento", "ajustes/avisos", "ajustes/temas", "ajustes/formas")
+
+
+class PruebaTemaExtremo(pi.ConNavegador):
+    """Un tema que lo cambia todo a la vez: llega a cada pantalla, nada se corta y todo se lee."""
+    def recorrer(self, tema):
+        with Panel(modo="windows") as p, self.navegador.abrir(p, tema) as g:
+            g.p.evaluate("d => Gustos.poner(d)", EXTREMO)
+            self.assertEqual(ilegibles(g), [])
+            for lugar in LUGARES:
+                g.p.evaluate("l => irA(l)", lugar)
+                g.quieta()
+                with self.subTest(lugar=lugar, tema=tema):
+                    self.assertEqual(g.problemas(), [])
+
+    def test_en_oscuro(self): self.recorrer("oscuro")
+    def test_en_claro(self): self.recorrer("claro")
+
+    def test_los_roles_nuevos_llegan_a_su_sitio(self):
+        fondo = "s => getComputedStyle(document.querySelector(s)).backgroundColor"
+        with Panel(modo="windows") as p, self.navegador.abrir(p, "oscuro") as g:
+            g.p.evaluate("Gustos.poner({ colores: { oscuro: { menu: '#2a0808', consola: '#08182a', borde: '#aa3377' } } }); irA('consola')")
+            g.quieta()
+            self.assertEqual(g.p.evaluate(fondo, ".riel"), "rgb(42, 8, 8)")
+            self.assertEqual(g.p.evaluate(fondo, ".consola .consola-salida"), "rgb(8, 24, 42)")
+            self.assertEqual(g.p.evaluate("getComputedStyle(document.querySelector('.consola .consola-salida')).borderColor"), "rgb(170, 51, 119)")
+            self.assertNotIn("--sup", g.p.evaluate("document.body.getAttribute('style')").replace("--sup-", ""), "las tarjetas no cambiaron")
+
+    def test_las_medidas_mandan_con_cualquier_estilo_de_tarjeta(self):
+        ver = """() => ['.tarjeta:not(.hero)', '.stat'].map(s => { const c = getComputedStyle(document.querySelector('#pag-inicio ' + s)); return [c.borderTopWidth, c.borderTopColor === 'rgba(0, 0, 0, 0)', c.boxShadow, c.backgroundColor]; })"""
+        with Panel(modo="windows") as p, self.navegador.abrir(p) as g:
+            g.p.evaluate("Gustos.poner({ borde: 4, sombra: 100, transparencia: 60 })")
+            vistas = []
+            for estilo in ("plana", "elevada", "cristal", "compacta"):
+                g.p.evaluate("t => Gustos.poner({ tarjeta: t })", estilo)
+                g.quieta()
+                vistas.append(g.p.evaluate(ver))
+            self.assertEqual(vistas, [vistas[0]] * 4)
+            self.assertEqual([x[:2] for x in vistas[0]], [["4px", False]] * 2)
+
+    def test_lo_que_sale_de_otro_color_sigue_al_tema_claro(self):
+        ver = "() => { const c = getComputedStyle(document.body); return ['--ctl', '--foco'].map(t => c.getPropertyValue(t).trim()); }"
+        with Panel() as p, self.navegador.abrir(p, "claro") as g:
+            antes = g.p.evaluate(ver)
+            g.p.evaluate("Gustos.poner({ colores: { claro: { tarjetas: '#ffeecc', acento: '#aa0066' } } })")
+            for a, b in zip(antes, g.p.evaluate(ver)):
+                self.assertNotEqual(a, b)
+
+
+class PruebaPrimerInstante(pi.ConNavegador):
+    def test_abre_con_tus_colores_y_la_ventana_nace_de_ese_color(self):
+        with Panel() as p, self.navegador.abrir(p, "oscuro") as g:
+            g.p.evaluate("Gustos.poner({ colores: { oscuro: { fondo: '#2a0808' } } })")
+            g.quieta()
+            self.assertEqual(p.enviadas("/api/color_ventana")[-1], {"color": "#2a0808"})
+            cuantas = len(p.enviadas("/api/color_ventana"))
+            # se mira en cuanto hay <body>, antes de que corra nada de la app
+            g.p.add_init_script("new MutationObserver((_, o) => { if (document.body) { o.disconnect(); requestAnimationFrame(() => { window.__primero = getComputedStyle(document.body).getPropertyValue('--fondo').trim(); }); } }).observe(document, { childList: true, subtree: true })")
+            g.p.reload()
+            g.p.wait_for_function("window.__primero")
+            self.assertEqual(g.p.evaluate("window.__primero"), "#2a0808")
+            g.quieta()
+            self.assertEqual(len(p.enviadas("/api/color_ventana")), cuantas, "solo se dice cuando cambia")
+
+    def test_python_solo_acepta_un_color(self):
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(ventanas, "COLOR_F", os.path.join(d, "color.json")):
+            self.assertEqual(ventanas.color_ventana(), ventanas.COLOR_FABRICA)
+            ventanas.recordar_color({"color": "#2a0808"})
+            self.assertEqual(ventanas.color_ventana(), "#2a0808")
+            for malo in ({}, {"color": "red"}, {"color": "#2A0808"}, {"color": "#2a0808;x"}, {"color": "#2a0808\n"}, {"color": 5}):
+                with self.subTest(malo), self.assertRaises(ValueError):
+                    ventanas.recordar_color(malo)
+            self.assertEqual(ventanas.color_ventana(), "#2a0808")
+            for roto in ('{"color": "url(x)"}', "[1]", "{{"):
+                with open(ventanas.COLOR_F, "w", encoding="utf-8") as f:
+                    f.write(roto)
+                self.assertEqual(ventanas.color_ventana(), ventanas.COLOR_FABRICA)
+
+
 class PruebaFormas(pi.ConNavegador):
     FORMAS = {"botonForma": ("solido", "contorno", "relieve"), "botonEsquinas": ("normal", "rectas", "suaves", "pildora"), "tarjeta": ("plana", "elevada", "cristal", "compacta"),
               "iconos": ("color", "fichas", "tonos", "tecnico", "bloques", "clasico"), "tipo": ("onest", "consola", "pc")}
@@ -115,7 +204,7 @@ class PruebaFormas(pi.ConNavegador):
 
     def test_los_datos_raros_no_entran(self):
         with Panel() as p, self.navegador.abrir(p) as g:
-            for malo in ({"colores": {"oscuro": {"fondo": "url(x)"}}}, {"colores": {"oscuro": {"borde": "#ffffff"}}}, {"colores": {"noche": {}}}, {"colores": []}, {"tipo": "Comic Sans"}, {"botonForma": 3}, {"iconos": "x;}"}):
+            for malo in ({"colores": {"oscuro": {"fondo": "url(x)"}}}, {"colores": {"oscuro": {"nada": "#ffffff"}}}, {"colores": {"noche": {}}}, {"colores": []}, {"tipo": "Comic Sans"}, {"botonForma": 3}, {"iconos": "x;}"}):
                 with self.subTest(malo):
                     self.assertEqual(len(g.p.evaluate("d => Gustos.problemas(d)", malo)), 1)
 

@@ -2,6 +2,7 @@
 import ctypes
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -9,12 +10,31 @@ import threading
 import urllib.request
 
 from hijos import entorno_hijo
-from nucleo import DATOS, ICONO, LOCK_F, OPERACION, REPO, SISTEMA, anotar, cargar
+from nucleo import DATOS, ICONO, LOCK_F, OPERACION, REPO, SISTEMA, anotar, cargar, guardar
 
 
 ES_VENTANA = [False]                  # True en el BlockDeck que se abre (no en el agente), aunque su ventana este cerrada
 AL_SALIR = []                         # lo que hay que soltar antes de que este BlockDeck termine
 APARTE = [None]                       # en Windows, la ventana que corre en otro programa (ventana_aparte.Ventana)
+
+
+COLOR_F, COLOR_FABRICA, COLOR_OK = os.path.join(DATOS, "color-ventana.json"), "#0b0d10", re.compile(r"#[0-9a-f]{6}\Z")
+
+
+def color_ventana():
+    """El fondo del tema puesto: la ventana nace de ese color y no hay un destello oscuro (o claro) antes de la pagina."""
+    try:
+        color = cargar(COLOR_F, {}).get("color")
+    except OSError:          # no se dejo leer: solo es un color
+        color = None
+    return color if isinstance(color, str) and COLOR_OK.match(color) else COLOR_FABRICA
+
+
+def recordar_color(d):
+    if not (isinstance(d.get("color"), str) and COLOR_OK.match(d["color"])):
+        raise ValueError("")
+    guardar(COLOR_F, {"color": d["color"]})
+    return {"ok": True}
 
 
 SIN_VENTANA = "Aquí no se puede elegir una carpeta. Comprímela en un .zip y elige ese archivo."
@@ -76,7 +96,7 @@ def ventana_propia(url, esperar=None, al_crear=None):
         return False
     try:   # en Linux sin GTK ni Qt, pywebview lanza al arrancar: entonces se usa el navegador
         ventana = webview.create_window("BlockDeck", url, width=1380, height=900, min_size=(1040, 700),
-                                        background_color="#0b0d10", text_select=True)
+                                        background_color=color_ventana(), text_select=True)
         if esperar:
             ventana.events.closing += CierreConCuidado(ventana, esperar).al_cerrar
         if al_crear:

@@ -344,6 +344,10 @@ Asi no hacen falta reglas especiales por tema para cada caso.
   datos de la persona. Se ve antes de ponerlo (`Temas.probar`), siempre hay Deshacer, y sus botones con comandos esperan a que el dueño acepte cada uno.
 - **Medidas propias** (los deslizadores de Formas y fondo): cambian los tokens `--r-*`, `--ancho-borde`, `--sombra-propia`, `--opaco` y `--aire`; vacias, manda el estilo.
 - **Partes ocultas** (`data-sin` en `<body>`): cada una lleva su regla en `app.css`. Un error grave o la falta de conexion salen siempre, aunque el encabezado este oculto.
+- **Un tema llega a todo.** Un color puesto a mano en `app.css` es un hueco: usa un token que salga de los colores por funcion (`js/paleta.js`), y si
+  sale de otro token (`--ctl`, `--foco`), definelo en `body`, no en `:root`, o se queda con los del tema claro. `prueba_aspecto.PruebaTemaExtremo` pone un
+  tema que lo cambia todo y recorre la app. No viajan a proposito: el logo y el nombre, el tamano de letra, el idioma, el movimiento, los sonidos propios y el QR.
+- **El primer instante** (`primerCuadro`, `js/arranque.js`) sale ya con el fondo del tema, y la ventana nace de ese color (`ventanas.color_ventana`).
 - **Deshacer y Rehacer** (`js/cambios-gusto.js`) valen para todo Personalizar, con botones y con Ctrl+Z y Ctrl+Y.
 - **Sonidos** (`js/sonidos.js`): apagados de fabrica; nunca son el unico aviso de algo.
 - **Temas listos** (`TEMAS_LISTOS`): los que vienen con BlockDeck. Solo cambian como se ve; el menu y las piezas de cada quien se quedan.

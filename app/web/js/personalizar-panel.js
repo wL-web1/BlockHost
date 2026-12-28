@@ -66,6 +66,7 @@ const PiezasPersonalizar = {
     return [el("div", { class: "ajustes-rejilla" }, segGustos("fondo", "Fondo"),
         el("div", { class: "ctl" }, el("span", { class: "ctl-etq" }, el("span", {}, el("b", {}, "Imagen de fondo"), el("span", { class: "muted peq" }, "Hasta 2 MB. Se queda en esta PC. Con una puesta puedes usar Tu imagen."))),
           el("span", { class: "ctl-valor" }, quitar, ...archivo)),
+        segGustos("imagenModo", "Cómo se pone la imagen"), deslizador("velo"),
         segGustos("movimiento", "Movimiento"), segGustos("ancho", "Ancho del contenido")),
       el("p", { class: "muted peq" }, "Menos movimiento apaga las animaciones, igual que en tu sistema."),
       pieGustos(volverGustos(() => Gustos.esNormal("fondo"), () => Gustos.volver("fondo")))];

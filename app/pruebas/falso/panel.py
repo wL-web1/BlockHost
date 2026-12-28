@@ -53,7 +53,7 @@ VERSIONES = {"vanilla": _TODAS, "paper": _TODAS, "purpur": _TODAS[:9], "fabric":
 AGENTES = {"a1b2": "PC-SALA", "dormida": "PC-CUARTO", "huella": "PC-RARA"}
 # rutas que contestan aunque no haya un servidor abierto
 SIN_SESION = ("/api/ping", "/api/sesion", "/api/actualizacion", "/api/proyecto", "/api/registro", "/api/login", "/api/logout", "/api/buscar",
-              "/api/prender", "/api/pendientes", "/api/cabeza", "/api/imagen", "/api/abrir_descargas", "/api/abrir_guia", "/api/abrir_privada", "/api/reporte")
+              "/api/prender", "/api/pendientes", "/api/cabeza", "/api/imagen", "/api/abrir_descargas", "/api/abrir_guia", "/api/abrir_privada", "/api/reporte", "/api/color_ventana")
 ACCIONES = {*S.ACCIONES_VARIOS, "servicio", "whitelist", "rol", "modo_jugador", "rcon", "mensaje", "expulsar", "teleport", "respaldo_ahora", "borrar_respaldo",
             "copiar_respaldo", "restaurar", "opciones_respaldos", "lugares_respaldos", "opciones_windows", "firewall_windows", "despertador", "seguir_despierto", "horarios", "puerto_bedrock", "abrir_guia_consolas", "aceptar_eula", "energia", "matar", "prioridad",
             "regla", "arreglar", "password", "nombre_mensajes", "ajustes_vivo", "lista_mundo", "mundo_renombrar", "mundo_borrar", "mundo_duplicar", "mundo_a_esta_pc", "mundo_recuperar", "mundo_traer", "datapack_agregar", "datapack_estado", "datapack_quitar", "preparar_mundo", "archivo_guardar", "archivo_deshacer",
@@ -953,6 +953,7 @@ RUTAS = {
     ("POST", "/api/prender"): _fijo({"ok": True, "mensaje": "Se mandó la señal para prender la PC."}),
     ("POST", "/api/buscar"): _fijo({"encontrados": [{"ip": "192.168.1.60", "nombre": "mini-pc", "propia": False}, {"ip": "192.168.1.50", "nombre": "PC-SALA", "propia": True}]}),
     ("POST", "/api/abrir_descargas"): OK,
+    ("POST", "/api/color_ventana"): OK,
     ("POST", "/api/abrir_privada"): OK,
     ("GET", "/api/agente/privada"): lambda p, d: p.privada,
     ("POST", "/api/agente/privada"): Panel.poner_privada,

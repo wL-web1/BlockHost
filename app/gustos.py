@@ -14,6 +14,7 @@ from reporte import carpeta_descargas
 MAX_BYTES = 4 * 1024 * 1024          # con la imagen de fondo ya reducida cabe de sobra
 MAX_CUERPO = MAX_BYTES + 200_000     # lo que puede medir la llamada entera (servidor.py)
 MAX_NOMBRE, MAX_AUTOR, MAX_BOTONES, MAX_BOTON, MAX_COMANDO, MAX_PIEZAS = 40, 30, 24, 30, 300, 60
+MAX_IMAGEN = 3_200_000               # letras: IMAGEN_MAX en js/personalizar.js
 MAX_LADO = 1920                      # px: la ventana ya la reduce a esto
 CLAVES = {"blockdeck", "blockhost", "version", "nombre", "autor", "apariencia", "gustos", "piezas", "imagen", "botones"}
 IMAGEN_OK = re.compile(r"data:image/(webp|jpeg|png);base64,([A-Za-z0-9+/]+=*)\Z")          # la misma que IMAGEN_FONDO en js/personalizar.js
@@ -42,6 +43,11 @@ def _es(v, tipo):
     return type(v) is tipo          # exacto: True no vale como 1
 
 
+def _entero(v):
+    """Para la ventana 2 y 2.0 son lo mismo: aqui tambien."""
+    return _es(v, int) or _es(v, float) and v.is_integer()
+
+
 def _linea(v, maximo):
     return _es(v, str) and bool(v.strip()) and len(v) <= maximo and v.isprintable()
 
@@ -58,7 +64,7 @@ def _gusto(clave, v):
     if clave in OPCIONES:
         return _es(v, str) and v in OPCIONES[clave]
     if clave in DESLIZADORES:
-        return v == "" or _es(v, int) and DESLIZADORES[clave][0] <= v <= DESLIZADORES[clave][1]
+        return v == "" or _entero(v) and DESLIZADORES[clave][0] <= v <= DESLIZADORES[clave][1]
     if clave == "color":
         return _es(v, str) and (v == "" or bool(COLOR.match(v)))
     return {"colores": _colores, "menuOrden": lambda x: _lista(x, MENU), "menuOcultas": lambda x: _lista(x, (*MENU, "ayuda")), "partesOcultas": lambda x: _lista(x, PARTES)}.get(clave, lambda x: False)(v)
@@ -69,7 +75,7 @@ def _piezas(zona, v):
         return False
     if zona != "inicio":
         return all(_es(x, str) and PIEZA.match(x) for x in v)
-    return all(_es(x, list) and len(x) == 2 and _es(x[0], str) and PIEZA.match(x[0]) and _es(x[1], int) and x[1] in TAMANOS for x in v)
+    return all(_es(x, list) and len(x) == 2 and _es(x[0], str) and PIEZA.match(x[0]) and _entero(x[1]) and x[1] in TAMANOS for x in v)
 
 
 def _boton(b):
@@ -105,7 +111,7 @@ def medidas(formato, d):
 
 
 def _imagen(v):
-    m = IMAGEN_OK.match(v) if _es(v, str) else None
+    m = IMAGEN_OK.match(v) if _es(v, str) and len(v) <= MAX_IMAGEN else None
     try:
         mide = m and medidas(m[1], base64.b64decode(m[2], validate=True))
     except ValueError:
@@ -125,9 +131,9 @@ def _partes(d, clave, sirve):
 
 def revisar(d):
     """ValueError si no es un tema, o si trae algo fuera de la lista."""
-    if not _es(d, dict) or "tema" not in (d.get("blockdeck"), d.get("blockhost")):
+    if not _es(d, dict) or (d.get("blockdeck") or d.get("blockhost")) != "tema":
         raise ValueError("Ese archivo no es un tema de BlockDeck.")
-    if not _es(d.get("version"), int) or d["version"] not in VERSIONES:
+    if not _entero(d.get("version")) or d["version"] not in VERSIONES:
         raise ValueError("Ese tema es de otra versión de BlockDeck.")
     sobra = sorted(set(d) - CLAVES)
     if sobra:

@@ -84,7 +84,7 @@ from sesiones import (
     vigilar_windows,
 )
 from varios import ACCIONES_VARIOS, accion_varios, retomar, ver_servidores
-from ventanas import AL_SALIR, APARTE, DESCARGAS_URL, ES_VENTANA, GUIA_URL, abrir_url, abrir_ventana, despedirse, instancia_existente, ventana_propia
+from ventanas import AL_SALIR, APARTE, DESCARGAS_URL, ES_VENTANA, GUIA_URL, abrir_url, abrir_ventana, despedirse, instancia_existente, recordar_color, ventana_propia
 from versiones import detalle_version, versiones_minecraft
 
 # agente.py y linux_agente.py no importan servidor: reciben este modulo como `app` y tambien usan esto
@@ -112,7 +112,7 @@ PUERTOS_VENTANA = (25610, 25611, 25612)      # fuera de los del agente y de los 
 RUTAS_LOCALES = {"/api/ping", "/api/actualizacion", "/api/sesion", "/api/proyecto", "/api/proyecto/guardar",
                  "/api/login", "/api/logout", "/api/imagen", "/api/cabeza", "/api/agente/buscar",
                  "/api/agente/emparejar", "/api/agente/prender", "/api/agente/olvidar", "/api/agente/activar",
-                 "/api/agente/estado_local", "/api/agente/activar_remoto", "/api/abrir_descargas", "/api/abrir_guia", "/api/abrir_privada", "/api/reporte", "/api/paquete/guardar", "/api/pin", "/api/avisos/pc", "/api/segundo_plano", "/api/gustos/guardar", "/api/gustos/revisar"}
+                 "/api/agente/estado_local", "/api/agente/activar_remoto", "/api/abrir_descargas", "/api/abrir_guia", "/api/abrir_privada", "/api/reporte", "/api/paquete/guardar", "/api/pin", "/api/avisos/pc", "/api/segundo_plano", "/api/gustos/guardar", "/api/gustos/revisar", "/api/color_ventana"}
 REPORTE = [""]                      # el ultimo reporte que vio la persona
 ACCIONES_LOCALES = ("copiar_respaldo", "mundo_a_esta_pc", "actualizar_blockhost", "reiniciar_actualizacion", "descargar_actualizacion", "actualizar_solo",
                     "abrir_pagina_blockhost", "abrir_tunel", "abrir_nombre_fijo", "abrir_guia_consolas")
@@ -638,7 +638,7 @@ CON_SESION_GET = {
 
 # Las rutas de POST. Las lambdas buscan el nombre al usarlo: asi las pruebas pueden cambiarlo por otro.
 SOLO_VENTANA = {r for r in RUTAS_LOCALES if r.startswith("/api/agente/")} | {
-    "/api/pin", "/api/avisos/pc", "/api/segundo_plano", "/api/paquete/guardar", "/api/gustos/guardar", "/api/gustos/revisar", "/api/reporte"}
+    "/api/pin", "/api/avisos/pc", "/api/segundo_plano", "/api/paquete/guardar", "/api/gustos/guardar", "/api/gustos/revisar", "/api/color_ventana", "/api/reporte"}
 PASOS_POST = {"/api/agente/emparejar": "_emparejar", "/api/agente/olvidar": "_olvidar", "/api/gustos/guardar": "_tema", "/api/gustos/revisar": "_tema",
               "/api/reporte": "_reportar", "/api/abrir_privada": "_abrir_privada", "/api/login": "_entrar", "/api/logout": "_cerrar_sesion"}
 LIBRES_POST = {               # sin haber entrado a un servidor
@@ -650,6 +650,7 @@ LIBRES_POST = {               # sin haber entrado a un servidor
     "/api/pin": lambda d: usar_pin(d),
     "/api/avisos/pc": lambda d: usar_avisos_pc(d),
     "/api/segundo_plano": lambda d: segundo_plano.usar(d),
+    "/api/color_ventana": lambda d: recordar_color(d),
     "/api/abrir_descargas": lambda d: _abrir_descargas(),
     "/api/abrir_guia": lambda d: abrir_guia(d),
     "/api/buscar": lambda d: {"encontrados": buscar_pcs()},

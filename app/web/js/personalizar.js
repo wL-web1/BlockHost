@@ -8,6 +8,7 @@ const MENU_FIJAS = ["inicio", "ajustes"];          // ni se ocultan ni se mueven
 const MENU_ABAJO = ["ayuda", "ajustes"];           // siempre al final; Ayuda si se puede ocultar
 // el movimiento es de cada persona: no va en los temas, por eso no esta en opciones.js
 const OPCIONES_GUSTOS = { ...LISTA_OPCIONES.gustos, movimiento: [["normal", "Normal"], ["menos", "Menos"]] };
+const DESLIZADORES_FORMAS = Object.keys(LISTA_OPCIONES.deslizadores).filter(k => k !== "velo");          // el velo va con la imagen de fondo
 const PARTES_INICIO = LISTA_OPCIONES.partes.map(p => p[0]);
 const COLOR_PROPIO = /^#[0-9a-f]{6}$/;
 // la imagen ya reducida (personalizar-panel.js): solo estos formatos y solo base64, asi no puede llevar nada mas dentro del CSS
@@ -47,11 +48,11 @@ const REGLAS_DE_ANTES = {
   franjaOcultas: [[], v => listaDe(v, FRANJA_DE_ANTES) && v.length < FRANJA_DE_ANTES.length, "La franja de abajo necesita al menos un dato."]
 };
 // lo de cada parte de la pantalla, para su boton "Volver a como venía"
-const PARTES_GUSTOS = { apariencia: ["color", "esquinas", "tipo"], colores: ["colores"], formas: ["botonForma", "botonEsquinas", "tarjeta", "iconos", "cursor", ...Object.keys(LISTA_OPCIONES.deslizadores)],
-  inicio: ["encabezado", "enGrande", "dibujo", "encabezadoLugar", "comoEntrar", "medidas", "sepasLugar", "partesOcultas"], sonido: ["sonido"], fondo: ["fondo", "movimiento", "ancho"], menu: ["menuLugar", "menuOrden", "menuOcultas", "menuNombres", "versionLugar"] };
+const PARTES_GUSTOS = { apariencia: ["color", "esquinas", "tipo", "tipoNumeros", "cieloColores", "modo"], colores: ["colores"], formas: ["botonForma", "botonEsquinas", "tarjeta", "iconos", "cursor", "dibujosVacios", "avatares", ...DESLIZADORES_FORMAS],
+  inicio: ["encabezado", "enGrande", "dibujo", "encabezadoLugar", "comoEntrar", "medidas", "sepasLugar", "partesOcultas"], sonido: ["sonido"], fondo: ["fondo", "imagenModo", "velo", "movimiento", "ancho"], menu: ["menuLugar", "menuOrden", "menuOcultas", "menuNombres", "versionLugar"] };
 
 // los que van tal cual en un data-... de <body>
-const EN_EL_CUERPO = ["esquinas", "movimiento", "ancho", "botonForma", "botonEsquinas", "tarjeta", "iconos", "tipo", "cursor", "encabezado", "enGrande", "dibujo", "encabezadoLugar", "comoEntrar", "medidas", "sepasLugar", "versionLugar"];
+const EN_EL_CUERPO = ["esquinas", "movimiento", "ancho", "botonForma", "botonEsquinas", "tarjeta", "iconos", "tipo", "cursor", "encabezado", "enGrande", "dibujo", "encabezadoLugar", "comoEntrar", "medidas", "sepasLugar", "versionLugar", "tipoNumeros", "imagenModo", "dibujosVacios", "avatares", "cieloColores"];
 
 const Gustos = {
   alCambiar: [],
@@ -96,6 +97,14 @@ const Gustos = {
     this.aplicarCuerpo();
     if ($("#menu [data-pag=inicio]")) this.aplicarMenu();
     this.alCambiar.forEach(f => f());
+    this.recordar();
+  },
+  // con que colores se abre la proxima vez, antes de leer nada mas (arranque.js), y de que color nace la ventana (ventanas.py)
+  recordar() {
+    const cs = getComputedStyle(document.body), color = t => hexDe(colorDe(cs.getPropertyValue(t))), nuevo = JSON.stringify({ fondo: color("--fondo"), texto: color("--texto") });
+    if (nuevo === localStorage.getItem("primerCuadro")) return;
+    try { localStorage.setItem("primerCuadro", nuevo); } catch { return; }          // no cabe: se abre con los de siempre
+    api("/api/color_ventana", { color: color("--fondo") }).catch(() => {});          // solo es el color de un instante
   },
   // un data-... en <body> que solo cambia tokens de app.css; lo de fabrica no pone nada
   aplicarCuerpo() {
@@ -116,7 +125,8 @@ const Gustos = {
       borde: n => ({ "--ancho-borde": px(n) }),
       sombra: n => ({ "--sombra-propia": `0 ${px(n * .08)} ${px(n * .3)} rgba(0, 0, 0, ${(n * .005).toFixed(3)})` }),
       transparencia: n => ({ "--opaco": `${100 - n}%` }),
-      aire: n => ({ "--aire": px(n) }) };
+      aire: n => ({ "--aire": px(n) }),
+      velo: n => ({ "--velo-mio": `${n}%` }) };
     for (const [k, hacer] of Object.entries(tokens)) {
       const puesto = d[k] !== "";
       for (const [t, v] of Object.entries(hacer(puesto ? d[k] : 0))) if (puesto) b.style.setProperty(t, v); else b.style.removeProperty(t);
@@ -171,8 +181,9 @@ const Gustos = {
     this.coloresBase = { ...Object.fromEntries(ROLES_COLOR.map(([rol, , , t]) => [rol, hexDe(colorDe(tok(t)))])), ...(hex ? { acento: hex } : {}) };
     let tokens = {};
     if (Object.keys(mios).length) {
-      const p = paletaDe({ ...this.coloresBase, ...Object.fromEntries(["--sup2", "--sup3", "--sup-alta"].map(t => [t, tok(t)])), info: tok("--info"), dormido: tok("--dormido") }, mios, oscuro);
+      const p = paletaDe({ ...this.coloresBase, ...Object.fromEntries(["--sup2", "--sup3", "--sup-alta"].map(t => [t, tok(t)])) }, mios, oscuro);
       tokens = p.tokens; this.ajustados = p.ajustados;
+      if (this.de("cieloColores") === "tema") { delete tokens["--cielo-fondo"]; delete tokens["--cielo-entrada"]; }          // el cielo sale de estos mismos colores (app.css)
     } else if (hex) {
       const v = this.ajustarColor(hex, oscuro), sup = colorDe(tok("--sup"));
       tokens = { "--acento": hexDe(v.c), "--acento-hover": hexDe(v.hover), "--acento-presionado": hexDe(v.presionado), "--sobre-acento": hexDe(v.sobre),
@@ -184,7 +195,6 @@ const Gustos = {
   }
 };
 // lo guardado se pone al final de mapa.js: el orden del menu necesita SECCIONES
-alCambiarTema.push(() => Gustos.aplicarColor());
-Apariencia.alCambiar.push(() => Gustos.aplicarColor());
+for (const lista of [alCambiarTema, Apariencia.alCambiar]) lista.push(() => { Gustos.aplicarColor(); Gustos.recordar(); });
 // el menos movimiento de aqui vale igual que el del sistema
 const menosMovimiento = () => document.body.dataset.movimiento === "menos" || matchMedia("(prefers-reduced-motion: reduce)").matches;

@@ -19,9 +19,9 @@ const TEMAS_LISTOS = [
 // como se veia BlockDeck antes: estos si traen sus piezas, porque el cambio era el acomodo. [nombre, apariencia, gustos, piezas]
 const MEDIDAS_DE_ANTES = [["cpu", 1], ["ram", 1], ["temp", 1], ["disco", 1]], RESTO_DE_ANTES = [["entrar", 2], ["jugando", 2], ["respaldo", 4], ["botones", 4], ["pasos", 4]], FRANJA_LLENA = ["gente", "ritmo", "cpu", "ram", "disco", "hace"];
 const TEMAS_DE_ANTES = [
-  ["Como la 1.7", {}, { encabezado: "botones", enGrande: "estado", dibujo: "mineral", comoEntrar: "lista" }, { inicio: [...MEDIDAS_DE_ANTES, ...RESTO_DE_ANTES], abajo: FRANJA_LLENA }],
-  ["Como la 1.6", {}, { encabezado: "botones", enGrande: "estado", dibujo: "mineral", comoEntrar: "lista", medidas: "juntas" }, { inicio: [...MEDIDAS_DE_ANTES, ...RESTO_DE_ANTES], abajo: FRANJA_LLENA }],
-  ["Como la 1.5", { estilo: "cielo" }, { encabezado: "nombre", comoEntrar: "lista", medidas: "barra" }, { inicio: [...MEDIDAS_DE_ANTES, ...RESTO_DE_ANTES.filter(([id]) => id !== "respaldo")], abajo: FRANJA_LLENA }]];
+  ["Como la 1.7", {}, { encabezado: "botones", enGrande: "estado", dibujo: "mineral", comoEntrar: "lista", iconos: "tecnico" }, { inicio: [...MEDIDAS_DE_ANTES, ...RESTO_DE_ANTES], abajo: FRANJA_LLENA }],
+  ["Como la 1.6", {}, { encabezado: "botones", enGrande: "estado", dibujo: "mineral", comoEntrar: "lista", medidas: "juntas", iconos: "tecnico" }, { inicio: [...MEDIDAS_DE_ANTES, ...RESTO_DE_ANTES], abajo: FRANJA_LLENA }],
+  ["Como la 1.5", { estilo: "cielo" }, { encabezado: "nombre", comoEntrar: "lista", medidas: "barra", iconos: "tecnico" }, { inicio: [...MEDIDAS_DE_ANTES, ...RESTO_DE_ANTES.filter(([id]) => id !== "respaldo")], abajo: FRANJA_LLENA }]];
 const REGLAS_TEMA = Object.fromEntries(Object.entries(REGLAS_GUSTOS).filter(([k]) => k !== "movimiento"));
 // lo que cambia un tema al ponerse, para poder dejarlo como estaba
 const GUARDADO_TEMA = ["tema", "acento", "letra", "espacio", "aero", "estilo", "piezas", "gustos", "fondoImagen", "temas", "temaAntes", "botonesPorRevisar"];
@@ -85,7 +85,8 @@ const Temas = {
   puesto() { const a = JSON.stringify(this.ahora()); return this.lista().find(t => JSON.stringify(this.datosDe(t.datos)) === a); },          // uno guardado con otra version trae otro orden
   // con la version mas vieja que lo entiende: asi una PC con la 1.8 puede usar los que no llevan nada nuevo
   versionDe({ gustos = {} }) {
-    const usa = ({ claves, valores }) => Object.entries(gustos).some(([k, v]) => claves.includes(k) || (valores[k] || []).includes(v));
+    const pintados = Object.values(gustos.colores || {}).flatMap(c => Object.keys(c));
+    const usa = ({ claves, valores, roles = [] }) => Object.entries(gustos).some(([k, v]) => claves.includes(k) || (valores[k] || []).includes(v)) || pintados.some(r => roles.includes(r));
     return LISTA_OPCIONES.versiones.findLast(n => LISTA_OPCIONES.nuevo[n] && usa(LISTA_OPCIONES.nuevo[n])) || LISTA_OPCIONES.versiones[0];
   },
   archivo(t, botones = []) { return { blockdeck: "tema", version: this.versionDe(t.datos), nombre: t.nombre, ...(t.autor ? { autor: t.autor } : {}), ...t.datos, ...(botones.length ? { botones } : {}) }; },
@@ -115,6 +116,7 @@ const Temas = {
     const todos = Object.fromEntries(Object.entries(REGLAS_GUSTOS).map(([k, [normal]]) => [k, normal])), gustos = Gustos.distintos({ ...todos, ...datos.gustos, movimiento });
     poner("gustos", Object.keys(gustos).length ? JSON.stringify(gustos) : null);
     if (datos.imagen) poner("fondoImagen", datos.imagen);
+    if (["oscuro", "claro"].includes(gustos.modo)) poner("tema", gustos.modo);          // se hizo para uno solo: se ve como lo hicieron
   },
   refrescar() { aplicarTema(localStorage.getItem("tema") || "oscuro"); Apariencia.aplicar(); Piezas.aplicar(); Gustos.aplicar(); this.alCambiar(); },
   // todo o nada: si no cabe, queda como estaba. `t`: { nombre, autor, datos }
@@ -140,7 +142,7 @@ const Temas = {
   // Para dibujarlo sin ponerlo: se pone, se copia y se quita en el mismo instante, antes de que la pantalla se pinte
   probar(datos, copiar) {
     const foto = this.foto(), foco = document.activeElement, b = document.body;
-    const ver = () => { Apariencia.aplicarCuerpo(); Gustos.aplicarCuerpo(); Gustos.aplicarMenu(); Piezas.aplicar(); };
+    const ver = () => { b.classList.toggle("oscuro", localStorage.getItem("tema") !== "claro"); Apariencia.aplicarCuerpo(); Gustos.aplicarCuerpo(); Gustos.aplicarMenu(); Piezas.aplicar(); };
     Previas.probando = true; b.classList.add("sin-transicion");
     try { this.escribir(datos); ver(); copiar(); }
     finally {

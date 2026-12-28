@@ -74,12 +74,15 @@
   /* iconos */
   --trazo: 2;
   /* Ajustes > Personalizar (js/personalizar.js): ancho del contenido y fondo. La imagen la pone personalizar.js; el velo la deja leer */
-  --ancho-pag: 1100px; --fondo-imagen: none; --trama: 28px;
+  --ancho-pag: 1100px; --fondo-imagen: none; --imagen-pos: center / cover no-repeat; --velo-mio: 70%; --trama: 28px;
   /* formas de los botones y sombra del relieve */
   /* los deslizadores de Formas: los cambia personalizar.js, y solo cuentan con su data-mi... puesto */
   --ancho-borde: 1px; --sombra-propia: none; --opaco: 100%; --aire: 16px;
   --r-suave: 10px; --r-redondo: 999px; --sombra-relieve: rgba(0, 0, 0, .26);
 }
+/* lo que sale de otro color se calcula en <body>, que es donde cambian el tema y tus colores: puesto en :root se quedaria con los del tema claro */
+body { --ctl: var(--sup); --ctl-hover: var(--sup2); --foco: 0 0 0 3px var(--acento-linea); --pista-grafica: var(--piedra-2); --numeros: var(--mono);
+  --cielo-fondo: var(--fondo); --cielo-entrada: var(--fondo); --linea-barra: var(--borde); --vidrio: var(--riel); --vidrio-fuerte: var(--riel); --vidrio-barra: var(--riel); }
 body.oscuro {
   --px-w: #f4f7fa; --px-l: #c3ccd6; --px-y: #ffdb70; --px-g: #7be89c;
   --fondo: #0b0d10; --riel: #12161b; --sup: #12161b; --sup2: #1a1f26; --sup3: #262d36; --sup-alta: #303944;
@@ -1420,16 +1423,21 @@ body[data-fondo=puntos] { background: radial-gradient(circle, color-mix(in srgb,
 /* sobre una foto, ninguna letra va suelta: la barra, el menu, el encabezado de Inicio y cada pagina llevan su placa. Por eso la foto se puede ver mas.
    Con tarjetas transparentes, o antes de entrar, la foto se apaga como siempre */
 body[data-fondo=imagen] { --velo-foto: 70%; --placa: color-mix(in srgb, var(--fondo) 92%, transparent); }
-body[data-fondo=imagen]:is([data-tarjeta=cristal], [data-mitransparencia]), body[data-fondo=imagen]:has(#app.oculto) { --velo-foto: 88%; }
+body[data-fondo=imagen][data-mivelo] { --velo-foto: var(--velo-mio); }
+body[data-fondo=imagen]:is([data-tarjeta=cristal], [data-mitransparencia]), body[data-fondo=imagen]:has(#app.oculto) { --velo-foto: max(88%, var(--velo-mio)); }
+/* antes de entrar tambien se ve tu fondo */
+body[data-fondo] .pantalla-login { background: transparent; }
 body[data-fondo=imagen] .barra-sup::before { background: var(--placa); }
 body[data-fondo=imagen] .riel { background: color-mix(in srgb, var(--riel) 94%, transparent); }
 body[data-fondo=imagen] .contenido > .pagina:not(#pag-inicio) { background: var(--placa); box-shadow: 0 0 0 var(--e-4) var(--placa); border-radius: var(--r-pixel); }
 body[data-fondo=imagen] #pag-inicio > :not(.hero, .tarjeta, .inicio-tarjetas, :empty) { background: var(--placa); border-radius: var(--r-item); }
 body[data-fondo=imagen]:not([data-estilo=cielo]) .hero { padding: var(--e-4) var(--e-5); background: var(--sup); border: 1px solid var(--borde); border-radius: var(--r-tarjeta); }
 body[data-fondo=imagen] { background: linear-gradient(color-mix(in srgb, var(--fondo) var(--velo-foto), transparent), color-mix(in srgb, var(--fondo) var(--velo-foto), transparent)),
-  var(--fondo-imagen) center / cover no-repeat, var(--fondo); background-attachment: fixed; }
+  var(--fondo-imagen) var(--imagen-pos), var(--fondo); background-attachment: fixed; }
 /* sobre un degradado o una imagen el texto apagado sube un paso: asi se lee sobre cualquier foto */
 body[data-fondo=degradado] { --tenue: var(--suave); }
+[data-imagen-modo=centro] { --imagen-pos: center / auto no-repeat; }
+[data-imagen-modo=repetir] { --imagen-pos: 0 0 / auto repeat; }
 /* sobre una foto cualquiera (blanca, negra, de colores) lo suave se acerca al texto para que siempre se lea */
 body[data-fondo=imagen] { --suave: color-mix(in srgb, var(--texto) 85%, var(--fondo)); --tenue: var(--suave); }
 [data-esquinas=rectas] { --r-pixel: 1px; --r-chico: 2px; --r-ctl: 3px; --r-item: 4px; --r-tarjeta: 5px; --r-modal: 6px; --r-pildora: 6px; }
@@ -1450,8 +1458,9 @@ body[data-fondo=imagen] { --suave: color-mix(in srgb, var(--texto) 85%, var(--fo
 [data-boton-forma=relieve] .btn:not(:disabled):active { box-shadow: inset 0 0 0 1px var(--ctl-borde), inset 0 3px 0 var(--sombra-relieve); }
 [data-boton-forma=relieve] .btn.cerrar, [data-boton-forma=relieve] .btn.cerrar:not(:disabled):active { box-shadow: none; }
 /* tarjetas */
-[data-tarjeta=elevada] :is(.tarjeta:not(.hero), #pag-inicio .stat) { border-color: transparent; box-shadow: var(--sombra-2); }
-[data-tarjeta=cristal] :is(.tarjeta:not(.hero), #pag-inicio .stat) { background: color-mix(in srgb, var(--sup) 72%, transparent); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); }
+/* `otras`: las cajas que no son .tarjeta pero se ven igual. Lo que tapa la pantalla (preguntas, entrar, avisos) nunca es transparente */
+[data-tarjeta=elevada] #pag-inicio .stat, [data-tarjeta=elevada] :is(.tarjeta:not(.hero), :is(.carta, .lista-filas, .detalle, .mas-detalles):not(.tarjeta *)) { border-color: transparent; box-shadow: var(--sombra-2); }
+[data-tarjeta=cristal] #pag-inicio .stat, [data-tarjeta=cristal] :is(.tarjeta:not(.hero), :is(.carta, .lista-filas, .detalle, .mas-detalles):not(.tarjeta *)) { background: color-mix(in srgb, var(--sup) 72%, transparent); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); }
 [data-tarjeta=compacta] .tarjeta:not(.sin-relleno) { padding: var(--e-3) var(--e-4); gap: var(--e-2); }
 [data-tarjeta=compacta] :is(.inicio-tarjetas, #pag-inicio) { gap: var(--e-2); }
 /* iconos: cada uno trae los dos dibujos (js/iconos-bloques.js) */
@@ -1493,6 +1502,20 @@ body[data-tipo=redonda] { --fuente: "Nunito", "Segoe UI", system-ui, sans-serif;
 body[data-tipo=clara] { --fuente: "Atkinson Hyperlegible Next", "Segoe UI", system-ui, sans-serif; }
 body[data-tipo=moderna] { --fuente: "Space Grotesk", "Segoe UI", system-ui, sans-serif; }
 body[data-tipo=bloques] { --fuente: "Jersey 20", "Segoe UI", system-ui, sans-serif; letter-spacing: .02em; }
+body[data-tipo-numeros=igual] { --numeros: var(--fuente); }
+/* los dibujos de las pantallas vacias, con los colores del tema */
+[data-dibujos-vacios=oculto] .dibujo { display: none; }
+[data-dibujos-vacios=tema] .dib-claro { fill: color-mix(in srgb, var(--acento) 45%, var(--texto)); }
+[data-dibujos-vacios=tema] .dib-medio { fill: var(--acento); }
+[data-dibujos-vacios=tema] .dib-oscuro { fill: color-mix(in srgb, var(--acento) 45%, var(--sup)); }
+[data-avatares=acento] .avatar:not(.con-cabeza) { background: var(--acento); color: var(--sobre-acento); }
+/* el estilo Cielo y pasto con los colores de la persona */
+body[data-cielo-colores=tema][data-estilo=cielo] {
+  --cielo-fondo: radial-gradient(1200px 520px at 50% -180px, color-mix(in srgb, var(--acento) 16%, transparent), transparent 70%), radial-gradient(900px 380px at 100% 115%, color-mix(in srgb, var(--ok) 9%, transparent), transparent 70%), var(--fondo);
+  --cielo-entrada: radial-gradient(1100px 480px at 50% -200px, color-mix(in srgb, var(--acento) 10%, transparent), transparent 70%), var(--fondo);
+  --cielo-dia: radial-gradient(760px 260px at 74% -70px, color-mix(in srgb, var(--acento) 14%, transparent), transparent 72%);
+  --cielo-noche: radial-gradient(760px 260px at 74% -70px, color-mix(in srgb, var(--dormido) 14%, transparent), transparent 72%);
+  --suelo-pasto: var(--acento); --suelo-hoja: color-mix(in srgb, var(--acento) 75%, var(--sup)); --suelo-tierra: color-mix(in srgb, var(--acento) 35%, var(--sup)); --tenue: var(--suave); }
 [data-ancho=amplio] { --ancho-pag: 1440px; }
 /* colores por funcion (js/aspecto.js) */
 .colores { display: flex; flex-direction: column; }
@@ -1504,9 +1527,9 @@ body[data-tipo=bloques] { --fuente: "Jersey 20", "Segoe UI", system-ui, sans-ser
 .color-fila input::-webkit-color-swatch { border: 0; border-radius: var(--r-pixel); }
 .color-nota { color: var(--aviso); }
 /* los deslizadores de Formas (personalizar.js) */
-[data-miborde] :is(.tarjeta:not(.hero), .stat, .inicio-tarjetas > .ctl-boton, .categoria, .medidas-juntas) { border-width: var(--ancho-borde); border-color: var(--borde-fuerte); }
-[data-misombra] :is(.tarjeta:not(.hero), .stat, .inicio-tarjetas > .ctl-boton, .categoria, .medidas-juntas) { box-shadow: var(--sombra-propia); }
-[data-mitransparencia] :is(.tarjeta:not(.hero), .stat, .inicio-tarjetas > .ctl-boton, .categoria, .medidas-juntas) { background: color-mix(in srgb, var(--sup) var(--opaco), transparent); }
+[data-miborde] #pag-inicio .stat, [data-miborde] :is(.tarjeta:not(.hero), .stat, .inicio-tarjetas > .ctl-boton, .categoria, .medidas-juntas, :is(.carta, .lista-filas, .detalle, .mas-detalles):not(.tarjeta *), .modal, .login, .aviso, .rec-caja) { border-width: var(--ancho-borde); border-color: var(--borde-fuerte); }
+[data-misombra] #pag-inicio .stat, [data-misombra] :is(.tarjeta:not(.hero), .stat, .inicio-tarjetas > .ctl-boton, .categoria, .medidas-juntas, :is(.carta, .lista-filas, .detalle, .mas-detalles):not(.tarjeta *), .modal, .login, .aviso, .rec-caja) { box-shadow: var(--sombra-propia); }
+[data-mitransparencia] #pag-inicio .stat, [data-mitransparencia] :is(.tarjeta:not(.hero), .stat, .inicio-tarjetas > .ctl-boton, .categoria, .medidas-juntas, :is(.carta, .lista-filas, .detalle, .mas-detalles):not(.tarjeta *)) { background: color-mix(in srgb, var(--sup) var(--opaco), transparent); }
 [data-miaire] :is(#pag-inicio, .inicio-tarjetas, .contenido .pagina) { gap: var(--aire); }
 .deslizador { display: flex; align-items: center; gap: var(--e-2); width: min(100%, 320px); }
 .deslizador input { flex: 1 1 auto; min-width: 90px; height: 24px; accent-color: var(--acento); cursor: pointer; }
@@ -1606,7 +1629,7 @@ body[data-movimiento=menos] :is(.girando, .btn.ocupado::after) { animation: gira
 #pag-inicio { gap: var(--e-4); }
 .con-error .inicio-tarjetas > :is(.tarjeta-entrar, #jugandoAhora) { display: none; }
 #pag-inicio .stat { height: 100%; gap: 0; padding: var(--e-3) var(--e-4) var(--e-4); box-shadow: none; }
-#pag-inicio .stat-valor { font-family: var(--mono); font-weight: var(--p-semi); }
+#pag-inicio .stat-valor { font-family: var(--numeros); font-weight: var(--p-semi); }
 #pag-inicio .stat-valor i { font: inherit; font-size: var(--t-16); font-weight: var(--p-medio); color: var(--suave); }
 #pag-inicio .stat.aviso .stat-valor { color: var(--aviso); } #pag-inicio .stat.critico .stat-valor { color: var(--peligro); }
 #pag-inicio .stat .barra-p { margin-top: auto; }
@@ -1647,7 +1670,7 @@ body:not([data-estilo=cielo]) .hero .nota-dormido { padding: 0; background: none
 .tira-fila { display: flex; align-items: center; gap: var(--e-3); flex-wrap: wrap; }
 .tira-fila > .icono { color: var(--suave); }
 .tira-txt { flex: 1 1 260px; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--e-3); }
-.tira-dato { font-family: var(--mono); font-size: var(--t-13); }
+.tira-dato { font-family: var(--numeros); font-size: var(--t-13); }
 .dato-grande { font-size: var(--t-20); font-weight: var(--p-negrita); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .inicio-solo { display: flex; flex-wrap: wrap; align-items: center; gap: var(--e-3); }
 .otra-pestana { display: none !important; }
@@ -1735,7 +1758,7 @@ body[data-menu] .riel button:last-child .tip { left: auto; right: 0; transform: 
 
 /* estilo nuevo: lo que se toca lleva borde de boton, aunque parezca tarjeta; y las cifras van todas en la misma letra */
 body:not([data-estilo=cielo]) :is(.categoria, .bv-tarjeta, .bv-entrar, .bv-opcion, .opcion:not(.activo), .inst-tarjeta:not(.activo), .ctl-boton) { border-color: var(--borde-capa); }
-body:not([data-estilo=cielo]) :is(.stat-valor, td.num, .fila-item-tam) { font-family: var(--mono); font-weight: var(--p-semi); }
+body:not([data-estilo=cielo]) :is(.stat-valor, td.num, .fila-item-tam) { font-family: var(--numeros); font-weight: var(--p-semi); }
 body:not([data-estilo=cielo]) :is(td.num, .fila-item-tam) { font-size: var(--t-13); font-weight: var(--p-normal); }
 
 /* temas (temas-panel.js): cada uno con su dibujo; y lo que llega con uno, antes de aceptarlo */

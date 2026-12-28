@@ -7,6 +7,9 @@ const ARRANQUE_LIMITE_MS = 15000;          // una PC que no contesta: mejor ver 
 new MutationObserver((_, ve) => {
   if (!document.body) return;
   ve.disconnect(); document.body.classList.toggle("oscuro", localStorage.getItem("tema") !== "claro");
+  let c = null;
+  try { c = JSON.parse(localStorage.getItem("primerCuadro")); } catch { /* dañado: los de siempre */ }
+  for (const k of ["fondo", "texto"]) if (c && /^#[0-9a-f]{6}$/.test(c[k])) document.body.style.setProperty("--" + k, c[k]);          // con tus colores desde el primer instante
 }).observe(document.documentElement, { childList: true });
 
 const Arranque = {

@@ -9,7 +9,7 @@ function panelColores() {
     elegir.addEventListener("change", () => Gustos.ponerColor(rol, elegir.value.toLowerCase()));
     const pintar = () => {
       elegir.value = Gustos.misColores()[rol] || Gustos.coloresBase[rol];
-      const claros = rol === "fondo" || rol === "tarjetas" ? !enOscuro() : enOscuro();          // un fondo se mueve al lado contrario del texto
+      const claros = ["fondo", "tarjetas", "menu", "consola"].includes(rol) ? !enOscuro() : enOscuro();          // un fondo se mueve al lado contrario del texto
       dice.textContent = Gustos.ajustados[rol] ? tr(claros ? "Lo aclaré para que se lea" : "Lo oscurecí para que se lea") : "";
     };
     return { pintar, nodo: el("div", { class: "color-fila", "data-rol": rol }, elegir, el("label", { for: "color-" + rol }, el("b", {}, nombre), el("span", { class: "muted peq" }, para)), dice) };
@@ -24,7 +24,7 @@ function panelColores() {
 }
 
 // una medida que se arrastra (opciones.js): se ve al momento. Sin tocar, manda el estilo
-const DESLIZADOR_PARTE = { redondeo: 6, borde: 1, sombra: 0, transparencia: 0, aire: 16 };          // desde donde empieza
+const DESLIZADOR_PARTE = { redondeo: 6, borde: 1, sombra: 0, transparencia: 0, aire: 16, velo: 70 };          // desde donde empieza
 function deslizador(clave) {
   const [nombre, minimo, maximo, paso, unidad] = LISTA_OPCIONES.deslizadores[clave];
   const barra = el("input", { type: "range", min: minimo, max: maximo, step: paso, "aria-label": nombre, "data-medida": clave }), dice = el("output", { class: "deslizador-dice" });
@@ -40,6 +40,7 @@ function deslizador(clave) {
 
 const panelFormas = () => el("div", { class: "editor" }, Previas.crear(), el("div", { class: "columna" },
   el("div", { class: "columna apretada" }, segGustos("botonForma", "Botones"), segGustos("botonEsquinas", "Esquinas de los botones"), segGustos("tarjeta", "Tarjetas"),
-    segGustos("iconos", "Iconos"), segGustos("cursor", "Cursor")),
-  el("h4", {}, "A tu medida"), el("div", { class: "columna apretada" }, Object.keys(LISTA_OPCIONES.deslizadores).map(deslizador)),
+    segGustos("iconos", "Iconos"), segGustos("cursor", "Cursor"), segGustos("dibujosVacios", "Dibujos cuando no hay nada"),
+    segGustos("avatares", "Jugadores sin foto")),
+  el("h4", {}, "A tu medida"), el("div", { class: "columna apretada" }, DESLIZADORES_FORMAS.map(deslizador)),
   pieGustos(volverGustos(() => Gustos.esNormal("formas"), () => Gustos.volver("formas")))));

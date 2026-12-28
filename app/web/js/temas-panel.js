@@ -5,7 +5,7 @@ Object.assign(Temas, {
   panel() {
     const [traer, entrada] = campoArchivo(".blocktheme,.json,application/json", "Traer un tema", "carpeta", (f, b) => this.traer(f, b));
     this.cajaPuesto = el("div", { class: "tema-puesto" }); this.cajaLista = el("div", { class: "temas-lista" }); this.previas = [];
-    const nodos = [el("section", { class: "tarjeta" }, h3(0, 0, "El que tienes puesto"), this.cajaPuesto,
+    const nodos = [el("section", { class: "tarjeta" }, h3(0, 0, "El que tienes puesto"), this.cajaPuesto, segGustos("modo", "Este tema es para"),
       el("p", { class: "muted" }, "¿Te pasaron un archivo .blocktheme? Tráelo. ¿Quieres compartir el tuyo? Guárdalo."),
       el("div", { class: "pie-cat" }, traer, entrada, el("span", { class: "espacio" }), boton("Guardar en un archivo", "descarga", "", () => this.guardar()))),
     el("div", { class: "columna" }, el("h3", { class: "sub-seccion" }, "Elige un tema"), this.cajaLista)];

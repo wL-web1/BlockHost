@@ -85,7 +85,7 @@ function panelApariencia(tema) {
   const aLoAncho = c => { c.classList.add("ancho"); return c; };
   return [el("div", { class: "ajustes-rejilla" }, control("Claro u oscuro", tema, "div"), control("Idioma / Language", selectorIdioma(), "div"),
       grupoApariencia("letra", "Tamaño de letra"), grupoApariencia("espacio", "Densidad"),
-      soloCielo(grupoApariencia("aero", "Brillo y cielo")), soloCielo(segGustos("esquinas", "Esquinas")), aLoAncho(segGustos("tipo", "Tipo de letra")), grupoApariencia("acento", "Color principal")),
+      soloCielo(grupoApariencia("aero", "Brillo y cielo")), soloCielo(segGustos("esquinas", "Esquinas")), soloCielo(segGustos("cieloColores", "Colores del cielo")), aLoAncho(segGustos("tipo", "Tipo de letra")), segGustos("tipoNumeros", "Letra de los números"), grupoApariencia("acento", "Color principal")),
     muestraApariencia(),
     el("p", { class: "muted peq" }, `Automático usa el idioma de esta PC (${IDIOMAS.nombres[IDIOMAS.delDispositivo()]}).`),
     pieGustos(volver)];
