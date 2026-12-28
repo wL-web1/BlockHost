@@ -23,7 +23,7 @@ const LISTA_OPCIONES = {
     "botonForma": [["solido", "Sólidos"], ["contorno", "Solo el borde"], ["relieve", "Con relieve"]],
     "botonEsquinas": [["normal", "Normales"], ["rectas", "Rectas"], ["suaves", "Suaves"], ["pildora", "Redondas"]],
     "tarjeta": [["plana", "Con borde"], ["elevada", "Con sombra"], ["cristal", "Cristal"], ["compacta", "Compactas"]],
-    "iconos": [["tecnico", "De línea"], ["bloques", "De bloques"], ["clasico", "Rellenos"], ["minerales", "Minerales"], ["terminal", "Terminal retro"]],
+    "iconos": [["color", "Bloques a color"], ["fichas", "Fichas de color"], ["tonos", "Dos tonos"], ["tecnico", "De línea"], ["bloques", "De bloques"], ["clasico", "Rellenos"], ["minerales", "Minerales"], ["terminal", "Terminal retro"]],
     "tipo": [["onest", "Normal"], ["consola", "De consola"], ["pc", "La de tu PC"], ["redonda", "Redondeada"], ["clara", "Muy legible"], ["moderna", "Moderna"], ["bloques", "De bloques"]],
     "esquinas": [["redondas", "Redondas"], ["rectas", "Rectas"]],
     "ancho": [["normal", "Normal"], ["amplio", "Amplio"]],
@@ -55,6 +55,6 @@ const LISTA_OPCIONES = {
       "claves": ["cursor", "encabezado", "encabezadoLugar", "comoEntrar", "medidas", "sepasLugar", "sonido", "partesOcultas", "redondeo", "borde", "sombra", "transparencia", "aire"],
       "valores": { "iconos": ["minerales", "terminal"], "tipo": ["redonda", "clara", "moderna", "bloques"] }
     },
-    "4": { "claves": ["dibujo", "enGrande", "versionLugar"], "valores": {} }
+    "4": { "claves": ["dibujo", "enGrande", "versionLugar"], "valores": { "iconos": ["color", "fichas", "tonos"] } }
   }
 };

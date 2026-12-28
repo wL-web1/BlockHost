@@ -62,7 +62,7 @@ const Previas = {
     cuerpo.classList.add("en-previa");
     const copia = this.copia();
     IDIOMAS.traducirArbol(copia);
-    cuerpo.replaceChildren(copia);
+    cuerpo.replaceChildren(copia, HojaIconos.copia());
     if (previa.zonas) {
       cuerpo.classList.add("se-elige");
       const elegida = EditorPiezas.elegida && previa.zonas.includes(EditorPiezas.elegida.split("/")[0]) && cuerpo.querySelector(`[data-pieza="${EditorPiezas.elegida}"]`);

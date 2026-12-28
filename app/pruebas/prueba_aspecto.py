@@ -83,12 +83,12 @@ class PruebaColoresPorFuncion(pi.ConNavegador):
 
 class PruebaFormas(pi.ConNavegador):
     FORMAS = {"botonForma": ("solido", "contorno", "relieve"), "botonEsquinas": ("normal", "rectas", "suaves", "pildora"), "tarjeta": ("plana", "elevada", "cristal", "compacta"),
-              "iconos": ("tecnico", "bloques", "clasico"), "tipo": ("onest", "consola", "pc")}
+              "iconos": ("color", "fichas", "tonos", "tecnico", "bloques", "clasico"), "tipo": ("onest", "consola", "pc")}
 
     def test_cada_opcion_se_elige_se_guarda_y_se_ve(self):
         MIRA = {"botonForma": ".btn:not(.gris)", "botonEsquinas": ".btn:not(.gris)", "tarjeta": ".tarjeta", "iconos": "#menu [data-pag=inicio] .icono", "tipo": "body"}
         ver = """s => { const e = document.querySelector('#pag-inicio ' + s) || document.querySelector(s), c = getComputedStyle(e);
-          return [c.backgroundColor, c.boxShadow, c.borderRadius, c.padding, c.fill, c.fontFamily, c.backdropFilter, c.borderColor, [...e.children].map(x => getComputedStyle(x).display).join()].join('|'); }"""
+          return [c.backgroundColor, c.boxShadow, c.borderRadius, c.padding, c.fill, c.fontFamily, c.backdropFilter,  c.borderColor, [...e.children].map(x => getComputedStyle(x).display + getComputedStyle(x).fill).join()].join('|'); }"""
         with Panel() as p, self.navegador.abrir(p) as g:
             for clave, opciones in self.FORMAS.items():
                 vistas = set()

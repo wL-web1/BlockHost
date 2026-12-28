@@ -45,6 +45,7 @@ IGNORAR_RE = [
     re.compile(r"^[a-z]+ 7( 7)*$"),              # clases con variables
     re.compile(r"^[a-z0-9_-]+(=|:)"),            # atributos / estilos
     re.compile(r"^(rgba?|url|var|translate|M\d)"),
+    re.compile(r"^(?=.*\.)[a-z.]{16}$"),        # una fila de un icono de cuadros (iconos-color.js)
     re.compile(r"\.(js|css|png|jar|zip|json|txt|log|woff2|mrpack|tar\.gz|yml)$"),
 ]
 

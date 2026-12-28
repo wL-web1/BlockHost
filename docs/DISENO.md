@@ -241,6 +241,12 @@ Solo hay movimiento como respuesta a algo que hiciste (abrir, cambiar, confirmar
 
 ## Iconos
 
+De fabrica son **bloques a color** (`js/iconos-color.js`): dibujos propios de 16 x 16, una letra por color (`--px-...`). Van solo donde dicen de que es
+algo (menu, Ajustes, insignias, barra de arriba); en los botones sale su version de un color (`js/iconos-bloques.js`, 12 x 12), que tiene que existir
+para todos. En Personalizar se cambian por fichas de color, dos tonos, de linea, de bloques, rellenos, minerales o terminal. El logo no se puede cambiar:
+es lo que distingue a BlockDeck. Con los nombres del menu a la vista, junto al logo sale "BlockDeck".
+
+
 Los de [Lucide](https://lucide.dev) 1.94.0 (licencia ISC en `web/LICENCIA-iconos.txt`, que va en el paquete), guardados como
 `d` de path en `ICONOS` (`js/base.js`) con nuestros nombres. De linea, sin relleno, rejilla de 24 con 2 de margen, trazo
 `--trazo` = 2 con extremos y uniones redondeados, como Lucide. Lo que Lucide no tiene se dibuja con esas mismas reglas

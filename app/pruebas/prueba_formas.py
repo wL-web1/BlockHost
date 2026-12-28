@@ -174,7 +174,7 @@ class PruebaDeslizadores(ConFormas):
     def test_lo_nuevo_pide_la_1_9_y_lo_demas_no(self):
         with Panel() as p, self.navegador.abrir(p) as g:
             version = "d => { localStorage.removeItem('gustos'); Gustos.poner(d); return Temas.archivo({ nombre: 'a', datos: Temas.ahora() }).version; }"
-            for d, v in (({}, 2), ({"iconos": "bloques", "tipo": "pc"}, 2), ({"iconos": "minerales"}, 3), ({"tipo": "clara"}, 3), ({"redondeo": 0}, 3), ({"partesOcultas": ["datos"]}, 3), ({"sonido": "retro"}, 3)):
+            for d, v in (({}, 2), ({"iconos": "bloques", "tipo": "pc"}, 2), ({"iconos": "minerales"}, 3), ({"iconos": "tecnico"}, 2), ({"iconos": "fichas"}, 4), ({"iconos": "color"}, 2), ({"tipo": "clara"}, 3), ({"redondeo": 0}, 3), ({"partesOcultas": ["datos"]}, 3), ({"sonido": "retro"}, 3)):
                 with self.subTest(d):
                     self.assertEqual(g.p.evaluate(version, d), v)
 

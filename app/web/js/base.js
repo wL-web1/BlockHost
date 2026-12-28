@@ -129,6 +129,11 @@ const ICONOS_ABIERTOS = new Set(["check", "flecha", "abajo", "arriba", "volver",
 // en "Minerales" cada icono lleva el color de un mineral (app.css); los demas se quedan con el de su texto
 const MINERAL_DE = { inicio: "diamante", jugadores: "esmeralda", usuario: "esmeralda", red: "esmeralda", cubo: "oro", guardar: "diamante", consola: "amatista", llave: "oro", ayuda: "diamante", engranaje: "amatista",
   cpu: "diamante", ram: "esmeralda", temp: "redstone", disco: "oro", monitor: "diamante", servidor: "esmeralda", reloj: "oro", carpeta: "oro", candado: "amatista", corazon: "redstone", grafica: "esmeralda", campana: "oro", pincel: "amatista", puerta: "oro" };
+// en "Fichas de color", el color de la ficha de cada icono (--ficha-... en app.css); el que no esta aqui sale de linea
+const FICHA_DE = { inicio: "azul", jugadores: "verde", usuario: "verde", red: "turquesa", cubo: "naranja", guardar: "indigo", consola: "gris", llave: "oro", ayuda: "morado", engranaje: "gris", pincel: "rosa",
+  servidor: "verde", juego: "rojo", ram: "turquesa", monitor: "azul", campana: "oro", info: "indigo", corazon: "rojo", estrella: "oro", seguridad: "azul", proyecto: "rojo", cpu: "verde", temp: "rojo", disco: "gris",
+  grafica: "verde", nube: "azul", usb: "azul", mensaje: "indigo", candado: "oro", registro: "gris", reloj: "naranja", carpeta: "oro", capas: "turquesa", basura: "gris", luna: "indigo", sol: "naranja", varita: "morado",
+  alerta: "naranja", ok: "verde", trofeo: "oro", pin: "rojo", puerta: "naranja", pcs: "azul", sonido: "turquesa", silencio: "gris", lapiz: "naranja", buscar: "azul", tareas: "verde", copiar: "azul", tp: "morado", descarga: "verde" };
 function ico(nombre, clase) {
   const svg = document.createElementNS(NS, "svg");
   svg.setAttribute("viewBox", "0 0 24 24"); svg.setAttribute("class", "icono " + (clase || ""));
@@ -137,9 +142,12 @@ function ico(nombre, clase) {
   if (ICONOS_ABIERTOS.has(nombre)) svg.classList.add("sin-relleno-ico");
   if (MINERAL_DE[nombre]) svg.dataset.mineral = MINERAL_DE[nombre];
   const trazo = (d, clase) => { const p = document.createElementNS(NS, "path"); p.setAttribute("d", d); if (clase) p.setAttribute("class", clase); svg.append(p); };
-  for (const d of ICONOS[nombre] || ICONOS.info) trazo(d);
+  if (FICHA_DE[nombre]) svg.dataset.ficha = FICHA_DE[nombre];
+  const trazos = ICONOS[nombre] || ICONOS.info, forma = ICONOS_ABIERTOS.has(nombre) ? "" : trazos.reduce((a, b) => b.length > a.length ? b : a);          // la forma grande: la que se rellena en "Dos tonos"
+  for (const d of trazos) trazo(d, d === forma ? "ico-forma" : "");
   const bloques = Object.hasOwn(ICONOS_BLOQUES, nombre) && ICONOS_BLOQUES[nombre];          // app.css ensena unos u otros
   if (bloques) { svg.classList.add("con-bloques"); trazo(trazoBloques(bloques, "#"), "ico-bloque"); trazo(trazoBloques(bloques, "+"), "ico-bloque medio"); }
+  if (Object.hasOwn(ICONOS_COLOR, nombre)) { svg.classList.add("con-color"); svg.append(HojaIconos.uso(nombre)); }
   return svg;
 }
 // insignia de icono (cuadrado redondeado con fondo tenue)

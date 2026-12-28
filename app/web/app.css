@@ -44,6 +44,9 @@
   --pista-seg: rgba(18, 40, 64, .07); --seg-activo: #ffffff; --pista: #7f8a96; --perilla: #ffffff; --perilla-activa: #ffffff; --sobre-avatar: #ffffff;
   --piedra-1: #aab4bf; --piedra-2: #8d98a5; --piedra-3: #c9d0d8; --piedra-4: #6d7885; --grieta: #15191e;
   --sombra-pieza: 0 1px 3px rgba(0, 0, 0, .16);
+  /* los colores de los iconos de cuadros (js/iconos-color.js) y de las fichas */
+  --px-a: #6cc6fb; --px-b: #3a94e0; --px-c: #1f5fae; --px-g: #5fd286; --px-h: #38b46a; --px-i: #1f7d46; --px-y: #f7c948; --px-z: #e7a935; --px-x: #a96f18; --px-r: #f57f76; --px-s: #cf4540; --px-t: #8e2a2c; --px-w: #e6ecf2; --px-l: #aebac6; --px-m: #8d99a6; --px-d: #5a6674; --px-e: #36404b; --px-o: #d29a63; --px-p: #9c6535; --px-q: #6b421f; --px-v: #b9a0f7; --px-u: #7f62d6; --px-n: #f2c9a2;
+  --ficha-azul: #2a7cc9; --ficha-verde: #23874f; --ficha-turquesa: #11808f; --ficha-naranja: #b9661a; --ficha-indigo: #4a63d8; --ficha-gris: #5a6672; --ficha-oro: #97700b; --ficha-morado: #7a5cd0; --ficha-rosa: #bb3f88; --ficha-rojo: #c4413c; --sobre-ficha: #ffffff;
   --consola-fondo: #f7f9fb; --velo: rgba(14, 22, 32, .45);
   /* sombras: 3 niveles + foco */
   --sombra-1: 0 0 transparent;
@@ -78,6 +81,7 @@
   --r-suave: 10px; --r-redondo: 999px; --sombra-relieve: rgba(0, 0, 0, .26);
 }
 body.oscuro {
+  --px-w: #f4f7fa; --px-l: #c3ccd6; --px-y: #ffdb70; --px-g: #7be89c;
   --fondo: #0b0d10; --riel: #12161b; --sup: #12161b; --sup2: #1a1f26; --sup3: #262d36; --sup-alta: #303944;
   --borde: #262d36; --borde-fuerte: #6c7885;
   --texto: #f2f4f7; --suave: #a3adb9; --tenue: #8f9aa7; --deshabilitado: #5d6878;
@@ -187,7 +191,10 @@ img { display: block; }
 /* ================================================================ estructura */
 .app { display: flex; height: 100vh; }
 .riel { width: 64px; flex: none; background: var(--riel); display: flex; flex-direction: column; align-items: center; gap: var(--e-1); padding: var(--e-4) 0 var(--e-3); border-right: 1px solid var(--borde); }
-.riel-logo { width: 32px; height: 32px; border-radius: var(--r-ctl); margin-bottom: var(--e-3); }
+/* el logo; con los nombres a la vista, tambien el de la app */
+.riel-marca { display: flex; align-items: center; gap: var(--e-3); flex: none; margin-bottom: var(--e-3); }
+.riel-logo { width: 32px; height: 32px; flex: none; border-radius: var(--r-ctl); }
+.riel-nombre { display: none; font-size: var(--t-16); font-weight: var(--p-negrita); white-space: nowrap; }
 .riel button { position: relative; width: 44px; height: 40px; border: 0; border-radius: var(--r-item); background: transparent; color: var(--suave); display: grid; place-items: center; cursor: pointer; }
 .riel button .icono { width: 20px; height: 20px; }
 .riel button:hover { background: var(--sup2); color: var(--texto); }
@@ -200,19 +207,21 @@ img { display: block; }
 /* con lugar de sobra, cada seccion lleva su nombre al lado; en Ajustes > Personalizar > Menu: siempre o nunca. Crece con la letra */
 @media (min-width: 1200px) {
   body:not([data-nombres=nunca]) .riel { width: auto; min-width: 168px; align-items: stretch; padding-inline: var(--e-3); }
-  body:not([data-nombres=nunca]) .riel-logo { margin-left: 4px; }
-  body:not([data-nombres=nunca]) .riel button { width: 100%; grid-template-columns: 22px 1fr; justify-items: start; gap: var(--e-3); padding: 0 var(--e-3) 0 11px; }
+  body:not([data-nombres=nunca]) .riel-marca { margin-left: 4px; }
+  body:not([data-nombres=nunca]) .riel-nombre { display: block; }
+  body:not([data-nombres=nunca]) .riel button { width: 100%; grid-template-columns: 24px 1fr; justify-items: start; gap: var(--e-3); padding: 0 var(--e-3) 0 11px; }
   body:not([data-nombres=nunca]) .riel button.activo::before { left: calc(-1 * var(--e-3)); }
   body:not([data-nombres=nunca]) .riel .tip { position: static; transform: none; padding: 0; background: none; box-shadow: none; color: inherit; font-size: var(--t-14); opacity: 1; }
 }
 body[data-nombres=siempre] .riel { width: auto; min-width: 168px; align-items: stretch; padding-inline: var(--e-3); }
-body[data-nombres=siempre] .riel-logo { margin-left: 4px; }
-body[data-nombres=siempre] .riel button { width: 100%; grid-template-columns: 22px 1fr; justify-items: start; gap: var(--e-3); padding: 0 var(--e-3) 0 11px; }
+body[data-nombres=siempre] .riel-marca { margin-left: 4px; }
+body[data-nombres=siempre] .riel-nombre { display: block; }
+body[data-nombres=siempre] .riel button { width: 100%; grid-template-columns: 24px 1fr; justify-items: start; gap: var(--e-3); padding: 0 var(--e-3) 0 11px; }
 body[data-nombres=siempre] .riel button.activo::before { left: calc(-1 * var(--e-3)); }
 body[data-nombres=siempre] .riel .tip { position: static; transform: none; padding: 0; background: none; box-shadow: none; color: inherit; font-size: var(--t-14); opacity: 1; }
 /* lo que la persona quito del menu o de la barra de arriba (js/personalizar.js): no se ve, pero el buscador llega */
 .por-gusto { display: none !important; }
-@media (max-height: 640px) { .riel { gap: 2px; padding-block: var(--e-2); } .riel button { height: 40px; } .riel-logo { margin-bottom: var(--e-1); } }
+@media (max-height: 640px) { .riel { gap: 2px; padding-block: var(--e-2); } .riel button { height: 40px; } .riel-marca { margin-bottom: var(--e-1); } }
 
 .principal { --barra: 56px; flex: 1; min-width: 0; display: flex; flex-direction: column; position: relative; }
 /* encima del contenido, que pasa por debajo: siempre un vidrio suave con una linea fina; al bajar, casi opaco y con la linea del borde (js/barra.js) */
@@ -1450,6 +1459,24 @@ body[data-fondo=imagen] { --suave: color-mix(in srgb, var(--texto) 85%, var(--fo
 .ico-bloque.medio { opacity: .4; }
 [data-iconos=bloques] .con-bloques > path { display: none; }
 [data-iconos=bloques] .con-bloques > .ico-bloque { display: inline; }
+/* a color, como viene de fabrica: donde el icono dice de que es algo, su dibujo; en los botones y en la letra, el de bloques de un color */
+.hoja-iconos { position: absolute; width: 0; height: 0; overflow: hidden; }
+.ico-color { display: none; stroke: none; shape-rendering: crispEdges; }
+.px-a { fill: var(--px-a); } .px-b { fill: var(--px-b); } .px-c { fill: var(--px-c); } .px-g { fill: var(--px-g); } .px-h { fill: var(--px-h); } .px-i { fill: var(--px-i); } .px-y { fill: var(--px-y); } .px-z { fill: var(--px-z); } .px-x { fill: var(--px-x); } .px-r { fill: var(--px-r); } .px-s { fill: var(--px-s); } .px-t { fill: var(--px-t); } .px-w { fill: var(--px-w); } .px-l { fill: var(--px-l); } .px-m { fill: var(--px-m); } .px-d { fill: var(--px-d); } .px-e { fill: var(--px-e); } .px-o { fill: var(--px-o); } .px-p { fill: var(--px-p); } .px-q { fill: var(--px-q); } .px-v { fill: var(--px-v); } .px-u { fill: var(--px-u); } .px-n { fill: var(--px-n); }
+body:not([data-iconos]) .con-bloques > path { display: none; }
+body:not([data-iconos]) .con-bloques > .ico-bloque { display: inline; }
+body:not([data-iconos]) :is(.riel, .ctl-etq, .categoria-ico, .orbe, .piezas, .pestana, .info) .con-color > .ico-bloque { display: none; }
+body:not([data-iconos]) :is(.riel, .ctl-etq, .categoria-ico, .orbe, .piezas, .pestana, .info) .con-color > .ico-color { display: inline; }
+:is(body:not([data-iconos]), [data-iconos=fichas]) :is(.riel button, .categoria-ico, .orbe, .ctl-boton .ctl-etq) .icono.con-color { width: 24px; height: 24px; }
+:is(body:not([data-iconos]), [data-iconos=fichas]) .orbe.grande .icono.con-color { width: 32px; height: 32px; }
+:is(body:not([data-iconos]), [data-iconos=fichas]) :is(.info, .pestana, .piezas) .icono.con-color { width: 16px; height: 16px; }
+/* fichas: el icono de linea en blanco, sobre una ficha del color de su tema */
+[data-iconos=fichas] :is(.riel, .ctl-etq, .categoria-ico, .orbe) .icono[data-ficha] { padding: 4px; border-radius: var(--r-chico); background: var(--ficha); color: var(--sobre-ficha); }
+[data-ficha=azul] { --ficha: var(--ficha-azul); } [data-ficha=verde] { --ficha: var(--ficha-verde); } [data-ficha=turquesa] { --ficha: var(--ficha-turquesa); } [data-ficha=naranja] { --ficha: var(--ficha-naranja); } [data-ficha=indigo] { --ficha: var(--ficha-indigo); } [data-ficha=gris] { --ficha: var(--ficha-gris); } [data-ficha=oro] { --ficha: var(--ficha-oro); } [data-ficha=morado] { --ficha: var(--ficha-morado); } [data-ficha=rosa] { --ficha: var(--ficha-rosa); } [data-ficha=rojo] { --ficha: var(--ficha-rojo); }
+/* dos tonos: la forma grande, rellena; en el menu, con el color principal */
+[data-iconos=tonos] .ico-forma { fill: color-mix(in srgb, currentColor 26%, transparent); }
+[data-iconos=tonos] .riel .icono:not(.sin-relleno-ico) > path:not(.ico-forma) { stroke: var(--acento); }
+[data-iconos=tonos] .riel .ico-forma { fill: color-mix(in srgb, var(--acento) 30%, transparent); }
 /* minerales: los de bloques, cada uno con el color de su mineral. Terminal: los de bloques, a rayas como una pantalla vieja */
 :is([data-iconos=minerales], [data-iconos=terminal]) .con-bloques > path { display: none; }
 :is([data-iconos=minerales], [data-iconos=terminal]) .con-bloques > .ico-bloque { display: inline; }
@@ -1662,7 +1689,7 @@ body[data-menu=abajo] .app { flex-direction: column-reverse; }
 body[data-menu] .principal { min-height: 0; }
 body[data-menu] .riel { position: relative; z-index: 30; width: 100%; min-width: 0; min-height: var(--riel-alto); flex-direction: row; align-items: center; gap: var(--e-1); padding: 6px 28px; border-right: 0; border-bottom: 1px solid var(--borde); }
 body[data-menu=abajo] .riel { border-bottom: 0; border-top: 1px solid var(--borde); }
-body[data-menu] .riel .riel-logo { flex: none; margin: 0 var(--e-3) 0 0; }
+body[data-menu] .riel .riel-marca { margin: 0 var(--e-3) 0 0; }
 body[data-menu] .riel button { width: auto; min-width: 44px; height: 44px; grid-template-columns: auto; justify-items: center; gap: var(--e-2); padding: 0 var(--e-3); }
 body[data-menu] .riel button.activo::before { inset: auto var(--e-3) -6px; width: auto; height: 4px; border-radius: var(--r-pixel) var(--r-pixel) 0 0; }
 body[data-menu=abajo] .riel button.activo::before { inset: -6px var(--e-3) auto; border-radius: 0 0 var(--r-pixel) var(--r-pixel); }
@@ -1670,12 +1697,13 @@ body[data-menu] .riel .tip { left: 50%; top: calc(100% + var(--e-2)); transform:
 body[data-menu=abajo] .riel .tip { top: auto; bottom: calc(100% + var(--e-2)); }
 body[data-menu] .riel button:last-child .tip { left: auto; right: 0; transform: none; }
 @media (min-width: 1200px) {
-  body[data-menu]:not([data-nombres=nunca]) .riel button { grid-template-columns: 22px auto; }
+  body[data-menu]:not([data-nombres=nunca]) .riel button { grid-template-columns: 24px auto; }
   body[data-menu]:not([data-nombres=nunca]) .riel .tip, body[data-menu]:not([data-nombres=nunca]) .riel button:last-child .tip { position: static; transform: none; }
 }
 /* angosta: el nombre va debajo del icono */
 @media (max-width: 1199px) {
   body[data-menu][data-nombres=siempre] { --riel-alto: 61px; }
+  body[data-menu] .riel-nombre { display: none; }
   body[data-menu][data-nombres=siempre] .riel { padding-inline: var(--e-3); gap: 0; }
   body[data-menu][data-nombres=siempre] .riel button { flex: 0 1 auto; align-content: center; gap: 2px; height: 48px; padding: 0 var(--e-2); }
   body[data-menu][data-nombres=siempre] .riel .tip, body[data-menu][data-nombres=siempre] .riel button:last-child .tip { position: static; transform: none; font-size: var(--t-12); }

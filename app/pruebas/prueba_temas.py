@@ -407,9 +407,11 @@ class PruebaMismaLista(ConTemas):
         nuevo, de_la_112 = gustos.LISTA["nuevo"], ["dibujo", "enGrande", "versionLugar"]
         self.assertEqual([str(v) for v in gustos.VERSIONES[1:]], list(nuevo))
         self.assertEqual(sorted(nuevo["3"]["claves"]), sorted({*gustos.OPCIONES, *gustos.DESLIZADORES, "partesOcultas"} - set(de_la_18) - set(de_la_112)))
-        self.assertEqual(nuevo["4"], {"claves": de_la_112, "valores": {}})          # las de la 1.9 a la 1.11 rechazan una clave que no conocen
+        self.assertEqual(nuevo["4"], {"claves": de_la_112, "valores": {"iconos": ["color", "fichas", "tonos"]}})          # las de la 1.9 a la 1.11 rechazan una clave que no conocen
         for clave, cuantas in de_la_18.items():
-            self.assertEqual(list(gustos.OPCIONES[clave][cuantas:]), nuevo["3"]["valores"].get(clave, []), clave)
+            nuevas = [v for n in nuevo.values() for v in n["valores"].get(clave, [])]
+            self.assertEqual(set(nuevas) - set(gustos.OPCIONES[clave]), set(), clave)
+            self.assertEqual(len(gustos.OPCIONES[clave]) - len(nuevas), cuantas, clave)
 
 
 if __name__ == "__main__":
