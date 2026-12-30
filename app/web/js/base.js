@@ -591,7 +591,7 @@ function enfocarVentana(caja) {
   if (destino) destino.focus({ preventScroll: true });
   caja.scrollTop = 0;
 }
-// `revisar` de un boton: devuelve [campo, que esta mal] y la ventana sigue abierta con lo escrito
+// `revisar` de un boton: devuelve [campo, que esta mal] y la ventana sigue abierta con lo escrito. Si guarda ahi mismo puede ser una promesa
 function modal(titulo, cuerpo, botones) {
   return new Promise(res => {
     const cub = $("#cubiertaModal"), caja = $("#modal");
@@ -613,8 +613,13 @@ function modal(titulo, cuerpo, botones) {
     document.addEventListener("keydown", tecla);
     caja.cerrar = cerrar; caja.soltar = () => contestar(null);
     vaciar(caja, el("h2", { id: "modalTitulo" }, titulo), cuerpo,
-      el("div", { class: "botones" }, botones.map(b => el("button", { class: "btn " + (b.clase || ""), type: "button",
-        onclick: () => { const mal = b.revisar && b.revisar(); if (mal) errorCampo(...mal); else cerrar(b.valor === undefined ? true : (typeof b.valor === "function" ? b.valor() : b.valor)); } }, b.icono ? ico(b.icono) : null, b.texto))));
+      el("div", { class: "botones" }, botones.map(b => {
+        const seguir = mal => { if (!viva) return; if (mal) errorCampo(...mal); else cerrar(b.valor === undefined ? true : (typeof b.valor === "function" ? b.valor() : b.valor)); };
+        return conEspera(el("button", { class: "btn " + (b.clase || ""), type: "button" }, b.icono ? ico(b.icono) : null, b.texto), () => {
+          const mal = b.revisar && b.revisar();
+          return mal && mal.then ? mal.then(seguir) : seguir(mal);
+        });
+      })));
     etiquetar(caja);
     cub.classList.remove("oculto", "cerrando"); pausarGiros(); detras(true);
     animarEntrada(caja, "entra-modal");

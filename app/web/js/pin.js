@@ -19,23 +19,23 @@ const Pin = {
     catch (e) { $("#pinError").textContent = textoError(e.message); $("#pinCampo").setAttribute("aria-invalid", "true"); $("#pinCampo").value = ""; $("#pinCampo").focus(); }
   },
   async bloquear() { if ((await api("/api/pin", { op: "bloquear" })).bloqueada) this.pedir(); },
-  async cambiar(datos, listo) {
-    try { this.hay = (await api("/api/pin", datos)).hay; aviso(listo); }
-    catch (e) { aviso(textoError(e.message), "mal"); }
+  // null si se guardo; si no, el campo y que paso: la ventana sigue abierta con lo escrito
+  async cambiar(datos, listo, campo) {
+    try { this.hay = (await api("/api/pin", datos)).hay; aviso(listo); return null; }
+    catch (e) { return [campo, textoError(e.message)]; }
   },
   async poner(habia) {
     const viejo = habia ? campoPin("PIN de ahora") : null, uno = campoPin("PIN nuevo"), dos = campoPin("Repite el PIN nuevo");
     const fila = (t, c) => c && el("label", { class: "campo" }, el("span", {}, t), c);
-    const ok = await modal(habia ? "Cambiar PIN" : "Poner PIN", el("div", { class: "columna" }, fila("PIN de ahora", viejo), fila("PIN nuevo (de 4 a 8 números)", uno), fila("Repite el PIN nuevo", dos),
+    await modal(habia ? "Cambiar PIN" : "Poner PIN", el("div", { class: "columna" }, fila("PIN de ahora", viejo), fila("PIN nuevo (de 4 a 8 números)", uno), fila("Repite el PIN nuevo", dos),
       el("p", { class: "muted peq" }, "Apúntalo en un lugar seguro: BlockDeck no puede decírtelo después.")), [{ texto: "Cancelar", clase: "gris", valor: false }, { texto: "Guardar PIN", valor: true,
-        revisar: () => uno.value === dos.value ? null : [dos, "Los dos PIN no son iguales. Escríbelos otra vez."] }]);
-    if (!ok) return;
-    await this.cambiar({ op: "poner", nuevo: uno.value, pin: viejo ? viejo.value : "" }, "PIN guardado.");
+        revisar: () => uno.value === dos.value ? this.cambiar({ op: "poner", nuevo: uno.value, pin: viejo ? viejo.value : "" }, "PIN guardado.", viejo || uno)
+          : [dos, "Los dos PIN no son iguales. Escríbelos otra vez."] }]);
   },
   async quitar() {
     const campo = campoPin("PIN de ahora");
-    const ok = await modal("Quitar PIN", el("label", { class: "campo" }, el("span", {}, "PIN de ahora"), campo), [{ texto: "Cancelar", clase: "gris", valor: false }, { texto: "Quitar PIN", valor: true }]);
-    if (ok) await this.cambiar({ op: "quitar", pin: campo.value }, "PIN quitado.");
+    await modal("Quitar PIN", el("label", { class: "campo" }, el("span", {}, "PIN de ahora"), campo), [{ texto: "Cancelar", clase: "gris", valor: false },
+      { texto: "Quitar PIN", valor: true, revisar: () => this.cambiar({ op: "quitar", pin: campo.value }, "PIN quitado.", campo) }]);
   }
 };
 $("#formPin").addEventListener("submit", ev => { ev.preventDefault(); Pin.abrir(); });

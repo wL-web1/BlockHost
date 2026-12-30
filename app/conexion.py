@@ -7,6 +7,7 @@ import re
 import secrets
 import socket
 import sys
+import threading
 import time
 
 import activar_remoto
@@ -242,8 +243,30 @@ def _sin_acceso(id_ag, motivo):
     return 401, {"error": "sin_acceso", **({"motivo": motivo} if motivo else {})}
 
 
+_ENTRADA = threading.Lock()
+_intento = 0
+
+
+def nuevo_intento():
+    """Alguien empieza a entrar a una PC, o toca Volver: lo que conteste un intento anterior ya no cuenta."""
+    global _intento
+    with _ENTRADA:
+        _intento += 1
+        return _intento
+
+
+def usar_si_sigue(intento, sesion):
+    """Pone esa sesion solo si nadie empezo otra mientras contestaba. Sin esto, la PC lenta cambiaba de servidor a quien ya estaba en otro."""
+    with _ENTRADA:
+        if intento != _intento:
+            return False
+        SESION.usar(sesion)
+        return True
+
+
 def entrar_agente(id_ag):
     """POST /api/login {"modo":"agente","id"} -> (codigo_http, respuesta). Si la IP guardada no contesta, se busca por id."""
+    intento = nuevo_intento()
     s = sesion_agente_local() if id_ag == "local" else None
     if s is None:
         info = CONOCIDOS.obtener(id_ag) if isinstance(id_ag, str) else None
@@ -281,6 +304,9 @@ def entrar_agente(id_ag):
                 pass
         else:
             return peligro if falsa else dormida
+    if not usar_si_sigue(intento, s):
+        anotar(f"la PC {s.nombre} contesto tarde: ya se habia salido de ahi")
+        return 200, {"error": "Conexión cancelada.", "cancelado": True}
     if s.id != "local":
         guardado = CONOCIDOS.obtener(s.id) or {}
         if (guardado.get("ip"), guardado.get("puerto")) != (s.ip, s.puerto):
@@ -288,7 +314,6 @@ def entrar_agente(id_ag):
             anotar(f"la PC {s.nombre} cambio de IP: ahora {s.ip}")
         if CONFIG.get("ultimo_agente") != s.id:          # la proxima vez entra sola a esta PC
             poner_config(ultimo_agente=s.id)
-    SESION.usar(s)
     anotar(f"sesion iniciada en la PC {s.nombre} ({s.ip}) por codigo")
     return 200, None
 

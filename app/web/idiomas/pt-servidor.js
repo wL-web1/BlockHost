@@ -1325,6 +1325,7 @@ IDIOMAS.agregar("pt", {
   "Escribe el comando en una sola línea.": "Escreva o comando em uma linha só.",
   "Ese botón ya no existe. Vuelve a abrir Inicio.": "Esse botão não existe mais. Abra Início de novo.",
   "Ese botón es solo del dueño del servidor.": "Esse botão é só do dono do servidor.",
+  "Tu PC no tiene permiso para descartar ese cambio. Pídeselo al dueño del servidor.": "Seu PC não tem permissão para descartar essa mudança. Peça ao dono do servidor.",
   "Comando mandado.": "Comando mandado.",
   "Usó un botón propio": "Usou um botão próprio",
   "Cambió los botones propios": "Mudou os botões próprios",

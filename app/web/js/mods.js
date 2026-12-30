@@ -126,7 +126,7 @@ definir("mods", {
       const meta = this.metaSlug[p.datos.slug] || {};
       return el("div", { class: "carta carta-mod pendiente" },
         el("div", { class: "carta-cab" }, imagenRemota(meta.icono, orbe("cubo", "", true)),
-          el("div", { class: "columna apretada" }, el("b", { class: "carta-titulo" }, meta.titulo || p.desc.replace(/^Instalar el (mod|plugin) /, "")),
+          el("div", { class: "columna apretada" }, el("b", { class: "carta-titulo", "data-no-tr": "" }, meta.titulo || p.desc.replace(/^Instalar el (mod|plugin) /, "")),
             el("span", { class: "muted peq" }, meta.autor ? `por ${meta.autor}` : p.datos.slug)),
           el("span", { class: "espacio" }), el("span", { class: "pill aviso" }, ico("reloj"), "Pendiente")),
         el("div", { class: "pendiente-nota peq" }, ico("reloj"), "Se instalará. " + Pendientes.textoCuando(p)));
@@ -168,9 +168,11 @@ definir("mods", {
   },
   async buscar() {
     vaciar(this.resultados, el("p", { class: "muted" }, "Buscando..."));
+    const turno = this.turnoBuscar = (this.turnoBuscar || 0) + 1;
     let r;
     try { r = await api("/api/mods/buscar", { q: this.q.value.trim().slice(0, 60), categoria: this.categoria }); }
-    catch (e) { return vaciar(this.resultados, noCargo("No se pudo buscar", e.message, () => this.buscar())); }
+    catch (e) { return turno === this.turnoBuscar && vaciar(this.resultados, noCargo("No se pudo buscar", e.message, () => this.buscar())); }
+    if (turno !== this.turnoBuscar) return;          // ya se busco otra cosa
     this.metaSlug = this.metaSlug || (() => { try { return JSON.parse(localStorage.getItem("modsMeta") || "{}"); } catch { return {}; } })();
     for (const m of r.resultados) this.metaSlug[m.slug] = { titulo: m.titulo, icono: m.icono, autor: m.autor };
     const claves = Object.keys(this.metaSlug); for (const k of claves.slice(0, Math.max(0, claves.length - 200))) delete this.metaSlug[k];
@@ -178,7 +180,7 @@ definir("mods", {
     const pend = new Set(Pendientes.de("mod_instalar").map(p => p.datos.slug));
     vaciar(this.resultados, cartas(r.resultados.map(m => el("div", { class: "carta carta-tienda" + (m.instalado ? " instalado" : "") },
       el("div", { class: "carta-cab" }, imagenRemota(m.icono, orbe("cubo", "verde", true)), el("div", { class: "columna apretada" },
-        el("b", { class: "carta-titulo" }, m.titulo), el("span", { class: "muted peq" }, `por ${m.autor || "?"}`))),
+        el("b", { class: "carta-titulo", "data-no-tr": "" }, m.titulo), el("span", { class: "muted peq" }, `por ${m.autor || "?"}`))),
       crudo(m.descripcion, "peq recorte"),
       el("div", { class: "grupo-chips" }, chip(miles(m.descargas), "descarga")),
       this.pideJuego(m) ? el("div", { class: "etiqueta-peligro peq" }, ico("alerta"), "Los jugadores también lo tienen que instalar. Los de Bedrock no podrán entrar.") : null,

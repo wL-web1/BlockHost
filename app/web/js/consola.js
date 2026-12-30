@@ -78,7 +78,7 @@ definir("consola", {
     this.salida.addEventListener("scroll", () => { if (this.estaAbajo()) this.vistas(); }, { passive: true });
     this.nuevasBtn = boton(this.nuevasTxt = el("span"), "abajo", "mini consola-nuevas oculto", () => { this.salida.focus({ preventScroll: true }); this.bajar(); });
     this.libre = el("input", { type: "text", placeholder: "Escribe un comando sin la /", list: "sugerencias", spellcheck: "false", "aria-label": "Comando" });
-    this.historial = []; this.pos = 0;
+    this.historial = []; this.pos = 0; this.escrito = new Map();
     this.libre.addEventListener("keydown", ev => {
       if (ev.key === "Enter") this.libreEjecutar();
       else if (ev.key === "ArrowUp" && this.historial.length) { this.pos = Math.max(0, this.pos - 1); this.libre.value = this.historial[this.pos]; ev.preventDefault(); }
@@ -129,6 +129,12 @@ definir("consola", {
       else inp = el("input", { type: "text", maxlength: "200" });
       campos[k] = inp; return el("div", { class: "campo" }, el("label", {}, f.etiqueta || k), inp);
     });
+    // lo que ya se escribio en este comando sigue ahi al volver a la seccion, o a el
+    const escrito = this.escrito.get(c) || {};
+    for (const [k, i] of Object.entries(campos)) {
+      if (k in escrito) i.value = escrito[k];
+      for (const ev of ["input", "change"]) i.addEventListener(ev, () => { escrito[k] = i.value; this.escrito.set(c, escrito); });
+    }
     const vista = el("div", { class: "vista-cmd" });
     const actualizar = () => { const r = this.armar(c, campos); vista.textContent = r.error ? "Falta completar: " + r.error : "/" + r.cmd; };
     Object.values(campos).forEach(i => { i.addEventListener("input", actualizar); i.addEventListener("change", actualizar); });

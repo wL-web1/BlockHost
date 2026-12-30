@@ -272,7 +272,7 @@ definir("inicio", {
     this.hero.dataset.cielo = prendido && st !== "durmiendo" ? "dia" : st === "durmiendo" ? "noche" : "gris";
     const nombres = est.nombres || [];
     repintar(this.jug, nombres.length
-      ? el("div", { class: "chips-jug" }, nombres.map(n => el("span", { class: "chip-jug en-linea jug-fila" + (esNuevo("inicio", n) ? " entra" : ""), title: n.startsWith(".") ? "Bedrock" : "Java" }, avatar(n), el("span", {}, n))))
+      ? el("div", { class: "chips-jug" }, nombres.map(n => el("span", { class: "chip-jug en-linea jug-fila" + (esNuevo("inicio", n) ? " entra" : ""), title: n.startsWith(".") ? "Bedrock" : "Java" }, avatar(n), el("span", { "data-no-tr": "" }, n))))
       : est.en_linea ? vacioBonito("fogata", "Nadie está jugando", "Cuando alguien entre, sale aquí.", botonInvitar())
         : vacioBonito("fogata-apagada", "Aquí ves quién juega", "Cuando el servidor esté prendido.", boton("Ver quién puede entrar", "candado", "mini gris", () => irASub("jugadores", "lista"))));
     Guia.pintar(this);
@@ -401,17 +401,17 @@ definir("inicio", {
     pintar();
     const prom = modal("Cómo entrar", el("div", { class: "columna" },
       caja, botonesExtra),
-      [{ texto: "Cancelar", clase: "gris", valor: false }, { texto: "Guardar", icono: "check", valor: true }]);
+      [{ texto: "Cancelar", clase: "gris", valor: false }, { texto: "Guardar", icono: "check", valor: true, revisar: async () => {
+        const mal = texto => [caja.querySelector(".editor-fila input:nth-of-type(2)") || $("#modal .botones .btn:last-child"), textoError(texto)];
+        try { const r = await api("/api/proyecto/guardar", { nombre: p.nombre, direcciones: filas }); return r.error ? mal(r.error) : null; }
+        catch (e) { return mal(e.message); }
+      } }]);
     $("#modal").classList.add("ancho");
     const ok = await prom;
     $("#modal").classList.remove("ancho");
     if (!ok) return;
-    try {
-      const r = await api("/api/proyecto/guardar", { nombre: p.nombre, direcciones: filas });
-      if (r.error) return aviso(r.error, "mal");
-      aviso("Direcciones guardadas", "bien");
-      this.p = await api("/api/proyecto"); this.pintarDirs();
-    } catch (e) { aviso(e.message, "mal"); }
+    aviso("Direcciones guardadas", "bien");
+    try { this.p = await api("/api/proyecto"); this.pintarDirs(); } catch (e) { aviso(e.message, "mal"); }
   }
 });
 
@@ -527,13 +527,24 @@ async function guardarNombreServidor(nombre) {
   } catch (e) { aviso(e.message, "mal"); return false; }
 }
 
+const ORDENES_EN_CAMINO = new Set();          // hasta que la pantalla diga como quedo, otro clic no manda la orden otra vez
 async function servicio(nombre, acc) {
+  if (ORDENES_EN_CAMINO.has(nombre)) return;
+  ORDENES_EN_CAMINO.add(nombre);
+  let hecho = false;
+  try { hecho = await pedirServicio(nombre, acc); } finally { if (!hecho) ORDENES_EN_CAMINO.delete(nombre); }
+}
+async function pedirServicio(nombre, acc) {
   const verbo = { start: "Prender", stop: "Apagar", restart: "Reiniciar" }[acc];
   const quien = { minecraft: "servidor", playit: "Playit", viaproxy: "ViaProxy" }[nombre] || nombre;
   const saldran = { minecraft: "Los que estén jugando saldrán del servidor.", playit: "Los que entraron por internet saldrán del servidor.",
     viaproxy: "Los que juegan en Bedrock saldrán del servidor." }[nombre] || "Puede dejar de funcionar algo del servidor.";
-  if (acc !== "start" && (nombre !== "minecraft" || await hayGente()) && !await confirmar(`${verbo} ${quien}`, saldran, acc === "stop")) return;
+  if (acc !== "start" && (nombre !== "minecraft" || await hayGente()) && !await confirmar(`${verbo} ${quien}`, saldran, acc === "stop")) return false;
   const listo = { start: "Listo, se está prendiendo.", stop: "Listo, quedó apagado.", restart: "Listo, se está reiniciando." }[acc];
-  await hacer({ tipo: "servicio", nombre, accion: acc }, listo);
-  setTimeout(() => { programar(); if (actual !== "inicio") PAGINAS.inicio.cargar().catch(() => {}); }, 1500);
+  const r = await hacer({ tipo: "servicio", nombre, accion: acc }, listo);
+  setTimeout(async () => {
+    try { await Promise.all([programar(), actual === "inicio" ? null : PAGINAS.inicio.cargar().catch(() => {})]); }
+    finally { if (r.ok) ORDENES_EN_CAMINO.delete(nombre); }
+  }, 1500);
+  return !!r.ok;
 }

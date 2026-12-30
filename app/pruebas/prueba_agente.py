@@ -259,7 +259,7 @@ class PruebaAgente(unittest.TestCase):
         self.app = types.SimpleNamespace(
             Manejador=_FalsoManejador, DATOS=self.tmp, VERSION="9.9.9",
             RESPALDO_OK=re.compile(r"^novamc-\d{4}-\d{2}-\d{2}_\d{4}\.tar\.gz$"), MUNDO_EMPACADO_OK=re.compile(r"mundo-para-llevar-[0-9a-f]{16}\.zip"),
-            SESION=_FalsaSesion(self.casa), anotar=lambda t: None,
+            SESION=_FalsaSesion(self.casa), anotar=lambda t: None, tipos_pendientes=lambda ident: [],
             instalar_actualizacion=mock.Mock(return_value=(0, "Actualizando a la version 9.9.10.")))
         self.srv, self.estado = agente.crear_servidor(self.app, self.tmp, puerto=0, host="127.0.0.1")
         self.puerto = self.srv.server_address[1]
@@ -326,6 +326,24 @@ class PruebaAgente(unittest.TestCase):
             with self.subTest(ruta):
                 self.assertEqual(self._llamar("POST", ruta, {"id": "pc1", "permiso": "dueno"}, cred=cred)[0], 403)
         self.assertEqual(self._llamar("GET", "/api/agente/bajar?archivo=novamc-2026-01-01_0000.tar.gz", cred=cred)[0], 403)
+
+    def test_solo_descarta_un_cambio_quien_puede_hacerlo(self):
+        """Quien solo puede prender borraba el mod o el mundo que otro dejo pendiente."""
+        self.app.tipos_pendientes = lambda ident: {"mod": ["mod_instalar"], "ram": ["memoria_servidor"], "todos": ["mod_instalar", "memoria_servidor"]}.get(ident, [])
+        dueno = self.local["credencial"]
+        for permiso, puede, si, no in (("medida", ["prender"], (), ("mod", "ram", "todos")), ("medida", ["prender", "contenido"], ("mod",), ("ram", "todos")),
+                                       ("ayudante", [], ("mod",), ("ram", "todos")), ("dueno", [], ("mod", "ram", "todos"), ())):
+            ident = f"pc-{permiso}-{len(puede)}"
+            cred = self._con_permiso("ayudante", ident)
+            st, r, _ = self._llamar("POST", "/api/agente/permiso", {"id": ident, "permiso": permiso, "puede": puede}, cred=dueno)
+            self.assertEqual(st, 200, r)
+            for x in si:
+                with self.subTest(permiso=permiso, puede=puede, descarta=x):
+                    self.assertEqual(self._accion(cred, "pendientes_quitar", id=x)[0], 200)
+            for x in no:
+                with self.subTest(permiso=permiso, puede=puede, no_descarta=x):
+                    st, r = self._accion(cred, "pendientes_quitar", id=x)
+                    self.assertEqual((st, r.get("sin_permiso")), (403, True))
 
     def test_la_direccion_de_la_casa_no_es_para_quien_solo_mira(self):
         for permiso, sale in (("mirar", ""), ("ayudante", "93.184.216.34")):

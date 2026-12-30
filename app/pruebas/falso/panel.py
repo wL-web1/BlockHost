@@ -743,7 +743,7 @@ class Panel:
         self.arreglados.add(d["id"].replace("firewall_prender", "firewall"))
 
     def pin(self, d):
-        if d["op"] in ("abrir", "quitar") and self.el_pin and d.get("pin") != self.el_pin:
+        if d["op"] in ("abrir", "quitar", "poner") and self.el_pin and d.get("pin") != self.el_pin:
             return 500, {"error": "Ese PIN no es. Prueba otra vez."}
         self.el_pin = {"poner": d.get("nuevo"), "quitar": None}.get(d["op"], self.el_pin)
         self.bloqueada = {"bloquear": bool(self.el_pin), "abrir": False}.get(d["op"], self.bloqueada)

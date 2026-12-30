@@ -10,6 +10,7 @@ async function operacionLarga(pag, texto, datos, exito) {
     const r = await conAvance(pag.estado, texto, "No cierres el programa. Si el servidor se reinicia, tarda de 1 a 3 minutos.", hacer(datos, exito));
     pag.salida.textContent = r.mensaje || (r.ok ? "Listo." : "No se pudo. Prueba otra vez.");
     vaciar(pag.estado, r.ok ? null : alerta("CRITICO", "Algo no se aplicó", "Abajo dice qué se aplicó, qué no y por qué."));
+    return r;
   } finally {
     pag.ocupado = false; pag.raiz.classList.remove("ocupado");
     programar();
@@ -35,15 +36,17 @@ async function preguntarCuando(titulo, texto, peligro) {
 }
 // Si nadie juega se aplica ya, sin preguntar. Con gente (o si no se sabe), una sola pregunta: cuando.
 // `peligro`: se puede perder algo, asi que se pregunta siempre.
+// La promesa dice si de verdad se aplico (o quedo pendiente): si no, lo escrito se queda para corregirlo.
 async function cambioConReinicio(pag, titulo, texto, trabajando, datos, peligro) {
   if (pag.ocupado) return aviso("Ya hay un cambio en marcha. Espera a que termine.", "mal"), false;
   const cuando = await hayGente() ? await preguntarCuando(titulo, texto, peligro)
     : !peligro || await confirmar(titulo, texto, true) ? "ahora" : null;
   if (!cuando) return false;
-  if (cuando === "ahora") await operacionLarga(pag, trabajando, { ...datos, cuando });
-  else { const r = await hacer({ ...datos, cuando }); if (r.mensaje) pag.salida.textContent = r.mensaje; }
+  let r;
+  if (cuando === "ahora") r = await operacionLarga(pag, trabajando, { ...datos, cuando });
+  else { r = await hacer({ ...datos, cuando }); if (r.mensaje) pag.salida.textContent = r.mensaje; }
   await Pendientes.cargar();
-  return true;
+  return !!(r && r.ok);
 }
 
 // Barra de cambios pendientes (arriba de todas las paginas)
@@ -71,12 +74,12 @@ const Pendientes = {
         d.ultimo.mensaje, boton("Entendido", "check", "mini gris", () => { localStorage.setItem("pendVisto", String(Date.now())); this.pintar(); })));
     if (lista.length && !d.aplicando) partes.push(el("div", { class: "tarjeta pend-caja" },
       h3("reloj", "naranja", `Cambios pendientes (${lista.length})`, el("span", { class: "acciones" },
-        boton("Descartar todos", "basura", "mini gris pide-prender", () => this.quitar("todos")),
+        lista.every(p => puedoHacer(p)) ? boton("Descartar todos", "basura", "mini gris pide-prender", () => this.quitar("todos")) : null,
         boton("Aplicar ahora", "play", "mini pide-prender", () => this.aplicar()))),
       el("div", { class: "lista" }, lista.map(p => el("div", { class: "item" },
         ico(p.cuando === "vacio" ? "jugadores" : "reloj"), el("span", {}, p.desc),
         el("span", { class: "der grupo-btn" }, el("span", { class: "muted peq" }, p.cuando === "vacio" ? "cuando no haya nadie" : "cuando toques Aplicar ahora"),
-          botonIco("basura", "mini gris pide-prender", "Quitar este cambio", () => this.quitar(p.id)))))),
+          puedoHacer(p) ? botonIco("basura", "mini gris pide-prender", "Quitar este cambio", () => this.quitar(p.id)) : null)))),
       this.hayEsperaVacio() ? el("p", { class: "muted peq" }, "Deja el programa abierto. Mientras espera a que no haya nadie, la sesión no se cierra.") : null));
     vaciar(this.caja, partes);
   },

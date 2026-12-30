@@ -46,13 +46,15 @@ const PanelAvisos = {
   },
   interruptor(donde, id, etiqueta, datos, sinUso) {
     const sw = interruptor(datos.cuando.includes(id) && !sinUso, { "aria-label": etiqueta, "data-aviso": `${donde}-${id}`, disabled: sinUso });
-    sw.addEventListener("change", async () => {
+    // de uno en uno: cada cambio manda la lista entera, y dos seguidos se borraban entre si
+    const guardar = async () => {
       const cuando = sw.checked ? [...datos.cuando, id] : datos.cuando.filter(x => x !== id), idioma = IDIOMAS.actual;
       if (donde === "pc") {
         try { await api("/api/avisos/pc", { cuando, idioma }); aviso("Guardado."); } catch (e) { aviso(e.message, "mal"); return void (sw.checked = !sw.checked); }
       } else if (!(await hacer({ tipo: "avisos_guardar", cuando, idioma }, "Guardado.")).ok) return void (sw.checked = !sw.checked);
       datos.cuando = cuando;
-    });
+    };
+    sw.addEventListener("change", () => { this.cola = (this.cola || Promise.resolve()).then(guardar, guardar); });
     return sw;
   },
   async probarDiscord() { await hacer({ tipo: "avisos_probar" }); this.cargar(); },

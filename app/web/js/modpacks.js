@@ -19,9 +19,11 @@ const Modpacks = {
   async buscar(pag) {
     const texto = this.q.value.trim(), donde = this.resultados;
     vaciar(donde, el("p", { class: "muted" }, el("span", { class: "girando" }), " Buscando..."));
+    const turno = this.turnoBuscar = (this.turnoBuscar || 0) + 1;
     let r;
     try { r = await api("/api/modpack/buscar", { texto }); }
-    catch (e) { return vaciar(donde, noCargo("No se pudo buscar", e.message, () => this.buscar(pag))); }
+    catch (e) { return turno === this.turnoBuscar && vaciar(donde, noCargo("No se pudo buscar", e.message, () => this.buscar(pag))); }
+    if (turno !== this.turnoBuscar) return;          // ya se busco otra cosa
     vaciar(donde, cartas(r.resultados.map(m => el("div", { class: "carta carta-tienda" },
       el("div", { class: "carta-cab" }, imagenRemota(m.icono, orbe("cubo", "verde", true)), el("div", { class: "columna apretada" },
         el("b", { class: "carta-titulo", "data-no-tr": "" }, m.titulo), el("span", { class: "muted peq" }, `por ${m.autor || "?"}`))),

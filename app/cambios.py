@@ -445,6 +445,11 @@ def _pendientes(ident=None):
     return [p for p in cargar(pendientes_de(ident), []) if isinstance(p, dict) and all(p.get(k) for k in ("id", "tipo", "datos", "desc"))]
 
 
+def tipos_pendientes(ident):
+    """Que clase de cambio es ese pendiente, o todos."""
+    return [p["tipo"] for p in _pendientes() if ident in ("todos", p["id"])]
+
+
 def _quitar_pendientes(ids):
     with PEND_LOCK:
         guardar(pendientes_de(), [p for p in _pendientes() if p["id"] not in ids])

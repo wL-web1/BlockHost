@@ -37,6 +37,7 @@ TOCAR_CADA_S = 300                               # "ultima vez vista" se guarda 
 ACTUALIZAR_CADA_S = 6 * 3600
 PRIMERA_REVISION_S = 600
 SOLO_DUENO = "Eso solo lo puede hacer el dueño del servidor."
+NO_DESCARTA = "Tu PC no tiene permiso para descartar ese cambio. Pídeselo al dueño del servidor."
 OTRA_RED = "Esta PC está en una red que no es la tuya, así que nadie más puede controlarla."
 
 
@@ -451,6 +452,8 @@ class ManejadorAgente(Invitaciones, Pareo):
     def _hacer_accion(self, tipo, cuerpo):
         if tipo == "boton" and not self.app.puede_tocar(self._para_botones(), json.loads(cuerpo).get("id")):
             return self._enviar({"ok": False, "error": "Ese botón es solo del dueño del servidor.", "sin_permiso": True}, 403)
+        if tipo == "pendientes_quitar" and not permisos.puede_descartar(self._permiso, self.app.tipos_pendientes(json.loads(cuerpo).get("id")), self._medida):
+            return self._enviar({"ok": False, "error": NO_DESCARTA, "mensaje": NO_DESCARTA, "sin_permiso": True}, 403)
         if tipo == "abrir_pagina_blockhost":
             return self._enviar({"error": "Esto se abre en tu PC, no en la del servidor."}, 400)
         if tipo == "firewall_windows" and self._quien != ID_LOCAL:      # el permiso de Windows sale en la PC del servidor

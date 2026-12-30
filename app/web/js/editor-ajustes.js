@@ -16,21 +16,21 @@ class EditorAjustes {
   }
   async cargar() {
     let d;
-    try { d = await api("/api/mundos"); } catch (e) { return void vaciar(this.rejilla, noCargo("No se pudieron leer los ajustes", e.message, () => this.cargar())); }
-    this.pintar(d.ajustes || {});
+    try { d = await api("/api/mundos"); } catch (e) { return void (Object.keys(this.cambios).length || vaciar(this.rejilla, noCargo("No se pudieron leer los ajustes", e.message, () => this.cargar()))); }
+    if (!Object.keys(this.cambios).length) this.pintar(d.ajustes || {});          // si hay algo escrito sin guardar, se queda
     return d.ajustes || {};
   }
   marcar() { this.guardarBtn.classList.toggle("gris", !Object.keys(this.cambios).length); }
   poner(k, v, antes) { if (v === null || v === antes) delete this.cambios[k]; else this.cambios[k] = v; this.marcar(); }
   pintar(aj) {
-    this.cambios = {};
+    this.cambios = {}; this.guardado = aj;
     const filas = this.info.filter(([k]) => k in aj).map(([k, t, tipo, unidad]) => {
       if (tipo === "texto") return editorMensaje(t, aj[k], this.imagen, v => this.poner(k, v));
       let ctl, valor = () => ctl.value;
       if (tipo === SI_NO) { ctl = interruptor(aj[k] === "true", { "aria-label": t }); valor = () => ctl.checked ? "true" : "false"; }
       else if (typeof tipo[0] === "number") ctl = el("input", { type: "number", min: tipo[0], max: tipo[1], value: aj[k], class: "corto", "aria-label": t, "data-ajuste": k });
       else ctl = el("select", { "aria-label": t }, tipo.map(([v, n]) => el("option", { value: v, selected: v === aj[k] }, n)));
-      ctl.addEventListener(ctl.tagName === "SELECT" || ctl.type === "checkbox" ? "change" : "input", () => this.poner(k, valor(), aj[k] ?? ""));
+      ctl.addEventListener(ctl.tagName === "SELECT" || ctl.type === "checkbox" ? "change" : "input", () => this.poner(k, valor(), this.guardado[k] ?? ""));
       const fila = control(t, unidad ? [ctl, el("span", { class: "ctl-unidad" }, unidad)] : ctl);
       fila.dataset.clave = k;
       return fila;
@@ -50,10 +50,13 @@ class EditorAjustes {
     if (Object.keys(vivo).length) {
       const r = await hacer({ tipo: "ajustes_vivo", cambios: vivo }, "Cambiado al instante, sin reiniciar.");
       if (r && r.mensaje) this.pag.salida.textContent = r.mensaje;
+      if (!r.ok) return;
+      this.guardado = { ...this.guardado, ...vivo };          // si el resto se cancela, lo de ahora se compara con esto
       for (const k of Object.keys(vivo)) delete c[k];
     }
-    if (!Object.keys(resto).length) { this.cambios = {}; return; }
-    if (await cambiarAjustes(this.pag, "Guardar ajustes", resto)) this.cambios = {};
+    if (Object.keys(resto).length && !await cambiarAjustes(this.pag, "Guardar ajustes", resto)) return;
+    this.cambios = {};
+    await this.cargar();
   }
 }
 

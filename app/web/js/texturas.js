@@ -44,7 +44,7 @@ definir("texturas", {
     const meta = metaTexturas.de(url) || {};
     return el("div", { class: "carta carta-mod" + (extra.pendiente ? " pendiente" : "") },
       el("div", { class: "carta-cab" }, imagenRemota(meta.icono, orbe("pincel", "morado", true)),
-        el("div", { class: "columna apretada" }, el("b", { class: "carta-titulo" }, meta.titulo || nombreDeEnlace(url)),
+        el("div", { class: "columna apretada" }, el("b", { class: "carta-titulo", "data-no-tr": "" }, meta.titulo || nombreDeEnlace(url)),
           el("span", { class: "muted peq" }, meta.autor ? `por ${meta.autor}` : "Enlace propio")),
         el("span", { class: "espacio" }), extra.pill),
       ...(extra.cuerpo || []));
@@ -75,8 +75,10 @@ definir("texturas", {
   },
   async buscar() {
     vaciar(this.resultados, el("p", { class: "muted" }, "Buscando..."));
+    const turno = this.turnoBuscar = (this.turnoBuscar || 0) + 1;
     let r; try { r = await api("/api/texturas/buscar", { q: this.q.value.trim().slice(0, 60) }); }
-    catch (e) { return vaciar(this.resultados, noCargo("No se pudo buscar", e.message, () => this.buscar())); }
+    catch (e) { return turno === this.turnoBuscar && vaciar(this.resultados, noCargo("No se pudo buscar", e.message, () => this.buscar())); }
+    if (turno !== this.turnoBuscar) return;          // ya se busco otra cosa
     const actual = (this.aj || {})["resource-pack"] || "";
     const pendientes = Pendientes.de("ajustes_servidor").map(p => ((p.datos || {}).cambios || {})["resource-pack"] || "").filter(Boolean);
     for (const m of r.resultados) if (m.id && actual.includes(`/data/${m.id}/`) && !metaTexturas.de(actual)) metaTexturas.poner(actual, { titulo: m.titulo, icono: m.icono, autor: m.autor });
@@ -84,7 +86,7 @@ definir("texturas", {
       cartas(r.resultados.map(m => { const enUso = m.id && actual.includes(`/data/${m.id}/`), pend = m.id && pendientes.some(u => u.includes(`/data/${m.id}/`));
         return el("div", { class: "carta carta-tienda" + (enUso ? " instalado" : "") },
           el("div", { class: "carta-cab" }, imagenRemota(m.icono, orbe("pincel", "morado", true)), el("div", { class: "columna apretada" },
-            el("b", { class: "carta-titulo" }, m.titulo), el("span", { class: "muted peq" }, `por ${m.autor || "?"}`))),
+            el("b", { class: "carta-titulo", "data-no-tr": "" }, m.titulo), el("span", { class: "muted peq" }, `por ${m.autor || "?"}`))),
           crudo(m.descripcion, "peq recorte"),
           el("div", { class: "grupo-chips" }, chip(miles(m.descargas), "descarga"), (m.versiones || []).length ? chip((m.versiones || []).slice(-1)[0], "cubo") : null),
           el("div", { class: "carta-acciones" }, enUso ? el("span", { class: "pill ok" }, ico("check"), "Instalado")

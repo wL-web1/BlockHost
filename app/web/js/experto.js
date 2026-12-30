@@ -20,6 +20,7 @@ const TodosLosAjustes = {
       this.lista, this.nada, pie(this.guardarBtn)];
   },
   async cargar() {
+    if (Object.keys(this.cambios).length && this.lista.querySelector(".fila-item")) return;          // hay algo escrito sin guardar
     let d;
     try { d = await api("/api/ajustes_todos"); }
     catch (e) { this.guardarBtn.disabled = true; return vaciar(this.lista, noCargo("No se pudieron leer los ajustes", e.message, () => this.cargar())); }
@@ -62,6 +63,6 @@ const TodosLosAjustes = {
     if (mal) return errorCampo(mal, "Ahí va un número entero.");
     const ok = await cambioConReinicio(this.pagina, "Guardar ajustes", `Se cambiará: ${lista.map(([k, v]) => `${k} = ${v || "—"}`).join(" · ")}.`,
       "Guardando ajustes y reiniciando...", { tipo: "ajustes_todos", cambios: this.cambios });
-    if (ok) this.cargar();
+    if (ok) { this.cambios = {}; await this.cargar(); }
   }
 };

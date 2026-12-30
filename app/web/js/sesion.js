@@ -184,13 +184,16 @@ $("#formLogin").addEventListener("submit", async ev => {
   sessionStorage.removeItem("alAbrirPermitir");          // lo que se marco en un intento anterior no cuenta para este
   $("#lError").textContent = ""; $("#lPw").removeAttribute("aria-invalid"); $("#lBtn").disabled = true; $("#lBtn").textContent = "Conectando...";
   try {
+    const seFue = () => $("#pantallaLogin").classList.contains("oculto");          // toco Volver mientras conectaba
     let r = await api("/api/login", datos);
+    if (seFue()) return;
     if (r.huella_nueva && !local) {
       const ok = await modal([orbe("llave", "naranja"), "PC nueva"], el("div", {}, el("p", {}, `Es la primera vez que este programa se conecta a ${datos.host}. Esta es su huella digital:`),
         el("div", { class: "mono" }, r.huella_nueva), el("p", { class: "muted peq" }, "Si es la PC de tu servidor, puedes confiar.")),
         [{ texto: "Cancelar", clase: "gris", valor: false }, { texto: "Confiar", valor: true }]);
       if (!ok) throw new Error("Conexión cancelada.");
       r = await api("/api/login", { ...datos, huella: r.huella_nueva });
+      if (seFue()) return;
     }
     if (r.error || r.ok === false) throw new Error(r.error || "No se pudo entrar.");
     $("#lPw").value = "";

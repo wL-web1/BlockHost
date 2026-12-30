@@ -129,6 +129,11 @@ def grupos(permiso, medida=()):
     return {VER, *suyos, *((BOTONES,) if "consola" in suyos else ())}
 
 
+def puede_descartar(permiso, tipos, medida=()):
+    """Un cambio pendiente lo descarta quien podria hacerlo: si no, prender el servidor alcanzaba para borrar el trabajo de otro."""
+    return all(puede(permiso, "/api/accion", t, medida) for t in tipos)
+
+
 def puede(permiso, ruta, tipo=None, medida=()):
     """True si una PC con `permiso` (y, si es a medida, esos interruptores) puede llamar a `ruta` y, en /api/accion, hacer `tipo`."""
     grupo = _GRUPO_ACCION.get(tipo, DUENO) if ruta == "/api/accion" else _GRUPO_RUTA.get(ruta, DUENO)

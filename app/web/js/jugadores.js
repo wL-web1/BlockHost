@@ -48,7 +48,9 @@ definir("jugadores", {
     if (!sinCargar && antes !== v && actual === "jugadores") Vistas.cambiar();
   },
   async cargarRoles() {
-    let r; try { r = await api("/api/roles", {}); } catch (e) { return vaciar(this.roles, noCargo("No se pudieron leer los roles", e.message, () => this.cargarRoles())); }
+    const turno = this.turnoRoles = (this.turnoRoles || 0) + 1;
+    let r; try { r = await api("/api/roles", {}); } catch (e) { return turno === this.turnoRoles && vaciar(this.roles, noCargo("No se pudieron leer los roles", e.message, () => this.cargarRoles())); }
+    if (turno !== this.turnoRoles) return;          // ya se pregunto otra vez: esta respuesta es la vieja
     const admins = new Set(r.admins.map(a => a.nombre.toLowerCase())), ban = new Map(r.baneados.map(b => [b.nombre.toLowerCase(), b]));
     const online = new Set(((this.datos || {}).conectados || []).map(c => c.nombre.toLowerCase()));
     const nombres = [...new Map([...r.lista_blanca, ...r.admins.map(a => a.nombre), ...r.baneados.map(b => b.nombre), ...r.conocidos,
@@ -61,7 +63,7 @@ definir("jugadores", {
       const modo = el("select", { class: "pide-jugadores", disabled: !conectado, "aria-label": `Modo de juego de ${n}` }, [["", conectado ? "Modo de juego..." : "No está jugando"], ["survival", "Supervivencia"], ["creative", "Creativo"], ["adventure", "Aventura"], ["spectator", "Espectador"]].map(([v, t]) => el("option", { value: v }, t)));
       modo.addEventListener("change", async () => { if (modo.value) { await hacer({ tipo: "modo_jugador", nombre: n, modo: modo.value }, `Modo de ${n} cambiado.`); modo.value = ""; } });
       return el("div", { class: "carta carta-rol rol-" + rol },
-        el("div", { class: "carta-cab" }, avatar(n), el("div", { class: "columna apretada" }, el("b", { class: "carta-titulo" }, n),
+        el("div", { class: "carta-cab" }, avatar(n), el("div", { class: "columna apretada" }, el("b", { class: "carta-titulo", "data-no-tr": "" }, n),
           el("span", { class: "grupo-chips" }, el("span", { class: "pill " + PILL[rol][0] }, PILL[rol][1]), conectado ? chip("jugando", null, "verde") : null,
             !r.lista_blanca.some(w => w.toLowerCase() === n.toLowerCase()) ? chip("fuera de la lista", null, "gris") : null))),
         el("div", { class: "segmentos pide-consola", role: "group", "aria-label": `Rol de ${n}` }, ROLES.map(([v, t]) => el("button", { type: "button", class: "segmento" + (v === rol ? " activo" : ""), "aria-pressed": String(v === rol),
@@ -91,7 +93,7 @@ definir("jugadores", {
     this.online = (j.conectados || []).map(c => c.nombre);
     const con = (fn, c) => () => { this.sel = c.nombre; Promise.resolve(fn()).finally(() => { this.sel = null; }); };
     repintar(this.conect, cartas((j.conectados || []).map(c => el("div", { class: "carta carta-jugador" },
-      el("div", { class: "carta-cab" }, avatar(c.nombre, true), el("div", { class: "columna apretada" }, el("b", { class: "carta-titulo" }, c.nombre),
+      el("div", { class: "carta-cab" }, avatar(c.nombre, true), el("div", { class: "columna apretada" }, el("b", { class: "carta-titulo", "data-no-tr": "" }, c.nombre),
         el("span", { class: "grupo-chips" }, chip(c.bedrock ? "Bedrock" : "Java"), c.modo ? chip(delJuego(c.modo)) : null))),
       medidor("Vida", c.vida, 20, "rojo", "vida-" + c.nombre), medidor("Comida", c.comida, 20, "naranja", "comida-" + c.nombre),
       el("div", { class: "grupo-chips" }, chip(`Nivel ${num(c.nivel)}`, "trofeo"), chip(c.dimension || "?", "red"), chip((c.pos || []).join(" "), "pin")),
@@ -104,7 +106,7 @@ definir("jugadores", {
     repintar(this.wlEstado, el("span", { class: "pill " + (activa ? "ok" : "aviso") }, activa ? "Activada: solo entran los de la lista" : "Desactivada: entra cualquiera"));
     repintar(this.wlBoton, ico("candado"), activa ? "Desactivar lista" : "Activar lista");
     repintar(this.wl, (j.lista_blanca || []).length ? el("div", { class: "chips-jug" }, (j.lista_blanca || []).sort((a, b) => a.localeCompare(b)).map(n =>
-      el("span", { class: "chip-jug" + ((this.online || []).includes(n) ? " en-linea" : "") + (esNuevo("lista", n) ? " entra" : ""), title: n.startsWith(".") ? "Bedrock" : "Java" }, avatar(n), el("span", {}, n),
+      el("span", { class: "chip-jug" + ((this.online || []).includes(n) ? " en-linea" : "") + (esNuevo("lista", n) ? " entra" : ""), title: n.startsWith(".") ? "Bedrock" : "Java" }, avatar(n), el("span", { "data-no-tr": "" }, n),
         botonIco("x", "quitar pide-jugadores", `Quitar a ${n} de la lista blanca`, () => this.wlQuitar(n)))))
       : vacioBonito("puerta", "La lista está vacía", "Agrega a tus amigos para que puedan entrar.",
         boton("Agregar a un amigo", "mas", "mini pide-jugadores", () => this.wlAgregar())));
@@ -112,7 +114,7 @@ definir("jugadores", {
     this.pintarRanking();
     this.cajaAct.classList.toggle("oculto", !(j.actividad_hoy || []).length);
     repintar(this.act, (j.actividad_hoy || []).slice().reverse().map(a => el("div", { class: "item" },
-      el("span", { class: "punto " + (a.evento === "entro" ? "ok" : "gris") }), el("span", { class: "muted num" }, a.hora), el("b", {}, a.nombre), el("span", { class: "der muted peq" }, { entro: "entró", salio: "salió" }[a.evento] || a.evento))));
+      el("span", { class: "punto " + (a.evento === "entro" ? "ok" : "gris") }), el("span", { class: "muted num" }, a.hora), el("b", { "data-no-tr": "" }, a.nombre), el("span", { class: "der muted peq" }, { entro: "entró", salio: "salió" }[a.evento] || a.evento))));
     if (this.tab === "roles") await roles;
   },
   // a quien se dejo entrar con el servidor apagado (app/espera_lista.py)
@@ -138,7 +140,7 @@ definir("jugadores", {
   async elegir(titulo) {
     if (this.sel) return this.sel;
     if (!(this.online || []).length) { aviso("Nadie está jugando ahora. Espera a que alguien entre.", "mal"); return null; }
-    const s = el("select", {}, this.online.map(n => el("option", { value: n }, n)));
+    const s = el("select", {}, this.online.map(n => el("option", { value: n, "data-no-tr": "" }, n)));
     return await modal(titulo, el("div", { class: "campo" }, el("label", {}, "Jugador"), s), [{ texto: "Cancelar", clase: "gris", valor: null }, { texto: "Elegir jugador", valor: () => s.value }]);
   },
   async mensaje(todos) {
@@ -152,7 +154,7 @@ definir("jugadores", {
     const yo = (this.datos.conectados || []).find(c => c.nombre === j) || {};
     const otros = this.online.filter(n => n !== j);
     const modo = el("select", {}, el("option", { value: "jugador" }, "Junto a otro jugador"), el("option", { value: "coords" }, "A unas coordenadas"));
-    const destJ = el("select", {}, otros.length ? otros.map(n => el("option", { value: n }, n)) : el("option", { value: "" }, "(no hay otros jugadores)"));
+    const destJ = el("select", {}, otros.length ? otros.map(n => el("option", { value: n, "data-no-tr": "" }, n)) : el("option", { value: "" }, "(no hay otros jugadores)"));
     const [x, y, z] = (yo.pos || [0, 80, 0]).map(v => el("input", { type: "number", value: String(v) }));
     const dim = el("select", {}, el("option", { value: "overworld" }, "Mundo normal"), el("option", { value: "nether" }, "Nether"), el("option", { value: "end" }, "End"));
     const bloqueJ = el("div", { class: "campo" }, el("label", {}, "Llevar junto a"), destJ);

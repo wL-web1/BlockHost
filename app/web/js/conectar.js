@@ -125,7 +125,7 @@ function pantallaControlar(volver) {
     if (r.elegir && r.elegir.length) {     // varias PCs tienen un codigo abierto: tocar la que muestra este codigo
       vaciar(elegir, el("p", { class: "centro" }, "¿Cuál es la PC del servidor?"), r.elegir.map(x => el("div", { class: "bv-fila" },
         el("button", { type: "button", class: "bv-entrar", onclick: () => emparejar(x.id) },
-          el("span", { class: "bv-ico" }, ico("servidor")), el("span", { class: "bv-txt" }, el("b", {}, x.nombre)),
+          el("span", { class: "bv-ico" }, ico("servidor")), el("span", { class: "bv-txt" }, el("b", { "data-no-tr": "" }, x.nombre)),
           el("span", { class: "bv-entrar-etq", "aria-hidden": "true" }, "Elegir", ico("flecha"))))));
       elegir.classList.remove("oculto"); btn.classList.add("oculto");
       return;
@@ -144,16 +144,18 @@ async function loginAgente(id, nombre) {
   agenteEnCurso = { id, nombre };
   try { return await api("/api/login", { modo: "agente", id }); } catch (e) { return datosError(e); }
 }
+// si la PC contesta despues, ya no entra sola a ella
+const dejarDeConectar = volver => () => { api("/api/logout", { cancelar: true }).catch(() => {}); volver(); };
 async function entrarAgente(id, nombre, volver, paso) {
   volver = volver || volverBienvenida;
-  const t = Conectar.mostrar(cabConectar(nombre || "PC del servidor", null, null, null, paso), esperaConectar("Conectando..."));
+  const t = Conectar.mostrar(cabConectar(nombre || "PC del servidor", null, null, null, paso), esperaConectar("Conectando..."), pieVolver(dejarDeConectar(volver)));
   const r = await loginAgente(id, nombre);
   if (Conectar.vigente(t)) resultadoAgente(r, id, nombre, volver);
 }
 // al abrir: se entra sola a la ultima PC; si no contesta, se elige desde el inicio ("Tus servidores")
 async function entrarUltimoAgente(id, nombre) {
   const volver = volverBienvenida;
-  const t = Conectar.mostrar(cabConectar(nombre || "PC del servidor"), esperaConectar("Conectando..."));
+  const t = Conectar.mostrar(cabConectar(nombre || "PC del servidor"), esperaConectar("Conectando..."), pieVolver(dejarDeConectar(volver)));
   const r = await loginAgente(id, nombre);
   if (!Conectar.vigente(t)) return;
   if (r.error && !r.huella && !r.dormida && r.error !== "sin_acceso") return mostrarBienvenida(`No se pudo conectar con ${nombre || "la PC del servidor"}.`);

@@ -1326,6 +1326,7 @@ IDIOMAS.agregar("en", {
   "Escribe el comando en una sola línea.": "Write the command on a single line.",
   "Ese botón ya no existe. Vuelve a abrir Inicio.": "That button no longer exists. Open Home again.",
   "Ese botón es solo del dueño del servidor.": "That button is only for the server owner.",
+  "Tu PC no tiene permiso para descartar ese cambio. Pídeselo al dueño del servidor.": "Your PC doesn't have permission to discard that change. Ask the server owner to do it.",
   "Comando mandado.": "Command sent.",
   "Usó un botón propio": "Used a custom button",
   "Cambió los botones propios": "Changed the custom buttons",
