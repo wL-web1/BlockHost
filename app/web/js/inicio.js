@@ -527,14 +527,18 @@ async function guardarNombreServidor(nombre) {
   } catch (e) { aviso(e.message, "mal"); return false; }
 }
 
-const ORDENES_EN_CAMINO = new Set();          // hasta que la pantalla diga como quedo, otro clic no manda la orden otra vez
+/* La ultima orden de cada servicio, hasta que la pantalla diga como quedo: otro clic no la manda otra vez.
+   Una distinta si pasa: el boton puede decir ya "Apagar" cuando la de prender sigue en camino. */
+const ORDENES_EN_CAMINO = new Map();
 async function servicio(nombre, acc) {
-  if (ORDENES_EN_CAMINO.has(nombre)) return;
-  ORDENES_EN_CAMINO.add(nombre);
+  if (ORDENES_EN_CAMINO.get(nombre)?.acc === acc) return;
+  const orden = { acc };
+  ORDENES_EN_CAMINO.set(nombre, orden);
+  const soltar = () => { if (ORDENES_EN_CAMINO.get(nombre) === orden) ORDENES_EN_CAMINO.delete(nombre); };
   let hecho = false;
-  try { hecho = await pedirServicio(nombre, acc); } finally { if (!hecho) ORDENES_EN_CAMINO.delete(nombre); }
+  try { hecho = await pedirServicio(nombre, acc, soltar); } finally { if (!hecho) soltar(); }
 }
-async function pedirServicio(nombre, acc) {
+async function pedirServicio(nombre, acc, soltar) {
   const verbo = { start: "Prender", stop: "Apagar", restart: "Reiniciar" }[acc];
   const quien = { minecraft: "servidor", playit: "Playit", viaproxy: "ViaProxy" }[nombre] || nombre;
   const saldran = { minecraft: "Los que estén jugando saldrán del servidor.", playit: "Los que entraron por internet saldrán del servidor.",
@@ -544,7 +548,7 @@ async function pedirServicio(nombre, acc) {
   const r = await hacer({ tipo: "servicio", nombre, accion: acc }, listo);
   setTimeout(async () => {
     try { await Promise.all([programar(), actual === "inicio" ? null : PAGINAS.inicio.cargar().catch(() => {})]); }
-    finally { if (r.ok) ORDENES_EN_CAMINO.delete(nombre); }
+    finally { if (r.ok) soltar(); }
   }, 1500);
   return !!r.ok;
 }

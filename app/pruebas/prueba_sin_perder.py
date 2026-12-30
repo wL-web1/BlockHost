@@ -145,6 +145,17 @@ class LasOrdenes(ConPanel):
         g.quieta()
         self.assertEqual(len(p.enviadas("/api/accion")), 1)
 
+    def test_recien_prendido_se_puede_apagar_al_momento(self):
+        """El boton ya dice Apagar aunque la orden de prender siga en camino: tocarlo no puede quedar en nada."""
+        p, g = self.abrir(servidor="apagado")
+        g.p.evaluate("async () => { await servicio('minecraft', 'start'); servicio('minecraft', 'stop'); }")
+        g.p.locator("#modal .botones .btn:last-child").click(timeout=5000)
+        g.quieta()
+        self.assertEqual([a["accion"] for a in p.enviadas("/api/accion")], ["start", "stop"])
+        g.p.evaluate("() => { servicio('minecraft', 'start'); }")          # y prenderlo otra vez, tampoco
+        g.quieta()
+        self.assertEqual([a["accion"] for a in p.enviadas("/api/accion")], ["start", "stop", "start"])
+
     def test_si_no_se_pudo_prender_se_puede_probar_otra_vez(self):
         p, g = self.abrir(servidor="apagado")
         self.romper(p, g)
