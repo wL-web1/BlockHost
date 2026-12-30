@@ -110,7 +110,7 @@ $("#bvCopiar").addEventListener("click", () => copiarDe("#bvComando", "Comando c
 $("#bvCopiarDir").addEventListener("click", () => copiarDe("#bvDireccion", "Dirección copiada"));
 document.querySelectorAll("#pantallaBienvenida [data-volver]").forEach(b => b.addEventListener("click", () => bvPaso(b.dataset.volver)));
 // Volver del login: al paso del inicio desde donde se llego (si no se sabe, al inicio de siempre)
-$("#btnBienvenida").addEventListener("click", () => { const destino = loginVuelveA; loginVuelveA = null; mostrarBienvenida(); if (destino) bvPaso(destino); });
+$("#btnBienvenida").addEventListener("click", () => { Entrando.dejar(); const destino = loginVuelveA; loginVuelveA = null; mostrarBienvenida(); if (destino) bvPaso(destino); });
 document.querySelectorAll("#pantallaBienvenida .volver, #btnBienvenida").forEach(b => vaciar(b, ico("volver"), "Volver"));
 // Esc = Volver en las pantallas de la entrada (si no hay una ventana abierta)
 document.addEventListener("keydown", e => {

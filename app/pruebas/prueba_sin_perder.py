@@ -164,6 +164,21 @@ class LasOrdenes(ConPanel):
                 self.assertTrue(g.p.locator("#pantallaBienvenida").is_visible())
                 self.assertIn({"cancelar": True}, p.enviadas("/api/logout"))
 
+    def test_volver_deja_de_conectar_en_todas_las_pantallas(self):
+        """Con la contrasena, esperando que te acepten y con la PC apagada: lo que estaba en camino tambien se cancela."""
+        pantallas = {"contrasena": """() => { bvIrALogin('remoto'); $('#lHost').value = '10.0.0.9'; $('#lUser').value = 'nova'; $('#lPw').value = 'x'; $('#formLogin').requestSubmit(); }""",
+                     "espera": "() => { pantallaEspera('abc', 'La de casa', volverBienvenida); }", "apagada": "() => { pantallaDormida('abc', 'La de casa', true, volverBienvenida); }"}
+        for nombre, abrir in pantallas.items():
+            with self.subTest(nombre), Panel(modo="entrada") as p, self.navegador.abrir(p) as g:
+                g.p.evaluate(TARDA, ["/api/login", 900, False])
+                g.p.evaluate(abrir)
+                g.p.locator(".pantalla-login:not(.oculto) .volver:visible").first.click(timeout=1500)
+                g.p.locator("#pantallaBienvenida").wait_for(timeout=1200)
+                g.p.wait_for_timeout(1100)
+                self.assertTrue(g.p.locator("#pantallaBienvenida").is_visible())
+                self.assertIn({"cancelar": True}, p.enviadas("/api/logout"))
+                self.assertTrue(g.p.evaluate("!$('#lBtn').disabled && $('#lBtn').textContent !== 'Conectando...'"))
+
     def test_dos_avisos_de_discord_seguidos_se_guardan_los_dos(self):
         """El segundo salia con la lista de antes del primero, y lo borraba."""
         p, g = self.abrir(discord=True)

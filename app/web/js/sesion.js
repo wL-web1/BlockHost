@@ -174,6 +174,15 @@ async function buscarEnRed() {
 $("#btnBuscar").addEventListener("click", buscarEnRed);
 vaciar($("#btnBuscar"), ico("buscar"), "Buscar");
 
+// entrar por IP o en esta PC. Quien toca Volver ya no entra, aunque la PC conteste despues
+const Entrando = {
+  turno: 0, hay: false,
+  empezar() { this.hay = true; return ++this.turno; },
+  sigue(turno) { return turno === this.turno; },
+  acabar(turno) { if (this.sigue(turno)) this.quieto(); },
+  dejar() { this.turno++; if (this.hay) api("/api/logout", { cancelar: true }).catch(() => {}); this.quieto(); },
+  quieto() { this.hay = false; $("#lBtn").disabled = false; $("#lBtn").textContent = "Entrar"; }
+};
 $("#formLogin").addEventListener("submit", async ev => {
   ev.preventDefault();
   if (modoLogin === "local" && infoLogin.puede_windows) return entrarWindows();
@@ -183,17 +192,17 @@ $("#formLogin").addEventListener("submit", async ev => {
     : { modo: "remoto", host: $("#lHost").value.trim(), usuario: $("#lUser").value.trim(), pw, password: pw };
   sessionStorage.removeItem("alAbrirPermitir");          // lo que se marco en un intento anterior no cuenta para este
   $("#lError").textContent = ""; $("#lPw").removeAttribute("aria-invalid"); $("#lBtn").disabled = true; $("#lBtn").textContent = "Conectando...";
+  const turno = Entrando.empezar();
   try {
-    const seFue = () => $("#pantallaLogin").classList.contains("oculto");          // toco Volver mientras conectaba
     let r = await api("/api/login", datos);
-    if (seFue()) return;
+    if (!Entrando.sigue(turno)) return;
     if (r.huella_nueva && !local) {
       const ok = await modal([orbe("llave", "naranja"), "PC nueva"], el("div", {}, el("p", {}, `Es la primera vez que este programa se conecta a ${datos.host}. Esta es su huella digital:`),
         el("div", { class: "mono" }, r.huella_nueva), el("p", { class: "muted peq" }, "Si es la PC de tu servidor, puedes confiar.")),
         [{ texto: "Cancelar", clase: "gris", valor: false }, { texto: "Confiar", valor: true }]);
       if (!ok) throw new Error("Conexión cancelada.");
       r = await api("/api/login", { ...datos, huella: r.huella_nueva });
-      if (seFue()) return;
+      if (!Entrando.sigue(turno)) return;
     }
     if (r.error || r.ok === false) throw new Error(r.error || "No se pudo entrar.");
     $("#lPw").value = "";
@@ -204,16 +213,19 @@ $("#formLogin").addEventListener("submit", async ev => {
     if (!local && $("#lNoPedir").checked) { $("#lNoPedir").checked = false; sessionStorage.setItem("alAbrirPermitir", "1"); }
     mostrarApp(infoDeSesion(s, local ? { modo: "local", host: "", usuario: (s && (s.usuario_local || s.usuario)) || infoLogin.usuario_local }
       : { modo: "remoto", host: datos.host, usuario: datos.usuario }));
-  } catch (e) { $("#lError").textContent = textoError(e.message); $("#lPw").setAttribute("aria-invalid", "true"); $("#lPw").focus(); }
-  finally { $("#lBtn").disabled = false; $("#lBtn").textContent = "Entrar"; }
+  } catch (e) { if (!Entrando.sigue(turno)) return; $("#lError").textContent = textoError(e.message); $("#lPw").setAttribute("aria-invalid", "true"); $("#lPw").focus(); }
+  finally { Entrando.acabar(turno); }
 });
 // el servidor corre en esta misma PC con Windows: no hay contrasena
 async function entrarWindows() {
   $("#lError").textContent = "";
+  const turno = Entrando.empezar();
   try {
     await api("/api/login", { modo: "windows" });
+    if (!Entrando.sigue(turno)) return;
     localStorage.setItem("modoLogin", "local"); localStorage.setItem("bienvenidaVista", "1");
     let s = null; try { s = infoLogin = await api("/api/sesion"); } catch { /* se usan los datos que ya habia */ }
     mostrarApp(infoDeSesion(s, { modo: "windows", host: "", usuario: infoLogin.usuario_local }));
-  } catch (e) { mostrarBienvenida(textoError(e.message)); }
+  } catch (e) { if (Entrando.sigue(turno)) mostrarBienvenida(textoError(e.message)); }
+  finally { Entrando.acabar(turno); }
 }

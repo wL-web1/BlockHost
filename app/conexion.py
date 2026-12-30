@@ -243,6 +243,7 @@ def _sin_acceso(id_ag, motivo):
     return 401, {"error": "sin_acceso", **({"motivo": motivo} if motivo else {})}
 
 
+CANCELADA = {"error": "Conexión cancelada.", "cancelado": True}
 _ENTRADA = threading.Lock()
 _intento = 0
 
@@ -256,17 +257,19 @@ def nuevo_intento():
 
 
 def usar_si_sigue(intento, sesion):
-    """Pone esa sesion solo si nadie empezo otra mientras contestaba. Sin esto, la PC lenta cambiaba de servidor a quien ya estaba en otro."""
+    """Pone esa sesion solo si nadie empezo otra mientras contestaba; si no, la cierra.
+    Sin esto, la PC lenta cambiaba de servidor a quien ya estaba en otro."""
     with _ENTRADA:
-        if intento != _intento:
-            return False
-        SESION.usar(sesion)
-        return True
+        if intento == _intento:
+            SESION.usar(sesion)
+            return True
+    sesion.cerrar()
+    return False
 
 
-def entrar_agente(id_ag):
+def entrar_agente(id_ag, intento=None):
     """POST /api/login {"modo":"agente","id"} -> (codigo_http, respuesta). Si la IP guardada no contesta, se busca por id."""
-    intento = nuevo_intento()
+    intento = intento or nuevo_intento()
     s = sesion_agente_local() if id_ag == "local" else None
     if s is None:
         info = CONOCIDOS.obtener(id_ag) if isinstance(id_ag, str) else None
@@ -306,7 +309,7 @@ def entrar_agente(id_ag):
             return peligro if falsa else dormida
     if not usar_si_sigue(intento, s):
         anotar(f"la PC {s.nombre} contesto tarde: ya se habia salido de ahi")
-        return 200, {"error": "Conexión cancelada.", "cancelado": True}
+        return 200, dict(CANCELADA)
     if s.id != "local":
         guardado = CONOCIDOS.obtener(s.id) or {}
         if (guardado.get("ip"), guardado.get("puerto")) != (s.ip, s.puerto):

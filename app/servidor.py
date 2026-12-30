@@ -42,7 +42,7 @@ from cambiar import revisar_cambio
 from cambios import ESTADO_CAMBIOS, REVISAR_YA, _nombre_mundo, _pendientes, tipos_pendientes, vigilar_pendientes          # noqa: F401  (tipos_pendientes lo pide el agente)
 from conexion import (
     _aviso_ayudante_viejo, _olvidar_ultimo, _preparar_linux, _sin_acceso, activar_agente, activar_remoto_ssh, buscar_agentes,
-    elegir_sesion_inicial, emparejar_agente, entrar_agente, nuevo_intento, prender_agente, usar_si_sigue,
+    CANCELADA, elegir_sesion_inicial, emparejar_agente, entrar_agente, nuevo_intento, prender_agente, usar_si_sigue,
 )
 from consolas import ver_bedrock
 from crear import estado_instalacion
@@ -80,7 +80,7 @@ import gustos
 from respaldos import ver_respaldos
 from seguridad import _encierro, seguridad_completa
 from sesiones import (
-    CABECERA_SERVIDOR, CONOCIDOS, REMOTA, SESION, _agente_local, _winsrv, HuellaCambiada, HuellaNueva, SesionAgente, SesionLocal, SesionWindows,
+    CABECERA_SERVIDOR, CONOCIDOS, SESION, _agente_local, _winsrv, HuellaCambiada, HuellaNueva, Sesion, SesionAgente, SesionLocal, SesionWindows,
     vigilar_windows,
 )
 from varios import ACCIONES_VARIOS, accion_varios, retomar, ver_servidores
@@ -240,7 +240,7 @@ class Manejador(BaseHTTPRequestHandler):
         REVISAR_YA.set()          # si aqui quedo un cambio a medias, se arregla ahora
         return {"ok": True, "sincronizados": subidos}
 
-    def _login_local(self, d):
+    def _login_local(self, d, intento):
         """La app corre en la PC del servidor: sin SSH, la contrasena de Linux se prueba con sudo."""
         pw = d.get("pw") or d.get("password") or ""
         if not isinstance(pw, str) or not pw or len(pw) > 200 or "\n" in pw or "\r" in pw:
@@ -258,7 +258,8 @@ class Manejador(BaseHTTPRequestHandler):
         except (OSError, subprocess.SubprocessError) as e:
             anotar(f"entrada local: {type(e).__name__}: {str(e)[:200]}")
             return self._json({"error": "No se pudo comprobar la contraseña. Prueba otra vez."}, 502)
-        usar_si_sigue(nuevo_intento(), nueva)
+        if not usar_si_sigue(intento, nueva):
+            return self._json(CANCELADA)
         poner_config(modo="local")
         anotar(f"sesion local iniciada como {USUARIO_LOCAL}")
         return self._json(self._despues_de_entrar())
@@ -486,40 +487,42 @@ class Manejador(BaseHTTPRequestHandler):
         return self._json({"ok": True})
 
     def _entrar(self, d):
-        modo = d.get("modo") or "remoto"
+        modo, intento = d.get("modo") or "remoto", nuevo_intento()          # el turno se toma al empezar: lo lento viene despues
         if modo == "agente":
             if not self._ventana():
                 return self._json({"error": OPCION_RARA}, 400)
-            codigo, r = entrar_agente(d.get("id"))
+            codigo, r = entrar_agente(d.get("id"), intento)
             return self._json(r or self._despues_de_entrar(), codigo)
         if modo in ("local", "windows") and self._ventana():
             s = elegir_sesion_inicial()          # un solo cerebro: si el agente de esta PC vive, se usa el
             if s:
-                usar_si_sigue(nuevo_intento(), s)
+                if not usar_si_sigue(intento, s):
+                    return self._json(CANCELADA)
                 poner_config(modo=modo)
                 anotar("sesion en esta PC (a traves del agente)")
                 return self._json(self._despues_de_entrar())
         if modo == "local":
-            return self._login_local(d)
+            return self._login_local(d, intento)
         if modo == "windows":
             if not PUEDE_WINDOWS:
                 return self._json({"error": "Esto solo funciona en Windows."}, 400)
-            usar_si_sigue(nuevo_intento(), SesionWindows())
+            if not usar_si_sigue(intento, SesionWindows()):
+                return self._json(CANCELADA)
             poner_config(modo="windows")
             anotar("sesion en esta PC (Windows)")
             return self._json(self._despues_de_entrar())
         if modo != "remoto":
             return self._json({"error": OPCION_RARA}, 400)
-        return self._login_remoto(d)
+        return self._login_remoto(d, intento)
 
-    def _login_remoto(self, d):
-        intento = nuevo_intento()
+    def _login_remoto(self, d, intento):
         host, usuario, pw = d.get("host", ""), d.get("usuario", ""), d.get("password") or d.get("pw") or ""
         if not isinstance(host, str) or not isinstance(usuario, str) or not HOST_OK.match(host) \
                 or not USER_OK.match(usuario) or not isinstance(pw, str) or not pw:
             return self._json({"error": "Revisa la IP, el usuario y la contraseña."}, 400)
+        nueva = Sesion()          # la suya: conectar la que ya esta puesta metia a la persona aunque hubiera cancelado
         try:
-            REMOTA.conectar(host, usuario, pw, d.get("huella"))
+            nueva.conectar(host, usuario, pw, d.get("huella"))
         except HuellaNueva as h:
             return self._json({"huella_nueva": h.huella})
         except paramiko.BadHostKeyException:
@@ -532,15 +535,16 @@ class Manejador(BaseHTTPRequestHandler):
         except (OSError, paramiko.SSHException) as e:
             anotar(f"no se pudo conectar con {host}: {type(e).__name__}: {str(e)[:200]}")
             return self._json({"error": f"No se pudo conectar con {host}. Revisa que esté prendida y en tu misma red."}, 502)
-        if not usar_si_sigue(intento, REMOTA):
-            return self._json({"error": "Conexión cancelada.", "cancelado": True})
+        if not usar_si_sigue(intento, nueva):
+            return self._json(CANCELADA)
         poner_config(host=host, usuario=usuario, modo="remoto")
         anotar(f"sesion iniciada en {usuario}@{host}")
         return self._json(self._despues_de_entrar())
 
     def _cerrar_sesion(self, d):
         nuevo_intento()
-        if d.get("cancelar"):          # toco Volver mientras conectaba: no habia entrado a ningun lado
+        if d.get("cancelar"):          # toco Volver mientras conectaba. Si acababa de contestar, se cierra; la PC de siempre no se olvida
+            SESION.cerrar()
             return self._json({"ok": True})
         if (SESION.modo == "windows" or getattr(SESION, "id", None) == "local") and not d.get("inactividad"):
             poner_config(modo="remoto")          # salio a proposito: la proxima vez no entra solo a esta PC

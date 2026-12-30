@@ -174,7 +174,7 @@ async function resultadoAgente(r, id, nombre, volver) {
 // el codigo fue correcto, pero solo se entra cuando el dueño toca Dejar entrar en su pantalla. Se pregunta cada 3 s
 function pantallaEspera(id, nombre, volver) {
   const t = Conectar.mostrar(cabConectar("Falta que te acepten", null, "llave"), esperaConectar("Esperando al dueño del servidor..."),
-    el("p", { class: "muted peq centro" }, `En ${nombre || "esa PC"} sale el nombre de tu PC con el botón Dejar entrar.`), pieVolver(volver));
+    el("p", { class: "muted peq centro" }, `En ${nombre || "esa PC"} sale el nombre de tu PC con el botón Dejar entrar.`), pieVolver(dejarDeConectar(volver)));
   const otraVez = async () => {
     if (!Conectar.vigente(t)) return;
     const r = await loginAgente(id, nombre);
@@ -195,7 +195,7 @@ function pantallaDormida(id, nombre, puedePrender, volver) {
         catch (e) { estado.textContent = textoError(e.message); }
       }) : null,
       boton("Reintentar", "reiniciar", puedePrender ? "gris" : "", () => entrarAgente(id, nombre, volver))),
-    estado, pieVolver(volver));
+    estado, pieVolver(dejarDeConectar(volver)));
   const otraVez = async () => {
     if (!Conectar.vigente(t)) return;
     const r = await loginAgente(id, nombre);
