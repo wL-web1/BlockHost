@@ -1,6 +1,7 @@
 """Pruebas de build/revisar.py: que un fallo de verdad se note."""
 import importlib.util
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -79,6 +80,48 @@ class PruebaRevisar(unittest.TestCase):
         self.assertFalse(r.bien)
         self.assertIn("test_espera_para_siempre", r.detalle)
         self.assertIn("prueba_colgada.py", r.detalle)          # y en que linea estaba
+
+    def test_una_prueba_que_espera_al_navegador_dice_en_que_linea_estaba(self):
+        """Playwright corre aparte y deja la prueba en pausa: sin esto solo se veia por donde iba Playwright."""
+        self._con_limite(1)
+        colgada = self.escribir("prueba_pausada.py", "import threading, greenlet\n" + BUENA + "    def test_en_pausa(self):\n        self.aqui_se_quedo()\n"
+                                "    def aqui_se_quedo(self):\n        greenlet.greenlet(threading.Event().wait).switch()\n")
+        r, = revisar.correr_pruebas([colgada])
+        self.assertFalse(r.bien)
+        self.assertIn("in aqui_se_quedo", r.detalle)
+
+    def test_las_tandas_juntas_corren_todo_y_nada_dos_veces(self):
+        """GitHub las reparte entre varias maquinas."""
+        rutas = [self.escribir(f"prueba_t{k}.py", BUENA) for k in range(3)]          # 8 pruebas, 2 partes cada uno
+        tareas = revisar.tareas_de(rutas)
+        self.assertEqual(len(tareas), 6)
+        for n in (1, 2, 4, 9):
+            with self.subTest(n):
+                repartidas = [t for i in range(1, n + 1) for t in revisar.tareas_de(rutas, (i, n))]
+                self.assertEqual(sorted(repartidas), sorted(tareas))
+        rs = [r for i in (1, 2) for r in revisar.correr_pruebas(rutas, tanda=(i, 2))]
+        self.assertTrue(all(r.bien for r in rs), [r.detalle for r in rs])
+        self.assertEqual(sum(r.pruebas for r in rs), 24)
+
+    def test_github_corre_todas_las_tandas_y_publicar_las_espera(self):
+        for archivo in ("revisar.yml", "publicar.yml"):
+            with self.subTest(archivo), open(os.path.join(RAIZ, ".github", "workflows", archivo), encoding="utf-8") as f:
+                texto = f.read()
+                tandas = re.findall(r"'(\d+/\d+)'", re.search(r"^ +tanda: \[(.*)\]", texto, re.M)[1])
+                self.assertEqual(tandas, [f"{i}/{len(tandas)}" for i in range(1, len(tandas) + 1)])
+                self.assertEqual(re.findall(r"build/revisar\.py(.*)", texto), [" --tanda ${{ matrix.tanda }}"])
+        self.assertRegex(texto, r"\n  publicar:\n(?:    .*\n)*?    needs: \[pruebas, paquete, noches\]")
+
+    def test_una_tanda_mal_escrita_no_corre_de_menos(self):
+        self.assertEqual(revisar.leer_tanda("2/3"), (2, 3))
+        for mala in ("0/3", "4/3", "2", "a/b", "1/0", ""):
+            with self.subTest(mala), self.assertRaises(SystemExit):
+                revisar.leer_tanda(mala)
+
+    def test_se_puede_pedir_que_corran_menos_a_la_vez(self):
+        for pide, da in (("2", 2), ("1", 1)):
+            with mock.patch.dict(os.environ, {revisar.VARIABLE_JUNTOS: pide}):
+                self.assertEqual(revisar.cuantos_juntos(), da)
 
     def test_una_expresion_que_no_suelta_python_tambien_se_corta(self):
         """Una expresion regular eterna no deja correr a los demas hilos."""

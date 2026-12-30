@@ -2,6 +2,9 @@
 
     python build/revisar.py                 todo
     python build/revisar.py pareo motor     solo las pruebas cuyo archivo contenga esas palabras (mas el linter)
+    python build/revisar.py --tanda 1/3     un tercio de las pruebas; las tres tandas juntas son todas (asi las reparte GitHub)
+
+Con la variable BLOCKHOST_PRUEBA_JUNTOS=2 corren dos procesos a la vez como mucho, para seguir usando la PC mientras.
 
 Sale con 0 si todo esta bien y con 1 si algo falla. Necesita: pip install -r build/piezas.txt (y Node para el JavaScript).
 """
@@ -17,15 +20,26 @@ import sys
 import tempfile
 import threading
 import time
+import traceback
 import unittest
 from concurrent.futures import ThreadPoolExecutor
+
+try:
+    import greenlet          # viene con Playwright
+except ImportError:
+    greenlet = None
 
 RAIZ = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 POR_PARTE = 6            # pruebas que corre cada proceso; un archivo pide otra cosa con "# revisar: 1 por proceso" al principio
 VARIABLE_LIMITE = "BLOCKHOST_PRUEBA_LIMITE_S"          # otro limite por prueba, en segundos (el normal esta en pytest.ini)
 GRACIA_S = 5             # si ni el hilo que corta puede correr (una expresion regular eterna no suelta Python), corta faulthandler
 LIMITE_S = 600           # las pantallas tardan si la PC esta ocupada; un proceso de pruebas colgado cuenta como fallo
-JUNTOS = max(2, min(16, (os.cpu_count() or 4) * 2 // 3))
+VARIABLE_JUNTOS = "BLOCKHOST_PRUEBA_JUNTOS"            # cuantos procesos de pruebas a la vez
+
+
+def cuantos_juntos():
+    pedidos = os.environ.get(VARIABLE_JUNTOS)
+    return max(1, int(pedidos)) if pedidos else max(2, min(16, (os.cpu_count() or 4) * 2 // 3))
 
 
 class Resultado:
@@ -141,6 +155,12 @@ def _sueltas(suite):
             yield t
 
 
+def _donde_iba(pausada):
+    """La linea de la prueba. Playwright corre en otro greenlet y la deja en pausa, y faulthandler solo ve lo que esta corriendo."""
+    cuadro = getattr(pausada, "gr_frame", None)
+    return "La prueba iba en:\n" + "".join(traceback.format_stack(cuadro)) + "\n" if cuadro else ""
+
+
 class ConLimite(unittest.TextTestResult):
     """Corta el proceso si una prueba (o lo que se prepara entre dos) pasa del limite, y dice donde estaba cada hilo."""
     limite = 30.0
@@ -148,6 +168,7 @@ class ConLimite(unittest.TextTestResult):
     def __init__(self, *a, **k):
         super().__init__(*a, **k)
         self._reloj, self._ultima, self._desde, self.lentas = None, "antes de la primera prueba", 0.0, []
+        self._aqui = greenlet.getcurrent() if greenlet else None
 
     def _contar(self, que):
         self.soltar()
@@ -158,7 +179,7 @@ class ConLimite(unittest.TextTestResult):
         faulthandler.dump_traceback_later(self.limite + GRACIA_S, exit=True)
 
     def _cortar(self):
-        print(f"\n{self._ultima}: tardo mas de {self.limite:g} s, asi que se corto. Donde estaba cada hilo:", file=sys.stderr, flush=True)
+        print(f"\n{self._ultima}: tardo mas de {self.limite:g} s, asi que se corto. {_donde_iba(self._aqui)}Donde estaba cada hilo:", file=sys.stderr, flush=True)
         faulthandler.dump_traceback(all_threads=True)
         _matar_con_hijos(os.getpid())
 
@@ -203,7 +224,21 @@ def correr_parte(ruta, i, n, destino):
     return 0 if r.wasSuccessful() else 1
 
 
-def correr_pruebas(rutas, juntos=JUNTOS):
+def leer_tanda(texto):
+    m = re.fullmatch(r"(\d+)/(\d+)", texto)
+    i, n = (int(x) for x in m.groups()) if m else (0, 0)
+    if not 1 <= i <= n:
+        sys.exit(f"La tanda se escribe 1/3, 2/3 o 3/3, no {texto!r}")
+    return i, n
+
+
+def tareas_de(rutas, tanda=(1, 1)):
+    """(archivo, parte, partes) de esa tanda. Salteadas, para que las lentas (las del mismo archivo) queden repartidas."""
+    todas = [(ruta, i, n) for ruta in rutas for n in [partes_de(ruta)] for i in range(n)]
+    return todas[tanda[0] - 1::tanda[1]]
+
+
+def correr_pruebas(rutas, juntos=None, tanda=(1, 1)):
     """Un Resultado por archivo. Comprueba que ninguna prueba se quede sin correr."""
     with tempfile.TemporaryDirectory() as tmp:
         def una(tarea):
@@ -217,30 +252,35 @@ def correr_pruebas(rutas, juntos=JUNTOS):
                 cuenta = {"corridas": 0, "hay": -1, "saltadas": [], "lentas": []}
             return ruta, codigo, salida, cuenta
 
-        tareas = [(ruta, i, n) for ruta in rutas for n in [partes_de(ruta)] for i in range(n)]
-        with ThreadPoolExecutor(juntos) as hilos:
+        tareas = tareas_de(rutas, tanda)
+        with ThreadPoolExecutor(juntos or cuantos_juntos()) as hilos:
             partes = list(hilos.map(una, [(*t, k) for k, t in enumerate(tareas)]))
     resultados = []
     for ruta in rutas:
-        mias = [p for p in partes if p[0] == ruta]
-        corridas, hay = sum(p[3]["corridas"] for p in mias), max(p[3]["hay"] for p in mias)
+        mias = [(*p, i, n) for p, (_, i, n) in zip(partes, tareas) if p[0] == ruta]
+        if not mias:
+            continue          # sus partes tocaron en otra tanda
+        hay = max(p[3]["hay"] for p in mias)
+        corridas, tocan = sum(p[3]["corridas"] for p in mias), sum(len(range(i, hay, n)) for *_, i, n in mias)
         fallos = [p[2] for p in mias if p[1]]
-        if not fallos and (corridas != hay or not hay):
-            fallos = [f"corrieron {corridas} pruebas de {hay}"]
+        if not fallos and (corridas != tocan or hay < 1):
+            fallos = [f"corrieron {corridas} pruebas de {tocan}"]
         resultados.append(Resultado(os.path.relpath(ruta, RAIZ) if ruta.startswith(RAIZ) else ruta, not fallos, "\n".join(fallos), corridas,
                                     [m for p in mias for m in p[3]["saltadas"]], [x for p in mias for x in p[3]["lentas"]]))
     return resultados
 
 
 def main(filtros):
-    inicio = time.time()
+    inicio, tanda = time.time(), (1, 1)
+    if filtros[:1] == ["--tanda"]:
+        tanda, filtros = leer_tanda("".join(filtros[1:2])), filtros[2:]
     rutas = archivos_de_pruebas(filtros=filtros)
     if not rutas:
         print("Ningun archivo de pruebas coincide.")
         return 1
     with ThreadPoolExecutor(3) as hilos:
         lint = [hilos.submit(f) for f in (revisar_python, revisar_js, revisar_piezas)]
-        resultados = [x.result() for x in lint] + correr_pruebas(rutas)
+        resultados = [x.result() for x in lint] + correr_pruebas(rutas, tanda=tanda)
     malos = [r for r in resultados if not r.bien]
     for r in resultados:
         print(f"{'bien ' if r.bien else 'FALLA'}  {r.nombre}" + (f"  ({r.pruebas})" if r.pruebas else ""))

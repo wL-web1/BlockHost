@@ -59,8 +59,9 @@ const PiezasServidor = {
   },
   async cargarIdentidad() {
     vaciar(this.colorServidor, Marca.selector());
-    Marca.traerImagen().then(url => { for (const i of [this.iconoImg, this.mensaje.imagen]) if (url) i.src = url; else i.removeAttribute("src"); }).catch(() => {});
-    await this.mensaje.cargar();
+    // las dos juntas: la imagen ocupa lugar, y si llega sola despues la pantalla brinca
+    const imagen = Marca.traerImagen().then(url => { for (const i of [this.iconoImg, this.mensaje.imagen]) if (url) i.src = url; else i.removeAttribute("src"); }).catch(() => {});
+    await Promise.all([this.mensaje.cargar(), imagen]);
   },
   async guardarNombre() {
     const v = this.nombreMsg.value.trim();

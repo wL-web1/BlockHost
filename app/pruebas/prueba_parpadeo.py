@@ -62,6 +62,14 @@ class AlCambiarDeSeccion(pi.ConNavegador):
                 with self.subTest(lugar=lugar):
                     self.assertEqual(self.a_medias(self.ir(g, lugar)), [])
 
+    def test_la_imagen_del_servidor_no_mueve_la_pantalla(self):
+        """Contesta despues que lo demas: la pantalla la espera, y no crece 4 px cuando llega."""
+        _, g = self.abrir()
+        self.ir(g, "inicio")
+        g.p.evaluate("""() => { const real = window.fetch;
+          window.fetch = async (...a) => { if (String(a[0]).includes("/api/icono")) await new Promise(r => setTimeout(r, 120)); return real(...a); }; }""")
+        self.assertEqual(self.a_medias(self.ir(g, "ajustes/version")), [])
+
     def con_lo_reciente(self, **panel):
         """Inicio ya leyo y ya adelanto lo de Mundo y Contenido; desde ahora todo tarda."""
         p, g = self.abrir(RAPIDO, **panel)

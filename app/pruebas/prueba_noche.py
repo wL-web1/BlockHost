@@ -64,7 +64,7 @@ class Noches(unittest.TestCase):
     def test_publicar_las_pide(self):
         with open(os.path.join(RAIZ, ".github", "workflows", "publicar.yml"), encoding="utf-8") as f:
             publicar = f.read()
-        self.assertIn("needs: [paquete, noches]", publicar)
+        self.assertRegex(publicar, r"needs: \[.*\bpaquete, noches\]")
         self.assertIn("python3 build/noches.py", publicar)
         with open(os.path.join(RAIZ, ".github", "workflows", "noche.yml"), encoding="utf-8") as f:
             nocturno = f.read()

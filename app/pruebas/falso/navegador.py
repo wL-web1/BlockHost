@@ -23,9 +23,10 @@ CONTAR_LLAMADAS = """(() => {
   window.fetch = async (...a) => { window.__enCurso++; try { const r = await real(...a); await r.clone().arrayBuffer(); return r; } finally { window.__enCurso--; } };
 })()"""
 
-# quieta = sin llamadas y con las imagenes a la vista ya puestas, y sigue asi tres cuadros despues
+# quieta = sin llamadas y con las imagenes a la vista ya puestas, y sigue asi tres cuadros despues.
+# un Chrome sin ventana puede dejar de pintar cuadros: si en un segundo no pinta ninguno se sigue sin el, o la prueba se cuelga entera
 ESPERAR_QUIETA = """async limite => {
-  const fin = performance.now() + limite, cuadro = () => new Promise(r => requestAnimationFrame(r));
+  const fin = performance.now() + limite, cuadro = () => new Promise(r => { requestAnimationFrame(r); setTimeout(r, 1000); });
   const aLaVista = i => { const c = i.getBoundingClientRect(); return c.width && c.bottom > 0 && c.top < innerHeight; };
   const falta = () => window.__enCurso ? "llamadas a la API" : document.querySelector("#arranque:not(.oculto)") ? "el arranque" : document.fonts.status !== "loaded" ? "fuentes"
     : [...document.images].some(i => i.hasAttribute("src") && aLaVista(i) && !i.complete) ? "imagenes"
